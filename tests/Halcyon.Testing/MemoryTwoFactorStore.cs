@@ -49,6 +49,12 @@ namespace Halcyon.Testing
         /// <summary>Every call that read a row: a test of "not asked" counts these.</summary>
         public int Reads { get; private set; }
 
+        /// <summary>Every call of <see cref="UseComputer"/>: a test of "a value that is no device value looks nothing up" counts these.</summary>
+        public int ComputerChecks { get; private set; }
+
+        /// <summary>Every call of <see cref="CountConfirmed"/>: a test of "with the switch on nothing is asked" counts these.</summary>
+        public int ConfirmedChecks { get; private set; }
+
         /// <summary>The stored hashes of an account's recovery codes (what a database reader sees), used or not.</summary>
         public IReadOnlyList<string> CodeHashes(Guid user)
         {
@@ -257,6 +263,40 @@ namespace Halcyon.Testing
             {
                 Check();
                 return m_computers.RemoveAll(c => c.User == user);
+            }
+        }
+
+        public override bool UseComputer(Guid user, string tokenHash, IReadOnlyList<string> machineHashes)
+        {
+            lock (m_lock)
+            {
+                Check();
+                ComputerChecks++;
+                Computer computer = m_computers.FirstOrDefault(c => c.User == user && c.TokenHash == tokenHash && c.Expires > Now
+                    && (string.IsNullOrEmpty(c.MachineHash) || machineHashes.Contains(c.MachineHash)));
+                if (computer == null)
+                    return false;
+                computer.LastUsed = Now;
+                return true;
+            }
+        }
+
+        public override long CountConfirmed()
+        {
+            lock (m_lock)
+            {
+                Check();
+                ConfirmedChecks++;
+                return m_rows.Values.Count(r => r.Confirmed != 0);
+            }
+        }
+
+        public override IReadOnlyList<Guid> ConfirmedAccounts()
+        {
+            lock (m_lock)
+            {
+                Check();
+                return m_rows.Where(r => r.Value.Confirmed != 0).Select(r => r.Key).OrderBy(g => g).ToArray();
             }
         }
     }

@@ -253,6 +253,49 @@ namespace Halcyon.Data.MySQL
             return id;
         }
 
+        /// <summary>
+        /// Whether the account remembers a computer with this device hash (the SHA-256 of the device value) that has not lapsed, and whose machine hash is empty (it bound nothing) or one of <paramref name="machineHashes"/> (the
+        /// keyed hashes of the viewer's machine value under the current and the previous key; none when the viewer sent no machine value). A computer that passes has its last use written, in the same statement.
+        /// </summary>
+        public virtual bool UseComputer(Guid user, string tokenHash, IReadOnlyList<string> machineHashes)
+        {
+            Dictionary<string, object> parms = new Dictionary<string, object> { ["?user"] = Text(user), ["?token"] = tokenHash };
+            // The hashes are hexadecimal text made by this process, never text a viewer sent, and each is a bound parameter all the same.
+            List<string> names = new List<string>();
+            for (int i = 0; i < machineHashes.Count; i++)
+            {
+                names.Add("?m" + i);
+                parms["?m" + i] = machineHashes[i];
+            }
+
+            string machine = names.Count == 0 ? "machine_hash = ''" : "(machine_hash = '' OR machine_hash IN (" + string.Join(", ", names) + "))";
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryNoResults(
+                    "UPDATE account_remembered_computers SET last_used = UNIX_TIMESTAMP() WHERE user_id = ?user AND token_hash = ?token AND expires > UNIX_TIMESTAMP() AND " + machine, parms) > 0;
+            }
+        }
+
+        /// <summary>How many accounts have a confirmed second factor (a begun key is not one). The start-up check of a user server with the switch off reads this.</summary>
+        public virtual long CountConfirmed()
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT COUNT(*) AS n FROM account_two_factor WHERE confirmed <> 0", new Dictionary<string, object>());
+                return Number(rows[0]["n"]);
+            }
+        }
+
+        /// <summary>The accounts that have a confirmed second factor, in a fixed order: what the operator's reset of every second factor walks.</summary>
+        public virtual IReadOnlyList<Guid> ConfirmedAccounts()
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT user_id FROM account_two_factor WHERE confirmed <> 0 ORDER BY user_id", new Dictionary<string, object>());
+                return rows.Select(r => Guid.Parse(r["user_id"])).ToArray();
+            }
+        }
+
         /// <summary>The computers the account remembers that have not lapsed, newest first.</summary>
         public virtual IReadOnlyList<RememberedComputer> Computers(Guid user)
         {

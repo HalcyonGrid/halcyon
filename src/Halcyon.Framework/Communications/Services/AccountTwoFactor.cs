@@ -412,6 +412,34 @@ namespace Halcyon.Framework.Communications.Services
             return value;
         }
 
+        /// <summary>
+        /// Whether <paramref name="deviceValue"/> (the <c>mfa_hash</c> a viewer sent) is a computer this account remembers, for the machine value <paramref name="mac"/> the viewer sent now: the value is 64 hexadecimal characters
+        /// (anything else is no computer and nothing is looked up), its SHA-256 is found among the account's computers that have not lapsed, and the computer either bound no machine value or bound this one (under the current key
+        /// or the previous one). A viewer that sends no machine value, or an all-zero one, passes only a computer that bound none. A store that fails throws: a failure is never "not remembered" and never "remembered".
+        /// </summary>
+        public bool CheckComputer(Guid user, string deviceValue, string mac)
+        {
+            if (deviceValue == null || deviceValue.Length != 64 || !deviceValue.All(Uri.IsHexDigit))
+                return false;
+
+            byte[] raw = Convert.FromHexString(deviceValue);
+            string tokenHash = Convert.ToHexStringLower(SHA256.HashData(raw));
+            string[] machineHashes = BindsNothing(mac) ? Array.Empty<string>() : m_keys.MachineHashes(user, mac.Trim().ToLowerInvariant());
+            return m_store.UseComputer(user, tokenHash, machineHashes);
+        }
+
+        /// <summary>How many accounts have a confirmed second factor.</summary>
+        public int ConfirmedCount()
+        {
+            return (int)Math.Min(m_store.CountConfirmed(), int.MaxValue);
+        }
+
+        /// <summary>The accounts that have a confirmed second factor.</summary>
+        public System.Collections.Generic.IReadOnlyList<Guid> ConfirmedAccounts()
+        {
+            return m_store.ConfirmedAccounts();
+        }
+
         private static bool BindsNothing(string mac)
         {
             return String.IsNullOrWhiteSpace(mac) || mac.All(c => c == '0' || c == ':' || c == '-' || Char.IsWhiteSpace(c));

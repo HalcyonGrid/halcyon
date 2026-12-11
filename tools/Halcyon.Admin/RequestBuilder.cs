@@ -64,6 +64,9 @@ namespace Halcyon.Admin
                 {
                     if (param.Type == ParamType.Secret)
                     {
+                        // An optional secret (a second-factor code) is in the request only when the command line says where to read it from.
+                        if (!param.Required && !line.Has(param.OptionName + "-env") && !line.Has(param.OptionName + "-file"))
+                            continue;
                         body.WriteString(param.Name, credentials.Secret(param));
                         bodyProperties++;
                         continue;

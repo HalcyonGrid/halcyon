@@ -162,6 +162,12 @@ namespace Halcyon.AdminApi.Auth
         /// </summary>
         public Halcyon.Framework.TrustedProxies TrustedProxies { get; set; } = Halcyon.Framework.TrustedProxies.None;
 
+        /// <summary>
+        /// The second factor, when the grid has it on (<c>[TwoFactor] enabled</c>); null leaves the login as it was. With it, a login whose password passed and that would otherwise succeed needs <c>code</c> too (a code
+        /// or a recovery code; never a remembered computer's <c>mfa_hash</c>, which is a viewer's), checked through the same guess limits as the viewer login's (ADR 0051 decisions 12 and 14).
+        /// </summary>
+        public Halcyon.Framework.Communications.Services.AccountTwoFactor TwoFactor { get; set; }
+
         /// <summary>The least a failed login takes. Tests shorten it.</summary>
         public TimeSpan FailureFloor { get; set; } = DefaultFailureFloor;
 
@@ -202,16 +208,26 @@ namespace Halcyon.AdminApi.Auth
             /// <summary>The password was right, but a permission change of the account landed while the token was being issued, so the token was born revoked: nothing was issued, and the login should be tried again.</summary>
             public bool Raced { get; init; }
 
+            /// <summary>The password was right and the account has a second factor, and no right <c>code</c> came with it: nothing was issued (ADR 0051 decision 14).</summary>
+            public bool SecondFactorRequired { get; init; }
+
+            /// <summary>The guess limits of the second factor refused the code (this address's or this account's); <see cref="RetryAfter"/> says for how long.</summary>
+            public bool SecondFactorLocked { get; init; }
+
+            /// <summary>The second factor could not be checked (the stored key cannot be opened, or the database did not answer): nothing was issued, never a login let through unasked.</summary>
+            public bool SecondFactorUnavailable { get; init; }
+
             public TimeSpan RetryAfter { get; init; }
 
             public override string ToString()
             {
-                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Busy ? "Outcome(busy)" : Raced ? "Outcome(raced)" : "Outcome(refused)";
+                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Busy ? "Outcome(busy)" : Raced ? "Outcome(raced)"
+                    : SecondFactorRequired || SecondFactorLocked || SecondFactorUnavailable ? "Outcome(second factor)" : "Outcome(refused)";
             }
         }
 
         /// <exception cref="TokenStoreUnavailableException">The token store cannot be reached: the login is refused (fail closed).</exception>
-        public async Task<Outcome> LoginAsync(string name, string password, IPAddress from, ITokenStore store)
+        public async Task<Outcome> LoginAsync(string name, string password, IPAddress from, ITokenStore store, string code = null)
         {
             Stopwatch started = Stopwatch.StartNew();
             string address = from == null ? "an unknown address" : from.ToString();
@@ -284,6 +300,13 @@ namespace Halcyon.AdminApi.Auth
 
             UserProfileData profile = account.Profile;
             Guid userId = profile.ID.Guid;
+
+            // The second factor, only for a login that would otherwise succeed (the password is right and the account holds auth:login), so that a code is never spent on one that fails, and nothing is said of a
+            // second factor to someone who does not know the password.
+            Outcome secondFactor = await Task.Run(() => CheckTheSecondFactor(userId, code, from));
+            if (secondFactor != null)
+                return secondFactor;
+
             IReadOnlyList<EstateRole> roles = m_accounts.EstateRolesOf(userId);
             IReadOnlyList<string> scopes = account.Scopes;
 
@@ -315,6 +338,54 @@ namespace Halcyon.AdminApi.Auth
             m_log.InfoFormat("[ADMIN API]: Account {0} logged in from {1} (token {2}; {3}).", userId, address, issued.Principal.TokenId,
                 scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
             return new Outcome { Issued = issued };
+        }
+
+        /// <summary>Null when the login goes on (no second factor on the account, or a right code or recovery code); otherwise the refusal. Blocks on the guess limits' counters.</summary>
+        private Outcome CheckTheSecondFactor(Guid user, string code, IPAddress from)
+        {
+            Halcyon.Framework.Communications.Services.AccountTwoFactor factor = TwoFactor;
+            if (factor == null)
+                return null;
+
+            try
+            {
+                if (!factor.IsOn(user))
+                    return null;
+
+                string typed = code?.Trim();
+                if (String.IsNullOrEmpty(typed))
+                {
+                    m_log.InfoFormat("[ADMIN API]: Refused a login as account {0}: the account has a second factor and no code came with the password.", user);
+                    return new Outcome { SecondFactorRequired = true };
+                }
+
+                Halcyon.Framework.Communications.Services.CodeCheck check = factor.Verify(user, typed, from);
+                switch (check.Outcome)
+                {
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.Accepted:
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.NotOn:
+                        return null;
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.AcceptedRecovery:
+                        m_log.InfoFormat("[ADMIN API]: Account {0} logged in with a recovery code.", user);
+                        return null;
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.Wrong:
+                        m_log.InfoFormat("[ADMIN API]: Refused a login as account {0}: a wrong second-factor code.", user);
+                        return new Outcome { SecondFactorRequired = true };
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.Locked:
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.AddressRefused:
+                        m_log.WarnFormat("[ADMIN API]: Refused a login as account {0}: too many wrong second-factor codes.", user);
+                        return new Outcome { SecondFactorLocked = true, RetryAfter = check.RetryAfter };
+                    default:
+                        m_log.ErrorFormat("[ADMIN API]: The second factor of account {0} could not be checked ({1}); the login is refused.", user, check.Outcome);
+                        return new Outcome { SecondFactorUnavailable = true };
+                }
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The type only: a message may quote a statement.
+                m_log.ErrorFormat("[ADMIN API]: The second factor of account {0} could not be checked ({1}); the login is refused.", user, e.GetType().Name);
+                return new Outcome { SecondFactorUnavailable = true };
+            }
         }
 
         private readonly record struct Checked(UserProfileData Profile, string Known, string Reason, IReadOnlyList<string> Scopes = null);

@@ -106,6 +106,10 @@ namespace Halcyon.AdminApi.Tests
             ("two-factor key file holds 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", new[] { "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" }),
             ("login answer mfa_hash=5f0c2e7a91b34d68a0f1c3e5b7d9a2c4e6f8b0d1a3c5e7f9b1d3a5c7e9f0b2d4 for the next login", new[] { "5f0c2e7a91b34d68a0f1c3e5b7d9a2c4e6f8b0d1a3c5e7f9b1d3a5c7e9f0b2d4" }),
             ("login form token=492039&mfa_hash=0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0", new[] { "492039", "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0" }),
+            // Stage 2: the admin login's body, and the viewer's request fields, in a line a careless log statement might write.
+            ("POST /v1/auth/login body {\"name\":\"Grid Owner\",\"code\":\"492039\"} 401", new[] { "492039" }),
+            ("POST /v1/auth/login body {\"name\":\"Grid Owner\",\"code\":\"ABCD-EFGH-IJKL-MNOP\"} 200", new[] { "ABCD-EFGH-IJKL-MNOP" }),
+            ("login_to_simulator fields {\"token\":\"492 039\",\"mfa_hash\":\"9c1e5b7a3d2f48a6b0c4e8d2f6a0b4c8e2d6f0a4b8c2e6d0f4a8b2c6e0d4f8a2\",\"mac\":\"aa:bb:cc:dd:ee:01\"}", new[] { "492 039", "9c1e5b7a3d2f48a6b0c4e8d2f6a0b4c8e2d6f0a4b8c2e6d0f4a8b2c6e0d4f8a2" }),
         };
 
         /// <summary>

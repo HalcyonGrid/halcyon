@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -20,7 +21,7 @@ namespace Halcyon.WireGoldens.Tests
     /// The viewer login (Golden/login/): the request a viewer sends, read as the login service reads it, and every answer the login service gives, as the bytes a viewer's parser sees
     /// (<c>XmlRpcWire.SerializeToUtf8</c>, which the HTTP servers send). The answer is built in Hashtables, whose member order differs from process to process, so the recorded
     /// bytes have the members in name order (<see cref="Golden.SortMembers"/>); every other byte is exactly as sent. A viewer reads the members by name.
-    /// The terms-of-service answer (<c>reason</c> <c>tos</c>, brief 123 item C2) is recorded here too, as the answer alone and as the login service gives it; the code has no multi-factor answer yet: a viewer's <c>mfa_hash</c> is read and ignored.
+    /// The terms-of-service answer (<c>reason</c> <c>tos</c>, brief 123 item C2) is recorded here too, as the answer alone and as the login service gives it; the three refusals of the second factor (<c>mfa_challenge</c>, <c>mfa_locked</c>, <c>mfa_unavailable</c>, brief 123 item C5 stage 2) and the success that carries <c>mfa_hash</c> are recorded too, and a viewer's <c>token</c> and <c>mfa_hash</c> are read from the wire as the login service reads them.
     /// </summary>
     [TestFixture]
     public class LoginGoldenTests
@@ -137,6 +138,15 @@ namespace Halcyon.WireGoldens.Tests
         }
 
         [Test]
+        public void TheSuccessfulAnswerAfterACodeCarriesTheMfaHashAsOneMoreMember()
+        {
+            // ADR 0051 decision 12.6 (brief 123 item C5 stage 2): one member more, only after a login that passed with a code; answer-success.xml above has none.
+            LoginResponse login = SuccessfulLogin();
+            login.MfaHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+            Golden.CheckText("login/answer-success-mfa-hash.xml", Sent(login.ToXmlRpcResponse()));
+        }
+
+        [Test]
         public void EveryFailureAnswerIsWrittenAsRecorded()
         {
             Golden.CheckText("login/answer-failed-credentials.xml", Sent(new LoginResponse().CreateLoginFailedResponse()));
@@ -153,6 +163,10 @@ namespace Halcyon.WireGoldens.Tests
             Golden.CheckText("login/answer-grid-error.xml", Sent(new LoginResponse().CreateGridErrorResponse()));
             Golden.CheckText("login/answer-terms-required.xml", Sent(new LoginResponse().CreateTermsRequiredResponse("https://grid.example/terms#http://")));
             Golden.CheckText("login/answer-terms-required-plain-http.xml", Sent(new LoginResponse().CreateTermsRequiredResponse("http://grid.example:8009/terms")));
+            Golden.CheckText("login/answer-mfa-challenge.xml", Sent(new LoginResponse().CreateSecondFactorRequiredResponse()));
+            Golden.CheckText("login/answer-mfa-locked-15-minutes.xml", Sent(new LoginResponse().CreateSecondFactorLockedResponse(TimeSpan.FromMinutes(15))));
+            Golden.CheckText("login/answer-mfa-locked-1-minute.xml", Sent(new LoginResponse().CreateSecondFactorLockedResponse(TimeSpan.FromSeconds(20))));
+            Golden.CheckText("login/answer-mfa-unavailable.xml", Sent(new LoginResponse().CreateSecondFactorUnavailableResponse()));
             Golden.CheckText("login/answer-custom-failure.xml", Sent(new LoginResponse().GenerateFailureResponse("key", "caf\u00e9 \u2603 & <more>", "false")));
         }
 
@@ -223,6 +237,46 @@ namespace Halcyon.WireGoldens.Tests
             TestLogin terms = new TestLogin { Account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 }, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted };
             terms.Terms = new AccountTerms(new NoAcceptances(), new[] { "login" }, () => "2026-12-09", "https://grid.example/terms", null);
             Golden.CheckText("login/service-terms-required.xml", Sent(terms.XmlRpcLoginMethod(ViewerRequest("Test", "User", true, agreeToTos: false), Home)));
+        }
+
+        /// <summary>A second factor on for one account, over an in-memory store: what the login needs to ask for a code.</summary>
+        private static AccountTwoFactor TurnedOn(Guid user, out byte[] key)
+        {
+            Halcyon.Testing.MemoryTwoFactorStore store = new Halcyon.Testing.MemoryTwoFactorStore { Now = DateTimeOffset.UtcNow.ToUnixTimeSeconds() };
+            AccountTwoFactor service = new AccountTwoFactor(store, new TwoFactorKeys(new byte[32].Select((_, i) => (byte)(i + 1)).ToArray()), new MemoryThrottleCounters(), 30, TimeProvider.System);
+            service.Begin(user, out string secret);
+            Totp.TryDecodeBase32(secret, out key);
+            Assert.That(service.Confirm(user, Totp.Code(key, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 30), IPAddress.Loopback, out _), Is.EqualTo(ConfirmOutcome.Confirmed));
+            return service;
+        }
+
+        [Test]
+        public void TheLoginServiceAnswersTheChallengeOfAnAccountWithASecondFactorAsRecorded()
+        {
+            UserProfileData account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 };
+            TestLogin login = new TestLogin { Account = account, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted, TwoFactor = TurnedOn(account.ID.Guid, out _) };
+
+            Golden.CheckText("login/service-mfa-challenge.xml", Sent(login.XmlRpcLoginMethod(ViewerRequest("Test", "User", true), Home)));
+        }
+
+        /// <summary>A viewer's <c>token</c> and <c>mfa_hash</c> as the wire carries them (the recorded request has both, empty): the login service reads a code from the first and a device value from the second.</summary>
+        [Test]
+        public void ATokenAndAnMfaHashAreReadFromTheWireAsTheLoginServiceReadsThem()
+        {
+            UserProfileData account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 };
+            TestLogin login = new TestLogin { Account = account, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted, TwoFactor = TurnedOn(account.ID.Guid, out byte[] key) };
+            string withToken = Input("viewer-request.xml").Replace("<name>token</name><value><string></string></value>", "<name>token</name><value><string>" + Totp.Code(key, DateTimeOffset.UtcNow.ToUnixTimeSeconds()) + "</string></value>");
+            Assert.That(withToken, Is.Not.EqualTo(Input("viewer-request.xml")));
+
+            // The empty fields a viewer that was never asked sends: a challenge. The code in the field: the login goes on (this one has no user store, so it ends where it first needs one).
+            Hashtable empty = (Hashtable)login.XmlRpcLoginMethod(Wire(Input("viewer-request.xml")), Home).Value;
+            Assert.That((string)empty["reason"], Is.EqualTo("mfa_challenge"));
+            Assert.Throws<NullReferenceException>(() => login.XmlRpcLoginMethod(Wire(withToken), Home));
+        }
+
+        private static XmlRpcRequest Wire(string xml)
+        {
+            return new XmlRpcRequest("login_to_simulator", new ArrayList { LibraryShim.Params(XmlRpcWire.DeserializeRequest(xml))[0], "unused", new Uri("http://localhost:8002/") });
         }
 
         /// <summary>

@@ -265,7 +265,7 @@ namespace Halcyon.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(Cfg.DatabaseConnect));
             System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup> adminApiGroups = new System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup>
             {
-                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies }),
+                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies, TwoFactor = m_twoFactor }),
                 Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 // The process routes (shutdown, no restart) and the jobs and their event stream: every API-hosting process serves them (ADR 0037).
                 Halcyon.AdminApi.Operations.ProcessRoutes.Group(new Halcyon.AdminApi.Operations.ProcessControl
@@ -431,6 +431,19 @@ namespace Halcyon.Grid.UserServer
                 }))
                 Environment.Exit(Halcyon.Data.SchemaGate.ExitCode);
 
+            // Two-factor login switched off over accounts that have a second factor in use (the owner's decision of 2026-12-11, ADR 0051 decision 12): no start, the sentence says how many and the way out. The
+            // schema is at the level by now (the gate above), so the table is there.
+            try
+            {
+                TwoFactorSwitch.RefuseStartIfInUse(m_twoFactorSettings.Enabled, new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect));
+            }
+            catch (InvalidOperationException e)
+            {
+                // One Fatal line and the configuration exit code (a restart does not help), as the schema gate does, and not an unhandled exception's dump.
+                m_log.Fatal("[STARTUP]: " + e.Message);
+                Environment.Exit(1);
+            }
+
             new Halcyon.Data.Inventory.MySQL.MySqlInventoryPlugin().Initialize(settings);
         }
 
@@ -539,6 +552,8 @@ namespace Halcyon.Grid.UserServer
                 // The counters of the guess limits are the same shared ones as sign-up's, under their own names; the lock itself is in the database row (core upgrade 25), so every copy of this server sees it.
                 m_twoFactor = new Halcyon.Framework.Communications.Services.AccountTwoFactor(new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect), m_twoFactorSettings.Keys, signUpCounters,
                     m_twoFactorSettings.RememberDays, TimeProvider.System);
+                // The viewer login asks for the code after the password and the terms (ADR 0051 decision 13), and refuses the web login key for an account that has a second factor.
+                m_loginService.TwoFactor = m_twoFactor;
             }
             m_log.InfoFormat("[STARTUP]: Two-factor login: {0}", m_twoFactor == null
                 ? "off ([TwoFactor] enabled is not true)"

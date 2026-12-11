@@ -5,8 +5,11 @@ using Halcyon.AdminApi.Tokens;
 
 namespace Halcyon.AdminApi.Auth
 {
-    /// <summary>The body of <c>POST /v1/auth/login</c>: an avatar's name (<c>First Last</c>) and password.</summary>
-    public sealed record LoginRequest(string Name, string Password);
+    /// <summary>
+    /// The body of <c>POST /v1/auth/login</c>: an avatar's name (<c>First Last</c>) and password, and, for an account with a second factor, <c>code</c> (a code from the authenticator app, or a recovery code). The code is
+    /// optional: an account without a second factor ignores it.
+    /// </summary>
+    public sealed record LoginRequest(string Name, string Password, string Code = null);
 
     /// <summary>The body of <c>POST /v1/tokens</c>: what the service token is for, what it may do, and when it ends (none: when revoked).</summary>
     public sealed record CreateTokenRequest(string Label, IReadOnlyList<string> Scopes, DateTimeOffset? ExpiresAt);
@@ -100,6 +103,9 @@ namespace Halcyon.AdminApi.Auth
     internal static class ApiErrors
     {
         public const string InvalidCredentials = "invalid_credentials";
+
+        /// <summary>The password was right and the account has a second factor, and <c>code</c> was missing or wrong (<c>POST /v1/auth/login</c>, ADR 0051 decision 14).</summary>
+        public const string SecondFactorRequired = "second_factor_required";
         public const string InvalidRequest = "invalid_request";
         public const string ScopeNotHeld = "scope_not_held";
 

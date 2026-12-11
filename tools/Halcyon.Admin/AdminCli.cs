@@ -134,7 +134,26 @@ namespace Halcyon.Admin
 
                 ApiResponse response;
                 using (ApiClient client = new ApiClient(baseUri, token, env, TimeSpan.FromSeconds(seconds)))
-                    response = await client.SendAsync(plan, cancel);
+                {
+                    try
+                    {
+                        response = await client.SendAsync(plan, cancel);
+                    }
+                    catch (ApiFailure e) when (command.IssuesToken && e.Code == "second_factor_required" && !HasCode(plan))
+                    {
+                        // The password was right and the account has a second factor. With a terminal the code is asked for here, without echo, and the same request goes once more with it (the password is not
+                        // asked again); never a second time, so a wrong code is a refusal and not a loop of guesses. With none, the refusal says how to give it.
+                        string typed = env.ReadSecret("Code: ", cancel)?.Trim();
+                        if (string.IsNullOrEmpty(typed))
+                        {
+                            env.Error.WriteLine("halcyon-admin: this account has a second factor: give the code with --code-env VAR or --code-file FILE (a recovery code works too).");
+                            throw;
+                        }
+
+                        plan = WithCode(plan, typed);
+                        response = await client.SendAsync(plan, cancel);
+                    }
+                }
 
                 // --keep-stopped: only once the stop was accepted (a wrong confirm, an unknown region or a busy one is refused above and the definition is left alone).
                 if (command.KeepStoppedOption && line.Has("keep-stopped"))
@@ -161,6 +180,19 @@ namespace Halcyon.Admin
             {
                 return ReportFailure(env, e, json);
             }
+        }
+
+        private static bool HasCode(PlannedRequest plan)
+        {
+            return plan.Body != null && JsonNode.Parse(plan.Body) is JsonObject body && body.ContainsKey("code");
+        }
+
+        /// <summary>The same request with <c>code</c> in its body. The body is patched, not built again, so that nothing else (the password above all) is read or asked for a second time.</summary>
+        private static PlannedRequest WithCode(PlannedRequest plan, string code)
+        {
+            JsonObject body = (JsonObject)JsonNode.Parse(plan.Body);
+            body["code"] = code;
+            return new PlannedRequest { Command = plan.Command, PathAndQuery = plan.PathAndQuery, Body = body.ToJsonString(), Xml = plan.Xml, IdempotencyKey = plan.IdempotencyKey };
         }
 
         /// <summary>

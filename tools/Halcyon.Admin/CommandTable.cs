@@ -31,6 +31,9 @@ namespace Halcyon.Admin
 
         private static ParamSpec Offset() => Query("offset", ParamType.Integer, "Where in the list to start (0 to " + MaxOffset + "); the answer's next offset continues it.", min: 0, max: MaxOffset);
 
+        /// <summary>An optional secret (a second-factor code): never an option's value; read from <c>--NAME-env</c> or <c>--NAME-file</c> when either is given, and left out of the request when neither is.</summary>
+        private static ParamSpec OptionalSecret(string name, string arg, string help) => new ParamSpec { Name = name, In = ParamIn.Body, Type = ParamType.Secret, Required = false, Arg = arg, Help = help };
+
         private static ParamSpec Password(string help, bool confirm) => new ParamSpec { Name = "password", In = ParamIn.Body, Type = ParamType.Secret, Required = true, Arg = "PASSWORD", Help = help, Confirm = confirm };
 
         private static string DefaultArg(ParamType type)
@@ -152,10 +155,12 @@ namespace Halcyon.Admin
                 {
                     Body("name", ParamType.String, "The avatar's name, \"First Last\".", required: true, arg: "\"First Last\""),
                     Password("The password is asked for at the terminal without echo, or read from the variable (--password-env) or file (--password-file) you name.", confirm: false),
+                    OptionalSecret("code", "CODE", "For an account with a second factor: the code from the authenticator app, or a recovery code, read from the variable (--code-env) or file (--code-file) you name. Without either, when the grid asks for a code and there is a terminal, it is asked for there without echo, and the login is sent once more."),
                 },
                 Examples = new[]
                 {
                     "halcyon-admin login --name \"Grid Owner\"                          # asks for the password; prints the token",
+                    "halcyon-admin login --name \"Grid Owner\"                          # an account with a second factor: asks for the code after the password",
                     "export HALCYON_ADMIN_TOKEN=$(halcyon-admin login --name \"Grid Owner\" --password-env GRID_PASSWORD)",
                     "halcyon-admin login --name \"Grid Owner\" --token-out ~/.halcyon-token   # the token goes to a file only you can read",
                 },
@@ -271,6 +276,12 @@ namespace Halcyon.Admin
                 View = ViewSpec.Record("removed", "sessionsEnded", "revocation"),
                 Summary = "Removes an account's two-factor login for a resident who lost the authenticator and every recovery code: the key, the recovery codes and the remembered computers go, and the account's browser sessions and admin tokens end. You must hold every scope the account holds.",
                 Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "reset-all-two-factor", Method = "POST", Route = "/v1/users/two-factor/reset-all", Needs = "users:write", Destructive = true,
+                View = ViewSpec.Record("reset", "skipped", "failed", "sessionsEnded"),
+                Summary = "Removes the second factor of every account that has one, for the operator who is switching two-factor login off (a grid with the switch off does not start while any account has one): switch [TwoFactor] enabled on, run this, then switch it off. Each account's rule applies, as for reset-two-factor: an account that holds a scope you lack is skipped and counted, never silently. Says how many were reset, skipped and failed, and how many browser sessions ended; never which account.",
             },
             new CommandSpec
             {

@@ -43,6 +43,12 @@ namespace Halcyon.Framework.Communications.Services
         public const string RegionUnavailable = "region_unavailable";
         /// <summary>The password was right, the terms are asked at login (<c>[Terms] require</c> holds <c>login</c>) and the account has not accepted the current version: answered with the reason <c>tos</c> (ADR 0051 decision 13).</summary>
         public const string TermsRequired = "terms_required";
+        /// <summary>The password was right, the account has a second factor and no code or remembered computer came with it: answered with the challenge (<c>mfa_challenge</c>, ADR 0051 decision 13).</summary>
+        public const string SecondFactorRequired = "second_factor_required";
+        /// <summary>The password was right and the code (or recovery code) sent was wrong: answered with the challenge again; the wrong code is counted against the guess limits.</summary>
+        public const string SecondFactorFailed = "second_factor_failed";
+        /// <summary>The guess limits refused the second factor (this address's or this account's): answered <c>mfa_locked</c>.</summary>
+        public const string SecondFactorLocked = "second_factor_locked";
         /// <summary>Anything else: an exception while logging in.</summary>
         public const string Error = "error";
 
@@ -56,7 +62,7 @@ namespace Halcyon.Framework.Communications.Services
         private static readonly string[] Outcomes =
         {
             Success, BadRequest, IpBanned, ViewerBlocked, Busy, BusyAddress, Throttled, BadCredentials, PasswordResetRequired, Blocked, AlreadyLoggedIn,
-            InventoryFailed, RegionUnavailable, TermsRequired, Error,
+            InventoryFailed, RegionUnavailable, TermsRequired, SecondFactorRequired, SecondFactorFailed, SecondFactorLocked, Error,
         };
 
         private static readonly TagList[] OutcomeTags = Array.ConvertAll(Outcomes, outcome => new TagList { { "halcyon.outcome", outcome } });

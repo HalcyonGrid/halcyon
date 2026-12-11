@@ -436,6 +436,59 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_store.Delete(m_alice), Is.False, "nothing left to delete");
         }
 
+        // The computer read back, and the confirmed accounts (item C5 stage 2)
+
+        [Test]
+        public void ARememberedComputerPassesOnceItsHashAndMachineHashMatchAndItsLastUseIsWritten()
+        {
+            m_store.AddComputer(m_alice, new string('a', 64), new string('b', 64), "Firestorm", 30);
+            Sql("UPDATE account_remembered_computers SET last_used = 1 WHERE user_id = '" + m_alice + "'");
+
+            Assert.That(m_store.UseComputer(m_alice, new string('a', 64), new[] { new string('b', 64) }), Is.True);
+
+            Assert.That(Scalar("SELECT last_used FROM account_remembered_computers WHERE user_id = '" + m_alice + "'"), Is.Not.EqualTo("1"));
+        }
+
+        [Test]
+        public void AComputerDoesNotPassForAnotherAccountAnotherHashAnotherMachineOrAfterItLapsed()
+        {
+            m_store.AddComputer(m_alice, new string('a', 64), new string('b', 64), "Firestorm", 30);
+
+            Assert.That(m_store.UseComputer(m_bob, new string('a', 64), new[] { new string('b', 64) }), Is.False);
+            Assert.That(m_store.UseComputer(m_alice, new string('c', 64), new[] { new string('b', 64) }), Is.False);
+            Assert.That(m_store.UseComputer(m_alice, new string('a', 64), new[] { new string('c', 64) }), Is.False);
+            Assert.That(m_store.UseComputer(m_alice, new string('a', 64), Array.Empty<string>()), Is.False);
+
+            Sql("UPDATE account_remembered_computers SET expires = UNIX_TIMESTAMP() - 1 WHERE user_id = '" + m_alice + "'");
+            Assert.That(m_store.UseComputer(m_alice, new string('a', 64), new[] { new string('b', 64) }), Is.False);
+        }
+
+        [Test]
+        public void AComputerThatBoundNothingPassesWithAnyMachineValueAndAnyOfTheKeysHashesFindsABoundOne()
+        {
+            m_store.AddComputer(m_alice, new string('a', 64), "", "Firestorm", 30);
+            m_store.AddComputer(m_alice, new string('d', 64), new string('e', 64), "Firestorm", 30);
+
+            Assert.That(m_store.UseComputer(m_alice, new string('a', 64), new[] { new string('f', 64) }), Is.True);
+            Assert.That(m_store.UseComputer(m_alice, new string('a', 64), Array.Empty<string>()), Is.True);
+            Assert.That(m_store.UseComputer(m_alice, new string('d', 64), new[] { new string('f', 64), new string('e', 64) }), Is.True, "the current key's hash and the previous key's: either finds it");
+        }
+
+        [Test]
+        public void TheConfirmedAccountsAreCountedAndListedAndABegunKeyIsNot()
+        {
+            Assert.That(Begin(m_alice), Is.True);
+            Assert.That(Begin(m_bob), Is.True);
+            long before = m_store.CountConfirmed();
+            Assert.That(m_store.ConfirmedAccounts(), Does.Not.Contain(m_alice).And.Not.Contain(m_bob));
+
+            TwoFactorRow pending = m_store.Get(m_alice);
+            Assert.That(m_store.Confirm(m_alice, pending.Nonce, 1, Hashes("a", 10)), Is.True);
+
+            Assert.That(m_store.CountConfirmed(), Is.EqualTo(before + 1));
+            Assert.That(m_store.ConfirmedAccounts(), Does.Contain(m_alice).And.Not.Contain(m_bob));
+        }
+
         // The service over the real store: two checks at once, one wins
 
         [Test]

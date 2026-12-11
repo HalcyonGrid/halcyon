@@ -148,6 +148,7 @@ namespace Halcyon.AdminApi.Auth
                         Lacking = (id, held) => accountRows.LacksToTakeOver(id, held),
                         Reset = twoFactor.TurnOff,
                         ForgetComputers = twoFactor.ForgetComputers,
+                        ConfirmedAccounts = twoFactor.ConfirmedAccounts,
                     });
                 }
             };

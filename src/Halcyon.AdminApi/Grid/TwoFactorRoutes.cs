@@ -21,6 +21,12 @@ namespace Halcyon.AdminApi.Grid
     /// <summary>The answer of a reset: whether the account had a second factor to remove, how many browser sessions ended, and what became of its admin API tokens (<c>applied</c>, <c>recorded</c>, <c>no_store</c>, <c>failed</c>, or <c>not_needed</c> when nothing was removed).</summary>
     public sealed record TwoFactorResetResponse(bool Removed, int SessionsEnded, string Revocation);
 
+    /// <summary>
+    /// The answer of the reset of every account's second factor: how many accounts were reset, how many were skipped because the caller does not hold every scope the account holds (the rule of the single reset), how many
+    /// failed (the database did not answer for them: their second factor stays), and how many browser sessions ended in all. Never which account.
+    /// </summary>
+    public sealed record TwoFactorResetAllResponse(int Reset, int Skipped, int Failed, int SessionsEnded);
+
     /// <summary>The answer of forgetting an account's remembered computers: how many were forgotten.</summary>
     public sealed record ForgottenComputersResponse(int Forgotten);
 
@@ -35,6 +41,9 @@ namespace Halcyon.AdminApi.Grid
         public Func<Guid, bool> Reset { get; set; }
 
         public Func<Guid, int> ForgetComputers { get; set; }
+
+        /// <summary>The accounts that have a confirmed second factor: what the reset of every second factor walks.</summary>
+        public Func<IReadOnlyList<Guid>> ConfirmedAccounts { get; set; }
     }
 
     /// <summary>
@@ -42,12 +51,15 @@ namespace Halcyon.AdminApi.Grid
     /// <list type="bullet">
     /// <item><c>GET /v1/users/{id}/two-factor</c> (<c>users:read</c>): the state and the counts of <see cref="TwoFactorModel"/>.</item>
     /// <item><c>DELETE /v1/users/{id}/two-factor</c> (<c>users:write</c>, and every scope the account holds, as taking over an account asks): removes the key, the recovery codes and the remembered computers, ends the account's browser sessions and its admin API tokens. For the resident who lost the authenticator and every recovery code.</item>
+    /// <item><c>POST /v1/users/two-factor/reset-all</c> (<c>users:write</c>): the reset above for every account that has a second factor, for the operator who turns the switch off (a grid with the switch off and a second factor in use does not start). An account whose scopes the caller does not all hold is skipped and counted.</item>
     /// <item><c>DELETE /v1/users/{id}/remembered-computers</c> (the same guards): forgets the remembered computers and nothing else.</item>
     /// </list>
     /// A store that cannot answer is <c>503</c> and says nothing of why. The audit line carries the account's id as <c>subject</c> and nothing of a key or a code.
     /// </summary>
     public static class TwoFactorRoutes
     {
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
         /// <summary>The model of a status of the service.</summary>
         public static TwoFactorModel ModelOf(TwoFactorStatus status)
         {
@@ -74,6 +86,13 @@ namespace Halcyon.AdminApi.Grid
                 .WithSummary("Removes an account's two-factor login: the key, the recovery codes and the remembered computers, and ends the account's browser sessions and admin API tokens. For a resident who lost the authenticator and every recovery code. The caller must hold every scope the account holds (403 forbidden otherwise, nothing changed). Idempotent: an account with none answers removed false. 404 user_not_found; 503 when the database cannot be reached (nothing ended).")
                 .Produces<TwoFactorResetResponse>(StatusCodes.Status200OK)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPost("/two-factor/reset-all", (HttpContext context, AdminOperations ops) => ResetAll(control, context, ops))
+                .RequireScope(Scopes.UsersWrite)
+                .WithName("resetAllTwoFactor")
+                .WithSummary("Removes the second factor of every account that has one, as the reset of one account does (the key, the recovery codes, the remembered computers; the account's browser sessions and admin API tokens end): for the operator who is switching two-factor login off, which a grid does not start with while any account has one. Each account's rule applies: an account that holds a scope the caller lacks is skipped and counted, never silently. Answers how many were reset, skipped and failed (their second factor stays), and how many browser sessions ended; never which account. 503 when the list cannot be read (nothing changed).")
+                .Produces<TwoFactorResetAllResponse>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
             group.MapDelete("/{id}/remembered-computers", (string id, HttpContext context, AdminOperations ops) => Forget(control, id, context, ops))
                 .RequireScope(Scopes.UsersWrite)
@@ -152,6 +171,66 @@ namespace Halcyon.AdminApi.Grid
                 {
                     return Task.FromResult(Unavailable(e));
                 }
+            });
+        }
+
+        private static Task<IResult> ResetAll(TwoFactorControl control, HttpContext context, AdminOperations ops)
+        {
+            return ops.RunAsync(context, new OperationSpec("user.two-factor-reset-all", "userserver", RateClass.Write), null, () =>
+            {
+                IReadOnlyList<Guid> accounts;
+                try
+                {
+                    accounts = control.ConfirmedAccounts();
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    return Task.FromResult(Unavailable(e));
+                }
+
+                IReadOnlyList<string> held = AccessRoutes.Held(context.Principal());
+                int reset = 0;
+                int skipped = 0;
+                int failed = 0;
+                int sessions = 0;
+                foreach (Guid user in accounts)
+                {
+                    try
+                    {
+                        // The rule of the single reset. A row whose account is gone (null) holds no scope: it is removed, which only helps the operator out of a start-up refusal.
+                        IReadOnlyList<string> lacking = control.Lacking(user, held);
+                        if (lacking != null && lacking.Count > 0)
+                        {
+                            skipped++;
+                            continue;
+                        }
+
+                        if (!control.Reset(user))
+                            continue;
+
+                        reset++;
+                        try
+                        {
+                            sessions += WebSessionEnding.Account(new UUID(user), "two-factor reset");
+                            PrincipalInvalidation.User(new UUID(user), "two-factor reset");
+                        }
+                        catch (Exception e) when (!(e is OutOfMemoryException))
+                        {
+                            // The second factor is gone: the account is reset, and only the ending of what it was let in with did not finish.
+                            m_log.WarnFormat("[ADMIN API]: The sessions of one account whose second factor was reset could not all be ended ({0}).", e.GetType().Name);
+                        }
+                    }
+                    catch (Exception e) when (!(e is OutOfMemoryException))
+                    {
+                        // One account's failure does not stop the others; it is counted, and the type is all that is said.
+                        failed++;
+                        m_log.WarnFormat("[ADMIN API]: The second factor of one account could not be reset ({0}).", e.GetType().Name);
+                    }
+                }
+
+                if (skipped > 0)
+                    m_log.InfoFormat("[ADMIN API]: Reset of every second factor: {0} reset, {1} skipped (the caller lacks a scope the account holds), {2} failed.", reset, skipped, failed);
+                return Task.FromResult(OperationOutcome.Ok(new TwoFactorResetAllResponse(reset, skipped, failed, sessions)));
             });
         }
 

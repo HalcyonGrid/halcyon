@@ -34,6 +34,8 @@ terminal without echo (twice, when you are choosing one), or read the variable n
 
 ### Getting a token
 
+**An account with a second factor** (two-factor login on, [getting-in.md](getting-in.md#two-factor-login)) is asked for a code after the password. Like the password, the code is never an option's value: give `--code-env VAR` (the variable that holds it) or `--code-file FILE` (`-` is standard input), or leave both out and, when the grid answers `second_factor_required` and there is a terminal, `login` asks `Code:` without echo and sends the login **once** more (the password is not asked again; a wrong code is a refusal, never a loop). With no terminal the refusal says to give `--code-env` or `--code-file`. A recovery code works in place of a code. A login for an account without a second factor sends no code at all.
+
 ```sh
 # A login token (an hour idle, twelve in all). Standard output is the token and nothing else:
 export HALCYON_ADMIN_TOKEN=$(halcyon-admin login --name "Grid Owner")
@@ -99,7 +101,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | --- | --- | --- |
 | `health` | `GET /v1/health` | nothing |
 | `capabilities` | `GET /v1/capabilities` | nothing |
-| `login --name "First Last"` | `POST /v1/auth/login` | nothing (the account must hold `auth:login`) |
+| `login --name "First Last" [--code-env VAR \| --code-file FILE]` | `POST /v1/auth/login` | nothing (the account must hold `auth:login`) |
 | `logout` | `POST /v1/auth/logout` | a token |
 | `token whoami` | `GET /v1/auth/whoami` | a token |
 | `token create --label L --scope S ... [--expires-at WHEN]` | `POST /v1/tokens` | `tokens:admin` |
@@ -112,6 +114,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `user terms ID` | `GET /v1/users/{id}/terms`: the versions of the terms the account accepted, newest first, with when and how (`sign-up`, `login`, `account-page`), then the version in force and whether the account accepted it | `users:read` |
 | `user two-factor ID` | `GET /v1/users/{id}/two-factor` (the user server, with `[TwoFactor] enabled`): whether the account has two-factor login (`off`, `pending`, `on`), when it was turned on, how many recovery codes are unused, how many computers are remembered and until when it is locked. Never a key or a code | `users:read` |
 | `user reset-two-factor ID` | `DELETE /v1/users/{id}/two-factor`: removes the key, the recovery codes and the remembered computers of an account whose resident lost the authenticator and every recovery code, and ends its browser sessions and admin tokens. You must hold every scope the account holds | `users:write` |
+| `user reset-all-two-factor` | `POST /v1/users/two-factor/reset-all`: removes the second factor of every account that has one, for the operator who is switching two-factor login off (a user server with the switch off does not start while any account has one): switch `[TwoFactor] enabled` on, run this, switch it off. It asks first (`--yes` skips). Each account's rule applies, as for `reset-two-factor`: an account that holds a scope you lack is skipped and counted. Prints `reset`, `skipped`, `failed` and `sessionsEnded`, never which account | `users:write` |
 | `user forget-computers ID` | `DELETE /v1/users/{id}/remembered-computers`: forgets the computers the account asked the grid to remember; the second factor stays | `users:write` |
 | `user password-stats` | `GET /v1/users/password-stats` | `users:read` |
 | `user passwd ID` | `PUT /v1/users/{id}/password` | `users:write` |

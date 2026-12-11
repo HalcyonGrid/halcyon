@@ -34,7 +34,7 @@ namespace Halcyon.AdminApi.Auth
                 group.MapPost("/login", (LoginRequest body, HttpContext context, ITokenStore store) => Login(login, body, context, store))
                     .AllowWithoutToken()
                     .WithName("login")
-                    .WithSummary("Logs in with an avatar's name and password; the token in the answer is shown this once. Throttled by name and address.")
+                    .WithSummary("Logs in with an avatar's name and password (and, for an account with a second factor, code: a code from the authenticator app or a recovery code); the token in the answer is shown this once. Throttled by name and address; wrong codes are limited too.")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status429TooManyRequests,
                         StatusCodes.Status503ServiceUnavailable);
 
@@ -76,7 +76,7 @@ namespace Halcyon.AdminApi.Auth
             AdminLogin.Outcome outcome;
             try
             {
-                outcome = await login.LoginAsync(body.Name, body.Password, ClientAddress(context, login.TrustedProxies), store);
+                outcome = await login.LoginAsync(body.Name, body.Password, ClientAddress(context, login.TrustedProxies), store, body.Code);
             }
             catch (TokenStoreUnavailableException)
             {
@@ -88,6 +88,18 @@ namespace Halcyon.AdminApi.Auth
                 context.Response.Headers.RetryAfter = Math.Max(1, (long)Math.Ceiling(outcome.RetryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                 return Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many login attempts for this name or from this address; try again later.");
             }
+
+            if (outcome.SecondFactorRequired)
+                return Error(StatusCodes.Status401Unauthorized, ApiErrors.SecondFactorRequired, "The account has a second factor: give code, from the authenticator app or one of the recovery codes.");
+
+            if (outcome.SecondFactorLocked)
+            {
+                context.Response.Headers.RetryAfter = Math.Max(1, (long)Math.Ceiling(outcome.RetryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                return Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many wrong codes for this account or from this address; try again later.");
+            }
+
+            if (outcome.SecondFactorUnavailable)
+                return Unavailable();
 
             if (outcome.Busy || outcome.Raced)
             {

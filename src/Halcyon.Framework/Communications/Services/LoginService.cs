@@ -441,11 +441,22 @@ namespace Halcyon.Framework.Communications.Services
                 }
                 else
                 {
-                    // The terms (ADR 0051 decisions 8 and 13, brief 123 item C2): after the password and the login level, before the former session is ended and before any agent is made, so that a login
-                    // that stops here has changed nothing. Later stages put the second factor between this and the record.
-                    XmlRpcResponse termsAnswer = CheckTheTerms(userProfile, requestData, logResponse, ref outcome);
+                    // The order of the checks (ADR 0051 decision 13): the password and the login level (above), then the terms asked, then the second factor, and only after all of them is anything changed: the
+                    // acceptance of the terms recorded, the former session ended, the agent made. A login that stops at the terms or at the second factor has changed nothing and ended no one's session.
+                    XmlRpcResponse termsAnswer = CheckTheTerms(userProfile, requestData, logResponse, ref outcome, out bool recordTerms);
                     if (termsAnswer != null)
                         return termsAnswer;
+
+                    XmlRpcResponse secondFactorAnswer = CheckTheSecondFactor(userProfile, requestData, IPaddr, logResponse, ref outcome, out bool rememberComputer);
+                    if (secondFactorAnswer != null)
+                        return secondFactorAnswer;
+
+                    if (recordTerms)
+                    {
+                        XmlRpcResponse recordAnswer = RecordTheTerms(userProfile, logResponse, ref outcome);
+                        if (recordAnswer != null)
+                            return recordAnswer;
+                    }
 
                     // If we already have a session...
                     if (userProfile.CurrentAgent != null && userProfile.CurrentAgent.AgentOnline)
@@ -553,6 +564,9 @@ namespace Halcyon.Framework.Communications.Services
                             userProfile.LastLogin = userProfile.CurrentAgent.LoginTime;
                             CommitAgent(ref userProfile);
                             AddWebSignIn(logResponse, agentID, userProfile.CurrentAgent.SessionID);
+                            // Remembered only now, when the whole login has succeeded: a login that failed after the code remembers no computer.
+                            if (rememberComputer)
+                                AddRememberedComputer(logResponse, agentID.Guid, requestData, clientChannel + " " + clientVersion);
 
                             // If we reach this point, then the login has successfully logged onto the grid
                             m_log.DebugFormat(
@@ -627,9 +641,11 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>
         /// Asks the terms of an account whose password has passed and whose level lets it in. Null when the login goes on (the terms are not asked here, were accepted, or were accepted just now and recorded); otherwise the
         /// answer to send, with <paramref name="outcome"/> set: <c>tos</c> for an account that has not accepted and did not agree, a refusal for a store that cannot answer (never a login let through unasked).
+        /// <paramref name="record"/> is true when the account agreed just now and the acceptance is still to be recorded (<see cref="RecordTheTerms"/>).
         /// </summary>
-        private XmlRpcResponse CheckTheTerms(UserProfileData account, Hashtable requestData, LoginResponse logResponse, ref string outcome)
+        private XmlRpcResponse CheckTheTerms(UserProfileData account, Hashtable requestData, LoginResponse logResponse, ref string outcome, out bool record)
         {
+            record = false;
             AccountTerms terms = Terms;
             if (terms == null || !terms.AtLogin || terms.Version == null)
                 return null;
@@ -647,8 +663,9 @@ namespace Halcyon.Framework.Communications.Services
                     return logResponse.CreateTermsRequiredResponse(terms.LoginMessage());
                 }
 
-                // The client's word is the acceptance, as a ticked box is (ADR 0051 decision 8.6). Recorded before the former session is ended.
-                terms.Record(user, TermsRules.ViaLogin);
+                // The client's word is the acceptance, as a ticked box is (ADR 0051 decision 8.6). It is recorded by RecordTheTerms, after the second factor and before the former session is ended: an acceptance that
+                // came with a login that then stopped at the second factor is not recorded.
+                record = true;
                 return null;
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
@@ -657,6 +674,119 @@ namespace Halcyon.Framework.Communications.Services
                 m_log.ErrorFormat("[LOGIN END]: XMLRPC The terms could not be checked or recorded ({0}); the login is refused.", e.GetType().Name);
                 outcome = LoginMetrics.Error;
                 return logResponse.CreateTermsUnavailableResponse();
+            }
+        }
+
+        /// <summary>
+        /// Records the acceptance <see cref="CheckTheTerms"/> found in the request, once the second factor has passed (ADR 0051 decision 13). Null when it is recorded; otherwise the refusal to send (the terms store did not
+        /// answer: never a login let through unasked).
+        /// </summary>
+        private XmlRpcResponse RecordTheTerms(UserProfileData account, LoginResponse logResponse, ref string outcome)
+        {
+            try
+            {
+                Terms.Record(account.ID.Guid, TermsRules.ViaLogin);
+                return null;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The type only: a message may quote a statement.
+                m_log.ErrorFormat("[LOGIN END]: XMLRPC The terms could not be checked or recorded ({0}); the login is refused.", e.GetType().Name);
+                outcome = LoginMetrics.Error;
+                return logResponse.CreateTermsUnavailableResponse();
+            }
+        }
+
+        /// <summary>The second factor, when the grid has it on (<c>[TwoFactor] enabled</c>); null leaves every login as it was, and every answer.</summary>
+        public AccountTwoFactor TwoFactor { get; set; }
+
+        /// <summary>
+        /// The second factor of an account whose password has passed, whose level lets it in and whose terms are settled (ADR 0051 decision 13). Null when the login goes on: the grid has none, the account has none (a
+        /// <c>token</c> or <c>mfa_hash</c> it sent is ignored, and no outcome is counted), a remembered computer's <c>mfa_hash</c> passed, or the <c>token</c> was a right code or recovery code
+        /// (<paramref name="remember"/> then says whether to remember this computer: after a code, not after a recovery code and not after a remembered computer). Otherwise the answer to send, with
+        /// <paramref name="outcome"/> set: the challenge for no code or a wrong one, <c>mfa_locked</c> for a refusal by the guess limits, <c>mfa_unavailable</c> for a key that cannot be opened or a store that cannot answer
+        /// (never a login let through unasked). A viewer sends <c>token</c> and <c>mfa_hash</c> as empty strings when it was not asked: empty is absent.
+        /// </summary>
+        internal XmlRpcResponse CheckTheSecondFactor(UserProfileData account, Hashtable requestData, IPAddress address, LoginResponse logResponse, ref string outcome, out bool remember)
+        {
+            remember = false;
+            AccountTwoFactor factor = TwoFactor;
+            if (factor == null)
+                return null;
+
+            try
+            {
+                Guid user = account.ID.Guid;
+                if (!factor.IsOn(user))
+                    return null;
+
+                string device = (requestData["mfa_hash"] as string)?.Trim();
+                if (!String.IsNullOrEmpty(device) && factor.CheckComputer(user, device, requestData["mac"] as string))
+                    return null;
+
+                string token = (requestData["token"] as string)?.Trim();
+                if (String.IsNullOrEmpty(token))
+                {
+                    m_log.InfoFormat("[LOGIN END]: XMLRPC Account {0} has a second factor; asking for the code.", user);
+                    outcome = LoginMetrics.SecondFactorRequired;
+                    return logResponse.CreateSecondFactorRequiredResponse();
+                }
+
+                CodeCheck check = factor.Verify(user, token, address);
+                switch (check.Outcome)
+                {
+                    case CodeOutcome.Accepted:
+                        remember = true;
+                        return null;
+                    case CodeOutcome.AcceptedRecovery:
+                        m_log.InfoFormat("[LOGIN END]: XMLRPC Account {0} logged in with a recovery code.", user);
+                        return null;
+                    case CodeOutcome.NotOn:
+                        // Turned off between the two reads: nothing to ask.
+                        return null;
+                    case CodeOutcome.Wrong:
+                        m_log.InfoFormat("[LOGIN END]: XMLRPC Account {0} sent a wrong second-factor code.", user);
+                        outcome = LoginMetrics.SecondFactorFailed;
+                        return logResponse.CreateSecondFactorRequiredResponse();
+                    case CodeOutcome.Locked:
+                    case CodeOutcome.AddressRefused:
+                        m_log.WarnFormat("[LOGIN]: Refusing the second factor of account {0}: too many wrong codes.", user);
+                        outcome = LoginMetrics.SecondFactorLocked;
+                        return logResponse.CreateSecondFactorLockedResponse(check.RetryAfter);
+                    default:
+                        // Unreadable (the key that sealed the row is not one this server holds) or Unavailable: refused, and said as such.
+                        m_log.ErrorFormat("[LOGIN END]: XMLRPC The second factor of account {0} could not be checked ({1}); the login is refused.", user, check.Outcome);
+                        outcome = LoginMetrics.Error;
+                        return logResponse.CreateSecondFactorUnavailableResponse();
+                }
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The type only: a message may quote a statement.
+                m_log.ErrorFormat("[LOGIN END]: XMLRPC The second factor could not be checked ({0}); the login is refused.", e.GetType().Name);
+                remember = false;
+                outcome = LoginMetrics.Error;
+                return logResponse.CreateSecondFactorUnavailableResponse();
+            }
+        }
+
+        /// <summary>
+        /// Remembers the computer of a login that passed with a right code, and puts its device value in the answer as <c>mfa_hash</c> (<paramref name="viewer"/> is the name to show the resident in the list of
+        /// computers). The login has succeeded by now: this never throws, and a store that fails leaves the login without the value (the resident is asked again next time).
+        /// </summary>
+        public void AddRememberedComputer(LoginResponse response, Guid user, Hashtable requestData, string viewer)
+        {
+            AccountTwoFactor factor = TwoFactor;
+            if (factor == null)
+                return;
+
+            try
+            {
+                response.MfaHash = factor.RememberComputer(user, requestData["mac"] as string, viewer);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[LOGIN END]: The computer could not be remembered ({0}); the login goes on without it.", e.GetType().Name);
             }
         }
 
@@ -1240,12 +1370,33 @@ namespace Halcyon.Framework.Communications.Services
             m_userManager.StoreWebLoginKey(account, key);
         }
 
+        private bool SecondFactorIsOn(UserProfileData profile)
+        {
+            AccountTwoFactor factor = TwoFactor;
+            if (factor == null)
+                return false;
+            try
+            {
+                return factor.IsOn(profile.ID.Guid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[LOGIN]: The second factor could not be looked at ({0}); a web login key is refused.", e.GetType().Name);
+                return true;
+            }
+        }
+
         public virtual bool AuthenticateUser(UserProfileData profile, UUID webloginkey)
         {
             m_log.InfoFormat("[LOGIN]: Authenticating {0} {1} ({2})", profile.FirstName, profile.SurName, profile.ID);
 
             // An account the website blocked stays blocked whatever key it holds.
             if (PasswordVerifier.IsBlocked(profile))
+                return false;
+
+            // The key is a login without the password's second half: an account with a confirmed second factor is not let in by it (ADR 0051 decision 12, brief 123 item C5 stage 2). A store that cannot answer
+            // refuses too, never "has none".
+            if (SecondFactorIsOn(profile))
                 return false;
 
             // The stored key, not the profile's: the profile is a cached copy, and a password change clears the key (brief 123 item C3 stage 0). The nil id is no key.
