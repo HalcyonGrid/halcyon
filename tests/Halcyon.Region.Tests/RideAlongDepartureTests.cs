@@ -34,7 +34,7 @@ namespace Halcyon.Region.Tests
         private readonly List<ScenePresence> m_riders = new List<ScenePresence>();
 
         /// <summary>The way out of the region left: the local comms, with a record of what goes over it and in what order.</summary>
-        private sealed class Wire : IInterregionCommsOut
+        internal sealed class Wire : IInterregionCommsOut
         {
             private readonly LocalInterregionComms m_inner;
             public readonly List<string> Order = new List<string>();

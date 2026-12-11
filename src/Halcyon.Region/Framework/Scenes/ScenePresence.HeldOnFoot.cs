@@ -101,12 +101,18 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         private void ConsiderPassingOnFoot(JoltCharacter pa)
         {
-            if (IsBot || Volatile.Read(ref m_footPassing) != 0)
-                return;
+            if (IsBot || Volatile.Read(ref m_footPassing) != 0 || RideAlongInProgress != null)
+                return;   // (a rider whose ride is crossing goes with it: PassOnWithRideAsync)
 
             Vector3 pos = pa.Position;
             Vector3 velocity = pa.Velocity;
             Vector3 ahead = pos + velocity * (0.0156f * 2.0f);   // the interpolation a root's crossing looks ahead by
+
+            // A rider that its ride carries over the line, within the reach and where the neighbour's copy lets it be, starts no crossing of its own: the ride's crossing takes it (ADR 0050 points 5, 8 and 12), as for a root
+            UpdateRide();
+            if (m_ride != null && !Util.IsValidRegionXY(ahead) && MayStayOutside(ahead) && MayStayOutside(pos))
+                return;
+
             FootBorder border = m_footBorder;
             if (IsOutsideRegion(ahead))
                 m_footBorder = border = new FootBorder { Beyond = ahead, Velocity = velocity };
@@ -171,7 +177,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// A provisional root at a border (ADR 0048 point 12): asks the region left whether it committed the crossing, then sends the avatar on to the region beyond. Every end settles the pass-on, so that the viewer's
         /// arrival, which waited, goes on: the avatar is the next region's (the viewer is redirected), or it is still here (the viewer's arrival makes it a root as before).
         /// </summary>
-        private async Task PassOnProvisionalAsync(ProvisionalState state, SimpleRegionInfo target, Vector3 entering, Vector3 velocity)
+        private async Task<bool> PassOnProvisionalAsync(ProvisionalState state, SimpleRegionInfo target, Vector3 entering, Vector3 velocity)
         {
             bool passed = false;
             try
@@ -179,14 +185,14 @@ namespace Halcyon.Region.Framework.Scenes
                 IClientAPI viewer = m_controllingClient;
                 UUID session = viewer != null ? viewer.SessionId : UUID.Zero;
                 if (session == UUID.Zero)
-                    return;
+                    return false;
 
                 // The commit: the region left says it holds nothing of the session once it has told the viewer to cross. Any other answer, or none, is "not yet": the avatar stays where it is and the region left is asked again.
                 RiderAnswer answer = await m_scene.AskWhereTheRiderIs(state.Sender, UUID, session, 1).ConfigureAwait(false);
                 if (answer.Where != RiderWhere.None)
                 {
                     Volatile.Write(ref m_footRetryAt, ProvisionalClock() + (long)FootRetryRefused.TotalMilliseconds / 5);
-                    return;
+                    return false;
                 }
 
                 TimeSpan left = TimeSpan.FromMilliseconds(state.DeadlineMilliseconds - ProvisionalClock());
@@ -194,20 +200,20 @@ namespace Halcyon.Region.Framework.Scenes
                 lock (m_posInfo)
                 {
                     if (!ReferenceEquals(m_provisional, state) || !m_isChildAgent)
-                        return;   // the crossing was replaced or is over: nothing of it is passed on
+                        return false;   // the crossing was replaced or is over: nothing of it is passed on
                     if (left < FootMinimumLeft)
-                        return;
+                        return false;
                 }
 
                 // Built outside the lock: it serialises the attachments and may reach the user service over the network. The crossing is looked at again under the lock before the avatar is passed on.
                 HeldRiderEntry entry = BuildHeldRiderEntry(bag, null, left, Stopwatch.GetTimestamp(), entering);
                 if (entry == null)
-                    return;
+                    return false;
                 entry.State.Velocity = velocity;
                 lock (m_posInfo)
                 {
                     if (!ReferenceEquals(m_provisional, state) || !m_isChildAgent)
-                        return;
+                        return false;
                 }
 
                 HeldAvatarReply reply = await m_scene.SendHeldAvatarAsync(target, entry).ConfigureAwait(false);
@@ -218,7 +224,7 @@ namespace Halcyon.Region.Framework.Scenes
                     else
                         Volatile.Write(ref m_footRetryAt, ProvisionalClock() + (long)FootRetryRefused.TotalMilliseconds);
                     m_log.InfoFormat("[CROSSING]: {0} was not taken on by region {1} ({2}): it stays inside {3}", UUID, target.RegionHandle, reply.Status, m_scene.RegionInfo.RegionName);
-                    return;
+                    return false;
                 }
 
                 passed = CompleteProvisionalPassOn(state, bag, target.RegionHandle, reply.CapsPath, left);
@@ -235,16 +241,17 @@ namespace Halcyon.Region.Framework.Scenes
                 if (passed)
                     m_footBorder = null;
             }
+            return passed;
         }
 
         /// <summary>A standing held avatar at a border (ADR 0048 point 12), reserved by <see cref="TryReservePassOnStanding"/>: the entry is built here, off the heartbeat, sent on, and the outcome is told as for a held ride: <see cref="CompletePassOn"/> or <see cref="AbandonPassOn"/>.</summary>
-        private async Task PassOnHeldAsync(SimpleRegionInfo target, HeldRide hold, TimeSpan left, long measuredAt, Vector3 entering, Vector3 velocity)
+        private async Task<bool> PassOnHeldAsync(SimpleRegionInfo target, HeldRide hold, TimeSpan left, long measuredAt, Vector3 entering, Vector3 velocity)
         {
             try
             {
                 HeldRiderEntry entry = BuildPassOnStanding(hold, left, measuredAt, entering);
                 if (entry == null)
-                    return;   // abandoned by the build
+                    return false;   // abandoned by the build
                 entry.State.Velocity = velocity;
 
                 HeldAvatarReply reply = await m_scene.SendHeldAvatarAsync(target, entry).ConfigureAwait(false);
@@ -252,7 +259,7 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     CompletePassOn(target.RegionHandle, reply.CapsPath);
                     m_footBorder = null;
-                    return;
+                    return true;
                 }
                 if (reply.OutcomeUnknown)
                     await LetTheRegionBeyondGoAsync(target, entry).ConfigureAwait(false);   // the hold stays marked as passed on until it has
@@ -260,13 +267,40 @@ namespace Halcyon.Region.Framework.Scenes
                     Volatile.Write(ref m_footRetryAt, ProvisionalClock() + (long)FootRetryRefused.TotalMilliseconds);
                 m_log.InfoFormat("[CROSSING]: {0} (held) was not taken on by region {1} ({2}): it stays inside {3}", UUID, target.RegionHandle, reply.Status, m_scene.RegionInfo.RegionName);
                 AbandonPassOn();
+                return false;
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
                 m_log.WarnFormat("[CROSSING]: {0} (held) could not be passed on alone from {1}: {2}", UUID, m_scene.RegionInfo.RegionName, e.Message);
                 Volatile.Write(ref m_footRetryAt, ProvisionalClock() + (long)FootRetryRefused.TotalMilliseconds);
                 AbandonPassOn();
+                return false;
             }
+        }
+
+        /// <summary>
+        /// A rider whose viewer is late goes after its ride into the region the ride has entered (ADR 0050 point 12): the avatar on foot's pass-on of ADR 0048 point 12, started by the ride's crossing instead of by the border
+        /// the character reached, with the ride's fields (45 to 48) in the state, which place the avatar on the ride there. A provisional root is passed on only once the region left has committed its crossing, a held one
+        /// as it is. Returns whether the region entered took it (it is that region's now, and this one keeps the pointer); otherwise the avatar is still here, and the caller puts it back where it stood.
+        /// </summary>
+        internal async Task<bool> PassOnWithRideAsync(StandingRider rider, SimpleRegionInfo target, Vector3 entering)
+        {
+            if (rider.Provisional != null)
+            {
+                ProvisionalState state = rider.Provisional;
+                lock (m_posInfo)
+                {
+                    if (!m_isChildAgent || !ReferenceEquals(m_provisional, state) || m_footPassing != 0 || m_passedOn || m_posInfo.Parent != null)
+                        return false;
+                    m_footPassing = 1;
+                    m_footPassSettled.Reset();
+                }
+                return await PassOnProvisionalAsync(state, target, entering, rider.Velocity).ConfigureAwait(false);
+            }
+
+            if (m_held != null && TryReservePassOnStanding(out HeldRide hold, out TimeSpan holdLeft, out long measuredAt))
+                return await PassOnHeldAsync(target, hold, holdLeft, measuredAt, entering, rider.Velocity).ConfigureAwait(false);
+            return false;
         }
 
         /// <summary>How long the pass-on of an avatar on foot stays unsettled while the region beyond is told to let go of it: below <see cref="FootPassWait"/>, which the viewer's arrival waits.</summary>

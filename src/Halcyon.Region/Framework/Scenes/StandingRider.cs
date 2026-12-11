@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using Halcyon.Physics;
 using LibreMetaverse;
 
@@ -36,5 +37,17 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary><see cref="System.Diagnostics.Stopwatch.GetTimestamp"/> when its physics was told to suspend (0 before): the region entered counts the time nobody simulated it from here.</summary>
         public long SuspendedAt { get; set; }
+
+        /// <summary>
+        /// Set for a rider whose viewer is late (ADR 0050 point 12): a provisional root or a held standing avatar. It has no avatar transit: it goes after the object as an avatar on foot passes on (ADR 0048 point 12), in its
+        /// own grid-key call, once <see cref="ObjectResult"/> says the object is in the region entered.
+        /// </summary>
+        public bool Late { get; set; }
+
+        /// <summary>For a late rider that is a provisional root: the crossing it runs (the pass-on is of that crossing, and is dropped when it has changed).</summary>
+        internal ScenePresence.ProvisionalState Provisional { get; set; }
+
+        /// <summary>For a late rider: the object's result, told when the region entered has decided it (true: the ride is there).</summary>
+        internal TaskCompletionSource<bool> ObjectResult { get; } = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

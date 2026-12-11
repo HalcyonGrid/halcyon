@@ -17,7 +17,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// </summary>
     public partial class ScenePresence
     {
-        private sealed class ProvisionalState
+        internal sealed class ProvisionalState
         {
             public uint Epoch;
             public ulong Chain;
@@ -429,6 +429,8 @@ namespace Halcyon.Region.Framework.Scenes
             JoltCharacter pa = PhysicsActor;
             if (pa == null)
                 return;
+            if (RideAlongInProgress != null)
+                return;   // its ride is crossing and it goes with it (ADR 0050 point 12): the character is suspended, and nothing here moves it
 
             // At a border with a region beyond it, and the crossing committed, the avatar crosses on alone as a held avatar (ADR 0048 point 12); it is kept inside until that region has taken it.
             ConsiderPassingOnFoot(pa);

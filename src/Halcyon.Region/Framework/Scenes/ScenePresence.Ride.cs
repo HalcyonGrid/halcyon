@@ -116,7 +116,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             RideState ride = m_ride;
             JoltCharacter pa = PhysicsActor;
-            if (pa == null || IsBot || pa.Flying || IsSeatedOrHeld())
+            if (pa == null || IsBot || pa.Flying || IsSeated())
             {
                 if (ride != null) EndRide();
                 return;
@@ -145,10 +145,42 @@ namespace Halcyon.Region.Framework.Scenes
             EndRide();
         }
 
-        private bool IsSeatedOrHeld()
+        /// <summary>Whether the avatar sits (a seated rider rides what it sits on: seated riders keep today's rules). A held avatar that stands rides as any other does (ADR 0050 point 12).</summary>
+        private bool IsSeated()
         {
             lock (m_posInfo)
-                return m_posInfo.Parent != null || m_held != null;
+                return m_posInfo.Parent != null;
+        }
+
+        /// <summary>
+        /// Whether this avatar's viewer is late and it stands (ADR 0050 point 12): a provisional root (ADR 0045), or a held avatar with no seat (ADR 0048 point 3). Such an avatar has no connection of its own that a
+        /// crossing could use, and goes with its ride as an avatar on foot passes on (ADR 0048 point 12).
+        /// </summary>
+        internal bool IsLateOnFoot
+        {
+            get
+            {
+                lock (m_posInfo)
+                    return (m_isChildAgent && m_provisional != null && m_posInfo.Parent == null) || (!m_isChildAgent && m_held != null && m_posInfo.Parent == null);
+            }
+        }
+
+        /// <summary>Whether a late rider has the time left and the room for a pass-on (the held time left is at least <see cref="FootMinimumLeft"/>, and the region can keep a forward pointer): what the pass-on itself needs.</summary>
+        private bool LateRiderCanBePassedOn()
+        {
+            long deadline;
+            lock (m_posInfo)
+            {
+                ProvisionalState state = m_provisional;
+                HeldRide held = m_held;
+                if (m_isChildAgent && state != null)
+                    deadline = state.DeadlineMilliseconds;
+                else if (!m_isChildAgent && held != null && !held.PassingOn && !m_heldSessionEnding)
+                    deadline = held.DeadlineMilliseconds;
+                else
+                    return false;
+            }
+            return deadline - ProvisionalClock() >= (long)FootMinimumLeft.TotalMilliseconds && m_scene.ForwardPointers.HasRoom;
         }
 
         private SceneObjectGroup DeckOf(UUID group)
@@ -238,15 +270,26 @@ namespace Halcyon.Region.Framework.Scenes
         internal bool TryRecordRide(SceneObjectGroup grp, SimpleRegionInfo destination, int dx, int dy, out StandingRider rider)
         {
             rider = null;
-            if (IsChildAgent || IsBot || RideAlongInProgress != null)
+            bool late = IsLateOnFoot;   // a provisional root or a held standing avatar: its viewer is not here, it goes after the ride as an avatar on foot passes on (ADR 0050 point 12)
+            if ((IsChildAgent && !late) || IsBot || RideAlongInProgress != null)
                 return false;
             if (m_scene.AvatarIsInTransit(UUID) || IsInTransit)
                 return false;
             JoltCharacter pa = PhysicsActor;
-            if (pa == null || Connection == null || Connection.State != Halcyon.Framework.AvatarConnectionState.Established)
+            if (pa == null)
                 return false;
-            if (!CanExitRegion || RemotePresences.HasConnectionsEstablishing())
-                return false;
+            if (late)
+            {
+                if (IsBeingPassedOnFoot || !LateRiderCanBePassedOn())
+                    return false;
+            }
+            else
+            {
+                if (Connection == null || Connection.State != Halcyon.Framework.AvatarConnectionState.Established)
+                    return false;
+                if (!CanExitRegion || RemotePresences.HasConnectionsEstablishing())
+                    return false;
+            }
 
             UpdateRide();
             UUID root = grp.RootPart.UUID;
@@ -276,6 +319,8 @@ namespace Halcyon.Region.Framework.Scenes
                 OwnVelocity = pa.CrossingOwnVelocity,
                 FloorVelocity = pa.CrossingFloorVelocity,
                 Destination = destination.RegionHandle,
+                Late = late,
+                Provisional = late ? m_provisional : null,
             };
             return true;
         }

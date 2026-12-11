@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using LibreMetaverse;
 using NUnit.Framework;
+using NUnit.Framework.Constraints;
 
 namespace Halcyon.IntegrationTests.Viewer
 {
@@ -105,6 +106,23 @@ namespace Halcyon.IntegrationTests.Viewer
             return all;
         }
 
+        /// <summary>A session that the harness could not make: what <see cref="Require"/> throws, and what <see cref="RideOrFail"/> reports as <c>harness failed</c>.</summary>
+        private sealed class HarnessFailure : Exception
+        {
+            public HarnessFailure(string message) : base(message) { }
+        }
+
+        /// <summary>
+        /// A check inside a session that may be tried again. <c>Assert.That</c> is not for it: NUnit records a failed assertion on the test's result before it throws, so a failure that the retry caught (<see cref="MeasurePlatform"/>)
+        /// still ended the test <c>Failed</c> when the retry's session was clean. This throws a <see cref="HarnessFailure"/>, which only the retry and the report see.
+        /// </summary>
+        private static void Require<T>(T actual, IResolveConstraint constraint, string message)
+        {
+            ConstraintResult result = constraint.Resolve().ApplyTo(actual);
+            if (!result.IsSuccess)
+                throw new HarnessFailure(message + "\n  Expected: " + result.Description + "\n  But was:  " + result.ActualValue);
+        }
+
         private async Task<CrossingRun[]> RideOrFail(PlatformRide ride, int repetition, double speed, RiderMotion motion)
         {
             try
@@ -129,12 +147,12 @@ namespace Halcyon.IntegrationTests.Viewer
             string script = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "deploy", "compose", "seed", "scripts", "ride-platform.lsl"));
             const string entry = "        Idle();\n    }\n\n    on_rez";
             script = script.Replace("\r\n", "\n");
-            Assert.That(script, Does.Contain(entry), "the platform script's state_entry is not the one this fixture adds its ready line to");
+            Require(script, Does.Contain(entry), "the platform script's state_entry is not the one this fixture adds its ready line to");
             script = script.Replace(entry, "        Idle();\n        llSay(0, \"ready\");\n    }\n\n    on_rez");
 
             // "bye" on its channel removes the platform at the end of a session (RemovePlatform): a platform left at its home overlaps the next session's, and the rider stands on the old one.
             const string go = "        if (message == \"go\")\n        {";
-            Assert.That(script, Does.Contain(go), "the platform script's listen is not the one this fixture adds its bye command to");
+            Require(script, Does.Contain(go), "the platform script's listen is not the one this fixture adds its bye command to");
             script = script.Replace(go, "        if (message == \"bye\")\n        {\n            llDie();\n        }\n        else if (message == \"go\")\n        {");
 
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
@@ -186,12 +204,13 @@ namespace Halcyon.IntegrationTests.Viewer
             try
             {
                 GridClient client = visitor.Viewer.Client;
-                Assert.That(await EventQueueTap.WaitForSimulator(client, m_nameB), Is.Not.Null, "the viewer did not connect to " + m_nameB + "\n" + World.Logs(m_regionB));
+                Require(await EventQueueTap.WaitForSimulator(client, m_nameB), Is.Not.Null, "the viewer did not connect to " + m_nameB + "\n" + World.Logs(m_regionB));
                 await Task.Delay(3000);   // the avatar has landed (on the platform, when standing)
 
+                await ClearTheHome(visitor);   // a platform of an earlier session that was not told to go (or not heard) is told now, before this session's own is made
                 LibreMetaverse.Primitive platform = await RezPlatform(visitor, speed, bigDeck ? new Vector3(10f, 8f, 0.4f) : (Vector3?)null);
                 platformId = platform.ID;
-                Assert.That(PrimsNearHome(client).Where(p => p.ID != platform.ID), Is.Empty, "a platform of an earlier session is still at the home of this one, and the rider would stand on it:\n" + PrimsNearHomeText(client));
+                Require(PrimsNearHome(client).Where(p => p.ID != platform.ID), Is.Empty, "a platform of an earlier session is still at the home of this one, and the rider would stand on it:\n" + PrimsNearHomeText(client));
                 using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = onDeck })
                 using (CrossingWire wire = new CrossingWire(client, recorder.Arrival))
                 {
@@ -214,7 +233,7 @@ namespace Halcyon.IntegrationTests.Viewer
                             // west, over the 0.4 m step; a bot that walks into a step with its key held did not always get onto it (it stood at the face of the deck, or short of it, in 2 of the 5 sessions that were watched),
                             // and a rider that never boarded was counted as a rider that was left behind (docs/crossings.md, "Why the standing rider was left behind").
                             Simulator sim = client.Network.CurrentSim;
-                            Assert.That(await client.Self.TeleportAsync(sim.Handle, new Vector3((float)PlatformHomeX, (float)PlatformLane, 27.5f)), Is.True, "the teleport onto the deck: " + client.Self.TeleportMessage);
+                            Require(await client.Self.TeleportAsync(sim.Handle, new Vector3((float)PlatformHomeX, (float)PlatformLane, 27.5f)), Is.True, "the teleport onto the deck: " + client.Self.TeleportMessage);
                             double landing = recorder.Now;
                             CrossingSample at = default;
                             while (recorder.Now - landing < 8)
@@ -225,7 +244,7 @@ namespace Halcyon.IntegrationTests.Viewer
                                 await Task.Delay(100);
                             }
 
-                            Assert.That(at.Region != null && Math.Abs(at.X - PlatformHomeX) < 0.4 && Math.Abs(at.Z - OnTheDeckZ) < 0.15,
+                            Require(at.Region != null && Math.Abs(at.X - PlatformHomeX) < 0.4 && Math.Abs(at.Z - OnTheDeckZ) < 0.15,
                                 Is.True, "the rider is not standing on the middle of the deck after the teleport: the rider at " + F(at.X) + ", " + F(at.Y) + ", " + F(at.Z) + " (on the deck: " + F(OnTheDeckZ) + "); prims within 4 m of the home:\n" + PrimsNearHomeText(client));
                             await Task.Delay(2500);
                             if (bigDeck)
@@ -271,7 +290,7 @@ namespace Halcyon.IntegrationTests.Viewer
                         }
                         await Task.Delay(100);
                     }
-                    Assert.That(far, Is.True, "the platform never got 25 m into " + m_nameB + "\n--- region A ---\n" + World.Logs(m_regionA) + "\n--- region B ---\n" + World.Logs(m_regionB));
+                    Require(far, Is.True, "the platform never got 25 m into " + m_nameB + "\n--- region A ---\n" + World.Logs(m_regionA) + "\n--- region B ---\n" + World.Logs(m_regionB));
                     await Task.Delay(3500);   // the three seconds after the west crossing
 
                     platformSeries = recorder.Vehicle;
@@ -353,6 +372,12 @@ namespace Halcyon.IntegrationTests.Viewer
         private static string PrimsNearHomeText(GridClient client)
         {
             return string.Join("\n", PrimsNearHome(client).Select(p => "  " + p.ID + " local " + p.LocalID + " owner " + p.OwnerID + " at " + p.Position + " scale " + p.Scale + " flags " + p.Flags));
+        }
+
+        /// <summary>Tells any platform at the home to go, as the end of a session does: the start of a session finds the home clear, whatever the earlier session left (a failed attempt, a "bye" that was not heard).</summary>
+        private static async Task ClearTheHome(GodRezObjectTests.Visitor visitor)
+        {
+            await RemovePlatform(visitor);
         }
 
         /// <summary>

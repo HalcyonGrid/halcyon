@@ -441,7 +441,7 @@ The notice needs the login to know a machine it has seen. This design makes the 
 
 ## Consequences
 
-### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248, C3 stage 0 wrote 249 to 251 and C2 (terms) wrote 252 to 259 and C4 stage 1 (the sign-in token and the browser session) wrote 260 to 265 and C4 stage 2 (the viewer's post, the cookie and the first page) wrote 266 to 268 and C4 stage 3 (the forms that change things, asking again, and the guards) wrote 269 to 274 and the C4 security-review fixes wrote 275 to 283 and C5 stage 1 (the codes, the key and the stored state of two-factor login) wrote 286 to 292; the others are provisional numbers, 293 on, until their stage writes them; each item takes the next free ones)
+### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248, C3 stage 0 wrote 249 to 251 and C2 (terms) wrote 252 to 259 and C4 stage 1 (the sign-in token and the browser session) wrote 260 to 265 and C4 stage 2 (the viewer's post, the cookie and the first page) wrote 266 to 268 and C4 stage 3 (the forms that change things, asking again, and the guards) wrote 269 to 274 and the C4 security-review fixes wrote 275 to 283 and C5 stage 1 (the codes, the key and the stored state of two-factor login) wrote 286 to 292; riding stage C7 took 293 and 294; the others are provisional numbers, 295 on, until their stage writes them; each item takes the next free ones)
 
 The first draft numbered these 216 to 227. The table is written in the order work lands: the scripted land lists took 209 to 211, stage 1 of C1 took 212 to 217, an avatar's own velocity at a crossing took 218 and 219, stage 2 of C1 took 220 and 221, the access rules as data and their move between regions took 222 to 226, and stage 3 of C1 (invitation codes) took 227 to 232, the arrival stage of item A5 took 233 to 236 and stage 4 of C1 (the approval queue) took 237 to 242, so the rest moved. A stage that writes a row takes the next free number at that time and corrects this table.
 
@@ -512,15 +512,15 @@ The first draft numbered these 216 to 227. The table is written in the order wor
 | 290 | Diagnostics: the log stream redacts a two-factor code, a recovery code and the key an authenticator is given (additive; written by C5 stage 1) |
 | 291 | Tooling: `grid init` writes `TWO_FACTOR_KEY` and sets it on the user server only; the Compose files carry `HALCYON_TWO_FACTOR_KEY` with no default (additive; written by C5 stage 1) |
 | 292 | Shared store: the counters `twofactor:pair:...` and `twofactor:account:...` in the existing `throttle` namespace (additive; written by C5 stage 1) |
-| 293 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
-| 294 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
-| 295 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
-| 296 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
-| 297 | Stored: the core table the later stages add (additive; a website toolkit does not know it; the two tables of the invitation codes are row 227, the table of the approval queue is row 237, the table of terms is row 253 and the three of two-factor login are row 286) |
-| 298 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, the approval queue routes are row 238, the terms routes are row 259 and the two-factor routes are row 289), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
-| 299 | Grid pages: the later path `/password-reset` (`/signup/status` is row 240, `/session`, `/account` and `/account/sign-out` are row 266 and the account page's forms are row 269) that takes `POST` and sets a cookie (additive) |
-| 300 | Configuration: `[PasswordReset]` (additive; off; `[TwoFactor]` is row 287) |
-| 301 | Shared store: the key namespaces the later stages add for the user server (additive; an ACL must allow them; the counters of two-factor login are row 292) |
+| 295 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
+| 296 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
+| 297 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
+| 298 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
+| 299 | Stored: the core table the later stages add (additive; a website toolkit does not know it; the two tables of the invitation codes are row 227, the table of the approval queue is row 237, the table of terms is row 253 and the three of two-factor login are row 286) |
+| 300 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, the approval queue routes are row 238, the terms routes are row 259 and the two-factor routes are row 289), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
+| 301 | Grid pages: the later path `/password-reset` (`/signup/status` is row 240, `/session`, `/account` and `/account/sign-out` are row 266 and the account page's forms are row 269) that takes `POST` and sets a cookie (additive) |
+| 302 | Configuration: `[PasswordReset]` (additive; off; `[TwoFactor]` is row 287) |
+| 303 | Shared store: the key namespaces the later stages add for the user server (additive; an ACL must allow them; the counters of two-factor login are row 292) |
 
 ### What the upgrade guide gains
 

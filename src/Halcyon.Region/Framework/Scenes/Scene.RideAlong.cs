@@ -34,7 +34,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             int dx = (int)destination.RegionLocX - (int)RegionInfo.RegionLocX;
             int dy = (int)destination.RegionLocY - (int)RegionInfo.RegionLocY;
-            foreach (ScenePresence presence in GetAvatars())
+            // The presences that are not roots are looked at too: a provisional root stands on the ride with no viewer here yet (ADR 0050 point 12); the record says which can go
+            foreach (ScenePresence presence in GetScenePresences())
             {
                 if (presence.TryRecordRide(grp, destination, dx, dy, out StandingRider rider))
                     riders.Add(rider);
@@ -59,7 +60,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             UUID root = grp.RootPart.UUID;
-            foreach (ScenePresence presence in GetAvatars())
+            foreach (ScenePresence presence in GetScenePresences())
             {
                 JoltCharacter character = presence.PhysicsActor;
                 if (character != null && !presence.IsBot && (presence.RidingGroupId == root || character.RideRootUuid == root))
@@ -85,6 +86,19 @@ namespace Halcyon.Region.Framework.Scenes
             List<Task> transits = new List<Task>(riders.Count);
             foreach (StandingRider rider in riders)
             {
+                if (rider.Late)
+                {
+                    // A rider whose viewer is late has no avatar transit: once the object is there it goes on as an avatar on foot passes on, or stays (ADR 0050 point 12)
+                    if (neighbour == null || AvatarIsInTransit(rider.Presence.UUID))
+                    {
+                        LetGoOfRider(rider);
+                        continue;
+                    }
+                    Vector3 entering = rider.Position - new Vector3(dx * (float)Constants.RegionSize, dy * (float)Constants.RegionSize, 0f);
+                    transits.Add(LateRiderTransit(rider, neighbour, entering));
+                    continue;
+                }
+
                 if (neighbour == null || m_transitController == null || AvatarIsInTransit(rider.Presence.UUID))
                 {
                     LetGoOfRider(rider);
@@ -120,6 +134,34 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// A rider whose viewer is late (ADR 0050 point 12) waits for the object's result: when the object is there, it is passed on to the region entered as an avatar on foot is (ADR 0048 point 12), with the ride's fields in its
+        /// state; when it is not taken (a region of the previous minor, a refusal, the cap on held avatars), or a provisional root's crossing is not committed, the rider is put back where it stood, resumed, and kept inside. A ride
+        /// that is not taken resumes its riders with it (<see cref="StandingRider.GroupResumes"/>).
+        /// </summary>
+        private async Task LateRiderTransit(StandingRider rider, SimpleRegionInfo neighbour, Vector3 entering)
+        {
+            bool objectIsThere = false;
+            bool gone = false;
+            try
+            {
+                objectIsThere = await rider.ObjectResult.Task.ConfigureAwait(false);
+                if (objectIsThere)
+                    gone = await rider.Presence.PassOnWithRideAsync(rider, neighbour, entering).ConfigureAwait(false);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[CROSSING]: {0} could not go on with its ride from {1}: {2}", rider.Presence.UUID, RegionInfo.RegionName, e.Message);
+            }
+            finally
+            {
+                if (objectIsThere && !gone)
+                    LetGoOfRider(rider);   // the ride is gone and the rider stays, as a held avatar that was not taken stays (ADR 0048 point 12)
+                else
+                    rider.Presence.EndRideAlong(rider);
+            }
+        }
+
         /// <summary>A rider whose transit could not begin is put back where it was (ADR 0050 point 7) and resumed: the crossing goes on without it.</summary>
         private void LetGoOfRider(StandingRider rider)
         {
@@ -135,7 +177,10 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (!success)
                     rider.GroupResumes = true;   // the ride's own end resumes it with the ride, in one command
-                m_transitController?.HandleObjectSendResult(rider.Presence.UUID, success);
+                if (rider.Late)
+                    rider.ObjectResult.TrySetResult(success);
+                else
+                    m_transitController?.HandleObjectSendResult(rider.Presence.UUID, success);
             }
         }
     }

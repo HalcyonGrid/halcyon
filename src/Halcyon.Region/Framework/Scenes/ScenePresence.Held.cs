@@ -521,12 +521,31 @@ namespace Halcyon.Region.Framework.Scenes
             HoldMakingHook?.Invoke();
             // The root, as an arriving rider is made one (MakeRootAgent's seated branch): the location reported (SetRootAgentScene), a new local id, seated without a changed event, AvatarsToExpect counted down and
             // changed(CHANGED_REGION) when it is the last (ADR 0048 point 1), and the vehicle's scripts told (OnCrossedAvatarReady), so that they take the controls again from the permission they kept.
-            MakeRootAgent(AbsolutePosition);
+            // An avatar on foot that names its ride (ADR 0050 point 12: a late rider that crossed with it) is put on the ride where it is now, as a provisional root is (BeginProvisionalRoot): at the ride's pose times the place
+            // it stood at, not moved on by the time since, and kept where the ride took it up to the reach outside the region.
+            Vector3 at = AbsolutePosition;
+            UUID rideGroup = standing ? m_arrivalRide : UUID.Zero;
+            m_arrivalRide = UUID.Zero;
+            bool onRide = rideGroup != UUID.Zero && TryPlaceOnRide(m_scene, rideGroup, m_arrivalPlace, out at, out UUID _);
+            EndRide();
+            if (onRide)
+            {
+                StartRiding(rideGroup);
+                bool outside = !Util.IsValidRegionXY(at);
+                KeepInside(ref at);
+                if (outside && Util.IsValidRegionXY(at))
+                    EndRide();   // the neighbour's copy does not let it be there: it stands where the region's edge is
+                _childAgentUpdateTime = 0;
+                m_crossingSuspendedMilliseconds = 0f;
+            }
+            else
+                at = AbsolutePosition;
+            MakeRootAgent(at);
             if (standing)
             {
                 // An avatar on foot has a character of its own, which keeps the motion it came with (a held avatar takes no input: the region left's forwarded controls are not taken for it).
                 bool flying = (m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_FLY) != 0;
-                AddToPhysicalScene(flying);
+                AddToPhysicalScene(flying, onRide ? DeckOf(rideGroup)?.RootPart?.PhysActor : null);
                 if (PhysicsActor != null && m_forceFly)
                     PhysicsActor.Flying = true;
                 else if (PhysicsActor != null && m_flyDisabled)
@@ -1492,9 +1511,12 @@ namespace Halcyon.Region.Framework.Scenes
             if (pa == null)
                 return;
 
+            if (RideAlongInProgress != null)
+                return;   // its ride is crossing and it goes with it (ADR 0050 point 12): the character is suspended, and nothing here moves it
+
             // A standing held avatar that has come to a border with a region beyond it crosses on alone (ADR 0048 point 12); the character is kept inside until the neighbour has taken it.
             if (GetPosInfo()?.Parent == null)
-                ConsiderPassingOnFoot(pa);
+                ConsiderPassingOnFoot(pa);   // (a held avatar that stands on a ride rides it: ConsiderPassingOnFoot brings the ride up to date, and the ride's crossing takes it along)
 
             KeepTheCharacterInside(pa);
         }
@@ -1503,7 +1525,7 @@ namespace Halcyon.Region.Framework.Scenes
         private void KeepTheCharacterInside(JoltCharacter pa)
         {
             Vector3 pos = pa.Position;
-            if (!Util.IsValidRegionXY(pos))
+            if (!Util.IsValidRegionXY(pos) && !MayStayOutside(pos))   // a rider that its ride keeps outside, within the reach, is kept where the ride took it (ADR 0050 points 5 and 12)
             {
                 Util.ForceValidRegionXY(ref pos);
                 pa.Position = pos;
