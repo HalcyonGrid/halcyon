@@ -61,7 +61,7 @@ namespace Halcyon.GridPages
     /// address nothing listens on, a timeout, any status but 200, a body that is not what the route says) is the same to a page: sign-up is closed. The log says which class it was, once a minute, and never
     /// the secret, the address asked about or a byte of the answer.
     /// </summary>
-    internal sealed class AccountServiceClient
+    internal sealed partial class AccountServiceClient
     {
         private static readonly ILog Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 

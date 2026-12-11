@@ -243,6 +243,15 @@ Counted by the user server with the counters the login throttle uses (`IThrottle
 
 4. **Operator pages: there are none.** If one is ever added it checks the admin API's scopes (ADR 0036) and never a god level.
 
+   > **As built (item C4 stage 3, rows 269 to 274).** The forms that change things are written for the password, the terms and the resident's invitation codes. Where the build differs from, or adds to, the text above:
+   >
+   > - **Five `POST` paths**, `/account/password`, `/account/terms`, `/account/invites` (make), `/account/invites/revoke` and `/account/invites/clear`, each a `Session` route. A form is handled in one order: the origin (a refusal asks nobody), the session, the anti-forgery value (exactly one, fixed-time), the password typed, what the page can judge itself, and then the account service. A refused change comes back as the account page with one sentence (`200`); a failed origin or anti-forgery check is the one refusal `400`; terms, revoke and clear are answered with a `303`; making a code shows it once, on that answer. (Point 2 says every change is answered with a redirect: a new code and a changed password are the two answers that are a page, because a code is shown once and the password change ends the session the redirect would go to.)
+   > - **No call names an account.** `account/terms`, `account/invites` and the new `account/password` take the account from the `session` value in the body, through the same check as `session/check`, and ignore any field that names an account (review M2 of item C1); they are registered only when the browser session is on. A change takes `address` and `password` and checks the password through the login's gate and throttle (`LoginService.CheckAccountPassword`), so a try over a limit, or a full gate, is answered `bad_password` like a wrong one; listing the terms or the codes asks no password.
+   > - **A password change ends every browser session of the account, this one too** (point 3 and decision 10.5 say the other sessions). The change goes through `UserProfileManager.ResetUserPassword`, the one writer every other path uses, which clears the web login key in the same statement and ends every session of the account; keeping the current session would need a store method in both stores that ends all but one, and a resident who has just changed a password and is shown the page that says so, signed out, loses nothing the viewer does not give back. The page sends the cookie empty with `Max-Age=0`. This is open to the owner if the current session should stay.
+   > - **Not built, because the pieces do not exist yet:** the code of two-factor login on the password change, the forms for two-factor login and for remembered computers.
+   > - **Resident invites:** the setting `[SignUp] resident_invites` stays, 0 by default (owner's answer); the codes section and its forms are on the page only while the account service answers `allowed`, and `account/invites` answers `disabled` while the setting is 0. Revoke is offered for a live or partly used code and "remove from list" for one that has ended.
+   > - **The guards of decision 10.8:** `grid init` refuses a region address under the public address as well as equal to it; the simulator's start-up warning also fires for a sub-domain; and `UrlModule` removes the pair `halcyon_session` from the `cookie` header an HTTP-in script is given, leaving no header when it was the only cookie (question 4, answered yes).
+
 ### 12. Two-factor login
 
 1. **Two switches.** `[TwoFactor] enabled` lets the grid offer it; each account then turns it on for itself on its account page. An operator cannot turn it on for someone, and in 10.1 a grid cannot require it.
@@ -407,7 +416,7 @@ The notice needs the login to know a machine it has seen. This design makes the 
 
 ## Consequences
 
-### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248, C3 stage 0 wrote 249 to 251 and C2 (terms) wrote 252 to 259 and C4 stage 1 (the sign-in token and the browser session) wrote 260 to 265 and C4 stage 2 (the viewer's post, the cookie and the first page) wrote 266 to 268; the others are provisional numbers, 269 on, until their stage writes them; each item takes the next free ones)
+### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248, C3 stage 0 wrote 249 to 251 and C2 (terms) wrote 252 to 259 and C4 stage 1 (the sign-in token and the browser session) wrote 260 to 265 and C4 stage 2 (the viewer's post, the cookie and the first page) wrote 266 to 268 and C4 stage 3 (the forms that change things, asking again, and the guards) wrote 269 to 274; the others are provisional numbers, 275 on, until their stage writes them; each item takes the next free ones)
 
 The first draft numbered these 216 to 227. The table is written in the order work lands: the scripted land lists took 209 to 211, stage 1 of C1 took 212 to 217, an avatar's own velocity at a crossing took 218 and 219, stage 2 of C1 took 220 and 221, the access rules as data and their move between regions took 222 to 226, and stage 3 of C1 (invitation codes) took 227 to 232, the arrival stage of item A5 took 233 to 236 and stage 4 of C1 (the approval queue) took 237 to 242, so the rest moved. A stage that writes a row takes the next free number at that time and corrects this table.
 
@@ -444,7 +453,7 @@ The first draft numbered these 216 to 227. The table is written in the order wor
 | 254 | Stored: the `gridsettings` row `terms_version` (additive; written by C2) |
 | 255 | Configuration: `[Terms] require`, `version` and `login_message` (additive; off while `require` is empty; written by C2) |
 | 256 | Diagnostics: the outcome `terms_required` of `halcyon.login.attempts` and of `halcyon.signup.attempts` (additive; written by C2) |
-| 257 | User server: the account service route `terms/current`; `signup/options` carries `terms` and `signup/create` takes `agree_to_terms` and may answer `terms_required`; the route `account/terms` is written but not registered until the signed-in browser stage wires it, like `account/invites` (additive; written by C2) |
+| 257 | User server: the account service route `terms/current`; `signup/options` carries `terms` and `signup/create` takes `agree_to_terms` and may answer `terms_required`; the route `account/terms` is written by C2 and registered by C4 stage 3 with `account/invites` (row 270) (additive; written by C2) |
 | 258 | Grid pages: the terms box on `/signup` and on the form that finishes an approved application (additive; written by C2) |
 | 259 | Admin API and `halcyon-admin`: `GET` and `PUT /v1/grid/terms`, `GET /v1/users/{id}/terms` and the commands `grid terms`, `grid set-terms` and `user terms` (additive; written by C2; `grid set-terms` takes `--terms-version`, since `--version` is the program's own) |
 | 260 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`; written by C4 stage 1) |
@@ -456,16 +465,21 @@ The first draft numbered these 216 to 227. The table is written in the order wor
 | 266 | Grid pages: `POST /session`, `GET /account` and `POST /account/sign-out` (the host's `Session` kind of exempt route; the viewer's post and its answers, the account page, the plain page, sign-out; additive; written by C4 stage 2) |
 | 267 | Grid pages: the cookie `halcyon_session` (`Set-Cookie: halcyon_session=<value>; Path=/; Secure; HttpOnly; SameSite=Strict`, the only `Set-Cookie` of the answer; without `Secure` only on an `http` address; additive; written by C4 stage 2) |
 | 268 | Grid pages: a one-second memory of unknown cookies, a cost brake and not state (additive; written by C4 stage 2) |
-| 269 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
-| 270 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
-| 271 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
-| 272 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
-| 273 | Stored: the five new core tables the later stages add (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227, the table of the approval queue is row 237 and the table of terms is row 253) |
-| 274 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, the approval queue routes are row 238 and the terms routes are row 259), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
-| 275 | Grid pages: the later paths (`/password-reset`, and the account pages' forms that change things and ask again; `/signup/status` is row 240, and `/session`, `/account` and `/account/sign-out` are row 266) that take `POST` and set cookies (additive) |
-| 276 | Configuration: `[PasswordReset]` and `[TwoFactor]` (additive; all off) |
-| 277 | Shared store: the key namespaces the later stages add for the user server (additive; an ACL must allow them) |
-| 278 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
+| 269 | Grid pages: the account page's forms that change something, `POST /account/password`, `/account/terms`, `/account/invites`, `/account/invites/revoke` and `/account/invites/clear`, and the page's terms and codes sections (additive; written by C4 stage 3) |
+| 270 | User server: the account service routes `account/password`, `account/terms` and `account/invites`, registered with the browser session, taking the resident from the session value and asking the password again through the login's gate and throttle (additive; written by C4 stage 3) |
+| 271 | A password changed on the account page clears the web login key and ends every browser session of the account, the one that changed it too (changed behaviour of the new route; written by C4 stage 3) |
+| 272 | `grid init` refuses a region address under the public address as well as one equal to it (changed behaviour of a tool; written by C4 stage 3) |
+| 273 | Simulator: the start-up warning about a region on the pages' host also fires for a sub-domain (additive; written by C4 stage 3) |
+| 274 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the pair `halcyon_session` (changed behaviour, deliberately; question 4, answered yes; written by C4 stage 3) |
+| 275 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
+| 276 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
+| 277 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
+| 278 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
+| 279 | Stored: the five new core tables the later stages add (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227, the table of the approval queue is row 237 and the table of terms is row 253) |
+| 280 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, the approval queue routes are row 238 and the terms routes are row 259), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
+| 281 | Grid pages: the later path `/password-reset` (`/signup/status` is row 240, `/session`, `/account` and `/account/sign-out` are row 266 and the account page's forms are row 269) that takes `POST` and sets a cookie (additive) |
+| 282 | Configuration: `[PasswordReset]` and `[TwoFactor]` (additive; all off) |
+| 283 | Shared store: the key namespaces the later stages add for the user server (additive; an ACL must allow them) |
 
 ### What the upgrade guide gains
 

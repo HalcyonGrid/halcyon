@@ -88,6 +88,26 @@ namespace Halcyon.GridInit.Tests
             Assert.That(Answer(("tls", "caddy"), ("region-address", "sim.example.org"), ("public-address", "grid.example.org")).Problems, Is.Empty);
         }
 
+        [TestCase("region.grid.example.org")]
+        [TestCase("a.b.grid.example.org")]
+        [TestCase("REGION.Grid.Example.ORG")]
+        public void ARegionsNameUnderTheGridsNameIsRefusedToo(string regionAddress)
+        {
+            GridAnswers answers = Answer(("tls", "caddy"), ("region-address", regionAddress), ("public-address", "grid.example.org"));
+
+            Assert.That(answers.Problems, Has.Some.Contain("--region-address").And.Some.Contain("under"),
+                "a script on a sub-domain of the pages' name reads a cookie scoped to the pages' name (ADR 0051 decision 10.8): the session's host and every name under it are the pages' alone");
+        }
+
+        [TestCase("notgrid.example.org")]
+        [TestCase("xgrid.example.org")]
+        [TestCase("grid.example.net")]
+        [TestCase("example.org")]
+        public void ARegionsNameThatMerelyEndsLikeTheGridsNameIsNotUnderIt(string regionAddress)
+        {
+            Assert.That(Answer(("tls", "caddy"), ("region-address", regionAddress), ("public-address", "grid.example.org")).Problems, Is.Empty);
+        }
+
         [Test]
         public void TheAddressViewersSendUdpToIsRequiredAndIsAnIPv4AddressOrADnsName()
         {

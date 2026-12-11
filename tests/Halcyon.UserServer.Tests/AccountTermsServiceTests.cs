@@ -12,6 +12,7 @@ using Halcyon.Data.MySQL;
 using Halcyon.Framework.Communications.Services;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Grid.UserServer.Modules;
+using Halcyon.Security;
 using Halcyon.ServiceHost.Tests.Contract;
 using Halcyon.Testing;
 using LibreMetaverse;
@@ -22,7 +23,7 @@ namespace Halcyon.UserServer.Tests
     /// <summary>
     /// The terms calls of the account service (ADR 0051 decision 8, brief 123 item C2). <c>terms/current</c> tells the grid pages whether sign-up asks, and which version, so the sign-up box is shown only when it
     /// is asked; it takes no user and answers every caller alike. <c>account/terms</c> is the account page's (<c>list</c> the history, <c>accept</c> the current version, <c>via</c> 3): like <c>account/invites</c> it
-    /// takes the resident from the call's <c>user_id</c> and is written and tested but <b>not registered</b> until the signed-in browser stage (C4 stage 3) asks for the session and the password.
+    /// is registered with the browser session (C4 stage 3): the resident is the account the call's <b>session value</b> belongs to, never a <c>user_id</c> in the body, and accepting asks the password again.
     /// </summary>
     [TestFixture]
     public sealed class AccountTermsServiceTests
@@ -33,22 +34,25 @@ namespace Halcyon.UserServer.Tests
         private BaseHttpServer m_server;
         private int m_port;
         private MemoryTermsStore m_store;
-        private FakeAccountUsers m_users;
+        private ResidentRig m_rig;
+        private ResidentUsers m_users;
         private AccountTermsService m_service;
         private AccountTerms m_terms;
         private string m_version;
         private UUID m_alice;
+        private UUID m_bob;
 
         [SetUp]
         public void SetUp()
         {
             m_version = "2026-12-09";
             m_store = new MemoryTermsStore();
-            m_users = new FakeAccountUsers();
-            m_alice = UUID.Random();
-            m_users.Profiles[m_alice] = new UserProfileData { ID = m_alice, FirstName = "Alice", SurName = "Jones", Created = 1 };
+            m_rig = new ResidentRig();
+            m_users = m_rig.Users;
+            m_alice = m_rig.Add("Alice", "Jones");
+            m_bob = m_rig.Add("Bob", "Jones");
             m_terms = new AccountTerms(m_store, new[] { "signup", "login" }, () => m_version, "https://grid.example/terms", null);
-            m_service = new AccountTermsService(m_users, m_terms);
+            m_service = new AccountTermsService(m_rig.Caller, m_terms);
         }
 
         [TearDown]
@@ -67,7 +71,8 @@ namespace Halcyon.UserServer.Tests
 
         private Answer Call(object body)
         {
-            JsonElement element = JsonDocument.Parse(body as string ?? JsonSerializer.Serialize(body)).RootElement.Clone();
+            string text = body is string raw ? raw.Replace("{ALICE}", m_rig.SessionOf(m_alice)) : JsonSerializer.Serialize(body);
+            JsonElement element = JsonDocument.Parse(text).RootElement.Clone();
             AccountServiceAnswer answer;
             try
             {
@@ -80,9 +85,10 @@ namespace Halcyon.UserServer.Tests
             return new Answer { Status = answer.Status, Body = Encoding.UTF8.GetString(answer.ToUtf8()) };
         }
 
-        private Answer List(UUID user) => Call(new { action = "list", user_id = user.ToString() });
+        private Answer List(UUID user, string named = null) => Call(new { action = "list", session = m_rig.SessionOf(user), user_id = named ?? user.ToString() });
 
-        private Answer Accept(UUID user) => Call(new { action = "accept", user_id = user.ToString() });
+        private Answer Accept(UUID user, string password = ResidentRig.RightPassword, string named = null)
+            => Call(new { action = "accept", session = m_rig.SessionOf(user), password, address = "203.0.113.9", user_id = named ?? user.ToString() });
 
         // The account page's calls
 
@@ -138,13 +144,55 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
-        public void AnAccountThatIsNotThereIsNotFoundAndNothingIsRecorded()
+        public void ASessionThatIsNotThereIsNoSessionAndNothingIsRecordedWhateverAccountTheBodyNames()
         {
-            Answer answer = Accept(UUID.Random());
+            Answer answer = Call(new { action = "accept", session = WebSessionRules.NewValue(), password = ResidentRig.RightPassword, address = "203.0.113.9", user_id = m_alice.ToString() });
 
-            Assert.That((answer.Status, answer.Outcome), Is.EqualTo((200, "not_found")));
+            Assert.That((answer.Status, answer.Outcome), Is.EqualTo((200, "no_session")));
             Assert.That(m_store.Recorded, Is.Empty);
-            Assert.That(List(UUID.Random()).Outcome, Is.EqualTo("not_found"));
+            Assert.That(m_rig.PasswordChecks, Is.Empty);
+            Assert.That(Call(new { action = "list", session = WebSessionRules.NewValue(), user_id = m_alice.ToString() }).Outcome, Is.EqualTo("no_session"));
+        }
+
+        // Review M2: the account is the session's, never the body's
+
+        [Test]
+        public void AnAcceptThatNamesAnotherAccountRecordsForTheSessionsAccountAndForNoOneElse()
+        {
+            Answer answer = Accept(m_alice, named: m_bob.ToString());
+
+            Assert.That(answer.Outcome, Is.EqualTo("ok"));
+            Assert.That(m_store.Recorded.Single().User, Is.EqualTo(m_alice.Guid), "Alice's session, so Alice's acceptance");
+            Assert.That(m_terms.HasAccepted(m_bob.Guid), Is.False);
+        }
+
+        [Test]
+        public void AListThatNamesAnotherAccountIsTheSessionsOwnHistory()
+        {
+            m_terms.Record(m_bob.Guid, TermsRules.ViaSignUp);
+
+            Answer answer = List(m_alice, m_bob.ToString());
+
+            Assert.That(answer.Json.GetProperty("history").GetArrayLength(), Is.EqualTo(0), "Bob accepted; Alice did not");
+            Assert.That(answer.Json.GetProperty("accepted_current").GetBoolean(), Is.False);
+        }
+
+        [Test]
+        public void AcceptingAsksThePasswordAgainAndAWrongOrMissingOneRecordsNothing()
+        {
+            Answer wrong = Accept(m_alice, "guess");
+            Answer empty = Accept(m_alice, "");
+            Answer missing = Call(new { action = "accept", session = m_rig.SessionOf(m_alice), address = "203.0.113.9" });
+
+            Assert.That((wrong.Outcome, empty.Outcome, missing.Outcome), Is.EqualTo(("bad_password", "bad_password", "bad_request")));
+            Assert.That(m_store.Recorded, Is.Empty);
+        }
+
+        [Test]
+        public void ListingTheHistoryAsksNoPassword()
+        {
+            Assert.That(List(m_alice).Outcome, Is.EqualTo("ok"));
+            Assert.That(m_rig.PasswordChecks, Is.Empty);
         }
 
         [Test]
@@ -152,7 +200,7 @@ namespace Halcyon.UserServer.Tests
         {
             m_version = null;
             m_terms = new AccountTerms(m_store, Array.Empty<string>(), () => m_version, null, null);
-            m_service = new AccountTermsService(m_users, m_terms);
+            m_service = new AccountTermsService(m_rig.Caller, m_terms);
 
             Answer answer = Accept(m_alice);
 
@@ -163,16 +211,16 @@ namespace Halcyon.UserServer.Tests
 
         [TestCase("{}")]
         [TestCase("{\"action\":\"accept\"}")]
-        [TestCase("{\"action\":\"accept\",\"user_id\":\"not-a-guid\"}")]
-        [TestCase("{\"action\":\"delete\",\"user_id\":\"00000000-0000-0000-0000-000000000001\"}")]
-        [TestCase("{\"action\":7,\"user_id\":\"00000000-0000-0000-0000-000000000001\"}")]
-        [TestCase("{\"action\":\"list\",\"user_id\":5}")]
+        [TestCase("{\"action\":\"accept\",\"user_id\":\"00000000-0000-0000-0000-000000000001\"}")]
+        [TestCase("{\"action\":\"delete\",\"session\":\"{ALICE}\"}")]
+        [TestCase("{\"action\":7,\"session\":\"{ALICE}\"}")]
+        [TestCase("{\"action\":\"list\",\"session\":5}")]
         public void ABodyThatIsNotACallOfTheRouteIs400AndEchoesNothing(string body)
         {
             Answer answer = Call(body);
 
             Assert.That((answer.Status, answer.Outcome), Is.EqualTo((400, "bad_request")));
-            Assert.That(answer.Body, Does.Not.Contain("not-a-guid"));
+            Assert.That(answer.Body, Does.Not.Contain("not-a-session"));
         }
 
         [Test]
@@ -201,7 +249,7 @@ namespace Halcyon.UserServer.Tests
             return ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
         }
 
-        private void Start(AccountTerms terms)
+        private void Start(AccountTerms terms, AccountTermsService accountTerms = null)
         {
             TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -209,7 +257,7 @@ namespace Halcyon.UserServer.Tests
             listener.Stop();
 
             SignUpModesSetting modes = new SignUpModesSetting(new FakeGridSettings(), new[] { "open" }, TimeSpan.Zero);
-            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modes, terms: terms);
+            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modes, terms: terms, webSessions: m_rig.Sessions, accountTerms: accountTerms);
             m_server = new BaseHttpServer((uint)m_port, IPAddress.Loopback);
             routes.Register(m_server);
             m_server.Start();
@@ -290,26 +338,36 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
-        public void TheAccountTermsRouteIsNotOnTheRoutesAndTheirConstructorsTakeNoServiceForIt()
+        public async Task AccountTermsIsServedWithTheSessionsServiceAndIsAnUnknownPathWithoutOne()
         {
-            foreach (System.Reflection.ConstructorInfo constructor in typeof(AccountServiceRoutes).GetConstructors())
-            {
-                Assert.That(constructor.GetParameters().Select(p => p.ParameterType), Has.None.EqualTo(typeof(AccountTermsService)),
-                    "the signed-in browser stage (C4 stage 3) adds the parameter with the session check; until then there is none");
-            }
+            Start(m_terms, new AccountTermsService(m_rig.Caller, m_terms));
+
+            string listing = System.Text.Json.JsonSerializer.Serialize(new { action = "list", session = m_rig.SessionOf(m_alice), user_id = m_bob.ToString() });
+            (int status, string body) = await PostBody("/account-service/v1/account/terms", listing);
+            (int noToken, string refused) = await PostBody("/account-service/v1/account/terms", listing, bearer: null);
+            (_, string other) = await PostBody("/account-service/v1/account/nothing", "{}", bearer: null);
+
+            Assert.That(status, Is.EqualTo(200));
+            Assert.That(JsonDocument.Parse(body).RootElement.GetProperty("outcome").GetString(), Is.EqualTo("ok"));
+            Assert.That(noToken, Is.EqualTo(404));
+            Assert.That(refused, Is.EqualTo(other));
+
+            m_server.Stop();
+            Start(m_terms, null);
+            (int absent, string absentBody) = await PostBody("/account-service/v1/account/terms", listing);
+            (_, string otherAbsent) = await PostBody("/account-service/v1/account/nothing", "{}");
+            Assert.That(absent, Is.EqualTo(404), "with no service given, nothing is served");
+            Assert.That(absentBody, Is.EqualTo(otherAbsent));
         }
 
-        [Test]
-        public async Task AccountTermsIsAnUnknownPathEvenWithTheToken()
+        private async Task<(int Status, string Body)> PostBody(string path, string json, string bearer = Token)
         {
-            Start(m_terms);
-
-            (int status, string body) = await Post("/account-service/v1/account/terms", "Bearer " + Token);
-            (_, string other) = await Post("/account-service/v1/account/nothing", "Bearer " + Token);
-
-            Assert.That(status, Is.EqualTo(404));
-            Assert.That(body, Is.EqualTo(other));
-            Assert.That(m_store.Recorded, Is.Empty);
+            using HttpClient http = new HttpClient();
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + m_port + path) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+            if (bearer != null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            using HttpResponseMessage answer = await http.SendAsync(request);
+            return ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
         }
     }
 }

@@ -462,6 +462,8 @@ namespace Halcyon.GridInit
                         problems.Add("--region-address must be a DNS name with --tls, not an address.");
                     else if (string.Equals(a.RegionAddress, a.PublicAddress, StringComparison.OrdinalIgnoreCase))
                         problems.Add("--region-address and --public-address must be different names: regions are on a host of their own, so that a script's content shares no host with anything that keeps a cookie.");
+                    else if (a.PublicAddress != null && a.RegionAddress.EndsWith("." + a.PublicAddress, StringComparison.OrdinalIgnoreCase))
+                        problems.Add("--region-address must not be under --public-address: a script on a sub-domain of the grid pages' name can read a cookie the pages set for that name (the signed-in browser's session), so the regions need a name that is not the pages' and not under it.");
                 }
 
                 a.RegionIp = set.Value("region-ip");

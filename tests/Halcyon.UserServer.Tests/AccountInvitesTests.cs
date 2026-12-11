@@ -25,7 +25,8 @@ namespace Halcyon.UserServer.Tests
     /// <summary>
     /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11, brief 123 item C1 stage 3): what the account page (C4 stage 3) calls to let a resident make, list, revoke and clear the codes it made.
     /// Off unless <c>[SignUp] resident_invites</c> says how many unused codes a resident may hold; the account must be old enough; a resident's code is single-use (nothing a caller sends changes that) and takes a lifetime
-    /// from one hour to none; a resident reaches only the codes it made; a code is in the answer to <c>make</c> once and in no list; asking the password again is the caller's, never this route's.
+    /// from one hour to none; a resident reaches only the codes it made; a code is in the answer to <c>make</c> once and in no list. The resident is the account the call's <b>session value</b> belongs to (never a
+    /// <c>user_id</c> the body names: review M2), and a change asks the password again.
     /// </summary>
     [TestFixture]
     public class AccountInvitesTests
@@ -33,25 +34,24 @@ namespace Halcyon.UserServer.Tests
         private const string Token = "account-service-token-0123456789-abcdefghij";
         private const long Now = 1800000000;
 
-        private FakeAccountUsers m_users;
+        private ResidentRig m_rig;
+        private ResidentUsers m_users;
         private MemoryInviteStore m_invites;
         private AccountInviteService m_service;
         private UUID m_alice;
         private UUID m_bob;
 
-        // The route is not registered in this release (review M2: it trusts a caller-supplied user_id; the signed-in browser stage wires it with the resident's session), so the service is called as that stage will
-        // call it: with the body the route would hand it. AccountServiceRoutesTests and the fixture at the end of this file hold the route to being absent.
+        // The service is called with the body the route hands it: a session value (which the caller turns into the account), the password asked again, and the caller's address.
         private void Start(int residentInvites = 2, int minDays = 30, long aliceCreated = Now - 40 * 86400)
         {
-            m_users = new FakeAccountUsers();
-            m_alice = UUID.Random();
-            m_bob = UUID.Random();
-            m_users.Profiles[m_alice] = new UserProfileData { ID = m_alice, FirstName = "Alice", SurName = "Jones", Created = (int)aliceCreated };
-            m_users.Profiles[m_bob] = new UserProfileData { ID = m_bob, FirstName = "Bob", SurName = "Jones", Created = (int)(Now - 100 * 86400) };
+            m_rig = new ResidentRig();
+            m_users = m_rig.Users;
+            m_alice = m_rig.Add("Alice", "Jones", aliceCreated);
+            m_bob = m_rig.Add("Bob", "Jones", Now - 100 * 86400);
             m_invites = new MemoryInviteStore { Now = Now };
 
             SignUpSettings settings = new SignUpSettings { ResidentInvites = residentInvites, ResidentInviteMinAccountDays = minDays };
-            m_service = new AccountInviteService(m_users, m_invites, settings, () => Now);
+            m_service = new AccountInviteService(m_rig.Caller, m_invites, settings, () => Now);
         }
 
         private sealed class Answer
@@ -64,7 +64,8 @@ namespace Halcyon.UserServer.Tests
 
         private Task<Answer> Call(object body)
         {
-            JsonElement element = JsonDocument.Parse(body as string ?? JsonSerializer.Serialize(body)).RootElement.Clone();
+            string text = body is string raw ? raw.Replace("{ALICE}", m_rig.SessionOf(m_alice)) : JsonSerializer.Serialize(body);
+            JsonElement element = JsonDocument.Parse(text).RootElement.Clone();
             AccountServiceAnswer answer;
             try
             {
@@ -78,20 +79,25 @@ namespace Halcyon.UserServer.Tests
             return Task.FromResult(new Answer { Status = answer.Status, Body = Encoding.UTF8.GetString(answer.ToUtf8()) });
         }
 
-        private Task<Answer> Make(UUID user, Dictionary<string, object> more = null)
+        /// <summary>What the pages send: the action, the session of the resident, the password asked again and the address; and what the test adds.</summary>
+        private Dictionary<string, object> Fields(UUID user, string action, Dictionary<string, object> more = null, string password = ResidentRig.RightPassword)
         {
-            Dictionary<string, object> body = new Dictionary<string, object> { ["action"] = "make", ["user_id"] = user.ToString() };
+            Dictionary<string, object> body = new Dictionary<string, object> { ["action"] = action, ["session"] = m_rig.SessionOf(user), ["address"] = "203.0.113.9" };
+            if (password != null)
+                body["password"] = password;
             if (more != null)
                 foreach (KeyValuePair<string, object> pair in more)
                     body[pair.Key] = pair.Value;
-            return Call(body);
+            return body;
         }
 
-        private Task<Answer> List(UUID user) => Call(new { action = "list", user_id = user.ToString() });
+        private Task<Answer> Make(UUID user, Dictionary<string, object> more = null, string password = ResidentRig.RightPassword) => Call(Fields(user, "make", more, password));
 
-        private Task<Answer> Revoke(UUID user, string id) => Call(new { action = "revoke", user_id = user.ToString(), id });
+        private Task<Answer> List(UUID user) => Call(Fields(user, "list", null, null));
 
-        private Task<Answer> Clear(UUID user, string id) => Call(new { action = "clear", user_id = user.ToString(), id });
+        private Task<Answer> Revoke(UUID user, string id, string password = ResidentRig.RightPassword) => Call(Fields(user, "revoke", new Dictionary<string, object> { ["id"] = id }, password));
+
+        private Task<Answer> Clear(UUID user, string id, string password = ResidentRig.RightPassword) => Call(Fields(user, "clear", new Dictionary<string, object> { ["id"] = id }, password));
 
         private InviteRow RowById(string id)
         {
@@ -210,12 +216,13 @@ namespace Halcyon.UserServer.Tests
         }
 
         [TestCase("{\"action\":\"make\"}")]
-        [TestCase("{\"action\":\"make\",\"user_id\":\"not-a-guid\"}")]
-        [TestCase("{\"action\":\"make\",\"user_id\":5}")]
-        [TestCase("{\"action\":\"dance\",\"user_id\":\"6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c\"}")]
-        [TestCase("{\"user_id\":\"6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c\"}")]
-        [TestCase("{\"action\":\"make\",\"user_id\":\"6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c\",\"lifetime_hours\":\"soon\"}")]
-        [TestCase("{\"action\":\"revoke\",\"user_id\":\"6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c\",\"id\":\"typed-marker\"}")]
+        [TestCase("{\"action\":\"make\",\"session\":5}")]
+        [TestCase("{\"action\":5,\"session\":\"{ALICE}\",\"password\":\"the right password\"}")]
+        [TestCase("{\"action\":\"dance\",\"session\":\"{ALICE}\",\"password\":\"the right password\"}")]
+        [TestCase("{\"session\":\"{ALICE}\",\"password\":\"the right password\"}")]
+        [TestCase("{\"action\":\"make\",\"session\":\"{ALICE}\",\"password\":\"the right password\",\"lifetime_hours\":\"soon\"}")]
+        [TestCase("{\"action\":\"revoke\",\"session\":\"{ALICE}\",\"password\":\"the right password\",\"id\":\"typed-marker\"}")]
+        [TestCase("{\"action\":\"make\",\"user_id\":\"6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c\"}")]
         public async Task ABodyThatIsNotACallOfThisRouteIsABadRequestThatEchoesNothing(string body)
         {
             Start();
@@ -228,14 +235,93 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
-        public async Task AnAccountThatIsNotThereMakesNoCode()
+        public async Task ASessionThatIsNotThereMakesNoCodeWhateverAccountTheBodyNames()
         {
             Start();
 
-            Answer answer = await Make(UUID.Random());
+            Answer answer = await Call(new { action = "make", session = WebSessionRules.NewValue(), password = ResidentRig.RightPassword, user_id = m_alice.ToString() });
 
-            Assert.That((answer.Status, answer.Outcome), Is.EqualTo((200, "unknown_user")));
+            Assert.That((answer.Status, answer.Outcome), Is.EqualTo((200, "no_session")));
             Assert.That(m_invites.Count, Is.EqualTo(0));
+            Assert.That(m_rig.PasswordChecks, Is.Empty, "no session, no password check: a stranger spends none of the throttle");
+        }
+
+        // Review M2: the account is the session's, never the body's
+
+        [Test]
+        public async Task ACallThatNamesAnotherAccountActsOnTheSessionsAccount()
+        {
+            Start(residentInvites: 5);
+            await Make(m_bob, new Dictionary<string, object> { ["label"] = "bobs" });
+            Dictionary<string, object> decoy = new Dictionary<string, object> { ["user_id"] = m_bob.ToString(), ["userId"] = m_bob.ToString(), ["account"] = m_bob.ToString(), ["created_by"] = m_bob.ToString(), ["label"] = "made in alice's name" };
+
+            Answer made = await Make(m_alice, decoy);
+
+            Assert.That(made.Outcome, Is.EqualTo("ok"));
+            Assert.That(RowById(made.Json.GetProperty("id").GetString()).CreatedBy, Is.EqualTo(m_alice.Guid), "Alice's session, so Alice's code");
+            Assert.That(m_invites.HeldBy(m_alice.Guid), Is.EqualTo(1));
+            Assert.That(m_invites.HeldBy(m_bob.Guid), Is.EqualTo(1), "and Bob's own is as it was");
+        }
+
+        [Test]
+        public async Task AListThatNamesAnotherAccountIsTheSessionsOwnList()
+        {
+            Start(residentInvites: 5);
+            await Make(m_alice, new Dictionary<string, object> { ["label"] = "alices" });
+            await Make(m_bob, new Dictionary<string, object> { ["label"] = "bobs" });
+
+            Answer list = await Call(Fields(m_alice, "list", new Dictionary<string, object> { ["user_id"] = m_bob.ToString() }, null));
+
+            Assert.That(list.Json.GetProperty("invites").EnumerateArray().Select(i => i.GetProperty("label").GetString()), Is.EqualTo(new[] { "alices" }));
+        }
+
+        [Test]
+        public async Task ARevokeOrAClearThatNamesAnotherAccountCannotReachItsCodes()
+        {
+            Start(residentInvites: 5);
+            string bobs = (await Make(m_bob)).Json.GetProperty("id").GetString();
+            Dictionary<string, object> decoy = new Dictionary<string, object> { ["user_id"] = m_bob.ToString(), ["id"] = bobs };
+
+            Answer revoke = await Call(Fields(m_alice, "revoke", decoy));
+            Answer clear = await Call(Fields(m_alice, "clear", decoy));
+
+            Assert.That((revoke.Outcome, clear.Outcome), Is.EqualTo(("not_found", "not_found")));
+            Assert.That(RowById(bobs).State, Is.EqualTo(InviteState.Live));
+        }
+
+        // The password asked again
+
+        [Test]
+        public async Task EveryChangeAsksThePasswordAndAWrongOrMissingOneChangesNothing()
+        {
+            Start(residentInvites: 5);
+            string mine = (await Make(m_alice)).Json.GetProperty("id").GetString();
+            string ended = (await Make(m_alice)).Json.GetProperty("id").GetString();
+            await Revoke(m_alice, ended);
+            int rows = m_invites.Count;
+
+            foreach (string password in new[] { "wrong", "", null })
+            {
+                Answer make = await Make(m_alice, null, password);
+                Answer revoke = await Revoke(m_alice, mine, password);
+                Answer clear = await Clear(m_alice, ended, password);
+
+                Assert.That(new[] { make.Outcome, revoke.Outcome, clear.Outcome }, Is.EqualTo(password == null ? new[] { "bad_request", "bad_request", "bad_request" } : new[] { "bad_password", "bad_password", "bad_password" }), "password: " + (password ?? "(none)"));
+            }
+
+            Assert.That(m_invites.Count, Is.EqualTo(rows), "nothing was made or cleared");
+            Assert.That(RowById(mine).State, Is.EqualTo(InviteState.Live), "nothing was revoked");
+        }
+
+        [Test]
+        public async Task ListingNeedsNoPasswordAndAsksNone()
+        {
+            Start();
+
+            Answer list = await List(m_alice);
+
+            Assert.That(list.Outcome, Is.EqualTo("ok"));
+            Assert.That(m_rig.PasswordChecks, Is.Empty);
         }
 
         // Listing: labels and counts
@@ -336,7 +422,7 @@ namespace Halcyon.UserServer.Tests
                 if (inner)
                     return;
                 inner = true;
-                m_service.Handle(JsonDocument.Parse(JsonSerializer.Serialize(new { action = "make", user_id = m_alice.ToString() })).RootElement.Clone());
+                m_service.Handle(m_rig.Body(m_alice, "make"));
             };
 
             Answer outer = await Make(m_alice);
@@ -359,18 +445,23 @@ namespace Halcyon.UserServer.Tests
     }
 
     /// <summary>
-    /// <c>account/invites</c> is not registered in this release (review M2, brief 123 item C1): it takes the resident from a caller-supplied <c>user_id</c>, so a holder of the channel's token would act as any resident, which
-    /// the design says never happens (every change needs the resident's password). The signed-in browser stage (C4 stage 3) wires it with the resident's session and asks for the password again for a change. Until then the
-    /// path is the server's own <c>404</c> even with the token and <c>resident_invites</c> above 0.
+    /// <c>account/invites</c> is registered with the browser session (review M2 of item C1, brief 123 item C4 stage 3): the route takes the resident from the session value in the call, asks the password again for a
+    /// change, and never reads who the resident is from anything else. Without the browser session's services the path is the server's own <c>404</c>, as any path that is not there; without the channel's token it is
+    /// that <c>404</c> too.
     /// </summary>
     [TestFixture]
-    public class AccountInvitesRouteIsNotRegisteredTests
+    public class AccountInvitesRouteTests
     {
         private const string Token = "account-service-token-0123456789-abcdefghij";
         private const string Path = "/account-service/v1/account/invites";
+        private const long Now = 1800000000;
 
         private BaseHttpServer m_server;
         private int m_port;
+        private ResidentRig m_rig;
+        private UUID m_alice;
+        private UUID m_bob;
+        private MemoryInviteStore m_invites;
 
         [TearDown]
         public void StopServer()
@@ -378,54 +469,92 @@ namespace Halcyon.UserServer.Tests
             m_server?.Stop();
         }
 
-        [Test]
-        public async Task WithTheTokenAndResidentInvitesAboveZeroTheRouteAnswersAsAnUnknownOne()
+        private void Start(bool registered = true)
         {
             TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             m_port = ((IPEndPoint)listener.LocalEndpoint).Port;
             listener.Stop();
-            FakeAccountUsers users = new FakeAccountUsers();
-            UUID alice = UUID.Random();
-            users.Profiles[alice] = new UserProfileData { ID = alice, FirstName = "Alice", SurName = "Jones", Created = 1 };
+            m_rig = new ResidentRig();
+            m_alice = m_rig.Add("Alice", "Jones", 1);
+            m_bob = m_rig.Add("Bob", "Jones", 1);
+            m_invites = new MemoryInviteStore { Now = Now };
             SignUpSettings settings = new SignUpSettings { ResidentInvites = 5, ResidentInviteMinAccountDays = 0 };
-            MemoryInviteStore invites = new MemoryInviteStore();
             SignUpModesSetting modes = new SignUpModesSetting(new FakeGridSettings(), new[] { "invite" }, TimeSpan.Zero);
-            SignUpService signUp = new SignUpService(users, modes, settings, new MemoryThrottleCounters(), new LoginGate(8), invites);
-            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modes, signUp);
+            AccountInviteService service = registered ? new AccountInviteService(m_rig.Caller, m_invites, settings, () => Now) : null;
+            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modes, webSessions: m_rig.Sessions, invites: service);
             m_server = new BaseHttpServer((uint)m_port, IPAddress.Loopback);
             routes.Register(m_server);
             m_server.Start();
+        }
 
+        private async Task<(int Status, string Body)> Post(string path, string body, string bearer = Token)
+        {
             using HttpClient http = new HttpClient();
-            async Task<(int Status, string Body)> Post(string path)
-            {
-                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + m_port + path)
-                {
-                    Content = new StringContent("{\"action\":\"make\",\"user_id\":\"" + alice + "\"}", Encoding.UTF8, "application/json"),
-                };
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
-                using HttpResponseMessage answer = await http.SendAsync(request);
-                return ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
-            }
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + m_port + path) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            if (bearer != null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            using HttpResponseMessage answer = await http.SendAsync(request);
+            return ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
+        }
 
-            (int status, string body) = await Post(Path);
-            (int otherStatus, string otherBody) = await Post("/account-service/v1/account/nothing");
-
-            Assert.That(status, Is.EqualTo(404));
-            Assert.That(body, Is.EqualTo(otherBody), "the same answer as any path that is not there");
-            Assert.That(otherStatus, Is.EqualTo(404));
-            Assert.That(invites.Count, Is.EqualTo(0), "and nothing was made");
+        private string Make(UUID account, string named, string password = ResidentRig.RightPassword)
+        {
+            return JsonSerializer.Serialize(new { action = "make", session = m_rig.SessionOf(account), password, address = "203.0.113.9", user_id = named });
         }
 
         [Test]
-        public void TheRoutesTakeNoInvitesServiceSoNothingCanRegisterOneByMistake()
+        public async Task WithTheTokenAndASessionTheRouteMakesTheSessionsOwnersCode()
         {
-            foreach (System.Reflection.ConstructorInfo constructor in typeof(AccountServiceRoutes).GetConstructors())
-            {
-                Assert.That(constructor.GetParameters().Select(p => p.ParameterType), Has.None.EqualTo(typeof(AccountInviteService)),
-                    "the signed-in browser stage (C4 stage 3) adds the parameter back with the session check; until then there is none");
-            }
+            Start();
+
+            (int status, string body) = await Post(Path, Make(m_alice, m_bob.ToString()));
+
+            Assert.That(status, Is.EqualTo(200));
+            Assert.That(JsonDocument.Parse(body).RootElement.GetProperty("outcome").GetString(), Is.EqualTo("ok"));
+            Assert.That((m_invites.HeldBy(m_alice.Guid), m_invites.HeldBy(m_bob.Guid)), Is.EqualTo((1, 0)), "the body named Bob; the session is Alice's");
+        }
+
+        [Test]
+        public async Task AHolderOfTheChannelsTokenWithNoSessionActsAsNoResident()
+        {
+            Start();
+
+            (int noSession, string body) = await Post(Path, JsonSerializer.Serialize(new { action = "make", user_id = m_alice.ToString(), password = ResidentRig.RightPassword, address = "203.0.113.9", session = WebSessionRules.NewValue() }));
+            (int noField, string field) = await Post(Path, JsonSerializer.Serialize(new { action = "make", user_id = m_alice.ToString(), password = ResidentRig.RightPassword }));
+
+            Assert.That(noSession, Is.EqualTo(200));
+            Assert.That(JsonDocument.Parse(body).RootElement.GetProperty("outcome").GetString(), Is.EqualTo("no_session"));
+            Assert.That(noField, Is.EqualTo(400), "a user_id is not a session");
+            Assert.That(field, Does.Not.Contain(m_alice.ToString()));
+            Assert.That(m_invites.Count, Is.EqualTo(0));
+            Assert.That(m_rig.PasswordChecks, Is.Empty);
+        }
+
+        [Test]
+        public async Task WithoutTheTokenTheRouteIsAsAnyPathThatIsNotThere()
+        {
+            Start();
+
+            (int status, string body) = await Post(Path, Make(m_alice, m_alice.ToString()), bearer: null);
+            (int wrong, _) = await Post(Path, Make(m_alice, m_alice.ToString()), bearer: "not-the-token");
+            (_, string other) = await Post("/account-service/v1/account/nothing", "{}", bearer: null);
+
+            Assert.That((status, wrong), Is.EqualTo((404, 404)));
+            Assert.That(body, Is.EqualTo(other));
+            Assert.That(m_invites.Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task WithNoServiceGivenTheRoutesTheirPathIsNotThereEvenWithTheToken()
+        {
+            Start(registered: false);
+
+            (int status, string body) = await Post(Path, Make(m_alice, m_alice.ToString()));
+            (_, string other) = await Post("/account-service/v1/account/nothing", "{}");
+
+            Assert.That(status, Is.EqualTo(404));
+            Assert.That(body, Is.EqualTo(other));
         }
     }
 }

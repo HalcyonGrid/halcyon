@@ -253,6 +253,72 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
+        /// <summary>
+        /// A script's HTTP-in handler is given every request header, and the grid's session cookie (<c>halcyon_session</c>, ADR 0051 decision 10, owner's question 4) must not be one of them: a script behind a prim
+        /// that a signed-in browser is sent to would read the cookie with <c>llGetHTTPHeader</c>. Every other cookie is kept as it was sent.
+        /// </summary>
+        private string CookieAScriptSees(string cookieHeader, bool secure = false)
+        {
+            StartModule("https://sim.example:9443");
+            UUID code = secure ? m_module.RequestSecureURL(m_engine, m_host, UUID.Random()) : m_module.RequestURL(m_engine, m_host, UUID.Random());
+            string prefix = secure ? "/lslhttps/" : "/lslhttp/";
+            using (HttpClient client = new HttpClient())
+            {
+                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:" + m_port + prefix + code + "/x");
+                if (cookieHeader != null)
+                    request.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
+                Task<HttpResponseMessage> call = client.SendAsync(request);
+
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (m_engine.Events.Count < 2 && DateTime.UtcNow < deadline)
+                    System.Threading.Thread.Sleep(20);
+                Assert.That(m_engine.Events.Count, Is.EqualTo(2), "the script got the request");
+
+                UUID requestId = UUID.Parse(LastEvent()[0]);
+                string seen = m_module.GetHttpHeader(requestId, "cookie");
+                m_module.HttpResponse(requestId, 200, "ok");
+                Assert.That((int)call.GetAwaiter().GetResult().StatusCode, Is.EqualTo(200));
+                return seen;
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TheSessionCookieIsDroppedFromTheCookieHeaderAScriptIsGivenAndEveryOtherCookieIsKept(bool secure)
+        {
+            string seen = CookieAScriptSees("theme=dark; halcyon_session=" + new string('Q', 43) + "; lang=en", secure);
+
+            Assert.That(seen, Is.EqualTo("theme=dark; lang=en"));
+        }
+
+        [TestCase("halcyon_session=AAAA; a=1; b=2", "a=1; b=2")]
+        [TestCase("a=1; halcyon_session=AAAA; b=2", "a=1; b=2")]
+        [TestCase("a=1; b=2; halcyon_session=AAAA", "a=1; b=2")]
+        [TestCase("a=1;halcyon_session=AAAA;b=2", "a=1; b=2")]
+        [TestCase("a=1; b=2", "a=1; b=2")]
+        [TestCase("a=halcyon_session=AAAA; b=2", "a=halcyon_session=AAAA; b=2")]
+        [TestCase("my_halcyon_session=AAAA; halcyon_session_2=BBBB", "my_halcyon_session=AAAA; halcyon_session_2=BBBB")]
+        [TestCase("Halcyon_Session=AAAA; a=1", "Halcyon_Session=AAAA; a=1")]
+        [TestCase("halcyon_session=AAAA; halcyon_session=BBBB; a=1", "a=1")]
+        public void OnlyTheCookieNamedHalcyonSessionIsDroppedWhateverTheOthersLookLike(string sent, string expected)
+        {
+            Assert.That(CookieAScriptSees(sent), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void ARequestWhoseOnlyCookieIsTheSessionLeavesAScriptNoCookieHeaderAtAll()
+        {
+            string seen = CookieAScriptSees("halcyon_session=" + new string('Q', 43));
+
+            Assert.That(seen, Is.Empty, "llGetHTTPHeader answers an empty string for a header that is not there, as for a request with no cookie");
+        }
+
+        [Test]
+        public void ARequestWithNoCookieIsAsItWasAndTheOtherHeadersAreUntouched()
+        {
+            Assert.That(CookieAScriptSees(null), Is.Empty);
+        }
+
         [Test]
         public void ASecureUrlIsReleasedAsASecureUrlWhateverItsTextHolds()
         {

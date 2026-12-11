@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -74,14 +75,10 @@ namespace Halcyon.GridPages
                 }
 
                 await WritePage(context, StatusCodes.Status200OK, settings, "Your account",
-                    "<h1>Your account</h1>\n"
-                    + "<p>You are signed in as <strong>" + PageLayout.Encode(who.Name) + "</strong>.</p>\n"
-                    + "<form method=\"post\" action=\"account/sign-out\">\n"
-                    + "<input type=\"hidden\" name=\"" + SessionCookie.AntiForgeryField + "\" value=\"" + PageLayout.Encode(who.AntiForgery) + "\">\n"
-                    + "<p><button type=\"submit\">Sign out of this browser</button></p>\n"
-                    + "</form>\n"
-                    + "<p class=\"note\">Signing out ends this browser's session on the grid. Your viewer stays logged in.</p>");
+                    await AccountEndpoints.Body(client, session, who, String.Empty, null, false, context.RequestAborted));
             });
+
+            AccountEndpoints.Map(app, settings, client, unknown, secure);
 
             app.MapMethods(SignOutPath, AllMethods, async (HttpContext context) =>
             {
@@ -99,6 +96,12 @@ namespace Halcyon.GridPages
             });
         }
 
+        /// <summary>The way up from a page's path to the root of the pages, as relative links need it: nothing for <c>/account</c>, <c>../</c> for <c>/account/password</c>, <c>../../</c> for <c>/account/invites/revoke</c>.</summary>
+        internal static string Up(string path)
+        {
+            return String.Concat(Enumerable.Repeat("../", path.Count(c => c == '/') - 1));
+        }
+
         private static void Head(HttpContext context)
         {
             Harden(context);
@@ -107,7 +110,7 @@ namespace Halcyon.GridPages
         }
 
         /// <summary>One question to the account service about a cookie of the right shape, unless this very cookie was answered "no session" a moment ago. Only "no session" is remembered, never "could not ask".</summary>
-        private static async Task<SessionCheckAnswer> Check(string session, AccountServiceClient client, UnknownSessions unknown, System.Threading.CancellationToken cancel)
+        internal static async Task<SessionCheckAnswer> Check(string session, AccountServiceClient client, UnknownSessions unknown, System.Threading.CancellationToken cancel)
         {
             if (unknown.IsUnknown(session))
                 return SessionCheckAnswer.NoSession;
@@ -210,7 +213,7 @@ namespace Halcyon.GridPages
             context.Response.ContentLength = 0;
         }
 
-        private static Task WritePlain(HttpContext context, GridPagesSettings settings)
+        internal static Task WritePlain(HttpContext context, GridPagesSettings settings)
         {
             return WritePage(context, StatusCodes.Status200OK, settings, "Your account", "<h1>Your account</h1>\n" + PlainSentence);
         }
@@ -229,7 +232,7 @@ namespace Halcyon.GridPages
             PageSecurity.Harden(context);
         }
 
-        private static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string title, string bodyHtml)
+        internal static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string title, string bodyHtml)
         {
             Harden(context);
             string html = PageLayout.Wrap(title + " - " + PageDefaults.Name(settings), bodyHtml);

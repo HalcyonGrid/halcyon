@@ -45,6 +45,14 @@ namespace Halcyon.GridPages.Tests
                 }
 
                 string path = context.Request.Path.Value ?? String.Empty;
+                if (path.Contains("/account/", StringComparison.Ordinal))
+                {
+                    context.Response.StatusCode = AccountStatus;
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsync(AccountReply(path, body));
+                    return;
+                }
+
                 if (path.Contains("/session/", StringComparison.Ordinal))
                 {
                     context.Response.StatusCode = SessionStatus;
@@ -156,6 +164,109 @@ namespace Halcyon.GridPages.Tests
 
                 if (field != null)
                     m_alive.Remove(field);
+                return "{\"outcome\":\"ok\"}";
+            }
+        }
+
+        // The resident calls (ADR 0051 decision 11, item C4 stage 3): account/terms, account/invites and account/password, as the user server answers them. A call is for the account of its session value (the body names
+        // no one); a change needs the password; a change that is applied is written down in Changes, so a test can tell "refused" from "done".
+
+        /// <summary>The status of every answer of an <c>account/...</c> route.</summary>
+        public int AccountStatus { get; set; } = 200;
+
+        /// <summary>The password the stand-in takes as the resident's.</summary>
+        public const string RightPassword = "the right password";
+
+        /// <summary>The terms version in force, or null for none.</summary>
+        public string TermsVersion { get; set; } = "2026-12-09";
+
+        /// <summary>Whether the account accepted the version in force.</summary>
+        public bool TermsAccepted { get; set; }
+
+        /// <summary>Whether residents' codes are served (the answer's <c>allowed</c>).</summary>
+        public bool InvitesAllowed { get; set; } = true;
+
+        /// <summary>When set, the outcome every applied change answers with instead of <c>ok</c> (and the change is not applied unless it is <c>ok</c>).</summary>
+        public string ChangeOutcome { get; set; }
+
+        /// <summary>The code the stand-in makes.</summary>
+        public const string MadeCode = "ABCDE-FGHJK-MNPQR-STVWX";
+
+        /// <summary>The changes that were applied, as <c>route/action</c> (<c>account/password</c> has no action: <c>password</c>).</summary>
+        public IReadOnlyList<string> Changes
+        {
+            get { lock (m_sessionLock) return m_changes.ToArray(); }
+        }
+
+        private readonly List<string> m_changes = new List<string>();
+
+        /// <summary>The calls to an <c>account/...</c> route that were not a plain read (a list): every try to change something.</summary>
+        public IReadOnlyList<AccountServiceCall> ChangeTries
+        {
+            get
+            {
+                return Calls.Where(c => c.Path.Contains("/account/", StringComparison.Ordinal)
+                    && !c.Body.Contains("\"action\":\"list\"", StringComparison.Ordinal)).ToArray();
+            }
+        }
+
+        private string AccountReply(string path, string body)
+        {
+            string session = null;
+            string action = null;
+            string password = null;
+            try
+            {
+                using (System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(body))
+                {
+                    if (document.RootElement.TryGetProperty("session", out System.Text.Json.JsonElement s))
+                        session = s.GetString();
+                    if (document.RootElement.TryGetProperty("action", out System.Text.Json.JsonElement a))
+                        action = a.GetString();
+                    if (document.RootElement.TryGetProperty("password", out System.Text.Json.JsonElement p))
+                        password = p.GetString();
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+
+            string route = path.EndsWith("/account/terms", StringComparison.Ordinal) ? "terms" : path.EndsWith("/account/invites", StringComparison.Ordinal) ? "invites" : "password";
+            lock (m_sessionLock)
+            {
+                if (session == null || !m_alive.ContainsKey(session))
+                    return "{\"outcome\":\"no_session\"}";
+
+                if (action == "list")
+                {
+                    if (route == "terms")
+                    {
+                        string version = TermsVersion == null ? String.Empty : "\"version\":\"" + TermsVersion + "\",";
+                        return "{\"outcome\":\"ok\"," + version + "\"accepted_current\":" + (TermsAccepted ? "true" : "false")
+                            + ",\"history\":[{\"version\":\"2025-01-01\",\"accepted\":1735689600,\"via\":\"sign-up\"}]}";
+                    }
+
+                    return "{\"outcome\":\"ok\",\"allowed\":" + (InvitesAllowed ? "true" : "false") + ",\"limit\":2,\"held\":1,\"invites\":["
+                        + "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"label\":\"for my sister\",\"state\":\"live\",\"created\":1800000000,\"expires\":1800604800,\"uses\":0,\"max_uses\":1},"
+                        + "{\"id\":\"22222222-2222-2222-2222-222222222222\",\"label\":\"old one\",\"state\":\"revoked\",\"created\":1790000000,\"expires\":0,\"uses\":0,\"max_uses\":1}]}";
+                }
+
+                if (password == null || password != RightPassword)
+                    return "{\"outcome\":\"bad_password\"}";
+                if (ChangeOutcome != null && ChangeOutcome != "ok")
+                    return "{\"outcome\":\"" + ChangeOutcome + "\"}";
+
+                m_changes.Add("account/" + route + "/" + (route == "password" ? "password" : action));
+                if (route == "password")
+                {
+                    foreach (string key in m_alive.Keys.ToArray())
+                        m_alive.Remove(key);
+                }
+
+                if (route == "invites" && action == "make")
+                    return "{\"outcome\":\"ok\",\"id\":\"33333333-3333-3333-3333-333333333333\",\"code\":\"" + MadeCode + "\",\"created\":1800000000,\"expires\":1800604800,\"max_uses\":1,\"label\":\"\"}";
+                if (route == "terms")
+                    return "{\"outcome\":\"ok\",\"version\":\"" + TermsVersion + "\"}";
                 return "{\"outcome\":\"ok\"}";
             }
         }

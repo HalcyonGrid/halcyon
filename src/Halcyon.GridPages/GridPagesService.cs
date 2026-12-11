@@ -92,6 +92,9 @@ namespace Halcyon.GridPages
             builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.SessionPath, TokenExemptionMode.Session, "GET", "HEAD", "POST"));
             builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.AccountPath, TokenExemptionMode.Session, "GET", "HEAD"));
             builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.SignOutPath, TokenExemptionMode.Session, "GET", "HEAD", "POST"));
+            // The forms of the account page that change something (decision 11): the same kind, each POST by exact path; a GET to one only sends the visitor to /account.
+            foreach (string path in AccountEndpoints.ChangePaths)
+                builder.ExemptFromToken(TokenExemptRoute.Exact(path, TokenExemptionMode.Session, "GET", "HEAD", "POST"));
             AccountServiceClient accountService = new AccountServiceClient(settings.AccountServiceUrl, settings.AccountServiceToken);
             FormTokens formTokens = String.IsNullOrEmpty(settings.AccountServiceToken) ? null : new FormTokens(settings.AccountServiceToken, TimeProvider.System);
             Log.Info(LogTag + (accountService.Configured

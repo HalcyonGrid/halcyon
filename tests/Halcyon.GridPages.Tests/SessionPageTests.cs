@@ -387,7 +387,7 @@ namespace Halcyon.GridPages.Tests
                 Assert.That(html, Does.Contain("method=\"post\""));
                 Assert.That(html, Does.Contain("action=\"account/sign-out\""));
                 Assert.That(AntiForgeryField(html), Is.EqualTo(anti));
-                Assert.That(html, Does.Not.Contain("type=\"password\""), "signing out asks for no password");
+                Assert.That(Regex.Match(html, "<form method=\"post\" action=\"account/sign-out\">(.*?)</form>", RegexOptions.Singleline).Groups[1].Value, Does.Not.Contain("type=\"password\""), "signing out asks for no password");
                 Assert.That(SetCookies(page), Is.Empty, "a page does not set the session again");
             }
 
@@ -409,7 +409,9 @@ namespace Halcyon.GridPages.Tests
                 Assert.That(withoutTheAntiForgeryValue, Does.Not.Contain(m_service.SessionAccount), "the account id");
                 Assert.That(withoutTheAntiForgeryValue, Does.Not.Contain(session), "the session value");
                 Assert.That(withoutTheAntiForgeryValue, Does.Not.Match("[0-9a-fA-F]{32,}"), "a hash");
-                Assert.That(withoutTheAntiForgeryValue, Does.Not.Match("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "any id");
+                // The one id a page may hold is the hidden field of an invitation code's own form (the code's id, never the account's, which is checked above).
+                string withoutCodeIds = Regex.Replace(withoutTheAntiForgeryValue, "<input type=\"hidden\" name=\"id\" value=\"[0-9a-f-]{36}\">", String.Empty);
+                Assert.That(withoutCodeIds, Does.Not.Match("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "any id");
                 Assert.That(withoutTheAntiForgeryValue, Does.Not.Match("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}"), "an address");
                 Assert.That(withoutTheAntiForgeryValue, Does.Not.Contain("@"), "an email");
                 Assert.That(withoutTheAntiForgeryValue, Does.Not.Contain("127.0.0.1"));
@@ -652,7 +654,11 @@ namespace Halcyon.GridPages.Tests
 
             TokenExemptRoute[] routes = m_app.TokenExemptions.Where(r => r.Mode == TokenExemptionMode.Session).ToArray();
 
-            Assert.That(routes.Select(r => (r.Path, r.IsPrefix)), Is.EquivalentTo(new[] { ("/session", false), ("/account", false), ("/account/sign-out", false) }));
+            Assert.That(routes.Select(r => (r.Path, r.IsPrefix)), Is.EquivalentTo(new[]
+            {
+                ("/session", false), ("/account", false), ("/account/sign-out", false),
+                ("/account/password", false), ("/account/terms", false), ("/account/invites", false), ("/account/invites/revoke", false), ("/account/invites/clear", false),
+            }));
             Assert.That(routes.Single(r => r.Path == "/account").Methods, Is.EqualTo(new[] { "GET", "HEAD" }));
             Assert.That(routes.Single(r => r.Path == "/session").Methods, Is.EqualTo(new[] { "GET", "HEAD", "POST" }));
             await Task.CompletedTask;

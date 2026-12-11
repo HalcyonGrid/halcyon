@@ -120,7 +120,7 @@ namespace Halcyon.Grid.UserServer
         private Halcyon.Data.MySQL.SignUpModesSetting m_signUpModes;
         private SignUpService m_signUp;
 
-        /// <summary>The invitation codes (core upgrade 22) and the hourly sweep of the ended ones (ADR 0051 decisions 5 and 16). The resident's calls (<see cref="AccountInviteService"/>) are not wired here: the signed-in browser stage does it with the resident's session.</summary>
+        /// <summary>The invitation codes (core upgrade 22) and the hourly sweep of the ended ones (ADR 0051 decisions 5 and 16). The resident's own calls (<see cref="AccountInviteService"/>) are wired with the browser session, in <see cref="RegisterHttpHandlers"/>.</summary>
         private Halcyon.Data.MySQL.SignUpInviteStore m_signUpInvites;
         private InviteSweeper m_inviteSweeper;
 
@@ -534,8 +534,10 @@ namespace Halcyon.Grid.UserServer
             m_applicationService = new SignUpApplicationService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, m_signUpApplications, m_signUpInvites);
             m_inviteSweeper = new InviteSweeper(m_signUpInvites, m_signUpSettings.InviteHistoryDays, m_signUpApplications);
             m_inviteSweeper.Start();
-            m_log.InfoFormat("[STARTUP]: Invitation codes: wrong codes limited to {0} an hour from one address; residents' own codes are not served in this release ([SignUp] resident_invites = {1} takes effect with the signed-in account page); ended codes are swept after {2} days, by every copy of this server",
-                m_signUpSettings.WrongCodesPerAddressPerHour, m_signUpSettings.ResidentInvites, m_signUpSettings.InviteHistoryDays);
+            m_log.InfoFormat("[STARTUP]: Invitation codes: wrong codes limited to {0} an hour from one address; residents' own codes: {1}; ended codes are swept after {2} days, by every copy of this server",
+                m_signUpSettings.WrongCodesPerAddressPerHour,
+                m_signUpSettings.ResidentInvites <= 0 ? "none ([SignUp] resident_invites is 0)" : m_webSessionSettings.Enabled ? "up to " + m_signUpSettings.ResidentInvites + " unused at once, made on the account page" : "up to " + m_signUpSettings.ResidentInvites + " unused at once, but the account page needs [WebSession] enabled, so none are served",
+                m_signUpSettings.InviteHistoryDays);
             m_log.InfoFormat("[STARTUP]: Applications (approval mode): at most {0} wait at once, {1} from one address a day and {4} an hour on the grid; one waits {2} days and an approved one may be finished for as long; the note is {3}; lapsed ones are swept by every copy of this server",
                 m_signUpSettings.ApplicationsPendingMax, m_signUpSettings.ApplicationsPerAddressPerDay, m_signUpSettings.ApplicationDays, m_signUpSettings.AskNote ? "asked for" : "not asked for", m_signUpSettings.ApplicationsPerHour);
             m_log.InfoFormat(m_sharedStore != null
@@ -655,7 +657,21 @@ namespace Halcyon.Grid.UserServer
         protected virtual void RegisterHttpHandlers()
         {
             m_loginService.RegisterHandlers(m_httpServer);
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession).Register(m_httpServer);
+
+            // The resident's own calls (ADR 0051 decision 11): each takes the resident from the browser session's value and asks the password again, through the login's gate and throttle. With no browser session there is no way
+            // to know who a resident is, so none of them is served (review M2 of item C1).
+            AccountInviteService residentInvites = null;
+            AccountTermsService residentTerms = null;
+            AccountPasswordService residentPassword = null;
+            if (m_webSession != null)
+            {
+                AccountCaller resident = new AccountCaller(m_webSession, m_loginService.CheckAccountPassword);
+                residentInvites = new AccountInviteService(resident, m_signUpInvites, m_signUpSettings);
+                residentTerms = new AccountTermsService(resident, m_terms);
+                residentPassword = new AccountPasswordService(resident, m_userDataBaseService, m_loginService.Gate);
+            }
+
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

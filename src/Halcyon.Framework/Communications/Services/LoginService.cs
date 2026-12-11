@@ -848,8 +848,26 @@ namespace Halcyon.Framework.Communications.Services
         /// </summary>
         private bool CheckWebLogin(string firstname, string lastname, string password, IPAddress address, out UserProfileData user)
         {
-            user = null;
+            Lazy<UserProfileData> account = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
+            bool good = CheckPassword(account, firstname + " " + lastname, password, address, "web login");
+            user = account.IsValueCreated ? account.Value : null;
+            return good;
+        }
 
+        /// <summary>
+        /// The password asked again on the account page (ADR 0051 decision 11.3, brief 123 item C4 stage 3): the resident's password is checked as a login's is, through <see cref="Gate"/> and <see cref="Throttle"/>
+        /// (the same counters, by the account and by <paramref name="address"/>), before any password is looked at, so the page is no new place to guess one. A try over a limit, or with the gate full, is refused whatever the
+        /// password is, after the time of a check; true only for the right password within the limits. A right password forgets the failures, as a login does.
+        /// </summary>
+        public bool CheckAccountPassword(UserProfileData account, string password, IPAddress address)
+        {
+            if (account == null)
+                throw new ArgumentNullException(nameof(account));
+            return CheckPassword(new Lazy<UserProfileData>(() => account), account.FirstName + " " + account.SurName, password, address ?? IPAddress.None, "password check");
+        }
+
+        private bool CheckPassword(Lazy<UserProfileData> account, string spelling, string password, IPAddress address, string what)
+        {
             LoginGate gate = Gate;
             IDisposable slot = gate.TryEnter(address, out GateRefusal refusal);
             if (slot == null)
@@ -857,32 +875,31 @@ namespace Halcyon.Framework.Communications.Services
                 if (refusal == GateRefusal.AddressShare)
                 {
                     if (gate.ShouldLogShareRefusal(out long skipped))
-                        m_log.WarnFormat("[LOGIN]: Refusing a web login from {0}: it already has {1} logins being checked, its share of the {2} the server checks at once ({3} more refused since the last of these lines).",
-                            address, gate.PerAddress, gate.Capacity, skipped);
+                        m_log.WarnFormat("[LOGIN]: Refusing a {4} from {0}: it already has {1} logins being checked, its share of the {2} the server checks at once ({3} more refused since the last of these lines).",
+                            address, gate.PerAddress, gate.Capacity, skipped, what);
                 }
                 else
                 {
-                    m_log.WarnFormat("[LOGIN]: Refusing a web login from {0}: {1} logins are already being checked.", address, gate.Capacity);
+                    m_log.WarnFormat("[LOGIN]: Refusing a {2} from {0}: {1} logins are already being checked.", address, gate.Capacity, what);
                 }
 
                 return false;
             }
 
             LoginThrottle throttle = Throttle;
-            Lazy<UserProfileData> account = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
             ThrottleDecision throttled;
             bool good;
             try
             {
-                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, firstname + " " + lastname), address);
+                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, spelling), address);
                 if (!throttled.Allowed)
                 {
-                    m_log.WarnFormat("[LOGIN]: Refusing a web login from {0}: too many attempts for that name or from that address.", address);
+                    m_log.WarnFormat("[LOGIN]: Refusing a {1} from {0}: too many attempts for that name or from that address.", address, what);
                     SpendTheTimeOfACheck();
                     return false;
                 }
 
-                user = account.Value;
+                UserProfileData user = account.Value;
                 if (user != null)
                 {
                     good = AuthenticateUser(user, password);

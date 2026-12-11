@@ -1062,6 +1062,13 @@ namespace Halcyon.GridPages.Tests
             yield return new ExemptProbe("GET", "/account/sign-out", 303);
             yield return new ExemptProbe("HEAD", "/account/sign-out", 303);
             yield return new ExemptProbe("POST", "/account/sign-out", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+            // The account page's forms that change something (item C4 stage 3): a link changes nothing and goes to the account page, and a post from nobody is refused.
+            foreach (string path in new[] { "/account/password", "/account/terms", "/account/invites", "/account/invites/revoke", "/account/invites/clear" })
+            {
+                yield return new ExemptProbe("GET", path, 303);
+                yield return new ExemptProbe("HEAD", path, 303);
+                yield return new ExemptProbe("POST", path, 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+            }
         }
     }
 }

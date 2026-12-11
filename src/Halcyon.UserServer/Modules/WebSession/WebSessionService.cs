@@ -132,50 +132,70 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!Text(body, "session", out string session))
                 return BadRequest();
 
+            ResidentSession resident = Identify(session, out bool failed);
+            if (resident == null)
+                return Refused(failed ? "error" : "no_session");
+
+            LoginMetrics.RecordWebSession("checked");
+            return AccountServiceAnswer.Ok(new Dictionary<string, object>
+            {
+                ["account"] = resident.Account.ToString("D"),
+                ["name"] = NameOf(resident.Profile),
+                ["anti_forgery"] = resident.AntiForgery,
+            });
+        }
+
+        /// <summary>
+        /// Who a session value belongs to, or null when it belongs to no one: unknown, ended, older than <c>max_hours</c>, of a login session that is no longer the account's current, online one, an account that is gone, a
+        /// switch that is off or a store that cannot be read. This is the one way the account service learns <b>which resident a call is for</b> (the resident calls of <see cref="AccountCaller"/>): a call never names its account.
+        /// Counts the outcome as a check does.
+        /// </summary>
+        public ResidentSession Identify(string session)
+        {
+            return Identify(session, out _);
+        }
+
+        /// <summary>As <see cref="Identify(string)"/>, and says whether the answer is "no one" because something could not be read (the store, the agents row) and not because the session is not good.</summary>
+        private ResidentSession Identify(string session, out bool failed)
+        {
+            failed = false;
             if (!m_settings.Enabled || !WebSessionRules.LooksLikeValue(session) || m_preconditions.Problem() != null)
-                return Refused("no_session");
+                return null;
 
             try
             {
                 string hash = WebSessionRules.Hash(session);
                 WebSessionRecord record = m_store.FindSession(hash);
                 if (record == null)
-                    return Refused("no_session");
+                    return null;
 
                 // A session older than max_hours is over, whatever the store still holds (the setting may have been lowered).
                 if (m_time.GetUtcNow().ToUnixTimeSeconds() >= record.Created + m_settings.MaxHours * 3600L)
                 {
                     m_store.EndSession(hash);
-                    return Refused("no_session");
+                    return null;
                 }
 
                 if (!IsCurrent(record.Account, record.LoginSession))
                 {
                     m_store.EndSession(hash);
-                    return Refused("no_session");
+                    return null;
                 }
 
                 UserProfileData profile = m_users.GetUserProfile(new UUID(record.Account), false);
-                if (profile == null)
-                    return Refused("no_session");
-
-                LoginMetrics.RecordWebSession("checked");
-                return AccountServiceAnswer.Ok(new Dictionary<string, object>
-                {
-                    ["account"] = record.Account.ToString("D"),
-                    ["name"] = NameOf(profile),
-                    ["anti_forgery"] = record.AntiForgery,
-                });
+                return profile == null ? null : new ResidentSession(record.Account, profile, record.AntiForgery);
             }
             catch (SharedStoreUnavailableException)
             {
                 SayStoreAway("a session could not be checked");
-                return Refused("error");
+                failed = true;
+                return null;
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
                 m_log.WarnFormat("[WEBSESSION]: A session could not be checked ({0}).", e.GetType().Name);
-                return Refused("error");
+                failed = true;
+                return null;
             }
         }
 

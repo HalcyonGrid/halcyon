@@ -11,17 +11,17 @@ using LibreMetaverse;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11, handoff brief 123 item C1 stage 3): what the account page (item C4) calls so that a resident can make, list, revoke and clear the
-    /// codes it made. <b>Nothing registers this service as a route in this release</b> (review M2): it takes the resident from the call's <c>user_id</c> and proves nothing, which is only right behind a caller that has the
-    /// resident's session and the password asked again, and the signed-in browser stage (C4 stage 3) is that caller. The service and its tests stay; <see cref="AccountServiceRoutes"/> takes it back with the session check. The call is <c>{"action": "make"|"list"|"revoke"|"clear", "user_id": "...", ...}</c> and the caller has already proved who the resident is (the session and the password asked again are the
-    /// caller's, never this route's: the account service trusts its caller as it trusts it for <c>signup/create</c>).
+    /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11, handoff brief 123 items C1 stage 3 and C4 stage 3): what the account page calls so that a resident can make, list, revoke and clear the
+    /// codes it made. The call is <c>{"action": "make"|"list"|"revoke"|"clear", "session": "...", "address": "...", "password": "...", ...}</c>. <b>The resident is the account the session value belongs to</b>
+    /// (<see cref="AccountCaller"/>); no field of the body names an account, so a holder of the channel's token alone acts as no resident (review M2 of item C1). <c>make</c>, <c>revoke</c> and <c>clear</c> ask the
+    /// password again; <c>list</c> asks none.
     /// <list type="bullet">
     /// <item>Off unless <see cref="SignUpSettings.ResidentInvites"/> says how many unused codes a resident may hold at once (the default, 0, is off): <c>disabled</c>. An account must be <see cref="SignUpSettings.ResidentInviteMinAccountDays"/>
     /// days old: <c>too_new</c>. A resident at its limit: <c>limit</c>; a code that was used, revoked or has ended is not held, so it frees its slot.</item>
     /// <item>A resident's code is <b>single-use and for no name</b>, whatever the call says; the lifetime may be chosen from one hour to none (<c>lifetime_hours</c>, <c>no_expiry</c>), the label (<c>label</c>) is the resident's.</item>
     /// <item>A resident reaches only the codes it made: another's code is <c>not_found</c>, not forbidden, so nobody learns which ids exist. Revoking an ended code is <c>ended</c>, clearing a code that can still be
     /// used is <c>still_usable</c>; a cleared code takes its record of uses with it.</item>
-    /// <item>A code is in the answer to <c>make</c> once and nowhere else: not in a list, not in a log. The answers say <c>200</c> for every refusal that was decided; a body that is not a call of this route is <c>400 bad_request</c>
+    /// <item>A code is in the answer to <c>make</c> once and nowhere else: not in a list, not in a log. The answers say <c>200</c> for every refusal that was decided (<c>no_session</c> and <c>bad_password</c> among them); a body that is not a call of this route is <c>400 bad_request</c>
     /// and nothing of it is echoed. A store that fails is the route table's <c>500 error</c>, which logs the type of the failure and nothing else.</item>
     /// </list>
     /// </summary>
@@ -29,14 +29,14 @@ namespace Halcyon.Grid.UserServer.Modules
     {
         private const int ListLimit = 100;
 
-        private readonly UserProfileManager m_users;
+        private readonly AccountCaller m_caller;
         private readonly SignUpInviteStore m_invites;
         private readonly SignUpSettings m_settings;
         private readonly Func<long> m_now;
 
-        public AccountInviteService(UserProfileManager users, SignUpInviteStore invites, SignUpSettings settings, Func<long> now = null)
+        public AccountInviteService(AccountCaller caller, SignUpInviteStore invites, SignUpSettings settings, Func<long> now = null)
         {
-            m_users = users ?? throw new ArgumentNullException(nameof(users));
+            m_caller = caller ?? throw new ArgumentNullException(nameof(caller));
             m_invites = invites ?? throw new ArgumentNullException(nameof(invites));
             m_settings = settings ?? throw new ArgumentNullException(nameof(settings));
             m_now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -44,20 +44,46 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public AccountServiceAnswer Handle(JsonElement? body)
         {
-            if (body == null || !Text(body.Value, "action", out string action) || !Text(body.Value, "user_id", out string userText) || action == null || userText == null
-                || !Guid.TryParseExact(userText, "D", out Guid user))
-            {
+            if (body == null || body.Value.ValueKind != JsonValueKind.Object || !Text(body.Value, "action", out string action) || action == null)
                 return BadRequest();
-            }
 
+            // What is wrong with the call itself is told before anyone is asked who the resident is; what the call is for is the session's, and the password is asked for a change only.
             switch (action)
             {
-                case "make": return Make(body.Value, user);
-                case "list": return List(user);
-                case "revoke": return Revoke(body.Value, user, false);
-                case "clear": return Revoke(body.Value, user, true);
-                default: return BadRequest();
+                case "make":
+                    if (!Whole(body.Value, "lifetime_hours", out int? hours) || !Switch(body.Value, "no_expiry", out bool noExpiry) || !Text(body.Value, "label", out string label))
+                        return BadRequest();
+                    return Resident(body, true, resident => Make(resident, hours, noExpiry, label));
+                case "list":
+                    return Resident(body, false, resident => List(resident));
+                case "revoke":
+                case "clear":
+                    if (!Text(body.Value, "id", out string idText) || idText == null || !Guid.TryParseExact(idText, "D", out Guid id))
+                        return BadRequest();
+                    return Resident(body, true, resident => Revoke(resident, id, action == "clear"));
+                default:
+                    return BadRequest();
             }
+        }
+
+        private AccountServiceAnswer Resident(JsonElement? body, bool asksAgain, Func<ResidentSession, AccountServiceAnswer> act)
+        {
+            AccountServiceAnswer refusal = m_caller.Identify(body, out ResidentSession resident);
+            if (refusal != null)
+                return refusal;
+
+            // A grid that serves no resident codes says so before it spends a try of the password.
+            if (asksAgain && m_settings.ResidentInvites <= 0)
+                return Decided("disabled");
+
+            if (asksAgain)
+            {
+                refusal = m_caller.AskAgain(body, resident);
+                if (refusal != null)
+                    return refusal;
+            }
+
+            return act(resident);
         }
 
         private static AccountServiceAnswer BadRequest()
@@ -104,25 +130,11 @@ namespace Halcyon.Grid.UserServer.Modules
             return true;
         }
 
-        /// <summary>The account's profile, or null when there is none.</summary>
-        private UserProfileData Profile(Guid user)
+        private AccountServiceAnswer Make(ResidentSession resident, int? hours, bool noExpiry, string label)
         {
-            return m_users.GetUserProfile(new UUID(user), false);
-        }
-
-        private AccountServiceAnswer Make(JsonElement body, Guid user)
-        {
-            if (!Whole(body, "lifetime_hours", out int? hours) || !Switch(body, "no_expiry", out bool noExpiry) || !Text(body, "label", out string label))
-                return BadRequest();
-
-            if (m_settings.ResidentInvites <= 0)
-                return Decided("disabled");
-            UserProfileData profile = Profile(user);
-            if (profile == null)
-                return Decided("unknown_user");
-
+            Guid user = resident.Account;
             long now = m_now();
-            if (now - profile.Created < m_settings.ResidentInviteMinAccountDays * 86400L)
+            if (now - resident.Profile.Created < m_settings.ResidentInviteMinAccountDays * 86400L)
                 return Decided("too_new");
 
             // Single-use and for no name, whatever the call says: only the lifetime and the label are the resident's to choose. The limit is checked by the store in the same statement that makes the code, so two calls at
@@ -149,11 +161,9 @@ namespace Halcyon.Grid.UserServer.Modules
             }
         }
 
-        private AccountServiceAnswer List(Guid user)
+        private AccountServiceAnswer List(ResidentSession resident)
         {
-            if (Profile(user) == null)
-                return Decided("unknown_user");
-
+            Guid user = resident.Account;
             InvitePage page = m_invites.List(new InviteFilter(InviteStateFilter.All, user), ListLimit, null);
             List<Dictionary<string, object>> invites = page.Items.Select(r => new Dictionary<string, object>
             {
@@ -174,11 +184,9 @@ namespace Halcyon.Grid.UserServer.Modules
             });
         }
 
-        private AccountServiceAnswer Revoke(JsonElement body, Guid user, bool clear)
+        private AccountServiceAnswer Revoke(ResidentSession resident, Guid id, bool clear)
         {
-            if (!Text(body, "id", out string idText) || idText == null || !Guid.TryParseExact(idText, "D", out Guid id))
-                return BadRequest();
-
+            Guid user = resident.Account;
             if (clear)
             {
                 switch (m_invites.ClearOne(id, user))

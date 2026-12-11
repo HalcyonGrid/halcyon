@@ -29,8 +29,8 @@ namespace Halcyon.Grid.UserServer.Modules
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), terms/current, and session/exchange, session/check and session/end (with the browser session service). account/invites and account/terms are the services'
-        // (AccountInviteService, AccountTermsService) and are wired by the signed-in browser stage, not by a token alone.
+        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), terms/current, session/exchange, session/check and session/end (with the browser session service),
+        // and the resident calls account/invites, account/terms and account/password (each with its service, which the user server gives only while the browser session is on: the resident is the account of the call's session value).
 
         /// <summary>Where the routes are: the one prefix, versioned.</summary>
         public const string Prefix = "/account-service/v1/";
@@ -48,7 +48,8 @@ namespace Halcyon.Grid.UserServer.Modules
         private long m_refused;
         private long m_lastReport = Environment.TickCount64;
 
-        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null, WebSessionService webSessions = null)
+        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null, WebSessionService webSessions = null,
+            AccountInviteService invites = null, AccountTermsService accountTerms = null, AccountPasswordService accountPassword = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -71,9 +72,6 @@ namespace Halcyon.Grid.UserServer.Modules
             };
             if (signUp != null)
                 m_routes[Prefix + "signup/create"] = signUp.Create;
-            // account/invites is not registered here (review M2, brief 123 item C1): AccountInviteService takes the resident from a caller-supplied user_id, so a holder of this channel's token
-            // would act as any resident, and the design says every change to a resident's codes needs the resident's password. The signed-in browser stage (C4 stage 3) registers it with the resident's session and
-            // the password asked again; this constructor then takes the service back, and AccountServiceRoutesTests holds it to taking none until then.
             if (applications != null)
             {
                 m_routes[Prefix + "signup/apply"] = applications.Apply;
@@ -87,6 +85,15 @@ namespace Halcyon.Grid.UserServer.Modules
                 m_routes[Prefix + "session/check"] = webSessions.Check;
                 m_routes[Prefix + "session/end"] = webSessions.End;
             }
+
+            // The resident calls (ADR 0051 decision 11, brief 123 item C4 stage 3; review M2 of item C1). Each takes the resident from the browser session's value in the call and asks the password again for a change: a holder
+            // of this channel's token alone acts as no resident, because no field of a call names an account. They are given only with the browser session, which is what finds the account of a session value.
+            if (invites != null)
+                m_routes[Prefix + "account/invites"] = invites.Handle;
+            if (accountTerms != null)
+                m_routes[Prefix + "account/terms"] = accountTerms.Handle;
+            if (accountPassword != null)
+                m_routes[Prefix + "account/password"] = accountPassword.Handle;
         }
 
         /// <summary>True when there is a token, so the routes are served.</summary>

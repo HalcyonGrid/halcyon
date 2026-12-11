@@ -295,6 +295,39 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
             }
         }
 
+        /// <summary>The name of the cookie the grid's grid pages make for a signed-in browser (<c>GridPages</c> <c>SessionCookie.Name</c>): never given to a script.</summary>
+        public const string SessionCookieName = "halcyon_session";
+
+        /// <summary>
+        /// A <c>Cookie</c> header's value without the pair named <see cref="SessionCookieName"/> (compared exactly, as cookie names are case-sensitive; every pair of that name goes), the others kept in their order and
+        /// joined by <c>"; "</c>. Empty when that was the only cookie; a header that held none of that name is returned as it was.
+        /// </summary>
+        public static string WithoutTheSessionCookie(string cookieHeader)
+        {
+            if (String.IsNullOrEmpty(cookieHeader))
+                return cookieHeader ?? String.Empty;
+
+            List<string> kept = new List<string>();
+            bool dropped = false;
+            foreach (string part in cookieHeader.Split(';'))
+            {
+                string pair = part.Trim();
+                if (pair.Length == 0)
+                    continue;
+                int equals = pair.IndexOf('=');
+                string name = equals < 0 ? pair : pair.Substring(0, equals);
+                if (String.Equals(name, SessionCookieName, StringComparison.Ordinal))
+                {
+                    dropped = true;
+                    continue;
+                }
+                kept.Add(pair);
+            }
+
+            // A header with no such cookie in it goes through as it was sent.
+            return dropped ? String.Join("; ", kept) : cookieHeader;
+        }
+
         public string GetHttpHeader(UUID requestId, string header)
         {
             RequestData data;
@@ -504,7 +537,17 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                 {
                     string key = (string)header.Key;
                     string value = (string)header.Value;
-                    requestData.headers.Add(key.ToLowerInvariant(), value);
+                    string lowered = key.ToLowerInvariant();
+
+                    // The grid's browser-session cookie is never given to a script (ADR 0051 decision 10, owner's question 4): a script's address may be on a host the viewer's browser sends the cookie to.
+                    if (lowered == "cookie")
+                    {
+                        value = WithoutTheSessionCookie(value);
+                        if (value.Length == 0)
+                            continue;
+                    }
+
+                    requestData.headers.Add(lowered, value);
                 }
 
                 foreach (DictionaryEntry de in request)

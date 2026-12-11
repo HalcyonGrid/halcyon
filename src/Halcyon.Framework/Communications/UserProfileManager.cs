@@ -1598,6 +1598,30 @@ namespace Halcyon.Framework.Communications
                 return false;
             }
 
+            return ResetUserPassword(profile, newPassword);
+        }
+
+        /// <summary>
+        /// Resets the password of the account with this id: the same one path as <see cref="ResetUserPassword(string, string, string)"/> (the web login key cleared with the password, the account's admin tokens and
+        /// browser sessions ended), for the caller that has the account's id and not its name (the account page's password change, ADR 0051 decision 11). False when there is no such account or the store did not take it.
+        /// </summary>
+        public virtual bool ResetUserPassword(UUID account, string newPassword)
+        {
+            UserProfileData profile = GetUserProfile(account, false);
+
+            if (null == profile)
+            {
+                m_log.ErrorFormat("[USER CACHE]: Could not find user {0}", account);
+                return false;
+            }
+
+            return ResetUserPassword(profile, newPassword);
+        }
+
+        private bool ResetUserPassword(UserProfileData profile, string newPassword)
+        {
+            string firstName = profile.FirstName;
+            string lastName = profile.SurName;
             Passwords.HashNewPassword(newPassword, out string phc, out string placeholder);
 
             // Unconditional, and all five columns at once: a password an operator sets replaces whatever is there, including a
