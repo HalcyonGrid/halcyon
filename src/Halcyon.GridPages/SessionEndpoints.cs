@@ -79,6 +79,7 @@ namespace Halcyon.GridPages
             });
 
             AccountEndpoints.Map(app, settings, client, unknown, secure);
+            TwoFactorEndpoints.Map(app, settings, client, unknown);
 
             app.MapMethods(SignOutPath, AllMethods, async (HttpContext context) =>
             {

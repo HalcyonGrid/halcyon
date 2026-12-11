@@ -40,13 +40,13 @@ namespace Halcyon.GridPages
         private static readonly string[] AllMethods = { "GET", "HEAD", "POST" };
 
         /// <summary>How much of a field the pages will forward at all (in characters): far more than any rule takes (a password is 128, a label 64), so nothing a visitor posts is carried to the account service at any size.</summary>
-        private const int FieldLimit = 1000;
+        internal const int FieldLimit = 1000;
 
         /// <summary>The longest a terms version is, as the page reads it back from its own form.</summary>
         private const int VersionLimit = 128;
 
-        private const string PasswordNeeded = "Type your password to confirm the change.";
-        private const string NotRight = "That password is not right, or there have been too many tries. Wait a little and try again.";
+        internal const string PasswordNeeded = "Type your password to confirm the change.";
+        internal const string NotRight = "That password is not right, or there have been too many tries. Wait a little and try again.";
 
         public static void Map(IEndpointRouteBuilder app, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown, bool secure)
         {
@@ -57,11 +57,7 @@ namespace Halcyon.GridPages
                 {
                     if (!HttpMethods.IsPost(context.Request.Method))
                     {
-                        // A link to this address changes nothing: it goes to the account page, which shows whatever the visitor may see.
-                        PageSecurity.Harden(context);
-                        context.Response.StatusCode = StatusCodes.Status303SeeOther;
-                        context.Response.Headers.Location = SessionEndpoints.Up(here) + "account";
-                        context.Response.ContentLength = 0;
+                        RedirectToAccountPage(context, here);
                         return;
                     }
 
@@ -70,14 +66,21 @@ namespace Halcyon.GridPages
             }
         }
 
-        private static async Task Change(HttpContext context, string path, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown, bool secure)
+        /// <summary>What a change form has been admitted with: the session value and what the account service says about it, the form (read once) and the way up to the pages' root.</summary>
+        internal sealed record Admitted(string Session, SessionCheckAnswer Who, IFormCollection Form, string Up);
+
+        /// <summary>
+        /// The first four steps every changing form takes (the origin, the session, the anti-forgery value, no field posted twice): null when one failed and the answer has been written (the refusal, the plain page), otherwise what
+        /// the form was admitted with. Written once so that the forms of the account page, the two-factor forms included, cannot differ in it.
+        /// </summary>
+        internal static async Task<Admitted> Admit(HttpContext context, string path, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown)
         {
             string up = SessionEndpoints.Up(path);
 
             if (!PageSecurity.FromThisSite(context, settings))
             {
                 await SessionEndpoints.WritePage(context, StatusCodes.Status400BadRequest, settings, "Your account", "<h1>Your account</h1>\n<p>" + FormRefusal.Sentence + "</p>");
-                return;
+                return null;
             }
 
             string session = SessionCookie.FromRequest(context);
@@ -85,7 +88,7 @@ namespace Halcyon.GridPages
             if (who.Outcome != "ok")
             {
                 await SessionEndpoints.WritePlain(context, settings);
-                return;
+                return null;
             }
 
             IFormCollection form = null;
@@ -101,8 +104,30 @@ namespace Halcyon.GridPages
             if (form == null || field.Count != 1 || !SessionCookie.FixedTimeEquals(field[0], who.AntiForgery) || !SingleValued(form))
             {
                 await SessionEndpoints.WritePage(context, StatusCodes.Status400BadRequest, settings, "Your account", "<h1>Your account</h1>\n<p>" + FormRefusal.Sentence + "</p>");
-                return;
+                return null;
             }
+
+            return new Admitted(session, who, form, up);
+        }
+
+        /// <summary>A link to a changing address changes nothing: it goes to the account page, which shows whatever the visitor may see.</summary>
+        internal static void RedirectToAccountPage(HttpContext context, string path)
+        {
+            PageSecurity.Harden(context);
+            context.Response.StatusCode = StatusCodes.Status303SeeOther;
+            context.Response.Headers.Location = SessionEndpoints.Up(path) + "account";
+            context.Response.ContentLength = 0;
+        }
+
+        private static async Task Change(HttpContext context, string path, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown, bool secure)
+        {
+            Admitted admitted = await Admit(context, path, settings, client, unknown);
+            if (admitted == null)
+                return;
+            string up = admitted.Up;
+            string session = admitted.Session;
+            SessionCheckAnswer who = admitted.Who;
+            IFormCollection form = admitted.Form;
 
             string password = Value(form, "password");
             if (password.Length == 0)
@@ -125,6 +150,14 @@ namespace Halcyon.GridPages
             {
                 case PasswordPath:
                 {
+                    // The code of an account that has two-factor login on; the account service asks for it of such an account only. Longer than any code or recovery code, it is not one.
+                    string code = Value(form, "code").Trim();
+                    if (code.Length > TwoFactorEndpoints.CodeLimit)
+                    {
+                        await Show(context, settings, client, session, who, up, Sentence("bad_code"));
+                        return;
+                    }
+
                     string newPassword = Value(form, "new_password");
                     if (!String.Equals(newPassword, Value(form, "new_password2"), StringComparison.Ordinal))
                     {
@@ -137,7 +170,7 @@ namespace Halcyon.GridPages
                         return;
                     }
 
-                    answer = await client.ChangePasswordAsync(session, address, password, newPassword, context.RequestAborted);
+                    answer = await client.ChangePasswordAsync(session, address, password, newPassword, code, context.RequestAborted);
                     break;
                 }
                 case TermsPath:
@@ -198,7 +231,7 @@ namespace Halcyon.GridPages
                 case "ok":
                     break;
                 default:
-                    await Show(context, settings, client, session, who, up, Sentence(answer.Outcome));
+                    await Show(context, settings, client, session, who, up, Sentence(answer.Outcome, answer.RetryAfter));
                     return;
             }
 
@@ -236,7 +269,7 @@ namespace Halcyon.GridPages
         /// <summary>No field of the changing forms is posted twice: a form that does it is not one of ours.</summary>
         private static bool SingleValued(IFormCollection form)
         {
-            foreach (string name in new[] { "password", "new_password", "new_password2", "lifetime", "label", "id", "terms_version" })
+            foreach (string name in new[] { "password", "new_password", "new_password2", "lifetime", "label", "id", "terms_version", "code" })
             {
                 if (form[name].Count > 1)
                     return false;
@@ -244,7 +277,7 @@ namespace Halcyon.GridPages
             return true;
         }
 
-        private static string Value(IFormCollection form, string name)
+        internal static string Value(IFormCollection form, string name)
         {
             StringValues values = form[name];
             return values.Count == 1 ? values[0] ?? String.Empty : String.Empty;
@@ -266,7 +299,7 @@ namespace Halcyon.GridPages
         }
 
         /// <summary>The one sentence of an outcome word of the contract. The word itself is never shown.</summary>
-        private static string Sentence(string outcome)
+        internal static string Sentence(string outcome, int retryAfter = 0)
         {
             switch (outcome)
             {
@@ -282,12 +315,28 @@ namespace Halcyon.GridPages
                 case "still_usable": return "That code is still usable, so it cannot be cleared. Revoke it first.";
                 case "ended": return "That code has already ended.";
                 case "no_terms": return "There are no terms to accept right now.";
+                case "code_required": return "Your account uses two-factor login. Type a current code from your authenticator app, or a recovery code, and try again.";
+                case "bad_code": return "That code is not right. A code changes every 30 seconds: type the one your app shows now, or a recovery code.";
+                case "locked": return "Too many wrong codes. Wait about " + Wait(retryAfter) + " and try again.";
+                case "already_on": return "Two-factor login is already on.";
+                case "not_pending": return "There is no set-up in progress. Turn two-factor login on again from the start.";
+                case "not_on": return "Two-factor login is not on.";
+                case "absent": return "Two-factor login is not available on this grid.";
                 case "stale": return "The terms changed while this page was open. Read the version below, and accept it if you agree.";
                 default: return "That could not be done right now. Please try again in a moment.";
             }
         }
 
-        private static string Date(long seconds)
+        /// <summary>How long to wait, in words a resident reads: minutes, or hours from two hours up.</summary>
+        internal static string Wait(int seconds)
+        {
+            int minutes = Math.Max(1, (seconds + 59) / 60);
+            if (minutes >= 120)
+                return (minutes / 60).ToString(CultureInfo.InvariantCulture) + " hours";
+            return minutes == 1 ? "1 minute" : minutes.ToString(CultureInfo.InvariantCulture) + " minutes";
+        }
+
+        internal static string Date(long seconds)
         {
             try
             {
@@ -306,8 +355,10 @@ namespace Halcyon.GridPages
         {
             Task<TermsAnswer> terms = client.ListTermsAsync(session, cancel);
             Task<InviteListAnswer> invites = client.ListInvitesAsync(session, cancel);
+            Task<TwoFactorStatusAnswer> twoFactor = client.TwoFactorStatusAsync(session, cancel);
             TermsAnswer termsAnswer = await terms;
             InviteListAnswer inviteAnswer = await invites;
+            TwoFactorStatusAnswer twoFactorAnswer = await twoFactor;
 
             StringBuilder html = new StringBuilder();
             html.Append("<h1>Your account</h1>\n");
@@ -318,7 +369,8 @@ namespace Halcyon.GridPages
             if (termsAnswer.Outcome == "ok" && termsAnswer.Version.Length > 0)
                 AppendTerms(html, termsAnswer, who, up);
 
-            AppendPassword(html, who, up);
+            AppendPassword(html, who, up, twoFactorAnswer);
+            TwoFactorEndpoints.AppendSection(html, twoFactorAnswer, who, up);
 
             if (inviteAnswer.Outcome == "ok" && inviteAnswer.Allowed)
                 AppendInvites(html, inviteAnswer, who, up);
@@ -330,12 +382,12 @@ namespace Halcyon.GridPages
             return html.ToString();
         }
 
-        private static string AntiForgery(SessionCheckAnswer who)
+        internal static string AntiForgery(SessionCheckAnswer who)
         {
             return "<input type=\"hidden\" name=\"" + SessionCookie.AntiForgeryField + "\" value=\"" + PageLayout.Encode(who.AntiForgery) + "\">\n";
         }
 
-        private static string PasswordField()
+        internal static string PasswordField()
         {
             // Never filled in: no value attribute, whatever was typed before.
             return "<p><label>Your password <input type=\"password\" name=\"password\" autocomplete=\"current-password\" maxlength=\"128\" required></label></p>\n";
@@ -379,10 +431,14 @@ namespace Halcyon.GridPages
             }
         }
 
-        private static void AppendPassword(StringBuilder html, SessionCheckAnswer who, string up)
+        private static void AppendPassword(StringBuilder html, SessionCheckAnswer who, string up, TwoFactorStatusAnswer twoFactor)
         {
             html.Append("<h2>Change your password</h2>\n<form method=\"post\" action=\"").Append(up).Append("account/password\">\n").Append(AntiForgery(who))
-                .Append(PasswordField())
+                .Append(PasswordField());
+            // An account that has two-factor login on is asked a code as well, and so is one whose state could not be read (the account service refuses a change without it, and the box costs nothing).
+            if (twoFactor.Outcome == "unavailable" || (twoFactor.Outcome == "ok" && twoFactor.State == "on"))
+                html.Append(TwoFactorEndpoints.CodeField("Current code, from your authenticator app or a recovery code"));
+            html
                 .Append("<p><label>New password <input type=\"password\" name=\"new_password\" autocomplete=\"new-password\" maxlength=\"128\" required></label> <span class=\"note\">8 to 128 characters.</span></p>\n")
                 .Append("<p><label>New password again <input type=\"password\" name=\"new_password2\" autocomplete=\"new-password\" maxlength=\"128\" required></label></p>\n")
                 .Append("<p><button type=\"submit\">Change password</button></p>\n</form>\n")
@@ -419,13 +475,13 @@ namespace Halcyon.GridPages
         }
 
         /// <summary>The account page for the session, with a notice, as the answer to a post that changed nothing: <c>200</c>.</summary>
-        private static async Task Show(HttpContext context, GridPagesSettings settings, AccountServiceClient client, string session, SessionCheckAnswer who, string up, string notice, bool trustedHtml = false)
+        internal static async Task Show(HttpContext context, GridPagesSettings settings, AccountServiceClient client, string session, SessionCheckAnswer who, string up, string notice, bool trustedHtml = false)
         {
             string body = await Body(client, session, who, up, notice, trustedHtml, context.RequestAborted);
             await SessionEndpoints.WritePage(context, StatusCodes.Status200OK, settings, "Your account", body);
         }
 
-        private static Task WriteDone(HttpContext context, GridPagesSettings settings, string body)
+        internal static Task WriteDone(HttpContext context, GridPagesSettings settings, string body)
         {
             return SessionEndpoints.WritePage(context, StatusCodes.Status200OK, settings, "Your account", body);
         }

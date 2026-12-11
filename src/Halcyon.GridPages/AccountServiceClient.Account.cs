@@ -28,7 +28,7 @@ namespace Halcyon.GridPages
     /// What a call that changes something answered: a word from the contract's list (<see cref="AccountServiceClient.ChangeOutcomes"/>), or <c>unavailable</c> for any failure to get one. <see cref="Code"/> and
     /// <see cref="Expires"/> are set for a code just made, and only then.
     /// </summary>
-    internal sealed record ChangeAnswer(string Outcome, string Code, long Expires)
+    internal sealed record ChangeAnswer(string Outcome, string Code, long Expires, int RetryAfter = 0)
     {
         public static readonly ChangeAnswer Unavailable = new ChangeAnswer("unavailable", String.Empty, 0);
     }
@@ -47,6 +47,8 @@ namespace Halcyon.GridPages
         public static readonly string[] ChangeOutcomes =
         {
             "ok", "no_session", "bad_password", "busy", "bad_new_password", "limit", "too_new", "disabled", "bad_lifetime", "bad_label", "not_found", "still_usable", "ended", "no_terms", "stale",
+            // The password form of an account that has two-factor login on (account/password asks a code after the password).
+            "code_required", "bad_code", "locked", "unavailable",
         };
 
         private static readonly string[] InviteStateWords = { "live", "partly_used", "used_up", "expired", "revoked" };
@@ -110,10 +112,14 @@ namespace Halcyon.GridPages
             return ChangeAsync(InvitesPath, new Dictionary<string, object> { ["action"] = clear ? "clear" : "revoke", ["id"] = id }, session, address, password, cancel);
         }
 
-        /// <summary>Changes the password (<c>account/password</c>): the old one is the check, the new one is stored.</summary>
-        public Task<ChangeAnswer> ChangePasswordAsync(string session, string address, string password, string newPassword, CancellationToken cancel)
+        /// <summary>Changes the password (<c>account/password</c>): the old one is the check, the new one is stored; <paramref name="code"/> is the code of an account that has two-factor login on.</summary>
+        public Task<ChangeAnswer> ChangePasswordAsync(string session, string address, string password, string newPassword, string code, CancellationToken cancel)
         {
-            return ChangeAsync(PasswordPath, new Dictionary<string, object> { ["new_password"] = newPassword }, session, address, password, cancel);
+            Dictionary<string, object> fields = new Dictionary<string, object> { ["new_password"] = newPassword };
+            // The code is sent when the resident typed one; the account service asks for it only of an account that has two-factor login on, and ignores it of another.
+            if (!String.IsNullOrEmpty(code))
+                fields["code"] = code;
+            return ChangeAsync(PasswordPath, fields, session, address, password, cancel);
         }
 
         private async Task<ChangeAnswer> ChangeAsync(string path, Dictionary<string, object> fields, string session, string address, string password, CancellationToken cancel)
@@ -165,7 +171,11 @@ namespace Halcyon.GridPages
                             return false;
                     }
 
-                    answer = new ChangeAnswer(word, code, expires);
+                    int retry = 0;
+                    if (word == "locked")
+                        retry = root.TryGetProperty("retry_after", out JsonElement after) && after.ValueKind == JsonValueKind.Number && after.TryGetInt32(out int seconds) && seconds >= 1 && seconds <= 7 * 86400 ? seconds : 900;
+
+                    answer = new ChangeAnswer(word, code, expires, retry);
                     return true;
                 }
             }

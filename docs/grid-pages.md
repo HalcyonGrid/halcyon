@@ -120,6 +120,21 @@ A form is handled in this order, and the first failure ends it:
 
 The page holds every form in the same shape: the hidden `anti_forgery` field and a password field that has no `value` attribute, whatever was typed. A password, a code or a session value is never put in a URL, a log line or an error, and the page repeats no field the visitor typed. A `GET` to a change path changes nothing and is a `303` to the account page. The links on the pages a form answers are relative to the form's own address (`../` for `/account/password`, `../../` for the two code paths), because a proxy may serve the pages under a prefix.
 
+### The account page's two-factor forms
+
+ADR 0051 decisions 11 and 12, brief 123 item C5 stage 3 ([rows 306 to 308](compatibility.md)). The section is on `/account` only when the user server has `[TwoFactor] enabled` (the page asks the account service's `account/two-factor` for the state on every view, and a `404` means "not on this grid": no section, no code box, nothing else on the page changes). Six `POST` paths, each a `Session` route by exact path, admitted exactly as the forms above are (origin, session, one anti-forgery value, in that order) and then asked for what the form needs:
+
+| Path | Needs | After a good post |
+| --- | --- | --- |
+| `/account/two-factor/begin` | the password | `200`, **the one page that shows the key**: as text in groups of four, as an `otpauth://totp/<grid>:<name>?secret=<base 32>&issuer=<grid>` link (the grid's name and the resident's, each percent-encoded), and the form that confirms. `no-store`; no QR code |
+| `/account/two-factor/confirm` | a code of the new key; **no password** (nothing is on until the code proves the key) | `200`, the ten recovery codes, once, in groups of four |
+| `/account/two-factor/off` | the password and a code (a recovery code does for a code) | `303` to `../../account` |
+| `/account/two-factor/recovery-codes` | the password and a code | `200`, ten new recovery codes, once; the old ones no longer work |
+| `/account/two-factor/forget` | the password and one computer's id (a hidden field beside it) | `303` |
+| `/account/two-factor/forget-all` | the password | `303` |
+
+**Shown once** means: the key and the recovery codes are in the answer to the post that made them and nowhere else. A `GET` to any path is a `303` to the account page with no key; a reload of the key page is a post again, which asks the password and makes a new key (the old begun key is replaced). A confirm with a wrong code answers the account page with a sentence and leaves it off; the account page then says that turning it on is not finished and offers a code box for the same key (which it cannot show again) and a button to start again with a new one. **The password form** (`/account/password`) gains a "current code" box for an account that has it on, and forwards what was typed; `code_required`, `bad_code` and `locked` (with the wait in minutes) are each one sentence. **The remembered computers** are listed by the viewer's name and the day each was remembered and last used, and nothing else: no time of day, no machine value, no hash. What a resident typed (a password, a code) is never repeated, a key or recovery code the account service sends is checked for its shape before it is printed (a key is 16 to 128 capitals and digits 2 to 7, a recovery code 16), and an answer that is not in the contract is one `503` sentence. A form that is not done for want of a password or a code asks the account service nothing, so the disguised-prim case (a click that carries the session's anti-forgery value and nothing else) is refused by the page and would be by the service.
+
 ## Where a page's content comes from
 
 In this order, for each page: **a file in the content folder, else the built-in default**.

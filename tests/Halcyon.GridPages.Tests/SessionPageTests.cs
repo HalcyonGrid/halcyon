@@ -728,6 +728,8 @@ namespace Halcyon.GridPages.Tests
             {
                 ("/session", false), ("/account", false), ("/account/sign-out", false),
                 ("/account/password", false), ("/account/terms", false), ("/account/invites", false), ("/account/invites/revoke", false), ("/account/invites/clear", false),
+                ("/account/two-factor/begin", false), ("/account/two-factor/confirm", false), ("/account/two-factor/off", false),
+                ("/account/two-factor/recovery-codes", false), ("/account/two-factor/forget", false), ("/account/two-factor/forget-all", false),
             }));
             Assert.That(routes.Single(r => r.Path == "/account").Methods, Is.EqualTo(new[] { "GET", "HEAD" }));
             Assert.That(routes.Single(r => r.Path == "/session").Methods, Is.EqualTo(new[] { "GET", "HEAD", "POST" }));

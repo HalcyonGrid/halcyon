@@ -45,6 +45,15 @@ namespace Halcyon.GridPages.Tests
                 }
 
                 string path = context.Request.Path.Value ?? String.Empty;
+                if (path.EndsWith("/account/two-factor", StringComparison.Ordinal))
+                {
+                    // Without [TwoFactor] enabled the user server registers no such route: its own 404.
+                    context.Response.StatusCode = TwoFactorEnabled ? AccountStatus : 404;
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsync(!TwoFactorEnabled ? String.Empty : TwoFactorOverride ?? TwoFactorReply(body));
+                    return;
+                }
+
                 if (path.Contains("/account/", StringComparison.Ordinal))
                 {
                     context.Response.StatusCode = AccountStatus;
@@ -206,7 +215,9 @@ namespace Halcyon.GridPages.Tests
             get
             {
                 return Calls.Where(c => c.Path.Contains("/account/", StringComparison.Ordinal)
-                    && !c.Body.Contains("\"action\":\"list\"", StringComparison.Ordinal)).ToArray();
+                    && !c.Body.Contains("\"action\":\"list\"", StringComparison.Ordinal)
+                    && !c.Body.Contains("\"action\":\"status\"", StringComparison.Ordinal)
+                    && !c.Body.Contains("\"action\":\"computers\"", StringComparison.Ordinal)).ToArray();
             }
         }
 
@@ -216,10 +227,13 @@ namespace Halcyon.GridPages.Tests
             string action = null;
             string password = null;
             string postedVersion = null;
+            string postedCode = null;
             try
             {
                 using (System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(body))
                 {
+                    if (document.RootElement.TryGetProperty("code", out System.Text.Json.JsonElement c) && c.ValueKind == System.Text.Json.JsonValueKind.String)
+                        postedCode = c.GetString();
                     if (document.RootElement.TryGetProperty("version", out System.Text.Json.JsonElement v) && v.ValueKind == System.Text.Json.JsonValueKind.String)
                         postedVersion = v.GetString();
                     if (document.RootElement.TryGetProperty("session", out System.Text.Json.JsonElement s))
@@ -258,6 +272,15 @@ namespace Halcyon.GridPages.Tests
                     return "{\"outcome\":\"stale\"}";
                 if (password == null || password != RightPassword)
                     return "{\"outcome\":\"bad_password\"}";
+                if (route == "password" && m_twoFactorState == "on")
+                {
+                    // As the user server's account/password: after the password, a code of an account that has two-factor login on.
+                    if (String.IsNullOrEmpty(postedCode))
+                        return "{\"outcome\":\"code_required\"}";
+                    string refusal = CodeRefusal(postedCode);
+                    if (refusal != null)
+                        return refusal;
+                }
                 if (ChangeOutcome != null && ChangeOutcome != "ok")
                     return "{\"outcome\":\"" + ChangeOutcome + "\"}";
 
@@ -273,6 +296,159 @@ namespace Halcyon.GridPages.Tests
                 if (route == "terms")
                     return "{\"outcome\":\"ok\",\"version\":\"" + TermsVersion + "\"}";
                 return "{\"outcome\":\"ok\"}";
+            }
+        }
+
+
+        // Two-factor login (ADR 0051 decision 12, item C5 stage 3): account/two-factor, as the user server answers it, one stateful stand-in so a page test can turn it on, confirm, turn it off and see the state between.
+
+        /// <summary>Whether the route exists (the user server's <c>[TwoFactor] enabled</c>); off, every call to it is the host's <c>404</c>.</summary>
+        public bool TwoFactorEnabled { get; set; }
+
+        /// <summary>When set, the body every call to the two-factor route is answered with (a hostile or broken answer).</summary>
+        public string TwoFactorOverride { get; set; }
+
+        /// <summary>The code the stand-in takes from the authenticator.</summary>
+        public const string RightCode = "123456";
+
+        /// <summary>When set, every check of a code answers <c>locked</c> with this many seconds to wait.</summary>
+        public int? LockedSeconds { get; set; }
+
+        private string m_twoFactorState = "off";
+        private string m_secret;
+        private List<string> m_recovery = new List<string>();
+
+        /// <summary>The key of the last <c>begin</c> (what a real authenticator would hold), or null.</summary>
+        public string LastSecret
+        {
+            get { lock (m_sessionLock) return m_secret; }
+        }
+
+        /// <summary>The recovery codes in force, as the last <c>confirm</c> or <c>new_recovery_codes</c> made them.</summary>
+        public IReadOnlyList<string> RecoveryCodes
+        {
+            get { lock (m_sessionLock) return m_recovery.ToArray(); }
+        }
+
+        /// <summary>The state word the stand-in is in: <c>off</c>, <c>pending</c> or <c>on</c>.</summary>
+        public string TwoFactorState
+        {
+            get { lock (m_sessionLock) return m_twoFactorState; }
+            set { lock (m_sessionLock) m_twoFactorState = value; }
+        }
+
+        private static readonly string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+        private static string RandomBase32(int length)
+        {
+            return new string(Enumerable.Range(0, length).Select(_ => Base32Alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(32)]).ToArray());
+        }
+
+        private List<string> MakeRecoveryCodes()
+        {
+            return Enumerable.Range(0, 10).Select(_ => RandomBase32(16)).ToList();
+        }
+
+        private string CodeRefusal(string code)
+        {
+            if (LockedSeconds != null)
+                return "{\"outcome\":\"locked\",\"retry_after\":" + LockedSeconds.Value + "}";
+            if (code == RightCode)
+                return null;
+            int at = m_recovery.IndexOf(code);
+            if (at >= 0)
+            {
+                m_recovery.RemoveAt(at);
+                return null;
+            }
+            return "{\"outcome\":\"bad_code\"}";
+        }
+
+        private string TwoFactorReply(string body)
+        {
+            string session = null, action = null, password = null, code = null, id = null;
+            try
+            {
+                using (System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(body))
+                {
+                    foreach ((string name, Action<string> set) in new (string, Action<string>)[] { ("session", v => session = v), ("action", v => action = v), ("password", v => password = v), ("code", v => code = v), ("id", v => id = v) })
+                    {
+                        if (document.RootElement.TryGetProperty(name, out System.Text.Json.JsonElement element) && element.ValueKind == System.Text.Json.JsonValueKind.String)
+                            set(element.GetString());
+                    }
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return "{\"outcome\":\"bad_request\"}";
+            }
+
+            lock (m_sessionLock)
+            {
+                if (session == null || !m_alive.ContainsKey(session))
+                    return "{\"outcome\":\"no_session\"}";
+
+                if (action == "status")
+                    return "{\"outcome\":\"ok\",\"state\":\"" + m_twoFactorState + "\",\"recovery_codes_left\":" + (m_twoFactorState == "on" ? m_recovery.Count : 0) + ",\"computers\":" + (m_twoFactorState == "on" ? 2 : 0) + "}";
+                if (action == "computers")
+                {
+                    return "{\"outcome\":\"ok\",\"computers\":["
+                        + "{\"id\":\"aaaaaaaa-0000-0000-0000-000000000001\",\"viewer\":\"Firestorm-Release 7.2.5\",\"created\":1800000000,\"expires\":1802592000,\"last_used\":1800864000},"
+                        + "{\"id\":\"aaaaaaaa-0000-0000-0000-000000000002\",\"viewer\":\"Second Life Release 7.1\",\"created\":1790000000,\"expires\":1792592000,\"last_used\":0}]}";
+                }
+
+                if (action == "confirm")
+                {
+                    if (m_twoFactorState != "pending")
+                        return "{\"outcome\":\"not_pending\"}";
+                    string refusal = code == null ? "{\"outcome\":\"bad_code\"}" : LockedSeconds != null ? CodeRefusal(code) : code == RightCode ? null : "{\"outcome\":\"bad_code\"}";
+                    if (refusal != null)
+                        return refusal;
+                    m_twoFactorState = "on";
+                    m_recovery = MakeRecoveryCodes();
+                    m_changes.Add("account/two-factor/confirm");
+                    return "{\"outcome\":\"ok\",\"recovery_codes\":[" + String.Join(",", m_recovery.Select(c => "\"" + c + "\"")) + "]}";
+                }
+
+                if (password == null || password != RightPassword)
+                    return "{\"outcome\":\"bad_password\"}";
+
+                switch (action)
+                {
+                    case "begin":
+                        if (m_twoFactorState == "on")
+                            return "{\"outcome\":\"already_on\"}";
+                        m_twoFactorState = "pending";
+                        m_secret = RandomBase32(32);
+                        m_changes.Add("account/two-factor/begin");
+                        return "{\"outcome\":\"ok\",\"secret\":\"" + m_secret + "\",\"digits\":6,\"period\":30}";
+                    case "turn_off":
+                    case "new_recovery_codes":
+                    {
+                        if (m_twoFactorState != "on")
+                            return "{\"outcome\":\"not_on\"}";
+                        string refusal = code == null ? "{\"outcome\":\"bad_code\"}" : CodeRefusal(code);
+                        if (refusal != null)
+                            return refusal;
+                        m_changes.Add("account/two-factor/" + action);
+                        if (action == "turn_off")
+                        {
+                            m_twoFactorState = "off";
+                            m_recovery = new List<string>();
+                            return "{\"outcome\":\"ok\"}";
+                        }
+                        m_recovery = MakeRecoveryCodes();
+                        return "{\"outcome\":\"ok\",\"recovery_codes\":[" + String.Join(",", m_recovery.Select(c => "\"" + c + "\"")) + "]}";
+                    }
+                    case "forget":
+                        m_changes.Add("account/two-factor/forget/" + id);
+                        return id != null && id.StartsWith("aaaaaaaa-", StringComparison.Ordinal) ? "{\"outcome\":\"ok\"}" : "{\"outcome\":\"not_found\"}";
+                    case "forget_all":
+                        m_changes.Add("account/two-factor/forget_all");
+                        return "{\"outcome\":\"ok\",\"forgotten\":2}";
+                    default:
+                        return "{\"outcome\":\"bad_request\"}";
+                }
             }
         }
 

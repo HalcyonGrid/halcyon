@@ -71,7 +71,7 @@ namespace Halcyon.GridPages.Tests
             yield return new ExemptProbe("HEAD", "/account/sign-out", 303);
             yield return new ExemptProbe("POST", "/account/sign-out", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
             // The account page's forms that change something (item C4 stage 3): a link changes nothing and goes to the account page, and a post from nobody is refused.
-            foreach (string path in new[] { "/account/password", "/account/terms", "/account/invites", "/account/invites/revoke", "/account/invites/clear" })
+            foreach (string path in new[] { "/account/password", "/account/terms", "/account/invites", "/account/invites/revoke", "/account/invites/clear", "/account/two-factor/begin", "/account/two-factor/confirm", "/account/two-factor/off", "/account/two-factor/recovery-codes", "/account/two-factor/forget", "/account/two-factor/forget-all" })
             {
                 yield return new ExemptProbe("GET", path, 303);
                 yield return new ExemptProbe("HEAD", path, 303);
@@ -252,6 +252,8 @@ namespace Halcyon.GridPages.Tests
                 ("/session", false, TokenExemptionMode.Session), ("/account", false, TokenExemptionMode.Session), ("/account/sign-out", false, TokenExemptionMode.Session),
                 ("/account/password", false, TokenExemptionMode.Session), ("/account/terms", false, TokenExemptionMode.Session), ("/account/invites", false, TokenExemptionMode.Session),
                 ("/account/invites/revoke", false, TokenExemptionMode.Session), ("/account/invites/clear", false, TokenExemptionMode.Session),
+                ("/account/two-factor/begin", false, TokenExemptionMode.Session), ("/account/two-factor/confirm", false, TokenExemptionMode.Session), ("/account/two-factor/off", false, TokenExemptionMode.Session),
+                ("/account/two-factor/recovery-codes", false, TokenExemptionMode.Session), ("/account/two-factor/forget", false, TokenExemptionMode.Session), ("/account/two-factor/forget-all", false, TokenExemptionMode.Session),
             }));
         }
 
