@@ -82,6 +82,15 @@ namespace Halcyon.AdminApi.Tests
             ("the typed application_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
             ("application code=typed-marker-xyz was not found", new[] { "typed-marker-xyz" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
+            // The sign-in token and the browser session (brief 123 item C4 stage 1): a login answer's two fields, the call that exchanges a token, the cookie a browser holds, the value on its own, and the hash the store keeps of either.
+            ("login answer openid_url=https://grid.example.org/session openid_token=token=Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),
+            ("POST /account-service/v1/session/exchange body {\"token\":\"Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ\"} 200", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),
+            ("POST /account-service/v1/session/check body {\"session\":\"Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A\"} 200", new[] { "Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A" }),
+            ("Cookie: theme=dark; halcyon_session=Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A; lang=en", new[] { "Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A" }),
+            ("Set-Cookie: halcyon_session=Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A; Path=/; Secure; HttpOnly", new[] { "Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A" }),
+            ("exchange of Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ was refused", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),
+            ("sign-in token stored as 3f2a9c4e8b1d7a6f5e0c2b9d4a8e1f7c6b3d5a9e2c8f4b1a7d6e0c3f9a5b2d84 for 120 s", new[] { "3f2a9c4e8b1d7a6f5e0c2b9d4a8e1f7c6b3d5a9e2c8f4b1a7d6e0c3f9a5b2d84" }),
+            ("anti_forgery=Zp6Lq9Xw2Cv5Bn8Ma1Ks4Jd7Hg0Fe3Rt6Yu9Io2PlK", new[] { "Zp6Lq9Xw2Cv5Bn8Ma1Ks4Jd7Hg0Fe3Rt6Yu9Io2PlK" }),
         };
 
         /// <summary>

@@ -253,6 +253,13 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "user", Verb = "end-web-sessions", Method = "DELETE", Route = "/v1/users/{id}/web-sessions", Needs = "sessions:write", Idempotent = true,
+                View = ViewSpec.Record("ended"),
+                Summary = "Signs an account out of every browser at once: ends every session of the grid pages' sign-in and says how many ended (none is not an error). The viewer's own login is not touched (agent logoff does that).",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
                 Group = "user", Verb = "passwd", Method = "PUT", Route = "/v1/users/{id}/password", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Sets an account's password and revokes its tokens. A blocked account stays blocked.",
                 Params = new[]

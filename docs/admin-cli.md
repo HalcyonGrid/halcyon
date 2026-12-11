@@ -141,6 +141,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `process logins`, `process set-logins --enabled true\|false` | `GET`, `PUT /v1/process/logins` | `regions:read`, `regions:control` |
 | `agent kick REGION_ID AGENT_ID [--message T]`, `agent teleport REGION_ID AGENT_ID --region-name N --x X --y Y --z Z` | `POST .../agents/{agentId}/kick`, `.../teleport` | `sessions:write` |
 | `agent logoff USER_ID [--message T]` | `POST /v1/users/{id}/logoff` (the user server) | `sessions:write` |
+| `user end-web-sessions ID` | `DELETE /v1/users/{id}/web-sessions` (the user server) | `sessions:write` |
 | `blacklist list`, `blacklist add --kind K --value V`, `blacklist remove --kind K --value V` | `GET`, `POST`, `DELETE /v1/process/blacklist` | `diagnostics:read`, `moderation:write` |
 | `blacklist clear [--confirm clear]` | `POST /v1/process/blacklist:clear` | `moderation:write` |
 | `blacklist purge REGION_ID --kind K --value V [--confirm purge] [--dry-run]` | `POST /v1/running-regions/{id}/blacklist:purge` | `moderation:write` |

@@ -127,6 +127,16 @@ namespace Halcyon.WireGoldens.Tests
         }
 
         [Test]
+        public void TheSuccessfulAnswerOfAGridWithTheWebSessionOnCarriesTheSignInUrlAndToken()
+        {
+            // ADR 0051 decision 10 (brief 123 item C4 stage 1): two members more, only with the switch on; answer-success.xml above is the answer with it off and has neither.
+            LoginResponse login = SuccessfulLogin();
+            login.OpenIdUrl = "https://grid.example.org/session";
+            login.OpenIdToken = "token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+            Golden.CheckText("login/answer-success-web-session.xml", Sent(login.ToXmlRpcResponse()));
+        }
+
+        [Test]
         public void EveryFailureAnswerIsWrittenAsRecorded()
         {
             Golden.CheckText("login/answer-failed-credentials.xml", Sent(new LoginResponse().CreateLoginFailedResponse()));

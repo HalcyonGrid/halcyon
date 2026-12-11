@@ -1123,6 +1123,9 @@ namespace Halcyon.Framework.Communications
             bool matched = m_storage.EndAgentSession(agent, session, logoutTime, place);
 
             RemoveAgentData(agent);
+            // The login session that ended is the one a browser was signed in from (ADR 0051 decision 10.5): its browsers end with it. Only when the write matched, so a late call for an old session ends nothing.
+            if (matched)
+                Halcyon.Security.WebSessionEnding.LoginSession(agent, session);
             return matched;
         }
 
@@ -1614,6 +1617,7 @@ namespace Halcyon.Framework.Communications
 
             // Whoever held the old password may hold a token from it: a reset ends those too.
             Halcyon.Security.PrincipalInvalidation.User(profile.ID, "password reset");
+            Halcyon.Security.WebSessionEnding.Account(profile.ID, "password reset");
             return true;
         }
 

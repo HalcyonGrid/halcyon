@@ -237,6 +237,15 @@ namespace Halcyon.SharedStore
                 db.KeyDelete(set);
             }
 
+            if ((features & SharedStoreFeatures.SingleUse) != 0)
+            {
+                m_probeFamily = "single-use values (SET NX PX, GETDEL)";
+                if (!db.StringSet(set, "1", brief, When.NotExists) || db.StringSet(set, "2", brief, When.NotExists))
+                    throw new RedisException("SET NX did not hold.");
+                if (db.StringGetDelete(set) != "1" || db.StringGetDelete(set).HasValue)
+                    throw new RedisException("GETDEL did not read and delete.");
+            }
+
             if ((features & (SharedStoreFeatures.Counters | SharedStoreFeatures.Transactions)) != 0)
             {
                 m_probeFamily = "counters (MULTI/EXEC with INCR, SET NX, PTTL)";

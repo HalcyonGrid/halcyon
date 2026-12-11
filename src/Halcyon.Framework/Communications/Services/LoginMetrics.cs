@@ -116,6 +116,40 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
+        private static int s_complainedWebSessions;
+
+        /// <summary>
+        /// The outcomes of the browser session's calls, a fixed list (ADR 0051 decision 18): <c>issued</c> and <c>not_issued</c> (a login answered without the token: the switch is off, a condition is unmet or the store is away), <c>exchanged</c>,
+        /// <c>replayed</c> (a second exchange of a token, which ended the session the first made), <c>refused</c> (an unknown, expired or malformed token, or a login session that is not the account's current one), <c>checked</c> and
+        /// <c>no_session</c> (a check of a session that is not good), <c>ended</c>, <c>error</c>.
+        /// </summary>
+        public static readonly string[] WebSessionOutcomes = { "issued", "not_issued", "exchanged", "replayed", "refused", "checked", "no_session", "ended", "error" };
+
+        private static readonly TagList[] WebSessionTags = Array.ConvertAll(WebSessionOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
+
+        public static readonly Counter<long> WebSessions = Meter.CreateCounter<long>(
+            "halcyon.websession.calls", "{call}", "Calls of the sign-in token and the browser session, by outcome");
+
+        /// <summary>
+        /// Counts one call of the browser session under an outcome of <see cref="WebSessionOutcomes"/>; a word that is not on the list is counted as <c>error</c>, so no account, address, token or session can become an attribute.
+        /// Never throws (see <see cref="Record"/>).
+        /// </summary>
+        public static void RecordWebSession(string outcome)
+        {
+            try
+            {
+                int index = Array.IndexOf(WebSessionOutcomes, outcome);
+                if (index < 0)
+                    index = Array.IndexOf(WebSessionOutcomes, "error");
+                WebSessions.Add(1, WebSessionTags[index]);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedWebSessions, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Counting a browser session call failed ({0}).", e.GetType().Name);
+            }
+        }
+
         public static readonly Counter<long> Logouts = Meter.CreateCounter<long>(
             "halcyon.logouts", "{logout}", "Agents logged off");
 

@@ -109,6 +109,10 @@ namespace Halcyon.Grid.UserServer
         private Halcyon.Data.MySQL.TermsVersionSetting m_termsVersion;
         private Halcyon.Framework.Communications.Services.AccountTerms m_terms;
 
+        /// <summary>[WebSession] (ADR 0051 decision 10): the sign-in token and the browser session. Off unless set; the service exists only while it is on.</summary>
+        private WebSessionSettings m_webSessionSettings;
+        private WebSessionService m_webSession;
+
         /// <summary>[AccountService]: the secret of the account service channel the grid pages call (ADR 0051 decision 1.3). No token, no routes.</summary>
         private AccountServiceSettings m_accountServiceSettings;
 
@@ -292,7 +296,7 @@ namespace Halcyon.Grid.UserServer
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
                 m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message), m_signUpSettings?.ApplicationDays ?? 14,
-                ReadAccountTerms));
+                ReadAccountTerms, m_webSession == null ? null : (Func<Guid, int>)(user => m_webSession.EndAccountStrict(new LibreMetaverse.UUID(user)))));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
@@ -329,6 +333,7 @@ namespace Halcyon.Grid.UserServer
             m_signUpSettings = SignUpSettings.From(defaultConfig);
             m_termsSettings = TermsSettings.From(defaultConfig);
             m_accountServiceSettings = AccountServiceSettings.From(defaultConfig, Environment.GetEnvironmentVariables());
+            m_webSessionSettings = WebSessionSettings.From(defaultConfig);
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
             m_startupCommandsFile = defaultConfig.Configs["UserServer"]?.GetString("startup_console_commands_file", String.Empty);
@@ -366,7 +371,9 @@ namespace Halcyon.Grid.UserServer
             // The grid's shared store, when it has one: this process opens one connection, for the registry above and for the admin API's token store. A store
             // that is named and cannot be reached stops the start-up (ADR 0034 point 7); none named means one copy of everything and everything in this process.
             m_sharedStore = Halcyon.SharedStore.SharedStoreConnection.OpenFromConfig(new EnvironmentConfigSource(),
-                Halcyon.AdminApi.Tokens.RespTokenStore.RequiredFeatures | RespMessageServerStore.RequiredFeatures | RespHeldAgentStore.RequiredFeatures, "halcyon-userserver");
+                Halcyon.AdminApi.Tokens.RespTokenStore.RequiredFeatures | RespMessageServerStore.RequiredFeatures | RespHeldAgentStore.RequiredFeatures
+                // The browser session's commands are probed only when it is on, so that a grid with it off and a strict ACL starts as it did (nothing changes with every switch off).
+                | (m_webSessionSettings.Enabled ? RespWebSessionStore.RequiredFeatures : Halcyon.SharedStore.SharedStoreFeatures.None), "halcyon-userserver");
 
             // Behind a layer-7 balancer every caller comes from the balancer's address, which the trusted-network checks of 31 handlers would
             // believe. A balancer listed here is believed about who called, in X-Forwarded-For (ForwardedAddress: the rightmost entry that is
@@ -514,6 +521,7 @@ namespace Halcyon.Grid.UserServer
 
             // The terms (ADR 0051 decision 8): the version is a row of the same table, [Terms] version is what there is while no row exists, and with [Terms] require not empty and no version there is no start.
             StartTerms();
+            StartWebSession();
 
             // The throttles of sign-up (ADR 0051 decision 7) are counted in the grid's shared store when it has one, so that every copy of the user server counts together; with none they are counted in this process,
             // which is right for the one copy such a grid runs.
@@ -566,6 +574,51 @@ namespace Halcyon.Grid.UserServer
                 m_terms.Require.Count == 0 ? "nowhere" : "at " + String.Join(" and ", m_terms.Require), m_terms.Version == null ? "none set" : "in force");
         }
 
+        /// <summary>
+        /// Builds the browser session (ADR 0051 decision 10) when <c>[WebSession] enabled</c> is set: its store (the shared store, or this process's memory when there is none), the conditions for a login to carry a sign-in token,
+        /// and the service, which the login asks for the token and the code that ends an agent's session asks to end the browsers. Off, nothing is built and nothing changes.
+        /// </summary>
+        private void StartWebSession()
+        {
+            if (!m_webSessionSettings.Enabled)
+            {
+                m_log.Info("[STARTUP]: Browser session: off ([WebSession] enabled is not set)");
+                return;
+            }
+
+            IWebSessionStore store = m_sharedStore != null ? (IWebSessionStore)new RespWebSessionStore(m_sharedStore) : new MemoryWebSessionStore();
+            WebSessionPreconditions conditions = new WebSessionPreconditions(m_webSessionSettings, m_accountServiceSettings.Enabled,
+                Halcyon.Framework.Communications.Services.GridPagesUrls.PublicUrl(m_configuration), WebProfileSetting(), new MySqlRegionHostSource(Cfg.DatabaseConnect), TimeProvider.System);
+            m_webSession = new WebSessionService(m_webSessionSettings, store, m_userDataBaseService, conditions);
+            m_loginService.WebSignIn = m_webSession;
+            Halcyon.Security.WebSessionEnding.Current = m_webSession;
+            m_log.InfoFormat(m_sharedStore != null
+                ? "[STARTUP]: Browser session: on; sign-in tokens live {0} s and sessions {1} h, kept in the shared store at {2}"
+                : "[STARTUP]: Browser session: on; sign-in tokens live {0} s and sessions {1} h, kept in this process (no [SharedStore] is set; one copy of the user server only)",
+                m_webSessionSettings.SignInTokenSeconds, m_webSessionSettings.MaxHours, m_sharedStore?.Server);
+
+            // The conditions are checked once now so that an operator sees what is missing at start-up, not at the first login.
+            conditions.Problem();
+        }
+
+        /// <summary>The web profile address the grid sends viewers to, as a setting's name, or null when there is none: a viewer would send the sign-in cookie to it with certificate checking off (ADR 0051 decision 10.8).</summary>
+        private string WebProfileSetting()
+        {
+            if (!String.IsNullOrWhiteSpace(Cfg.ProfileServerURI))
+                return "profile_server_uri in UserServer_Config.xml";
+            IConfig info = m_configuration?.Configs["GridInfo"];
+            if (info != null)
+            {
+                foreach (string key in info.GetKeys())
+                {
+                    if ((String.Equals(key, "web_profile_url", StringComparison.OrdinalIgnoreCase) || String.Equals(key, "profileuri", StringComparison.OrdinalIgnoreCase))
+                        && !String.IsNullOrWhiteSpace(info.GetString(key, String.Empty)))
+                        return "[GridInfo] " + key;
+                }
+            }
+            return null;
+        }
+
         /// <summary>What GET /v1/users/{id}/terms reads: null for an account that is not there.</summary>
         private Halcyon.AdminApi.Grid.UserTermsModel ReadAccountTerms(Guid user)
         {
@@ -602,7 +655,7 @@ namespace Halcyon.Grid.UserServer
         protected virtual void RegisterHttpHandlers()
         {
             m_loginService.RegisterHandlers(m_httpServer);
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);
@@ -617,6 +670,8 @@ namespace Halcyon.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.Detach(m_securityConfig);
             m_adminApi?.Dispose();
             m_inviteSweeper?.Dispose();
+            if (m_webSession != null)
+                Halcyon.Security.WebSessionEnding.Current = null;
             m_eventDispatcher.Close();
             // Last: the admin API's token store and the registry stand on it.
             m_sharedStore?.Dispose();

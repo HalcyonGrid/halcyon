@@ -34,7 +34,28 @@ namespace Halcyon.SharedStore.Tests
                 .OrderBy(n => n).ToArray();
 
             Assert.That(SharedKeys.All.Select(n => n.Name).OrderBy(n => n), Is.EqualTo(declared));
-            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
+            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens", "websession", "websessionof", "websignin", "websigninused" }));
+        }
+
+        [Test]
+        public void TheBrowserSessionsHaveTheirOwnHexNamespacesAndNoneIsTheBridgesOrTheProbes()
+        {
+            // ADR 0051 decision 10 (brief 123 item C4 stage 1): the sign-in token, its used mark, the session and the account's index; keys are hashes and ids, never the value a browser holds.
+            string hash = new string('a', 64);
+            Guid account = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+
+            Assert.That(SharedKeys.WebSignIn.Key(hash).ToString(), Is.EqualTo("halcyon:websignin:" + hash));
+            Assert.That(SharedKeys.WebSignInUsed.Key(hash).ToString(), Is.EqualTo("halcyon:websigninused:" + hash));
+            Assert.That(SharedKeys.WebSession.Key(hash).ToString(), Is.EqualTo("halcyon:websession:" + hash));
+            Assert.That(SharedKeys.WebSessionOf.Key(account).ToString(), Is.EqualTo("halcyon:websessionof:0f8fad5b-d9cb-469f-a165-70867728950e"));
+            foreach (SharedKeyNamespace ns in new[] { SharedKeys.WebSignIn, SharedKeys.WebSignInUsed, SharedKeys.WebSession, SharedKeys.WebSessionOf })
+            {
+                Assert.That(ns.Rule, Is.EqualTo(SharedKeyRule.Hex));
+                Assert.That(ns.Prefix, Does.Not.StartWith(SharedKeys.ImRate.Prefix).And.Not.StartWith(SharedKeys.Probe.Prefix));
+            }
+            Assert.Catch<ArgumentException>(() => SharedKeys.WebSession.Key("Zm9vYmFy"), "a key is built from a hash, never the value the browser holds");
+            Assert.That(SharedKeys.WebSignInMaxValueBytes, Is.GreaterThan(100).And.LessThan(SharedKeys.DefaultMaxValueBytes));
+            Assert.That(SharedKeys.WebSessionMaxValueBytes, Is.GreaterThan(100).And.LessThan(SharedKeys.DefaultMaxValueBytes));
         }
 
         [Test]

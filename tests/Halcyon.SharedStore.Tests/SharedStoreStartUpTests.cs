@@ -300,6 +300,32 @@ namespace Halcyon.SharedStore.Tests
 
         [Test]
         [Category("Integration")]
+        public async Task TheProbeNamesTheSingleUseFamilyAConsumerNeedsAndTheServerRefuses()
+        {
+            // The sign-in token of the login service is read and deleted in one step (ADR 0051 decision 10): an ACL user that may run everything but GETDEL.
+            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-getdel");
+            await server.StartAsync();
+            try
+            {
+                string connection = Servers.ConnectionOf(server) + ",user=limited,password=" + Canary + Servers.Timeouts;
+
+                using (SharedStoreConnection plain = SharedStoreConnection.Open(connection, SharedStoreFeatures.None, TimeProvider.System))
+                    Assert.That(plain.IsAvailable, Is.True, "without the feature declared the user is fine");
+
+                ConfigException e = Assert.Throws<ConfigException>(() => SharedStoreConnection.Open(connection, SharedStoreFeatures.SingleUse, TimeProvider.System));
+
+                Assert.That(e.Message, Does.Contain("single-use"));
+                Assert.That(e.Message, Does.Not.Contain("halcyon:"), "a family, never a key");
+                Assert.That(e.ToString(), Does.Not.Contain(Canary));
+            }
+            finally
+            {
+                await server.DisposeAsync();
+            }
+        }
+
+        [Test]
+        [Category("Integration")]
         public async Task TheProbeNamesTheStringFamilyWhenTheServerRefusesAStringCommandEveryConnectionNeeds()
         {
             IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-pexpireat", "-pttl");

@@ -135,6 +135,7 @@ namespace Halcyon.Admin.Tests
                     AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable));
                     Halcyon.AdminApi.Grid.LogoffRoutes.Map(group, (user, message) => Halcyon.AdminApi.Grid.LogoffResult.Done);
                     Halcyon.AdminApi.Grid.UserTermsRoutes.Map(group, user => null);
+                    Halcyon.AdminApi.Grid.WebSessionRoutes.Map(group, user => 0);
                 }));
             // The grid's settings: the user server's (login, the two lists) and the grid server's (registration) are one group named grid, each serving its own routes; every route is described here.
             groups.Add(Halcyon.AdminApi.Grid.GridRoutes.Group("test-9000",

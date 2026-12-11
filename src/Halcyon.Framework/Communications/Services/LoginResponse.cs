@@ -393,6 +393,11 @@ namespace Halcyon.Framework.Communications.Services
                     responseData["profile-server-url"] = ProfileServerURI;
                     responseData["web_profile_url"] = ProfileServerURI; // Support Aurora-sim-style web profile urls.
                 }
+                if (!String.IsNullOrEmpty(OpenIdUrl) && !String.IsNullOrEmpty(OpenIdToken))
+                {
+                    responseData["openid_url"] = OpenIdUrl;
+                    responseData["openid_token"] = OpenIdToken;
+                }
                 responseData["max-agent-groups"] = Constants.MaxGroups.ToString();
 
                 if (m_buddyList != null)
@@ -661,6 +666,12 @@ namespace Halcyon.Framework.Communications.Services
             get;
             set;
         }
+
+        /// <summary>Where the grid's pages take a signed-in browser (<c>openid_url</c>), with <see cref="OpenIdToken"/>; both or neither are in the answer (ADR 0051 decision 10).</summary>
+        public string OpenIdUrl { get; set; }
+
+        /// <summary>The one-use sign-in token (<c>openid_token</c>, <c>token=</c> and 43 characters).</summary>
+        public string OpenIdToken { get; set; }
 
         #endregion
 

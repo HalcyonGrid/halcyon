@@ -552,6 +552,7 @@ namespace Halcyon.Framework.Communications.Services
                         {
                             userProfile.LastLogin = userProfile.CurrentAgent.LoginTime;
                             CommitAgent(ref userProfile);
+                            AddWebSignIn(logResponse, agentID, userProfile.CurrentAgent.SessionID);
 
                             // If we reach this point, then the login has successfully logged onto the grid
                             m_log.DebugFormat(
@@ -596,6 +597,31 @@ namespace Halcyon.Framework.Communications.Services
         /// The terms asked at login (<c>[Terms] require</c> holds <c>login</c>), or null for none: a login of an account that has not accepted the current version is answered <c>tos</c> unless the request says
         /// <c>agree_to_tos</c> is true, in which case the acceptance is recorded (<see cref="TermsRules.ViaLogin"/>) and the login goes on.
         /// </summary>
+        /// <summary>The service that makes the sign-in token a login answer may carry (ADR 0051 decision 10); null leaves every answer as it was.</summary>
+        public IWebSignInIssuer WebSignIn { get; set; }
+
+        /// <summary>
+        /// Asks the issuer for the answer's <c>openid_url</c> and <c>openid_token</c> once the login session is committed. Never throws: a service that fails, or has nothing to give, is a login without the two fields.
+        /// </summary>
+        public void AddWebSignIn(LoginResponse response, UUID account, UUID loginSession)
+        {
+            IWebSignInIssuer issuer = WebSignIn;
+            if (issuer == null)
+                return;
+            try
+            {
+                WebSignIn signIn = issuer.Issue(account, loginSession);
+                if (signIn == null || String.IsNullOrEmpty(signIn.Url) || String.IsNullOrEmpty(signIn.Token))
+                    return;
+                response.OpenIdUrl = signIn.Url;
+                response.OpenIdToken = signIn.Token;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[LOGIN END]: The sign-in token for the pages could not be made ({0}); the login goes on without it.", e.GetType().Name);
+            }
+        }
+
         public AccountTerms Terms { get; set; }
 
         /// <summary>

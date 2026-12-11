@@ -207,6 +207,22 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        public async Task AnAccountsBrowserSessionsAreEndedByIdAndTheCountIsShown()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"ended\":3}");
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "end-web-sessions", id }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/web-sessions"));
+            Assert.That(result.Out, Does.Contain("3"));
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "end-web-sessions", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "end-web-sessions" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That(handler.Sent, Has.Count.EqualTo(1), "a mistake is sent to nobody");
+        }
+
+        [Test]
         public async Task TheLoginSettingsNeedOneOptionAndTheLevelIsAWholeNumber()
         {
             RecordingHandler handler = new RecordingHandler(200, "{\"minLevel\":100,\"text\":\"Back soon\"}");

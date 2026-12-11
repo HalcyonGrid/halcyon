@@ -203,6 +203,17 @@ Counted by the user server with the counters the login throttle uses (`IThrottle
    - **No web profile address is published while the switch is on.** The viewer sends the cookie to that address with certificate checking off. With a profile address configured, the login answer carries no `openid_url`, and the log names both settings.
 9. **The session alone reads little and changes nothing.** A stolen cookie is a leak of one page's worth of facts (decision 11.1) and no more: every change asks again.
 
+   > [!NOTE]
+   > **As built (item C4 stage 1, rows 260 to 265).** The login service side of this decision is written: the token, the exchange, the session, the checks and every ending in point 5. Where the build differs from the text above:
+   >
+   > - The namespace of the used-token marks is `websigninused`, not `websignin-used`: a shared store namespace is letters only (`SharedKeys`), so the four are `websignin`, `websigninused`, `websession` and `websessionof`. The last is keyed by the **account** id (its hash fields are the account's session hashes, each with the login session and the time made), not by the login session, so that one call ends every session of an account (the Admin API route, a password change); a login session may hold at most 8 browser sessions.
+   > - A second exchange is made safe without a script: the first `SET NX PX` of the used mark wins; any later post finds the mark taken, deletes it and ends the session it names, and the store opening a session checks its own mark again after writing and ends its session if a replay took the mark in between. Two posts at once leave no session.
+   > - The shared store gains a probed feature, "single-use values" (`SET NX PX` and `GETDEL`), probed only when `[WebSession] enabled`, so a grid with the switch off and a strict ACL starts as it did.
+   > - The conditions of point 1 and 8 are checked again at the exchange and at each check, and fail closed; a check also ends the session when its login session is no longer current or `max_hours` has passed. The grid's regions' hosts (`serverURI`, `serverIP` and `outside_ip` of the `regions` table) are read through a 60-second cache; a failed read is retried after 10 seconds and says so once in the log.
+   > - The name the check returns is the first name alone for a single-name account (an account whose last name is empty or `Resident`).
+   > - `session/end` lets a store failure answer an error (the caller must not believe a session ended that did not); the hooks of point 5 never throw into a login or a log-off, and the Admin API route answers `503` with no detail rather than a count that is too low.
+   > - The existing log redaction rules already cover the new secret shapes, so none was added; one shape (a bare 43-letter value with no digit in no key) is not caught by the blob rule.
+
 ### 11. The account pages, and asking again
 
 1. **What a session may read**: the account's name; whether two-factor login is on, how many recovery codes are left and the list of remembered computers (each one's viewer name, the day it was remembered and the day it was last used); the terms versions accepted and when; the labels, ends and states of the invite codes it made. **Never** a code, a secret, a hash, an address, an email or anything of another account.
@@ -385,7 +396,7 @@ The notice needs the login to know a machine it has seen. This design makes the 
 
 ## Consequences
 
-### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248, C3 stage 0 wrote 249 to 251 and C2 (terms) wrote 252 to 259; the others are provisional numbers, 260 on, until their stage writes them; each item takes the next free ones)
+### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248, C3 stage 0 wrote 249 to 251 and C2 (terms) wrote 252 to 259 and C4 stage 1 (the sign-in token and the browser session) wrote 260 to 265; the others are provisional numbers, 266 on, until their stage writes them; each item takes the next free ones)
 
 The first draft numbered these 216 to 227. The table is written in the order work lands: the scripted land lists took 209 to 211, stage 1 of C1 took 212 to 217, an avatar's own velocity at a crossing took 218 and 219, stage 2 of C1 took 220 and 221, the access rules as data and their move between regions took 222 to 226, and stage 3 of C1 (invitation codes) took 227 to 232, the arrival stage of item A5 took 233 to 236 and stage 4 of C1 (the approval queue) took 237 to 242, so the rest moved. A stage that writes a row takes the next free number at that time and corrects this table.
 
@@ -425,17 +436,22 @@ The first draft numbered these 216 to 227. The table is written in the order wor
 | 257 | User server: the account service route `terms/current`; `signup/options` carries `terms` and `signup/create` takes `agree_to_terms` and may answer `terms_required`; the route `account/terms` is written but not registered until the signed-in browser stage wires it, like `account/invites` (additive; written by C2) |
 | 258 | Grid pages: the terms box on `/signup` and on the form that finishes an approved application (additive; written by C2) |
 | 259 | Admin API and `halcyon-admin`: `GET` and `PUT /v1/grid/terms`, `GET /v1/users/{id}/terms` and the commands `grid terms`, `grid set-terms` and `user terms` (additive; written by C2; `grid set-terms` takes `--terms-version`, since `--version` is the program's own) |
-| 260 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
-| 261 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`) |
-| 262 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
-| 263 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
-| 264 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
-| 265 | Stored: the five new core tables the later stages add (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227, the table of the approval queue is row 237 and the table of terms is row 253) |
-| 266 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, the approval queue routes are row 238 and the terms routes are row 259), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
-| 267 | Grid pages: the later paths (`/password-reset`, `/session`, `/account/...`; `/signup/status` is row 240) that take `POST` and set cookies (additive) |
-| 268 | Configuration: `[PasswordReset]`, `[WebSession]` and `[TwoFactor]` (additive; all off) |
-| 269 | Shared store: new key namespaces for the user server (additive; an ACL must allow them) |
-| 270 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
+| 260 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`; written by C4 stage 1) |
+| 261 | User server: the account service routes `session/exchange`, `session/check` and `session/end` (additive, only with `[WebSession] enabled`; written by C4 stage 1) |
+| 262 | Admin API and `halcyon-admin`: `DELETE /v1/users/{id}/web-sessions` and `user end-web-sessions` (scope `sessions:write`, audit `sessions.web-end`; additive; written by C4 stage 1) |
+| 263 | Configuration: `[WebSession] enabled`, `allow_plain_http`, `signin_token_seconds` and `max_hours` (additive; off; written by C4 stage 1) |
+| 264 | Shared store: the namespaces `websignin`, `websigninused`, `websession` and `websessionof`, and the probe family "single-use values", probed only when the switch is on (additive; an ACL must allow them; written by C4 stage 1) |
+| 265 | Diagnostics: the metric `halcyon.websession.calls`; the existing redaction rules already hide the new secret shapes and the hostile-input tests carry a line for each (additive; written by C4 stage 1) |
+| 266 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
+| 267 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
+| 268 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
+| 269 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
+| 270 | Stored: the five new core tables the later stages add (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227, the table of the approval queue is row 237 and the table of terms is row 253) |
+| 271 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, the approval queue routes are row 238 and the terms routes are row 259), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
+| 272 | Grid pages: the later paths (`/password-reset`, `/session`, `/account/...`; `/signup/status` is row 240) that take `POST` and set cookies (additive) |
+| 273 | Configuration: `[PasswordReset]` and `[TwoFactor]` (additive; all off) |
+| 274 | Shared store: the key namespaces the later stages add for the user server (additive; an ACL must allow them) |
+| 275 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
 
 ### What the upgrade guide gains
 

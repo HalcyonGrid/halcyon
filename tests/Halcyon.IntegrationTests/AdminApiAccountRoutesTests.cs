@@ -713,6 +713,74 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        private sealed class RecordingEnder : IWebSessionEnder
+        {
+            public readonly List<(Guid Account, string Via)> Ended = new List<(Guid, string)>();
+
+            public void EndLoginSession(UUID account, UUID loginSession) { }
+
+            public int EndAccount(UUID account)
+            {
+                lock (Ended)
+                    Ended.Add((account.Guid, null));
+                return 1;
+            }
+        }
+
+        [Test]
+        public async Task ASetPasswordABlockAndADeleteEachEndTheAccountsBrowserSessionsWhateverBecomesOfItsTokens()
+        {
+            // ADR 0051 decision 10.5 (brief 123 item C4 stage 1): the browser's session of a signed-in account ends with the access it was given; it does not depend on the admin API's token store being there.
+            IWebSessionEnder before = WebSessionEnding.Current;
+            IPrincipalInvalidator invalidatorBefore = PrincipalInvalidation.Current;
+            RecordingEnder ender = new RecordingEnder();
+            try
+            {
+                WebSessionEnding.Current = ender;
+                PrincipalInvalidation.Current = null;
+                string caller = await Login(new[] { AdminScopes.UsersWrite });
+                foreach (string route in new[] { "password", "block", "delete" })
+                {
+                    Guid account = await Create(caller);
+                    int ended = ender.Ended.Count;
+
+                    (HttpStatusCode status, JsonElement body) = await Act(route, account, caller);
+
+                    Assert.That(status, Is.EqualTo(HttpStatusCode.OK), route + ": " + body.GetRawText());
+                    Assert.That(ender.Ended.Skip(ended).Select(e => e.Account), Is.EqualTo(new[] { account }), route);
+                }
+            }
+            finally
+            {
+                WebSessionEnding.Current = before;
+                PrincipalInvalidation.Current = invalidatorBefore;
+            }
+        }
+
+        [Test]
+        public async Task AnUnblockOrAnAccountsOtherChangeEndsNoBrowserSession()
+        {
+            IWebSessionEnder before = WebSessionEnding.Current;
+            RecordingEnder ender = new RecordingEnder();
+            try
+            {
+                WebSessionEnding.Current = ender;
+                string caller = await Login(new[] { AdminScopes.UsersWrite });
+                Guid account = await Create(caller);
+                await Act("block", account, caller);
+                ender.Ended.Clear();
+
+                (HttpStatusCode status, _) = await Act("unblock", account, caller);
+
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(ender.Ended, Is.Empty, "an unblock gives access back; it ends nothing");
+            }
+            finally
+            {
+                WebSessionEnding.Current = before;
+            }
+        }
+
         // ---- block, unblock, delete ----
 
         [Test]

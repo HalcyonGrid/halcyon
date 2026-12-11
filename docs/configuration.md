@@ -263,6 +263,19 @@ Whether and where the terms of use are asked, and which version is in force ([ge
 | `[Terms] version` | none | The version in force while there is no `terms_version` row in `gridsettings` (`halcyon-admin grid set-terms` writes it without a restart). 1 to 32 letters, digits, dots, dashes and underscores. **`require` not empty with no version from either place stops the start.** |
 | `[Terms] login_message` | none | The text of the viewer's terms dialog, replacing the terms page's address. Up to 2,000 characters, no control characters except newline and tab; anything else stops the start with a message that names the key. |
 
+## [WebSession]
+
+The sign-in token a viewer's login answer may carry and the browser session it is exchanged for ([getting-in.md](getting-in.md#the-browser-session), ADR 0051 decision 10). Read by the user server only, at start: a change needs a restart. A value that is not a number, or is out of its range, stops the start with a message that names the key and never the value.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[WebSession] enabled` | `false` | The switch. On, a successful login answer carries `openid_url` (`<[GridPages] public_url>/session`) and `openid_token`, **when every condition holds**: `[AccountService] token` is set, `[GridPages] public_url` is an `https` address (or `allow_plain_http` is true), no web profile address is configured (`profile_server_uri` in `UserServer_Config.xml`, or `[GridInfo] web_profile_url` or `profileuri`), and no region is registered on the pages' host name or a sub-domain of it. A missing condition does not stop the start: the login answers as it did and **one line** in the log names the setting to change, said again only if the problem goes away and returns. |
+| `[WebSession] allow_plain_http` | `false` | Lets an `http` `[GridPages] public_url` carry the sign-in, for a grid that is not on the internet (a development grid). |
+| `[WebSession] signin_token_seconds` | `120` | How long a sign-in token is good, 10 to 600. |
+| `[WebSession] max_hours` | `12` | How long a browser session is good, 1 to 168 hours, whatever else holds. |
+
+The tokens and the sessions are kept in the grid's shared store when there is one (the four namespaces `websignin`, `websigninused`, `websession` and `websessionof` of [`[SharedStore]`](#sharedstore); a user server's ACL must allow `SET NX PX`, `GETDEL`, hashes and those key patterns, checked at start-up only while the switch is on), and in the process otherwise, which is right for one copy only. Only the SHA-256 of a token or a session is ever stored.
+
 ## [Health]
 
 The health endpoints (ADR 0028).
@@ -339,7 +352,7 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 The grid's shared state store (ADR 0034): one Valkey or Garnet server (Valkey 9.1 and Garnet 2.2.12 are the supported ones; plain
 commands only, so each in its default configuration) that the services of a grid share. The admin API's tokens, revocation markers and
 login-throttle counters are in it, the inventory service keeps its capability registrations in it (`halcyon:invreg:<capability id>`), and
-the user server keeps the registry of messaging servers in it (`halcyon:msgsrv:<id>` and its index `halcyon:msgsrvidx:0`, which hold each
+with `[WebSession] enabled` the user server keeps the sign-in tokens and the browser sessions in it (`halcyon:websignin:`, `halcyon:websigninused:`, `halcyon:websession:` and `halcyon:websessionof:`, each followed by 64 lowercase hex characters of a SHA-256: [scaling.md](scaling.md)), and the user server keeps the registry of messaging servers in it (`halcyon:msgsrv:<id>` and its index `halcyon:msgsrvidx:0`, which hold each
 messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)), and the list of the regions that hold something of a session whose viewer is late (`halcyon:held:<agent id>`, a hash of region handle to session and end, so a login handled by any copy reaches them all: [crossings.md](crossings.md#the-user-server-keeps-where-a-session-is-held-adr-0048-points-5-and-6-a8-stage-4); the user server's Valkey user must be allowed `HSET`, `HGETALL` and `HDEL` on it).
 Every process reads the section through the layered configuration (the user and grid servers, which read no `Halcyon.toml`, from the
 environment: `HALCYON__SHAREDSTORE__CONNECTION`). A process opens **one** connection and every consumer in it uses that.

@@ -403,6 +403,9 @@ namespace Halcyon.AdminApi.Auth
 
             // A copy of the profile kept in this process (a region's, or a user server with profile_cache_seconds) must not outlive the change.
             users.ForgetProfile(new UUID(userId));
+            // The browser sessions of the account end with its access (ADR 0051 decision 10.5), whether or not this process has a token store: they are the login service's, not the admin API's.
+            if (revoke)
+                WebSessionEnding.Account(new UUID(userId), "account changed");
             (bool revoked, string revocation, string note) = revoke ? Revoke(userId) : (false, "not_needed", null);
             Audit(caller, op, userId, (change.Changed ? did : "already as asked") + "; revocation " + revocation);
 

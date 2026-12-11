@@ -57,6 +57,19 @@ namespace Halcyon.SharedStore.Tests
         }
 
         [Test]
+        public async Task TheSingleUseFeatureIsProbedOnAServerThatHasSetIfAbsentAndReadAndDelete()
+        {
+            using SharedStoreConnection connection = Open(SharedStoreFeatures.SingleUse);
+
+            Assert.That(connection.IsAvailable, Is.True);
+            RedisKey key = SharedKeys.Probe.Key(Guid.NewGuid());
+            Assert.That(await connection.Database.StringSetAsync(key, "1", TimeSpan.FromMinutes(1), When.NotExists), Is.True);
+            Assert.That(await connection.Database.StringSetAsync(key, "2", TimeSpan.FromMinutes(1), When.NotExists), Is.False);
+            Assert.That((string)await connection.Database.StringGetDeleteAsync(key), Is.EqualTo("1"));
+            Assert.That((string)await connection.Database.StringGetDeleteAsync(key), Is.Null);
+        }
+
+        [Test]
         public async Task TheStoresClockIsInWholeMilliseconds()
         {
             using SharedStoreConnection connection = Open();

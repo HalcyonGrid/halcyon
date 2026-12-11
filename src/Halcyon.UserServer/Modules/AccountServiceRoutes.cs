@@ -29,7 +29,7 @@ namespace Halcyon.Grid.UserServer.Modules
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), and terms/current. account/invites and account/terms are the services'
+        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), terms/current, and session/exchange, session/check and session/end (with the browser session service). account/invites and account/terms are the services'
         // (AccountInviteService, AccountTermsService) and are wired by the signed-in browser stage, not by a token alone.
 
         /// <summary>Where the routes are: the one prefix, versioned.</summary>
@@ -48,7 +48,7 @@ namespace Halcyon.Grid.UserServer.Modules
         private long m_refused;
         private long m_lastReport = Environment.TickCount64;
 
-        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null)
+        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null, WebSessionService webSessions = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -78,6 +78,14 @@ namespace Halcyon.Grid.UserServer.Modules
             {
                 m_routes[Prefix + "signup/apply"] = applications.Apply;
                 m_routes[Prefix + "signup/status"] = applications.Status;
+            }
+            // The browser session (ADR 0051 decision 10, brief 123 item C4 stage 1): present only when the login service issues sign-in tokens. The caller holds the channel's token, which is all these routes ask: a session value is the
+            // proof of who the browser is, and the service holds nothing a caller could use to pose as a resident.
+            if (webSessions != null)
+            {
+                m_routes[Prefix + "session/exchange"] = webSessions.Exchange;
+                m_routes[Prefix + "session/check"] = webSessions.Check;
+                m_routes[Prefix + "session/end"] = webSessions.End;
             }
         }
 

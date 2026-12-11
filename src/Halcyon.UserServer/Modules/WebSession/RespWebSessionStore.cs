@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Halcyon.SharedStore;
+using StackExchange.Redis;
+
+namespace Halcyon.Grid.UserServer.Modules
+{
+    /// <summary>
+    /// The sign-in tokens and the browser sessions in the grid's shared store (ADR 0051 decisions 10 and 17, ADR 0034). Four namespaces, every key built from a hash or an account id and never from a value a browser holds:
+    /// <c>halcyon:websignin:&lt;token hash&gt;</c> (the account and the login session, for the token's life), <c>halcyon:websigninused:&lt;token hash&gt;</c> (the hash of the session the exchange made, for the same life),
+    /// <c>halcyon:websession:&lt;session hash&gt;</c> (the record, for the session's life) and <c>halcyon:websessionof:&lt;account id&gt;</c> (a hash of session hash to <c>&lt;login session&gt;|&lt;made&gt;</c>, so a login session's or an
+    /// account's sessions end with one call). The token is read and deleted in one step (<c>GETDEL</c>): two copies of the user server cannot both have it. Every method blocks on the store's tasks (every caller is a thread of
+    /// the user server's HTTP handler or of the login) and throws <see cref="SharedStoreUnavailableException"/> when the store cannot be reached.
+    /// </summary>
+    /// <remarks>
+    /// The exchange is a take and an open, in that order, and it is safe against two posts of one token at the same time without a script: the first to set the used mark (<c>SET NX</c>) is the exchange; any other post,
+    /// whether it arrives before or after, is the replay, which deletes the mark and ends the session it names. The first exchange checks the mark is still its own after it has written its session: if a replay took the mark
+    /// in between, it ends its own session, so that no session survives two posts of one token. A made-up token reads nothing and writes nothing.
+    /// </remarks>
+    public sealed class RespWebSessionStore : IWebSessionStore
+    {
+        /// <summary>The command families it uses beyond strings: a hash, and a value read and deleted in one step.</summary>
+        public const SharedStoreFeatures RequiredFeatures = SharedStoreFeatures.Hashes | SharedStoreFeatures.SingleUse;
+
+        private readonly SharedStoreConnection m_store;
+
+        public RespWebSessionStore(SharedStoreConnection store)
+        {
+            m_store = store ?? throw new ArgumentNullException(nameof(store));
+        }
+
+        public void PutSignIn(string tokenHash, Guid account, Guid loginSession, TimeSpan life)
+        {
+            WebSessionRules.CheckLife(life, WebSessionRules.MaxTokenLife, nameof(life));
+            string value = JsonSerializer.Serialize(new { a = account.ToString("D"), l = loginSession.ToString("D") });
+            SharedKeys.CheckValue(value, SharedKeys.WebSignInMaxValueBytes);
+            RedisKey key = SharedKeys.WebSignIn.Key(tokenHash);
+            m_store.SetAsync(key, value, life, SharedKeys.WebSignInMaxValueBytes).GetAwaiter().GetResult();
+        }
+
+        public SignInTake TakeSignIn(string tokenHash, string sessionHash, TimeSpan markLife)
+        {
+            WebSessionRules.CheckLife(markLife, WebSessionRules.MaxTokenLife, nameof(markLife));
+            SharedKeys.CheckValue(sessionHash, SharedKeys.WebSignInMaxValueBytes);
+            RedisKey token = SharedKeys.WebSignIn.Key(tokenHash);
+            RedisKey used = SharedKeys.WebSignInUsed.Key(tokenHash);
+            return m_store.Guard(() => TakeAsync(token, used, sessionHash, markLife)).GetAwaiter().GetResult();
+        }
+
+        private async Task<SignInTake> TakeAsync(RedisKey token, RedisKey used, string sessionHash, TimeSpan markLife)
+        {
+            IDatabase db = m_store.Database;
+            // A made-up token is not there: nothing is written for it, and the only thing it can cost is a GETDEL of a mark that is not there either.
+            if (await db.StringGetAsync(token) is { IsNull: false })
+            {
+                if (await db.StringSetAsync(used, sessionHash, markLife, When.NotExists))
+                {
+                    RedisValue taken = await db.StringGetDeleteAsync(token);
+                    if (!taken.IsNull && TryParseToken(taken.ToString(), out Guid account, out Guid login))
+                        return new SignInTake(SignInTakeOutcome.Taken, account, login);
+
+                    // Expired between the read and the take, or taken by a faster post that lost the mark to a replay: leave no mark of ours behind.
+                    if (await db.StringGetAsync(used) == sessionHash)
+                        await db.KeyDeleteAsync(used);
+                    return new SignInTake(SignInTakeOutcome.Unknown, Guid.Empty, Guid.Empty);
+                }
+            }
+
+            // Not there, or taken already: the mark, if there is one, names the session the first exchange made. Deleting it makes a third post Unknown, and ending that session is the point.
+            RedisValue mark = await db.StringGetDeleteAsync(used);
+            if (mark.IsNull)
+                return new SignInTake(SignInTakeOutcome.Unknown, Guid.Empty, Guid.Empty);
+            string session = mark.ToString();
+            if (WebSessionRules.LooksLikeHash(session))
+                await EndSessionAsync(db, session);
+            return new SignInTake(SignInTakeOutcome.Replayed, Guid.Empty, Guid.Empty);
+        }
+
+        public bool OpenSession(string tokenHash, string sessionHash, WebSessionRecord record, TimeSpan life)
+        {
+            if (record == null)
+                throw new ArgumentNullException(nameof(record));
+            WebSessionRules.CheckLife(life, WebSessionRules.MaxSessionLife, nameof(life));
+            string json = record.ToJson();
+            SharedKeys.CheckValue(json, SharedKeys.WebSessionMaxValueBytes);
+            RedisKey used = SharedKeys.WebSignInUsed.Key(tokenHash);
+            RedisKey sessionKey = SharedKeys.WebSession.Key(sessionHash);
+            RedisKey index = SharedKeys.WebSessionOf.Key(record.Account);
+            return m_store.Guard(() => OpenAsync(used, sessionKey, index, sessionHash, record, json, life)).GetAwaiter().GetResult();
+        }
+
+        private async Task<bool> OpenAsync(RedisKey used, RedisKey sessionKey, RedisKey index, string sessionHash, WebSessionRecord record, string json, TimeSpan life)
+        {
+            IDatabase db = m_store.Database;
+            if (await db.StringGetAsync(used) != sessionHash)
+                return false;
+
+            // The account's sessions of other login sessions are dead (that login session is no longer the current one); entries whose session has lapsed or is not an entry are dropped.
+            HashEntry[] entries = await db.HashGetAllAsync(index);
+            List<RedisValue> drop = new List<RedisValue>();
+            List<RedisKey> others = new List<RedisKey>();
+            List<RedisValue> sameFields = new List<RedisValue>();
+            foreach (HashEntry entry in entries)
+            {
+                if (!TryParseEntry(entry.Value, out Guid login, out _) || !WebSessionRules.LooksLikeHash(entry.Name.ToString()))
+                    drop.Add(entry.Name);
+                else if (login != record.LoginSession)
+                {
+                    others.Add(SharedKeys.WebSession.Key(entry.Name.ToString()));
+                    drop.Add(entry.Name);
+                }
+                else
+                    sameFields.Add(entry.Name);
+            }
+            if (others.Count > 0)
+                await db.KeyDeleteAsync(others.ToArray());
+
+            if (sameFields.Count > 0)
+            {
+                RedisValue[] present = await db.StringGetAsync(sameFields.Select(f => SharedKeys.WebSession.Key(f.ToString())).ToArray());
+                for (int i = 0; i < present.Length; i++)
+                {
+                    if (present[i].IsNull)
+                        drop.Add(sameFields[i]);
+                }
+                if (sameFields.Count - present.Count(p => p.IsNull) >= WebSessionRules.MaxSessionsPerAccount)
+                {
+                    if (drop.Count > 0)
+                        await db.HashDeleteAsync(index, drop.ToArray());
+                    return false;
+                }
+            }
+            if (drop.Count > 0)
+                await db.HashDeleteAsync(index, drop.ToArray());
+
+            await db.StringSetAsync(sessionKey, json, life);
+            await db.HashSetAsync(index, sessionHash, record.LoginSession.ToString("D") + "|" + record.Created.ToString(CultureInfo.InvariantCulture));
+            await db.KeyExpireAsync(index, WebSessionRules.MaxSessionLife);
+
+            // A replay that came between took the mark: then this exchange was one of two posts of one token and neither keeps a session.
+            if (await db.StringGetAsync(used) != sessionHash)
+            {
+                await EndSessionAsync(db, sessionHash);
+                return false;
+            }
+            return true;
+        }
+
+        public WebSessionRecord FindSession(string sessionHash)
+        {
+            if (!WebSessionRules.LooksLikeHash(sessionHash))
+                return null;   // not a key of this store: never a lookup, and never an exception that could quote it
+            RedisKey key = SharedKeys.WebSession.Key(sessionHash);
+            string value = m_store.GetAsync(key).GetAwaiter().GetResult();
+            return value == null ? null : WebSessionRecord.FromJson(value);
+        }
+
+        public bool EndSession(string sessionHash)
+        {
+            if (!WebSessionRules.LooksLikeHash(sessionHash))
+                return false;
+            return m_store.Guard(() => EndSessionAsync(m_store.Database, sessionHash)).GetAwaiter().GetResult();
+        }
+
+        private static async Task<bool> EndSessionAsync(IDatabase db, string sessionHash)
+        {
+            RedisValue value = await db.StringGetDeleteAsync(SharedKeys.WebSession.Key(sessionHash));
+            if (value.IsNull)
+                return false;
+            WebSessionRecord record = WebSessionRecord.FromJson(value.ToString());
+            if (record != null)
+                await db.HashDeleteAsync(SharedKeys.WebSessionOf.Key(record.Account), sessionHash);
+            return true;
+        }
+
+        public int EndLoginSession(Guid account, Guid loginSession)
+        {
+            RedisKey index = SharedKeys.WebSessionOf.Key(account);
+            return m_store.Guard(() => EndWhereAsync(index, login => login == loginSession)).GetAwaiter().GetResult();
+        }
+
+        public int EndAccount(Guid account)
+        {
+            RedisKey index = SharedKeys.WebSessionOf.Key(account);
+            return m_store.Guard(async () =>
+            {
+                int ended = await EndWhereAsync(index, login => true);
+                await m_store.Database.KeyDeleteAsync(index);
+                return ended;
+            }).GetAwaiter().GetResult();
+        }
+
+        private async Task<int> EndWhereAsync(RedisKey index, Func<Guid, bool> match)
+        {
+            IDatabase db = m_store.Database;
+            int ended = 0;
+            List<RedisValue> fields = new List<RedisValue>();
+            foreach (HashEntry entry in await db.HashGetAllAsync(index))
+            {
+                string name = entry.Name.ToString();
+                if (!WebSessionRules.LooksLikeHash(name))
+                {
+                    fields.Add(entry.Name);
+                    continue;
+                }
+                if (TryParseEntry(entry.Value, out Guid login, out _) && !match(login))
+                    continue;
+                if (await db.KeyDeleteAsync(SharedKeys.WebSession.Key(name)))
+                    ended++;
+                fields.Add(entry.Name);
+            }
+            if (fields.Count > 0)
+                await db.HashDeleteAsync(index, fields.ToArray());
+            return ended;
+        }
+
+        private static bool TryParseToken(string text, out Guid account, out Guid login)
+        {
+            account = login = Guid.Empty;
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(text);
+                JsonElement root = document.RootElement;
+                return root.ValueKind == JsonValueKind.Object
+                    && Guid.TryParseExact(root.GetProperty("a").GetString(), "D", out account)
+                    && Guid.TryParseExact(root.GetProperty("l").GetString(), "D", out login);
+            }
+            catch (Exception e) when (e is JsonException || e is KeyNotFoundException || e is InvalidOperationException || e is FormatException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryParseEntry(RedisValue value, out Guid login, out long created)
+        {
+            login = Guid.Empty;
+            created = 0;
+            string text = value.ToString();
+            int bar = text.IndexOf('|');
+            return bar == 36 && Guid.TryParseExact(text.AsSpan(0, bar), "D", out login) && Int64.TryParse(text.AsSpan(bar + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out created);
+        }
+    }
+}

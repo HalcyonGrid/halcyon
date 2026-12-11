@@ -209,6 +209,12 @@ namespace Halcyon.Framework.Communications.Services
             return true;
         }
 
+        /// <summary>The grid pages' public address as <c>[GridPages] public_url</c> says it, checked and without a trailing slash; null when it is not set or is not usable.</summary>
+        public static string PublicUrl(IConfigSource source)
+        {
+            return ReadPublicUrl(source, out string _);
+        }
+
         private static string ReadPublicUrl(IConfigSource source, out string problem)
         {
             problem = null;
