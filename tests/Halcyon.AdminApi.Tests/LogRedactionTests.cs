@@ -91,6 +91,21 @@ namespace Halcyon.AdminApi.Tests
             ("exchange of Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ was refused", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),
             ("sign-in token stored as 3f2a9c4e8b1d7a6f5e0c2b9d4a8e1f7c6b3d5a9e2c8f4b1a7d6e0c3f9a5b2d84 for 120 s", new[] { "3f2a9c4e8b1d7a6f5e0c2b9d4a8e1f7c6b3d5a9e2c8f4b1a7d6e0c3f9a5b2d84" }),
             ("anti_forgery=Zp6Lq9Xw2Cv5Bn8Ma1Ks4Jd7Hg0Fe3Rt6Yu9Io2PlK", new[] { "Zp6Lq9Xw2Cv5Bn8Ma1Ks4Jd7Hg0Fe3Rt6Yu9Io2PlK" }),
+            // Two-factor login (brief 123 item C5 stage 1): a typed code, a recovery code (16 characters of base 32 in four groups of four, typed in any case, with or without the dashes), the key an authenticator app is given, the grid's own key and the device value.
+            ("POST /account-service/v1/account/two-factor body {\"action\":\"confirm\",\"session\":\"Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A\",\"code\":\"492039\"} 200", new[] { "492039", "Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A" }),
+            ("the typed code=492 039 was wrong", new[] { "492 039" }),
+            ("two-factor code: 492-039 refused for the account", new[] { "492-039" }),
+            ("recovery code: ABCD-EFGH-IJKL-MNOP was used", new[] { "ABCD-EFGH-IJKL-MNOP" }),
+            ("the typed recovery_code=abcdefghijklmnop did not match", new[] { "abcdefghijklmnop" }),
+            ("recovery code=typed-marker-xyz was not found", new[] { "typed-marker-xyz" }),
+            ("made {\"outcome\":\"ok\",\"recovery_codes\":[\"ABCD-EFGH-IJKL-MNOP\",\"QRST-UVWX-YZ23-4567\"]}", new[] { "ABCD-EFGH-IJKL-MNOP", "QRST-UVWX-YZ23-4567" }),
+            ("exception while using ZZZZ-2222-aaaa-7777 for the account", new[] { "ZZZZ-2222-aaaa-7777" }),
+            ("begun {\"outcome\":\"ok\",\"secret\":\"JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP\",\"digits\":6}", new[] { "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" }),
+            ("otpauth://totp/Halcyon:Alice%20Jones?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Halcyon", new[] { "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" }),
+            ("HALCYON__TWOFACTOR__SECRET_KEY=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", new[] { "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" }),
+            ("two-factor key file holds 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", new[] { "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" }),
+            ("login answer mfa_hash=5f0c2e7a91b34d68a0f1c3e5b7d9a2c4e6f8b0d1a3c5e7f9b1d3a5c7e9f0b2d4 for the next login", new[] { "5f0c2e7a91b34d68a0f1c3e5b7d9a2c4e6f8b0d1a3c5e7f9b1d3a5c7e9f0b2d4" }),
+            ("login form token=492039&mfa_hash=0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0", new[] { "492039", "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0" }),
         };
 
         /// <summary>
@@ -147,6 +162,9 @@ namespace Halcyon.AdminApi.Tests
         [TestCase("Region 'Hash Brown Plaza' has 12 objects, 40 prims; owner Test User")]
         [TestCase("the URL is http://sim.example.org:9000/simstatus/ and the caps are served from /CAPS/ only")]
         [TestCase("exit code=1 after 3 retries; status code: 404; zip code 90210; the code is clean")]
+        [TestCase("two-factor login is on for 3 accounts; the recovery codes left are 9; code 7 of 10; the TOTP step is 59259262")]
+        [TestCase("exit code=123 and status code: 4040 and phone code=12")]
+        [TestCase("Account 0a0a0a0a-1111-2222-3333-444444444444 turned two-factor off: removed 1 key, 10 recovery codes and 2 computers")]
         [TestCase("admin-api sign-up invite.make id 0a0a0a0a-1111-2222-3333-444444444444 outcome ok")]
         [TestCase("Halcyon-Region-Plaza-Terrain-Backup finished: three-word-names are not codes")]
         [TestCase("")]

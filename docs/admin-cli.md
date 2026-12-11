@@ -110,6 +110,9 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `user list [--name N] [--email E] [--limit N] [--offset N]` | `GET /v1/users` | `users:read` |
 | `user show ID` | `GET /v1/users/{id}` | `users:read` |
 | `user terms ID` | `GET /v1/users/{id}/terms`: the versions of the terms the account accepted, newest first, with when and how (`sign-up`, `login`, `account-page`), then the version in force and whether the account accepted it | `users:read` |
+| `user two-factor ID` | `GET /v1/users/{id}/two-factor` (the user server, with `[TwoFactor] enabled`): whether the account has two-factor login (`off`, `pending`, `on`), when it was turned on, how many recovery codes are unused, how many computers are remembered and until when it is locked. Never a key or a code | `users:read` |
+| `user reset-two-factor ID` | `DELETE /v1/users/{id}/two-factor`: removes the key, the recovery codes and the remembered computers of an account whose resident lost the authenticator and every recovery code, and ends its browser sessions and admin tokens. You must hold every scope the account holds | `users:write` |
+| `user forget-computers ID` | `DELETE /v1/users/{id}/remembered-computers`: forgets the computers the account asked the grid to remember; the second factor stays | `users:write` |
 | `user password-stats` | `GET /v1/users/password-stats` | `users:read` |
 | `user passwd ID` | `PUT /v1/users/{id}/password` | `users:write` |
 | `user block ID`, `user unblock ID`, `user delete ID` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |

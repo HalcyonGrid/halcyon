@@ -1425,6 +1425,59 @@ CREATE TABLE `account_terms` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `account_two_factor` (core upgrade 25, ADR 0051)
+--
+-- The second factor of a login: the code key sealed with AES-256-GCM (never the key), its state and the guess lock. See database/upgrades/core/0025-account-two-factor.sql.
+--
+
+CREATE TABLE `account_two_factor` (
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `secret_cipher` varbinary(64) NOT NULL,
+  `secret_nonce` varbinary(12) NOT NULL,
+  `key_id` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `confirmed` bigint NOT NULL DEFAULT 0,
+  `last_step` bigint NOT NULL DEFAULT 0,
+  `lock_level` int unsigned NOT NULL DEFAULT 0,
+  `locked_until` bigint NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `account_recovery_codes` (core upgrade 25, ADR 0051)
+--
+-- The ten recovery codes of an account as keyed hashes, each used once.
+--
+
+CREATE TABLE `account_recovery_codes` (
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `used` bigint NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`, `code_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `account_remembered_computers` (core upgrade 25, ADR 0051)
+--
+-- The computers a resident asked the grid to remember: hashes of the device value and the machine value, the viewer's name and the times.
+--
+
+CREATE TABLE `account_remembered_computers` (
+  `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `token_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `machine_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `viewer` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `created` bigint NOT NULL,
+  `expires` bigint NOT NULL,
+  `last_used` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `token_hash` (`token_hash`),
+  KEY `user_id` (`user_id`, `created`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1463,6 +1516,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 22, 'signup-invites', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 23, 'signup-applications', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 24, 'account-terms', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 25, 'account-two-factor', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

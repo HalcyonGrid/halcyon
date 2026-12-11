@@ -104,6 +104,8 @@ services:
       HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9701
       # The account service channel the grid pages call (ADR 0051): the same published throwaway as compose.yaml.
       HALCYON__ACCOUNTSERVICE__TOKEN: ${HALCYON_ACCOUNT_SERVICE_TOKEN:-halcyon-test-account-service-token-0123456789}
+      # The two-factor key: no default, as in compose.yaml (two-factor login stays off unless HALCYON__TWOFACTOR__ENABLED is set and this holds 64 hexadecimal characters).
+      HALCYON__TWOFACTOR__SECRET_KEY: ${HALCYON_TWO_FACTOR_KEY:-}
       HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ../../artifacts/bin/Halcyon.UserServer/debug:/app:ro

@@ -228,6 +228,8 @@ namespace Halcyon.GridInit
                 Add(user.Secrets, "HALCYON__SHAREDSTORE__CONNECTION", store);
             // The account service channel the grid pages call (ADR 0051 decision 1.3): one secret, in the user server's file and the grid pages', and in no other process.
             Add(user.Secrets, "HALCYON__ACCOUNTSERVICE__TOKEN", s[SecretNames.AccountServiceToken]);
+            // The key that seals the two-factor keys the user server stores (ADR 0051 decision 12.4): the user server only, and the switch ([TwoFactor] enabled) is the operator's to turn on.
+            Add(user.Secrets, "HALCYON__TWOFACTOR__SECRET_KEY", s[SecretNames.TwoFactorKey]);
             Add(user.Env, "HALCYON__ADMINAPI__ENABLED", "true");
             Add(user.ComposeEnv, "HALCYON__ADMINAPI__LISTEN", "*:" + GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture));
             Add(user.SystemdEnv, "HALCYON__ADMINAPI__LISTEN", "127.0.0.1:" + GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture));

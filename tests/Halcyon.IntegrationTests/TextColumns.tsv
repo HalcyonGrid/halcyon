@@ -25,9 +25,19 @@
 #        Core upgrade 22 (brief 123 item C1 stage 3) adds signup_invites and signup_invite_uses the same way: a code's id, the SHA-256 of the code (never the code), the account that made it, an operator's label, and the first and last name a code is bound to (written utf8mb4 from the start; the labels and names are an operator's text, not a resident's).
 #        Core upgrade 23 (brief 123 item C1 stage 4) adds signup_applications the same way: an application's id, the SHA-256 of its code (never the code), the name asked for, the two skeleton keys of the name, the applicant's note for the operator (a stranger's text, never logged) and the account that decided (written utf8mb4 from the start).
 #        Core upgrade 24 (brief 123 item C2) adds account_terms the same way: the account's id and the version label the operator gave the terms (up to 32 characters of letters, digits, dot, dash and underscore; written utf8mb4 from the start).
+#        Core upgrade 25 (brief 123 item C5 stage 1) adds account_two_factor, account_recovery_codes and account_remembered_computers the same way: the account's id, the id of the key that sealed its secret (a short derived word, not the key), the keyed hash of a recovery code, the SHA-256 of a remembered computer's value and the keyed hash of its machine value (never the values), and the viewer's name (what the viewer called itself, cut to 128 characters; written utf8mb4 from the start).
 # A new character column (a later brief that adds a table or a column) adds its row here in the same commit; TextColumnTests names the one that is missing.
+core	account_recovery_codes	code_hash	id-mb4	no
+core	account_recovery_codes	user_id	id-mb4	no
+core	account_remembered_computers	id	id-mb4	no
+core	account_remembered_computers	machine_hash	id-mb4	no
+core	account_remembered_computers	token_hash	id-mb4	no
+core	account_remembered_computers	user_id	id-mb4	no
+core	account_remembered_computers	viewer	id-mb4	no
 core	account_terms	user_id	id-mb4	no
 core	account_terms	version	id-mb4	no
+core	account_two_factor	key_id	id-mb4	no
+core	account_two_factor	user_id	id-mb4	no
 core	adminapi_account_scopes	grantedBy	id-mb4	no
 core	adminapi_account_scopes	scope	id-mb4	no
 core	adminapi_account_scopes	userId	id-mb4	no

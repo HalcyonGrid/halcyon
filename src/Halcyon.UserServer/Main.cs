@@ -109,6 +109,10 @@ namespace Halcyon.Grid.UserServer
         private Halcyon.Data.MySQL.TermsVersionSetting m_termsVersion;
         private Halcyon.Framework.Communications.Services.AccountTerms m_terms;
 
+        /// <summary>[TwoFactor] (ADR 0051 decision 12): off unless <c>enabled</c>, and then the key it needs is read at start-up (no key, no start). The service exists only while it is on.</summary>
+        private TwoFactorSettings m_twoFactorSettings;
+        private Halcyon.Framework.Communications.Services.AccountTwoFactor m_twoFactor;
+
         /// <summary>[WebSession] (ADR 0051 decision 10): the sign-in token and the browser session. Off unless set; the service exists only while it is on.</summary>
         private WebSessionSettings m_webSessionSettings;
         private WebSessionService m_webSession;
@@ -296,7 +300,7 @@ namespace Halcyon.Grid.UserServer
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
                 m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message), m_signUpSettings?.ApplicationDays ?? 14,
-                ReadAccountTerms, m_webSession == null ? null : (Func<Guid, int>)(user => m_webSession.EndAccountStrict(new LibreMetaverse.UUID(user)))));
+                ReadAccountTerms, m_webSession == null ? null : (Func<Guid, int>)(user => m_webSession.EndAccountStrict(new LibreMetaverse.UUID(user))), m_twoFactor));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
@@ -333,6 +337,8 @@ namespace Halcyon.Grid.UserServer
             m_signUpSettings = SignUpSettings.From(defaultConfig);
             m_termsSettings = TermsSettings.From(defaultConfig);
             m_accountServiceSettings = AccountServiceSettings.From(defaultConfig, Environment.GetEnvironmentVariables());
+            // Two-factor login (ADR 0051 decision 12): with [TwoFactor] enabled and no key (or one that is not 64 hexadecimal characters) there is no start, and the sentence names the key, never what the file held.
+            m_twoFactorSettings = TwoFactorSettings.From(defaultConfig, Environment.GetEnvironmentVariables());
             m_webSessionSettings = WebSessionSettings.From(defaultConfig);
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
@@ -528,6 +534,16 @@ namespace Halcyon.Grid.UserServer
                 ? new Halcyon.AdminApi.Auth.TokenStoreThrottleCounters(new Halcyon.AdminApi.Tokens.RespTokenStore(m_sharedStore))
                 : new Halcyon.Security.MemoryThrottleCounters();
             StartWebSession(signUpCounters);
+            if (m_twoFactorSettings.Enabled)
+            {
+                // The counters of the guess limits are the same shared ones as sign-up's, under their own names; the lock itself is in the database row (core upgrade 25), so every copy of this server sees it.
+                m_twoFactor = new Halcyon.Framework.Communications.Services.AccountTwoFactor(new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect), m_twoFactorSettings.Keys, signUpCounters,
+                    m_twoFactorSettings.RememberDays, TimeProvider.System);
+            }
+            m_log.InfoFormat("[STARTUP]: Two-factor login: {0}", m_twoFactor == null
+                ? "off ([TwoFactor] enabled is not true)"
+                : "on; the key is read; a computer is remembered for " + m_twoFactorSettings.RememberDays + " days; wrong codes are limited per address and per account, counted "
+                    + (m_sharedStore != null ? "in the shared store at " + m_sharedStore.Server : "in this process (no [SharedStore] is set; one copy of the user server only)"));
             m_signUpInvites = new Halcyon.Data.MySQL.SignUpInviteStore(Cfg.DatabaseConnect);
             m_signUpApplications = new Halcyon.Data.MySQL.SignUpApplicationStore(Cfg.DatabaseConnect);
             m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites, m_signUpApplications, m_terms);
@@ -688,15 +704,18 @@ namespace Halcyon.Grid.UserServer
             AccountInviteService residentInvites = null;
             AccountTermsService residentTerms = null;
             AccountPasswordService residentPassword = null;
+            AccountTwoFactorService residentTwoFactor = null;
             if (m_webSession != null)
             {
                 AccountCaller resident = new AccountCaller(m_webSession, m_loginService.CheckAccountPassword);
                 residentInvites = new AccountInviteService(resident, m_signUpInvites, m_signUpSettings);
                 residentTerms = new AccountTermsService(resident, m_terms);
-                residentPassword = new AccountPasswordService(resident, m_userDataBaseService, m_loginService.Gate);
+                residentPassword = new AccountPasswordService(resident, m_userDataBaseService, m_loginService.Gate, m_twoFactor);
+                if (m_twoFactor != null)
+                    residentTwoFactor = new AccountTwoFactorService(resident, m_twoFactor);
             }
 
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword, residentTwoFactor).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

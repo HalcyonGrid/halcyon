@@ -19,6 +19,7 @@ namespace Halcyon.AdminApi.Diagnostics
     /// <item><description>a connection string: two or more <c>key=value;</c> pairs whose keys are connection keys (<c>Server</c>, <c>Database</c>, <c>Uid</c>, <c>Pwd</c> ...), the whole run, host included;</description></item>
     /// <item><description>the value of a secret-named key (<c>key=value</c>, <c>key: value</c>, <c>"key":"value"</c>) where the name contains password, passwd, pwd, secret, token, key, credential, connection, authorization, hash, salt, signature, session or circuit anywhere in it and in any case, or is exactly <c>ses</c> or <c>sid</c>;</description></item>
     /// <item><description>an invitation or application code: the value of a key named <c>invite code</c> or <c>application code</c>, the value of a key named <c>code</c> that has the code's shape (20 letters and digits), or four groups of five joined by dashes;</description></item>
+    /// <item><description>a two-factor code (ADR 0051 decision 12, brief 123 item C5 stage 1): the value of a key named <c>code</c>, <c>totp</c>, <c>otp</c> or <c>passcode</c> (with up to 20 characters before it) that has a code's shape, six digits with at most a space or a dash in the middle; the value of a key named <c>recovery code</c> (any value: a typed wrong one is whatever the resident typed); or the recovery code's shape on its own, four groups of four letters and digits joined by dashes (a UUID is not this shape);</description></item>
     /// <item><description>a password hash in its encoded form (<c>$argon2id$...</c>, <c>$2b$...</c>, <c>$6$...</c>);</description></item>
     /// <item><description>a secret-sized blob: 40 or more characters of base64 or base64url that mix letters and digits (an admin API token is 64), or 40 or more hexadecimal digits (a SHA-1, SHA-256 or longer digest);</description></item>
     /// <item><description>an email address.</description></item>
@@ -84,6 +85,14 @@ namespace Halcyon.AdminApi.Diagnostics
 
         private static readonly Regex s_codeShape = Make(@"(?<![0-9A-Za-z\-])[0-9A-Za-z]{5}(?:-[0-9A-Za-z]{5}){3}(?![0-9A-Za-z\-])");
 
+        // A two-factor code (ADR 0051 decision 12): six digits, typed with a space or a dash in the middle. Only behind a key that names a code, so that "status code: 404", "exit code=123" and a TOTP step number are left alone.
+        private static readonly Regex s_twoFactorCodeKey = Make(@"(?<![\w.\-])(?<key>[""']?[\w\-]{0,20}(?:code|totp|otp|passcode)[""']?)(?<sep>[ \t]*[:=][ \t]*[""']?)[0-9]{3}[ \t\-]?[0-9]{3}(?![0-9])");
+
+        // A recovery code: the key that says so takes any value, and the shape (four groups of four, as it is shown) is the net for one that is logged without its key. Not inside a longer run of letters, digits and dashes, so a UUID is no code.
+        private static readonly Regex s_recoveryCodeKey = Make(@"(?<![\w.\-])(?<key>[""']?recovery[ _\-]?code[""']?)(?<sep>[ \t]*[:=][ \t]*[""']?)(?!\[redacted)[^\s""',;}\]]+");
+
+        private static readonly Regex s_recoveryCodeShape = Make(@"(?<![0-9A-Za-z\-])[0-9A-Za-z]{4}(?:-[0-9A-Za-z]{4}){3}(?![0-9A-Za-z\-])");
+
         private static readonly Regex s_hash = Make(@"\$argon2(?:id|i|d)\$[^\s""']+|\$(?:1|2[abxy]?|5|6|y|7)\$[./A-Za-z0-9$,=]{6,}");
 
         private static readonly Regex s_blob = Make(@"(?<![A-Za-z0-9_\-])[A-Za-z0-9_\-]{40,}(?![A-Za-z0-9_\-])");
@@ -115,6 +124,9 @@ namespace Halcyon.AdminApi.Diagnostics
                 text = s_inviteCodeKey.Replace(text, "${key}${sep}" + Mark("invitation code"));
                 text = s_codeKey.Replace(text, "${key}${sep}" + Mark("invitation code"));
                 text = s_codeShape.Replace(text, Mark("invitation code"));
+                text = s_twoFactorCodeKey.Replace(text, "${key}${sep}" + Mark("code"));
+                text = s_recoveryCodeKey.Replace(text, "${key}${sep}" + Mark("recovery code"));
+                text = s_recoveryCodeShape.Replace(text, Mark("recovery code"));
                 text = s_hash.Replace(text, Mark("password hash"));
                 text = s_blob.Replace(text, MixedLettersAndDigits);
                 text = s_base64.Replace(text, Base64);

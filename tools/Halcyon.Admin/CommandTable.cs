@@ -260,6 +260,27 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "user", Verb = "two-factor", Method = "GET", Route = "/v1/users/{id}/two-factor", Needs = "users:read",
+                View = ViewSpec.Record("state", "confirmed", "recoveryCodesLeft", "rememberedComputers", "lockedUntil"),
+                Summary = "Shows whether an account has two-factor login (off, pending or on), when it was turned on, how many recovery codes are unused, how many computers are remembered and until when it is locked. Never a key or a code.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "reset-two-factor", Method = "DELETE", Route = "/v1/users/{id}/two-factor", Needs = "users:write", Idempotent = true,
+                View = ViewSpec.Record("removed", "sessionsEnded", "revocation"),
+                Summary = "Removes an account's two-factor login for a resident who lost the authenticator and every recovery code: the key, the recovery codes and the remembered computers go, and the account's browser sessions and admin tokens end. You must hold every scope the account holds.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "forget-computers", Method = "DELETE", Route = "/v1/users/{id}/remembered-computers", Needs = "users:write", Idempotent = true,
+                View = ViewSpec.Record("forgotten"),
+                Summary = "Forgets every computer the account asked the grid to remember, so that the next login from each asks for a code again. The second factor stays. You must hold every scope the account holds.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
                 Group = "user", Verb = "passwd", Method = "PUT", Route = "/v1/users/{id}/password", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Sets an account's password and revokes its tokens. A blocked account stays blocked.",
                 Params = new[]

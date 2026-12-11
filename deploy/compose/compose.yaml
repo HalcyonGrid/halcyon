@@ -269,6 +269,9 @@ services:
       # The account service channel the grid pages call (ADR 0051): the secret of POST /account-service/v1/*, the same value as the grid pages' below. The default is a published throwaway like the others;
       # sign-up itself stays off until a mode is set ([SignUp] modes, or halcyon-admin grid set-sign-up).
       HALCYON__ACCOUNTSERVICE__TOKEN: ${HALCYON_ACCOUNT_SERVICE_TOKEN:-halcyon-test-account-service-token-0123456789}
+      # The key that seals the two-factor keys the user server stores (ADR 0051 decision 12): 64 hexadecimal characters, only for the user server. Unlike the throwaways above it has NO default, so that a test grid never seals
+      # anything under a published key: two-factor login stays off ([TwoFactor] enabled), and to try it set HALCYON_TWO_FACTOR_KEY (for example `openssl rand -hex 32`) and HALCYON__TWOFACTOR__ENABLED=true.
+      HALCYON__TWOFACTOR__SECRET_KEY: ${HALCYON_TWO_FACTOR_KEY:-}
     volumes:
       - ./config/grid/UserServer_Config.xml:/config/UserServer_Config.xml:ro
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro

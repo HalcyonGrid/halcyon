@@ -223,6 +223,36 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        public async Task TheTwoFactorCommandsReadResetAndForgetByTheAccountsId()
+        {
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+            RecordingHandler read = new RecordingHandler(200, "{\"state\":\"on\",\"confirmed\":\"2026-12-11T10:00:00+00:00\",\"recoveryCodesLeft\":9,\"rememberedComputers\":2,\"lockedUntil\":null}");
+            CliResult shown = await Cli.Run(Shell(), new[] { "user", "two-factor", id }, handler: read);
+            Assert.That(shown.Exit, Is.EqualTo(0), shown.Error);
+            Assert.That(read.Sent.Single().Method + " " + read.Sent.Single().Uri, Is.EqualTo("GET http://127.0.0.1:9701/v1/users/" + id + "/two-factor"));
+            Assert.That(shown.Out, Does.Contain("on").And.Contain("9"));
+
+            RecordingHandler reset = new RecordingHandler(200, "{\"removed\":true,\"sessionsEnded\":2,\"revocation\":\"applied\"}");
+            CliResult removed = await Cli.Run(Shell(), new[] { "user", "reset-two-factor", id }, handler: reset);
+            Assert.That(removed.Exit, Is.EqualTo(0), removed.Error);
+            Assert.That(reset.Sent.Single().Method + " " + reset.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/two-factor"));
+            Assert.That(removed.Out, Does.Contain("applied"));
+
+            RecordingHandler forget = new RecordingHandler(200, "{\"forgotten\":2}");
+            CliResult forgotten = await Cli.Run(Shell(), new[] { "user", "forget-computers", id }, handler: forget);
+            Assert.That(forgotten.Exit, Is.EqualTo(0), forgotten.Error);
+            Assert.That(forget.Sent.Single().Method + " " + forget.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/remembered-computers"));
+
+            RecordingHandler never = new RecordingHandler(200, "{}");
+            foreach (string verb in new[] { "two-factor", "reset-two-factor", "forget-computers" })
+            {
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(2));
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb }, handler: never)).Exit, Is.EqualTo(2));
+            }
+            Assert.That(never.Sent, Is.Empty, "a mistake is sent to nobody");
+        }
+
+        [Test]
         public async Task TheLoginSettingsNeedOneOptionAndTheLevelIsAWholeNumber()
         {
             RecordingHandler handler = new RecordingHandler(200, "{\"minLevel\":100,\"text\":\"Back soon\"}");

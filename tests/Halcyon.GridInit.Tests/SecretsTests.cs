@@ -46,9 +46,37 @@ namespace Halcyon.GridInit.Tests
             SecretSet set = SecretSet.Resolve(a, new Dictionary<string, string>(), new SecretGenerator(), problems);
 
             Assert.That(problems, Is.Empty);
-            Assert.That(set.Generated, Is.EquivalentTo(new[] { SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.OfflineToken, SecretNames.PagesToken, SecretNames.AccountServiceToken }));
+            Assert.That(set.Generated, Is.EquivalentTo(new[] { SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.OfflineToken, SecretNames.PagesToken, SecretNames.AccountServiceToken, SecretNames.TwoFactorKey }));
             Assert.That(set.Supplied, Is.EquivalentTo(new[] { SecretNames.WhipPassword }));
             Assert.That(set.All.Values.Distinct().Count(), Is.EqualTo(set.All.Count), "no two secrets are alike");
+        }
+
+        [Test]
+        public void TheTwoFactorKeyIs32RandomBytesAs64HexadecimalCharactersFromTheGeneratorsOwnRandom()
+        {
+            byte[] bytes = Enumerable.Range(10, 32).Select(i => (byte)i).ToArray();
+            GridAnswers a = Answers.Make();
+            List<string> problems = new List<string>();
+
+            SecretSet set = SecretSet.Resolve(a, new Dictionary<string, string>(), new SecretGenerator(_ => bytes), problems);
+
+            Assert.That(problems, Is.Empty);
+            Assert.That(set[SecretNames.TwoFactorKey], Is.EqualTo(Convert.ToHexStringLower(bytes)), "what the user server's [TwoFactor] secret key reads: 64 hexadecimal characters");
+            Assert.That(GridAnswers.IsSafeSecret(set[SecretNames.TwoFactorKey]), Is.True);
+            Assert.That(new SecretGenerator().NextHexKey(), Has.Length.EqualTo(64).And.Matches("^[0-9a-f]{64}$"));
+        }
+
+        [Test]
+        public void AnExistingTwoFactorKeyIsNeverChangedByARun()
+        {
+            string key = new string('a', 64);
+            GridAnswers a = Answers.Make();
+            List<string> problems = new List<string>();
+
+            SecretSet set = SecretSet.Resolve(a, new Dictionary<string, string> { [SecretNames.TwoFactorKey] = key }, new SecretGenerator(), problems);
+
+            Assert.That(set[SecretNames.TwoFactorKey], Is.EqualTo(key), "a key that sealed rows is not made again: those rows would be unreadable");
+            Assert.That(set.Kept, Does.Contain(SecretNames.TwoFactorKey));
         }
 
         [Test]

@@ -295,6 +295,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_OFFLINE_TOKEN` | a throwaway | The token between the simulators and the offline message service (port 8008, internal: not published). |
 | `HALCYON_PAGES_TOKEN` | a throwaway | The grid pages process's token, which the service host requires and which guards only `GET /gridpages/v1/service`; the pages themselves are public. |
 | `HALCYON_ACCOUNT_SERVICE_TOKEN` | a throwaway | The secret of the account service channel (`POST /account-service/v1/*` on the user server's port, ADR 0051), set on the user server and on the grid pages, which must hold the same value. Sign-up stays off until a mode is set (`halcyon-admin grid set-sign-up`); the channel itself only says which modes are in force. At least 32 characters. |
+| `HALCYON_TWO_FACTOR_KEY` | none (empty) | The key that seals the two-factor keys the user server stores (ADR 0051): 64 hexadecimal characters, set on the user server only. It has no default on purpose: two-factor login is off, and the test grid never seals anything under a published key. To try it, set this (`openssl rand -hex 32`) and `HALCYON__TWOFACTOR__ENABLED=true` on the user server; with the switch on and no key the user server does not start. |
 | `HALCYON_PAGES_PORT` | `8009` | The host port of the grid pages. The grid still advertises 8009 in `get_grid_info`, so moving it is for a client that is told the port. |
 
 The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configuration only from that file.

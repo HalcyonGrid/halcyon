@@ -125,6 +125,9 @@ namespace Halcyon.IntegrationTests
                 "core.signup_applications.note", "core.signup_applications.decided_by",
                 // Core upgrade 24 (brief 123 item C2): the terms accepted, the account and the version (an operator's label).
                 "core.account_terms.user_id", "core.account_terms.version",
+                // Core upgrade 25 (brief 123 item C5 stage 1): two-factor login, the account and the id of the key that sealed its secret; a recovery code's account and keyed hash; a remembered computer's id, account, the two hashes and the viewer's name.
+                "core.account_two_factor.user_id", "core.account_two_factor.key_id", "core.account_recovery_codes.user_id", "core.account_recovery_codes.code_hash",
+                "core.account_remembered_computers.id", "core.account_remembered_computers.user_id", "core.account_remembered_computers.token_hash", "core.account_remembered_computers.machine_hash", "core.account_remembered_computers.viewer",
                 // Region upgrade 2 (brief 16): the extended environments, ids and a day cycle's name and LLSD.
                 "rdb.region_environment.region_id", "rdb.region_environment.day_asset_id", "rdb.region_environment.day_name", "rdb.region_environment.day_cycle",
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",

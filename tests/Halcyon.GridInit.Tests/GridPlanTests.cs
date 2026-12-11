@@ -281,6 +281,21 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheTwoFactorKeyIsInTheUserServersSecretsFileAndInNoOtherProcessAndTheSwitchIsLeftOff()
+        {
+            GridPlan plan = PlanOf(WithEverything());
+            string key = plan.Secrets[SecretNames.TwoFactorKey];
+
+            Assert.That(key, Has.Length.EqualTo(64).And.Matches("^[0-9a-f]{64}$"));
+            Assert.That(plan.Services.Single(s => s.Name == "userserver").Secrets.Single(p => p.Key == "HALCYON__TWOFACTOR__SECRET_KEY").Value, Is.EqualTo(key));
+            Assert.That(plan.Services.Where(s => s.Name != "userserver").SelectMany(s => s.Secrets.Concat(s.Env).Concat(s.ComposeEnv).Concat(s.SystemdEnv)).Select(p => p.Value), Does.Not.Contain(key), "the pages, the regions and the other servers never hold it");
+            Assert.That(plan.Services.Single(s => s.Name == "userserver").Env.Concat(plan.Services.Single(s => s.Name == "userserver").ComposeEnv).Select(p => p.Key), Does.Not.Contain("HALCYON__TWOFACTOR__ENABLED"), "two-factor login is off until the operator turns it on");
+            Assert.That(EnvFile.Parse(Text(plan, "secrets/secrets.env"))[SecretNames.TwoFactorKey], Is.EqualTo(key));
+            foreach (PlannedFile file in plan.Files.Where(f => !f.Path.StartsWith("secrets/", StringComparison.Ordinal)))
+                Assert.That(file.Content, Does.Not.Contain(key), file.Path + " is not a secrets file");
+        }
+
+        [Test]
         public void TheGridPagesAreToldWhereTheUserServerIsAndWhichProxiesAreBelieved()
         {
             GridPlan plain = PlanOf(Answers.Make(("emit", "compose")));

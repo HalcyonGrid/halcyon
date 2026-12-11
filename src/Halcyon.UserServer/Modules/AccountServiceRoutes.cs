@@ -30,7 +30,7 @@ namespace Halcyon.Grid.UserServer.Modules
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), terms/current, session/exchange, session/check and session/end (with the browser session service),
-        // and the resident calls account/invites, account/terms and account/password (each with its service, which the user server gives only while the browser session is on: the resident is the account of the call's session value).
+        // and the resident calls account/invites, account/terms, account/password and account/two-factor (each with its service, which the user server gives only while the browser session is on: the resident is the account of the call's session value).
 
         /// <summary>Where the routes are: the one prefix, versioned.</summary>
         public const string Prefix = "/account-service/v1/";
@@ -49,7 +49,7 @@ namespace Halcyon.Grid.UserServer.Modules
         private long m_lastReport = Environment.TickCount64;
 
         public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null, WebSessionService webSessions = null,
-            AccountInviteService invites = null, AccountTermsService accountTerms = null, AccountPasswordService accountPassword = null)
+            AccountInviteService invites = null, AccountTermsService accountTerms = null, AccountPasswordService accountPassword = null, AccountTwoFactorService accountTwoFactor = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -94,6 +94,9 @@ namespace Halcyon.Grid.UserServer.Modules
                 m_routes[Prefix + "account/terms"] = accountTerms.Handle;
             if (accountPassword != null)
                 m_routes[Prefix + "account/password"] = accountPassword.Handle;
+            // The second factor (ADR 0051 decision 12, item C5): given only while the switch is on and the browser session is, because it too takes the resident from the session's value.
+            if (accountTwoFactor != null)
+                m_routes[Prefix + "account/two-factor"] = accountTwoFactor.Handle;
         }
 
         /// <summary>True when there is a token, so the routes are served.</summary>

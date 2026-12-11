@@ -124,7 +124,7 @@ namespace Halcyon.AdminApi.Auth
         /// <param name="terms">When given, <c>GET /v1/users/{id}/terms</c> (<c>users:read</c>, <see cref="Grid.UserTermsRoutes"/>) is served in the <c>users</c> group too: the user server holds the record of what an account accepted.</param>
         /// <param name="endWebSessions">When given, <c>DELETE /v1/users/{id}/web-sessions</c> (<c>sessions:write</c>, <see cref="Grid.WebSessionRoutes"/>) is served in the <c>users</c> group too: the login service keeps the browser sessions and says how many it ended.</param>
         /// <param name="logoff">When given, <c>POST /v1/users/{id}/logoff</c> (<c>sessions:write</c>, <see cref="Grid.LogoffRoutes"/>) is served in the <c>users</c> group too: the user server knows where an account is.</param>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null, Func<Guid, int> endWebSessions = null)
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null, Func<Guid, int> endWebSessions = null, Halcyon.Framework.Communications.Services.AccountTwoFactor twoFactor = null)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
@@ -138,6 +138,18 @@ namespace Halcyon.AdminApi.Auth
                     Grid.UserTermsRoutes.Map(group, terms);
                 if (endWebSessions != null)
                     Grid.WebSessionRoutes.Map(group, endWebSessions);
+                // The second factor (ADR 0051 decisions 12 and 14): served where the accounts are, and only on a grid that has switched it on.
+                if (twoFactor != null)
+                {
+                    MySQLAdminAccounts accountRows = new MySQLAdminAccounts(coreConnection);
+                    Grid.TwoFactorRoutes.Map(group, new Grid.TwoFactorControl
+                    {
+                        Read = id => accountRows.Find(id) == null ? null : Grid.TwoFactorRoutes.ModelOf(twoFactor.Status(id)),
+                        Lacking = (id, held) => accountRows.LacksToTakeOver(id, held),
+                        Reset = twoFactor.TurnOff,
+                        ForgetComputers = twoFactor.ForgetComputers,
+                    });
+                }
             };
             // The look-alike policy of the names (handoff brief 62, part B): the user layer's own guard when the process gave it one, the default (refuse) otherwise.
             MySQLNameStore nameStore = new MySQLNameStore(coreConnection);
