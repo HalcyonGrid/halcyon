@@ -204,7 +204,7 @@ Threads started with `Watchdog.StartThread` ([`Watchdog.cs`](../src/Halcyon.Fram
 | **UDP receive** | region | `UdpServerBase.AsyncBeginReceive` | Socket receive callbacks (`BeginReceiveFrom`); each hands the datagram to `LLUDPServer.PacketReceived`, which decodes it and adds it to a queue. |
 | **Incoming and outgoing packets** | region | `LLUDPServer.IncomingPacketHandler`, `OutgoingPacketHandler` | Dispatch what the receive callbacks queued (`IncomingPacketHandler`); and, per client, send what the throttles allow, resend what was not acknowledged, and send acknowledgements. |
 | **`Util.FireAndForget` pools** | process | `Util`, `WorkPool` | Two pools, `Default` (20 threads) and `LongIO` (16), for work that must not block a frame, for example finishing a viewer's `UseCircuitCode` handshake. |
-| **HTTP** | per listener | `BaseHttpServer` | An `HttpListener` with its own `WorkPool` of 2 to 64 threads; request handlers, including capabilities, run there. |
+| **HTTP** | per listener | `BaseHttpServer` | An `HttpListener` with its own `WorkPool` of 2 to 64 threads; request handlers, including capabilities, run there. The listener is started up to five times (100 ms apart) when the runtime's own start-up race fires, a connection already waiting when the port opens ([row 356](compatibility.md)). |
 
 A rule that follows: code on the scene heartbeat must not wait for a network call, MySQL or the physics thread; it queues
 a command or uses `FireAndForget`.

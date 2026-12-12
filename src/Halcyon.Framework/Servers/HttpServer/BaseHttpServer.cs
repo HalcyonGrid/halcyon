@@ -1725,11 +1725,8 @@ namespace Halcyon.Framework.Servers.HttpServer
                 if (previous != null)
                     previous.Shutdown();
 
-                m_httpListener = new HttpListener();
-                m_httpListener.Prefixes.Add(ListenerPrefix(m_listenIPAddress, Port));
-
                 // Start Listening
-                m_httpListener.Start();
+                m_httpListener = StartListenerWithRetry();
                 m_httpListener.BeginGetContext(new AsyncCallback(OnRequest), m_httpListener);
             }
             catch (Exception e)
@@ -1742,6 +1739,57 @@ namespace Halcyon.Framework.Servers.HttpServer
                 // We want this exception to halt the entire server since in current configurations we aren't too
                 // useful without inbound HTTP.
                 throw;
+            }
+        }
+
+        /// <summary>How many times the listener is started before the server gives up (<see cref="StartListenerWithRetry"/>).</summary>
+        protected const int ListenerStartAttempts = 5;
+
+        /// <summary>The pause between two starts of the listener, in milliseconds.</summary>
+        protected const int ListenerStartRetryMilliseconds = 100;
+
+        /// <summary>
+        /// Starts the runtime's <see cref="HttpListener"/>; a seam for tests. Nothing else calls <see cref="HttpListener.Start"/>.
+        /// </summary>
+        protected virtual void StartListener(HttpListener listener)
+        {
+            listener.Start();
+        }
+
+        /// <summary>
+        /// Builds and starts the listener, and starts it again (up to <see cref="ListenerStartAttempts"/> times, a short pause between) when the runtime's
+        /// own start-up race fires. The managed listener of .NET on Unix begins to accept connections inside the constructor of its endpoint listener,
+        /// before it has made the set it keeps the accepted connections in, so a connection that is already waiting when the port opens (a load
+        /// balancer's health check, a neighbouring region retrying) makes <c>Start</c> throw an <see cref="ArgumentNullException"/> from <c>Monitor.Enter</c>
+        /// (dotnet/runtime <c>HttpEndPointListener.cs</c>). The failed attempt leaves its socket bound until it is collected, so the retry collects it
+        /// first; and a start that fails the same way every time is thrown, as any other failure to listen is.
+        /// </summary>
+        private HttpListener StartListenerWithRetry()
+        {
+            bool raced = false;
+            for (int attempt = 1; ; attempt++)
+            {
+                HttpListener listener = new HttpListener();
+                listener.Prefixes.Add(ListenerPrefix(m_listenIPAddress, Port));
+                try
+                {
+                    StartListener(listener);
+                    if (raced)
+                        m_log.InfoFormat("[BASE HTTP SERVER]: The HTTP listener on port {0} started at attempt {1}", Port, attempt);
+                    return listener;
+                }
+                catch (Exception e) when (attempt < ListenerStartAttempts && (e is ArgumentNullException || (raced && e is HttpListenerException)))
+                {
+                    // An ArgumentNullException out of a Start that takes no argument is the runtime's race; the HttpListenerException after one is the
+                    // earlier attempt's socket still holding the port.
+                    raced = true;
+                    m_log.WarnFormat("[BASE HTTP SERVER]: The HTTP listener on port {0} failed to start ({1}, most likely a connection arrived while the runtime was starting it); attempt {2} of {3}, trying again",
+                        Port, e.GetType().Name, attempt, ListenerStartAttempts);
+                    try { listener.Close(); } catch (Exception) { }
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    Thread.Sleep(ListenerStartRetryMilliseconds);
+                }
             }
         }
 
