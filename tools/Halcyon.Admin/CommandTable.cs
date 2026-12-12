@@ -292,6 +292,21 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "user", Verb = "reset-code", Method = "POST", Route = "/v1/users/{id}/password-reset-code", Needs = "users:write",
+                View = ViewSpec.Record("code", "expires"),
+                Summary = "Makes a password reset code for a resident who cannot log in and prints it: the one time it is shown (only a hash is kept, and no list, log or audit line holds it). Give it to the resident, who enters it with a new password on the grid's password reset page. One per account: running this again replaces the code, and it ends after [PasswordReset] code_hours (a day by default). You must hold every scope the account holds; an account with an in-world god level is refused. Needs a [PasswordReset] channel configured on the grid. Treat the output as a secret.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Examples = new[] { "halcyon-admin user reset-code 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c" },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "cancel-reset-code", Method = "DELETE", Route = "/v1/users/{id}/password-reset-code", Needs = "users:write", Idempotent = true,
+                View = ViewSpec.Record("removed"),
+                Summary = "Removes an account's password reset code, so that a code you gave out can no longer be used. Says whether there was one. Works whether or not a [PasswordReset] channel is configured, so it clears what is left when the feature is switched off. You must hold every scope the account holds.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
                 Group = "user", Verb = "passwd", Method = "PUT", Route = "/v1/users/{id}/password", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Sets an account's password and revokes its tokens. A blocked account stays blocked.",
                 Params = new[]

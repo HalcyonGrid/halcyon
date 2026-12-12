@@ -1479,6 +1479,23 @@ CREATE TABLE `account_remembered_computers` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `password_reset_codes` (core upgrade 27, ADR 0051)
+--
+-- The operator's code for a resident who cannot log in: one row per account, only the SHA-256 of the code, when it ends, who made it and the scopes they held. See database/upgrades/core/0027-password-reset-codes.sql.
+--
+
+CREATE TABLE `password_reset_codes` (
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `expires` bigint NOT NULL,
+  `created_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `issuer_scopes` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  PRIMARY KEY (`user_id`),
+  KEY `IDX_expires` (`expires`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1519,6 +1536,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 24, 'account-terms', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 25, 'account-two-factor', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 26, 'recovery-code-key-id', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 27, 'password-reset-codes', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

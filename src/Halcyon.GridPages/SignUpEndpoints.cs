@@ -406,7 +406,7 @@ namespace Halcyon.GridPages
             return "<p><input id=\"agree_to_terms\" name=\"agree_to_terms\" type=\"checkbox\" value=\"1\"> <label for=\"agree_to_terms\">I agree to the <a href=\"" + address + "\">terms</a></label></p>\n";
         }
 
-        private static string CookieValue(string cookieName, string cookie, bool secure)
+        internal static string CookieValue(string cookieName, string cookie, bool secure)
         {
             return cookieName + "=" + cookie + "; path=/; samesite=strict; httponly" + (secure ? "; secure" : String.Empty);
         }
@@ -495,7 +495,7 @@ namespace Halcyon.GridPages
         }
 
         /// <summary>The posted form when the cookie and the token field go together for this form and this hour; otherwise null.</summary>
-        private static async Task<IFormCollection> FormWithTheToken(HttpContext context, FormTokens tokens, string cookieName, string formName = FormName)
+        internal static async Task<IFormCollection> FormWithTheToken(HttpContext context, FormTokens tokens, string cookieName, string formName = FormName)
         {
             string cookie = context.Request.Cookies[cookieName];
             if (String.IsNullOrEmpty(cookie))

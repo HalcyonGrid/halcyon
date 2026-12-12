@@ -792,7 +792,7 @@ namespace Halcyon.GridPages.Tests
 
             IEnumerable<TokenExemptRoute> forms = m_app.TokenExemptions.Where(r => r.Mode == TokenExemptionMode.PublicForm);
             Assert.That(forms.Select(r => (r.Path, r.IsPrefix, string.Join(",", r.Methods))).OrderBy(r => r.Path),
-                Is.EqualTo(new[] { ("/signup", false, "GET,HEAD,POST"), ("/signup/status", false, "GET,HEAD,POST") }));
+                Is.EqualTo(new[] { ("/password-reset", false, "GET,HEAD,POST"), ("/signup", false, "GET,HEAD,POST"), ("/signup/status", false, "GET,HEAD,POST") }));
             Assert.That(m_app.TokenExemptions.Where(r => r.Mode == TokenExemptionMode.Public).Select(r => r.Path).OrderBy(p => p),
                 Is.EqualTo(new[] { "/about", "/destinations", "/help", "/splash", "/status", "/terms" }), "the six old paths are what they were");
         }

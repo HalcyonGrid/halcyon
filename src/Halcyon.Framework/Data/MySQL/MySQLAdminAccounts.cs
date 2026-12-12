@@ -297,6 +297,9 @@ namespace Halcyon.Data.MySQL
         {
             return Change(id, callerHeld, true, (conn, stored) =>
             {
+                // A blocked account has no pending password reset code, whether this call blocks it or finds it blocked: a code is a way to a new password, and an operator who blocks an account after an incident
+                // must not have to remember a code given out earlier (L2 of the C3 security review).
+                PasswordResetStore.Remove(conn, id);
                 if (stored.Blocked)
                     return Done(false);
 
@@ -324,6 +327,7 @@ namespace Halcyon.Data.MySQL
         {
             return Change(id, callerHeld, true, (conn, stored) =>
             {
+                PasswordResetStore.Remove(conn, id);
                 bool already = stored.NoPass && String.IsNullOrEmpty(stored.Hash2) && String.IsNullOrEmpty(stored.Marker) && String.IsNullOrEmpty(stored.Salt)
                     && AccountRules.IsDeletedEmail(id, stored.Email);
                 if (already)
@@ -391,6 +395,129 @@ namespace Halcyon.Data.MySQL
                     });
                 return Done(true);
             });
+        }
+
+        /// <summary>
+        /// Makes the code of the password reset (<c>password_reset_codes</c>, core upgrade 27, brief 123 item C3 stage 1) for the account, replacing any it had. The same transaction and the same refusals as the other writes (the account
+        /// is not there, or the caller lacks a scope it holds), and the god refusal of <see cref="SetPassword"/>: a code is a working way to a new password, so it is not offered for an in-world god. A blocked account may be given a
+        /// code (the redeem refuses it while it is blocked). The times are the database's own.
+        /// </summary>
+        internal ResetIssue IssueResetCode(Guid id, IEnumerable<string> callerHeld, string codeHash, int lifetimeSeconds, Guid createdBy)
+        {
+            long expires = 0;
+            IReadOnlyList<string> held = callerHeld as IReadOnlyList<string> ?? callerHeld.ToList();
+            AccountChange change = Change(id, held, false, (conn, stored) =>
+            {
+                if (stored.GodLevel > 0)
+                    return AccountChange.Of(AccountOutcome.GodAccount);
+
+                long now = PasswordResetStore.Clock(conn);
+                expires = now + lifetimeSeconds;
+                PasswordResetStore.Put(conn, id, codeHash, now, expires, createdBy, held);
+                return Done(true);
+            });
+            return new ResetIssue(change.Outcome, change.Outcome == AccountOutcome.Done ? expires : 0, change.Lacking);
+        }
+
+        /// <summary>
+        /// Uses a password reset code and sets the password, as one transaction (brief 123 item C3, the C3 security review's M2, L1, L5 and L6). The same order of locks as <see cref="Change"/> (the <c>auth:login</c> rows, the
+        /// account's row, its grants), then the code's row, all locked, so that a block, a delete, a grant, a cancel or another redeem that comes at the same time waits and then finds what this call left. Refused (false, and
+        /// nothing written or deleted) when the account is not there, is blocked or has an in-world god level, or when the code is missing, is not <paramref name="codeHash"/> (compared in fixed time) or has ended by the database's clock.
+        /// Then <b>the issuer's take-over check is run again, as <c>PUT /v1/users/{id}/password</c> would run it now</b> (<see cref="IssuerMayStillTakeOver"/>): an issuer who fails it has the code deleted, committed, and the call is
+        /// refused. Otherwise the five password columns and the web login key are written (as <see cref="SetPassword"/> writes them; the account is not blocked, so there is no marker to keep), the remembered computers
+        /// of the account are deleted (whatever the user server's two-factor switch says: the table exists since core upgrade 25) and the code is deleted, and the transaction commits. An exception rolls everything back: the code and the
+        /// old password stand, and no hash is made inside the lock (the caller made <paramref name="passwordHash2"/> first).
+        /// </summary>
+        internal bool RedeemResetCode(Guid id, string codeHash, string passwordHash2, string placeholder)
+        {
+            return MySQLAdminAccess.Retrying(() =>
+            {
+                using (ISimpleDB conn = m_connections.GetConnection())
+                using (ITransaction transaction = conn.BeginTransaction())
+                {
+                    MySQLAdminAccess.LockLoginHolders(conn);
+
+                    List<Dictionary<string, string>> rows = conn.QueryWithResults(
+                        "SELECT passwordHash, passwordSalt, email, godLevel FROM users WHERE UUID = ?id FOR UPDATE",
+                        new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                    if (rows.Count == 0 || Int(rows[0]["godLevel"]) > 0 || PasswordVerifier.IsBlocked(rows[0]["passwordHash"], rows[0]["passwordSalt"], rows[0]["email"]))
+                        return false;
+
+                    HashSet<string> grants = new HashSet<string>(MySQLAdminAccess.ReadGrants(conn, id, true).Select(g => g.Scope), StringComparer.Ordinal);
+
+                    List<Dictionary<string, string>> codes = conn.QueryWithResults(
+                        "SELECT code_hash, expires, created_by, issuer_scopes, UNIX_TIMESTAMP() AS now FROM password_reset_codes WHERE user_id = ?id FOR UPDATE",
+                        new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                    if (codes.Count == 0 || !SameHash(codes[0]["code_hash"], codeHash) || Long(codes[0]["expires"]) <= Long(codes[0]["now"]))
+                        return false;
+
+                    Guid.TryParse(codes[0]["created_by"], out Guid issuer);
+                    if (!IssuerMayStillTakeOver(conn, issuer, PasswordResetStore.SplitScopes(codes[0]["issuer_scopes"]), grants))
+                    {
+                        // The code was made by someone who could take this account over then and cannot now: it is no good to anyone, and the deletion is kept.
+                        PasswordResetStore.Remove(conn, id);
+                        transaction.Commit();
+                        return false;
+                    }
+
+                    conn.QueryNoResults(
+                        "UPDATE users SET passwordHash = ?hash, passwordSalt = ?salt, passwordHash2 = ?hash2, passwordScheme = 1, passwordMarker = ?marker, webLoginKey = ?noKey WHERE UUID = ?id",
+                        new Dictionary<string, object>
+                        {
+                            ["?id"] = MySQLAdminAccess.Text(id),
+                            ["?hash"] = placeholder,
+                            ["?salt"] = String.Empty,
+                            ["?hash2"] = passwordHash2,
+                            ["?marker"] = placeholder,
+                            ["?noKey"] = Guid.Empty.ToString(),
+                        });
+                    conn.QueryNoResults("DELETE FROM account_remembered_computers WHERE user_id = ?id", new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                    PasswordResetStore.Remove(conn, id);
+                    transaction.Commit();
+                    return true;
+                }
+            });
+        }
+
+        private static bool SameHash(string stored, string typed)
+        {
+            return stored != null && typed != null
+                && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(stored), System.Text.Encoding.ASCII.GetBytes(typed));
+        }
+
+        private static long Long(string text)
+        {
+            return Int64.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long value) ? value : 0;
+        }
+
+        /// <summary>
+        /// The take-over check of making a code, run again when it is used, for the issuer as it is now. <b>An account</b> (<paramref name="issuer"/> is not all zeros): the account must exist, not be blocked (a blocked account
+        /// cannot log in, and its tokens ended), hold <c>auth:login</c> and <c>users:write</c> (the grants are read under lock) and hold every scope the account being reset holds (<see cref="AdminScopes.EscalationByTakingOver"/>).
+        /// <b>A service token</b> (all zeros): there is no account to read again, so the scopes it held when it made the code (<paramref name="storedScopes"/>) are the ones that count; whether the token itself has since been
+        /// deleted cannot be told from here, which is the one thing this check does not cover for a code a service token made.
+        /// </summary>
+        private static bool IssuerMayStillTakeOver(ISimpleDB conn, Guid issuer, IReadOnlyList<string> storedScopes, HashSet<string> targetGrants)
+        {
+            IReadOnlyList<string> held = storedScopes;
+            if (issuer != Guid.Empty)
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults(
+                    "SELECT passwordHash, passwordSalt, email FROM users WHERE UUID = ?id FOR UPDATE", new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(issuer) });
+                if (rows.Count == 0 || PasswordVerifier.IsBlocked(rows[0]["passwordHash"], rows[0]["passwordSalt"], rows[0]["email"]))
+                    return false;
+
+                held = MySQLAdminAccess.ReadGrants(conn, issuer, true).Select(g => g.Scope).ToList();
+                if (!held.Contains(AdminScopes.AuthLogin, StringComparer.Ordinal))
+                    return false;
+            }
+
+            return held.Contains(AdminScopes.UsersWrite, StringComparer.Ordinal) && AdminScopes.EscalationByTakingOver(held, targetGrants).Count == 0;
+        }
+
+        /// <summary>Removes the account's password reset code under the same checks (a god account holds none: <see cref="AccountChange.Changed"/> is false for it). <see cref="AccountChange.Changed"/> says whether there was one.</summary>
+        internal AccountChange CancelResetCode(Guid id, IEnumerable<string> callerHeld)
+        {
+            return Change(id, callerHeld, false, (conn, stored) => Done(PasswordResetStore.Remove(conn, id)));
         }
     }
 }

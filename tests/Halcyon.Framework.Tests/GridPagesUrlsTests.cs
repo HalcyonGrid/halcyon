@@ -211,6 +211,56 @@ namespace Halcyon.Framework.Tests
             Assert.That(document.SelectSingleNode("/gridinfo/register").InnerText, Is.EqualTo("https://grid.example/pages/signup"));
         }
 
+        // The viewer's "forgot password" link: password (ADR 0051 decision 9.5, brief 123 item C3 stage 2)
+
+        [TestCase("channels = [\"operator_code\"]")]
+        [TestCase("channels = \"operator_code\"")]
+        public void WithAChannelAndAPublicUrlPasswordIsThePasswordResetPage(string channels)
+        {
+            string toml = "[PasswordReset]\n" + channels + "\n[GridPages]\npublic_url = \"https://grid.example/pages/\"\n";
+
+            Assert.That(GridInfoOf(toml).SelectSingleNode("/gridinfo/password").InnerText, Is.EqualTo("https://grid.example/pages/password-reset"));
+            GridInfoService service = new GridInfoService(Config(toml));
+            Assert.That(((System.Collections.Hashtable)service.XmlRpcGridInfoMethod(null, null).Value)["password"], Is.EqualTo("https://grid.example/pages/password-reset"));
+        }
+
+        [Test]
+        public void WithNoChannelTheKeyIsAbsentAsToday()
+        {
+            Assert.That(GridInfoOf("[GridPages]\npublic_url = \"http://pages.example\"\n").SelectSingleNode("/gridinfo/password"), Is.Null);
+            Assert.That(GridInfoOf("[PasswordReset]\nchannels = []\n[GridPages]\npublic_url = \"http://pages.example\"\n").SelectSingleNode("/gridinfo/password"), Is.Null);
+            Assert.That(GridInfoOf("[PasswordReset]\ncode_hours = 12\n[GridPages]\npublic_url = \"http://pages.example\"\n").SelectSingleNode("/gridinfo/password"), Is.Null);
+        }
+
+        [Test]
+        public void AnExplicitGridInfoPasswordWinsEvenWhenEmpty()
+        {
+            Assert.That(GridInfoOf("[GridInfo]\npassword = \"http://toolkit.example/password\"\n[PasswordReset]\nchannels = [\"operator_code\"]\n[GridPages]\npublic_url = \"http://pages.example\"\n")
+                .SelectSingleNode("/gridinfo/password").InnerText, Is.EqualTo("http://toolkit.example/password"));
+            Assert.That(GridInfoOf("[GridInfo]\npassword = \"\"\n[PasswordReset]\nchannels = [\"operator_code\"]\n[GridPages]\npublic_url = \"http://pages.example\"\n")
+                .SelectSingleNode("/gridinfo/password").InnerText, Is.EqualTo(""));
+
+            XmlDocument spelled = GridInfoOf("[GridInfo]\nPassword = \"http://toolkit.example/p\"\n[PasswordReset]\nchannels = [\"operator_code\"]\n[GridPages]\npublic_url = \"http://pages.example\"\n");
+            Assert.That(spelled.SelectNodes("/gridinfo/*[translate(name(), 'PASWORD', 'pasword')='password']").Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void WithAChannelAndNoPublicUrlThereIsNoPageToPointAtSoNothingIsPublished()
+        {
+            Assert.That(GridInfoOf("[PasswordReset]\nchannels = [\"operator_code\"]\n[GridInfo]\nlogin = \"http://login.example/\"\n").SelectSingleNode("/gridinfo/password"), Is.Null);
+        }
+
+        [Test]
+        public void PublishingPasswordChangesNoOtherKey()
+        {
+            XmlDocument without = GridInfoOf("[GridPages]\npublic_url = \"http://pages.example:8009\"\n");
+            XmlDocument with = GridInfoOf("[PasswordReset]\nchannels = [\"operator_code\"]\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n");
+
+            Assert.That(with.SelectNodes("/gridinfo/*").Cast<XmlNode>().Select(n => n.Name).Except(new[] { "password" }),
+                Is.EquivalentTo(without.SelectNodes("/gridinfo/*").Cast<XmlNode>().Select(n => n.Name)));
+            Assert.That(GridPagesUrls.ForGridInfo(Config("[PasswordReset]\nchannels = [\"operator_code\"]\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n")).Added.Keys, Is.EquivalentTo(AllFive), "the five page keys are as they were");
+        }
+
         // Where the terms dialog of a viewer is pointed (ADR 0051 decision 8.5): the page get_grid_info calls tos.
 
         [Test]
@@ -281,7 +331,7 @@ namespace Halcyon.Framework.Tests
 
             Assert.That(GridPagesUrls.ForGridInfo(Config("[SignUp]\nmodes = [\"open\"]\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n")).Added.Keys, Is.EquivalentTo(AllFive));
             Assert.That(document.SelectSingleNode("/gridinfo/welcome").InnerText, Is.EqualTo("http://pages.example:8009/splash"));
-            Assert.That(document.SelectSingleNode("/gridinfo/password"), Is.Null, "no password page yet");
+            Assert.That(document.SelectSingleNode("/gridinfo/password"), Is.Null, "no channel, so no password page");
         }
 
         [Test]

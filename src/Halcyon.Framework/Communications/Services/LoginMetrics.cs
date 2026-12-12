@@ -89,6 +89,19 @@ namespace Halcyon.Framework.Communications.Services
             "halcyon.signup.attempts", "{attempt}", "Sign-up attempts, by outcome");
 
         /// <summary>
+        /// The outcomes of <c>password-reset/redeem</c>, a fixed list (ADR 0051 decision 18): <c>reset</c> (the password was set), <c>refused</c> (every other reason a resident cannot be told apart: an unknown name, a wrong, ended or
+        /// missing code, a blocked account, a try over a limit), <c>bad_new_password</c>, <c>busy</c> (the hash gate or the counters), <c>unavailable</c> (a lookup or the store of codes could not answer), <c>bad_request</c> and <c>error</c>.
+        /// </summary>
+        public static readonly string[] PasswordResetOutcomes = { "reset", "refused", "bad_new_password", "busy", "unavailable", "bad_request", "error" };
+
+        private static readonly TagList[] PasswordResetTags = Array.ConvertAll(PasswordResetOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
+
+        private static int s_complainedPasswordResets;
+
+        public static readonly Counter<long> PasswordResets = Meter.CreateCounter<long>(
+            "halcyon.passwordreset.attempts", "{attempt}", "Password reset redeems, by outcome");
+
+        /// <summary>
         /// The outcomes of <c>signup/apply</c> and <c>signup/status</c>, a fixed list (ADR 0051 decision 18): <c>applied</c>, <c>closed</c> (approval is not a mode in force), <c>busy</c> (a throttle or counters that could not answer),
         /// <c>full</c> (the queue is at its cap), <c>name_unavailable</c>, <c>bad_name</c>, <c>bad_request</c>, <c>error</c>, and for a status call <c>waiting</c>, <c>approved</c> and <c>not_approved</c> (a rejected, a lapsed and an
         /// unknown code alike).
@@ -176,6 +189,26 @@ namespace Halcyon.Framework.Communications.Services
             {
                 if (System.Threading.Interlocked.Exchange(ref s_complainedSignUps, 1) == 0)
                     m_log.DebugFormat("[METRICS]: Counting a sign-up failed ({0}).", e.GetType().Name);
+            }
+        }
+
+        /// <summary>
+        /// Counts one redeem of a password reset code (<c>password-reset/redeem</c> of the account service, ADR 0051 decision 18) under an outcome of <see cref="PasswordResetOutcomes"/>; a word that is not on the list is counted
+        /// as <c>error</c>, so no name, address or code can become an attribute. Never throws (see <see cref="Record"/>).
+        /// </summary>
+        public static void RecordPasswordReset(string outcome)
+        {
+            try
+            {
+                int index = Array.IndexOf(PasswordResetOutcomes, outcome);
+                if (index < 0)
+                    index = Array.IndexOf(PasswordResetOutcomes, "error");
+                PasswordResets.Add(1, PasswordResetTags[index]);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedPasswordResets, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Counting a password reset failed ({0}).", e.GetType().Name);
             }
         }
 

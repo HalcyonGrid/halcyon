@@ -29,7 +29,7 @@ setting. **What a viewer does with each address has not been checked in a viewer
 
 ## The routes
 
-Six paths are public pages: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. (A seventh, `/signup`, is a form, below.) A request never names a file: the names are a
+Six paths are public pages: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. (`/signup`, `/signup/status` and `/password-reset` are forms, below.) A request never names a file: the names are a
 fixed list. Every other path, near these or not, and every other method, is the service host's one `401` (the host exempts exactly these six paths from its region
 token, by exact path; "Routes that need no token" in [service-host.md](service-host.md)). The one other route, `/gridpages/v1/service`, needs the token.
 
@@ -78,6 +78,16 @@ before the page sees a byte (`413`, `415`). The six pages above stay exactly as 
 
 The visitor's address, which the account service counts its limits under, is the TCP peer, or the client a proxy in `trusted_proxies` wrote into `X-Forwarded-For` (the same rule as the user server's; a header from anyone else is
 not believed, and a listed proxy that named no client counts under `255.255.255.255`).
+
+## Password reset: `/password-reset`
+
+A third public form, on one more exact path, (ADR 0051 decision 9, brief 123 item C3 stage 2; the operator's steps are in [getting-in.md](getting-in.md#password-reset)): where a resident who was given a code by an operator sets a new password. The host exempts it as a `PublicForm`, like `/signup`; the six pages above stay exactly as they were. The process decides nothing about accounts: every answer is the user server's, from `POST <account_service_url>/account-service/v1/password-reset/redeem`.
+
+- **Off is one page.** The user server has no options route for this feature, so the page asks `password-reset/redeem` a question with **no fields**: an answer of `400` (the route is there and does nothing, and does not count the call) is "on"; the server's own `404` (no `[PasswordReset] channels`, so no route) is "off". "Off", no `account_service_url` or `account_service_token`, a timeout, a `401`, a `500` or any other answer: `GET /password-reset` is `200` with "Password reset is closed.", no cookie and no form, the same page whatever the reason. The log names the class of a failure to ask (never the secret or an address) once a minute; a plain `404` is not a failure.
+- **The form page** sets the form cookie and holds the form token, as the sign-up form does (the cookie `halcyon_form`, or `__Host-halcyon_form` with `Secure` when `public_url` is `https`; the field is an HMAC of the cookie, **this form's name, `password-reset`**, and the hour, so another form's field is no good here), with the headers of ADR 4.7 and no script. The fields are `first`, `last` (empty for a single name), `code`, `password` and `password2` (both `type=password`, `autocomplete="new-password"`). A `POST` that does not prove itself (no cookie or field, a field twice, a field that is not this cookie's and this form's and this hour's, a missing or foreign `Origin`, a `Sec-Fetch-Site` that is not `same-origin`) is the one plain `400` page with nobody asked. A field sent twice is the same.
+- **What the page decides itself, before any call**: a name over 64 characters or a code over 256 gets the sentence of a name and code that cannot be used (it cannot be anyone's), a password over 256 the password sentence, and two passwords that differ "The two passwords are not the same." The query string is never read and the form is never filled in again.
+- **One sentence for each answer of `redeem`**, each a `200` with the form again, a fresh cookie and token and nothing filled in, except as noted: `refused` ("That name and code cannot be used.": an unknown name, a wrong, ended or missing code, a blocked account, a try over the address's limit and a code whose operator may no longer take the account over alike, so two refused tries are the same page but for the token), `bad_new_password` (the password rule: "The password must be 8 to 128 characters, with no control character."), `busy` ("Password reset is busy. Try again later."), the `404` ("Password reset is closed.", no form), and every other answer, a status but `200`, a word that is not the contract's, a timeout or an unreachable service: `503` "Password reset is not available right now. Try again later.", whatever the cause. `ok` is a `200` page that says the password is changed, to log in with it, and that a code will still be asked for if the account uses two-factor login; it names nobody and sets no cookie. A `POST` is never retried (3 seconds).
+- **Nothing a stranger typed is logged, shown again or kept**: not the name, the code, the password or the address. The new password goes to the user server and nowhere else, so the operator never sees it.
 
 ## The signed-in built-in browser: `/session`, `/account` and `/account/sign-out`
 
@@ -203,7 +213,7 @@ Set the `[GridInfo]` key (`welcome`, `about`, `help`, `tos`, `gridstatus`) in th
 
 ## What is not recorded
 
-Nothing: the process stores nothing, sets no cookie except the sign-up form's own (which holds nothing but random bytes) and the browser session's (`halcyon_session`, which the login service made, set only by `POST /session`), and logs no visitor of a page (the host writes no access log; a proxy in front writes its own). The one thing it logs about a stranger is the host's own: a request it refuses with a `401`, counted, once a minute, with the route template and the remote address. **Terms
+Nothing: the process stores nothing, sets no cookie except the forms' own (the sign-up and password reset forms' cookie, which holds nothing but random bytes) and the browser session's (`halcyon_session`, which the login service made, set only by `POST /session`), and logs no visitor of a page (the host writes no access log; a proxy in front writes its own). The one thing it logs about a stranger is the host's own: a request it refuses with a `401`, counted, once a minute, with the route template and the remote address. **Terms
 acceptance is not recorded by this process:** the user server records it (`[Terms] require`, [getting-in.md](getting-in.md#terms)), and the page `/terms` is only the text.
 
 ## Running it
@@ -215,6 +225,6 @@ rate limiting a public page needs: the host's own connection cap closes the olde
 ## Tests
 
 `tests/Halcyon.GridPages.Tests/` (settings, the page store and its sources, the status against fake services that answer, answer `503`, hang and are not listening, the wire contract (the six public paths, the golden file of the service route, and the host's `401` for every other path), and
-the sign-up page, the form token, the browser session's pages and the memory of unknown cookies, the client of the account service against a fake one, and the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
+the sign-up page, the password reset page, the form token, the browser session's pages and the memory of unknown cookies, the client of the account service against a fake one, and the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
 tests in `tests/Halcyon.Framework.Tests/GridPagesUrlsTests.cs` and `SimulatorFeaturesModuleTests` (the published addresses); the grid end to end in `tests/Halcyon.ContainerTests` and the harness grid in
 `tests/Halcyon.ViewerTests`.

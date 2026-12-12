@@ -22,7 +22,7 @@ namespace Halcyon.Data
         public const string RdbSeries = "rdb";
 
         /// <summary>The highest core upgrade a process of this build needs.</summary>
-        public const int Core = 26;
+        public const int Core = 27;
 
         /// <summary>The highest rdb upgrade a process of this build needs.</summary>
         public const int Rdb = 7;

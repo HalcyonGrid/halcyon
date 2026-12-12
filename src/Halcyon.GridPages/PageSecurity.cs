@@ -62,7 +62,7 @@ namespace Halcyon.GridPages
 
         /// <summary>
         /// Once per process, when the account service is in use, <c>trusted_proxies</c> is empty and a visitor connects from a private address: that is a proxy the pages do not believe, so every visitor is counted under the
-        /// proxy's address and the limits that count by address (sign-up, the password asked again, refused exchanges) count a stranger's tries against everyone (review L5 of item C4). Names the key; never an address.
+        /// proxy's address and the limits that count by address (sign-up, the password asked again, refused exchanges, password reset) count a stranger's tries against everyone (review L5 of item C4, M1 of item C3). Names the key; never an address.
         /// </summary>
         private static void AdviseAboutProxies(HttpContext context, GridPagesSettings settings)
         {
@@ -72,7 +72,7 @@ namespace Halcyon.GridPages
                 return;
 
             log4net.LogManager.GetLogger(typeof(PageSecurity)).Warn(GridPagesService.LogTag + " [GridPages] trusted_proxies is not set, but a visitor reached the pages from a private address. "
-                + "If a reverse proxy sits in front of the pages, every visitor is counted under the proxy's address, and one visitor's wrong passwords and refused sign-ins count against all of them. Set trusted_proxies to the proxy's address (account_service_url is set, so the pages count by address).");
+                + "If a reverse proxy sits in front of the pages, every visitor is counted under the proxy's address, and one visitor's wrong passwords, refused sign-ins and wrong password reset codes count against all of them (and ten wrong password reset codes an hour stop the reset for every visitor). Set trusted_proxies to the proxy's address (account_service_url is set, so the pages count by address).");
         }
     }
 }

@@ -53,11 +53,14 @@ namespace Halcyon.AdminApi.Operations
         /// <summary>A region of the estate is registered with the grid (running): changing the estate's owner or managers now would be written back by that region (review of brief 43 stage 3).</summary>
         public const string EstateRegionRunning = "estate_region_running";
 
+        /// <summary>No <c>[PasswordReset] channels</c> is configured: no password reset code is made or removed (<c>409</c>, brief 123 item C3).</summary>
+        public const string PasswordResetOff = "password_reset_off";
+
         /// <summary>Every code above, for the documentation test.</summary>
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound, ObjectNotFound,
-            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, WindDisabled, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, WindDisabled, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning, PasswordResetOff,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

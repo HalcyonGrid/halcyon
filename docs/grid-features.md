@@ -54,7 +54,7 @@ estates, regions, servers, page content, OAR clean-up).
 
 ## The features, and who provides each
 
-54 features. Counts: **20 Complete in Halcyon, 17 Partial, 12 Toolkit only, 5 Absent.**
+54 features. Counts: **20 Complete in Halcyon, 18 Partial, 11 Toolkit only, 5 Absent.**
 "Today" names the module or file, the setting, or the table. Evidence is by reading unless it says otherwise.
 
 ### Accounts and identity
@@ -64,7 +64,7 @@ estates, regions, servers, page content, OAR clean-up).
 | 1 | Account creation by an operator | Partial | User server console `create user` and `ensure user` (`UserServerCommandModule`) call `UserProfileManager.AddUser`: the `users` row (Argon2id, ADR 0021), the starting inventory folders (`InventorySkeleton`) and the default outfit ([inventory/new-accounts.md](inventory/new-accounts.md)). The admin API creates an account the same way (`POST /v1/users`, [admin-api.md](admin-api.md#accounts-through-the-api)); no web |
 | 2 | Self-registration (a web form, email confirmation) | Toolkit only | `Register.aspx`: name, password, email, avatar pick, terms pop-up, two preferences |
 | 3 | Passwords: storage, login check, operator reset | Complete | `UserProfileManager.AuthenticatePassword`, `reset user password`; ADR 0021 |
-| 4 | Password reset by the resident | Toolkit only | `ResetPass.aspx` and `ConfirmReset.aspx` (an emailed link) |
+| 4 | Password reset by the resident | Partial | Halcyon: an operator's one-time code (`halcyon-admin user reset-code`, `POST /v1/users/{id}/password-reset-code`, guarded as setting a password is) and the grid pages' `/password-reset` form where the resident enters it with a new password the operator never sees (`password-reset/redeem` of the account service, [getting-in.md](getting-in.md#password-reset), ADR 0051 decision 9); off until `[PasswordReset] channels` holds `operator_code`; `get_grid_info` carries `password` while it is on. Missing: the emailed link (no email channel in 10.1). Toolkit: `ResetPass.aspx` and `ConfirmReset.aspx` (an emailed link) |
 | 5 | Block, unblock and delete an account | Partial | The admin API blocks, unblocks and soft-deletes an account and revokes its tokens (`POST /v1/users/{id}/block`, `unblock`, `DELETE`; the same two markers the toolkit writes, [admin-api.md](admin-api.md#accounts-through-the-api)); no web page. Halcyon refuses a blocked account at login (`PasswordVerifier.IsBlocked`) |
 | 6 | Avatar names and display names | Complete | First and last names; display names ([display-names.md](display-names.md)): `GetDisplayNames` and `SetDisplayName` over the core table `display_names` (core upgrade 16), a wait of `ChangeIntervalDays` (7) between changes, reset, an operator's block by SQL (no admin route yet), `[DisplayNames] Enabled = false` for a grid without. Legacy names remain what chat, IMs and LSL carry |
 | 7 | Starting avatar, home and start region, default group | Partial | Halcyon: a default appearance (`AvatarAppearance`), start region X and Y given at creation, home fixed at (128, 128, 100). Toolkit: copies a chosen avatar's items from a library account into the new inventory and sets the welcome region, home region and a default group (`Register.aspx`) |

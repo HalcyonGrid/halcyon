@@ -22,14 +22,16 @@ namespace Halcyon.Grid.UserServer.Modules
 
         private readonly SignUpInviteStore m_invites;
         private readonly SignUpApplicationStore m_applications;
+        private readonly PasswordResetStore m_passwordResets;
         private readonly int m_historyDays;
         private Timer m_timer;
 
-        public InviteSweeper(SignUpInviteStore invites, int historyDays, SignUpApplicationStore applications = null)
+        public InviteSweeper(SignUpInviteStore invites, int historyDays, SignUpApplicationStore applications = null, PasswordResetStore passwordResets = null)
         {
             m_invites = invites ?? throw new ArgumentNullException(nameof(invites));
             m_historyDays = historyDays;
             m_applications = applications;
+            m_passwordResets = passwordResets;
         }
 
         /// <summary>Starts the hourly pass; the first is a few minutes after the start, at a time that differs between copies so that they do not all begin together.</summary>
@@ -40,13 +42,31 @@ namespace Halcyon.Grid.UserServer.Modules
         }
 
         /// <summary>
-        /// One pass over the codes and then over the applications that lapsed (a rejected one lapses seven days after its rejection, ADR 0051 decision 16; a read ignores a lapsed row before this runs, so the sweep is tidiness).
+        /// One pass over the codes, then over the applications that lapsed and the password reset codes that ended (a read ignores an ended code before this runs) (a rejected one lapses seven days after its rejection, ADR 0051 decision 16; a read ignores a lapsed row before this runs, so the sweep is tidiness).
         /// Never throws: a database that is away is a warning, and the next hour's pass tries again.
         /// </summary>
         public void RunOnce()
         {
             SweepCodes();
             SweepApplications();
+            SweepPasswordResetCodes();
+        }
+
+        private void SweepPasswordResetCodes()
+        {
+            if (m_passwordResets == null)
+                return;
+
+            try
+            {
+                int swept = m_passwordResets.Sweep(PassLimit);
+                if (swept > 0)
+                    m_log.InfoFormat("[PASSWORD-RESET]: Swept {0} password reset code(s) that ended.", swept);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[PASSWORD-RESET]: The sweep of ended password reset codes failed ({0}); it tries again in an hour.", e.GetType().Name);
+            }
         }
 
         private void SweepApplications()

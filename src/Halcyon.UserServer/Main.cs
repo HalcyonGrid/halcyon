@@ -114,6 +114,13 @@ namespace Halcyon.Grid.UserServer
         private Halcyon.Framework.Communications.Services.AccountTwoFactor m_twoFactor;
         private Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch m_twoFactorWatch;
 
+        /// <summary>[PasswordReset] (ADR 0051 decision 9): off unless <c>channels</c> names one. The store and the operator's code exist always (the admin routes answer "off" without a channel); the redeem service exists only while a channel is in force.</summary>
+        private PasswordResetSettings m_passwordResetSettings;
+        private Halcyon.Data.MySQL.PasswordResetStore m_passwordResetStore;
+        private Halcyon.Framework.Communications.Services.PasswordResetCodes m_passwordResetCodes;
+        private PasswordResetIssuer m_passwordResetIssuer;
+        private PasswordResetService m_passwordReset;
+
         /// <summary>[WebSession] (ADR 0051 decision 10): the sign-in token and the browser session. Off unless set; the service exists only while it is on.</summary>
         private WebSessionSettings m_webSessionSettings;
         private WebSessionService m_webSession;
@@ -301,7 +308,14 @@ namespace Halcyon.Grid.UserServer
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
                 m_loginService.LogOffAccount(m_userDataBaseService.ReadUserProfile(new LibreMetaverse.UUID(user), false), message), m_signUpSettings?.ApplicationDays ?? 14,
-                ReadAccountTerms, m_webSession == null ? null : (Func<Guid, int>)(user => m_webSession.EndAccountStrict(new LibreMetaverse.UUID(user))), m_twoFactor));
+                ReadAccountTerms, m_webSession == null ? null : (Func<Guid, int>)(user => m_webSession.EndAccountStrict(new LibreMetaverse.UUID(user))), m_twoFactor,
+                new Halcyon.AdminApi.Grid.PasswordResetControl
+                {
+                    Enabled = () => m_passwordResetSettings.Enabled,
+                    // Making or cancelling a code also clears the account's count of wrong tries (review M1 of item C3).
+                    Issue = (user, held, by) => m_passwordResetIssuer.Issue(user, held, by),
+                    Cancel = (user, held) => m_passwordResetIssuer.Cancel(user, held),
+                }));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
@@ -337,6 +351,7 @@ namespace Halcyon.Grid.UserServer
             // Sign-up and the account service channel (ADR 0051): every switch is off unless set, and a bad setting stops the start with a sentence that names the key, never a value.
             m_signUpSettings = SignUpSettings.From(defaultConfig);
             m_termsSettings = TermsSettings.From(defaultConfig);
+            m_passwordResetSettings = PasswordResetSettings.From(defaultConfig);
             m_accountServiceSettings = AccountServiceSettings.From(defaultConfig, Environment.GetEnvironmentVariables());
             // Two-factor login (ADR 0051 decision 12): with [TwoFactor] enabled and no key (or one that is not 64 hexadecimal characters) there is no start, and the sentence names the key, never what the file held.
             m_twoFactorSettings = TwoFactorSettings.From(defaultConfig, Environment.GetEnvironmentVariables());
@@ -548,6 +563,8 @@ namespace Halcyon.Grid.UserServer
                 ? new Halcyon.AdminApi.Auth.TokenStoreThrottleCounters(new Halcyon.AdminApi.Tokens.RespTokenStore(m_sharedStore))
                 : new Halcyon.Security.MemoryThrottleCounters();
             StartWebSession(signUpCounters);
+            // A password change (the account page's, the operator's, a resident's reset) forgets the account's remembered computers (L4 of the C5 review), whatever this copy's switch says: the table is there since core upgrade 25 (L5 of item C3's review).
+            m_userDataBaseService.TwoFactorStore = new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect);
             if (m_twoFactorSettings.Enabled)
             {
                 // The counters of the guess limits are the same shared ones as sign-up's, under their own names; the lock itself is in the database row (core upgrade 25), so every copy of this server sees it.
@@ -555,8 +572,6 @@ namespace Halcyon.Grid.UserServer
                     m_twoFactorSettings.RememberDays, TimeProvider.System);
                 // The viewer login asks for the code after the password and the terms (ADR 0051 decision 13), and refuses the web login key for an account that has a second factor.
                 m_loginService.TwoFactor = m_twoFactor;
-                // A password change (the account page's, the operator's) forgets the account's remembered computers (L4 of the C5 review).
-                m_userDataBaseService.TwoFactorStore = new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect);
             }
             else
             {
@@ -573,7 +588,21 @@ namespace Halcyon.Grid.UserServer
             m_signUpApplications = new Halcyon.Data.MySQL.SignUpApplicationStore(Cfg.DatabaseConnect);
             m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites, m_signUpApplications, m_terms);
             m_applicationService = new SignUpApplicationService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, m_signUpApplications, m_signUpInvites);
-            m_inviteSweeper = new InviteSweeper(m_signUpInvites, m_signUpSettings.InviteHistoryDays, m_signUpApplications);
+            // Password reset by the resident (ADR 0051 decision 9, core upgrade 27): the operator's code. The store is there either way, for the admin routes' answer of "off" and for the sweep of codes left from a time it was on.
+            m_passwordResetStore = new Halcyon.Data.MySQL.PasswordResetStore(Cfg.DatabaseConnect);
+            m_passwordResetCodes = new Halcyon.Framework.Communications.Services.PasswordResetCodes(m_passwordResetStore, m_passwordResetSettings.CodeHours);
+            m_passwordResetIssuer = new PasswordResetIssuer(m_passwordResetCodes, signUpCounters);
+            if (m_passwordResetSettings.Enabled)
+            {
+                // A reset ends the account's viewer session as `user log-off` does (review L4 of item C3); the remembered computers are deleted in the redeem's own transaction, whatever this copy's two-factor switch says (L5).
+                m_passwordReset = new PasswordResetService(m_userDataBaseService, m_passwordResetStore, m_passwordResetSettings, signUpCounters, Halcyon.Security.LoginGate.Shared,
+                    user => m_loginService.LogOffAccount(m_userDataBaseService.ReadUserProfile(new LibreMetaverse.UUID(user), false), PasswordResetService.LogOffMessage) == Halcyon.AdminApi.Grid.LogoffResult.Done);
+            }
+            m_log.InfoFormat("[STARTUP]: Password reset: {0}", m_passwordReset == null
+                ? "off ([PasswordReset] channels is empty)"
+                : "on (" + String.Join(", ", m_passwordResetSettings.Channels) + "); a code lasts " + m_passwordResetSettings.CodeHours + " hours; wrong tries are limited to " + m_passwordResetSettings.AttemptsPerAddressPerHour + " an hour from one address and "
+                    + m_passwordResetSettings.AttemptsPerAccountPerHour + " an hour at one account, counted " + (m_sharedStore != null ? "in the shared store at " + m_sharedStore.Server : "in this process (no [SharedStore] is set; one copy of the user server only)"));
+            m_inviteSweeper = new InviteSweeper(m_signUpInvites, m_signUpSettings.InviteHistoryDays, m_signUpApplications, m_passwordResetStore);
             m_inviteSweeper.Start();
             m_log.InfoFormat("[STARTUP]: Invitation codes: wrong codes limited to {0} an hour from one address; residents' own codes: {1}; ended codes are swept after {2} days, by every copy of this server",
                 m_signUpSettings.WrongCodesPerAddressPerHour,
@@ -741,7 +770,7 @@ namespace Halcyon.Grid.UserServer
                     residentTwoFactor = new AccountTwoFactorService(resident, m_twoFactor, m_webSession.EndOtherSessions);
             }
 
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword, residentTwoFactor).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword, residentTwoFactor, m_passwordReset).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

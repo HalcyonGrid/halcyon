@@ -81,6 +81,12 @@ namespace Halcyon.AdminApi.Tests
             ("application code: 7M3K9-Q2W4E-R5T6Y-8P1ZX was not found", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("the typed application_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
             ("application code=typed-marker-xyz was not found", new[] { "typed-marker-xyz" }),
+            // The password reset code (brief 123 item C3 stage 1): the operator's code has the shape of an invitation code; it is in the redeem call's body beside the new password, in the answer of making one, and a typed one may be in a line of its own.
+            ("POST /account-service/v1/password-reset/redeem body {\"address\":\"203.0.113.7\",\"first\":\"Alice\",\"last\":\"Jones\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"new_password\":\"resetTypedPw99\"} 200", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX", "resetTypedPw99" }),
+            ("made {\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"expires\":\"2026-12-12T10:00:00+00:00\"}", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
+            ("reset code: 7M3K9-Q2W4E-R5T6Y-8P1ZX was refused", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
+            ("the typed reset_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
+            ("password reset code=typed-marker-xyz was not found", new[] { "typed-marker-xyz" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
             // The sign-in token and the browser session (brief 123 item C4 stage 1): a login answer's two fields, the call that exchanges a token, the cookie a browser holds, the value on its own, and the hash the store keeps of either.
             ("login answer openid_url=https://grid.example.org/session openid_token=token=Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),

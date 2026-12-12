@@ -28,6 +28,37 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
+        public void APassDeletesTheResetCodesThatLapsedAndNoOther()
+        {
+            MemoryInviteStore invites = new MemoryInviteStore { Now = Now };
+            MemoryPasswordResetStore resets = new MemoryPasswordResetStore { Now = Now };
+            resets.Put(Guid.NewGuid(), "aa", Now - 100000, Now - 10, Guid.Empty);
+            resets.Put(Guid.NewGuid(), "bb", Now - 100, Now + 3600, Guid.Empty);
+
+            new InviteSweeper(invites, 90, passwordResets: resets).RunOnce();
+
+            Assert.That(resets.Count, Is.EqualTo(1), "the lapsed code went; the one that can still be used stays");
+        }
+
+        [Test]
+        public void AResetStoreThatIsAwayIsAWarningNotACrashAndTheCodesAreStillSwept()
+        {
+            MemoryInviteStore invites = new MemoryInviteStore { Now = Now };
+            MemoryPasswordResetStore resets = new MemoryPasswordResetStore { Now = Now, Fails = new InvalidOperationException("typed-marker") };
+            Guid maker = Guid.NewGuid();
+            InviteIssuing.Issue(invites, maker, new InviteRequest { LifetimeHours = 1 }, Now - 200L * 86400);
+
+            using (LogCapture log = new LogCapture())
+            {
+                Assert.DoesNotThrow(() => new InviteSweeper(invites, 90, passwordResets: resets).RunOnce());
+                string all = String.Join("\n", log.Lines);
+                Assert.That(all, Does.Not.Contain("typed-marker"));
+                Assert.That(all, Does.Contain("reset"), "a warning that says which sweep failed");
+            }
+            Assert.That(invites.Count, Is.EqualTo(0));
+        }
+
+        [Test]
         public void AStoreThatIsAwayIsNotACrash()
         {
             MemoryInviteStore store = new MemoryInviteStore { Now = Now, Fails = new InvalidOperationException("typed-marker") };

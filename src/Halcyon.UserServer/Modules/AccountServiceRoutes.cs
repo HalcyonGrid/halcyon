@@ -49,7 +49,7 @@ namespace Halcyon.Grid.UserServer.Modules
         private long m_lastReport = Environment.TickCount64;
 
         public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null, WebSessionService webSessions = null,
-            AccountInviteService invites = null, AccountTermsService accountTerms = null, AccountPasswordService accountPassword = null, AccountTwoFactorService accountTwoFactor = null)
+            AccountInviteService invites = null, AccountTermsService accountTerms = null, AccountPasswordService accountPassword = null, AccountTwoFactorService accountTwoFactor = null, PasswordResetService passwordReset = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -97,6 +97,9 @@ namespace Halcyon.Grid.UserServer.Modules
             // The second factor (ADR 0051 decision 12, item C5): given only while the switch is on and the browser session is, because it too takes the resident from the session's value.
             if (accountTwoFactor != null)
                 m_routes[Prefix + "account/two-factor"] = accountTwoFactor.Handle;
+            // Password reset by the resident (ADR 0051 decision 9, item C3): given only while a channel is configured. The caller holds the channel's token and the code an operator gave the resident, which is all the call asks.
+            if (passwordReset != null)
+                m_routes[Prefix + "password-reset/redeem"] = passwordReset.Redeem;
         }
 
         /// <summary>True when there is a token, so the routes are served.</summary>

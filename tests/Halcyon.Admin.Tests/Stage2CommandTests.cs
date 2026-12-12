@@ -253,6 +253,30 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        public async Task TheResetCodeCommandsMakeAndCancelByTheAccountsId()
+        {
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+            RecordingHandler make = new RecordingHandler(200, "{\"code\":\"ABCDE-FGHJK-MNPQR-STVWX\",\"expires\":\"2026-12-12T10:00:00+00:00\"}");
+            CliResult made = await Cli.Run(Shell(), new[] { "user", "reset-code", id }, handler: make);
+            Assert.That(made.Exit, Is.EqualTo(0), made.Error);
+            Assert.That(make.Sent.Single().Method + " " + make.Sent.Single().Uri, Is.EqualTo("POST http://127.0.0.1:9701/v1/users/" + id + "/password-reset-code"));
+            Assert.That(made.Out, Does.Contain("ABCDE-FGHJK-MNPQR-STVWX").And.Contain("2026-12-12"), "the one time the code is shown");
+
+            RecordingHandler cancel = new RecordingHandler(200, "{\"removed\":true}");
+            CliResult cancelled = await Cli.Run(Shell(), new[] { "user", "cancel-reset-code", id }, handler: cancel);
+            Assert.That(cancelled.Exit, Is.EqualTo(0), cancelled.Error);
+            Assert.That(cancel.Sent.Single().Method + " " + cancel.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/password-reset-code"));
+
+            RecordingHandler never = new RecordingHandler(200, "{}");
+            foreach (string verb in new[] { "reset-code", "cancel-reset-code" })
+            {
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(2));
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb }, handler: never)).Exit, Is.EqualTo(2));
+            }
+            Assert.That(never.Sent, Is.Empty, "a mistake is sent to nobody");
+        }
+
+        [Test]
         public async Task TheLoginSettingsNeedOneOptionAndTheLevelIsAWholeNumber()
         {
             RecordingHandler handler = new RecordingHandler(200, "{\"minLevel\":100,\"text\":\"Back soon\"}");

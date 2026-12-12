@@ -17,6 +17,12 @@ namespace Halcyon.Testing
         public readonly Dictionary<UUID, UserAgentData> Agents = new Dictionary<UUID, UserAgentData>();
         public readonly List<AvatarPickerAvatar> Pickers = new List<AvatarPickerAvatar>();
 
+        /// <summary>Every password write the layer made: the account and the Argon2id text (never a password). A write sets the account's five password columns and clears its web login key, as the database does in one statement.</summary>
+        public readonly List<(UUID Account, string Hash2)> PasswordWrites = new List<(UUID, string)>();
+
+        /// <summary>Makes the password write answer false, as an update that changed no row does.</summary>
+        public volatile bool PasswordWriteFails;
+
         /// <summary>Every read fails.</summary>
         public volatile bool Fail;
 
@@ -101,6 +107,22 @@ namespace Halcyon.Testing
                     return ByIdFails ? null : AgentOf((UUID)args[0]);
                 case "GeneratePickerResults":
                     return Fail ? new List<AvatarPickerAvatar>() : new List<AvatarPickerAvatar>(Pickers);
+
+                case "SetUserPassword":
+                    lock (Accounts)
+                    {
+                        UserProfileData target = ById((UUID)args[0]);
+                        if (PasswordWriteFails || target == null)
+                            return false;
+                        target.PasswordHash = (string)args[1];
+                        target.PasswordSalt = (string)args[2];
+                        target.PasswordHash2 = (string)args[3];
+                        target.PasswordScheme = (int)args[4];
+                        target.PasswordMarker = (string)args[5];
+                        target.WebLoginKey = UUID.Zero;
+                        PasswordWrites.Add(((UUID)args[0], (string)args[3]));
+                        return true;
+                    }
 
                 case "AddNewUserProfile":
                     UserProfileData added = (UserProfileData)args[0];

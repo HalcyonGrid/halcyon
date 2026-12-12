@@ -289,6 +289,21 @@ Two-factor login: the key that seals what the user server stores, and how long a
 
 The guess limits are not settings: five wrong codes from one address for one account in 15 minutes refuse that address, and ten wrong codes for one account in an hour from anywhere, or ten in 24 hours however slowly, lock its second factor (15 minutes, doubling at each lock up to a day, kept in the account's row so that every copy sees it and a restart of the shared store does not forget it). They are counted with the login's other counters in the shared store's `throttle` namespace (`twofactor:pair:...`, `twofactor:account:...` and `twofactor:day:...`, keyed by a hash of the account), and in the process with no shared store.
 
+## [PasswordReset]
+
+Password reset by the resident (ADR 0051 decision 9, brief 123 item C3; [getting-in.md](getting-in.md#password-reset)). **Off unless `channels` names one.** Read by the user server only, at start: a change needs a restart. A problem **stops the start** with a message that names the key and never what was typed.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[PasswordReset] channels` | none (off) | The ways a resident may get a new password, as a TOML array of words (or one text with commas). The one channel there is is `operator_code`: an operator makes a code (`halcyon-admin user reset-code`) and gives it to the resident, who enters it with a new password. **Any other word stops the start**; the message names `[PasswordReset] channels` and quotes nothing. Empty is off: the account service has no `password-reset/redeem` route (a call gets the server's own `404`), and the admin API's `POST /v1/users/{id}/password-reset-code` answers `409 password_reset_off` and stores nothing (`DELETE` still works, so that a code left from a time it was on can be removed, and no code is redeemed while it is off). There is no email and no text message channel. |
+| `[PasswordReset] code_hours` | `24` | How long a code lasts from the moment it is made, 1 to 168 hours. A value outside it stops the start. |
+| `[PasswordReset] attempts_per_address_hour` | `10` | Wrong tries from one address (the address the grid pages send, the browser's) in an hour before every try from it is refused, even with a right code, until the hour ends. 1 to 1,000,000. |
+| `[PasswordReset] attempts_per_account_hour` | `10` | Wrong tries at one account's name in an hour, from every address together, after which the user server writes one line in its log with the account's id (so that you see someone guessing). It refuses nothing: **a wrong code is refused anyway and the right code always works**, so a stranger cannot lock a resident out. An unknown name is counted the same way (so the counters tell a stranger nothing), and making or cancelling the account's code clears the count. 1 to 1,000,000. |
+
+With `channels` set and `[GridPages] public_url` set, the user server also publishes `password` in `get_grid_info` (`<public_url>/password-reset`, [`[GridInfo]`](#gridinfo)), and the grid pages' `/password-reset` form works; the grid pages need no setting of their own for it beyond the account service's two (`[GridPages] account_service_url` and `account_service_token`). With `channels` empty the form says "Password reset is closed." and no key is published.
+
+Both limits are checked **before the code is compared**, are counted with the login's other counters in the shared store's `throttle` namespace (`pwreset:addr:...` and `pwreset:acct:...`), and count wrong tries only: a right code counts against neither. The code itself is kept only as its SHA-256 in the table `password_reset_codes` (core upgrade 27), and the user server removes the ended ones hourly.
+
 ## [Health]
 
 The health endpoints (ADR 0028).
@@ -783,8 +798,9 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 | `login` | none | The login (user server) URI. Also sent in the SimulatorFeatures OpenSimExtras as `GridURL`, with `gridname` as `GridName` and `gridnick` as `GridNick`. |
 | `economy` | none | The economy helper URI. Also sent in the OpenSimExtras as `currency-base-uri`. |
 | `welcome`, `about`, `help`, `tos`, `gridstatus` | from `[GridPages] public_url` when that is set, else none | The address of the splash (the viewer's login-screen page), about, help, terms-of-service and grid-status pages. **Each one you do not set here is filled in from `[GridPages] public_url`** (`<public_url>/splash`, `/about`, `/help`, `/terms`, `/status`); **a key you set always wins**, even with an empty value, which is how a grid that keeps its pages on its own web site (the website toolkit's) says so. The user server logs one line for each key it kept. See [grid-pages.md](grid-pages.md). |
-| `register`, `password` | none | Sent as written. Halcyon has no such page and publishes none. |
-| `slurl_base` | (empty) | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. Unset, the link in an inventory offer is the location alone, with no host. |
+| `register` | from `[GridPages] public_url` while a sign-up mode is in force, else none | The viewer's "create account" link. While `[SignUp] modes` (or the admin API's row) is not empty and `public_url` is set it is `<public_url>/signup`, followed through every change of the modes with no restart ([getting-in.md](getting-in.md#sign-up)). **A key you set always wins**, even with an empty value. |
+| `password` | from `[GridPages] public_url` while `[PasswordReset] channels` is not empty, else none | The viewer's "forgot password" link: `<public_url>/password-reset`, the grid pages' form where a resident enters the code an operator gave them ([getting-in.md](getting-in.md#password-reset), ADR 0051 decision 9.5, row 324). Decided at start, since the channels are configuration only. **A key you set always wins**, even with an empty value, in any letter case; the user server logs one line for it. |
+| `slurl_base` | (empty) | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. Unset, the link in an inventory offer is the location alone, with no host (HalcyonGrid/halcyon#139). |
 
 ## [GridPages]
 
@@ -795,7 +811,7 @@ destination pages and the grid status to viewers and browsers with no token: [gr
 reach the process at, or the balancer in front of it (ADR 0032), as `http` or `https` with no query, no fragment and no credentials and at most 255 characters
 (a path prefix is allowed; a trailing slash is dropped). A bad one publishes nothing and is one warning that names the key and never repeats the value. With it set:
 
-- the user server's `get_grid_info` carries `welcome`, `about`, `help`, `tos` and `gridstatus` for each of those keys `[GridInfo]` does not set (the table above), and
+- the user server's `get_grid_info` carries `welcome`, `about`, `help`, `tos` and `gridstatus` for each of those keys `[GridInfo]` does not set (the table above), `register` while sign-up is on and `password` while `[PasswordReset] channels` is not empty (the same rule), and
 - each simulator's `SimulatorFeatures` carries `destination-guide-url` = `<public_url>/destinations` unless `[SimulatorFeatures] DestinationGuideURI` is set.
 
 Unset, nothing is published, and a grid that set none of the five `[GridInfo]` keys gets one warning at start-up that names `[GridPages] public_url`.

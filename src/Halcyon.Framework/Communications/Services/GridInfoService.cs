@@ -137,6 +137,7 @@ namespace Halcyon.Framework.Communications.Services
             }
             PublishGridPages(configSource);
             PrepareRegister(configSource);
+            PublishPasswordReset(configSource);
             _log.InfoFormat("[GridInfoService] Grid info service initialized with {0} keys", _info.Count);
 
         }
@@ -176,6 +177,19 @@ namespace Halcyon.Framework.Communications.Services
                 // The user server refuses to start with a setting like that; a process that only serves the grid info sees sign-up as off.
                 m_configuredModes = Array.Empty<string>();
             }
+        }
+
+        /// <summary>
+        /// The viewer's "forgot password" link (ADR 0051 decision 9.5): <c>password</c> is the password reset form on <c>[GridPages] public_url</c> while <c>[PasswordReset] channels</c> is not empty, unless the operator set
+        /// <c>[GridInfo] password</c> themselves. The channels are configuration only (nothing changes while the grid runs), so this is decided once, as the other page keys are.
+        /// </summary>
+        private void PublishPasswordReset(IConfigSource configSource)
+        {
+            string address = GridPagesUrls.PasswordResetPage(configSource, out string note);
+            if (note != null)
+                _log.Info("[GridInfoService] " + note);
+            if (address != null)
+                _info[GridPagesUrls.PasswordKey] = address;
         }
 
         private void IssueWarning()

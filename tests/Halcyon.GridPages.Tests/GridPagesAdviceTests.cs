@@ -79,6 +79,7 @@ namespace Halcyon.GridPages.Tests
             string[] lines = log.Lines(log4net.Core.Level.Warn).Where(l => l.Contains("trusted_proxies")).ToArray();
             Assert.That(lines, Has.Length.EqualTo(1), "once, not for every request");
             Assert.That(lines[0], Does.Contain("[GridPages]").And.Contain("account_service_url"));
+            Assert.That(lines[0], Does.Contain("password reset"), "password reset counts by address too (review M1 of item C3): the line names it beside sign-up and login");
             Assert.That(lines[0], Does.Not.Contain("127.0.0.1"), "the key is named, no address of a visitor");
         }
 

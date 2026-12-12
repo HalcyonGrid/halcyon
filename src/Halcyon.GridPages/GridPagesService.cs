@@ -17,7 +17,7 @@ namespace Halcyon.GridPages
     /// <c>public_url</c> or is relative; SIGTERM turns readiness to 503 first (the host). Any number of copies behind a balancer give the answers one copy would,
     /// within those two bounds (ADR 0032, AGENTS.md rule 13).
     /// <para>
-    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c> (and <c>/signup</c> and <c>/signup/status</c>, the public forms, for <c>POST</c> too), and answers its one
+    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c> (and <c>/signup</c>, <c>/signup/status</c> and <c>/password-reset</c>, the public forms, for <c>POST</c> too), and answers its one
     /// <c>401</c> to every other request. <see cref="LogTag"/> is the one string that holds the name in a log line.
     /// </para>
     /// </summary>
@@ -87,6 +87,8 @@ namespace Halcyon.GridPages
             // without it the page says "closed" and every post is refused.
             builder.ExemptFromToken(TokenExemptRoute.Exact(SignUpEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
             builder.ExemptFromToken(TokenExemptRoute.Exact(SignUpEndpoints.StatusPath, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
+            // Password reset (ADR 0051 decision 9): the same kind of form. Without the account service token the page says "closed" and every post is refused; off on the user server (no route there) it says the same.
+            builder.ExemptFromToken(TokenExemptRoute.Exact(PasswordResetEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
             // The browser session (ADR 0051 decisions 10 and 11): pages for a visitor who holds a cookie. The viewer posts its sign-in token to /session; /account and /account/sign-out answer a visitor with no usable cookie with the
             // plain page, never the host's 401. The host bounds a POST (one content type, 16 KiB) and the routes check the rest.
             builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.SessionPath, TokenExemptionMode.Session, "GET", "HEAD", "POST"));
@@ -124,6 +126,7 @@ namespace Halcyon.GridPages
             {
                 GridPagesEndpoints.Map(app, settings, pages, status);
                 SignUpEndpoints.Map(app, settings, accountService, formTokens);
+                PasswordResetEndpoints.Map(app, settings, accountService, formTokens);
                 SessionEndpoints.Map(app, settings, accountService, unknownSessions);
             });
         }

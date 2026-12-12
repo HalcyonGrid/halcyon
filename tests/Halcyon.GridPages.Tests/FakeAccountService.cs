@@ -54,6 +54,16 @@ namespace Halcyon.GridPages.Tests
                     return;
                 }
 
+                if (path.EndsWith("/password-reset/redeem", StringComparison.Ordinal))
+                {
+                    // Without a [PasswordReset] channel the user server registers no such route: its own 404. With one, a body with no fields (the page's question "is this on?") is a bad request that does nothing.
+                    string text = RedeemReply(body, out int redeemStatus);
+                    context.Response.StatusCode = redeemStatus;
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsync(text);
+                    return;
+                }
+
                 if (path.Contains("/account/", StringComparison.Ordinal))
                 {
                     context.Response.StatusCode = AccountStatus;
@@ -453,6 +463,60 @@ namespace Halcyon.GridPages.Tests
                         return "{\"outcome\":\"bad_request\"}";
                 }
             }
+        }
+
+        // Password reset (ADR 0051 decision 9, item C3 stage 2): password-reset/redeem, as the user server answers it.
+
+        /// <summary>Whether the user server has the route (a <c>[PasswordReset]</c> channel is configured); off, every call to it is the host's <c>404</c>.</summary>
+        public bool PasswordResetEnabled { get; set; } = true;
+
+        /// <summary>The outcome word a redeem with fields is answered with.</summary>
+        public string RedeemOutcome { get; set; } = "ok";
+
+        /// <summary>The status of a redeem with fields.</summary>
+        public int RedeemStatus { get; set; } = 200;
+
+        /// <summary>When set, the whole body of every answer of a redeem with fields (a hostile or broken answer).</summary>
+        public string RedeemOverride { get; set; }
+
+        /// <summary>The status of the answer to the page's question (a redeem with no fields): the user server's bad request, while the feature is on.</summary>
+        public int EmptyQuestionStatus { get; set; } = 400;
+
+        /// <summary>The body of the answer to the page's question.</summary>
+        public string EmptyQuestionReply { get; set; } = "{\"outcome\":\"bad_request\"}";
+
+        /// <summary>The calls to <c>password-reset/redeem</c>, the page's question included.</summary>
+        public IReadOnlyList<AccountServiceCall> RedeemCalls
+        {
+            get { return Calls.Where(c => c.Path.EndsWith("/password-reset/redeem", StringComparison.Ordinal)).ToArray(); }
+        }
+
+        private string RedeemReply(string body, out int status)
+        {
+            if (!PasswordResetEnabled)
+            {
+                status = 404;
+                return String.Empty;
+            }
+
+            bool empty = false;
+            try
+            {
+                using (System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(body))
+                    empty = document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && !document.RootElement.EnumerateObject().Any();
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+
+            if (empty)
+            {
+                status = EmptyQuestionStatus;
+                return EmptyQuestionReply;
+            }
+
+            status = RedeemStatus;
+            return RedeemOverride ?? "{\"outcome\":\"" + RedeemOutcome + "\"}";
         }
 
         /// <summary>The status of the answer.</summary>

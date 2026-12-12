@@ -42,6 +42,12 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>The <c>[GridInfo]</c> key the viewer's "create account" link is read from.</summary>
         public const string RegisterKey = "register";
 
+        /// <summary>Where the grid pages process serves the password reset form.</summary>
+        public const string PasswordResetPath = "/password-reset";
+
+        /// <summary>The <c>[GridInfo]</c> key the viewer's "forgot password" link is read from.</summary>
+        public const string PasswordKey = "password";
+
         private GridPagesUrls(Dictionary<string, string> added, List<string> notes, List<string> warnings)
         {
             Added = added;
@@ -113,6 +119,30 @@ namespace Halcyon.Framework.Communications.Services
             }
 
             return publicUrl + SignUpPath;
+        }
+
+        /// <summary>
+        /// The address of the password reset form for the grid info's <c>password</c> key (ADR 0051 decision 9.5): <c>public_url</c> and <c>/password-reset</c>, or <c>null</c> when <c>[PasswordReset] channels</c> names no
+        /// channel (the feature is off), there is no usable <c>public_url</c>, or the operator set <c>[GridInfo] password</c> (an explicit key always wins, even when empty; <paramref name="note"/> then says so).
+        /// </summary>
+        public static string PasswordResetPage(IConfigSource source, out string note)
+        {
+            note = null;
+            string channels = source?.Configs["PasswordReset"]?.Get("channels") ?? String.Empty;
+            if (channels.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length == 0)
+                return null;
+
+            string publicUrl = ReadPublicUrl(source, out string _);
+            if (publicUrl == null)
+                return null;
+
+            if (KeysOf(source.Configs["GridInfo"]).Contains(PasswordKey))
+            {
+                note = "[GridInfo] password is set, so the grid pages' password reset form is not published.";
+                return null;
+            }
+
+            return publicUrl + PasswordResetPath;
         }
 
         /// <summary>
