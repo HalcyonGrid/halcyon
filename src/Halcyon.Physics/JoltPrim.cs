@@ -3902,20 +3902,54 @@ namespace Halcyon.Physics
 
                 lock (_properties)
                 {
-                    // Adjust the move target if it is set.
+                    // Adjust the move target if it is set. What it was is kept: a crossing that is refused resumes the object in this region, and the target is in this region's frame again (ResumePhysicsSync).
                     if (_properties.MoveTargetTau != 0.0)
                     {
+                        if (!_moveTargetWrapped)   // a script's call that came in after _suspended was set has kept what it gave
+                        {
+                            _moveTargetBeforeWrap = _properties.MoveTarget;
+                            _moveTargetWrapped = true;
+                        }
                         _properties.MoveTarget = WrapIntoRegion(_properties.MoveTarget);
                     }
 
                     // Adjust the grab target if it is set.
                     if (_properties.GrabTargetTau != 0.0)
                     {
+                        if (!_grabTargetWrapped)
+                        {
+                            _grabTargetBeforeWrap = _properties.GrabTarget;
+                            _grabTargetWrapped = true;
+                        }
                         _properties.GrabTarget = WrapIntoRegion(_properties.GrabTarget);
                     }
                 }
 
                 _suspendedOn = suspendTime;
+            }
+        }
+
+        // The targets as they were before a crossing's suspend wrapped them into the region entered's frame (handoff brief 123 item A5, review L4), and whether they are wrapped. Under _properties.
+        private LibreMetaverse.Vector3 _moveTargetBeforeWrap, _grabTargetBeforeWrap;
+        private bool _moveTargetWrapped, _grabTargetWrapped;
+
+        /// <summary>The crossing did not happen and the object is here again: a target the suspend (or a script's call after it) put in the region entered's frame is in this region's again, as the script gave it, and does not pull the object 256 m across the region. A target switched off meanwhile stays off.</summary>
+        private void UnwrapTheTargets()
+        {
+            lock (_properties)
+            {
+                if (_moveTargetWrapped)
+                {
+                    _moveTargetWrapped = false;
+                    if (_properties.MoveTargetTau != 0.0f)
+                        _properties.MoveTarget = _moveTargetBeforeWrap;
+                }
+                if (_grabTargetWrapped)
+                {
+                    _grabTargetWrapped = false;
+                    if (_properties.GrabTargetTau != 0.0f)
+                        _properties.GrabTarget = _grabTargetBeforeWrap;
+                }
             }
         }
 
@@ -3954,6 +3988,7 @@ namespace Halcyon.Physics
             if (_suspended)
             {
                 _suspended = false;
+                UnwrapTheTargets();
                 _paceCount = 0;   // the record of positions is of before the suspend: the body may have been put back somewhere else
 
                 if (_isPhysical)

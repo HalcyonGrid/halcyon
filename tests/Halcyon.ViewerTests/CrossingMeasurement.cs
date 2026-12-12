@@ -84,8 +84,8 @@ namespace Halcyon.IntegrationTests.Viewer
             public static readonly Limits Standing2 = new Limits(0.50, StandingDip, 0.65, 0.12, 0.65);
             // standing rider, platform 10 m/s: 16 clean east crossings of 16 (2026-12-10, with the displacement carry, 1-minute load 0.22 to 2.95); the rider's largest pop 0.46 m, dip 0.00 m, speed change 2.99 m/s, border to first update 0.062 s, longest gap 0.062 s; its place error 0.01 to 0.44 m (the acceptance's 0.5 m is met)
             public static readonly Limits Standing10 = new Limits(0.99, StandingDip, 4.79, 0.19, 0.40);
-            // standing rider, platform 20 m/s: 16 clean east crossings of 16 (2026-12-10, with the displacement carry, 1-minute load 0.61 to 3.96); the rider's largest pop 1.21 m, dip 0.08 m, speed change 5.20 m/s, border to first update 0.086 s, longest gap 0.086 s; its place error 0.19 to 0.67 m (5 crossings over the 0.5 m of the acceptance, which is not relaxed) and an update out of order in 4 of the 16: this guard stays [Explicit]
-            public static readonly Limits Standing20 = new Limits(2.12, StandingDip, 8.10, 0.23, 0.43);
+            // standing rider, platform 20 m/s: 16 clean east crossings of 16 (2026-12-11, after stage C8 and the review's fixes, 1-minute load 2.82 to 3.96 at the crossings, up to 13 in the run from other builds); the rider's largest pop 1.02 m, dip 0.00 m, speed change 4.61 m/s (either way), border to first update 0.077 s, longest gap 0.077 s; its place error 0.00 / 0.21 / 0.52 m (one crossing over the 0.5 m of the acceptance, which is not relaxed), nothing out of order. The limits before it (pop 2.12 m, speed change 8.10 m/s, first update 0.23 s, gap 0.43 s) came from the pre-C8 baseline of 2026-12-10 (pop 1.21 m, speed change 5.20 m/s)
+            public static readonly Limits Standing20 = new Limits(1.83, StandingDip, 7.22, 0.22, 0.42);
         }
 
         /// <summary>Every crossing of the scenario came out clean and within the limits.</summary>

@@ -14,6 +14,22 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public const float Reach = 4f;
 
+        /// <summary>
+        /// The longest a ride keeps a rider outside the region that holds it, from the moment the rider is first outside the line (ADR 0050 point 3, the note of 2026-12-11), whatever the ride does: the strip a rider occupies
+        /// past the edge, where only the copy of the neighbour's access data checks it, is bounded in time as it is in depth. A ride that is crossing is out of the scene long before this; the number is for one that is not. Once it
+        /// is over the rider is let go: its own border check treats it as any avatar, and it crosses through the gate of the region entered or is kept inside.
+        /// </summary>
+        public static readonly TimeSpan OutsideLimit = TimeSpan.FromSeconds(5);
+
+        /// <summary>How long a ride that has stopped keeps a rider outside the line (ADR 0050 point 3, the note of 2026-12-11). A ride that crosses stops for about a tenth of a second at the border, which is well inside this.</summary>
+        public static readonly TimeSpan StoppedFor = TimeSpan.FromSeconds(1);
+
+        /// <summary>The speed of the ride's root, in metres a second, under which the ride has stopped (<see cref="StoppedFor"/>).</summary>
+        public const float StoppedSpeed = 0.25f;
+
+        /// <summary>How long what the copy's evaluation needs of a rider (its account class) is kept before the scene thread reads it again: the time a copy of a neighbour's access data is checked in (ADR 0050 point 4).</summary>
+        public static readonly TimeSpan FactsRefresh = TimeSpan.FromSeconds(10);
+
         /// <summary>How long a jump on deck keeps the ride: an avatar in the air that last stood on its ride still rides it for this long, while it is over the ride's bounding box and has touched nothing else (ADR 0050 point 2).</summary>
         public static readonly TimeSpan AirGrace = TimeSpan.FromSeconds(1.5);
 

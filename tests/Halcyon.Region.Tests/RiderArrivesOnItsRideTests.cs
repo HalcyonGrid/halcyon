@@ -132,6 +132,18 @@ namespace Halcyon.Region.Tests
             Assert.That(answer, Is.EqualTo(ChildAgentUpdate2Response.AccessDenied), "the avatar would stand over the parcel that bans it: a rider is not let in by claiming to stand somewhere else");
         }
 
+        /// <summary>A teleport is no crossing: its update may carry the ride fields of an avatar that was standing on a ride (the packing of an update does), and a ride in the destination with the same root id (an OAR loaded into two regions) is not what the teleport lands on (review of A5, L3).</summary>
+        [Test]
+        public void ATeleportUpdateThatNamesARideThatIsHereIsCheckedAtTheTeleportsPositionAndNotAtThatRidesPlace()
+        {
+            m_deck = MakeDeck(new Vector3(4f, 100.5f, AccessCopyWorld.Z - 1.25f), new Vector3(6f, 6f, 0.5f));
+            Holder.Band.landData.SetAccessEntry(Client.AgentId, AccessList.Ban, default(DateTime));   // the parcel at x 0 to 8, y 96 to 112
+
+            ChildAgentUpdate2Response answer = ArriveRaw(m_deck.UUID, OnTheDeck(Vector3.Zero), new Vector3(128f, 128f, AccessCopyWorld.Z), flags: AgentLocomotionFlags.Teleport);
+
+            Assert.That(answer, Is.EqualTo(ChildAgentUpdate2Response.Ok), "the teleport lands at 128, 128, which no parcel bans from: the ride's place is not asked about");
+        }
+
         /// <summary>Where a character that stands on the deck rests, from a settled root avatar of another client over its middle: the place a rider that stood on it is sent with, and the height a standing character has over it.</summary>
         private Vector3 SettledStandingPlace(out Vector3 world)
         {

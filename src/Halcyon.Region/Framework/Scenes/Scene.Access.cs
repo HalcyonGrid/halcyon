@@ -212,6 +212,55 @@ namespace Halcyon.Region.Framework.Scenes
                 (agent, group) => FastConfirmGroupMember(agent, group));
         }
 
+        /// <summary>
+        /// The facts of an avatar a ride-along asks about on the physics thread, which must never wait on a service (ADR 0050 point 6 item 1, the note of 2026-12-11): the account class as <paramref name="isPlusAccount"/> says it
+        /// (null: not known, and then "not a Plus account", the refusing answer), and group membership from what the region already holds (the avatar's client, or the cache of its groups) without a call to the groups service: a membership that
+        /// is not held is "not a member". A fact that is not known never lets anyone in.
+        /// </summary>
+        public AccessAvatar AccessAvatarFromHeldFacts(UUID avatarId, bool? isPlusAccount)
+        {
+            ScenePresence presence = GetScenePresence(avatarId);
+            bool isBot = presence != null && presence.IsBot;
+            UUID botOwner = isBot ? presence.OwnerID : UUID.Zero;
+            return new AccessAvatar(avatarId, isBot, botOwner, () => isPlusAccount == true, (agent, group) => IsHeldGroupMember(agent, group));
+        }
+
+        /// <summary><see cref="AccessAvatarFromHeldFacts"/> with the account class read now, from the user service: for the scene thread, which may wait on it.</summary>
+        public AccessAvatar AccessAvatarWithAccountClass(UUID avatarId)
+        {
+            bool? plus = null;
+            try
+            {
+                UserProfileData profile = CommsManager.UserService.GetUserProfile(avatarId);
+                plus = profile != null && profile.CustomType != null && RegionInfo.IsPlusUser(profile.CustomType);
+            }
+            catch (UserProfileException)
+            {
+                // not known: the refusing answer
+            }
+            return AccessAvatarFromHeldFacts(avatarId, plus);
+        }
+
+        /// <summary>Whether the agent is in the group by what this region holds already: its client's list, or the cache of the groups service's answer. Never calls the groups service, and never waits for a lock another thread holds across such a call.</summary>
+        private bool IsHeldGroupMember(UUID agentId, UUID groupId)
+        {
+            ScenePresence presence = GetScenePresence(agentId);
+            IClientAPI client = presence == null ? null : presence.ControllingClient;
+            if (client != null)
+                return client.IsGroupMember(groupId);
+
+            if (!Monitor.TryEnter(_UserGroups))
+                return false;
+            try
+            {
+                return _UserGroups.TryGetValue(agentId, out UserMembershipInfo membership) && membership.Memberships != null && membership.Memberships.Contains(groupId);
+            }
+            finally
+            {
+                Monitor.Exit(_UserGroups);
+            }
+        }
+
         /// <summary>May the avatar occupy the global position? See <see cref="DecideOccupy"/>.</summary>
         public bool MayOccupy(UUID avatarId, Vector3d globalPosition, bool entering = false)
         {

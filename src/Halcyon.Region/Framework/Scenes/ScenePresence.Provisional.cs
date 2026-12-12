@@ -436,6 +436,7 @@ namespace Halcyon.Region.Framework.Scenes
             ConsiderPassingOnFoot(pa);
 
             UpdateRide();
+            WarmAccessFacts();
 
             Vector3 pos = pa.Position;
             if (!Util.IsValidRegionXY(pos) && !MayStayOutside(pos))

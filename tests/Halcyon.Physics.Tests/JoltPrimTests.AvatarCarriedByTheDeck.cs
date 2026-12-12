@@ -384,5 +384,36 @@ namespace Halcyon.Physics.Tests
                 Assert.That(fastest, Is.LessThan(25f), "and it is not reported flying at the speed of the jump over a step");
             }
         }
+
+        /// <summary>
+        /// The place a rider follows on its deck (what the region records a rider at when the ride's crossing begins, brief 63d-c stage C8) is the place on the deck at every step, the steps without a move of the
+        /// character too, at 20 m/s; a deck it does not follow, and an avatar that follows none, give none.
+        /// </summary>
+        [TestCase(2f)]
+        [TestCase(20f)]
+        public void TheRiderReadsItsPlaceOnTheDeckItFollowsAtEveryStep(float speed)
+        {
+            using (KeepTheFrameCounter())
+            {
+                var r = RiderOnADriven(new Vector3(20f, 60f, Ground + 5f), new Vector3(1f, 0f, 0f));
+                Vector3 along = new Vector3(speed, 0f, 0f);
+                r.drive(along, 0f);
+                Seconds(0.5f);
+                float most = 0f;
+                for (int i = 0; i < 8; i++)
+                {
+                    r.drive(along, 0f);
+                    Step(1);
+                    Assert.That(r.rider.TryGetPlaceOnDeck(r.deck, out Vector3 place), Is.True, "step " + i + ": it follows the deck");
+                    Vector2 expected = PlaceOnTheDeck(r.deck, r.rider);
+                    most = Math.Max(most, Math.Max(Math.Abs(place.X - expected.X), Math.Abs(place.Y - expected.Y)));
+                }
+                Assert.That(most, Is.LessThan(0.02f), "the place is where the rider is on the deck, in the deck's frame");
+
+                JoltPrim other = AddPhysicalBox(new Vector3(60f, 60f, Ground + 5f), new Vector3(2f, 2f, 0.5f), Material.WOOD);
+                Assert.That(r.rider.TryGetPlaceOnDeck(other, out Vector3 _), Is.False, "a deck it does not follow");
+                Assert.That(r.rider.TryGetPlaceOnDeck(null, out Vector3 _), Is.False);
+            }
+        }
     }
 }

@@ -5252,8 +5252,9 @@ namespace Halcyon.Region.Framework.Scenes
                     // In this case, data.Position is good. It may be outside 0 to 256 (a standing rider's, up to the reach past the line: ADR 0050), where no parcel is found and the check would read "no parcel" as "allowed":
                     // the check is made at the position clamped into the region, so the parcel at the edge answers for it.
                     Vector3 parcelCheckPosition = data.Position;
-                    // An avatar that arrives on its ride (ADR 0050 point 6) is put where the ride is now: that is the position that is checked, not the one the message carried, which is the sender's.
-                    if (data.StandingOnGroup != UUID.Zero && ScenePresence.TryPlaceOnRide(this, data.StandingOnGroup, data.StandingOffset, out Vector3 placedOnRide, out UUID _))
+                    // An avatar that arrives on its ride (ADR 0050 point 6) is put where the ride is now: that is the position that is checked, not the one the message carried, which is the sender's. Only a crossing carries a ride:
+                    // a teleport's update may have the fields (the packing of an update does), and a ride of the same id in this region is not what a teleport lands on (review of A5, L3).
+                    if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.StandingOnGroup != UUID.Zero && ScenePresence.TryPlaceOnRide(this, data.StandingOnGroup, data.StandingOffset, out Vector3 placedOnRide, out UUID _))
                         parcelCheckPosition = placedOnRide;
                     Util.ForceValidRegionXY(ref parcelCheckPosition);
                     ILandObject land = LandChannel.GetLandObject(parcelCheckPosition.X, parcelCheckPosition.Y);

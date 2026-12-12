@@ -146,7 +146,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// The guards of a standing rider on the ride platform across the border (handoff brief 63d stage C5, ADR 0050), one for each speed of the platform: 2, 10 and 20 m/s. A guard run is as long as the vehicle guards' (3 sessions,
     /// <c>HALCYON_CROSSING_REPETITIONS</c>; each is an east crossing, asserted, and a west one a minute later, reported); the 16-crossing baseline is <c>CrossingPlatformTests.StandingOnThePlatform</c>. The limits are
     /// <see cref="CrossingMeasurement.Guard.Standing2"/>, <see cref="CrossingMeasurement.Guard.Standing10"/> and <see cref="CrossingMeasurement.Guard.Standing20"/> and the acceptance numbers of the stage; see docs/crossings.md "A standing rider crosses with its ride".
-    /// <para>The 2 m/s and 10 m/s guards passed three runs in a row (brief 123 item A5, the displacement carry); the limits are 1.5 times the largest value of the 16-crossing baseline, with the floors of docs/crossings.md. The 20 m/s guard stays <c>[Explicit]</c>: the acceptance (the rider within 0.5 m of its place, no update out of order, every crossing clean) is not met at that speed, and is not relaxed.</para>
+    /// <para>The 2 m/s and 10 m/s guards passed three runs in a row (brief 123 item A5, the displacement carry); the limits are 1.5 times the largest value of the 16-crossing baseline, with the floors of docs/crossings.md. The 20 m/s guard came off <c>[Explicit]</c> in stage C8 (the rider's place is recorded from the point it follows on the deck, not a step of the deck behind): it passed three runs in a row. Its limits were then re-derived from a 16-crossing baseline of the build after the review (<see cref="CrossingMeasurement.Guard.Standing20"/>, review finding L7) and it was run three times at 8 sessions: two passed and one failed on the place alone (0.61 m against 0.5, one crossing of 24; the baseline had one of 16 at 0.52 m), which is a place over the acceptance in about 5% of crossings, so the guard is <c>[Explicit]</c> again (2026-12-11): see docs/crossings.md "The 20 m/s standing guard's limits from the build after the review".</para>
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -165,7 +165,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        [Explicit("Not met (brief 123 item A5): in the 16-crossing baseline of the displacement carry 5 east crossings put the rider over 0.5 m from its place and 4 had one of the rider's updates out of order, and a 3-session run of this guard left one rider behind; the guard stays explicit until the deck's hold at the border is carried through (docs/crossings.md).")]
+        [Explicit("Back to [Explicit] 2026-12-11 (brief 123 item A5, review finding L7): the rider's place is over the acceptance's 0.5 m in about 5% of crossings at 20 m/s (2 of 40), so an 8-session run fails about one time in three; the acceptance is not relaxed. Run it by hand with the limits of Guard.Standing20; see docs/crossings.md.")]
         public async Task AStandingRiderOnAPlatformAt20MetresASecond()
         {
             AssertStandingRidersRode(await MeasurePlatform(PlatformRide.Standing, Repetitions, 20.0), CrossingMeasurement.Guard.Standing20);

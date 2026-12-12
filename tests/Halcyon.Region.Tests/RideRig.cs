@@ -254,14 +254,14 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>The update of a crossing that carries a ride, sent to this region; the answer is returned (the avatar's presence is <see cref="Presence"/>).</summary>
-        protected ChildAgentUpdate2Response ArriveRaw(UUID ride, Vector3 place, Vector3 position, Vector3? velocity = null, Vector3? own = null, Vector3? floor = null)
+        protected ChildAgentUpdate2Response ArriveRaw(UUID ride, Vector3 place, Vector3 position, Vector3? velocity = null, Vector3? own = null, Vector3? floor = null, AgentLocomotionFlags flags = AgentLocomotionFlags.Crossing)
         {
             ulong now = 1000000UL;
             Presence = ControlsTestKit.Present(Scene, Client, child: true);
             Presence.CrossingClock = () => now;
             Presence.AnimationClock = () => Interlocked.Read(ref m_animationClock);
             Presence.RideClock = () => Interlocked.Read(ref m_rideClock);
-            AgentData update = ControlsTestKit.CrossingUpdate(Client.AgentId, 999UL << 40 | 1000UL << 8, 3);
+            AgentData update = ControlsTestKit.CrossingUpdate(Client.AgentId, 999UL << 40 | 1000UL << 8, 3, flags);
             update.Position = position;
             update.Velocity = velocity ?? Vector3.Zero;
             update.AgentDataCreatedOn = now;

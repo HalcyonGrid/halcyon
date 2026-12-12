@@ -162,11 +162,20 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        /// <summary>A rider whose transit could not begin is put back where it was (ADR 0050 point 7) and resumed: the crossing goes on without it.</summary>
+        /// <summary>
+        /// A rider whose transit could not begin is put back where it was (ADR 0050 point 7) and resumed: the crossing goes on without it. Once: the ride's end does not resume it again (<see cref="SceneObjectGroup.EndTransit"/>
+        /// leaves a rider that was let go be). A rider that is in a transit of its own (a teleport that began after it was recorded) is that transit's: the character is not resumed nor put back, and that transit's end does
+        /// it (review of A5, L5).
+        /// </summary>
         private void LetGoOfRider(StandingRider rider)
         {
-            rider.Presence.LeaveBehind(rider);
-            rider.Character?.Resume(false, null);
+            if (!rider.TryLetGo())
+                return;
+            if (!AvatarIsInTransit(rider.Presence.UUID))
+            {
+                rider.Presence.LeaveBehind(rider);
+                rider.Character?.Resume(false, null);
+            }
             rider.Presence.EndRideAlong(rider);
         }
 
@@ -175,6 +184,8 @@ namespace Halcyon.Region.Framework.Scenes
         {
             foreach (StandingRider rider in grp.RidersAlong)
             {
+                if (rider.IsLetGo)
+                    continue;   // it has no transit of the ride's to tell: it was let go
                 if (!success)
                     rider.GroupResumes = true;   // the ride's own end resumes it with the ride, in one command
                 if (rider.Late)

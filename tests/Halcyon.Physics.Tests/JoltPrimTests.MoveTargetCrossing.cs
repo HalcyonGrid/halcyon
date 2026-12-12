@@ -36,6 +36,25 @@ namespace Halcyon.Physics.Tests
             Assert.That(deck.JoltProperties.MoveTarget.Y, Is.EqualTo(80f).Within(0.01f), "and only along the axis that crosses");
         }
 
+        /// <summary>
+        /// A crossing at a corner (stage C8): each axis is wrapped by one region size on its own, so a target that is past the corner in both is in the frame of the region diagonally across, and a script's chase
+        /// (the target a speed times tau ahead of the object) never needs a second wrap on an axis: that would be a target more than 256 m beyond the line.
+        /// </summary>
+        [TestCase(263f, 261f, 7f, 5f, "north-east")]
+        [TestCase(-3f, 261f, 253f, 5f, "north-west")]
+        [TestCase(263f, -2f, 7f, 254f, "south-east")]
+        [TestCase(-3f, -2f, 253f, 254f, "south-west")]
+        public void AMoveTargetPastACornerIsWrappedOnBothAxes(float x, float y, float wrappedX, float wrappedY, string way)
+        {
+            JoltPrim deck = AHoldingDeck(255f);
+            deck.SuspendPhysicsSync();
+
+            deck.SetMoveToTarget(new Vector3(x, y, Ground + 5f), 0.3f);
+
+            Assert.That(deck.JoltProperties.MoveTarget.X, Is.EqualTo(wrappedX).Within(0.01f), "going " + way + ", x");
+            Assert.That(deck.JoltProperties.MoveTarget.Y, Is.EqualTo(wrappedY).Within(0.01f), "going " + way + ", y");
+        }
+
         [Test]
         public void AMoveTargetSetBeforeTheSuspendIsWrappedByTheSuspendAsBefore()
         {
@@ -68,6 +87,61 @@ namespace Halcyon.Physics.Tests
             deck.SetMoveToTarget(new Vector3(263f, 80f, Ground + 5f), 0.3f);
 
             Assert.That(deck.JoltProperties.MoveTarget.X, Is.EqualTo(263f).Within(0.01f), "the crossing that did not happen: the next call is the script's again, untouched");
+        }
+
+        // ---- a crossing that is refused puts the target back as the script gave it (review of A5, L4)
+
+        [Test]
+        public void ATargetTheSuspendWrappedIsTheScriptsAgainWhenTheCrossingIsRefusedAndTheObjectResumes()
+        {
+            JoltPrim deck = AHoldingDeck(255f);
+            deck.SetMoveToTarget(new Vector3(263f, 80f, Ground + 5f), 0.3f);
+            deck.SuspendPhysicsSync();
+            Assert.That(deck.JoltProperties.MoveTarget.X, Is.EqualTo(7f).Within(0.01f), "the setup: the suspend wrapped it");
+
+            deck.ResumePhysicsSync(false);
+
+            Assert.That(deck.JoltProperties.MoveTarget.X, Is.EqualTo(263f).Within(0.01f), "the object stays in the region left: its target is in that region's frame, as the script gave it, and does not pull it 256 m across the region");
+            Assert.That(deck.JoltProperties.MoveTargetTau, Is.EqualTo(0.3f).Within(0.001f), "and is still on");
+        }
+
+        [Test]
+        public void ATargetSetAfterTheSuspendIsTheScriptsAgainWhenTheObjectResumes()
+        {
+            JoltPrim deck = AHoldingDeck(255f);
+            deck.SuspendPhysicsSync();
+            deck.SetMoveToTarget(new Vector3(263f, 80f, Ground + 5f), 0.3f);
+            Assert.That(deck.JoltProperties.MoveTarget.X, Is.EqualTo(7f).Within(0.01f), "the setup: wrapped as it was set");
+
+            deck.ResumePhysicsSync(false);
+
+            Assert.That(deck.JoltProperties.MoveTarget.X, Is.EqualTo(263f).Within(0.01f));
+        }
+
+        [Test]
+        public void ATargetTheScriptStoppedWhileSuspendedStaysStoppedOnResume()
+        {
+            JoltPrim deck = AHoldingDeck(255f);
+            deck.SetMoveToTarget(new Vector3(263f, 80f, Ground + 5f), 0.3f);
+            deck.SuspendPhysicsSync();
+            deck.SetMoveToTarget(new Vector3(100f, 80f, Ground + 5f), 0f);   // tau 0 stops it
+
+            deck.ResumePhysicsSync(false);
+
+            Assert.That(deck.JoltProperties.MoveTargetTau, Is.EqualTo(0f), "a target switched off is not switched on again by the resume");
+        }
+
+        [Test]
+        public void AGrabTargetTheSuspendWrappedIsGivenBackOnResume()
+        {
+            JoltPrim deck = AHoldingDeck(255f);
+            deck.SetGrabTarget(new Vector3(263f, 80f, Ground + 5f), 0.3f);
+            deck.SuspendPhysicsSync();
+            Assert.That(deck.JoltProperties.GrabTarget.X, Is.EqualTo(7f).Within(0.01f), "the setup");
+
+            deck.ResumePhysicsSync(false);
+
+            Assert.That(deck.JoltProperties.GrabTarget.X, Is.EqualTo(263f).Within(0.01f));
         }
     }
 }

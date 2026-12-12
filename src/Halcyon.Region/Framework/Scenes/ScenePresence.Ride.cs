@@ -40,10 +40,16 @@ namespace Halcyon.Region.Framework.Scenes
         private UUID m_arrivalRide;
         private Vector3 m_arrivalPlace;
 
-        private AccessAvatar m_accessAvatar;
+        private volatile AccessAvatar m_accessAvatar;
+        private long m_accessFactsAt = Never;   // RideClock: when the scene thread last read the facts the copy's evaluation needs (RideAlong.FactsRefresh)
         private StandingRider m_rideAlong;
         private int m_crossingsStartedByPosition;
         private volatile bool m_rideAlongEnded;
+
+        /// <summary>Nothing recorded: the avatar is not outside, or its ride moves.</summary>
+        private const long Never = long.MinValue;
+        private long m_outsideSince = Never;   // RideClock: when the avatar was first outside the line on this ride (the bound in time: RideAlong.OutsideLimit)
+        private long m_stoppedSince = Never;   // RideClock: since when the ride has been stopped with the avatar outside (RideAlong.StoppedFor)
 
         /// <summary>The clock the air grace is measured on, milliseconds; a test drives it.</summary>
         internal Func<long> RideClock = () => Environment.TickCount64;
@@ -94,6 +100,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 m_ride = new RideState(group, RideClock());
                 m_rideAlongEnded = false;
+                ForgetTimeOutside();
             }
             else
                 ride.LastOn = RideClock();
@@ -103,6 +110,13 @@ namespace Halcyon.Region.Framework.Scenes
         {
             m_ride = null;
             m_rideAlongEnded = false;
+            ForgetTimeOutside();
+        }
+
+        private void ForgetTimeOutside()
+        {
+            Volatile.Write(ref m_outsideSince, Never);
+            Volatile.Write(ref m_stoppedSince, Never);
         }
 
         /// <summary>
@@ -130,6 +144,7 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     m_ride = new RideState(standing, now);
                     m_rideAlongEnded = false;
+                    ForgetTimeOutside();
                 }
                 else
                     ride.LastOn = now;
@@ -212,8 +227,8 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// For the update an avatar's message is made from (<see cref="CopyToForRootAgent"/>): the ride it names and its place in the frame of the ride's root, as the physics has both now. Nothing for an avatar that
-        /// rides nothing.
+        /// For the update an avatar's message is made from (<see cref="CopyToForRootAgent"/>): the ride it names and its place in the frame of the ride's root, the place its character follows on the deck. Nothing for an avatar that
+        /// rides nothing, or that follows no point of its ride.
         /// </summary>
         private void FillRide(AgentData cAgent)
         {
@@ -234,8 +249,20 @@ namespace Halcyon.Region.Framework.Scenes
             JoltCharacter pa = PhysicsActor;
             if (ride == null || pa == null)
                 return;
-            if (!TryPlaceOn(ride.Group, pa.Position, out Vector3 place, out SceneObjectGroup _))
+
+            // The place is the one the character follows on the deck (as of the step it was carried at, whatever the deck has done since: a suspended character is not carried). Without one (a jump keeps its ride for the air grace
+            // and follows no point in the air) the two poses give it for a character that is moving as it was (the deck is synced before the characters: a step of the deck apart, 0.28 m at 20 m/s, well inside the margin a
+            // place may be outside the box by). For a character that is suspended they are metres apart, and no place is sent that could be off by more than that margin: the rider names no ride and arrives as a
+            // walker (review of A5, L1).
+            SceneObjectGroup deck = DeckOf(ride.Group);
+            JoltPrim body = deck == null ? null : deck.RootPart.PhysActor;
+            if (body == null || !body.IsPhysical)
                 return;
+            if (!pa.TryGetPlaceOnDeck(body, out Vector3 place))
+            {
+                if (pa.IsSuspended || !TryPlaceOn(ride.Group, pa.Position, out place, out SceneObjectGroup _))
+                    return;
+            }
             cAgent.StandingOnGroup = ride.Group;
             cAgent.StandingOffset = place;
         }
@@ -305,7 +332,7 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             if (!AllowedAtTheEdgeOf(destination, position, dx, dy))
                 return false;
-            if (!TryPlaceOn(root, position, out Vector3 place, out SceneObjectGroup _))
+            if (!TryRecordedPlaceOn(root, pa, position, out Vector3 place))
                 return false;
 
             rider = new StandingRider
@@ -325,6 +352,20 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
+        /// <summary>
+        /// The place the ride-along records for the rider (ADR 0050 point 6 item 3): the place the character follows on the deck, as of the step the physics carried it at, so that it is the place on the deck at any
+        /// moment the crossing begins. A crossing begins in the step's sync of the ride's body (the physics thread), before that step's sync of the characters, so the character's position as the scene has read it
+        /// is a step of the deck behind the deck's: 0.28 m at 20 m/s, the place the region entered then put the rider at. With no point followed (a character that follows none), the place is worked out from the two poses.
+        /// </summary>
+        private bool TryRecordedPlaceOn(UUID group, JoltCharacter character, Vector3 world, out Vector3 place)
+        {
+            SceneObjectGroup deck = DeckOf(group);
+            JoltPrim body = deck == null ? null : deck.RootPart.PhysActor;
+            if (body != null && body.IsPhysical && character.TryGetPlaceOnDeck(body, out place))
+                return true;
+            return TryPlaceOn(group, world, out place, out SceneObjectGroup _);
+        }
+
         private static bool NearTheLine(float coordinate, int direction)
         {
             if (direction > 0)
@@ -334,11 +375,34 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
-        private bool AllowedAtTheEdgeOf(SimpleRegionInfo destination, Vector3 position, int dx, int dy)
+        /// <summary>
+        /// Reads, on the scene thread (the heartbeat), what the copy's evaluation needs of this avatar that only a service knows (its account class), for as long as it rides and again every <see cref="RideAlong.FactsRefresh"/>: the ride's
+        /// crossing begins on the physics thread, where <see cref="AccessFacts"/> must never call one (ADR 0050 point 6 item 1, the note of 2026-12-11).
+        /// </summary>
+        internal void WarmAccessFacts()
+        {
+            if (m_ride == null)
+                return;
+            long now = RideClock();
+            long at = Volatile.Read(ref m_accessFactsAt);
+            if (at != Never && m_accessAvatar != null && now - at < (long)RideAlong.FactsRefresh.TotalMilliseconds)
+                return;
+            m_accessAvatar = m_scene.AccessAvatarWithAccountClass(UUID);
+            Volatile.Write(ref m_accessFactsAt, now);
+        }
+
+        /// <summary>The facts the evaluation of the copy uses: those <see cref="WarmAccessFacts"/> read, or, before it has, what the region holds without a service call (an account class not known is not a Plus account). Safe on the physics thread.</summary>
+        private AccessAvatar AccessFacts()
         {
             AccessAvatar avatar = m_accessAvatar;
             if (avatar == null)
-                m_accessAvatar = avatar = m_scene.AccessAvatarFor(UUID);
+                m_accessAvatar = avatar = m_scene.AccessAvatarFromHeldFacts(UUID, null);
+            return avatar;
+        }
+
+        private bool AllowedAtTheEdgeOf(SimpleRegionInfo destination, Vector3 position, int dx, int dy)
+        {
+            AccessAvatar avatar = AccessFacts();
             double size = Constants.RegionSize;
             float x = Utils.Clamp(position.X - dx * Constants.RegionSize, 0f, Constants.OUTSIDE_REGION_POSITIVE_EDGE);
             float y = Utils.Clamp(position.Y - dy * Constants.RegionSize, 0f, Constants.OUTSIDE_REGION_POSITIVE_EDGE);
@@ -445,10 +509,11 @@ namespace Halcyon.Region.Framework.Scenes
             if (insideX && insideY)
             {
                 m_rideAlongEnded = false;
+                ForgetTimeOutside();
                 return true;
             }
 
-            bool allowed = WithinReach(position) && AllowedOutside(position);
+            bool allowed = WithinReach(position) && WithinTheTimeBound() && AllowedOutside(position);
             m_rideAlongEnded = !allowed;
             return allowed;
         }
@@ -460,11 +525,50 @@ namespace Halcyon.Region.Framework.Scenes
                 && position.Y >= Constants.OUTSIDE_REGION_NEGATIVE_EDGE - reach && position.Y < Constants.OUTSIDE_REGION + reach;
         }
 
+        /// <summary>
+        /// The bound in time on a rider's stay outside the line (ADR 0050 point 3, the note of 2026-12-11): at most <see cref="RideAlong.OutsideLimit"/> from the first time it is asked outside, and not past
+        /// <see cref="RideAlong.StoppedFor"/> of a ride that has stopped. A ride that crosses is gone from the scene before either; for one that parks or only moves along the line, the rider is let go and meets the gate.
+        /// </summary>
+        private bool WithinTheTimeBound()
+        {
+            long now = RideClock();
+            long since = Volatile.Read(ref m_outsideSince);
+            if (since == Never)
+            {
+                Volatile.Write(ref m_outsideSince, now);
+                since = now;
+            }
+            if (now - since > (long)RideAlong.OutsideLimit.TotalMilliseconds)
+                return false;
+
+            if (!RideHasStopped())
+            {
+                Volatile.Write(ref m_stoppedSince, Never);
+                return true;
+            }
+            long stopped = Volatile.Read(ref m_stoppedSince);
+            if (stopped == Never)
+            {
+                Volatile.Write(ref m_stoppedSince, now);
+                return true;
+            }
+            return now - stopped < (long)RideAlong.StoppedFor.TotalMilliseconds;
+        }
+
+        /// <summary>Whether the ride this avatar rides is at rest, or has no body to carry it (<see cref="RideAlong.StoppedSpeed"/>).</summary>
+        private bool RideHasStopped()
+        {
+            RideState ride = m_ride;
+            SceneObjectGroup deck = ride == null ? null : DeckOf(ride.Group);
+            JoltPrim body = deck == null ? null : deck.RootPart.PhysActor;
+            if (body == null || !body.IsPhysical)
+                return true;
+            return body.Velocity.Length() < RideAlong.StoppedSpeed;
+        }
+
         private bool AllowedOutside(Vector3 position)
         {
-            AccessAvatar avatar = m_accessAvatar;
-            if (avatar == null)
-                m_accessAvatar = avatar = m_scene.AccessAvatarFor(UUID);
+            AccessAvatar avatar = AccessFacts();
             double size = Constants.RegionSize;
             Vector3d global = new Vector3d(m_scene.RegionInfo.RegionLocX * size + position.X, m_scene.RegionInfo.RegionLocY * size + position.Y, position.Z);
             return m_scene.DecideOccupy(avatar, global) == AccessDecision.Allowed;

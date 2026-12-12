@@ -5002,6 +5002,7 @@ namespace Halcyon.Region.Framework.Scenes
             // A rider that its ride carries over the line, within the reach and where the neighbour's copy lets it be, starts no crossing of its own: the ride's crossing takes it (ADR 0050 points 5 and 8). Any of the
             // three ending (the ride, the reach, the permission) starts it, in this heartbeat, as for any avatar: the region entered answers it as a walker.
             UpdateRide();
+            WarmAccessFacts();
             if (m_ride != null && !Util.IsValidRegionXY(pos2) && MayStayOutside(pos2) && MayStayOutside(pos))
                 return;
 

@@ -217,6 +217,35 @@ namespace Halcyon.Region.Tests
             Assert.That(rider.RideAlongInProgress, Is.Null, "and its part of the ride-along is over");
         }
 
+        /// <summary>
+        /// The place a rider is recorded at when the ride's own motion begins its crossing (ADR 0050 point 6 item 3, stage C8). The crossing begins in the step's own sync of the ride's body, on the physics thread, before the same
+        /// step's sync of the characters: what the scene has read of the rider then is the step before, which at 20 m/s is 0.33 m behind the deck. The place is read from the point of the deck the character follows, which
+        /// is the place at the step of the deck.
+        /// </summary>
+        [TestCase(2f)]
+        [TestCase(10f)]
+        [TestCase(20f)]
+        public void TheRidesOwnMotionBeginsTheCrossingAndTheRiderIsRecordedAtItsPlaceOnTheDeck(float speed)
+        {
+            Arrange();
+            ScenePresence rider = Rider(east: 1f);
+            Vector3 atRest = PlaceOn(Deck, rider.PhysicsActor.Position);
+            Deck.TimeReceived = Util.GetLongTickCount();   // an object that has just been made does not wait out a region's rez time
+            Drive(Deck, new Vector3(speed, 0f, 0f));
+
+            for (int i = 0; i < 400 && !Deck.InTransit; i++)
+                Step();
+            Assert.That(Deck.InTransit, Is.True, "the setup: the ride's own motion began its crossing");
+            Assert.That(SpinWait.SpinUntil(() => !Deck.InTransit, 60000), Is.True, "the crossing did not end");
+            Assert.That(SpinWait.SpinUntil(() => !Scene.AvatarIsInTransit(rider.UUID), 60000), Is.True, "the rider's transit did not end");
+
+            Assert.That(m_wire.Agents, Has.Count.EqualTo(1), "the rider went along");
+            Vector3 sent = m_wire.Agents[0].StandingOffset;
+            Assert.That(sent.X, Is.EqualTo(atRest.X).Within(0.05f), "its place on the deck is where it stood on it, not a step of the deck behind (" + speed + " m/s)");
+            Assert.That(sent.Y, Is.EqualTo(atRest.Y).Within(0.05f));
+            Assert.That(sent.Z, Is.EqualTo(atRest.Z).Within(0.05f));
+        }
+
         [Test]
         public void ARiderOnARideThatReachedTheLineIsFoundByTheCrossing()
         {
@@ -521,6 +550,30 @@ namespace Halcyon.Region.Tests
             Assert.That(rider.PhysicsActor.IsSuspended, Is.False, "and does not suspend it");
             Assert.That(Neighbour.Scene.GetSceneObjectPart(Deck.UUID), Is.Not.Null, "the ride went on");
             Assert.That(Crossed(other), Is.Not.Null, "with the other rider");
+        }
+
+        /// <summary>
+        /// A rider recorded and suspended with its ride whose own transit (a teleport, say) begins before the ride's riders are begun is let go of by the ride (review of A5, L5): but the character is that other transit's
+        /// now, and neither the ride's letting go nor the ride's own end resumes it; that transit's end does.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ARiderWhoseOwnTransitBeginsAfterItWasRecordedIsLetGoWithoutBeingResumedByTheRide(bool objectRefused)
+        {
+            Arrange();
+            ScenePresence rider = Rider(east: 1f);
+            Shove(4f);
+            Scene.EventManager.OnGroupBeginInTransit += group => ControlsTestKit.PutInTransit(Scene, rider.UUID);   // the ride's riders are recorded and suspended; its own transit begins before they are begun
+            m_wire.RefuseObject = objectRefused;
+
+            Deck.TimeReceived = Util.GetLongTickCount();
+            Deck.SetAbsolutePosition(RootAt, false);
+            Assert.That(SpinWait.SpinUntil(() => !Deck.InTransit, 60000), Is.True, "the crossing did not end");
+            Step(3);
+
+            Assert.That(m_wire.Agents, Has.None.Matches<AgentData>(a => a.AgentID == rider.UUID), "the ride sends no message for it: its transit is another's");
+            Assert.That(rider.PhysicsActor.IsSuspended, Is.True, "the character is the other transit's: it is not resumed by the ride's letting go, nor by the ride's end (" + (objectRefused ? "refused" : "taken") + ")");
+            Assert.That(rider.RideAlongInProgress, Is.Null, "and its part of the ride-along is over");
         }
 
         [Test]

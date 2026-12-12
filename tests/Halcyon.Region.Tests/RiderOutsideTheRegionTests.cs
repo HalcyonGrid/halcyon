@@ -241,6 +241,78 @@ namespace Halcyon.Region.Tests
             Assert.That(Presence.RideAlongEnded, Is.False);
         }
 
+        // ---- the bound in time (ADR 0050 point 3, the note of 2026-12-11): a ride that does not cross does not keep its rider outside
+
+        /// <summary>The ride-along has no clock of its own the test could step: the rider's own clock is the one it measures its time outside on, and the tests move it on in one go.</summary>
+        [Test]
+        public void ARiderOnADeckThatHasParkedOverTheLineIsLetGoAndCrossesByItsOwnPosition()
+        {
+            WithNeighbourToTheEast();
+            MakeTheDeck();
+            PlaceTheRiderOnTheDeck(5f);
+            Presence.Update();
+            Assert.That(Presence.CrossingsStartedByPosition, Is.EqualTo(0), "the setup: for now its ride keeps it, 2 m outside");
+
+            AdvanceRideClock(60000);   // a minute: far beyond any bound a few seconds long
+            Presence.Update();
+
+            Assert.That(Presence.RideAlongEnded, Is.True, "the ride has not crossed in all that time: nothing keeps the rider outside the line");
+            Assert.That(Presence.CrossingsStartedByPosition, Is.EqualTo(1), "it crosses through the gate of the region entered as any avatar does");
+        }
+
+        [Test]
+        public void ARiderOnAStoppedRideIsLetGoWithinAFewSecondsAndOnAMovingOneIsNot()
+        {
+            WithNeighbourToTheEast();
+            MakeTheDeck();
+            PlaceTheRiderOnTheDeck(5f);
+            Presence.Update();
+
+            AdvanceRideClock(300);
+            Presence.Update();
+            Assert.That(Presence.RideAlongEnded, Is.False, "a ride that stops a moment at the line (its script is held there for about a tenth of a second) keeps its rider");
+
+            AdvanceRideClock(2700);   // three seconds in all
+            Presence.Update();
+            Assert.That(Presence.RideAlongEnded, Is.True, "stopped for three seconds with its rider outside the line: let go");
+        }
+
+        [Test]
+        public void ARiderOnADeckThatMovesButDoesNotCrossIsLetGoAfterTheLimitAndNotBefore()
+        {
+            WithNeighbourToTheEast();
+            MakeTheDeck();
+            PlaceTheRiderOnTheDeck(5f);
+            Drive(m_deck, new Vector3(0f, 3f, 0f));   // along the line: the deck moves, and its root never crosses it
+            Step(10);
+            Presence.Update();
+
+            AdvanceRideClock(2000);
+            Presence.Update();
+            Assert.That(Presence.RideAlongEnded, Is.False, "two seconds outside on a moving ride: kept");
+            Assert.That(Presence.CrossingsStartedByPosition, Is.EqualTo(0));
+
+            AdvanceRideClock(60000);
+            Presence.Update();
+            Assert.That(Presence.RideAlongEnded, Is.True, "a ride that moves and does not cross is no reason to keep a rider outside for a minute");
+            Assert.That(Presence.CrossingsStartedByPosition, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ARiderThatCameInsideAndGoesOutAgainHasItsTimeOutsideCountedFromThen()
+        {
+            WithNeighbourToTheEast();
+            MakeTheDeck();
+            PlaceTheRiderOnTheDeck(5f);
+            Drive(m_deck, new Vector3(0f, 3f, 0f));
+            Step(10);
+            Presence.Update();
+            AdvanceRideClock(60000);
+
+            Assert.That(Presence.MayStayOutside(new Vector3(250f, Y, DeckTop + 1.25f)), Is.True, "inside the region: not outside, and nothing to bound");
+            Assert.That(Presence.MayStayOutside(new Vector3(258f, Y, DeckTop + 1.25f)), Is.True, "the minute outside was not this one: a ride's rider that steps back out is given the time again");
+        }
+
         [Test]
         public void ABotNeverRidesAlong()
         {

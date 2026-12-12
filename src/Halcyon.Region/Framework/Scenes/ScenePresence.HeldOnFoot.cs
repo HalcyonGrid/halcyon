@@ -110,6 +110,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             // A rider that its ride carries over the line, within the reach and where the neighbour's copy lets it be, starts no crossing of its own: the ride's crossing takes it (ADR 0050 points 5, 8 and 12), as for a root
             UpdateRide();
+            WarmAccessFacts();
             if (m_ride != null && !Util.IsValidRegionXY(ahead) && MayStayOutside(ahead) && MayStayOutside(pos))
                 return;
 

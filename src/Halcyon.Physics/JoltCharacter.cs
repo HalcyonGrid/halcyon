@@ -426,9 +426,10 @@ namespace Halcyon.Physics
         // velocity match the arrival used to be given (a measure for the kinematic avatar); with no record the match is still the fallback.
         // Between its moves (a character moves every second step, the deck every step) the rider is carried by the deck's step too (CarryBetweenMoves, called by JoltScene.Simulate on the steps without a move), so that it is
         // at its place at any step a viewer's update reads it at: it was a step of the deck behind between moves, 0.3 m at 20 m/s, which is as much as the acceptance's 0.5 m allows.
-        // To revisit when the avatar becomes a dynamic body (brief 108, held): there the contact with the deck carries it, and this block goes. To remove it: delete this block (the fields, RecordTheDeckPoint,
-        // ForgetTheDeckPoint, PutWhereTheDeckHasCarriedIt, CarryBetweenMoves), its calls (two in Move, one in PrimeTheRide, the else branch of JoltScene.Simulate's avatar step, the lastPosition adjustment in SyncWithPhysics) and the tests of JoltPrimTests.AvatarCarriedByTheDeck; the ground's velocity then carries the rider as
-        // ADR physics/0008 says, and the fallback in CarryThePrimedRide is the arrival's velocity match.
+        // To revisit when the avatar becomes a dynamic body (brief 108, held): there the contact with the deck carries it, and this block goes. To remove it: delete this block (its fields, all but _primedRide, which is declared in it but is the arrival's seed and stays: RideRootUuid and Move read it; RecordTheDeckPoint,
+        // ForgetTheDeckPoint, PutWhereTheDeckHasCarriedIt, CarryBetweenMoves, and TryGetPlaceOnDeck with its record, which the region reads a rider's place from), its calls (two in Move, one in PrimeTheRide, one in CarryThePrimedRide: the call of PutWhereTheDeckHasCarriedIt there, so that
+        // `if (!PutWhere...) velocity += floor;` becomes `velocity += floor;`, the else branch of JoltScene.Simulate's avatar step, the lastPosition adjustment in SyncWithPhysics) and the tests of JoltPrimTests.AvatarCarriedByTheDeck; the ground's velocity then carries the rider as
+        // ADR physics/0008 says, and what CarryThePrimedRide does without the displacement is the arrival's velocity match.
 
         /// <summary>What <see cref="PutWhereTheDeckHasCarriedIt"/> shifted the character by in the move being made: the move's velocity read leaves it out.</summary>
         private LibreMetaverse.Vector3 _shiftOfThisMove;
@@ -447,6 +448,41 @@ namespace Halcyon.Physics
 
         /// <summary>A record older than this (ms) is not used: the character was not moved by the ride's move in between (a climb, a hold), and the deck may have gone anywhere.</summary>
         private const ulong DECK_POINT_MAX_AGE_MS = 500;
+
+        /// <summary>
+        /// Where the character stands on the deck it follows, as of the step it was last carried at: its centre in the deck body's frame, with the body and the time. Published whole with each record so that a reader on
+        /// another thread, or in the middle of a step (the crossing of a ride begins in the step's sync of the ride's body, before the sync of the characters), takes the character and the deck at one step and not the deck's
+        /// step and the character's step before it.
+        /// </summary>
+        private sealed class DeckPlace
+        {
+            public readonly BodyID Body;
+            public readonly System.Numerics.Vector3 Centre;
+            public readonly ulong Ticks;
+
+            public DeckPlace(BodyID body, System.Numerics.Vector3 centre, ulong ticks)
+            {
+                Body = body;
+                Centre = centre;
+                Ticks = ticks;
+            }
+        }
+
+        private volatile DeckPlace _deckPlace;
+
+        /// <summary>
+        /// Where the character stands on <paramref name="deck"/>, in the frame of the deck's body (the deck's own position and rotation as the place is read back against), from the point it follows on it (read only: the carry
+        /// is as it was). False when it follows no point of that deck, or one it has not renewed within the age the carry trusts: the caller then works the place out from the poses it has.
+        /// </summary>
+        public bool TryGetPlaceOnDeck(JoltPrim deck, out LibreMetaverse.Vector3 place)
+        {
+            place = default(LibreMetaverse.Vector3);
+            DeckPlace record = _deckPlace;
+            if (record == null || deck == null || record.Body.IsInvalid || !record.Body.Equals(deck.Body)) return false;
+            if (_scene.CharacterTicks() - record.Ticks > DECK_POINT_MAX_AGE_MS) return false;
+            place = PhysUtil.JoltVectorToOmv(record.Centre);
+            return true;
+        }
 
         /// <summary>
         /// What the deck's displacement may exceed the ground velocity's share of it by (m, along the ground). A deck that stops dead or sets off at 20 m/s differs by the speed change times the time between two moves, about
@@ -471,6 +507,12 @@ namespace Halcyon.Physics
             _deckRotationThen = rotation;
             _deckPointLocal = System.Numerics.Vector3.Transform(UnderFoot() - position, System.Numerics.Quaternion.Inverse(rotation));
             _deckPointTicks = _scene.CharacterTicks();
+            PublishTheDeckPlace(deck, position, rotation);
+        }
+
+        private void PublishTheDeckPlace(BodyID deck, System.Numerics.Vector3 deckPosition, System.Numerics.Quaternion deckRotation)
+        {
+            _deckPlace = new DeckPlace(deck, System.Numerics.Vector3.Transform(_character.Position - deckPosition, System.Numerics.Quaternion.Inverse(deckRotation)), _deckPointTicks);
         }
 
         /// <summary>The point under the character's feet: the bottom of its capsule, upright whatever the deck does, where the deck's surface carries it (the capsule's centre would swing with a deck that tilts).</summary>
@@ -482,6 +524,7 @@ namespace Halcyon.Physics
         private void ForgetTheDeckPoint()
         {
             _deckBody = default(BodyID);
+            _deckPlace = null;
         }
 
         /// <summary>
@@ -552,6 +595,7 @@ namespace Halcyon.Physics
             _deckPositionThen = position;
             _deckRotationThen = rotation;
             _deckPointLocal = System.Numerics.Vector3.Transform(UnderFoot() - position, System.Numerics.Quaternion.Inverse(rotation));
+            PublishTheDeckPlace(_deckBody, position, rotation);   // with the move's time, as the record is
             // the record's time is left as the move's: a record is as old as the last time the character's own move used it
         }
 

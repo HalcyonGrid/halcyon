@@ -353,7 +353,7 @@ namespace Halcyon.Region.Framework.Scenes
                         // the riders that were suspended with it are resumed in the same command, and their own border rule applies again
                         List<JoltCharacter> characters = new List<JoltCharacter>();
                         foreach (StandingRider rider in riders)
-                            if (rider.Character != null)
+                            if (rider.Character != null && !rider.IsLetGo)   // one that was let go has been resumed, or is another transit's
                                 characters.Add(rider.Character);
                         if (characters.Count > 0)
                             physActor.Resume(characters);
@@ -363,7 +363,8 @@ namespace Halcyon.Region.Framework.Scenes
                     else
                     {
                         foreach (StandingRider rider in riders)
-                            rider.Character?.Resume(false, null);
+                            if (!rider.IsLetGo)
+                                rider.Character?.Resume(false, null);
                     }
                 }
 

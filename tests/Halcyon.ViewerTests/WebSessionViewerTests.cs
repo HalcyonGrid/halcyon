@@ -32,8 +32,13 @@ namespace Halcyon.IntegrationTests.Viewer
         [OneTimeSetUp]
         public async Task StartTheCopiesThatHaveTheBrowserSession()
         {
+            // The pages' host is a name of its own: another fixture of this run (the TLS tests) registers a region on sim.localhost, which is under "localhost", and the user server then rightly
+            // withholds the sign-in token (no region may be on the pages' host or under it, ADR 0051 decision 10.8). The name resolves to the loopback address as the TLS tests' names do.
+            const string PagesHost = "pages.localhost";
+            if (!TestProxy.ResolvesToLoopback(PagesHost))
+                Assert.Ignore(PagesHost + " does not resolve to the loopback address on this machine: add it to /etc/hosts or use a resolver that follows RFC 6761.");
             int pagesPort = ChildProcess.FreeTcpPort();
-            m_pages = "http://localhost:" + pagesPort;
+            m_pages = "http://" + PagesHost + ":" + pagesPort;
             int userPort = 0;
             m_loginUri = await World.StartOtherUserServer(new Dictionary<string, string>
             {
