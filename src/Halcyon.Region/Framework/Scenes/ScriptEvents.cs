@@ -36,7 +36,7 @@ using System.Text;
 namespace Halcyon.Region.Framework.Scenes
 {
     [Flags]
-    public enum ScriptEvents
+    public enum ScriptEvents : long
     {
         None =                  0,
         attach =                1,
@@ -69,9 +69,13 @@ namespace Halcyon.Region.Framework.Scenes
         // so no stored or wire form carries these numbers.
         bot_update =            1 << 25,
         transaction_result =    1 << 26,
+        on_death =              1 << 27,
         run_time_permissions =  1 << 28,
         touch_end =             1 << 29,
         state_entry =           1 << 30,
-        at_rot_target =         1 << 31,
+        at_rot_target =         1L << 31,
+        on_damage =             1L << 32,
+        final_damage =          1L << 33,
+        // The mask is a long since handoff brief 123 item B6 stage 3: the int had no bit left. It is held in memory only, so no stored or wire form carries these numbers.
     }
 }

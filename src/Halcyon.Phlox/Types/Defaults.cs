@@ -4495,6 +4495,34 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"id"},
                 TableIndex = 640
             }},
+            {"llGetHealth", new FunctionSig {
+                FunctionName =  "llGetHealth",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 641
+            }},
+            {"llDetectedDamage", new FunctionSig {
+                FunctionName =  "llDetectedDamage",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"number"},
+                TableIndex = 642
+            }},
+            {"llAdjustDamage", new FunctionSig {
+                FunctionName =  "llAdjustDamage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Float},
+                ParamNames = new string[] {"number", "new_damage"},
+                TableIndex = 643
+            }},
+            {"llDamage", new FunctionSig {
+                FunctionName =  "llDamage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Float, VarType.Integer},
+                ParamNames = new string[] {"target", "damage", "damage_type"},
+                TableIndex = 644
+            }},
      };
 	}
 }

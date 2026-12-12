@@ -125,6 +125,24 @@ namespace Halcyon.Testing
             m_inner.ClearTerrainMaterials(regionID);
         }
 
+        /// <summary>The region's combat settings as the store has them (null: none stored).</summary>
+        public Halcyon.Region.Framework.Interfaces.RegionCombatSettings LoadRegionCombat(UUID regionID) { return m_inner.LoadRegionCombat(regionID); }
+
+        /// <summary>How many times the region's combat settings were written.</summary>
+        public int RegionCombatStores { get { return System.Threading.Volatile.Read(ref m_combatStores); } }
+        private int m_combatStores;
+
+        /// <summary>While true every write of the combat settings throws (a database that is away).</summary>
+        public volatile bool RegionCombatFailing;
+
+        public void StoreRegionCombat(UUID regionID, Halcyon.Region.Framework.Interfaces.RegionCombatSettings settings)
+        {
+            System.Threading.Interlocked.Increment(ref m_combatStores);
+            if (RegionCombatFailing)
+                throw new InvalidOperationException("the combat settings cannot be written");
+            m_inner.StoreRegionCombat(regionID, settings);
+        }
+
         public void Shutdown() { m_inner.Shutdown(); }
 
         public void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> objectInventories, IEnumerable<KeyValuePair<UUID, IEnumerable<UUID>>> deletedInventoryItems)

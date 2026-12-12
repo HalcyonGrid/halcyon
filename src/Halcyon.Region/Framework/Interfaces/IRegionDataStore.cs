@@ -140,6 +140,12 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <summary>Deletes the region's row (no set and no override: textures, as before).</summary>
         void ClearTerrainMaterials(UUID regionID);
 
+        /// <summary>The region's combat settings, or null when no row was ever stored (database region upgrade 8: <c>regioncombat</c>); null means every default and the "entirely damage-enabled" switch off. Throws when the table cannot be read.</summary>
+        RegionCombatSettings LoadRegionCombat(UUID regionID);
+
+        /// <summary>Writes the region's combat settings in one statement (insert or replace); never touches <c>regionsettings</c> (ADR 0047: a region of the previous minor writes that row whole).</summary>
+        void StoreRegionCombat(UUID regionID, RegionCombatSettings settings);
+
         void Shutdown();
 
         void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> objectInventories,

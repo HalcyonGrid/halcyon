@@ -267,5 +267,17 @@ namespace Halcyon.Phlox.VM
         /// </summary>
         [ProtoMember(27)]
         public string Rezzer;
+
+        /// <summary>The amount of damage of a damage event, as <c>llDetectedDamage</c> answers it (handoff brief 123 item B6 stage 3, members 28 to 30).</summary>
+        [ProtoMember(28)]
+        public float DamageAmount;
+
+        /// <summary>The type of damage of a damage event.</summary>
+        [ProtoMember(29)]
+        public int DamageType;
+
+        /// <summary>The amount before any script changed it.</summary>
+        [ProtoMember(30)]
+        public float DamageOriginal;
     }
 }

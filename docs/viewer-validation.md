@@ -1343,6 +1343,73 @@ The HUD script is the script above with this handler added, worn on a HUD point 
 - [ ] **A teleport forwards nothing.** Teleport from Region A to Region B while holding a key, with the HUD worn. *Good:* the HUD says one line in Region B with the state at that moment (the first state of a region always counts as a change) and then only changes; no line comes twice. **The first line can take seconds** (the viewer's next resend), and that is not a failure. **Record** the time it took and a burst.
 - [ ] **Turned back at the border.** Run at the border with the HUD worn and press the opposite key several times at the line. *Good:* the avatar goes back and forth without freezing and the HUD says each change once; after the last turn it says the state the keys are in. **Record** a HUD that goes quiet.
 
+### Brief 123 item B6: damage and health (10.1)
+
+Automated: `DamageTests` (`tests/Halcyon.ViewerTests`: a region starts with damage off and no `regioncombat` row; the estate manager's "Allow Damage" tells every agent the region flag in `RegionInfo` and `RegionHandshake`, a later agent too, and is stored; an agent who is no manager changes nothing), and in the region's unit tests the damage pipeline, health, death, collisions, the combat log and `llGetEnv` (`DamagePipelineTests`, `CollisionDamageTests`, `AvatarHealthTests`, `DeathTests`, `CombatLogTests`, `CombatSettingsEnvTests`). The headless viewer cannot render the damage icon or the health bar, play the sound, or bump into a cube, and nothing outside the process can post damage, so **what a person sees is only checked here**. Run **region upgrade 8** first. **Use the owner's daily viewer** (stock Firestorm OS) for the numbers below. The viewer draws the damage icon and the health in the top bar from the region's and the parcel's flags, so they show only where damage is on.
+
+Set up on Region A (and Region B for the crossing): make three parcels or use one, and keep a second row of the ground where "Safe (no damage)" is ticked (About Land > Options). Have a cube named **Spike** with this script, which sets what it takes off a hit, and two more cubes, **Zap** and **Armour** (below). Log in as Test User, and as Test Friend in a second viewer where a step says so.
+
+```lsl
+// Spike: a prim with damage: delivers 25 when it is walked into, and is deleted by the touch.
+default
+{
+    state_entry()
+    {
+        llSetDamage(25.0);
+    }
+}
+```
+
+```lsl
+// Zap: touch it and it deals 200 to the toucher, who dies.
+default
+{
+    touch_start(integer n)
+    {
+        llDamage(llDetectedKey(0), 200.0, DAMAGE_TYPE_GENERIC);
+    }
+}
+```
+
+```lsl
+// Armour: worn, it halves what hits its wearer.
+default
+{
+    on_damage(integer n)
+    {
+        integer i;
+        for (i = 0; i < n; i++)
+        {
+            list d = llDetectedDamage(i);
+            llAdjustDamage(i, llList2Float(d, 0) * 0.5);
+        }
+    }
+}
+```
+
+- [ ] **No damage icon on ordinary land.** Stand on a parcel that has "Safe (no damage)" ticked, on a fresh region (the estate window's "Allow Damage" unticked). *Good:* the top bar shows no damage icon and no health. Walk onto a parcel with "Safe (no damage)" **unticked**: the icon and "100%" appear; walk back across the line and they go. **Record** where on the line the icon changes (it follows the parcel the avatar is on).
+- [ ] **The estate checkbox.** Open World > Region/Estate > Region, with the estate manager's rights. *Good:* "Allow Damage" is **unticked** (it showed ticked in nearly every region before this release). Tick it and Apply: the icon and "100%" show everywhere in the region, safe parcels included, and `halcyon-admin running-region combat-show REGION_ID` shows `entireRegionDamage` true. Untick it: the icon goes again from the safe parcels and stays on the parcel with the flag. **Record** a box that is ticked at the start.
+- [ ] **A damage prim.** On the damage parcel, rez **Spike** a few metres in front of you, on the ground (not phantom), and walk into it. *Good:* health goes to **75%**, the cube is **gone**, and the viewer plays its health sound. Repeat on the safe parcel: nothing happens to health, no sound, and the cube **stays**. **Record** a cube that stays on damage land or a health that moves on safe land.
+- [ ] **Health comes back.** After the hit, stay on the damage parcel and watch the percentage. *Good:* it rises by one about every six seconds (75, 76, ... , 100) and the bar follows it. **Record** how long it takes from 75 to 100 (about 150 seconds) and a rise that is not steady.
+- [ ] **Death.** Rez **Zap** on the damage parcel and touch it. *Good:* the alert "You died and have been teleported to your home location" shows, you arrive at your home with **100%**, and your worn objects stay worn. **Record** the exact alert text. Then set the region's death action to 3 (`halcyon-admin running-region combat REGION_ID --death-action 3`) and touch it again: *Good:* no alert, no teleport, you stay where you are at 100%.
+- [ ] **`on_damage` changes a hit.** Attach **Armour** (a cube with that script, worn on the chest) and walk into **Spike** again on the damage parcel. *Good:* health drops by **12 or 13** (87 or 88%), not 25. Detach it and walk into another **Spike**: 25 again. **Record** the drop.
+- [ ] **Health crosses a border.** On the damage parcel of Region A (Region B must have damage on too: its parcel flag or its estate checkbox), take a hit from **Spike** so that you are at about 60% (two hits), and walk across the border into Region B and back. *Good:* still about 60% on each side, plus what regenerated on the way (one point every six seconds), not 100%. Teleport to Region B and back and **Record** the value. **Record** a health that jumped to 100%.
+- [ ] **A seated avatar takes no hit through its seat.** Sit on a cube (a plain one with a sit target is enough), and have Test Friend throw a second **Spike** at it (a physical **Spike**, pushed with `llApplyImpulse`, or one dropped from above). *Good:* the seated avatar's health **does not change** (the hit is on the cube, not on the person: Second Life would share it), and the cube that hit is gone. Stand up and walk into a **Spike**: 25 as before. **Record** a seated avatar that took damage.
+- [ ] **The combat log.** Make a cube that says everything it hears on the combat channel, put it on the damage parcel, and take a hit from **Spike** and then touch **Zap**:
+
+  ```lsl
+  default
+  {
+      state_entry() { llListen(COMBAT_CHANNEL, "", NULL_KEY, ""); }
+      listen(integer ch, string name, key id, string msg) { llOwnerSay((string)(id == COMBAT_LOG_ID) + " " + msg); }
+  }
+  ```
+
+  *Good:* a line starting `1 [` with `"code":"DAMAGE"` and `"damage":25` after the first hit and a `"code":"DEATH"` line with your key as `target` after the second, each from `COMBAT_LOG_ID`, none over 1023 bytes. Wear **Armour** and take a hit again: the line has a `modifications` entry with its prim's key and the script's name. **Record** the lines and a missing death line.
+- [ ] **A script cannot forge the log, and the region can close it.** From a prim that says `llRegionSay(COMBAT_CHANNEL, "x")`, check the listening cube hears it (the key is the prim's, so the first word is `0`). Then `halcyon-admin running-region combat REGION_ID --restrict-combat-log on`: *Good:* the same call is heard by nobody, the region's own lines still come, and `llGetEnv("restrict_combat_log")` says `1`. Turn it off again.
+- [ ] **A hidden avatar is not announced.** Close the parcel as in the closed-parcel items above (About Land, the parcel's privacy options: avatars on it are seen only on it) and keep Test Friend on it, with the listening cube **outside** the parcel (on neighbouring land that has the damage flag). Have Test Friend take a hit. *Good:* the cube outside hears no line naming Test Friend, and the cube on the parcel hears it. **Record** a line that leaks.
+- [ ] **The operator's settings.** `halcyon-admin running-region combat REGION_ID --damage-limit 10` and walk into **Spike**. *Good:* health drops by **10**, and `llGetEnv("damage_limit")` says `10.0`; `--damage-limit 0` puts it back. A value outside its range (`--invulnerability-time 61`) is refused by the command and nothing changes.
+
 ### Brief 123 item L1: scripted pass and ban lists (10.1)
 
 Automated: `LslLandListsTests` (the six functions, `hours`, a repeat call, the group power each list asks, the land update, a viewer's edit), `ParcelAccessListTests`, `ParcelAccessListGuardTests` and `LandAccessListStoreTests` (MySQL). What no test can see is what the viewer's About Land shows for a timed entry: the region sends the moment the entry expires in seconds since 1970, the wiki does not say what the field holds; the reading (read from the viewer's source: the list shows the field minus the viewer's clock, and the ban-duration dialog sends an absolute time) is checked by the steps below.

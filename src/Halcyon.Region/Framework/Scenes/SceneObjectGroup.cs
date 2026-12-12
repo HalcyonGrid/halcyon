@@ -419,8 +419,65 @@ namespace Halcyon.Region.Framework.Scenes
                     ((m_aggregateScriptEvents & ScriptEvents.collision_end) != 0) ||
                     ((m_aggregateScriptEvents & ScriptEvents.land_collision) != 0) ||
                     ((m_aggregateScriptEvents & ScriptEvents.land_collision_start) != 0) ||
-                    ((m_aggregateScriptEvents & ScriptEvents.land_collision_end) != 0);
+                    ((m_aggregateScriptEvents & ScriptEvents.land_collision_end) != 0) ||
+                    WantsDamageCollisions;
             }
+        }
+
+        /// <summary>Whether the region needs this object's collision events for damage (ADR scripting/0010 point 9): a prim of it has damage to deliver, a handler for <c>on_damage</c> or <c>final_damage</c>, or the root's rez flag says it dies on a collision.</summary>
+        internal bool WantsDamageCollisions
+        {
+            get
+            {
+                if ((m_aggregateScriptEvents & (ScriptEvents.on_damage | ScriptEvents.final_damage)) != 0)
+                    return true;
+
+                if (m_rootPart != null && m_rootPart.DieOnCollide)
+                    return true;
+
+                return HasDamagePrim;
+            }
+        }
+
+        /// <summary>Whether any prim of the object has a damage that is not 0: what it delivers when it touches, and the reason it takes no impact damage of its own. An object that damage is barred from has none, whatever it stored.</summary>
+        internal bool HasDamagePrim
+        {
+            get
+            {
+                if (m_rootPart != null && m_rootPart.DamageBarred)
+                    return false;
+
+                bool found = false;
+                ForEachPart(part =>
+                {
+                    if (part.Damage != 0f)
+                        found = true;
+                });
+                return found;
+            }
+        }
+
+        private int m_damageDeliveryClaimed;
+
+        /// <summary>
+        /// Claims the one delivery this object makes (a damage prim delivers once, then dies): true for the first caller only, from any thread. A claim the region's frame could not use is given back with <see cref="ReleaseDamageDelivery"/>.
+        /// </summary>
+        internal bool TryClaimDamageDelivery()
+        {
+            return Interlocked.CompareExchange(ref m_damageDeliveryClaimed, 1, 0) == 0;
+        }
+
+        internal void ReleaseDamageDelivery()
+        {
+            Volatile.Write(ref m_damageDeliveryClaimed, 0);
+        }
+
+        private int m_deletionByCollisionQueued;
+
+        /// <summary>Marks an object that dies on a collision as queued for the region's frame: true for the first caller only, so that however many touches it has before the frame, it is queued once.</summary>
+        internal bool TryMarkForDeletionByCollision()
+        {
+            return Interlocked.CompareExchange(ref m_deletionByCollisionQueued, 1, 0) == 0;
         }
 
         /// <summary>
@@ -1979,6 +2036,9 @@ namespace Halcyon.Region.Framework.Scenes
             m_scene.EventManager.TriggerParcelPrimCountTainted();
             m_rootPart.ScheduleFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
             m_rootPart.ClearUndoState();
+
+            // an object put on the ground where damage is off carries none from now on (ADR scripting/0010 Amendment A3)
+            m_scene.BarDamageWhereOff(this, null);
         }
 
         public void DetachToInventoryPrep()

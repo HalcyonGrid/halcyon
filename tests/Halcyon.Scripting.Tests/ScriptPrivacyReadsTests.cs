@@ -99,6 +99,8 @@ namespace Halcyon.Scripting.Tests
                 new Row("llGetBoundingBox", "llList2CSV(llGetBoundingBox(\"{K}\"))"),
                 new Row("iwGetWorldBoundingBox", "llList2CSV(iwGetWorldBoundingBox(\"{K}\"))"),
                 new Row("llOverMyLand", "(string)llOverMyLand(\"{K}\")"),
+                new Row("llGetHealth", "(string)llGetHealth(\"{K}\")"),
+                new Row("llGetObjectDetails OBJECT_HEALTH, OBJECT_DAMAGE, OBJECT_DAMAGE_TYPE", "llList2CSV(llGetObjectDetails(\"{K}\", [OBJECT_HEALTH, OBJECT_DAMAGE, OBJECT_DAMAGE_TYPE]))"),
                 new Row("iwGetAgentData DATA_ONLINE (the shortcut that a present avatar is online)", "iwGetAgentData(\"{K}\", DATA_ONLINE)"),
             };
 

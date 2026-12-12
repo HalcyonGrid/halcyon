@@ -792,6 +792,8 @@ namespace Halcyon.Region.Tests
             public StoredTerrainMaterials LoadTerrainMaterials(UUID regionID) { Count(); return m_inner.LoadTerrainMaterials(regionID); }
             public void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value) { Count(); m_inner.StoreTerrainMaterials(regionID, value); }
             public void ClearTerrainMaterials(UUID regionID) { Count(); m_inner.ClearTerrainMaterials(regionID); }
+            public RegionCombatSettings LoadRegionCombat(UUID regionID) { Count(); return m_inner.LoadRegionCombat(regionID); }
+            public void StoreRegionCombat(UUID regionID, RegionCombatSettings settings) { Count(); m_inner.StoreRegionCombat(regionID, settings); }
             public void Shutdown() { m_inner.Shutdown(); }
             public void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> objectInventories, IEnumerable<KeyValuePair<UUID, IEnumerable<UUID>>> deletedInventoryItems)
             {

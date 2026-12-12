@@ -52,13 +52,15 @@ AgentPutMessage
   StandingOffset = null
   OwnVelocity = null
   FloorVelocity = null
+  HealthMissing = null
+  InvulnerableMilliseconds = null
 written again byte[26]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
 === Empty
-written byte[67]
+written byte[76]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 72 00 82 01 05 25 00 00 80 3f 8a 01 05 25 00 00 80 3f
 0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00 ea 02 00 f2 02 00 fa 02 00
-0040: 82 03 00
+0040: 82 03 00 8d 03 00 00 00 00 90 03 00
 read back
 AgentPutMessage
   AgentId = Guid 00000000-0000-0000-0000-000000000000
@@ -120,12 +122,14 @@ AgentPutMessage
   StandingOffset = Vector3 0 0 0
   OwnVelocity = Vector3 0 0 0
   FloorVelocity = Vector3 0 0 0
-written again byte[67]
+  HealthMissing = float 0
+  InvulnerableMilliseconds = Int32 0
+written again byte[76]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 72 00 82 01 05 25 00 00 80 3f 8a 01 05 25 00 00 80 3f
 0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00 ea 02 00 f2 02 00 fa 02 00
-0040: 82 03 00
+0040: 82 03 00 8d 03 00 00 00 00 90 03 00
 === Full
-written byte[1154]
+written byte[1172]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -162,7 +166,7 @@ written byte[1154]
 0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a ea 02 12 09 00 00 00 00 00
 0440: 00 00 40 11 80 00 00 00 00 00 00 7b f2 02 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41 fa 02
 0460: 0f 0d 00 00 fb 42 15 00 00 7a c3 1d 00 00 fa 41 82 03 0f 0d 00 00 fd 42 15 00 00 7c c3 1d 00 00
-0480: fc 41
+0480: fc 41 8d 03 00 40 1f 43 90 03 ff 8a f8 ff ff ff ff ff ff 01
 read back
 AgentPutMessage
   AgentId = Guid 00000000-0000-4000-8000-000000000002
@@ -290,7 +294,9 @@ AgentPutMessage
   StandingOffset = Vector3 124.5 -248 31
   OwnVelocity = Vector3 125.5 -250 31.25
   FloorVelocity = Vector3 126.5 -252 31.5
-written again byte[1154]
+  HealthMissing = float 159.25
+  InvulnerableMilliseconds = Int32 -129665
+written again byte[1172]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -327,7 +333,7 @@ written again byte[1154]
 0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a ea 02 12 09 00 00 00 00 00
 0440: 00 00 40 11 80 00 00 00 00 00 00 7b f2 02 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41 fa 02
 0460: 0f 0d 00 00 fb 42 15 00 00 7a c3 1d 00 00 fa 41 82 03 0f 0d 00 00 fd 42 15 00 00 7c c3 1d 00 00
-0480: fc 41
+0480: fc 41 8d 03 00 40 1f 43 90 03 ff 8a f8 ff ff ff ff ff ff 01
 === an empty message
 read
 AgentPutMessage
@@ -379,6 +385,8 @@ AgentPutMessage
   StandingOffset = null
   OwnVelocity = null
   FloorVelocity = null
+  HealthMissing = null
+  InvulnerableMilliseconds = null
 written byte[26]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
 === a full message with fields 99999 of every wire type added
@@ -509,7 +517,9 @@ AgentPutMessage
   StandingOffset = Vector3 124.5 -248 31
   OwnVelocity = Vector3 125.5 -250 31.25
   FloorVelocity = Vector3 126.5 -252 31.5
-written byte[1154]
+  HealthMissing = float 159.25
+  InvulnerableMilliseconds = Int32 -129665
+written byte[1172]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -546,6 +556,6 @@ written byte[1154]
 0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a ea 02 12 09 00 00 00 00 00
 0440: 00 00 40 11 80 00 00 00 00 00 00 7b f2 02 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41 fa 02
 0460: 0f 0d 00 00 fb 42 15 00 00 7a c3 1d 00 00 fa 41 82 03 0f 0d 00 00 fd 42 15 00 00 7c c3 1d 00 00
-0480: fc 41
+0480: fc 41 8d 03 00 40 1f 43 90 03 ff 8a f8 ff ff ff ff ff ff 01
 === a truncated full message
-EXCEPTION System.IO.EndOfStreamException
+EXCEPTION System.OverflowException

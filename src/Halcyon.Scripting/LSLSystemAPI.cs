@@ -366,7 +366,7 @@ namespace Halcyon.Scripting
 
         public void SetScriptEventFlags()
         {
-            int eventFlags = 0;
+            long eventFlags = 0;
 
             if (_thisScript.ScriptState.GeneralEnable && _thisScript.ScriptState.Enabled            // Scripts enabled, and Running checked?
                 && (_thisScript.ScriptState.LocalDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None)) // not parcel disabled or crossing wait
@@ -380,102 +380,111 @@ namespace Halcyon.Scripting
             m_host.SetScriptEvents(_thisScript.ItemId, eventFlags);
         }
 
-        private int MapToEventFlag(Halcyon.Phlox.Types.SupportedEventList.Events evt)
+        private long MapToEventFlag(Halcyon.Phlox.Types.SupportedEventList.Events evt)
         {
             switch (evt)
             {
                 case Halcyon.Phlox.Types.SupportedEventList.Events.AT_ROT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.at_rot_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.at_rot_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.AT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.at_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.at_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.ATTACH:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.attach;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.attach;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.BOT_UPDATE:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.bot_update;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.bot_update;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.collision;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.control;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.control;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.DATASERVER:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.dataserver;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.dataserver;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.EMAIL:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.email;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.email;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.HTTP_RESPONSE:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.http_response;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.http_response;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LISTEN:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.listen;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.listen;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MONEY:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.money;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.money;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_ROT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_rot_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_rot_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.OBJECT_REZ:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.object_rez;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.object_rez;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.REMOTE_DATA:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.remote_data;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.remote_data;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.RUN_TIME_PERMISSIONS:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.run_time_permissions;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.run_time_permissions;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.state_entry;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.state_entry;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_EXIT:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.state_exit;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.state_exit;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TIMER:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.timer;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.timer;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.touch;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.CHANGED:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.changed;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.changed;
+
+                case Halcyon.Phlox.Types.SupportedEventList.Events.ON_DEATH:
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.on_death;
+
+                case Halcyon.Phlox.Types.SupportedEventList.Events.ON_DAMAGE:
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.on_damage;
+
+                case Halcyon.Phlox.Types.SupportedEventList.Events.FINAL_DAMAGE:
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.final_damage;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TRANSACTION_RESULT:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.transaction_result;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.transaction_result;
             }
 
             return 0;
@@ -6112,9 +6121,10 @@ namespace Halcyon.Scripting
             return String.Empty;
         }
 
+        /// <summary>What a hit by the script's prim takes off, -100 to 100 (the prim's damage type is not changed). A value out of range is cut to it and one that is not a number is 0; no delay.</summary>
         public void llSetDamage(float damage)
         {
-            NotImplemented("llSetDamage");
+            m_host.Damage = damage;
         }
 
         public void llTeleportAgentHome(string agent)
@@ -9952,6 +9962,22 @@ namespace Halcyon.Scripting
                         float collisionVolume = (float)rules.GetLSLFloatItem(idx++);
                         SetCollisionSoundRule(links, collisionSound, collisionVolume);
                         break;
+                    case (int)ScriptBaseClass.PRIM_DAMAGE:
+                        // [ PRIM_DAMAGE, float damage, integer damage_type ]: what llSetDamage sets and the type with it, for each linked prim (brief 123 item B6: LSLSystemAPI.Damage.cs). The part cuts the amount to -100 to 100.
+                        if (remain < 2)
+                            return;
+
+                        float primDamage = (float)rules.GetLSLFloatItem(idx++);
+                        int primDamageType = rules.GetLSLIntegerItem(idx++);
+                        SetDamageRule(links, primDamage, primDamageType);
+                        break;
+                    case (int)ScriptBaseClass.PRIM_HEALTH:
+                        // [ PRIM_HEALTH, float health ]: the prim's own health, for each linked prim
+                        if (remain < 1)
+                            return;
+
+                        SetHealthRule(links, (float)rules.GetLSLFloatItem(idx++));
+                        break;
                     case (int)ScriptBaseClass.PRIM_PHYSICS_SHAPE_TYPE:
                         if (remain < 1)
                             return;
@@ -11544,6 +11570,29 @@ namespace Halcyon.Scripting
                                 GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
                             else
                                 AddCollisionSoundRule(o as SceneObjectPart, res);
+                        }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_DAMAGE:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                            {
+                                res.Add((o as SceneObjectPart).Damage);
+                                res.Add((o as SceneObjectPart).DamageType);
+                            }
+                        }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_HEALTH:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                                res.Add((o as SceneObjectPart).Health);
                         }
                         break;
 

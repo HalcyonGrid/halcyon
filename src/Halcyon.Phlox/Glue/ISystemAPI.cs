@@ -665,5 +665,9 @@ namespace Halcyon.Phlox.Glue
         int llGetGameControlMode(string id);
         LSLList llGetGameControlModeAxes(string id);
         int llGetGameControlModeButtons(string id);
+        float llGetHealth(string id);
+        LSLList llDetectedDamage(int number);
+        void llAdjustDamage(int number, float new_damage);
+        void llDamage(string target, float damage, int damage_type);
     }
 }

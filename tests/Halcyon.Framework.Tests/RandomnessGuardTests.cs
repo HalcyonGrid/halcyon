@@ -52,6 +52,7 @@ namespace Halcyon.Framework.Tests
             ("Halcyon.Region/Framework/Scenes/SurroundingRegionManager.cs", @"Util\.RandomClass\.Next\(NEIGHBOR", "when a region next reconciles with its neighbours (jitter)"),
             ("Halcyon.Region/Framework/Scenes/Scene.cs", @"Random random = new Random\(\)", "where local object ids start: local ids are in every object update the viewer is sent"),
             ("Halcyon.Region/Framework/Scenes/Scene.cs", @"Util\.RandomClass\.Next\(0, telehub", "which spawn point a telehub arrival is given"),
+            ("Halcyon.Region/CoreModules/Avatar/Combat/DamageModule.cs", @"Util\.RandomClass\.Next\(0, hub\.SpawnPos", "which spawn point of the telehub an avatar is sent to when it dies (death action 2)"),
             ("Halcyon.Region/OptionalModules/World/TreePopulator/TreePopulatorModule.cs", @"Util\.RandomClass", "where trees grow and die"),
             ("Halcyon.Scripting/LSLSystemAPI.cs", @"s_random = Random\.Shared", "llFrand and llRound-style functions a script calls: a script's own dice, documented as not secure"),
             ("Halcyon.Scripting/LSLSystemAPI.cs", @"Random rand = new Random\(\)", "llListRandomize: a script's shuffle"),

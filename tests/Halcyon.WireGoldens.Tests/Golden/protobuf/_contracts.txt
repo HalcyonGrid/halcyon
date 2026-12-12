@@ -101,6 +101,8 @@ Halcyon.Framework.Communications.Messages.AgentPutMessage
   46 StandingOffset Nullable`1
   47 OwnVelocity Nullable`1
   48 FloorVelocity Nullable`1
+  49 HealthMissing Nullable`1
+  50 InvulnerableMilliseconds Nullable`1
 Halcyon.Framework.Communications.Messages.ControlsForwardMessage
   1 SenderRegion UInt64
   2 Epoch UInt32
@@ -371,6 +373,9 @@ Halcyon.Phlox.VM.DetectVariables
   25 TouchUV Vector3
   26 BotID String
   27 Rezzer String
+  28 DamageAmount Single
+  29 DamageType Int32
+  30 DamageOriginal Single
 Halcyon.Phlox.VM.EventInfo
   1 StateId Int32
   2 EventName String
@@ -629,6 +634,9 @@ Halcyon.Region.Data.Thoosa.Serialization.SceneObjectPartSnapshot
   62 StreamingCost Single
   63 KeyframeAnimation KeyframeAnimationSnapshot
   64 ServerFlags ServerPrimFlags
+  65 Damage Nullable`1
+  66 DamageType Nullable`1
+  67 Health Nullable`1
 Halcyon.Region.Data.Thoosa.Serialization.TaskInventoryItemSnapshot
   1 ItemId Guid
   2 AssetId Guid

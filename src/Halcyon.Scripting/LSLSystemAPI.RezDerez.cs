@@ -90,8 +90,8 @@ namespace Halcyon.Scripting
             if (root == null)
                 return;
 
-            // the flags: the three of the object's physics state in one change, so that it is made physical already moving; DIE_ON_COLLIDE, DIE_ON_NOENTRY, NO_COLLIDE_OWNER and NO_COLLIDE_FAMILY are accepted and
-            // not enforced yet (they need the collision and damage rules of a later batch: docs/lsl-coverage.md), which can only leave an object alive and colliding as any rezzed object does
+            // the flags: the three of the object's physics state in one change, so that it is made physical already moving; DIE_ON_COLLIDE, NO_COLLIDE_OWNER and NO_COLLIDE_FAMILY are kept on the root prim and
+            // act on collisions (ADR scripting/0010 point 9); DIE_ON_NOENTRY is accepted and does nothing (it needs the parcel entry rules: docs/lsl-coverage.md)
             bool temporary = (set.Flags & ScriptBaseClass.REZ_FLAG_TEMP) != 0 || (root.Flags & PrimFlags.TemporaryOnRez) != 0;
             bool physical = (set.Flags & ScriptBaseClass.REZ_FLAG_PHYSICAL) != 0 || (root.Flags & PrimFlags.Physics) != 0;
             if (physical && (root.Flags & PrimFlags.Physics) == 0 && ExceedsPhysicalLimit(group))
@@ -101,6 +101,12 @@ namespace Halcyon.Scripting
                 group.UpdateFlags(physical, temporary, phantom, root.VolumeDetectActive, null);
             if ((set.Flags & ScriptBaseClass.REZ_FLAG_BLOCK_GRAB_OBJECT) != 0)
                 root.SetBlockGrabObject(true);
+            if ((set.Flags & ScriptBaseClass.REZ_FLAG_DIE_ON_COLLIDE) != 0)
+                root.DieOnCollide = true;
+            if ((set.Flags & ScriptBaseClass.REZ_FLAG_NO_COLLIDE_OWNER) != 0)
+                root.NoCollideOwner = true;
+            if ((set.Flags & ScriptBaseClass.REZ_FLAG_NO_COLLIDE_FAMILY) != 0)
+                root.NoCollideFamily = true;
 
             if (set.HasVel)
             {
@@ -130,6 +136,18 @@ namespace Halcyon.Scripting
                 JoltPrim physics = root.PhysActor;
                 if (physics != null)
                     physics.LockAngularMotion(new LSL_Vector(set.LockAxes.X != 0f ? 1f : 0f, set.LockAxes.Y != 0f ? 1f : 0f, set.LockAxes.Z != 0f ? 1f : 0f));
+            }
+
+            if (set.HasDamage || set.HasDamageType)
+            {
+                // every prim of the object: the template's own values stay for the one the options do not name, and the part cuts the amount to -100 to 100
+                foreach (SceneObjectPart part in group.GetParts())
+                {
+                    if (set.HasDamage)
+                        part.Damage = set.Damage;
+                    if (set.HasDamageType)
+                        part.DamageType = set.DamageType;
+                }
             }
 
             if (set.HasSound && FindRezSound(set.Sound, out UUID sound))

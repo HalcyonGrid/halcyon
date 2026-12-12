@@ -31,6 +31,9 @@ DetectVariables
   TouchUV = Vector3 0 0 0
   BotID = null
   Rezzer = null
+  DamageAmount = float 0
+  DamageType = Int32 0
+  DamageOriginal = float 0
 written again byte[27]
 0000: 8a 01 00 92 01 00 9a 01 00 a2 01 00 aa 01 00 b2 01 00 ba 01 00 c2 01 00 ca 01 00
 === Empty
@@ -66,11 +69,14 @@ DetectVariables
   TouchUV = Vector3 0 0 0
   BotID = ""
   Rezzer = ""
+  DamageAmount = float 0
+  DamageType = Int32 0
+  DamageOriginal = float 0
 written again byte[46]
 0000: 12 00 1a 00 2a 00 32 00 8a 01 00 92 01 00 9a 01 05 25 00 00 80 3f a2 01 00 aa 01 00 b2 01 00 ba
 0020: 01 00 c2 01 00 ca 01 00 d2 01 00 da 01 00
 === Full
-written byte[318]
+written byte[342]
 0000: 12 11 76 61 6c 75 65 20 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4
 0020: b8 ad f0 9f 98 80 20 b6 d8 ff ff ff ff ff ff ff 01 2a 11 76 61 6c 75 65 20 36 20 c3 a9 e4 b8 ad
 0040: f0 9f 98 80 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 ed b0 ff ff ff ff ff ff
@@ -80,7 +86,8 @@ written byte[318]
 00c0: b4 41 15 00 00 30 c2 1d 00 00 b0 40 b2 01 0f 0d 00 00 bc 41 15 00 00 38 c2 1d 00 00 b8 40 ba 01
 00e0: 0f 0d 00 00 c4 41 15 00 00 40 c2 1d 00 00 c0 40 c2 01 0f 0d 00 00 cc 41 15 00 00 48 c2 1d 00 00
 0100: c8 40 ca 01 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00 d0 40 d2 01 12 76 61 6c 75 65 20 32 37 20
-0120: c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80
+0120: c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80 e5 01
+0140: 00 00 13 42 e8 01 c9 92 fe ff ff ff ff ff ff 01 f5 01 00 00 1d 42
 read back
 DetectVariables
   GrabPbuf1Deprecated = null
@@ -110,7 +117,10 @@ DetectVariables
   TouchUV = Vector3 26.5 -52 6.5
   BotID = "value 27 é中😀"
   Rezzer = "value 28 é中😀"
-written again byte[318]
+  DamageAmount = float 36.75
+  DamageType = Int32 -30391
+  DamageOriginal = float 39.25
+written again byte[342]
 0000: 12 11 76 61 6c 75 65 20 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4
 0020: b8 ad f0 9f 98 80 20 b6 d8 ff ff ff ff ff ff ff 01 2a 11 76 61 6c 75 65 20 36 20 c3 a9 e4 b8 ad
 0040: f0 9f 98 80 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 ed b0 ff ff ff ff ff ff
@@ -120,7 +130,8 @@ written again byte[318]
 00c0: b4 41 15 00 00 30 c2 1d 00 00 b0 40 b2 01 0f 0d 00 00 bc 41 15 00 00 38 c2 1d 00 00 b8 40 ba 01
 00e0: 0f 0d 00 00 c4 41 15 00 00 40 c2 1d 00 00 c0 40 c2 01 0f 0d 00 00 cc 41 15 00 00 48 c2 1d 00 00
 0100: c8 40 ca 01 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00 d0 40 d2 01 12 76 61 6c 75 65 20 32 37 20
-0120: c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80
+0120: c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80 e5 01
+0140: 00 00 13 42 e8 01 c9 92 fe ff ff ff ff ff ff 01 f5 01 00 00 1d 42
 === an empty message
 read
 DetectVariables
@@ -151,6 +162,9 @@ DetectVariables
   TouchUV = Vector3 0 0 0
   BotID = null
   Rezzer = null
+  DamageAmount = float 0
+  DamageType = Int32 0
+  DamageOriginal = float 0
 written byte[27]
 0000: 8a 01 00 92 01 00 9a 01 00 a2 01 00 aa 01 00 b2 01 00 ba 01 00 c2 01 00 ca 01 00
 === a full message with fields 99999 of every wire type added
@@ -183,7 +197,10 @@ DetectVariables
   TouchUV = Vector3 26.5 -52 6.5
   BotID = "value 27 é中😀"
   Rezzer = "value 28 é中😀"
-written byte[318]
+  DamageAmount = float 36.75
+  DamageType = Int32 -30391
+  DamageOriginal = float 39.25
+written byte[342]
 0000: 12 11 76 61 6c 75 65 20 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4
 0020: b8 ad f0 9f 98 80 20 b6 d8 ff ff ff ff ff ff ff 01 2a 11 76 61 6c 75 65 20 36 20 c3 a9 e4 b8 ad
 0040: f0 9f 98 80 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 ed b0 ff ff ff ff ff ff
@@ -193,6 +210,7 @@ written byte[318]
 00c0: b4 41 15 00 00 30 c2 1d 00 00 b0 40 b2 01 0f 0d 00 00 bc 41 15 00 00 38 c2 1d 00 00 b8 40 ba 01
 00e0: 0f 0d 00 00 c4 41 15 00 00 40 c2 1d 00 00 c0 40 c2 01 0f 0d 00 00 cc 41 15 00 00 48 c2 1d 00 00
 0100: c8 40 ca 01 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00 d0 40 d2 01 12 76 61 6c 75 65 20 32 37 20
-0120: c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80
+0120: c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80 e5 01
+0140: 00 00 13 42 e8 01 c9 92 fe ff ff ff ff ff ff 01 f5 01 00 00 1d 42
 === a truncated full message
 EXCEPTION System.IO.EndOfStreamException

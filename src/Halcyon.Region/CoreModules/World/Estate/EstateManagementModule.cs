@@ -126,10 +126,24 @@ namespace Halcyon.Region.CoreModules.World.Estate
             else
                 m_scene.RegionInfo.RegionSettings.BlockFly = false;
 
-            if (allowDamage)
-                m_scene.RegionInfo.RegionSettings.AllowDamage = true;
-            else
-                m_scene.RegionInfo.RegionSettings.AllowDamage = false;
+            // "Allow Damage" is the region's own switch for damage everywhere in it (ADR scripting/0010 point 2 and Amendment A3). Ticking it also turns the old setting on, so that a region that was without damage is without
+            // it no more; unticking clears the switch only: the old setting is the region's, kept as it was (a parcel's own flag still turns damage on where it is set).
+            // The window sends every setting of its tab whenever it is applied, so a box that is as the viewer was shown it changes nothing: an operator's plan (the switch on while the old setting is off, which the viewer
+            // shows unticked) is not undone by a change of some other setting (review of the damage build, L5).
+            bool shown = m_scene.RegionInfo.RegionSettings.AllowDamage && m_scene.CombatSettings.EntireRegionDamage;
+            if (allowDamage != shown)
+            {
+                bool stored = m_scene.CombatSettings.EntireRegionDamage == allowDamage || m_scene.ChangeCombatSettings(s => s.EntireRegionDamage = allowDamage);
+                if (stored)
+                {
+                    if (allowDamage)
+                        m_scene.RegionInfo.RegionSettings.AllowDamage = true;
+                }
+                else
+                {
+                    m_log.WarnFormat("[ESTATE]: the damage switch of region {0} could not be stored: the \"Allow Damage\" box was not applied", m_scene.RegionInfo.RegionName);
+                }
+            }
 
             if (blockLandResell)
                 m_scene.RegionInfo.RegionSettings.AllowLandResell = false;
@@ -1565,7 +1579,8 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
             // Fully implemented
             //
-            if (m_scene.RegionInfo.RegionSettings.AllowDamage)
+            // The flag says the region is entirely damage-enabled, and only where damage really is on: the new switch and the old setting (the old one is on in nearly every region and no longer says it).
+            if (m_scene.RegionInfo.RegionSettings.AllowDamage && m_scene.CombatSettings.EntireRegionDamage)
                 flags |= RegionFlags.AllowDamage;
             if (m_scene.RegionInfo.RegionSettings.BlockTerraform)
                 flags |= RegionFlags.BlockTerraform;

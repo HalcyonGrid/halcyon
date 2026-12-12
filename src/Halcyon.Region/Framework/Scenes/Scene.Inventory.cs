@@ -3671,6 +3671,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             if (allowed) {
+                BarDamageWhereOff(group, MakerPosition(remoteClient, rezzedByObjectUUID));   // rezzed on land without damage, or by someone who stands on it: it carries none, for good (ADR scripting/0010 Amendment A3)
                 AddNewSceneObject(group, !isTemp);
             } else {
                 string spos = Convert.ToInt16(pos.X).ToString() + "," + Convert.ToInt16(pos.Y).ToString() + "," + Convert.ToInt16(pos.Z).ToString();
@@ -3826,6 +3827,8 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         m_log.ErrorFormat("[SCENE]: finishing the rez of object {0} failed: {1}", group.UUID, e.GetType().Name);
                     }
+
+                    BarDamageWhereOff(group, MakerPosition(remoteClient, rezzedByObjectUUID));   // REZ_POS and REZ_DAMAGE do not get around it
                 }
 
                 if (ownerChanged)

@@ -454,7 +454,6 @@ namespace Halcyon.Region.Tests
         public void AHeldAvatarCannotBeHurtUntilTheTakeover()
         {
             Accept(5);
-            _rider.Invulnerable = false;   // a parcel that allows damage
             Assert.That(_rider.CanBeDamaged, Is.False, "no viewer is there to be told of a death");
 
             _client.RaiseCompleteMovement();

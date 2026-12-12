@@ -68,6 +68,7 @@ using log4net;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Avatar.Combat;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes.Scripting;
 using Halcyon.Physics.Manager;
@@ -162,7 +163,17 @@ namespace Halcyon.Region.Framework.Scenes
         SitDenyUnsit = 0x200,
         SitScriptedOnly = 0x400,
         SitNoCollide = 0x1000,
-        SitNoDamage = 0x2000
+        SitNoDamage = 0x2000,
+
+        // The three rez flags that act on collisions (ADR scripting/0010 point 17), kept on the root prim: REZ_FLAG_DIE_ON_COLLIDE (8), REZ_FLAG_NO_COLLIDE_OWNER (0x20) and REZ_FLAG_NO_COLLIDE_FAMILY (0x40) as
+        // the next bits after the ones above. A region of 10.0.x keeps a bit it does not define, as it keeps the sit flags.
+        DieOnCollide = 0x10000,
+        NoCollideOwner = 0x20000,
+        NoCollideFamily = 0x40000,
+
+        // A3 as kept after its review (ADR scripting/0010, the notes after the review): set on the root of an object rezzed, dropped or copied where damage is off at the object or at whoever made it. While it is set no prim of the
+        // object has a damage: every setter does nothing and a damage that is stored is not delivered. A region of 10.0.x keeps the bit as it keeps the others.
+        DamageBarred = 0x80000
     }
     #endregion Enumerations
 
@@ -900,6 +911,110 @@ namespace Halcyon.Region.Framework.Scenes
 
         public bool ShouldSerializeImportedPhysicsShapeType() { return false; }
 
+        // Damage and health (handoff brief 123 item B6, ADR scripting/0010 points 4 and 17). Each is 0 on a new prim, which is "does nothing" and "has no health of its own"; a value of 0 is not stored.
+        private float m_damage;
+        private int m_damageType;
+        private float m_health;
+
+        /// <summary>What a hit by this prim takes off, in -100 to 100 (negative heals); a value out of range is cut to it and one that is not a number is 0.</summary>
+        [XmlIgnore]
+        public float Damage
+        {
+            get { return m_damage; }
+            set
+            {
+                float clamped = ClampDamage(value);
+                if (clamped != 0f && DamageIsBarred)
+                    clamped = 0f;
+                if (clamped != m_damage && ParentGroup != null)
+                    ParentGroup.HasGroupChanged = true;
+                bool changesWhetherItHasDamage = (clamped != 0f) != (m_damage != 0f);
+                m_damage = clamped;
+                if (changesWhetherItHasDamage)
+                    RefreshCollisionSubscription();
+            }
+        }
+
+        /// <summary>
+        /// Whether damage is barred from this prim's object (Amendment A3 after its review): the root's <see cref="DamageBarred"/> bit is set. Every setter of damage (<c>llSetDamage</c>, <c>PRIM_DAMAGE</c>, <c>REZ_DAMAGE</c>)
+        /// ends in <see cref="Damage"/>, so one test here holds for all of them.
+        /// </summary>
+        internal bool DamageIsBarred
+        {
+            get
+            {
+                SceneObjectPart root = ParentGroup?.RootPart;
+                return (root ?? this).DamageBarred;
+            }
+        }
+
+        /// <summary>The type of the damage this prim does: <c>DAMAGE_TYPE_*</c>, or any integer a script sets (the type is a label).</summary>
+        [XmlIgnore]
+        public int DamageType
+        {
+            get { return m_damageType; }
+            set
+            {
+                if (value != m_damageType && ParentGroup != null)
+                    ParentGroup.HasGroupChanged = true;
+                m_damageType = value;
+            }
+        }
+
+        /// <summary>The prim's own health, any finite number; one that is not a number is 0.</summary>
+        [XmlIgnore]
+        public float Health
+        {
+            get { return m_health; }
+            set
+            {
+                float finite = float.IsFinite(value) ? value : 0f;
+                if (finite != m_health && ParentGroup != null)
+                    ParentGroup.HasGroupChanged = true;
+                m_health = finite;
+            }
+        }
+
+        /// <summary>The amount of a prim's damage: cut to -100 to 100, 0 for anything that is not a number.</summary>
+        public static float ClampDamage(float value)
+        {
+            return float.IsFinite(value) ? Math.Max(-100f, Math.Min(100f, value)) : 0f;
+        }
+
+        // The three are written as elements of the part only when they are not 0, so a prim without them is stored as it was and a reader of 10.0.x, which skips an element it does not know, loses nothing but them.
+        // They are strings, as ImportedPhysicsShapeType is, because XmlSerializer throws out of a number property that cannot take its text and the whole object would be lost for one odd element: text that is
+        // not a number reads as 0, an amount out of range is cut.
+        private static string NumberText(float value) { return value.ToString("R", System.Globalization.CultureInfo.InvariantCulture); }
+        private static float ReadFloat(string text)
+        {
+            return float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsed) && float.IsFinite(parsed) ? parsed : 0f;
+        }
+
+        [XmlElement("Damage")]
+        public string DamageText
+        {
+            get { return NumberText(m_damage); }
+            set { m_damage = ClampDamage(ReadFloat(value)); }
+        }
+
+        [XmlElement("DamageType")]
+        public string DamageTypeText
+        {
+            get { return m_damageType.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+            set { m_damageType = int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed) ? parsed : 0; }
+        }
+
+        [XmlElement("Health")]
+        public string HealthText
+        {
+            get { return NumberText(m_health); }
+            set { m_health = ReadFloat(value); }
+        }
+
+        public bool ShouldSerializeDamageText() { return m_damage != 0f; }
+        public bool ShouldSerializeDamageTypeText() { return m_damageType != 0; }
+        public bool ShouldSerializeHealthText() { return m_health != 0f; }
+
         public ulong RegionHandle
         {
             get { return m_regionHandle; }
@@ -1626,6 +1741,59 @@ namespace Halcyon.Region.Framework.Scenes
         public bool SitScriptedOnly
         {
             get { return (_serverFlags & ServerPrimFlags.SitScriptedOnly) != 0; }
+        }
+
+        /// <summary>SIT_FLAG_NO_DAMAGE: an avatar seated on this prim's sit target takes no damage (ADR scripting/0010 Amendment A1).</summary>
+        public bool SitNoDamage
+        {
+            get { return (_serverFlags & ServerPrimFlags.SitNoDamage) != 0; }
+        }
+
+        /// <summary>REZ_FLAG_DIE_ON_COLLIDE: the object is deleted, by the region's frame, at its first collision of any kind (ADR scripting/0010 point 9). Kept on the root prim.</summary>
+        [XmlIgnore]
+        public bool DieOnCollide
+        {
+            get { return (_serverFlags & ServerPrimFlags.DieOnCollide) != 0; }
+            set { SetRezFlag(ServerPrimFlags.DieOnCollide, value); }
+        }
+
+        /// <summary>REZ_FLAG_NO_COLLIDE_OWNER: no collision event and no damage with the object's owner; the bodies still collide. Kept on the root prim.</summary>
+        [XmlIgnore]
+        public bool NoCollideOwner
+        {
+            get { return (_serverFlags & ServerPrimFlags.NoCollideOwner) != 0; }
+            set { SetRezFlag(ServerPrimFlags.NoCollideOwner, value); }
+        }
+
+        /// <summary>REZ_FLAG_NO_COLLIDE_FAMILY: no collision event and no damage with objects of the same rezzer, or the rezzer itself; the bodies still collide. Kept on the root prim.</summary>
+        [XmlIgnore]
+        public bool NoCollideFamily
+        {
+            get { return (_serverFlags & ServerPrimFlags.NoCollideFamily) != 0; }
+            set { SetRezFlag(ServerPrimFlags.NoCollideFamily, value); }
+        }
+
+        /// <summary>
+        /// A3 after its review (ADR scripting/0010, the notes after the review): damage is barred from this object for good, because it was rezzed, dropped or copied where damage is off at the object or at whoever made it. Set on the root
+        /// prim, which stores it with the other server flags. While it is set no prim of the object takes a damage (<see cref="Damage"/> does nothing) and a damage that is stored is not delivered.
+        /// </summary>
+        [XmlIgnore]
+        public bool DamageBarred
+        {
+            get { return (_serverFlags & ServerPrimFlags.DamageBarred) != 0; }
+            set { SetRezFlag(ServerPrimFlags.DamageBarred, value); }
+        }
+
+        private void SetRezFlag(ServerPrimFlags flag, bool on)
+        {
+            ServerPrimFlags bits = on ? _serverFlags | flag : _serverFlags & ~flag;
+            if (bits == _serverFlags)
+                return;
+
+            _serverFlags = bits;
+            if (ParentGroup != null)
+                ParentGroup.HasGroupChanged = true;
+            RefreshCollisionSubscription();
         }
 
         /// <summary>The inverse of SIT_FLAG_ALLOW_UNSIT: an avatar seated by a script on this prim's sit target cannot stand by its own viewer's request.</summary>
@@ -3047,6 +3215,24 @@ namespace Halcyon.Region.Framework.Scenes
         {
             CollisionEventUpdate update = (CollisionEventUpdate)e;
 
+            // A damage prim's touch is delivered by the region's frame and its scripts hear nothing of it; an object that dies on a collision is deleted by the frame too (ADR scripting/0010 point 9).
+            if (CollisionRules.Intercept(this, update))
+                return;
+
+            DispatchCollision(update);
+        }
+
+        /// <summary>
+        /// A collision an avatar hands on to its attachments, and to the objects registered for its collisions (a bot's controller): the scripts hear it, but it is the avatar's touch and not this object's, so it is
+        /// never a damage delivery and never kills an object that dies on a collision (review of the damage build, L2).
+        /// </summary>
+        internal void PhysicsCollisionForwarded(EventArgs e)
+        {
+            DispatchCollision((CollisionEventUpdate)e);
+        }
+
+        private void DispatchCollision(CollisionEventUpdate update)
+        {
             switch (update.Type)
             {
                 case CollisionEventUpdateType.CollisionBegan:
@@ -3299,6 +3485,10 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (obj != null)
                 {
+                    // NO_COLLIDE_OWNER and NO_COLLIDE_FAMILY: the touch is no collision for either side's scripts; the bodies still collide
+                    if (CollisionRules.KeepsApart(this, obj))
+                        return;
+
                     DetectedObject detobj = new DetectedObject();
                     detobj.keyUUID = obj.UUID;
                     detobj.nameStr = obj.Name;
@@ -3324,6 +3514,9 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (presence != null)
                 {
+                    if (CollisionRules.KeepsApart(this, presence))
+                        return;
+
                     DetectedObject detobj = new DetectedObject();
                     detobj.keyUUID = presence.UUID;
                     detobj.nameStr = presence.Firstname + " " + presence.Lastname;
@@ -4272,7 +4465,7 @@ namespace Halcyon.Region.Framework.Scenes
             _parentID = localID;
         }
 
-        public void SetScriptEvents(UUID scriptid, int events)
+        public void SetScriptEvents(UUID scriptid, long events)
         {
             // scriptEvents oldparts;
             lock (m_scriptEvents)
@@ -5265,6 +5458,38 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// Whether the region itself needs this prim's collision events (ADR scripting/0010 point 9), with or without a script that asked for them: the prim has damage to deliver, an <c>on_damage</c> or
+        /// <c>final_damage</c> handler (the object takes damage events), or the object dies on a collision (the flag is the root's).
+        /// </summary>
+        internal bool WantsDamageCollisions
+        {
+            get
+            {
+                if (m_damage != 0f || (AggregateScriptEvents & (ScriptEvents.on_damage | ScriptEvents.final_damage)) != 0)
+                    return true;
+
+                return (_serverFlags & ServerPrimFlags.DieOnCollide) != 0;
+            }
+        }
+
+        /// <summary>Subscribes the prim to collisions when something needs them, and unsubscribes it when nothing does: called when the damage or a rez flag changes after the prim has a body.</summary>
+        internal void RefreshCollisionSubscription()
+        {
+            if (m_parentGroup == null || m_parentGroup.IsDeleted)
+                return;
+
+            JoltPrim physActor = PhysActor;
+            if (physActor == null)
+                return;
+
+            if (!CheckForScriptCollisionEventsAndSubscribe())
+            {
+                physActor.UnSubscribeEvents();
+                physActor.OnCollisionUpdate -= PhysicsCollision;
+            }
+        }
+
         internal bool CheckForScriptCollisionEventsAndSubscribe()
         {
             JoltPrim physActor = PhysActor;
@@ -5277,7 +5502,8 @@ namespace Halcyon.Region.Framework.Scenes
                     ((AggregateScriptEvents & ScriptEvents.land_collision) != 0) ||
                     ((AggregateScriptEvents & ScriptEvents.land_collision_end) != 0) ||
                     ((AggregateScriptEvents & ScriptEvents.land_collision_start) != 0) ||
-                    (CollisionSound != UUID.Zero)
+                    (CollisionSound != UUID.Zero) ||
+                    WantsDamageCollisions
                     )
                 {
                     physActor.OnCollisionUpdate -= PhysicsCollision;

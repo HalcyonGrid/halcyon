@@ -982,6 +982,61 @@ namespace Halcyon.Scripting
             return this.PostObjectEvent(localId, new Halcyon.Scripting.Shared.EventParams(name, args, null));
         }
 
+        /// <summary>The detected record of a damage event: what <c>llDetected*</c> answers about its source, and the damage numbers <c>llDetectedDamage</c> reads when the event has no batch (an event carried to another region).</summary>
+        internal static Halcyon.Phlox.VM.DetectVariables DamageDetectVariables(Halcyon.Region.Framework.Interfaces.DamageDetail detail)
+        {
+            return new Halcyon.Phlox.VM.DetectVariables
+            {
+                Key = detail.Key.ToString(),
+                BotID = LibreMetaverse.UUID.Zero.ToString(),
+                Group = detail.Group.ToString(),
+                LinkNumber = detail.LinkNumber,
+                Name = detail.Name ?? string.Empty,
+                Owner = detail.Owner.ToString(),
+                Pos = detail.Position,
+                Rot = detail.Rotation,
+                Type = detail.DetectedType,
+                Vel = detail.Velocity,
+                Rezzer = detail.Rezzer == LibreMetaverse.UUID.Zero ? null : detail.Rezzer.ToString(),
+                DamageAmount = detail.Amount,
+                DamageType = detail.DamageType,
+                DamageOriginal = detail.Original,
+            };
+        }
+
+        /// <summary>
+        /// Posts an <c>on_damage</c> or <c>final_damage</c> event to every script of a prim (ADR scripting/0010 point 7) and answers how many scripts it went to: the region waits for that many reports (<see cref="DamagePost.Ended"/>)
+        /// before it settles the batch. Each script's event has its own record of the damage and, for <c>on_damage</c>, the batch; it is never kept for a script that is not loaded.
+        /// </summary>
+        public int PostDamageEvent(uint localId, Halcyon.Region.Framework.Interfaces.DamagePost post)
+        {
+            SceneObjectPart part = World.SceneGraph.GetPrimByLocalId(localId);
+            if (part == null || post == null || post.Details == null)
+                return 0;
+
+            if (!_eventList.HasEventByName(post.EventName))
+                return 0;
+
+            FunctionSig eventInfo = _eventList.GetEventByName(post.EventName);
+
+            int posted = 0;
+            foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+            {
+                Halcyon.Phlox.VM.PostedEvent evt = new Halcyon.Phlox.VM.PostedEvent
+                {
+                    EventType = (SupportedEventList.Events)eventInfo.TableIndex,
+                    Args = new object[] { post.Details.Length },
+                    DetectVars = post.Details.Select(DamageDetectVariables).ToArray(),
+                    Context = post.Batch,
+                    Ended = post.Ended,
+                };
+                _exeScheduler.PostEvent(script.ItemID, evt, noDefer: true);
+                posted++;
+            }
+
+            return posted;
+        }
+
         #endregion
 
         /// <summary>

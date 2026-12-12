@@ -52,7 +52,10 @@ namespace Halcyon.Phlox.Types
             BOT_UPDATE,
             TRANSACTION_RESULT,
             LINKSET_DATA,
-            GAME_CONTROL
+            GAME_CONTROL,
+            ON_DEATH,
+            ON_DAMAGE,
+            FINAL_DAMAGE
         }
 
         private Dictionary<string, FunctionSig> _supportedEvents = new Dictionary<string, FunctionSig>()
@@ -175,6 +178,27 @@ namespace Halcyon.Phlox.Types
                 ReturnType = VarType.Void,
                 ParamTypes = new VarType[] {VarType.Key, VarType.Integer, VarType.List},
                 TableIndex = (int) Events.GAME_CONTROL
+            }},
+
+            {"on_death", new FunctionSig { 
+                FunctionName = "on_death",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {},
+                TableIndex = (int) Events.ON_DEATH
+            }},
+
+            {"on_damage", new FunctionSig { 
+                FunctionName = "on_damage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                TableIndex = (int) Events.ON_DAMAGE
+            }},
+
+            {"final_damage", new FunctionSig { 
+                FunctionName = "final_damage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                TableIndex = (int) Events.FINAL_DAMAGE
             }},
 
             {"linkset_data", new FunctionSig { 

@@ -27,9 +27,9 @@ SerializedPostedEvent
 written again byte[4]
 0000: 08 00 2a 00
 === Full
-written byte[747]
+written byte[795]
 0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
-0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
+0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a e0 02 12 13 76 61 6c 75 65 20 31 32 33
 0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
 0060: de a2 f8 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32
 0080: 13 76 61 6c 75 65 20 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 95 fb f7 ff ff ff ff ff ff 01 60
@@ -39,19 +39,20 @@ written byte[747]
 0100: 00 00 8e c3 1d 00 00 0e 42 b2 01 0f 0d 00 80 0f 43 15 00 00 8f c3 1d 00 00 0f 42 ba 01 0f 0d 00
 0120: 80 10 43 15 00 00 90 c3 1d 00 00 10 42 c2 01 0f 0d 00 80 11 43 15 00 00 91 c3 1d 00 00 11 42 ca
 0140: 01 0f 0d 00 80 12 43 15 00 00 92 c3 1d 00 00 12 42 d2 01 13 76 61 6c 75 65 20 31 34 37 20 c3 a9
-0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02
-0180: 12 13 76 61 6c 75 65 20 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 32
-01a0: 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 c5 f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 34
-01c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48
-01e0: c9 9d f6 ff ff ff ff ff ff 01 60 ea 85 f6 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 26 43 15 00 00
-0200: a6 c3 1d 00 00 26 42 92 01 0f 0d 00 80 27 43 15 00 00 a7 c3 1d 00 00 27 42 9a 01 14 0d 00 00 00
-0220: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00
-0240: 29 42 aa 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 b2 01 0f 0d 00 80 2b 43 15 00 00 ab
-0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
-0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
-02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
-02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01 2a 16 08 b0 f7 f4 ff ff ff ff ff ff 01
-02e0: 10 9d d5 ca 08 18 c5 08 18 cb 08
+0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 e5 01 00
+0180: c0 3a 43 e8 01 f1 dc f6 ff ff ff ff ff ff 01 f5 01 00 40 3d 43 1a e0 02 12 13 76 61 6c 75 65 20
+01a0: 31 35 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f
+01c0: 98 80 20 b3 ad f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 37 20 c3 a9 e4 b8 ad f0 9f
+01e0: 98 80 32 13 76 61 6c 75 65 20 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 48 ea 85 f6 ff ff ff ff ff
+0200: ff 01 60 8b ee f5 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00 29 42 92
+0220: 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0240: 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 aa 01 0f 0d 00 80
+0260: 2d 43 15 00 00 ad c3 1d 00 00 2d 42 b2 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 ba 01
+0280: 0f 0d 00 80 2f 43 15 00 00 af c3 1d 00 00 2f 42 c2 01 0f 0d 00 80 30 43 15 00 00 b0 c3 1d 00 00
+02a0: 30 42 ca 01 0f 0d 00 80 31 43 15 00 00 b1 c3 1d 00 00 31 42 d2 01 13 76 61 6c 75 65 20 31 37 38
+02c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 39 20 c3 a9 e4 b8 ad f0 9f 98 80
+02e0: e5 01 00 80 61 43 e8 01 c6 e7 f4 ff ff ff ff ff ff 01 f5 01 00 00 64 43 20 dc d7 f4 ff ff ff ff
+0300: ff ff 01 2a 16 08 f2 c7 f4 ff ff ff ff ff ff 01 10 ef a4 ef 08 18 e9 08 18 ef 08
 read back
 SerializedPostedEvent
   EventType = Events.ATTACH
@@ -105,44 +106,50 @@ SerializedPostedEvent
         TouchUV = Vector3 146.5 -292 36.5
         BotID = "value 147 é中😀"
         Rezzer = "value 148 é中😀"
+        DamageAmount = float 186.75
+        DamageType = Int32 -151951
+        DamageOriginal = float 189.25
     [1] = DetectVariables
         GrabPbuf1Deprecated = null
-        Group = "value 151 é中😀"
-        Key = "value 152 é中😀"
-        LinkNumber = Int32 -154990
-        Name = "value 154 é中😀"
-        Owner = "value 155 é中😀"
+        Group = "value 154 é中😀"
+        Key = "value 155 é中😀"
+        LinkNumber = Int32 -158029
+        Name = "value 157 é中😀"
+        Owner = "value 158 é中😀"
         PosPbuf1Deprecated = null
         RotPbuf1Deprecated = null
-        Type = Int32 -160055
+        Type = Int32 -163094
         VelPbuf1Deprecated = null
         TouchBinormalPbuf1Deprecated = null
-        TouchFace = Int32 -163094
+        TouchFace = Int32 -166133
         TouchNormalPbuf1Deprecated = null
         TouchPosPbuf1Deprecated = null
         TouchSTPbuf1Deprecated = null
         TouchUVPbuf1Deprecated = null
-        Grab = Vector3 166.5 -332 41.5
-        Pos = Vector3 167.5 -334 41.75
+        Grab = Vector3 169.5 -338 42.25
+        Pos = Vector3 170.5 -340 42.5
         Rot = Quaternion 0.5 0.5 0.5 0.5
-        Vel = Vector3 169.5 -338 42.25
-        TouchBinormal = Vector3 170.5 -340 42.5
-        TouchNormal = Vector3 171.5 -342 42.75
-        TouchPos = Vector3 172.5 -344 43
-        TouchST = Vector3 173.5 -346 43.25
-        TouchUV = Vector3 174.5 -348 43.5
-        BotID = "value 175 é中😀"
-        Rezzer = "value 176 é中😀"
-  TransitionToState = Int32 -179302
+        Vel = Vector3 172.5 -344 43
+        TouchBinormal = Vector3 173.5 -346 43.25
+        TouchNormal = Vector3 174.5 -348 43.5
+        TouchPos = Vector3 175.5 -350 43.75
+        TouchST = Vector3 176.5 -352 44
+        TouchUV = Vector3 177.5 -354 44.25
+        BotID = "value 178 é中😀"
+        Rezzer = "value 179 é中😀"
+        DamageAmount = float 225.5
+        DamageType = Int32 -183354
+        DamageOriginal = float 228
+  TransitionToState = Int32 -185380
   GameControl = SerializedGameControlSnapshot
-    Mode = Int32 -181328
-    ModeButtons = UInt32 18000541
+    Mode = Int32 -187406
+    ModeButtons = UInt32 18600559
     ModeAxes = Int16[][2]
-      [0] = Int16 -547
-      [1] = Int16 -550
-written again byte[747]
+      [0] = Int16 -565
+      [1] = Int16 -568
+written again byte[795]
 0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
-0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
+0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a e0 02 12 13 76 61 6c 75 65 20 31 32 33
 0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
 0060: de a2 f8 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32
 0080: 13 76 61 6c 75 65 20 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 95 fb f7 ff ff ff ff ff ff 01 60
@@ -152,19 +159,20 @@ written again byte[747]
 0100: 00 00 8e c3 1d 00 00 0e 42 b2 01 0f 0d 00 80 0f 43 15 00 00 8f c3 1d 00 00 0f 42 ba 01 0f 0d 00
 0120: 80 10 43 15 00 00 90 c3 1d 00 00 10 42 c2 01 0f 0d 00 80 11 43 15 00 00 91 c3 1d 00 00 11 42 ca
 0140: 01 0f 0d 00 80 12 43 15 00 00 92 c3 1d 00 00 12 42 d2 01 13 76 61 6c 75 65 20 31 34 37 20 c3 a9
-0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02
-0180: 12 13 76 61 6c 75 65 20 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 32
-01a0: 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 c5 f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 34
-01c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48
-01e0: c9 9d f6 ff ff ff ff ff ff 01 60 ea 85 f6 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 26 43 15 00 00
-0200: a6 c3 1d 00 00 26 42 92 01 0f 0d 00 80 27 43 15 00 00 a7 c3 1d 00 00 27 42 9a 01 14 0d 00 00 00
-0220: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00
-0240: 29 42 aa 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 b2 01 0f 0d 00 80 2b 43 15 00 00 ab
-0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
-0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
-02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
-02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01 2a 16 08 b0 f7 f4 ff ff ff ff ff ff 01
-02e0: 10 9d d5 ca 08 18 c5 08 18 cb 08
+0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 e5 01 00
+0180: c0 3a 43 e8 01 f1 dc f6 ff ff ff ff ff ff 01 f5 01 00 40 3d 43 1a e0 02 12 13 76 61 6c 75 65 20
+01a0: 31 35 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f
+01c0: 98 80 20 b3 ad f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 37 20 c3 a9 e4 b8 ad f0 9f
+01e0: 98 80 32 13 76 61 6c 75 65 20 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 48 ea 85 f6 ff ff ff ff ff
+0200: ff 01 60 8b ee f5 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00 29 42 92
+0220: 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0240: 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 aa 01 0f 0d 00 80
+0260: 2d 43 15 00 00 ad c3 1d 00 00 2d 42 b2 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 ba 01
+0280: 0f 0d 00 80 2f 43 15 00 00 af c3 1d 00 00 2f 42 c2 01 0f 0d 00 80 30 43 15 00 00 b0 c3 1d 00 00
+02a0: 30 42 ca 01 0f 0d 00 80 31 43 15 00 00 b1 c3 1d 00 00 31 42 d2 01 13 76 61 6c 75 65 20 31 37 38
+02c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 39 20 c3 a9 e4 b8 ad f0 9f 98 80
+02e0: e5 01 00 80 61 43 e8 01 c6 e7 f4 ff ff ff ff ff ff 01 f5 01 00 00 64 43 20 dc d7 f4 ff ff ff ff
+0300: ff ff 01 2a 16 08 f2 c7 f4 ff ff ff ff ff ff 01 10 ef a4 ef 08 18 e9 08 18 ef 08
 === an empty message
 read
 SerializedPostedEvent
@@ -229,44 +237,50 @@ SerializedPostedEvent
         TouchUV = Vector3 146.5 -292 36.5
         BotID = "value 147 é中😀"
         Rezzer = "value 148 é中😀"
+        DamageAmount = float 186.75
+        DamageType = Int32 -151951
+        DamageOriginal = float 189.25
     [1] = DetectVariables
         GrabPbuf1Deprecated = null
-        Group = "value 151 é中😀"
-        Key = "value 152 é中😀"
-        LinkNumber = Int32 -154990
-        Name = "value 154 é中😀"
-        Owner = "value 155 é中😀"
+        Group = "value 154 é中😀"
+        Key = "value 155 é中😀"
+        LinkNumber = Int32 -158029
+        Name = "value 157 é中😀"
+        Owner = "value 158 é中😀"
         PosPbuf1Deprecated = null
         RotPbuf1Deprecated = null
-        Type = Int32 -160055
+        Type = Int32 -163094
         VelPbuf1Deprecated = null
         TouchBinormalPbuf1Deprecated = null
-        TouchFace = Int32 -163094
+        TouchFace = Int32 -166133
         TouchNormalPbuf1Deprecated = null
         TouchPosPbuf1Deprecated = null
         TouchSTPbuf1Deprecated = null
         TouchUVPbuf1Deprecated = null
-        Grab = Vector3 166.5 -332 41.5
-        Pos = Vector3 167.5 -334 41.75
+        Grab = Vector3 169.5 -338 42.25
+        Pos = Vector3 170.5 -340 42.5
         Rot = Quaternion 0.5 0.5 0.5 0.5
-        Vel = Vector3 169.5 -338 42.25
-        TouchBinormal = Vector3 170.5 -340 42.5
-        TouchNormal = Vector3 171.5 -342 42.75
-        TouchPos = Vector3 172.5 -344 43
-        TouchST = Vector3 173.5 -346 43.25
-        TouchUV = Vector3 174.5 -348 43.5
-        BotID = "value 175 é中😀"
-        Rezzer = "value 176 é中😀"
-  TransitionToState = Int32 -179302
+        Vel = Vector3 172.5 -344 43
+        TouchBinormal = Vector3 173.5 -346 43.25
+        TouchNormal = Vector3 174.5 -348 43.5
+        TouchPos = Vector3 175.5 -350 43.75
+        TouchST = Vector3 176.5 -352 44
+        TouchUV = Vector3 177.5 -354 44.25
+        BotID = "value 178 é中😀"
+        Rezzer = "value 179 é中😀"
+        DamageAmount = float 225.5
+        DamageType = Int32 -183354
+        DamageOriginal = float 228
+  TransitionToState = Int32 -185380
   GameControl = SerializedGameControlSnapshot
-    Mode = Int32 -181328
-    ModeButtons = UInt32 18000541
+    Mode = Int32 -187406
+    ModeButtons = UInt32 18600559
     ModeAxes = Int16[][2]
-      [0] = Int16 -547
-      [1] = Int16 -550
-written byte[747]
+      [0] = Int16 -565
+      [1] = Int16 -568
+written byte[795]
 0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
-0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
+0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a e0 02 12 13 76 61 6c 75 65 20 31 32 33
 0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
 0060: de a2 f8 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32
 0080: 13 76 61 6c 75 65 20 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 95 fb f7 ff ff ff ff ff ff 01 60
@@ -276,18 +290,19 @@ written byte[747]
 0100: 00 00 8e c3 1d 00 00 0e 42 b2 01 0f 0d 00 80 0f 43 15 00 00 8f c3 1d 00 00 0f 42 ba 01 0f 0d 00
 0120: 80 10 43 15 00 00 90 c3 1d 00 00 10 42 c2 01 0f 0d 00 80 11 43 15 00 00 91 c3 1d 00 00 11 42 ca
 0140: 01 0f 0d 00 80 12 43 15 00 00 92 c3 1d 00 00 12 42 d2 01 13 76 61 6c 75 65 20 31 34 37 20 c3 a9
-0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02
-0180: 12 13 76 61 6c 75 65 20 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 32
-01a0: 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 c5 f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 34
-01c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48
-01e0: c9 9d f6 ff ff ff ff ff ff 01 60 ea 85 f6 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 26 43 15 00 00
-0200: a6 c3 1d 00 00 26 42 92 01 0f 0d 00 80 27 43 15 00 00 a7 c3 1d 00 00 27 42 9a 01 14 0d 00 00 00
-0220: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00
-0240: 29 42 aa 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 b2 01 0f 0d 00 80 2b 43 15 00 00 ab
-0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
-0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
-02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
-02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01 2a 16 08 b0 f7 f4 ff ff ff ff ff ff 01
-02e0: 10 9d d5 ca 08 18 c5 08 18 cb 08
+0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 e5 01 00
+0180: c0 3a 43 e8 01 f1 dc f6 ff ff ff ff ff ff 01 f5 01 00 40 3d 43 1a e0 02 12 13 76 61 6c 75 65 20
+01a0: 31 35 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f
+01c0: 98 80 20 b3 ad f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 37 20 c3 a9 e4 b8 ad f0 9f
+01e0: 98 80 32 13 76 61 6c 75 65 20 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 48 ea 85 f6 ff ff ff ff ff
+0200: ff 01 60 8b ee f5 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00 29 42 92
+0220: 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0240: 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 aa 01 0f 0d 00 80
+0260: 2d 43 15 00 00 ad c3 1d 00 00 2d 42 b2 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 ba 01
+0280: 0f 0d 00 80 2f 43 15 00 00 af c3 1d 00 00 2f 42 c2 01 0f 0d 00 80 30 43 15 00 00 b0 c3 1d 00 00
+02a0: 30 42 ca 01 0f 0d 00 80 31 43 15 00 00 b1 c3 1d 00 00 31 42 d2 01 13 76 61 6c 75 65 20 31 37 38
+02c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 39 20 c3 a9 e4 b8 ad f0 9f 98 80
+02e0: e5 01 00 80 61 43 e8 01 c6 e7 f4 ff ff ff ff ff ff 01 f5 01 00 00 64 43 20 dc d7 f4 ff ff ff ff
+0300: ff ff 01 2a 16 08 f2 c7 f4 ff ff ff ff ff ff 01 10 ef a4 ef 08 18 e9 08 18 ef 08
 === a truncated full message
 EXCEPTION System.IO.EndOfStreamException

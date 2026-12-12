@@ -54,10 +54,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The clock (milliseconds) the time-out and the life of a recorded cancel are read from; tests set one.</summary>
         internal Func<long> ProvisionalClock = () => Environment.TickCount64;
 
-        /// <summary>Whether damage can hurt this avatar: not while it is provisional or held (no viewer is attached to tell of a death: ADR 0045 point 2, ADR 0048 point 2), whatever an earlier parcel left in <see cref="Invulnerable"/>.</summary>
+        /// <summary>Whether damage can hurt this avatar: not while it is provisional or held (no viewer is attached to tell of a death: ADR 0045 point 2, ADR 0048 point 2), nor while it is in transit (a crossing or a teleport carries its health once, and a death there would start a second teleport: review of the damage build, M1), nor while its death action is on its way (L6), the region's rule of where damage is on (<see cref="Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsOnAt"/>) and the avatar's invulnerability are asked besides.</summary>
         internal bool CanBeDamaged
         {
-            get { return !m_invulnerable && !IsProvisionalRoot && !IsHeld; }
+            get { return !IsProvisionalRoot && !IsHeld && !IsInTransit && !IsInDeathAction; }
         }
 
         /// <summary>Whether the region simulates this avatar before its viewer arrived: a child presence with a character, run for a crossing it accepted.</summary>

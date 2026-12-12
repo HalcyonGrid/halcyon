@@ -16,7 +16,7 @@ namespace Halcyon.Scripting
 {
     /// <summary>
     /// The <c>OBJECT_*</c> details of <c>llGetObjectDetails</c> that handoff brief 105 batch S1-2 adds (docs/lsl-coverage.md): each is a read of what the region already holds, and brief 123 item B1 adds
-    /// <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>. A detail Halcyon does not hold (<c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>: the region sets no limit on attachments) is not answered, so asking for
+    /// <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>, and item B6 <c>OBJECT_HEALTH</c>, <c>OBJECT_DAMAGE</c> and <c>OBJECT_DAMAGE_TYPE</c>. A detail Halcyon does not hold (<c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>: the region sets no limit on attachments) is not answered, so asking for
     /// one gives <c>OBJECT_UNKNOWN_DETAIL</c> (-1), as the wiki says an unsupported integer does.
     /// </summary>
     public partial class LSLSystemAPI
@@ -103,6 +103,15 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.OBJECT_REZ_TIME:
                     ret.Add(DetailTimestamp((group.RootPart ?? part).Rezzed.ToUniversalTime()));
                     return true;
+                case ScriptBaseClass.OBJECT_HEALTH:
+                    ret.Add(part.Health);   // the prim's own health (brief 123 item B6)
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE:
+                    ret.Add(part.Damage);
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE_TYPE:
+                    ret.Add(part.DamageType);
+                    return true;
                 case ScriptBaseClass.OBJECT_LINK_NUMBER:
                     ret.Add(group.PartCount > 1 ? part.LinkNum : 0);   // as llGetLinkNumber: a lone prim is link 0
                     return true;
@@ -174,6 +183,15 @@ namespace Halcyon.Scripting
                     return true;
                 case ScriptBaseClass.OBJECT_GROUP_TAG:
                     ret.Add(av.Grouptitle ?? string.Empty);
+                    return true;
+                case ScriptBaseClass.OBJECT_HEALTH:
+                    ret.Add(av.Health);   // the avatar's health now, 0 to 100 (the region's regeneration is counted)
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE:
+                    ret.Add(0.0f);        // an avatar delivers no damage of its own
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE_TYPE:
+                    ret.Add(0);
                     return true;
                 case ScriptBaseClass.OBJECT_CREATION_TIME:
                 case ScriptBaseClass.OBJECT_REZ_TIME:

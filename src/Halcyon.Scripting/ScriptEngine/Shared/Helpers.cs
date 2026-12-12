@@ -147,6 +147,9 @@ namespace Halcyon.Scripting.Shared
                     Type |= 0x02; // Active
 
                 Group = presence.ControllingClient.ActiveGroupId;
+
+                if (Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsDamageable(scene, presence))
+                    Type |= 0x20; // Damageable
             }
             else //object
             {
@@ -170,6 +173,9 @@ namespace Halcyon.Scripting.Shared
                         break;
                     }
                 }
+
+                if (Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsDamageable(scene, part.ParentGroup))
+                    Type |= 0x20; // Damageable
 
                 Position = part.AbsolutePosition;
 

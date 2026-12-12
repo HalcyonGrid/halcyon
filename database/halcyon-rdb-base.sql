@@ -217,6 +217,9 @@ CREATE TABLE `prims` (
   `LinksetData` mediumblob,
   `RezzerKey` binary(16) DEFAULT NULL,
   `StartString` varbinary(1024) DEFAULT NULL,
+  `Damage` double DEFAULT NULL,
+  `DamageType` int(11) DEFAULT NULL,
+  `Health` double DEFAULT NULL,
   PRIMARY KEY (`UUID`),
   KEY `prims_regionuuid` (`RegionUUID`),
   KEY `prims_scenegroupid` (`SceneGroupID`)
@@ -429,6 +432,32 @@ CREATE TABLE `parcel_privacy` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `regioncombat` (region upgrade 8, handoff brief 123 item B6, ADR scripting/0010 points 2 and 13)
+--
+-- A region's combat settings, one row per region whose settings were changed, keyed by the region's id: the "entirely damage-enabled" switch (entire_region_damage, what the estate window's "Allow Damage" sets),
+-- Second Life's eight settings and Halcyon's four (the three bounds are NULL when unset). No row means every default and the switch off. See database/upgrades/rdb/0008.
+--
+
+CREATE TABLE `regioncombat` (
+  `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `entire_region_damage` tinyint(1) NOT NULL DEFAULT 0,
+  `allow_damage_adjust` tinyint(1) NOT NULL DEFAULT 1,
+  `restrict_combat_log` tinyint(1) NOT NULL DEFAULT 0,
+  `restore_health` tinyint(1) NOT NULL DEFAULT 1,
+  `invulnerability_time` double NOT NULL DEFAULT 0,
+  `damage_throttle` double NOT NULL DEFAULT 0,
+  `health_regen_rate` double NOT NULL DEFAULT 0.1666666666666667,
+  `death_action` int NOT NULL DEFAULT 0,
+  `damage_limit` double NOT NULL DEFAULT 0,
+  `hal_damage_adjust_floor` double DEFAULT NULL,
+  `hal_damage_adjust_ceiling` double DEFAULT NULL,
+  `hal_heal_throttle` double DEFAULT NULL,
+  `hal_impact_damage` tinyint(1) NOT NULL DEFAULT 1,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`region_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each. The core dump creates this table
@@ -451,6 +480,7 @@ INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VAL
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 5, 'primitem-acquired', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 6, 'parcel-privacy', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 7, 'landaccesslist-expires', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 8, 'damage-and-health', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

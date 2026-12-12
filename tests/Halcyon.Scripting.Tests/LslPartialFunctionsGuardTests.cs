@@ -263,7 +263,7 @@ namespace Halcyon.Scripting.Tests
         {
             Dictionary<string, int> sites = ShoutSites();
             // Whole-function stubs, branches inside working functions, and the same words said as an error line: one of each is enough to know the regex still works.
-            Assert.That(sites, Does.ContainKey("llSetDamage"), "a whole-function stub");
+            Assert.That(sites, Does.ContainKey("llPointAt"), "a whole-function stub");
             Assert.That(sites, Does.ContainKey("iwMatchList"), "an error line that says it is not implemented");
             Assert.That(sites, Does.ContainKey("llRefreshPrimURL"), "an error line that says not yet supported");
             Assert.That(sites["iwMatchList"], Is.EqualTo(3), "each site counts");
@@ -327,7 +327,7 @@ namespace Halcyon.Scripting.Tests
                         if (!inSecondLife || deprecated)
                             problems.Add(e.Name + " is called delayed but is not a current Second Life function");
                         else if (stubs.Contains(e.Name))
-                            problems.Add(e.Name + " is called delayed but is a whole-function stub (Planned in the stage 0 guard, or Delayed there)");
+                            problems.Add(e.Name + " is called delayed but is a whole-function stub (Delayed in the parity guard)");
                         if (!Regex.IsMatch(e.Rest, @"\w{12,}"))
                             problems.Add(e.Name + " is delayed and its row says nothing about what unblocks it");
                         break;
@@ -340,7 +340,7 @@ namespace Halcyon.Scripting.Tests
         public void ARealSecondLifeFunctionIsNeverHalfDoneWithoutADelayedRow()
         {
             // The rule of batch S1-11: no shipped, current Second Life function shouts "not implemented" for a documented parameter unless the page says it is Delayed and what unblocks it.
-            // Whole-function stubs are the stage 0 guard's (Planned there) and a deprecated name keeps the name as Second Life does.
+            // Whole-function stubs are the parity guard's (Delayed there) and a deprecated name keeps the name as Second Life does.
             Dictionary<string, bool> secondLife = SecondLifeFunctions();
             HashSet<string> stubs = WholeFunctionStubs();
             Dictionary<string, Entry> entries = CoverageEntries().ToDictionary(e => e.Name);

@@ -69,15 +69,18 @@ SceneObjectPartSnapshot
   StreamingCost = float 0
   KeyframeAnimation = null
   ServerFlags = ServerPrimFlags.None
+  Damage = null
+  DamageType = null
+  Health = null
 written again byte[33]
 0000: 9a 01 00 a2 01 00 aa 01 00 b2 01 00 ba 01 00 c2 01 00 82 02 00 8a 02 00 92 02 00 92 03 00 9a 03
 0020: 00
 === Empty
-written byte[102]
+written byte[117]
 0000: 12 00 1a 00 4a 00 5a 00 92 01 00 9a 01 00 a2 01 00 aa 01 05 25 00 00 80 3f b2 01 00 ba 01 00 c2
 0020: 01 00 d2 01 00 da 01 00 e2 01 00 fa 01 0a 12 00 1a 00 9a 01 00 c2 03 00 82 02 00 8a 02 05 25 00
 0040: 00 80 3f 92 02 00 92 03 00 9a 03 05 25 00 00 80 3f c2 03 00 ca 03 00 da 03 00 fa 03 09 42 00 52
-0060: 05 25 00 00 80 3f
+0060: 05 25 00 00 80 3f 8d 04 00 00 00 00 90 04 00 9d 04 00 00 00 00
 read back
 SceneObjectPartSnapshot
   Id = Guid 00000000-0000-0000-0000-000000000000
@@ -215,13 +218,16 @@ SceneObjectPartSnapshot
     InitialRotation = Quaternion 0 0 0 1
     RotationList = null
   ServerFlags = ServerPrimFlags.None
-written again byte[102]
+  Damage = float 0
+  DamageType = Int32 0
+  Health = float 0
+written again byte[117]
 0000: 12 00 1a 00 4a 00 5a 00 92 01 00 9a 01 00 a2 01 00 aa 01 05 25 00 00 80 3f b2 01 00 ba 01 00 c2
 0020: 01 00 d2 01 00 da 01 00 e2 01 00 fa 01 0a 12 00 1a 00 9a 01 00 c2 03 00 82 02 00 8a 02 05 25 00
 0040: 00 80 3f 92 02 00 92 03 00 9a 03 05 25 00 00 80 3f c2 03 00 ca 03 00 da 03 00 fa 03 09 42 00 52
-0060: 05 25 00 00 80 3f
+0060: 05 25 00 00 80 3f 8d 04 00 00 00 00 90 04 00 9d 04 00 00 00 00
 === Full
-written byte[3115]
+written byte[3140]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 11 76 61 6c 75 65 20 33 20 c3 a9
 0020: e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 c1 d0 ff ff ff
 0040: ff ff ff ff 01 20 cc c8 ff ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
@@ -319,7 +325,8 @@ written byte[3115]
 0bc0: 00 00 ba 42 4a 0f 0d 00 40 bb 43 15 00 00 3b c4 1d 00 00 bb 42 4a 0f 0d 00 c0 bb 43 15 00 80 3b
 0be0: c4 1d 00 80 bb 42 52 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00
 0c00: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
-0c20: 00 00 3f 25 00 00 00 3f 80 04 02
+0c20: 00 00 3f 25 00 00 00 3f 80 04 80 40 8d 04 00 60 ee 43 90 04 e9 b0 e8 ff ff ff ff ff ff 01 9d 04
+0c40: 00 a0 ef 43
 read back
 SceneObjectPartSnapshot
   Id = Guid 00000000-0000-4000-8000-000000000002
@@ -596,8 +603,11 @@ SceneObjectPartSnapshot
     RotationList = Quaternion[][2]
       [0] = Quaternion 0.5 0.5 0.5 0.5
       [1] = Quaternion 0.5 0.5 0.5 0.5
-  ServerFlags = ServerPrimFlags.SitTargetStateSaved
-written again byte[2625]
+  ServerFlags = ServerPrimFlags.SitNoDamage
+  Damage = float 476.75
+  DamageType = Int32 -386967
+  Health = float 479.25
+written again byte[2650]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 11 76 61 6c 75 65 20 33 20 c3 a9
 0020: e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 c1 d0 ff ff ff
 0040: ff ff ff ff 01 20 cc c8 ff ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
@@ -680,7 +690,7 @@ written again byte[2625]
 09e0: 43 15 00 00 3b c4 1d 00 00 bb 42 4a 0f 0d 00 c0 bb 43 15 00 80 3b c4 1d 00 80 bb 42 52 14 0d 00
 0a00: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
 0a20: 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04
-0a40: 02
+0a40: 80 40 8d 04 00 60 ee 43 90 04 e9 b0 e8 ff ff ff ff ff ff 01 9d 04 00 a0 ef 43
 === an empty message
 read
 SceneObjectPartSnapshot
@@ -748,6 +758,9 @@ SceneObjectPartSnapshot
   StreamingCost = float 0
   KeyframeAnimation = null
   ServerFlags = ServerPrimFlags.None
+  Damage = null
+  DamageType = null
+  Health = null
 written byte[33]
 0000: 9a 01 00 a2 01 00 aa 01 00 b2 01 00 ba 01 00 c2 01 00 82 02 00 8a 02 00 92 02 00 92 03 00 9a 03
 0020: 00
@@ -1028,8 +1041,11 @@ SceneObjectPartSnapshot
     RotationList = Quaternion[][2]
       [0] = Quaternion 0.5 0.5 0.5 0.5
       [1] = Quaternion 0.5 0.5 0.5 0.5
-  ServerFlags = ServerPrimFlags.SitTargetStateSaved
-written byte[2625]
+  ServerFlags = ServerPrimFlags.SitNoDamage
+  Damage = float 476.75
+  DamageType = Int32 -386967
+  Health = float 479.25
+written byte[2650]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 11 76 61 6c 75 65 20 33 20 c3 a9
 0020: e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 c1 d0 ff ff ff
 0040: ff ff ff ff 01 20 cc c8 ff ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
@@ -1112,6 +1128,6 @@ written byte[2625]
 09e0: 43 15 00 00 3b c4 1d 00 00 bb 42 4a 0f 0d 00 c0 bb 43 15 00 80 3b c4 1d 00 80 bb 42 52 14 0d 00
 0a00: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
 0a20: 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04
-0a40: 02
+0a40: 80 40 8d 04 00 60 ee 43 90 04 e9 b0 e8 ff ff ff ff ff ff 01 9d 04 00 a0 ef 43
 === a truncated full message
 EXCEPTION System.IO.EndOfStreamException

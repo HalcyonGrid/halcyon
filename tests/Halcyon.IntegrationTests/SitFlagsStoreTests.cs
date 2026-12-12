@@ -109,6 +109,22 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheThreeRezBitsOfTheCollisionRulesSurviveAStoreAndALoadInTheSameColumn()
+        {
+            SceneObjectGroup group = Group();
+            group.RootPart.DieOnCollide = true;
+            group.RootPart.NoCollideOwner = true;
+            group.RootPart.NoCollideFamily = true;
+
+            m_store.BulkStoreObjects(new[] { group });
+
+            Assert.That((uint)StoredFlags(group.UUID)[0] & (0x10000u | 0x20000u | 0x40000u), Is.EqualTo(0x10000u | 0x20000u | 0x40000u), "in prims.ServerFlags, with the sit flags");
+            SceneObjectGroup back = m_store.LoadObjects(m_regionId).Single(g => g.UUID == group.UUID);
+            Assert.That((back.RootPart.DieOnCollide, back.RootPart.NoCollideOwner, back.RootPart.NoCollideFamily), Is.EqualTo((true, true, true)), "and read back");
+            Assert.That(back.RootPart.SitFlags, Is.EqualTo(0x4 | 0x10 | 0x20), "the sit flags are as they were");
+        }
+
+        [Test]
         public void AnObjectStoredBeforeTheFlagsLoadsAllowingStanding()
         {
             SceneObjectGroup group = new SceneObjectGroup(SceneUtil.RandomSOP("Plain", 1));

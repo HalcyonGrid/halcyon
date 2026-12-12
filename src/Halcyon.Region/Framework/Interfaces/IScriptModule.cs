@@ -70,6 +70,13 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         bool PostGameControl(UUID itemID, GameControlPost post) { return false; }
 
+        /// <summary>
+        /// Posts an <c>on_damage</c> or <c>final_damage</c> event to every script of a prim (ADR scripting/0010 point 7): the engine builds the event from <paramref name="post"/> and, for each script, calls
+        /// <see cref="DamagePost.Ended"/> once when the event finished, was dropped or the script stopped. Returns the number of scripts the event was posted to (the number of reports to wait for); the
+        /// default posts to nobody: an engine of another kind has no such event.
+        /// </summary>
+        int PostDamageEvent(uint localId, DamagePost post) { return 0; }
+
         void DisableScriptTraces();
 
         byte[] GetBinaryStateSnapshot(UUID uUID, StopScriptReason stopScriptReason);

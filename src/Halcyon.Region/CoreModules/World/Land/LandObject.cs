@@ -671,11 +671,6 @@ namespace Halcyon.Region.CoreModules.World.Land
                     {
                         if (over.landData.LocalID == landData.LocalID)
                         {
-                            if (((over.landData.Flags & (uint)ParcelFlags.AllowDamage) != 0) && m_scene.RegionInfo.RegionSettings.AllowDamage)
-                                avatar.Invulnerable = false;
-                            else
-                                avatar.Invulnerable = true;
-
                             sendLandUpdateToClient(avatar.ControllingClient, snap_selection);
                         }
                     }

@@ -54,6 +54,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
         private const int ACTIVE = 2;
         private const int PASSIVE = 4;
         private const int SCRIPTED = 8;
+        private const int DAMAGEABLE = 0x20;   // narrows the others to what damage can reach (ADR scripting/0010 point 12); alone it finds nothing
 
         private double maximumRange = 96.0;
         private int maximumToReturn = 16;
@@ -418,7 +419,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                     }
 
                     // If any of the objects attributes match any in the requested scan type
-                    if (((ts.type & objtype) != 0))
+                    if (((ts.type & objtype) != 0) && ((ts.type & DAMAGEABLE) == 0 || Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsDamageable(m_CmdManager.m_ScriptEngine.World, (SceneObjectGroup)ent)))
                     {
                         // Right type too, what about the other params , key and name ?
                         if (ts.arc < Math.PI)
@@ -543,6 +544,10 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                     // if the object the script is in is attached and the avatar is the owner
                     // then this one is not wanted
                     if (attached && presence.UUID == GetOwnerID(SensePoint))
+                        keep = false;
+
+                    // DAMAGEABLE narrows the agents to those damage can reach
+                    if (keep && (ts.type & DAMAGEABLE) != 0 && !Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsDamageable(m_CmdManager.m_ScriptEngine.World, presence))
                         keep = false;
 
                     // check the name if needed

@@ -79,7 +79,7 @@ namespace Halcyon.Database.Tests
         }
 
         [TestCase(SchemaKind.Core, 73)]
-        [TestCase(SchemaKind.Region, 14)]
+        [TestCase(SchemaKind.Region, 15)]
         public void TheEmbeddedDumpsSplitIntoTheirTables(SchemaKind kind, int tables)
         {
             string[] statements = SqlScript.Split(Schemas.Read(kind)).ToArray();

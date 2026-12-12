@@ -701,6 +701,10 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetGameControlMode,  //638
 				Shim_llGetGameControlModeAxes,  //639
 				Shim_llGetGameControlModeButtons,  //640
+				Shim_llGetHealth,  //641
+				Shim_llDetectedDamage,  //642
+				Shim_llAdjustDamage,  //643
+				Shim_llDamage,  //644
         };
 
         public void SetScriptEventFlags()
@@ -6669,6 +6673,41 @@ namespace Halcyon.Phlox.Glue
             int ret = self._systemAPI.llGetGameControlModeButtons(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetHealth(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            float ret = self._systemAPI.llGetHealth(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llDetectedDamage(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llDetectedDamage(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llAdjustDamage(SyscallShim self)
+        {
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llAdjustDamage(p0, p1);
+        }
+
+        static private void Shim_llDamage(SyscallShim self)
+        {
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llDamage(p0, p1, p2);
         }
 
         static private void Shim_llRequestUserKey(SyscallShim self)

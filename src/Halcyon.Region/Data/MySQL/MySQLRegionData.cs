@@ -165,7 +165,7 @@ namespace Halcyon.Data.MySQL
 
         public void Dispose() {}
 
-        // The prims insert and its update list: the LinksetData column is last in each (handoff brief 105 batch S2-1).
+        // The prims insert and its update list: the damage, damage type and health columns are last in each (handoff brief 123 item B6 stage 1; the linkset data column came with brief 105 batch S2-1).
         internal const string PrimInsertPrefix =
             "INSERT INTO prims (" +
                 "UUID, CreationDate, " +
@@ -202,7 +202,7 @@ namespace Halcyon.Data.MySQL
                 "ParticleSystem, ClickAction, Material, " +
                 "CollisionSound, CollisionSoundVolume, " +
                 "LinkNumber, PassTouches, " +
-                "ServerWeight, StreamingCost, KeyframeAnimation, ServerFlags, LinksetData, RezzerKey, StartString) VALUES ";
+                "ServerWeight, StreamingCost, KeyframeAnimation, ServerFlags, LinksetData, RezzerKey, StartString, Damage, DamageType, Health) VALUES ";
 
         internal const string PrimUpsertSuffix =
             " ON DUPLICATE KEY UPDATE " +
@@ -241,7 +241,8 @@ namespace Halcyon.Data.MySQL
                 "CollisionSound=VALUES(CollisionSound), CollisionSoundVolume=VALUES(CollisionSoundVolume), " +
                 "LinkNumber=VALUES(LinkNumber), PassTouches=VALUES(PassTouches), " +
                 "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), ServerFlags=VALUES(ServerFlags), LinksetData=VALUES(LinksetData), " +
-                "RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString)";
+                "RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString), " +
+                "Damage=VALUES(Damage), DamageType=VALUES(DamageType), Health=VALUES(Health)";
 
         public void BulkStoreObjects(IEnumerable<SceneObjectGroup> groups)
         {
@@ -549,6 +550,11 @@ namespace Halcyon.Data.MySQL
             // How the group was rezzed (batch S1-4): the rezzer's key and the start string, on the root's row only (null on every other row).
             cmd.Parameters.AddValue(RezOriginColumns.RezzerName + numString, rezzerKey);
             cmd.Parameters.AddValue(RezOriginColumns.StartStringName + numString, startString);
+
+            // The prim's own damage, damage type and health (region upgrade 8): NULL while 0, on every row.
+            cmd.Parameters.AddValue(PrimDamageColumns.DamageName + numString, PrimDamageColumns.DamageValueFor(prim));
+            cmd.Parameters.AddValue(PrimDamageColumns.DamageTypeName + numString, PrimDamageColumns.DamageTypeValueFor(prim));
+            cmd.Parameters.AddValue(PrimDamageColumns.HealthName + numString, PrimDamageColumns.HealthValueFor(prim));
         }
 
         private StringBuilder GenerateShapeValuesBlock(int number)
@@ -613,7 +619,7 @@ namespace Halcyon.Data.MySQL
                              "?ColorB, ?ColorA, ?ParticleSystem, " +
                              "?ClickAction, ?Material, ?CollisionSound, " +
                              "?CollisionSoundVolume, ?LinkNumber, ?PassTouches, " +
-                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?ServerFlags, ?LinksetData, ?RezzerKey, ?StartString)";
+                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?ServerFlags, ?LinksetData, ?RezzerKey, ?StartString, ?Damage, ?DamageType, ?Health)";
 
             const int SZ_PAD = 250;
             StringBuilder values = new StringBuilder(VALUES_INIT, VALUES_INIT.Length + SZ_PAD);
@@ -1597,6 +1603,75 @@ namespace Halcyon.Data.MySQL
 
         #endregion
 
+        #region Combat settings: regioncombat (region upgrade 8, handoff brief 123 item B6, ADR scripting/0010 point 13)
+
+        public RegionCombatSettings LoadRegionCombat(UUID regionID)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "SELECT entire_region_damage, allow_damage_adjust, restrict_combat_log, restore_health, invulnerability_time, damage_throttle, health_regen_rate, death_action, damage_limit, " +
+                    "hal_damage_adjust_floor, hal_damage_adjust_ceiling, hal_heal_throttle, hal_impact_damage FROM regioncombat WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                using (IDataReader reader = cmd.ExecuteReader())
+                {
+                    if (!reader.Read())
+                        return null;
+
+                    return new RegionCombatSettings
+                    {
+                        EntireRegionDamage = Convert.ToBoolean(reader["entire_region_damage"]),
+                        AllowDamageAdjust = Convert.ToBoolean(reader["allow_damage_adjust"]),
+                        RestrictCombatLog = Convert.ToBoolean(reader["restrict_combat_log"]),
+                        RestoreHealth = Convert.ToBoolean(reader["restore_health"]),
+                        InvulnerabilityTime = Convert.ToDouble(reader["invulnerability_time"]),
+                        DamageThrottle = Convert.ToDouble(reader["damage_throttle"]),
+                        HealthRegenRate = Convert.ToDouble(reader["health_regen_rate"]),
+                        DeathAction = Convert.ToInt32(reader["death_action"]),
+                        DamageLimit = Convert.ToDouble(reader["damage_limit"]),
+                        DamageAdjustFloor = reader["hal_damage_adjust_floor"] is DBNull ? (double?)null : Convert.ToDouble(reader["hal_damage_adjust_floor"]),
+                        DamageAdjustCeiling = reader["hal_damage_adjust_ceiling"] is DBNull ? (double?)null : Convert.ToDouble(reader["hal_damage_adjust_ceiling"]),
+                        HealThrottle = reader["hal_heal_throttle"] is DBNull ? (double?)null : Convert.ToDouble(reader["hal_heal_throttle"]),
+                        ImpactDamage = Convert.ToBoolean(reader["hal_impact_damage"]),
+                    };
+                }
+            }
+        }
+
+        public void StoreRegionCombat(UUID regionID, RegionCombatSettings settings)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "INSERT INTO regioncombat (region_id, entire_region_damage, allow_damage_adjust, restrict_combat_log, restore_health, invulnerability_time, damage_throttle, health_regen_rate, death_action, " +
+                    "damage_limit, hal_damage_adjust_floor, hal_damage_adjust_ceiling, hal_heal_throttle, hal_impact_damage, updated) " +
+                    "VALUES (?regionID, ?entire, ?adjust, ?restrict, ?restore, ?invulnerability, ?throttle, ?regen, ?action, ?limit, ?floor, ?ceiling, ?heal, ?impact, UNIX_TIMESTAMP()) " +
+                    "ON DUPLICATE KEY UPDATE entire_region_damage = VALUES(entire_region_damage), allow_damage_adjust = VALUES(allow_damage_adjust), restrict_combat_log = VALUES(restrict_combat_log), " +
+                    "restore_health = VALUES(restore_health), invulnerability_time = VALUES(invulnerability_time), damage_throttle = VALUES(damage_throttle), health_regen_rate = VALUES(health_regen_rate), " +
+                    "death_action = VALUES(death_action), damage_limit = VALUES(damage_limit), hal_damage_adjust_floor = VALUES(hal_damage_adjust_floor), " +
+                    "hal_damage_adjust_ceiling = VALUES(hal_damage_adjust_ceiling), hal_heal_throttle = VALUES(hal_heal_throttle), hal_impact_damage = VALUES(hal_impact_damage), updated = VALUES(updated)";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                cmd.Parameters.AddValue("entire", settings.EntireRegionDamage);
+                cmd.Parameters.AddValue("adjust", settings.AllowDamageAdjust);
+                cmd.Parameters.AddValue("restrict", settings.RestrictCombatLog);
+                cmd.Parameters.AddValue("restore", settings.RestoreHealth);
+                cmd.Parameters.AddValue("invulnerability", settings.InvulnerabilityTime);
+                cmd.Parameters.AddValue("throttle", settings.DamageThrottle);
+                cmd.Parameters.AddValue("regen", settings.HealthRegenRate);
+                cmd.Parameters.AddValue("action", settings.DeathAction);
+                cmd.Parameters.AddValue("limit", settings.DamageLimit);
+                cmd.Parameters.AddValue("floor", settings.DamageAdjustFloor.HasValue ? (object)settings.DamageAdjustFloor.Value : DBNull.Value);
+                cmd.Parameters.AddValue("ceiling", settings.DamageAdjustCeiling.HasValue ? (object)settings.DamageAdjustCeiling.Value : DBNull.Value);
+                cmd.Parameters.AddValue("heal", settings.HealThrottle.HasValue ? (object)settings.HealThrottle.Value : DBNull.Value);
+                cmd.Parameters.AddValue("impact", settings.ImpactDamage);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        #endregion
+
         #endregion
 
         public RegionSettings LoadRegionSettings(UUID regionUUID)
@@ -1902,6 +1977,8 @@ namespace Halcyon.Data.MySQL
 
             prim.ServerWeight = Convert.ToSingle(row["ServerWeight"]);
             prim.StreamingCost = Convert.ToSingle(row["StreamingCost"]);
+
+            PrimDamageColumns.Restore(prim, row[PrimDamageColumns.DamageName], row[PrimDamageColumns.DamageTypeName], row[PrimDamageColumns.HealthName]);
 
             if (!(row["KeyframeAnimation"] is DBNull))
             {

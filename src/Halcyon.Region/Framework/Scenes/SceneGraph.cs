@@ -2465,6 +2465,9 @@ namespace Halcyon.Region.Framework.Scenes
                     if (copy.OwnerID != AgentID)
                         copy.ChangeOwner(AgentID, GroupID);
 
+                    // a copy made where damage is off, or by someone who stands where it is, carries none for good (ADR scripting/0010 Amendment A3)
+                    m_parentScene.BarDamageWhereOff(copy, sp?.AbsolutePosition);
+
                     if (rot != Quaternion.Identity)
                     {
                         copy.UpdateGroupRotation(rot, true);

@@ -25,7 +25,7 @@ namespace Halcyon.Data
         public const int Core = 27;
 
         /// <summary>The highest rdb upgrade a process of this build needs.</summary>
-        public const int Rdb = 7;
+        public const int Rdb = 8;
     }
 
     /// <summary>

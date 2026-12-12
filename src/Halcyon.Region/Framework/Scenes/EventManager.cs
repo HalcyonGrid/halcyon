@@ -259,10 +259,6 @@ namespace Halcyon.Region.Framework.Scenes
         public delegate void OnCompletedMovementToNewRegion(ScenePresence presence);
         public event OnCompletedMovementToNewRegion OnCompleteMovementToRegion;
 
-        public delegate void AvatarKillData(uint KillerLocalID, ScenePresence avatar);
-
-        public event AvatarKillData OnAvatarKilled;
-
         public delegate void EstateToolsSunUpdate(ulong regionHandle, bool FixedTime, bool EstateSun, float LindenHour);
         public delegate void GetScriptRunning(IClientAPI controllingClient, UUID objectID, UUID itemID);
 
@@ -582,7 +578,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         private LandBuy handlerLandBuy = null;
         private LandBuy handlerValidateLandBuy = null;
-        private AvatarKillData handlerAvatarKill = null;
 
         private NoticeNoLandDataFromStorage handlerNoticeNoLandDataFromStorage = null;
         private IncomingLandDataFromStorage handlerIncomingLandDataFromStorage = null;
@@ -1166,15 +1161,6 @@ namespace Halcyon.Region.Framework.Scenes
             if (handlerScriptNotAtRotTargetEvent != null)
             {
                 handlerScriptNotAtRotTargetEvent(localId);
-            }
-        }
-
-        public void TriggerAvatarKill(uint KillerObjectLocalID, ScenePresence DeadAvatar)
-        {
-            handlerAvatarKill = OnAvatarKilled;
-            if (handlerAvatarKill != null)
-            {
-                handlerAvatarKill(KillerObjectLocalID, DeadAvatar);
             }
         }
 

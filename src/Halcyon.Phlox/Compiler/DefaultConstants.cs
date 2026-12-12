@@ -511,6 +511,33 @@ namespace Halcyon.Phlox.Compiler
             {"GAME_CONTROL_BUTTON_HOME", new ConstantSymbol("GAME_CONTROL_BUTTON_HOME", SymbolTable.INT, "32")},
             // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
             {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
+            // Damage and health, brief 123 item B6 (Second Life's names and values; ADR scripting/0010 point 1)
+            {"COMBAT_LOG_ID", new ConstantSymbol("COMBAT_LOG_ID", SymbolTable.KEY, "45e0fcfa-2268-4490-a51c-3e51bdfe80d1")},
+            {"COMBAT_CHANNEL", new ConstantSymbol("COMBAT_CHANNEL", SymbolTable.INT, "2147483646")},
+            {"DAMAGEABLE", new ConstantSymbol("DAMAGEABLE", SymbolTable.INT, "32")},
+            {"DAMAGE_TYPE_IMPACT", new ConstantSymbol("DAMAGE_TYPE_IMPACT", SymbolTable.INT, "-1")},
+            {"DAMAGE_TYPE_GENERIC", new ConstantSymbol("DAMAGE_TYPE_GENERIC", SymbolTable.INT, "0")},
+            {"DAMAGE_TYPE_ACID", new ConstantSymbol("DAMAGE_TYPE_ACID", SymbolTable.INT, "1")},
+            {"DAMAGE_TYPE_BLUDGEONING", new ConstantSymbol("DAMAGE_TYPE_BLUDGEONING", SymbolTable.INT, "2")},
+            {"DAMAGE_TYPE_COLD", new ConstantSymbol("DAMAGE_TYPE_COLD", SymbolTable.INT, "3")},
+            {"DAMAGE_TYPE_ELECTRIC", new ConstantSymbol("DAMAGE_TYPE_ELECTRIC", SymbolTable.INT, "4")},
+            {"DAMAGE_TYPE_FIRE", new ConstantSymbol("DAMAGE_TYPE_FIRE", SymbolTable.INT, "5")},
+            {"DAMAGE_TYPE_FORCE", new ConstantSymbol("DAMAGE_TYPE_FORCE", SymbolTable.INT, "6")},
+            {"DAMAGE_TYPE_NECROTIC", new ConstantSymbol("DAMAGE_TYPE_NECROTIC", SymbolTable.INT, "7")},
+            {"DAMAGE_TYPE_PIERCING", new ConstantSymbol("DAMAGE_TYPE_PIERCING", SymbolTable.INT, "8")},
+            {"DAMAGE_TYPE_POISON", new ConstantSymbol("DAMAGE_TYPE_POISON", SymbolTable.INT, "9")},
+            {"DAMAGE_TYPE_PSYCHIC", new ConstantSymbol("DAMAGE_TYPE_PSYCHIC", SymbolTable.INT, "10")},
+            {"DAMAGE_TYPE_RADIANT", new ConstantSymbol("DAMAGE_TYPE_RADIANT", SymbolTable.INT, "11")},
+            {"DAMAGE_TYPE_SLASHING", new ConstantSymbol("DAMAGE_TYPE_SLASHING", SymbolTable.INT, "12")},
+            {"DAMAGE_TYPE_SONIC", new ConstantSymbol("DAMAGE_TYPE_SONIC", SymbolTable.INT, "13")},
+            {"DAMAGE_TYPE_EMOTIONAL", new ConstantSymbol("DAMAGE_TYPE_EMOTIONAL", SymbolTable.INT, "14")},
+            {"OBJECT_HEALTH", new ConstantSymbol("OBJECT_HEALTH", SymbolTable.INT, "50")},
+            {"OBJECT_DAMAGE", new ConstantSymbol("OBJECT_DAMAGE", SymbolTable.INT, "51")},
+            {"OBJECT_DAMAGE_TYPE", new ConstantSymbol("OBJECT_DAMAGE_TYPE", SymbolTable.INT, "52")},
+            {"PRIM_DAMAGE", new ConstantSymbol("PRIM_DAMAGE", SymbolTable.INT, "51")},
+            {"PRIM_HEALTH", new ConstantSymbol("PRIM_HEALTH", SymbolTable.INT, "52")},
+            {"REZ_DAMAGE", new ConstantSymbol("REZ_DAMAGE", SymbolTable.INT, "8")},
+            {"REZ_DAMAGE_TYPE", new ConstantSymbol("REZ_DAMAGE_TYPE", SymbolTable.INT, "12")},
             {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)
             {"PRIM_PROJECTOR", new ConstantSymbol("PRIM_PROJECTOR", SymbolTable.INT, "42")},   // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance] (brief 123 item B1)
             // [PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags] and its three flags (brief 123 item B5, batch S1-8).
@@ -732,7 +759,7 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_MASS", new ConstantSymbol("OBJECT_MASS", SymbolTable.INT, "43")},
             {"OBJECT_TEXT", new ConstantSymbol("OBJECT_TEXT", SymbolTable.INT, "44")},
             {"OBJECT_REZ_TIME", new ConstantSymbol("OBJECT_REZ_TIME", SymbolTable.INT, "45")},
-            // Rez and derez, brief 105 batch S1-4 (Second Life's numbers; REZ_DAMAGE and REZ_DAMAGE_TYPE come with the damage batch)
+            // Rez and derez, brief 105 batch S1-4 (Second Life's numbers; REZ_DAMAGE and REZ_DAMAGE_TYPE are with the damage names above)
             {"REZ_PARAM", new ConstantSymbol("REZ_PARAM", SymbolTable.INT, "0")},
             {"REZ_FLAGS", new ConstantSymbol("REZ_FLAGS", SymbolTable.INT, "1")},
             {"REZ_POS", new ConstantSymbol("REZ_POS", SymbolTable.INT, "2")},

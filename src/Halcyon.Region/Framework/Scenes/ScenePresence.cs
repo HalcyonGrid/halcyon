@@ -151,8 +151,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         private float m_godlevel;
 
-        private bool m_invulnerable = true;
-
         private Vector3 m_LastChildAgentUpdatePosition;
 //        private Vector3 m_lastChildAgentUpdateCamPosition;
         private Vector3 m_LastRegionPosition = new Vector3(128, 128, 128);
@@ -208,9 +206,6 @@ namespace Halcyon.Region.Framework.Scenes
         public bool IsRestrictedToRegion;
 
         public string JID = String.Empty;
-
-        // Agent moves with a PID controller causing a force to be exerted.
-        private float m_health = 100f;
 
         // Default AV Height
         private float m_avHeight = DEFAULT_AV_HEIGHT;
@@ -412,11 +407,6 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_updateflag; }
         }
 
-        public bool Invulnerable
-        {
-            set { m_invulnerable = value; }
-            get { return m_invulnerable; }
-        }
 
         public float GodLevel
         {
@@ -1018,12 +1008,6 @@ namespace Halcyon.Region.Framework.Scenes
 
                 m_velocity = value;
             }
-        }
-
-        public float Health
-        {
-            get { return m_health; }
-            set { m_health = value; }
         }
 
         /// <summary>
@@ -3132,6 +3116,7 @@ namespace Halcyon.Region.Framework.Scenes
                     SetAgentPositionInfo(null, true, avSitPos, part, part.AbsolutePosition, Vector3.Zero);
                     // now update the part to reflect the new avatar
                     part.AddSeatedAvatar(this, true);
+                    EndInvulnerability();   // sitting down ends what a death gave (ADR scripting/0010 Amendment A9); the re-seat of a crossing is not this path
                     // Now update the SP.Rotation with the sit rotation
                     // m_bodyRot also needs the root rotation
                     m_bodyRot = avSitRot;
@@ -5409,6 +5394,9 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
+            // The health it has and the invulnerability it has left cross with it (ADR scripting/0010 points 3 and 17)
+            FillHealth(cAgent);
+
             //group data
             List<AgentGroupData> groupPowers = m_controllingClient.GetAllGroupPowers();
             if (groupPowers != null && groupPowers.Count > 0)
@@ -5582,6 +5570,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (cAgent.SerializedAttachments != null)
                 m_attachmentsReceivedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             m_locomotionFlags = cAgent.LocomotionFlags;
+            ApplyHealth(cAgent);
 
             if (cAgent.RemoteAgents != null && !IsBot)
             {
@@ -5779,6 +5768,13 @@ namespace Halcyon.Region.Framework.Scenes
         // Event called by the physics plugin to tell the avatar about a collision.
         private void PhysicsCollisionUpdate(EventArgs e)
         {
+            ForwardCollisionUpdate(e);
+            UpdateMovementAnimations();
+        }
+
+        /// <summary>Hands a collision of the avatar to its attachments, and to the groups registered for its collisions, and works out the impact of a prim on it; what <see cref="PhysicsCollisionUpdate"/> does before the animations.</summary>
+        internal void ForwardCollisionUpdate(EventArgs e)
+        {
             CollisionEventUpdate collisionData = (CollisionEventUpdate)e;
 
             List<SceneObjectGroup> attList = this.GetAttachments();
@@ -5791,14 +5787,14 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (part != null)
                     {
-                        HandleDamage(part);
+                        HandleImpact(part);
                     }
                     
                     foreach (SceneObjectGroup group in attList)
                     {
                         if (group.WantsCollisionEvents)
                         {
-                            group.RootPart.PhysicsCollision(e);
+                            group.RootPart.PhysicsCollisionForwarded(e);
                         }
                     }
                     
@@ -5813,7 +5809,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         if (group.WantsCollisionEvents)
                         {
-                            group.RootPart.PhysicsCollision(e);
+                            group.RootPart.PhysicsCollisionForwarded(e);
                         }
                     }
                     break;
@@ -5825,66 +5821,11 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         if (group.WantsRepeatingCollisionEvents)
                         {
-                            group.RootPart.PhysicsCollision(e);
+                            group.RootPart.PhysicsCollisionForwarded(e);
                         }
                     }
                     break;
             }
-
-            UpdateMovementAnimations();
-        }
-
-        private void HandleDamage(SceneObjectPart part)
-        {
-            float starthealth = m_health;
-            uint killerObj = 0;
-
-            if (CanBeDamaged)
-            {
-                m_health -= CalculateDamage(part);
-
-                if (m_health <= 0)
-                {
-                    killerObj = part.LocalId;
-                }
-
-                if (starthealth != m_health)
-                {
-                    //we can not fire TriggerAvatarKill from this thread because we're 
-                    //inside the physics thread and some of the actions that need to 
-                    //happen for an avatar kill are physics related. This will cause 
-                    //the physics thread to wait on itself
-                    Util.FireAndForget(delegate(object o)
-                    {
-                        ControllingClient.SendHealth(m_health);
-
-                        if (m_health <= 0)
-                        {
-                            m_scene.EventManager.TriggerAvatarKill(killerObj, this);
-                        }
-                    });
-                }
-            }
-        }
-
-        private float CalculateDamage(SceneObjectPart part)
-        {
-            //sort of a guesstimate on a reasonable amount of total force for an instant kill
-            const float KILL_FORCE = 3000;
-
-            SceneObjectPart parentPart = part.ParentGroup.RootPart;
-            JoltPrim grpActor = parentPart.PhysActor;
-
-            if (grpActor != null)
-            {
-                float force = Vector3.Mag(grpActor.Velocity) * grpActor.Mass;
-                float damage = (force / KILL_FORCE) * 100;
-
-                if (damage < 1.0f) return 0;
-                else return damage;
-            }
-
-            return 0.0f;
         }
 
         public void Close()

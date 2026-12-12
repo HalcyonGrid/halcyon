@@ -86,6 +86,8 @@ namespace Halcyon.Scripting.Tests
             ("LSLSystemAPI.cs", "llKey2Name", "an avatar's name and an attachment's: they answer only for what is present"),
             ("LSLSystemAPI.cs", "llOverMyLand", "says where the avatar is"),
             ("LSLSystemAPI.cs", "llGetAgentSize", "reads an avatar's size"),
+            ("LSLSystemAPI.Damage.cs", "llGetHealth", "reads an avatar's health: a hidden avatar answers 0.0, as a key that is not in the region (ADR scripting/0010 point 14)"),
+            ("LSLSystemAPI.Damage.cs", "llDamage", "damages an avatar or an object by key: a hidden avatar is answered as a key that is not in the region, with the same code path and the same timing (ADR scripting/0010 point 14)"),
             ("LSLSystemAPI.cs", "HasMatchingGroup", "llSameGroup and iwActiveGroup of an avatar or an attachment"),
             ("LSLSystemAPI.cs", "GetBoundingBox", "llGetBoundingBox and iwGetWorldBoundingBox of an avatar"),
             ("LSLSystemAPI.cs", "GetObjectMassKG", "llGetObjectMass and iwGetObjectMassMKS of an avatar"),

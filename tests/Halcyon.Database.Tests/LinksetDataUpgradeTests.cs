@@ -25,7 +25,7 @@ namespace Halcyon.Database.Tests
             string[] statements = SqlScript.Split(text).ToArray();
 
             Assert.That(fourth.Name, Is.EqualTo("terrain-pbr-materials"));
-            Assert.That(SchemaUpgrader.Scripts(SchemaKind.Region).Max(s => s.Version), Is.EqualTo(7), "the fifth to the seventh are the scripts of a minor (10.1: primitem-acquired, parcel-privacy, landaccesslist-expires), above the line of 10 and checked by AdditiveUpgradeRulesTests; no step of this change's own");
+            Assert.That(SchemaUpgrader.Scripts(SchemaKind.Region).Max(s => s.Version), Is.EqualTo(8), "the fifth to the eighth are the scripts of a minor (10.1: primitem-acquired, parcel-privacy, landaccesslist-expires, damage-and-health), above the line of 10 and checked by AdditiveUpgradeRulesTests; no step of this change's own");
             Assert.That(statements.Take(statements.Length - 15).Count(s => s.StartsWith("CREATE TABLE IF NOT EXISTS `region_terrain_materials`")), Is.EqualTo(1), "the table first, as before");
             string[] column = statements.Skip(statements.Length - 15).Take(5).ToArray();   // the two columns of batch S1-4 follow (RezOriginUpgradeTests)
             Assert.That(column[0], Does.Contain("information_schema.columns").And.Contain("table_name = 'prims'").And.Contain("column_name = 'LinksetData'"), "looked up first, so it is safe to run twice");
@@ -48,7 +48,7 @@ namespace Halcyon.Database.Tests
         {
             string dump = Schemas.Read(SchemaKind.Region);
 
-            Assert.That(dump, Does.Contain("  `ServerFlags` int(11) NOT NULL DEFAULT '0',\n  `LinksetData` mediumblob,\n  `RezzerKey` binary(16) DEFAULT NULL,\n  `StartString` varbinary(1024) DEFAULT NULL,\n  PRIMARY KEY (`UUID`),\n  KEY `prims_regionuuid`"), "nullable, no default, before the two columns of batch S1-4 that follow it");
+            Assert.That(dump, Does.Contain("  `ServerFlags` int(11) NOT NULL DEFAULT '0',\n  `LinksetData` mediumblob,\n  `RezzerKey` binary(16) DEFAULT NULL,\n  `StartString` varbinary(1024) DEFAULT NULL,\n  `Damage` double DEFAULT NULL,\n  `DamageType` int(11) DEFAULT NULL,\n  `Health` double DEFAULT NULL,\n  PRIMARY KEY (`UUID`),\n  KEY `prims_regionuuid`"), "nullable, no default, before the two columns of batch S1-4 that follow it");
             Assert.That(dump, Does.Not.Contain("'linkset-data'"), "no step of its own");
         }
 
@@ -56,7 +56,7 @@ namespace Halcyon.Database.Tests
         public void TheLineOfTheNewestMajorIsUnchanged()
         {
             Assert.That(UpgradeCatalog.Newest().Rdb, Is.EqualTo(4));
-            Assert.That(SchemaRequirements.Rdb, Is.EqualTo(7), "a 10.1 process needs the minor's scripts (region upgrades 5 to 7), the line of 10 stays 4");
+            Assert.That(SchemaRequirements.Rdb, Is.EqualTo(8), "a 10.1 process needs the minor's scripts (region upgrades 5 to 8), the line of 10 stays 4");
         }
     }
 }

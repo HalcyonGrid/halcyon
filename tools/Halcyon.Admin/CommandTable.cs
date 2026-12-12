@@ -640,6 +640,40 @@ namespace Halcyon.Admin
                 },
                 Examples = new[] { "halcyon-admin running-region wind 123e4567-e89b-12d3-a456-426614174000 --avg-strength 8 --var-strength 3 --avg-direction 90" },
             },
+            // The combat settings of a running region (brief 123 item B6 stage 5, ADR scripting/0010 point 13): the two damage switches, Second Life's eight settings and Halcyon's four; stored, and live at once.
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "combat-show", Method = "GET", Route = "/v1/running-regions/{id}/combat", Needs = "diagnostics:read",
+                View = ViewSpec.Record("entireRegionDamage", "allowDamage", "allowDamageAdjust", "restrictCombatLog", "restoreHealth", "invulnerabilityTime", "damageThrottle", "healthRegenRate", "deathAction", "damageLimit", "damageAdjustFloor", "damageAdjustCeiling", "healThrottle", "impactDamage"),
+                Summary = "Shows the combat settings of a running region: the two damage switches (entireRegionDamage, the estate window's Allow Damage, and allowDamage, the old setting that must be on for any damage), Second Life's eight settings and Halcyon's four. A bound that is not set is empty.",
+                Params = new[] { RegionId() },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "combat", Method = "PUT", Route = "/v1/running-regions/{id}/combat", Needs = "regions:control", NeedsABodyProperty = true,
+                View = ViewSpec.Record("entireRegionDamage", "allowDamage", "allowDamageAdjust", "restrictCombatLog", "restoreHealth", "invulnerabilityTime", "damageThrottle", "healthRegenRate", "deathAction", "damageLimit", "damageAdjustFloor", "damageAdjustCeiling", "healThrottle", "impactDamage"),
+                Summary = "Sets the combat settings of a running region: any of them, at least one. The change is stored and takes effect at once; when a damage switch changes, every viewer is sent the region's flags again. Deletes nothing, so it asks for no confirmation.",
+                Params = new[]
+                {
+                    RegionId(),
+                    Body("entireRegionDamage", ParamType.OnOff, "on to make the whole region damage land (what ticking Allow Damage in the estate window does, with allow-damage); off to leave damage to the parcels' own flag.", arg: "on|off", flag: "entire-region-damage"),
+                    Body("allowDamage", ParamType.OnOff, "The old setting: off, and no damage happens in the region at all, whatever the parcels say (a region that was safe stays safe until it is turned on).", arg: "on|off", flag: "allow-damage"),
+                    Body("allowDamageAdjust", ParamType.OnOff, "on to let scripts adjust incoming damage with on_damage (the default), off to apply it as it comes.", arg: "on|off", flag: "allow-damage-adjust"),
+                    Body("restrictCombatLog", ParamType.OnOff, "on to drop what a script says on the combat log's channel (the region's own lines are not affected), off to let scripts write there (the default).", arg: "on|off", flag: "restrict-combat-log"),
+                    Body("restoreHealth", ParamType.OnOff, "on to restore an avatar's health to 100 when it dies (the default), off to leave it at 0.", arg: "on|off", flag: "restore-health"),
+                    Body("invulnerabilityTime", ParamType.Number, "Seconds after a death in which the avatar can neither deal nor receive damage, 0 to 60 (the default is 0).", arg: "SECONDS", flag: "invulnerability-time"),
+                    Body("damageThrottle", ParamType.Number, "The most damage one source object may do to one target in a second, 0 or more; 0 is none (the default).", arg: "PER_SECOND", flag: "damage-throttle"),
+                    Body("healthRegenRate", ParamType.Number, "Points of health regained a second, 0 to 100; 0 is never (the default is one every six seconds).", arg: "POINTS_PER_SECOND", flag: "health-regen-rate"),
+                    Body("deathAction", ParamType.Integer, "What happens to an avatar that dies: 0 home (the default), 1 the parcel's landing point, 2 the region's telehub, 3 nothing.", arg: "N", flag: "death-action", min: 0, max: 3),
+                    Body("damageLimit", ParamType.Number, "The most one damage event may do, 0 or more; 0 is no limit (the default).", arg: "AMOUNT", flag: "damage-limit"),
+                    Body("damageAdjustFloor", ParamType.Number, "The least a script's llAdjustDamage may set (Halcyon's own setting); unset by default, and the floor must not be above the ceiling.", arg: "AMOUNT", flag: "damage-adjust-floor"),
+                    Body("damageAdjustCeiling", ParamType.Number, "The most a script's llAdjustDamage may set (Halcyon's own setting); unset by default.", arg: "AMOUNT", flag: "damage-adjust-ceiling"),
+                    Body("healThrottle", ParamType.Number, "The most healing one source may do to one target in a second, 0 or more (Halcyon's own setting); unset by default: healing is not capped.", arg: "PER_SECOND", flag: "heal-throttle"),
+                    Body("impactDamage", ParamType.OnOff, "on to let a prim that hits an avatar hurt it by its momentum (the default), off for no impact damage (Halcyon's own setting).", arg: "on|off", flag: "impact-damage"),
+                    Body("unset", ParamType.StringList, "A bound to put back to unset: damageAdjustFloor, damageAdjustCeiling or healThrottle (repeat the option).", arg: "NAME", flag: "unset"),
+                },
+                Examples = new[] { "halcyon-admin running-region combat 123e4567-e89b-12d3-a456-426614174000 --death-action 3 --damage-limit 50 --unset damageAdjustFloor" },
+            },
             new CommandSpec
             {
                 Group = "running-region", Verb = "stop", Method = "DELETE", Route = "/v1/running-regions/{id}", Needs = "regions:control", Destructive = true, Idempotent = true, StartsJob = true, KeepStoppedOption = true,
@@ -1270,7 +1304,7 @@ namespace Halcyon.Admin
             ("im", "The instant-message bridge's links to phones (point --url at the bridge)"),
             ("process", "The process: what it is, stopping and restarting it (point --url at a region process; --all for several)"),
             ("alert", "Alerts to agents: a process, a running region or one agent (a region process)"),
-            ("running-region", "The regions a process is running now: list, show, agents, backup, debug (the scripts, collisions and physics lever), wind-show and wind (the wind and the sea's currents objects feel), stop (offline) and start (online) (a region process)"),
+            ("running-region", "The regions a process is running now: list, show, agents, backup, debug (the scripts, collisions and physics lever), wind-show and wind (the wind and the sea's currents objects feel), combat-show and combat (the damage and health settings), stop (offline) and start (online) (a region process)"),
             ("agent", "An agent: kick, teleport (a region process) or log off the grid (the user server)"),
             ("blacklist", "The blacklist a region process enforces: list, add, remove, clear, purge (nuke is a command of its own)"),
             ("archive", "Archives in a region process's content folder: list, scan, load, save (a file name, never a path)"),

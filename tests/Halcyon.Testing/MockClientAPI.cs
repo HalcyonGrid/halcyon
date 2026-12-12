@@ -1239,9 +1239,17 @@ namespace Halcyon.Testing
             OnScriptAnswer?.Invoke(this, taskID, itemID, answer);
         }
 
+        /// <summary>The health values this viewer was sent in <c>HealthMessage</c>, in order.</summary>
+        public List<float> HealthsSent { get; } = new List<float>();
+
+        /// <summary>Run for each health message, with its value (a test that notes when it came).</summary>
+        public System.Action<float> OnHealthSent { get; set; }
+
         public void SendHealth(float health)
         {
-            
+            lock (HealthsSent)
+                HealthsSent.Add(health);
+            OnHealthSent?.Invoke(health);
         }
 
         public void SendEstateUUIDList(LibreMetaverse.UUID invoice, int whichList, LibreMetaverse.UUID[] UUIDList, uint estateID)

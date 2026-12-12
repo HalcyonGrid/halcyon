@@ -225,6 +225,18 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(46)]
         public Vector3? StandingOffset;
 
+        /// <summary>
+        /// Optional (ADR scripting/0010 points 3 and 17, handoff brief 123 item B6 stage 2; AGENTS.md rule 5: an optional field, added at the end): the avatar's health missing from 100, at the moment the message was written (the
+        /// region left already counted what it had regenerated). Not written when 0: a zero and an absent field mean the same, full health, and a message without it is the bytes of 10.0.x. A region of the previous minor
+        /// ignores it (the avatar arrives with full health there).
+        /// </summary>
+        [ProtoMember(49)]
+        public float? HealthMissing;
+
+        /// <summary>Optional, with <see cref="HealthMissing"/>: the milliseconds of invulnerability the avatar has left after a death. Not written when 0.</summary>
+        [ProtoMember(50)]
+        public int? InvulnerableMilliseconds;
+
         static AgentPutMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<AgentPutMessage>();
@@ -281,7 +293,9 @@ namespace Halcyon.Framework.Communications.Messages
                 OwnVelocity = data.OwnVelocity == Vector3.Zero ? (Vector3?)null : data.OwnVelocity,
                 FloorVelocity = data.FloorVelocity == Vector3.Zero ? (Vector3?)null : data.FloorVelocity,
                 StandingOnGroup = data.StandingOnGroup == UUID.Zero ? (Guid?)null : data.StandingOnGroup.Guid,
-                StandingOffset = data.StandingOnGroup == UUID.Zero ? (Vector3?)null : data.StandingOffset
+                StandingOffset = data.StandingOnGroup == UUID.Zero ? (Vector3?)null : data.StandingOffset,
+                HealthMissing = data.HealthMissing == 0f ? (float?)null : data.HealthMissing,
+                InvulnerableMilliseconds = data.InvulnerableMilliseconds == 0 ? (int?)null : data.InvulnerableMilliseconds
             };
 
             return message;
@@ -353,7 +367,9 @@ namespace Halcyon.Framework.Communications.Messages
                 OwnVelocity = this.OwnVelocity ?? Vector3.Zero,
                 FloorVelocity = this.FloorVelocity ?? Vector3.Zero,
                 StandingOnGroup = this.StandingOnGroup.HasValue ? new UUID(this.StandingOnGroup.Value) : UUID.Zero,
-                StandingOffset = this.StandingOnGroup.HasValue ? this.StandingOffset ?? Vector3.Zero : Vector3.Zero
+                StandingOffset = this.StandingOnGroup.HasValue ? this.StandingOffset ?? Vector3.Zero : Vector3.Zero,
+                HealthMissing = this.HealthMissing ?? 0f,
+                InvulnerableMilliseconds = this.InvulnerableMilliseconds ?? 0
             };
 
             return agentData;

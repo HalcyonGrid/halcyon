@@ -291,9 +291,9 @@ namespace Halcyon.Region.Framework.Scenes
 
                     SceneObjectPart part = obj.GetChildPart(localID);
 
-                    int touchEvents = ((int)ScriptEvents.touch_start | (int)ScriptEvents.touch | (int)ScriptEvents.touch_end);
+                    long touchEvents = ((long)ScriptEvents.touch_start | (long)ScriptEvents.touch | (long)ScriptEvents.touch_end);
 
-                    bool hasTouchEvent = (((int)part.ScriptEvents & touchEvents) != 0);
+                    bool hasTouchEvent = (((long)part.ScriptEvents & touchEvents) != 0);
 
                     // If the touched prim handles touches, deliver it
                     if (hasTouchEvent)

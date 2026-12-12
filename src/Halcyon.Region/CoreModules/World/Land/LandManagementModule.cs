@@ -536,15 +536,6 @@ namespace Halcyon.Region.CoreModules.World.Land
                 parcel.sendLandUpdateToClient(avatar.ControllingClient);
 
                 avatar.currentParcelUUID = parcel.landData.GlobalID;
-
-                if ((parcel.landData.Flags & (uint)ParcelFlags.AllowDamage) != 0 && m_scene.RegionInfo.RegionSettings.AllowDamage)
-                {
-                    avatar.Invulnerable = false;
-                }
-                else
-                {
-                    avatar.Invulnerable = true;
-                }
             }
         }
 

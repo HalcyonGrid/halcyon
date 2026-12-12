@@ -470,7 +470,6 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AProvisionalAvatarCannotBeDamagedBecauseNoViewerIsAttachedToIt()
         {
-            _presence.Invulnerable = false;   // left over from an earlier stay in a parcel that allows damage
             Assert.That(_presence.CanBeDamaged, Is.True);
 
             Cross(_presence, _client.AgentId, epoch: 5);

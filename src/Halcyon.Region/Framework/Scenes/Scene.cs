@@ -508,6 +508,7 @@ namespace Halcyon.Region.Framework.Scenes
             // Load region settings
             m_regInfo.RegionSettings = m_storageManager.DataStore.LoadRegionSettings(m_regInfo.RegionID);
             TerrainMaterials.Load();
+            LoadCombatSettings();
             if (m_storageManager.EstateDataStore != null)
                 m_regInfo.EstateSettings = m_storageManager.EstateDataStore.LoadEstateSettings(m_regInfo.RegionID, m_regInfo.RegionName, m_regInfo.MasterAvatarAssignedUUID, true);
 
@@ -960,6 +961,10 @@ namespace Halcyon.Region.Framework.Scenes
         {
             IConfig config = null;
             string ret = String.Empty;
+
+            // The region's combat settings (damage and health, ADR scripting/0010 point 13): Second Life's eight names and Halcyon's four hal_ ones.
+            if (TryGetCombatEnv(name.ToLowerInvariant(), out string combat))
+                return combat;
 
             // NOTE: All case values in must be lowercase for case-insensitive compare.
             switch (name.ToLowerInvariant())

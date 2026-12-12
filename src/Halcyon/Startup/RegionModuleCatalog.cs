@@ -122,7 +122,7 @@ namespace Halcyon
             typeof(Halcyon.Region.CoreModules.Agent.Xfer.XferModule),
             typeof(Halcyon.Region.CoreModules.Avatar.AvatarFactory.AvatarFactoryModule),
             typeof(Halcyon.Region.CoreModules.Avatar.Chat.ChatModule),
-            typeof(Halcyon.Region.CoreModules.Avatar.Combat.CombatModule.CombatModule),
+            typeof(Halcyon.Region.CoreModules.Avatar.Combat.DamageModule),
             typeof(Halcyon.Region.CoreModules.Avatar.Currency.AvatarCurrency),
             typeof(Halcyon.Region.CoreModules.Avatar.Dialog.DialogModule),
             typeof(Halcyon.Region.CoreModules.Avatar.Friends.FriendsModule),

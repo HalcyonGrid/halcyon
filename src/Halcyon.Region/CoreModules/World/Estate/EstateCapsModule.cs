@@ -308,7 +308,8 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 bool ok = true;
                 bool blockTerraform = Flag(map, "block_terraform", current.BlockTerraform, ref ok);
                 bool blockFly = Flag(map, "block_fly", current.BlockFly, ref ok);
-                bool allowDamage = Flag(map, "allow_damage", current.AllowDamage, ref ok);
+                // a field the viewer leaves out is the box as it was shown: ticked only when the switch and the old setting are both on (review of the damage build, L5)
+                bool allowDamage = Flag(map, "allow_damage", current.AllowDamage && m_scene.CombatSettings.EntireRegionDamage, ref ok);
                 bool allowResell = Flag(map, "allow_land_resell", current.AllowLandResell, ref ok);
                 bool restrictPush = Flag(map, "restrict_pushobject", current.RestrictPushing, ref ok);
                 bool allowParcelChanges = Flag(map, "allow_parcel_changes", current.AllowLandJoinDivide, ref ok);

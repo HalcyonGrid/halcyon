@@ -350,6 +350,10 @@ namespace Halcyon.Phlox.VM
             {
                 EventQueue.AddLast(postedEvent);
             }
+            else
+            {
+                postedEvent.MarkEnded();   //dropped: a host that waits for it is told
+            }
         }
 
         private static readonly HashSet<Types.SupportedEventList.Events> OVERFLOWABLE_EVENTS =

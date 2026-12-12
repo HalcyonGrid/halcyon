@@ -35,6 +35,36 @@ namespace Halcyon.Phlox.VM
         /// <summary>The mode snapshot of a <c>game_control</c> event; null for every other event, and for one that was written by a region that does not know it.</summary>
         public GameControlSnapshot GameControl;
 
+        /// <summary>
+        /// What the host that posted the event keeps with it for the script's calls while the event runs (the damage batch of an <c>on_damage</c> event, which <c>llDetectedDamage</c> and <c>llAdjustDamage</c> read). It is
+        /// never written to a script's saved state or sent to another region: an event that is read back has none.
+        /// </summary>
+        public object Context;
+
+        /// <summary>
+        /// Called once, by <see cref="MarkEnded"/>, when the event has finished, was dropped, or its script stopped (a host that waits for its scripts to finish a handler is told). Never written to a saved state or sent to another region.
+        /// </summary>
+        public Action Ended;
+
+        private int m_ended;
+
+        /// <summary>Calls <see cref="Ended"/> once, whichever thread asks first; nothing for an event that has none. An exception of the callback is not the scheduler's.</summary>
+        public void MarkEnded()
+        {
+            Action callback = Ended;
+            if (callback == null || System.Threading.Interlocked.Exchange(ref m_ended, 1) != 0)
+                return;
+
+            try
+            {
+                callback();
+            }
+            catch (Exception)
+            {
+                // the host's callback is the host's: a script and its scheduler go on
+            }
+        }
+
         public void Normalize()
         {
             if (Args != null)

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Reflection;
 using System.Threading;
+using Halcyon.Region.CoreModules.Avatar.Combat;
 using LibreMetaverse;
 using log4net;
 
@@ -119,6 +120,18 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly ObservableCounter<long> SoundDropped = Meter.CreateObservableCounter<long>(
             "halcyon.region.sound.dropped", () => Observe("halcyon.region.sound.dropped", m => m.SoundDropped), "{sound}",
             "Sound packets dropped because the object that sent them was over 22 sounds a second, since the region started");
+
+        public static readonly ObservableCounter<long> DamageEvents = Meter.CreateObservableCounter<long>(
+            "halcyon.region.damage.events", ObserveDamage, "{event}",
+            "Damage events the region applied to an avatar (a heal counts as one), by where they came from, since the region started");
+
+        public static readonly ObservableCounter<long> DamageDroppedEvents = Meter.CreateObservableCounter<long>(
+            "halcyon.region.damage.dropped", ObserveDamageDropped, "{event}",
+            "Damage events the region dropped after it had accepted them (its inbox was full, a target already had 256 waiting, the target left, or the region's throttle left nothing of it), by reason, since the region started");
+
+        public static readonly ObservableCounter<long> Deaths = Meter.CreateObservableCounter<long>(
+            "halcyon.region.deaths", () => Observe("halcyon.region.deaths", m => m.Deaths), "{death}",
+            "Avatars whose health fell to 0 in the region, since the region started");
 
         /// <summary>The attribute value of <c>halcyon.frame.phase</c> for the periodic work of a frame (updates, events, backup, terrain, land).</summary>
         public const string PhaseOther = "other";
@@ -235,6 +248,28 @@ namespace Halcyon.Region.Framework.Scenes
             });
         }
 
+        private static IEnumerable<Measurement<long>> ObserveDamage()
+        {
+            return Safe<long>("halcyon.region.damage.events", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddDamageMeasurements(measurements);
+                return measurements;
+            });
+        }
+
+        private static IEnumerable<Measurement<long>> ObserveDamageDropped()
+        {
+            return Safe<long>("halcyon.region.damage.dropped", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddDamageDroppedMeasurements(measurements);
+                return measurements;
+            });
+        }
+
         private static IEnumerable<Measurement<long>> ObserveProvisional()
         {
             return Safe<long>("halcyon.region.crossing.provisional", () =>
@@ -310,6 +345,11 @@ namespace Halcyon.Region.Framework.Scenes
         private long m_epochRefused;
         private readonly long[] m_controls = new long[2 * ControlsOutcomes.Count];
         private readonly TagList[] m_controlTags = new TagList[2 * ControlsOutcomes.Count];
+        private readonly long[] m_damage = new long[DamageSources];
+        private readonly TagList[] m_damageTags = new TagList[DamageSources];
+        private long m_deaths;
+        private readonly long[] m_damageDropped = new long[Enum.GetValues(typeof(DamageDropReason)).Length];
+        private readonly TagList[] m_damageDroppedTags = new TagList[Enum.GetValues(typeof(DamageDropReason)).Length];
         private readonly long[] m_provisional = new long[Enum.GetValues(typeof(ProvisionalOutcome)).Length];
         private readonly TagList[] m_provisionalTags = new TagList[Enum.GetValues(typeof(ProvisionalOutcome)).Length];
         // kind (2) x direction (2) x answer
@@ -334,6 +374,10 @@ namespace Halcyon.Region.Framework.Scenes
             TransmitTags = With("network.io.direction", "transmit");
             m_otherPhaseTags = With("halcyon.frame.phase", RegionMetrics.PhaseOther);
 
+            for (int source = 0; source < DamageSources; source++)
+                m_damageTags[source] = With("halcyon.damage.source", ((DamageSource)source).ToString().ToLowerInvariant());
+            for (int reason = 0; reason < m_damageDroppedTags.Length; reason++)
+                m_damageDroppedTags[reason] = With("halcyon.damage.drop.reason", DropReasonName((DamageDropReason)reason));
             for (int outcome = 0; outcome < m_provisionalTags.Length; outcome++)
                 m_provisionalTags[outcome] = With("halcyon.provisional.outcome", CrossingAuthorityNames.Of((ProvisionalOutcome)outcome));
             for (int kind = 0; kind < 2; kind++)
@@ -406,6 +450,26 @@ namespace Halcyon.Region.Framework.Scenes
                 long total = Interlocked.Read(ref m_controls[i]);
                 if (total != 0)
                     into.Add(new Measurement<long>(total, m_controlTags[i]));
+            }
+        }
+
+        private static readonly int DamageSources = Enum.GetValues(typeof(DamageSource)).Length;
+
+        internal long Deaths { get { return Interlocked.Read(ref m_deaths); } }
+
+        /// <summary>Damage events applied, by source (tests).</summary>
+        internal long DamageTotal(DamageSource source)
+        {
+            return Interlocked.Read(ref m_damage[(int)source]);
+        }
+
+        internal void AddDamageMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_damage.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_damage[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_damageTags[i]));
             }
         }
 
@@ -540,6 +604,36 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void ControlsCounted(ControlsDirection direction, ControlsOutcome outcome) { Interlocked.Increment(ref m_controls[(int)direction * ControlsOutcomes.Count + (int)outcome]); }
         public void EpochWasRefused() { Interlocked.Increment(ref m_epochRefused); }
+
+        // Damage (handoff brief 123 item B6): one Interlocked add on a total for each event applied and each death, published by observable counters.
+        public void DamageCounted(DamageSource source) { Interlocked.Increment(ref m_damage[(int)source]); }
+        public void DeathCounted() { Interlocked.Increment(ref m_deaths); }
+        public void DamageDropped(DamageDropReason reason) { Interlocked.Increment(ref m_damageDropped[(int)reason]); }
+
+        /// <summary>Damage events dropped for a reason (tests).</summary>
+        internal long DroppedTotal(DamageDropReason reason) { return Interlocked.Read(ref m_damageDropped[(int)reason]); }
+
+        private static string DropReasonName(DamageDropReason reason)
+        {
+            switch (reason)
+            {
+                case DamageDropReason.InboxFull: return "inbox_full";
+                case DamageDropReason.WaitingFull: return "waiting_full";
+                case DamageDropReason.Throttled: return "throttled";
+                case DamageDropReason.LogFull: return "log_full";
+                default: return "target_left";
+            }
+        }
+
+        internal void AddDamageDroppedMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_damageDropped.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_damageDropped[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_damageDroppedTags[i]));
+            }
+        }
 
         // The provisional root and its cancels and queries (handoff brief 63c-3): a few a crossing, one Interlocked add on a total each, published by observable counters.
         public void ProvisionalCounted(ProvisionalOutcome outcome) { Interlocked.Increment(ref m_provisional[(int)outcome]); }

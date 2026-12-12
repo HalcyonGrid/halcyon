@@ -31,6 +31,7 @@ using System.Collections.Generic;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Avatar.Combat;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 
@@ -262,6 +263,11 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
         /// <param name="msg">msg to sent</param>
         public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID destId)
         {
+            // The combat channel belongs to the region's damage code (ADR scripting/0010 point 11): nobody else may speak with the log's key on it, and when the region restricts the log a script may not speak on it at all.
+            // The region's own lines do not come through here (DeliverCombatLog).
+            if (channel == DamageRules.CombatChannel && (id == DamageRules.CombatLogId || m_scene.CombatSettings.RestrictCombatLog))
+                return;
+
             DeliverLine(type, channel, name, id, msg, position, destId, false, UUID.Zero, UUID.Zero);
         }
 
@@ -359,6 +365,44 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
             }
         }
 
+        /// <summary>Whether any active listen would hear the combat log: one on its channel for its speaker (or any speaker) and no name. The region builds no line while there is none.</summary>
+        internal bool HasCombatListeners()
+        {
+            return m_listenerManager.HasListeners(DamageRules.CombatChannel, DamageRules.CombatLogId);
+        }
+
+        /// <summary>The active listens that would hear the combat log (the ones <see cref="HasCombatListeners"/> counts), each with the prim or bot that hosts it; a listen whose host is gone is left out.</summary>
+        internal List<(ISceneEntity Host, ListenerInfo Info)> CombatListeners()
+        {
+            List<(ISceneEntity, ListenerInfo)> found = new List<(ISceneEntity, ListenerInfo)>();
+            foreach (ListenerInfo info in m_listenerManager.ListenersOn(DamageRules.CombatChannel, DamageRules.CombatLogId))
+            {
+                ISceneEntity host = m_scene.GetSceneObjectPart(info.GetHostID());
+                if (host == null)
+                    host = m_scene.GetScenePresence(info.GetHostID());
+                if (host != null)
+                    found.Add((host, info));
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Says a combat log message to one listen (the region's own, ADR scripting/0010 point 11): from <see cref="DamageRules.CombatLogId"/> with an empty name, to a listen whose text filter, when it has one, is this message.
+        /// Whether the listen may hear it (the avatars it names) is the caller's to decide.
+        /// </summary>
+        internal void DeliverCombatLog(ListenerInfo info, string message)
+        {
+            string filter = info.GetMessage();
+            if (!string.IsNullOrEmpty(filter) && !string.Equals(filter, message, StringComparison.Ordinal))
+                return;
+
+            lock (m_pending.SyncRoot)
+            {
+                m_pending.Enqueue(new ListenerInfo(info, string.Empty, DamageRules.CombatLogId, message));
+                _workArrivedDelegate?.Invoke();
+            }
+        }
+
         private Vector3 GetAbsolutePosition(ISceneEntity entity)
         {
             if (entity is SceneObjectPart)
@@ -443,6 +487,41 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
             m_maxlisteners = maxlisteners;
             m_maxhandles = maxhandles;
             m_curlisteners = 0;
+        }
+
+        /// <summary>Whether an active listen on the channel would hear a speaker with this key and an empty name: its key filter is empty or the speaker's, and it has no name filter. Its text filter is not looked at.</summary>
+        public bool HasListeners(int channel, UUID speaker)
+        {
+            lock (m_listeners)
+            {
+                if (!m_listeners.TryGetValue(channel, out List<ListenerInfo> listeners))
+                    return false;
+
+                foreach (ListenerInfo li in listeners)
+                {
+                    if (li.IsActive() && string.IsNullOrEmpty(li.GetName()) && (li.GetID() == UUID.Zero || li.GetID() == speaker))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The active listens <see cref="HasListeners"/> counts, in the order they were made.</summary>
+        public List<ListenerInfo> ListenersOn(int channel, UUID speaker)
+        {
+            List<ListenerInfo> found = new List<ListenerInfo>();
+            lock (m_listeners)
+            {
+                if (m_listeners.TryGetValue(channel, out List<ListenerInfo> listeners))
+                {
+                    foreach (ListenerInfo li in listeners)
+                    {
+                        if (li.IsActive() && string.IsNullOrEmpty(li.GetName()) && (li.GetID() == UUID.Zero || li.GetID() == speaker))
+                            found.Add(li);
+                    }
+                }
+            }
+            return found;
         }
 
         public int AddListener(uint localID, UUID itemID, UUID hostID, int channel, string name, UUID id, string msg)

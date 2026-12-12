@@ -616,6 +616,8 @@ namespace Halcyon.Scripting
                                 StartEvent(nextEvent, interp, eventCallInfo);
                                 break; //break to run this event
                             }
+
+                            nextEvent.MarkEnded();
                         }
                         break;
                 }
@@ -1037,6 +1039,7 @@ namespace Halcyon.Scripting
         private void TransitionToKilled()
         {
             //the script did something bad and is being forcibly removed
+            this.EndEvents(_nextScheduledScript.Value);
             _runningScriptsIndex.Remove(_nextScheduledScript.Value.ItemId);
             _runQueue.Remove(_nextScheduledScript);
         }
@@ -1048,8 +1051,10 @@ namespace Halcyon.Scripting
             //from a sleep and the script still has an active timer, repost the sleep timeout
             Halcyon.Phlox.VM.Interpreter movedScript = _nextScheduledScript.Value;
 
-            //if there was an event, it's finished now, unref it
+            //if there was an event, it's finished now, unref it (and a host that waits for it is told)
+            Halcyon.Phlox.VM.PostedEvent finished = movedScript.ScriptState.RunningEvent;
             movedScript.ScriptState.RunningEvent = null;
+            finished?.MarkEnded();
 
             //look for an event on the queue that this script can service
             while (movedScript.ScriptState.EventQueue.Count > 0)
@@ -1059,6 +1064,9 @@ namespace Halcyon.Scripting
 
                 Halcyon.Phlox.VM.EventInfo eventCallInfo = this.DoStateTransitionAndFindEventHandler(nextEvent, movedScript);
                 this.CheckAndResetTouchWait(movedScript, nextEvent);
+
+                if (eventCallInfo == null)
+                    nextEvent.MarkEnded();   //nothing in this state takes it
 
                 if (eventCallInfo != null)
                 {
@@ -1072,6 +1080,7 @@ namespace Halcyon.Scripting
                     {
                         //an out of memory exception can be thrown here
                         _log.ErrorFormat("[Phlox]: Error while starting event for script {0}, asset {1}: {2}", movedScript.ItemId, movedScript.Script.AssetId, e);
+                        nextEvent.MarkEnded();
                         TerminateScriptWithError(e, movedScript);
 
                         _runningScriptsIndex.Remove(_nextScheduledScript.Value.ItemId);
@@ -1381,6 +1390,7 @@ namespace Halcyon.Scripting
                         }
                         else
                         {
+                            pendingEvt.EventInfo.MarkEnded();
                             continue;
                         }
                     }
@@ -1392,6 +1402,8 @@ namespace Halcyon.Scripting
                     {
                         if (controllerState)
                             this.HoldGameControl(pendingEvt);
+                        else
+                            pendingEvt.EventInfo.MarkEnded();
                         continue;
                     }
                     if (controllerState)
@@ -1401,6 +1413,9 @@ namespace Halcyon.Scripting
                     //be in wait
                     Halcyon.Phlox.VM.EventInfo eventCallInfo = DoStateTransitionAndFindEventHandler(pendingEvt.EventInfo, script);
                     this.CheckAndResetTouchWait(script, pendingEvt.EventInfo);
+
+                    if (eventCallInfo == null)
+                        pendingEvt.EventInfo.MarkEnded();   //nothing in the script's state takes it
 
                     if (eventCallInfo != null)
                     {
@@ -1445,19 +1460,29 @@ namespace Halcyon.Scripting
 
                     //the script's object crossed to a region that takes what reaches the script: this goes on there (and is not kept here)
                     if (!arriving && ForwardToRegionEntered(pendingEvt.ItemId, pendingEvt.EventInfo))
+                    {
+                        pendingEvt.EventInfo.MarkEnded();   //it runs there, and not as this region's batch
                         continue;
+                    }
 
                     //a reply to a request of a script that is not here is for nobody: no script that is loaded later made the request (unless the script is coming)
                     if (pendingEvt.NoDefer && !arriving)
+                    {
+                        pendingEvt.EventInfo.MarkEnded();
                         continue;
+                    }
 
                     //the controller's state is the newest one, never a backlog: it is not kept for a script that is not loaded yet (the viewer resends it, and a script that loads asks for nothing it missed)
                     if (pendingEvt.EventInfo.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL && !arriving)
                         continue;
 
                     //_log.DebugFormat("[Phlox]: Deferring {0} for script {1}", pendingEvt.EventInfo.EventType, pendingEvt.ItemId);
-                    if (!_deferredEvents.AddEvent(pendingEvt.ItemId, pendingEvt.EventInfo) && pendingEvt.Forwarded)
-                        _log.DebugFormat("[CROSSING]: {0} a forwarded event was dropped: the script is not loaded and {1} events wait for it", pendingEvt.ItemId, DeferredEventManager.MaxDeferredEvents);
+                    if (!_deferredEvents.AddEvent(pendingEvt.ItemId, pendingEvt.EventInfo))
+                    {
+                        pendingEvt.EventInfo.MarkEnded();
+                        if (pendingEvt.Forwarded)
+                            _log.DebugFormat("[CROSSING]: {0} a forwarded event was dropped: the script is not loaded and {1} events wait for it", pendingEvt.ItemId, DeferredEventManager.MaxDeferredEvents);
+                    }
                 }
             }
             
@@ -1885,9 +1910,21 @@ namespace Halcyon.Scripting
             return bitString.Replace('-', ' ');
         }
 
+        /// <summary>
+        /// Tells the host of every event the script holds, the one it runs and those it has queued, that the event is over (<see cref="Halcyon.Phlox.VM.PostedEvent.MarkEnded"/>): the script stopped, was reset or unloaded, and none of them
+        /// will run. An event already reported is not reported again.
+        /// </summary>
+        private void EndEvents(Halcyon.Phlox.VM.Interpreter script)
+        {
+            script.ScriptState.RunningEvent?.MarkEnded();
+            foreach (Halcyon.Phlox.VM.PostedEvent queued in script.ScriptState.EventQueue.ToArray())
+                queued.MarkEnded();
+        }
+
         private void TerminateScriptWithError(Exception e, Halcyon.Phlox.VM.Interpreter script)
         {
             script.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Killed;
+            this.EndEvents(script);
 
             script.TraceExecution = false;
 
@@ -1921,6 +1958,8 @@ namespace Halcyon.Scripting
             {
                 //remove all pending events
                 UnregisterScriptFromNotifications(script);
+
+                this.EndEvents(script);
 
                 //a reset script has asked for no floor on its events
                 _eventDelays.Remove(resetId);
@@ -2159,6 +2198,8 @@ namespace Halcyon.Scripting
                 this.RemoveFromRunQueue(itemId);
 
                 UnregisterScriptFromNotifications(script);
+
+                this.EndEvents(script);
 
                 //the script's object crossed to a region that takes what reaches the script: what was queued for it after its state was captured goes there, before anything that reaches it from now on
                 BeginForwarding(script, unloadReq?.CrossedInto);

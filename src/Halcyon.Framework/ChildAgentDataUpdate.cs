@@ -353,6 +353,10 @@ namespace Halcyon.Framework
         public UUID StandingOnGroup;
         /// <summary>The avatar's place in the frame of the root of <see cref="StandingOnGroup"/>, metres: where on the deck it stands. Meaningful only with a ride.</summary>
         public Vector3 StandingOffset;
+        /// <summary>The avatar's health missing from 100, at the moment it was sent (ADR scripting/0010 point 17, field 49 of the message): 0 is full health, and a sender that does not know it (the previous minor) writes none.</summary>
+        public float HealthMissing;
+        /// <summary>The milliseconds of invulnerability the avatar has left after a death (field 50 of the message): 0 is none.</summary>
+        public int InvulnerableMilliseconds;
         public Vector3 Center;
         public Vector3 Size;
         public Vector3 AtAxis;

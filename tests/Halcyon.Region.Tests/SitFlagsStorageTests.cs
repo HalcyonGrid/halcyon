@@ -252,6 +252,103 @@ namespace Halcyon.Region.Tests
             Assert.That(xml, Does.Not.Contain("SitDenyUnsit").And.Not.Contain("SitScriptedOnly").And.Not.Contain("SitNoCollide").And.Not.Contain("SitNoDamage"), "no name of the new bits is written");
         }
 
+        // ---- the three rez flags that act on collisions (ADR scripting/0010 point 17, brief 123 item B6 stage 4): the next three bits of the same number
+
+        private const uint TheThreeRezBits = 0x10000 | 0x20000 | 0x40000;
+
+        /// <summary>A root prim with the three rez flags set, in an object of its own, and a sit flag with them so that nothing of the sit flags is lost.</summary>
+        private static SceneObjectPart RezFlaggedInAnObject()
+        {
+            SceneObjectPart part = FlaggedInAnObject();
+            part.DieOnCollide = true;
+            part.NoCollideOwner = true;
+            part.NoCollideFamily = true;
+            return part;
+        }
+
+        private static void AssertRezBits(SceneObjectPart part, string where)
+        {
+            Assert.That(part.ServerFlags & TheThreeRezBits, Is.EqualTo(TheThreeRezBits), where);
+            Assert.That((part.DieOnCollide, part.NoCollideOwner, part.NoCollideFamily), Is.EqualTo((true, true, true)), where + ": the three properties");
+            Assert.That(part.ServerFlags & TheFourBits, Is.EqualTo(TheFourBits), where + ": the sit flags beside them");
+        }
+
+        [Test]
+        public void TheThreeRezBitsAreTheNextOnesAndEachPropertyOwnsItsBit()
+        {
+            Assert.That((uint)ServerPrimFlags.DieOnCollide, Is.EqualTo(0x10000u));
+            Assert.That((uint)ServerPrimFlags.NoCollideOwner, Is.EqualTo(0x20000u));
+            Assert.That((uint)ServerPrimFlags.NoCollideFamily, Is.EqualTo(0x40000u));
+
+            SceneObjectPart part = Part();
+            Assert.That((part.DieOnCollide, part.NoCollideOwner, part.NoCollideFamily), Is.EqualTo((false, false, false)), "a prim of today has none");
+            Assert.That(part.ServerFlags & TheThreeRezBits, Is.Zero);
+
+            part.NoCollideOwner = true;
+            Assert.That(part.ServerFlags & TheThreeRezBits, Is.EqualTo(0x20000u));
+            part.DieOnCollide = true;
+            part.NoCollideOwner = false;
+            Assert.That(part.ServerFlags & TheThreeRezBits, Is.EqualTo(0x10000u));
+            part.SetSitFlags(ScriptedOnly);
+            Assert.That(part.ServerFlags & TheThreeRezBits, Is.EqualTo(0x10000u), "setting the sit flags leaves them alone");
+        }
+
+        [Test]
+        public void TheDatabaseColumnHoldsTheThreeRezBits()
+        {
+            SceneObjectPart part = RezFlaggedInAnObject();
+
+            Assert.That(part.ServerFlagsForTheDatabase & TheThreeRezBits, Is.EqualTo(TheThreeRezBits), "prims.ServerFlags, the column that was always there (SitFlagsStoreTests reads the row)");
+        }
+
+        [Test]
+        public void TheThreeRezBitsGoThroughThoosa()
+        {
+            SceneObjectPart part = RezFlaggedInAnObject();
+            SerializationEngine engine = new SerializationEngine();
+
+            SceneObjectPart back = engine.SceneObjectSerializer.DeserializePartFromBytes(engine.SceneObjectSerializer.SerializePartToBytes(part, SerializationFlags.None));
+
+            AssertRezBits(back, "Thoosa part snapshot");
+        }
+
+        [Test]
+        public void TheThreeRezBitsGoThroughTheObjectXmlBothWays()
+        {
+            SceneObjectGroup group = new SceneObjectGroup(RezFlaggedInAnObject());
+
+            AssertRezBits(ObjectXml.FromOriginalXmlFormat(ObjectXml.ToOriginalXmlFormat(group, false)).RootPart, "the original XML");
+            AssertRezBits(ObjectXml.FromXml2Format(ObjectXml.ToXml2Format(group, false)).RootPart, "the XML2 form");
+        }
+
+        [Test]
+        public void ACopyOfAPartCopiesTheThreeRezBits()
+        {
+            Scene scene = SceneHelper.CreateFullScene(19173, 1000, 1000);
+            try
+            {
+                SceneObjectPart part = RezFlaggedInAnObject();
+                scene.AddNewSceneObject(part.ParentGroup, false);
+
+                AssertRezBits(part.Copy(7u, UUID.Random(), UUID.Zero, 1, true, false), "Copy");
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(scene);
+            }
+        }
+
+        [Test]
+        public void ARegionOf10x0ThatReadsAndWritesAThoosaSnapshotKeepsTheThreeRezBits()
+        {
+            SerializationEngine engine = new SerializationEngine();
+            byte[] fromNew = engine.SceneObjectSerializer.SerializePartToBytes(RezFlaggedInAnObject(), SerializationFlags.None);
+
+            OldServerFlagsSnapshot old = OldServerFlagsSnapshot.ReadFrom(fromNew);
+
+            Assert.That((uint)old.ServerFlags & TheThreeRezBits, Is.EqualTo(TheThreeRezBits), "the old enum reads an undefined value without an exception, and writes it back");
+        }
+
         /// <summary>The 10.0.x contract of the part snapshot's member 64: <c>ServerPrimFlags</c> had two members.</summary>
         [ProtoBuf.ProtoContract]
         internal sealed class OldServerFlagsSnapshot

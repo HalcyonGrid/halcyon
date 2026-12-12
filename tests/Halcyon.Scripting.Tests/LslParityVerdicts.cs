@@ -4,7 +4,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// The verdict lists of the parity guard (<see cref="LslNameParityGuardTests"/>, handoff brief 105 stage 0): the Second Life names Halcyon does not implement. Each name is in exactly one list.
-    /// A name that is neither implemented, nor in <see cref="Delayed"/>, nor in <see cref="Planned"/>, nor deprecated in Second Life (Excluded: no work) fails the guard.
+    /// A name that is neither implemented, nor in <see cref="Delayed"/>, nor deprecated in Second Life (Excluded: no work) fails the guard.
     /// </summary>
     internal static class LslParityVerdicts
     {
@@ -103,26 +103,6 @@ namespace Halcyon.Scripting.Tests
                 "llTargetedEmail",
                 "TARGETED_EMAIL_OBJECT_OWNER TARGETED_EMAIL_ROOT_CREATOR",
                 ""),
-        };
-
-        /// <summary>
-        /// <b>Planned (brief 105 stage 1 and 2)</b>: a temporary state. A name here is not built yet and has a batch that will build it; the group name is the batch (S1-n a stage 1 batch, S2-n a stage 2
-        /// subsystem). A batch deletes its group when it lands (the guard fails on a Planned name that is implemented, so the list cannot go stale); a name a batch finds it cannot build moves to
-        /// <see cref="Delayed"/> with its reason. <b>Stage 1 and 2 drive this to zero</b> (<see cref="LslNameParityGuardTests.NothingIsPlannedAnyMore"/>, an explicit test that fails until it is empty); when it is
-        /// empty, delete this list, the "Planned" state in the guard and the test.
-        /// </summary>
-        public static readonly ParityGroup[] Planned =
-        {
-            new ParityGroup(
-                "S2-2",
-                "Damage and health (llAdjustDamage, llDamage, llDetectedDamage, llGetHealth, llSetDamage which is a stub today, on_damage, on_death, final_damage, DAMAGE_TYPE_*, DAMAGEABLE, COMBAT_*)",
-                "",
-                "llAdjustDamage llDamage llDetectedDamage llGetHealth llSetDamage",
-                "COMBAT_CHANNEL COMBAT_LOG_ID DAMAGEABLE DAMAGE_TYPE_ACID DAMAGE_TYPE_BLUDGEONING DAMAGE_TYPE_COLD DAMAGE_TYPE_ELECTRIC DAMAGE_TYPE_EMOTIONAL " +
-                "DAMAGE_TYPE_FIRE DAMAGE_TYPE_FORCE DAMAGE_TYPE_GENERIC DAMAGE_TYPE_IMPACT DAMAGE_TYPE_NECROTIC DAMAGE_TYPE_PIERCING DAMAGE_TYPE_POISON " +
-                "DAMAGE_TYPE_PSYCHIC DAMAGE_TYPE_RADIANT DAMAGE_TYPE_SLASHING DAMAGE_TYPE_SONIC OBJECT_DAMAGE OBJECT_DAMAGE_TYPE OBJECT_HEALTH PRIM_DAMAGE PRIM_HEALTH " +
-                "REZ_DAMAGE REZ_DAMAGE_TYPE",
-                "final_damage on_damage on_death"),
         };
     }
 }

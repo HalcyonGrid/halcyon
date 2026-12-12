@@ -46,6 +46,7 @@
   <ItemGroup>
     <Compile Include="../Halcyon.Region.Tests/PrivacyWorld.cs" Link="Shared/PrivacyWorld.cs" />
     <Compile Include="../Halcyon.Region.Tests/AccessCopyWorld.cs" Link="Shared/AccessCopyWorld.cs" />
+    <Compile Include="../Halcyon.Region.Tests/Damage/RecordingDamageScripts.cs" Link="Shared/RecordingDamageScripts.cs" />
   </ItemGroup>
 
 </Project>
