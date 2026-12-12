@@ -62,6 +62,7 @@ namespace Halcyon.AdminApi.Tests
             public readonly Guid Begun = Guid.NewGuid();
             public readonly Guid NotOn = Guid.NewGuid();
             public Func<Guid, bool> ResetFails;
+            public readonly List<Guid> LoggedOff = new List<Guid>();
             public Exception ListFails;
             private readonly IWebSessionEnder m_sessionsBefore = WebSessionEnding.Current;
             private readonly IPrincipalInvalidator m_tokensBefore = PrincipalInvalidation.Current;
@@ -98,6 +99,11 @@ namespace Halcyon.AdminApi.Tests
                         return Service.TurnOff(user);
                     },
                     ForgetComputers = user => Service.ForgetComputers(user),
+                    LogOff = user =>
+                    {
+                        LoggedOff.Add(user);
+                        return true;
+                    },
                     ConfirmedAccounts = () =>
                     {
                         if (ListFails != null)
@@ -152,6 +158,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(f.Store.Get(f.Holder)?.Confirmed, Is.GreaterThan(0), "not reset: its second factor stays");
             Assert.That(f.Sessions.Accounts, Is.EquivalentTo(new[] { new UUID(f.Plain1), new UUID(f.Plain2) }));
             Assert.That(f.Tokens.Accounts, Is.EquivalentTo(new[] { new UUID(f.Plain1), new UUID(f.Plain2) }), "their admin tokens end too");
+            Assert.That(f.LoggedOff, Is.EquivalentTo(new[] { f.Plain1, f.Plain2 }), "and their viewer sessions: only the accounts that were reset");
             Assert.That(text, Does.Not.Contain(f.Holder.ToString()), "the answer counts the skipped and names none");
         }
 

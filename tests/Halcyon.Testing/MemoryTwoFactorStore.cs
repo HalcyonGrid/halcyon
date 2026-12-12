@@ -37,6 +37,7 @@ namespace Halcyon.Testing
 
         private readonly Dictionary<Guid, Row> m_rows = new Dictionary<Guid, Row>();
         private readonly Dictionary<Guid, Dictionary<string, long>> m_codes = new Dictionary<Guid, Dictionary<string, long>>();
+        private readonly Dictionary<Guid, Dictionary<string, string>> m_codeKeys = new Dictionary<Guid, Dictionary<string, string>>();
         private readonly List<Computer> m_computers = new List<Computer>();
         private readonly object m_lock = new object();
 
@@ -45,6 +46,9 @@ namespace Halcyon.Testing
 
         /// <summary>Makes every call fail, as a database that is away does.</summary>
         public Exception Fails { get; set; }
+
+        /// <summary>Makes only <see cref="CountConfirmed"/> fail, as a count that cannot be read while single rows still can.</summary>
+        public Exception CountFails { get; set; }
 
         /// <summary>Every call that read a row: a test of "not asked" counts these.</summary>
         public int Reads { get; private set; }
@@ -109,7 +113,7 @@ namespace Halcyon.Testing
             }
         }
 
-        public override bool Confirm(Guid user, byte[] nonce, long step, IReadOnlyList<string> recoveryHashes)
+        public override bool Confirm(Guid user, byte[] nonce, long step, IReadOnlyList<string> recoveryHashes, string keyId = "")
         {
             lock (m_lock)
             {
@@ -119,6 +123,7 @@ namespace Halcyon.Testing
                 row.Confirmed = Now;
                 row.LastStep = step;
                 m_codes[user] = recoveryHashes.ToDictionary(h => h, _ => 0L);
+                m_codeKeys[user] = recoveryHashes.ToDictionary(h => h, _ => keyId ?? "");
                 return true;
             }
         }
@@ -149,16 +154,19 @@ namespace Halcyon.Testing
             }
         }
 
-        public override long Lock(Guid user, int baseSeconds, int maxSeconds)
+        public override long Lock(Guid user, int baseSeconds, int maxSeconds, int decaySeconds = 0)
         {
             lock (m_lock)
             {
                 Check();
                 if (!m_rows.TryGetValue(user, out Row row) || row.LockedUntil > Now)
                     return 0;
-                long duration = Math.Min((long)baseSeconds * (1L << Math.Min(row.LockLevel, 16)), maxSeconds);
+                // The same rule as the SQL: the level falls one step for each whole decay period since the last lock ended, then rises by one.
+                long decayed = decaySeconds > 0 ? (Now - row.LockedUntil) / decaySeconds : 0;
+                int level = (int)Math.Max(0, row.LockLevel - decayed);
+                long duration = Math.Min((long)baseSeconds * (1L << Math.Min(level, 16)), maxSeconds);
                 row.LockedUntil = Now + duration;
-                row.LockLevel++;
+                row.LockLevel = level + 1;
                 return row.LockedUntil;
             }
         }
@@ -183,17 +191,19 @@ namespace Halcyon.Testing
                 Check();
                 bool had = m_rows.Remove(user);
                 m_codes.Remove(user);
+                m_codeKeys.Remove(user);
                 m_computers.RemoveAll(c => c.User == user);
                 return had;
             }
         }
 
-        public override void ReplaceRecoveryCodes(Guid user, IReadOnlyList<string> hashes)
+        public override void ReplaceRecoveryCodes(Guid user, IReadOnlyList<string> hashes, string keyId = "")
         {
             lock (m_lock)
             {
                 Check();
                 m_codes[user] = hashes.ToDictionary(h => h, _ => 0L);
+                m_codeKeys[user] = hashes.ToDictionary(h => h, _ => keyId ?? "");
             }
         }
 
@@ -222,6 +232,24 @@ namespace Halcyon.Testing
             {
                 Check();
                 return m_codes.TryGetValue(user, out Dictionary<string, long> codes) ? codes.Count(c => c.Value == 0) : 0;
+            }
+        }
+
+        public override IReadOnlyDictionary<string, int> UnusedRecoveryCodesByKey(Guid user)
+        {
+            lock (m_lock)
+            {
+                Check();
+                Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.Ordinal);
+                if (m_codes.TryGetValue(user, out Dictionary<string, long> codes) && m_codeKeys.TryGetValue(user, out Dictionary<string, string> keys))
+                {
+                    foreach (KeyValuePair<string, long> code in codes.Where(c => c.Value == 0))
+                    {
+                        string key = keys.TryGetValue(code.Key, out string id) ? id : "";
+                        counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
+                    }
+                }
+                return counts;
             }
         }
 
@@ -287,6 +315,8 @@ namespace Halcyon.Testing
             {
                 Check();
                 ConfirmedChecks++;
+                if (CountFails != null)
+                    throw CountFails;
                 return m_rows.Values.Count(r => r.Confirmed != 0);
             }
         }

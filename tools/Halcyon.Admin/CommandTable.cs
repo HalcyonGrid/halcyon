@@ -273,15 +273,15 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "user", Verb = "reset-two-factor", Method = "DELETE", Route = "/v1/users/{id}/two-factor", Needs = "users:write", Idempotent = true,
-                View = ViewSpec.Record("removed", "sessionsEnded", "revocation"),
-                Summary = "Removes an account's two-factor login for a resident who lost the authenticator and every recovery code: the key, the recovery codes and the remembered computers go, and the account's browser sessions and admin tokens end. You must hold every scope the account holds.",
+                View = ViewSpec.Record("removed", "sessionsEnded", "revocation", "note"),
+                Summary = "Removes an account's two-factor login for a resident who lost the authenticator and every recovery code: the key, the recovery codes and the remembered computers go, and the account's browser sessions and admin tokens end and its viewer is logged off. After the reset the password alone logs in, so if the password may be known to someone else, set a new password (user passwd) first and reset after. You must hold every scope the account holds.",
                 Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "reset-all-two-factor", Method = "POST", Route = "/v1/users/two-factor/reset-all", Needs = "users:write", Destructive = true,
-                View = ViewSpec.Record("reset", "skipped", "failed", "sessionsEnded"),
-                Summary = "Removes the second factor of every account that has one, for the operator who is switching two-factor login off (a grid with the switch off does not start while any account has one): switch [TwoFactor] enabled on, run this, then switch it off. Each account's rule applies, as for reset-two-factor: an account that holds a scope you lack is skipped and counted, never silently. Says how many were reset, skipped and failed, and how many browser sessions ended; never which account.",
+                View = ViewSpec.Record("reset", "skipped", "failed", "sessionsEnded", "note"),
+                Summary = "Removes the second factor of every account that has one, for the operator who is switching two-factor login off (a grid with the switch off does not start while any account has one): switch [TwoFactor] enabled on, run this, then switch it off. Each account's rule applies, as for reset-two-factor: an account that holds a scope you lack is skipped and counted, never silently. Each account's viewer is logged off too. Once an account's second factor is gone the password alone logs in: for an account whose password may be known to someone else, set a new password (user passwd) before this. Says how many were reset, skipped and failed, and how many browser sessions ended; never which account.",
             },
             new CommandSpec
             {

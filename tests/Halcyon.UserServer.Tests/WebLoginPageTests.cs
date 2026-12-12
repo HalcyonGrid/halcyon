@@ -42,6 +42,8 @@ namespace Halcyon.UserServer.Tests
 
             private readonly UUID m_account = UUID.Random();
 
+            public Guid Account => m_account.Guid;
+
             public override UserProfileData GetTheUser(string firstname, string lastname) { return new UserProfileData { ID = m_account, FirstName = firstname, SurName = lastname }; }
 
             public override bool AuthenticateUser(UserProfileData profile, string password, out PasswordOutcome outcome)
@@ -124,6 +126,48 @@ namespace Halcyon.UserServer.Tests
 
             Assert.That(UUID.TryParse(answer, out UUID key), Is.True);
             Assert.That(service.Keys, Is.EqualTo(new[] { key }));
+        }
+
+        private static (Halcyon.Testing.MemoryTwoFactorStore Store, Halcyon.Framework.Communications.Services.AccountTwoFactor Service) TwoFactorOver(Guid account)
+        {
+            Halcyon.Testing.MemoryTwoFactorStore store = new Halcyon.Testing.MemoryTwoFactorStore { Now = DateTimeOffset.UtcNow.ToUnixTimeSeconds() };
+            Halcyon.Framework.Communications.Services.AccountTwoFactor service = new Halcyon.Framework.Communications.Services.AccountTwoFactor(store,
+                new TwoFactorKeys(Convert.FromHexString(new string('1', 64))), new MemoryThrottleCounters(), 30, TimeProvider.System);
+            service.Begin(account, out string secret);
+            Totp.TryDecodeBase32(secret, out byte[] key);
+            service.Confirm(account, Totp.Code(key, store.Now - 30), IPAddress.Loopback, out _);
+            return (store, service);
+        }
+
+        [Test]
+        public async Task APageForAnAccountWithASecondFactorStoresNoKeyAndAnswersAsAWrongPassword()
+        {
+            PageService service = new PageService();
+            service.TwoFactor = TwoFactorOver(service.Account).Service;
+            service.RegisterHandlers(m_server);
+            m_server.Start();
+
+            string answer = await Get("right");
+
+            Assert.That(service.PasswordChecks, Is.EqualTo(1), "the password was checked: that is the throttle's and the page's business");
+            Assert.That(service.Keys, Is.Empty, "no key is written into users.webLoginKey: a toolkit that reads it would take it for a password-only login");
+            Assert.That(UUID.TryParse(answer, out _), Is.False);
+            Assert.That(answer, Does.Contain("did not match our records"), "it answers as for a wrong password: no password oracle");
+        }
+
+        [Test]
+        public async Task APageOnACopyWithTheSwitchOffStoresNoKeyForAnAccountAnotherCopyConfirmed()
+        {
+            PageService service = new PageService();
+            (Halcyon.Testing.MemoryTwoFactorStore store, _) = TwoFactorOver(service.Account);
+            service.SwitchOffWatch = new Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch(store);
+            service.RegisterHandlers(m_server);
+            m_server.Start();
+
+            string answer = await Get("right");
+
+            Assert.That(service.Keys, Is.Empty);
+            Assert.That(answer, Does.Contain("did not match our records"));
         }
 
         [Test]

@@ -75,6 +75,14 @@ namespace Halcyon.Security
             return String.Equals(keyId, m_current.Id, StringComparison.Ordinal);
         }
 
+        /// <summary>True when a key this server holds (the current one, or the previous one while a key is being changed) is the one with this id. An empty id is a code made before the id was kept: it is not known to be lost.</summary>
+        public bool Holds(string keyId)
+        {
+            if (String.IsNullOrEmpty(keyId))
+                return true;
+            return String.Equals(keyId, m_current.Id, StringComparison.Ordinal) || (m_previous != null && String.Equals(keyId, m_previous.Id, StringComparison.Ordinal));
+        }
+
         /// <summary>The key of a file's text: exactly 64 hexadecimal characters, in either case, and nothing else (the caller trims the file's line ending).</summary>
         public static bool TryParseKey(string text, out byte[] key)
         {

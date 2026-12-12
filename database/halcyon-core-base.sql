@@ -1444,9 +1444,9 @@ CREATE TABLE `account_two_factor` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `account_recovery_codes` (core upgrade 25, ADR 0051)
+-- Table structure for table `account_recovery_codes` (core upgrade 25, ADR 0051; key_id column core upgrade 26)
 --
--- The ten recovery codes of an account as keyed hashes, each used once.
+-- The ten recovery codes of an account as keyed hashes, each used once. key_id is the key file the hash was made under (empty: unknown).
 --
 
 CREATE TABLE `account_recovery_codes` (
@@ -1454,6 +1454,7 @@ CREATE TABLE `account_recovery_codes` (
   `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `created` bigint NOT NULL,
   `used` bigint NOT NULL DEFAULT 0,
+  `key_id` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`user_id`, `code_hash`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
@@ -1517,6 +1518,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 23, 'signup-applications', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 24, 'account-terms', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 25, 'account-two-factor', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 26, 'recovery-code-key-id', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

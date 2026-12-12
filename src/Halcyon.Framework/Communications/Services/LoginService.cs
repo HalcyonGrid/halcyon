@@ -706,6 +706,9 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>The second factor, when the grid has it on (<c>[TwoFactor] enabled</c>); null leaves every login as it was, and every answer.</summary>
         public AccountTwoFactor TwoFactor { get; set; }
 
+        /// <summary>A copy with the switch off watches for confirmed rows another copy made (M1 of the C5 review); null when <see cref="TwoFactor"/> is set.</summary>
+        public TwoFactorSwitchWatch SwitchOffWatch { get; set; }
+
         /// <summary>
         /// The second factor of an account whose password has passed, whose level lets it in and whose terms are settled (ADR 0051 decision 13). Null when the login goes on: the grid has none, the account has none (a
         /// <c>token</c> or <c>mfa_hash</c> it sent is ignored, and no outcome is counted), a remembered computer's <c>mfa_hash</c> passed, or the <c>token</c> was a right code or recovery code
@@ -718,7 +721,15 @@ namespace Halcyon.Framework.Communications.Services
             remember = false;
             AccountTwoFactor factor = TwoFactor;
             if (factor == null)
+            {
+                // This copy has the switch off. It never asks a code, so an account another copy has a second factor for must not get in with a password alone (M1 of the C5 review).
+                if (SwitchOffRefuses(account.ID.Guid))
+                {
+                    outcome = LoginMetrics.Error;
+                    return logResponse.CreateSecondFactorUnavailableResponse();
+                }
                 return null;
+            }
 
             try
             {
@@ -727,8 +738,21 @@ namespace Halcyon.Framework.Communications.Services
                     return null;
 
                 string device = (requestData["mfa_hash"] as string)?.Trim();
-                if (!String.IsNullOrEmpty(device) && factor.CheckComputer(user, device, requestData["mac"] as string))
-                    return null;
+                if (!String.IsNullOrEmpty(device))
+                {
+                    // A remembered computer's value, with the machine value it was bound to (L1 of the C5 review): a right pair passes; a value that does not fit is a wrong try, counted as a wrong code is.
+                    CodeCheck computer = factor.VerifyComputer(user, device, requestData["mac"] as string, address);
+                    if (computer.Outcome == CodeOutcome.Accepted)
+                        return null;
+                    if (computer.Outcome == CodeOutcome.AddressRefused)
+                    {
+                        m_log.WarnFormat("[LOGIN]: Refusing the second factor of account {0}: too many wrong tries.", user);
+                        outcome = LoginMetrics.SecondFactorLocked;
+                        return logResponse.CreateSecondFactorLockedResponse(computer.RetryAfter);
+                    }
+                    if (AccountTwoFactor.LooksLikeDeviceValue(device))
+                        m_log.InfoFormat("[LOGIN END]: XMLRPC Account {0} sent a remembered computer value that does not fit (not one this account remembers, or for another machine); counted as a wrong code.", user);
+                }
 
                 string token = (requestData["token"] as string)?.Trim();
                 if (String.IsNullOrEmpty(token))
@@ -989,9 +1013,10 @@ namespace Halcyon.Framework.Communications.Services
                     }
                     catch (Exception e)
                     {
+                        // The type of the failure only: the key is a credential and a message may quote it.
                         m_log.InfoFormat(
-                            "[LOGIN END]: XMLRPC  Bad web_login_key: {0} for user {1} {2}, exception {3}",
-                            requestData["web_login_key"], firstname, lastname, e);
+                            "[LOGIN END]: XMLRPC  Bad web_login_key for user {0} {1}, exception {2}",
+                            firstname, lastname, e.GetType().Name);
                     }
                 }
             }
@@ -1205,6 +1230,14 @@ namespace Halcyon.Framework.Communications.Services
                 try
                 {
                     goodweblogin = CheckWebLogin(firstname, lastname, password, PageClientAddress(keysvals), out user);
+
+                    // This page asks no code and its key is a login without the second half (the login refuses it for such an account), but it must not store one either, nor say "this password is right" (L3 of the C5
+                    // review): a website toolkit that reads users.webLoginKey as proof of a login would take it for a password-only login. It answers as for a wrong password.
+                    if (goodweblogin && user != null && SecondFactorIsOn(user))
+                    {
+                        goodweblogin = false;
+                        m_log.Info("[WEB LOGIN]: A web login for an account with a second factor was refused: this page does not ask the code and stores no key for such an account.");
+                    }
                 }
                 catch (AccountLookupFailedException)
                 {
@@ -1404,11 +1437,34 @@ namespace Halcyon.Framework.Communications.Services
             m_userManager.StoreWebLoginKey(account, key);
         }
 
+        /// <summary>
+        /// True when this copy has the switch off and the account has a confirmed second factor (or its state cannot be read): the login is refused, never let in by the password alone. False when the switch is on (the
+        /// check is <see cref="TwoFactor"/>'s), when there is no watch, and for an account with none. Says so in the log, naming the account's id and nothing else.
+        /// </summary>
+        private bool SwitchOffRefuses(Guid user)
+        {
+            TwoFactorSwitchWatch watch = SwitchOffWatch;
+            if (TwoFactor != null || watch == null)
+                return false;
+
+            switch (watch.Check(user))
+            {
+                case SwitchOffVerdict.Clear:
+                    return false;
+                case SwitchOffVerdict.InUse:
+                    m_log.ErrorFormat("[LOGIN END]: XMLRPC Account {0} has a second factor and this copy of the user server has [TwoFactor] enabled off; the login is refused (a password alone is not enough).", user);
+                    return true;
+                default:
+                    m_log.ErrorFormat("[LOGIN END]: XMLRPC The second factor of account {0} could not be looked at on a copy with [TwoFactor] enabled off; the login is refused.", user);
+                    return true;
+            }
+        }
+
         private bool SecondFactorIsOn(UserProfileData profile)
         {
             AccountTwoFactor factor = TwoFactor;
             if (factor == null)
-                return false;
+                return SwitchOffRefuses(profile.ID.Guid);
             try
             {
                 return factor.IsOn(profile.ID.Guid);
@@ -1550,7 +1606,8 @@ namespace Halcyon.Framework.Communications.Services
             {
                 string web_login_key = parts[1];
                 requestData.Add("web_login_key", web_login_key);
-                m_log.InfoFormat("[LOGIN]: Login with web_login_key {0}", web_login_key);
+                // The key is a credential that skips the password: never written to a log, right or wrong (L7 of the C5 review).
+                m_log.Info("[LOGIN]: Login with a web_login_key in the URL");
             }
         }
 

@@ -153,13 +153,18 @@ namespace Halcyon.Grid.UserServer.Modules
             return EndWhere(s => s.Account == account);
         }
 
-        private int EndWhere(Func<WebSessionRecord, bool> match)
+        public int EndAccountExcept(Guid account, string keepSessionHash)
+        {
+            return EndWhere(s => s.Account == account, keepSessionHash);
+        }
+
+        private int EndWhere(Func<WebSessionRecord, bool> match, string keep = null)
         {
             long now = NowMs();
             lock (m_lock)
             {
                 int ended = 0;
-                foreach (KeyValuePair<string, (WebSessionRecord Record, long EndMs)> session in m_sessions.Where(s => match(s.Value.Record)).ToList())
+                foreach (KeyValuePair<string, (WebSessionRecord Record, long EndMs)> session in m_sessions.Where(s => match(s.Value.Record) && !String.Equals(s.Key, keep, StringComparison.Ordinal)).ToList())
                 {
                     if (session.Value.EndMs > now)
                         ended++;

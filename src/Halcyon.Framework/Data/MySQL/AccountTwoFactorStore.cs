@@ -90,7 +90,7 @@ namespace Halcyon.Data.MySQL
         /// Turns the pending row on and stores its recovery codes, in one transaction: only the row that was begun with this nonce, and only while it is unconfirmed (so a second confirmation, or one for a key that was replaced,
         /// is false and stores nothing). <paramref name="step"/> is the step of the code that confirmed: it is spent, so it cannot also log in.
         /// </summary>
-        public virtual bool Confirm(Guid user, byte[] nonce, long step, IReadOnlyList<string> recoveryHashes)
+        public virtual bool Confirm(Guid user, byte[] nonce, long step, IReadOnlyList<string> recoveryHashes, string keyId = "")
         {
             using (ISimpleDB conn = m_connections.GetConnection())
             using (ITransaction transaction = conn.BeginTransaction())
@@ -101,7 +101,7 @@ namespace Halcyon.Data.MySQL
                 if (turned == 0)
                     return false;
 
-                WriteCodes(conn, user, recoveryHashes);
+                WriteCodes(conn, user, recoveryHashes, keyId);
                 transaction.Commit();
                 return true;
             }
@@ -128,17 +128,21 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
-        /// Locks the account's second factor: until now plus <paramref name="baseSeconds"/> doubled for each lock the row has had, at most <paramref name="maxSeconds"/>, and raises the level. One conditional statement
-        /// (the row is not locked now), so tries that race raise the level once. Returns when the lock ends, or 0 when the row is locked already or does not exist.
+        /// Locks the account's second factor: until now plus <paramref name="baseSeconds"/> doubled for each lock the row has had, at most <paramref name="maxSeconds"/>, and raises the level. The level decays first: it falls
+        /// one step for each whole <paramref name="decaySeconds"/> since the last lock ended (0: it does not decay), so a resident is not kept out for a day by one hour of guessing long ago, and an attack that goes on
+        /// (the next lock comes as soon as the last ended) still climbs. One conditional statement (the row is not locked now), so tries that race raise the level once. Returns when the lock ends, or 0 when the row is
+        /// locked already or does not exist.
         /// </summary>
-        public virtual long Lock(Guid user, int baseSeconds, int maxSeconds)
+        public virtual long Lock(Guid user, int baseSeconds, int maxSeconds, int decaySeconds = 0)
         {
             using (ISimpleDB conn = m_connections.GetConnection())
             {
-                // The time is assigned before the level, and MySQL evaluates the assignments of one UPDATE from left to right: the time uses the level the row had.
+                // MySQL evaluates the assignments of one UPDATE from left to right, and a later one sees the columns an earlier one set. So the level is assigned first (its decay reads the old locked_until), and the time
+                // second: it reads the new level, one more than the decayed one, hence the minus one. lock_level is unsigned: it is read as signed so that a decay past zero is a zero, not an error.
                 int locked = conn.QueryNoResults(
-                    "UPDATE account_two_factor SET locked_until = UNIX_TIMESTAMP() + LEAST(?base * POW(2, LEAST(lock_level, 16)), ?max), lock_level = lock_level + 1 WHERE user_id = ?user AND locked_until <= UNIX_TIMESTAMP()",
-                    new Dictionary<string, object> { ["?user"] = Text(user), ["?base"] = baseSeconds, ["?max"] = maxSeconds });
+                    "UPDATE account_two_factor SET lock_level = GREATEST(CAST(lock_level AS SIGNED) - IF(?decay > 0, (UNIX_TIMESTAMP() - locked_until) DIV ?decay, 0), 0) + 1, "
+                    + "locked_until = UNIX_TIMESTAMP() + LEAST(?base * POW(2, LEAST(lock_level - 1, 16)), ?max) WHERE user_id = ?user AND locked_until <= UNIX_TIMESTAMP()",
+                    new Dictionary<string, object> { ["?user"] = Text(user), ["?base"] = baseSeconds, ["?max"] = maxSeconds, ["?decay"] = decaySeconds });
                 if (locked == 0)
                     return 0;
 
@@ -173,24 +177,27 @@ namespace Halcyon.Data.MySQL
 
         // ---- recovery codes ----
 
-        /// <summary>Replaces every recovery code of the account (the used ones too) with these hashes, in one transaction.</summary>
-        public virtual void ReplaceRecoveryCodes(Guid user, IReadOnlyList<string> hashes)
+        /// <summary>
+        /// Replaces every recovery code of the account (the used ones too) with these hashes, in one transaction. <paramref name="keyId"/> is the id of the key file the hashes were made under (core upgrade 26): it lets the account
+        /// page tell a code that no key can check any more from one that is only unused. Empty is unknown (a code made before the column).
+        /// </summary>
+        public virtual void ReplaceRecoveryCodes(Guid user, IReadOnlyList<string> hashes, string keyId = "")
         {
             using (ISimpleDB conn = m_connections.GetConnection())
             using (ITransaction transaction = conn.BeginTransaction())
             {
-                WriteCodes(conn, user, hashes);
+                WriteCodes(conn, user, hashes, keyId);
                 transaction.Commit();
             }
         }
 
-        private static void WriteCodes(ISimpleDB conn, Guid user, IReadOnlyList<string> hashes)
+        private static void WriteCodes(ISimpleDB conn, Guid user, IReadOnlyList<string> hashes, string keyId)
         {
             conn.QueryNoResults("DELETE FROM account_recovery_codes WHERE user_id = ?user", new Dictionary<string, object> { ["?user"] = Text(user) });
             foreach (string hash in hashes)
             {
-                conn.QueryNoResults("INSERT INTO account_recovery_codes (user_id, code_hash, created, used) VALUES (?user, ?hash, UNIX_TIMESTAMP(), 0)",
-                    new Dictionary<string, object> { ["?user"] = Text(user), ["?hash"] = hash });
+                conn.QueryNoResults("INSERT INTO account_recovery_codes (user_id, code_hash, key_id, created, used) VALUES (?user, ?hash, ?key, UNIX_TIMESTAMP(), 0)",
+                    new Dictionary<string, object> { ["?user"] = Text(user), ["?hash"] = hash, ["?key"] = keyId ?? "" });
             }
         }
 
@@ -221,6 +228,19 @@ namespace Halcyon.Data.MySQL
             {
                 List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT COUNT(*) AS n FROM account_recovery_codes WHERE user_id = ?user AND used = 0", new Dictionary<string, object> { ["?user"] = Text(user) });
                 return (int)Number(rows[0]["n"]);
+            }
+        }
+
+        /// <summary>The account's unused recovery codes counted by the id of the key file they were made under (an empty id: made before the column, unknown).</summary>
+        public virtual IReadOnlyDictionary<string, int> UnusedRecoveryCodesByKey(Guid user)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT key_id, COUNT(*) AS n FROM account_recovery_codes WHERE user_id = ?user AND used = 0 GROUP BY key_id", new Dictionary<string, object> { ["?user"] = Text(user) });
+                Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (Dictionary<string, string> row in rows)
+                    counts[row["key_id"] ?? ""] = (int)Number(row["n"]);
+                return counts;
             }
         }
 

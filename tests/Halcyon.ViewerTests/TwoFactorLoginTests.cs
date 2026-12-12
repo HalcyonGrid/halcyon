@@ -34,9 +34,29 @@ namespace Halcyon.IntegrationTests.Viewer
 
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
 
+        /// <summary>
+        /// Before the fixture's first test, and again before each one: removes every second factor the database holds (the three tables' rows), whoever turned it on. A test that was killed, or a fixture that failed before
+        /// <see cref="TearDown"/>, would otherwise leave a confirmed row, and a user server that starts with the switch off refuses to start with one (by design): the next copy would fail to start and the failure
+        /// would look like a fault of the harness.
+        /// </summary>
+        [OneTimeSetUp]
+        public void RemoveLeftoverSecondFactors()
+        {
+            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                foreach (string table in new[] { "account_remembered_computers", "account_recovery_codes", "account_two_factor" })
+                {
+                    using (MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand("DELETE FROM " + table, connection))
+                        command.ExecuteNonQuery();
+                }
+            }
+        }
+
         [SetUp]
         public void SetUp()
         {
+            RemoveLeftoverSecondFactors();
             m_service = new AccountTwoFactor(new AccountTwoFactorStore(HalcyonDatabase.CoreConnectionString), new TwoFactorKeys(Key), new MemoryThrottleCounters(), 30, TimeProvider.System);
         }
 

@@ -208,6 +208,9 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary>Ends every session of the account and says how many ended.</summary>
         int EndAccount(Guid account);
 
+        /// <summary>Ends every session of the account but the one with this hash (the browser that is making the change) and says how many ended.</summary>
+        int EndAccountExcept(Guid account, string keepSessionHash);
+
         /// <summary>The generation the sessions are made under (0 until a user server that starts with the browser session off has raised it); a shared store throws <see cref="Halcyon.SharedStore.SharedStoreUnavailableException"/> when it cannot be read.</summary>
         long ReadGeneration();
     }

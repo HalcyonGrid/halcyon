@@ -308,6 +308,9 @@ namespace Halcyon.GridPages.Tests
         /// <summary>When set, the body every call to the two-factor route is answered with (a hostile or broken answer).</summary>
         public string TwoFactorOverride { get; set; }
 
+        /// <summary>How many recovery codes the status says no key can check any more (made under a key that was changed away from and removed): said only when above zero, as the user server does.</summary>
+        public int RecoveryCodesLost { get; set; }
+
         /// <summary>The code the stand-in takes from the authenticator.</summary>
         public const string RightCode = "123456";
 
@@ -389,7 +392,7 @@ namespace Halcyon.GridPages.Tests
                     return "{\"outcome\":\"no_session\"}";
 
                 if (action == "status")
-                    return "{\"outcome\":\"ok\",\"state\":\"" + m_twoFactorState + "\",\"recovery_codes_left\":" + (m_twoFactorState == "on" ? m_recovery.Count : 0) + ",\"computers\":" + (m_twoFactorState == "on" ? 2 : 0) + "}";
+                    return "{\"outcome\":\"ok\",\"state\":\"" + m_twoFactorState + "\",\"recovery_codes_left\":" + (m_twoFactorState == "on" ? m_recovery.Count : 0) + (m_twoFactorState == "on" && RecoveryCodesLost > 0 ? ",\"recovery_codes_lost\":" + RecoveryCodesLost : "") + ",\"computers\":" + (m_twoFactorState == "on" ? 2 : 0) + "}";
                 if (action == "computers")
                 {
                     return "{\"outcome\":\"ok\",\"computers\":["

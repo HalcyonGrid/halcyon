@@ -602,6 +602,271 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(m_service.Confirm(m_alice, "000000", Here, out _), Is.EqualTo(ConfirmOutcome.AddressRefused));
         }
 
+        // The daily cap: ten wrong answers in a day lock, however slowly they come (owner's decision of 2026-12-11)
+
+        /// <summary>One wrong answer, then two hours pass, and so on (none after the last): an attacker that never reaches the hour's ten.</summary>
+        private void WrongThenTwoHours(int count, Func<int, CodeCheck> wrong = null)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (wrong != null)
+                    wrong(i);
+                else
+                    m_service.Verify(m_alice, "000000", IPAddress.Parse("198.51.100." + (i + 1)));
+                if (i < count - 1)
+                    m_clock.Advance(TimeSpan.FromHours(2));
+                m_store.Now = m_clock.Unix;
+            }
+        }
+
+        [Test]
+        public void TenWrongCodesInADayLockTheSecondFactorHoweverSlowlyTheyComeAndNeverReachTheHoursTen()
+        {
+            byte[] key = TurnOn(m_alice);
+            Tick();
+
+            WrongThenTwoHours(9);
+            Assert.That(m_service.Verify(m_alice, Code(key, 1), Here).Outcome, Is.Not.EqualTo(CodeOutcome.Locked), "nine in a day is not a lock");
+            Tick();
+            m_service.Verify(m_alice, "000000", IPAddress.Parse("198.51.100.200"));
+
+            CodeCheck after = m_service.Verify(m_alice, Code(key, 1), Here);
+            Assert.That(after.Outcome, Is.EqualTo(CodeOutcome.Locked), "the tenth wrong answer of the day locked it, as the hour's tenth does");
+            Assert.That(after.RetryAfter, Is.EqualTo(TimeSpan.FromMinutes(15)).Within(TimeSpan.FromSeconds(5)));
+        }
+
+        [Test]
+        public void NineWrongCodesInADayAndTheTenthAfterTheDayHasPassedDoNotLock()
+        {
+            byte[] key = TurnOn(m_alice);
+            Tick();
+            WrongThenTwoHours(9);
+            m_clock.Advance(TimeSpan.FromHours(10));
+            m_store.Now = m_clock.Unix;
+
+            m_service.Verify(m_alice, "000000", IPAddress.Parse("198.51.100.201"));
+
+            Assert.That(m_service.Verify(m_alice, Code(key), Here).Outcome, Is.EqualTo(CodeOutcome.Accepted), "the first of the nine is more than a day old");
+        }
+
+        [Test]
+        public void ARecoveryCodeStillWorksDuringTheDailyLockAndWrongOnesAndWrongComputersCountForTheDay()
+        {
+            string[] recovery = new string[10];
+            byte[] key = TurnOn(m_alice, recovery: recovery);
+            Tick();
+            // Four wrong codes, three wrong recovery codes and three wrong remembered-computer values: ten wrong answers of three kinds, two hours apart.
+            Func<int, CodeCheck> mixed = i => i < 4 ? m_service.Verify(m_alice, "000000", IPAddress.Parse("198.51.100." + (i + 1)))
+                : i < 7 ? m_service.Verify(m_alice, WrongRecoveryCode, IPAddress.Parse("198.51.100." + (i + 1)))
+                : m_service.VerifyComputer(m_alice, new string((char)('a' + i - 7), 64), "aa:bb:cc:dd:ee:01", IPAddress.Parse("198.51.100." + (i + 1)));
+            WrongThenTwoHours(10, mixed);
+
+            Assert.That(m_service.Verify(m_alice, Code(key, 1), Here).Outcome, Is.EqualTo(CodeOutcome.Locked));
+            Assert.That(m_service.Verify(m_alice, recovery[0], Here).Outcome, Is.EqualTo(CodeOutcome.AcceptedRecovery), "a recovery code goes through the daily lock too (M2)");
+        }
+
+        [Test]
+        public void ARightCodeDoesNotClearTheDaysCountSoTheResidentsOwnSlipsAddUp()
+        {
+            byte[] key = TurnOn(m_alice);
+            Tick();
+            WrongThenTwoHours(9);
+            m_clock.Advance(TimeSpan.FromMinutes(1));
+            m_store.Now = m_clock.Unix;
+            Assert.That(m_service.Verify(m_alice, Code(key), Here).Outcome, Is.EqualTo(CodeOutcome.Accepted));
+
+            m_service.Verify(m_alice, "000000", IPAddress.Parse("198.51.100.202"));
+
+            Assert.That(m_service.Verify(m_alice, Code(key, 1), Here).Outcome, Is.EqualTo(CodeOutcome.Locked), "ten wrong answers in the last 24 hours, whoever gave them");
+        }
+
+        [Test]
+        public void TheDailyLockResetsTheDaysCountSoTheNextTenAreNeededForTheNextLock()
+        {
+            byte[] key = TurnOn(m_alice);
+            Tick();
+            WrongThenTwoHours(10);
+            m_clock.Advance(TimeSpan.FromMinutes(16));
+            m_store.Now = m_clock.Unix;
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(1));
+
+            m_service.Verify(m_alice, "000000", IPAddress.Parse("198.51.100.203"));
+
+            Assert.That(m_service.Verify(m_alice, Code(key), Here).Outcome, Is.EqualTo(CodeOutcome.Accepted), "one slip after a lock is a slip, as with the hour's limit");
+        }
+
+        // The lock and a recovery code (M2 of the C5 review)
+
+        private static string WrongRecoveryCode => "AAAAAAAAAAAAAAAA";
+
+        [Test]
+        public void ARecoveryCodeIsAcceptedWhileTheSecondFactorIsLockedAndEndsTheLock()
+        {
+            string[] recovery = new string[10];
+            byte[] key = TurnOn(m_alice, recovery: recovery);
+            Tick();
+            TenWrongFromManyAddresses();
+            Assert.That(m_service.Verify(m_alice, Code(key), Here).Outcome, Is.EqualTo(CodeOutcome.Locked), "the lock is in force");
+
+            CodeCheck check = m_service.Verify(m_alice, recovery[0], Here);
+
+            Assert.That(check.Outcome, Is.EqualTo(CodeOutcome.AcceptedRecovery), "a password holder cannot keep a resident out who holds a printout");
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(0), "the resident proved who they are: the lock level is cleared");
+            Assert.That(m_service.Verify(m_alice, Code(key), Here).Outcome, Is.EqualTo(CodeOutcome.Accepted));
+        }
+
+        [Test]
+        public void ARecoveryCodeIsNotRefusedByTheAddressLimitEither()
+        {
+            string[] recovery = new string[10];
+            TurnOn(m_alice, recovery: recovery);
+            Tick();
+            for (int i = 0; i < 5; i++)
+                m_service.Verify(m_alice, "000000", Here);
+
+            Assert.That(m_service.Verify(m_alice, recovery[0], Here).Outcome, Is.EqualTo(CodeOutcome.AcceptedRecovery));
+        }
+
+        [Test]
+        public void AWrongRecoveryCodeDuringALockIsWrongNotLockedAndStillCounts()
+        {
+            TurnOn(m_alice);
+            Tick();
+            TenWrongFromManyAddresses();
+
+            Assert.That(m_service.Verify(m_alice, WrongRecoveryCode, Here).Outcome, Is.EqualTo(CodeOutcome.Wrong), "the recovery path ignores the lock: it answers what the code is");
+        }
+
+        [Test]
+        public void WrongRecoveryCodesCountTowardsTheAccountsTenAnHourLikeWrongCodes()
+        {
+            byte[] key = TurnOn(m_alice);
+            Tick();
+            for (int i = 0; i < 9; i++)
+                m_service.Verify(m_alice, "000000", IPAddress.Parse("198.51.100." + (i + 1)));
+
+            Assert.That(m_service.Verify(m_alice, WrongRecoveryCode, IPAddress.Parse("198.51.100.99")).Outcome, Is.EqualTo(CodeOutcome.Wrong), "the tenth wrong try, a recovery code, is answered wrong");
+
+            Assert.That(m_service.Verify(m_alice, Code(key), Here).Outcome, Is.EqualTo(CodeOutcome.Locked), "and it counted: the second factor is locked");
+        }
+
+        // A lock ends, and the next is as long as the last had grown only while the attack goes on.
+        private void LockAndWaitItOut(Guid user)
+        {
+            m_counters = new MemoryThrottleCounters(m_clock);
+            m_service = Service(KeyA);
+            for (int i = 0; i < 10; i++)
+                m_service.Verify(user, "000000", IPAddress.Parse("192.0.2." + (i + 1)));
+            long until = m_store.Get(user).LockedUntil;
+            m_clock.Advance(TimeSpan.FromSeconds(until - m_clock.Unix + 1));
+            m_store.Now = m_clock.Unix;
+        }
+
+        private TimeSpan NextLockLasts(Guid user)
+        {
+            m_counters = new MemoryThrottleCounters(m_clock);
+            m_service = Service(KeyA);
+            for (int i = 0; i < 10; i++)
+                m_service.Verify(user, "000000", IPAddress.Parse("192.0.2." + (i + 1)));
+            return TimeSpan.FromSeconds(m_store.Get(user).LockedUntil - m_clock.Unix);
+        }
+
+        [Test]
+        public void TheLockLevelFallsOneStepForEachQuietDayAfterTheLastLockEnded()
+        {
+            TurnOn(m_alice);
+            Tick();
+            LockAndWaitItOut(m_alice);   // 15 minutes, level 1
+            LockAndWaitItOut(m_alice);   // 30 minutes, level 2
+            LockAndWaitItOut(m_alice);   // 60 minutes, level 3
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(3));
+
+            m_clock.Advance(TimeSpan.FromHours(48));
+            m_store.Now = m_clock.Unix;
+
+            Assert.That(NextLockLasts(m_alice), Is.EqualTo(TimeSpan.FromMinutes(30)).Within(TimeSpan.FromSeconds(5)), "two quiet days took the level from 3 to 1: the next lock is 15 minutes doubled once");
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void LessThanADayQuietDecaysNothingSoAnAttackThatGoesOnClimbs()
+        {
+            TurnOn(m_alice);
+            Tick();
+            LockAndWaitItOut(m_alice);
+            LockAndWaitItOut(m_alice);
+            LockAndWaitItOut(m_alice);
+
+            m_clock.Advance(TimeSpan.FromHours(23));
+            m_store.Now = m_clock.Unix;
+
+            Assert.That(NextLockLasts(m_alice), Is.EqualTo(TimeSpan.FromHours(2)).Within(TimeSpan.FromSeconds(5)), "level 3 still: 15 minutes doubled three times");
+        }
+
+        [Test]
+        public void ALongQuietTimeDecaysTheLevelToZeroAndNoFurther()
+        {
+            TurnOn(m_alice);
+            Tick();
+            LockAndWaitItOut(m_alice);
+            LockAndWaitItOut(m_alice);
+            m_clock.Advance(TimeSpan.FromDays(30));
+            m_store.Now = m_clock.Unix;
+
+            Assert.That(NextLockLasts(m_alice), Is.EqualTo(TimeSpan.FromMinutes(15)).Within(TimeSpan.FromSeconds(5)));
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(1));
+        }
+
+        // Recovery codes that no key can check any more (builders' point 11)
+
+        [Test]
+        public void RecoveryCodesMadeUnderAKeyThatWasRemovedAreSaidToBeLostAndNotCounted()
+        {
+            TurnOn(m_alice);
+            AccountTwoFactor changedAndPreviousRemoved = Service(KeyB);
+
+            TwoFactorStatus status = changedAndPreviousRemoved.Status(m_alice);
+
+            Assert.That(status.RecoveryCodesLeft, Is.EqualTo(0), "they cannot be used: the page does not count them as left");
+            Assert.That(status.RecoveryCodesLost, Is.EqualTo(10));
+        }
+
+        [Test]
+        public void WhileThePreviousKeyIsStillSetTheOldCodesStillCount()
+        {
+            TurnOn(m_alice);
+
+            TwoFactorStatus status = Service(KeyB, previous: KeyA).Status(m_alice);
+
+            Assert.That((status.RecoveryCodesLeft, status.RecoveryCodesLost), Is.EqualTo((10, 0)));
+        }
+
+        [Test]
+        public void NewRecoveryCodesUnderTheNewKeyEndTheLoss()
+        {
+            TurnOn(m_alice);
+            AccountTwoFactor changed = Service(KeyB);
+            Assert.That(changed.Status(m_alice).RecoveryCodesLost, Is.EqualTo(10));
+
+            Assert.That(changed.NewRecoveryCodes(m_alice), Has.Length.EqualTo(10));
+
+            TwoFactorStatus status = changed.Status(m_alice);
+            Assert.That((status.RecoveryCodesLeft, status.RecoveryCodesLost), Is.EqualTo((10, 0)));
+        }
+
+        [Test]
+        public void AUsedLostCodeIsNeitherLeftNorLost()
+        {
+            string[] recovery = new string[10];
+            TurnOn(m_alice, recovery: recovery);
+            Tick();
+            Assert.That(m_service.Verify(m_alice, recovery[0], Here).Outcome, Is.EqualTo(CodeOutcome.AcceptedRecovery));
+
+            TwoFactorStatus status = Service(KeyB).Status(m_alice);
+
+            Assert.That((status.RecoveryCodesLeft, status.RecoveryCodesLost), Is.EqualTo((0, 9)));
+        }
+
         // The remembered computers
 
         [Test]

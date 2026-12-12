@@ -228,7 +228,13 @@ namespace Halcyon.Grid.UserServer.Modules
             return m_store.Guard(() => EndWhereAsync(index, login => true)).GetAwaiter().GetResult();
         }
 
-        private async Task<int> EndWhereAsync(RedisKey index, Func<Guid, bool> match)
+        public int EndAccountExcept(Guid account, string keepSessionHash)
+        {
+            RedisKey index = SharedKeys.WebSessionOf.Key(account);
+            return m_store.Guard(() => EndWhereAsync(index, login => true, keepSessionHash)).GetAwaiter().GetResult();
+        }
+
+        private async Task<int> EndWhereAsync(RedisKey index, Func<Guid, bool> match, string keep = null)
         {
             IDatabase db = m_store.Database;
             int ended = 0;
@@ -236,6 +242,8 @@ namespace Halcyon.Grid.UserServer.Modules
             foreach (HashEntry entry in await db.HashGetAllAsync(index))
             {
                 string name = entry.Name.ToString();
+                if (keep != null && String.Equals(name, keep, StringComparison.Ordinal))
+                    continue;   // the session the change was made from stays, and so does its entry in the index
                 if (!WebSessionRules.LooksLikeHash(name))
                 {
                     fields.Add(entry.Name);

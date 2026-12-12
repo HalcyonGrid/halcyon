@@ -752,21 +752,42 @@ namespace Halcyon.Framework.Servers.HttpServer
 
             using (StreamReader reader = new StreamReader(Util.Copy(input), Encoding.UTF8))
             {
-                string output;
+                // The whole body (it is at most MaxLoggedBodyBytes) is read and redacted before any of it is cut, so that a secret that starts inside the sample is not left half shown.
+                string output = RedactLoginSecrets(reader.ReadToEnd());
 
                 if (debugLevel == 5)
                 {
                     const int sampleLength = 80;
-                    char[] sampleChars = new char[sampleLength];
-                    int read = reader.Read(sampleChars, 0, sampleLength);
-                    output = new string(sampleChars, 0, read);
-                }
-                else
-                {
-                    output = reader.ReadToEnd();
+                    if (output.Length > sampleLength)
+                        output = Halcyon.Framework.TextLimits.TruncateCodePoints(output, sampleLength);
                 }
 
                 return output.Replace("\n", @"\n") + "...";
+            }
+        }
+
+        // The credentials a login carries (the viewer's login_to_simulator: the password hash, the second-factor code, a remembered computer's value and a web login key), as an XML-RPC member, a JSON member or a form
+        // field. The part before the value is kept in the group "pre" (the same name in each alternative), the value is replaced.
+        private static readonly System.Text.RegularExpressions.Regex s_loginSecrets = new System.Text.RegularExpressions.Regex(
+            @"(?<pre><name>\s*(?:passwd|token|mfa_hash|web_login_key)\s*</name>\s*<value>\s*(?:<string>)?)[^<]*"
+            + @"|(?<pre>""(?:passwd|token|mfa_hash|web_login_key)""\s*:\s*"")(?:[^""\\]|\\.)*"
+            + @"|(?<pre>(?<![A-Za-z0-9_])(?:passwd|token|mfa_hash|web_login_key)=)[^&\s]*",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled,
+            TimeSpan.FromMilliseconds(200));
+
+        /// <summary>
+        /// A body with the values of <c>passwd</c>, <c>token</c>, <c>mfa_hash</c> and <c>web_login_key</c> replaced (L7 of the C5 security review): the debug dump of an unguarded handler must not write a login's credentials
+        /// into the file log. Whatever else the body says is kept.
+        /// </summary>
+        internal static string RedactLoginSecrets(string body)
+        {
+            try
+            {
+                return s_loginSecrets.Replace(body, "${pre}(redacted)");
+            }
+            catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+            {
+                return "(body not logged: it could not be checked for credentials)";
             }
         }
 

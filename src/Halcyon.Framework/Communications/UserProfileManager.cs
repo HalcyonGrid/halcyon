@@ -1797,6 +1797,12 @@ namespace Halcyon.Framework.Communications
         public DefaultOutfit DefaultOutfit { get; set; }
 
         /// <summary>
+        /// The second factor's tables, set by the user server while two-factor login is on (null otherwise, and the tables are not looked at): a password change forgets the account's remembered computers (L4 of the C5
+        /// review), so that "I changed my password" also ends the standing passes a stolen computer holds.
+        /// </summary>
+        public Halcyon.Data.MySQL.AccountTwoFactorStore TwoFactorStore { get; set; }
+
+        /// <summary>
         /// Reset a user password.
         /// </summary>
         /// <param name="firstName"></param>
@@ -1857,7 +1863,25 @@ namespace Halcyon.Framework.Communications
             // Whoever held the old password may hold a token from it: a reset ends those too.
             Halcyon.Security.PrincipalInvalidation.User(profile.ID, "password reset");
             Halcyon.Security.WebSessionEnding.Account(profile.ID, "password reset");
+            ForgetRememberedComputers(profile.ID);
             return true;
+        }
+
+        // A remembered computer is a pass given under the old password: after a change it asks the code again. The password is stored by now, so a store that fails does not undo the change; it is said in the log, by type.
+        private void ForgetRememberedComputers(UUID account)
+        {
+            Halcyon.Data.MySQL.AccountTwoFactorStore store = TwoFactorStore;
+            if (store == null)
+                return;
+
+            try
+            {
+                store.ForgetComputers(account.Guid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[USER CACHE]: The remembered computers of {0} could not be forgotten after a password change ({1}): they stand until they lapse or the resident forgets them.", account, e.GetType().Name);
+            }
         }
 
         public abstract UserProfileData SetupMasterUser(string firstName, string lastName);

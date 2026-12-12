@@ -10,10 +10,10 @@ namespace Halcyon.GridPages
     internal sealed record RememberedComputerEntry(string Id, string Viewer, long Created, long LastUsed);
 
     /// <summary>
-    /// What <c>account/two-factor</c> says about the resident (<c>status</c> and, for an account that has it on, <c>computers</c>): <c>ok</c> with the state (<c>off</c>, <c>pending</c> or <c>on</c>), the recovery codes left and the
+    /// What <c>account/two-factor</c> says about the resident (<c>status</c> and, for an account that has it on, <c>computers</c>): <c>ok</c> with the state (<c>off</c>, <c>pending</c> or <c>on</c>), the recovery codes left (and, when there are some, the number no key can check any more) and the
     /// computers; <c>absent</c> when the user server has no such route (it is not on that grid); <c>no_session</c>; or <c>unavailable</c>.
     /// </summary>
-    internal sealed record TwoFactorStatusAnswer(string Outcome, string State, int RecoveryCodesLeft, IReadOnlyList<RememberedComputerEntry> Computers)
+    internal sealed record TwoFactorStatusAnswer(string Outcome, string State, int RecoveryCodesLeft, IReadOnlyList<RememberedComputerEntry> Computers, int RecoveryCodesLost = 0)
     {
         public static readonly TwoFactorStatusAnswer Absent = new TwoFactorStatusAnswer("absent", "off", 0, Array.Empty<RememberedComputerEntry>());
 
@@ -233,7 +233,11 @@ namespace Halcyon.GridPages
                         return false;
                     }
 
-                    answer = new TwoFactorStatusAnswer("ok", state.GetString(), left, Array.Empty<RememberedComputerEntry>());
+                    int lost = 0;
+                    if (root.TryGetProperty("recovery_codes_lost", out JsonElement lostElement) && !TryWhole(root, "recovery_codes_lost", out lost))
+                        return false;
+
+                    answer = new TwoFactorStatusAnswer("ok", state.GetString(), left, Array.Empty<RememberedComputerEntry>(), lost);
                     return true;
                 }
             }

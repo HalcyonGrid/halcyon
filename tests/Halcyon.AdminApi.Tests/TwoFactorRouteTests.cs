@@ -58,6 +58,8 @@ namespace Halcyon.AdminApi.Tests
             public readonly AccountTwoFactor Service;
             public readonly EndedSessions Sessions = new EndedSessions();
             public readonly Revoked Tokens = new Revoked();
+            public readonly List<Guid> LoggedOff = new List<Guid>();
+            public Exception LogOffFails;
             public readonly byte[] AliceKey;
             private readonly IWebSessionEnder m_sessionsBefore = WebSessionEnding.Current;
             private readonly IPrincipalInvalidator m_tokensBefore = PrincipalInvalidation.Current;
@@ -96,6 +98,13 @@ namespace Halcyon.AdminApi.Tests
                     {
                         Fail();
                         return Service.ForgetComputers(user);
+                    },
+                    LogOff = user =>
+                    {
+                        if (LogOffFails != null)
+                            throw LogOffFails;
+                        LoggedOff.Add(user);
+                        return true;
                     },
                 }));
                 Auth = new AuthFixture(null, moreGroups: new[] { group });
@@ -219,6 +228,44 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(f.Service.Computers(Alice), Is.Empty);
             Assert.That(f.Sessions.Accounts, Is.EqualTo(new[] { new UUID(Alice) }));
             Assert.That(f.Tokens.Accounts, Is.EqualTo(new[] { new UUID(Alice) }));
+        }
+
+        [Test]
+        public async Task TheResetAlsoLogsTheAccountOffTheGridAndTellsTheOperatorToSetANewPasswordFirst()
+        {
+            using Fixture f = new Fixture();
+
+            (HttpStatusCode status, JsonElement body, _) = await f.Send(HttpMethod.Delete, "/v1/users/" + Alice + "/two-factor", await f.Token(AdminScopes.Grantable.ToArray()));
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(f.LoggedOff, Is.EqualTo(new[] { Alice }), "an attacker's logged-in viewer session does not outlive the reset");
+            string note = body.GetProperty("note").GetString();
+            Assert.That(note, Does.Contain("new password").And.Contain("before"), "set a new password first, then reset: after it the password alone logs in");
+        }
+
+        [Test]
+        public async Task ALogOffThatFailsDoesNotUndoTheReset()
+        {
+            using Fixture f = new Fixture();
+            f.LogOffFails = new InvalidOperationException("Server=db;Password=hunter2");
+
+            (HttpStatusCode status, JsonElement body, string text) = await f.Send(HttpMethod.Delete, "/v1/users/" + Alice + "/two-factor", await f.Token(AdminScopes.Grantable.ToArray()));
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(body.GetProperty("removed").GetBoolean(), Is.True);
+            Assert.That(f.Store.Get(Alice), Is.Null);
+            Assert.That(text, Does.Not.Contain("hunter2"));
+        }
+
+        [Test]
+        public async Task ResettingAnAccountWithNoSecondFactorLogsNoOneOff()
+        {
+            using Fixture f = new Fixture();
+
+            (_, JsonElement body, _) = await f.Send(HttpMethod.Delete, "/v1/users/" + Bob + "/two-factor", await f.Token("users:write"));
+
+            Assert.That(body.GetProperty("removed").GetBoolean(), Is.False);
+            Assert.That(f.LoggedOff, Is.Empty);
         }
 
         [Test]

@@ -38,7 +38,30 @@ namespace Halcyon.UserServer.Tests
             m_bob = m_rig.Add("Bob", "Jones");
             m_store = new MemoryTwoFactorStore { Now = m_rig.Time.GetUtcNow().ToUnixTimeSeconds() };
             m_twoFactor = new AccountTwoFactor(m_store, new TwoFactorKeys(SecretKey), new MemoryThrottleCounters(m_rig.Time), 30, m_rig.Time);
-            m_service = new AccountTwoFactorService(m_rig.Caller, m_twoFactor);
+            m_service = new AccountTwoFactorService(m_rig.Caller, m_twoFactor, m_rig.Sessions.EndOtherSessions);
+            m_tokensBefore = PrincipalInvalidation.Current;
+            m_tokens = new RevokedTokens();
+            PrincipalInvalidation.Current = m_tokens;
+        }
+
+        private IPrincipalInvalidator m_tokensBefore;
+        private RevokedTokens m_tokens;
+
+        [TearDown]
+        public void TearDown()
+        {
+            PrincipalInvalidation.Current = m_tokensBefore;
+        }
+
+        private sealed class RevokedTokens : IPrincipalInvalidator
+        {
+            public readonly List<UUID> Accounts = new List<UUID>();
+
+            public RevocationOutcome InvalidateUser(UUID userId, string reason)
+            {
+                Accounts.Add(userId);
+                return RevocationOutcome.Applied;
+            }
         }
 
         private sealed class Answer
@@ -94,6 +117,23 @@ namespace Halcyon.UserServer.Tests
             Assert.That(on.Json.GetProperty("computers").GetInt32(), Is.EqualTo(0));
             Assert.That(on.Json.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[] { "outcome", "state", "recovery_codes_left", "computers" }));
             Assert.That(m_rig.PasswordChecks, Is.Empty, "the status asks for no password");
+        }
+
+        [Test]
+        public void TheStatusSaysHowManyRecoveryCodesNoKeyCanCheckAnyMoreOnlyWhenThereAreSome()
+        {
+            TurnOn(m_alice);
+            Assert.That(Call(m_alice, "status").Json.TryGetProperty("recovery_codes_lost", out _), Is.False, "none lost: the answer is the one it always was");
+
+            byte[] newKey = Enumerable.Range(101, 32).Select(i => (byte)i).ToArray();
+            AccountTwoFactor changed = new AccountTwoFactor(m_store, new TwoFactorKeys(newKey), new MemoryThrottleCounters(m_rig.Time), 30, m_rig.Time);
+            AccountTwoFactorService afterTheChange = new AccountTwoFactorService(m_rig.Caller, changed, m_rig.Sessions.EndOtherSessions);
+
+            AccountServiceAnswer answer = afterTheChange.Handle(m_rig.Body(m_alice, "status", null, ResidentRig.RightPassword));
+
+            JsonElement json = JsonDocument.Parse(Encoding.UTF8.GetString(answer.ToUtf8())).RootElement;
+            Assert.That(json.GetProperty("recovery_codes_left").GetInt32(), Is.EqualTo(0));
+            Assert.That(json.GetProperty("recovery_codes_lost").GetInt32(), Is.EqualTo(10));
         }
 
         [Test]
@@ -211,6 +251,52 @@ namespace Halcyon.UserServer.Tests
             string code = Totp.Code(key, Now);
 
             Assert.That(Call(m_alice, "confirm", new { code = code.Substring(0, 3) + " " + code.Substring(3) }).Outcome, Is.EqualTo("ok"));
+        }
+
+        // Confirming ends what the account was let in with (L2 of the C5 review)
+
+        [Test]
+        public void ConfirmingEndsEveryOtherBrowserSessionOfTheAccountAndItsAdminTokensButNotTheOneItWasDoneFrom()
+        {
+            string mine = m_rig.SessionOf(m_alice);
+            string elsewhere = m_rig.SignIn(m_alice);
+            string bobs = m_rig.SessionOf(m_bob);
+            byte[] key = Begin(m_alice);
+            Assert.That(m_rig.IsAlive(elsewhere), Is.True, "beginning ends nothing");
+            Assert.That(m_tokens.Accounts, Is.Empty);
+
+            Answer confirmed = Call(m_alice, "confirm", new { code = Totp.Code(key, Now - 30) });
+
+            Assert.That(confirmed.Outcome, Is.EqualTo("ok"), confirmed.Body);
+            Assert.That(m_rig.IsAlive(mine), Is.True, "the browser that turned it on stays signed in: it is showing the recovery codes");
+            Assert.That(m_rig.IsAlive(elsewhere), Is.False, "whoever held a session of the account before is out");
+            Assert.That(m_rig.IsAlive(bobs), Is.True, "another account is untouched");
+            Assert.That(m_tokens.Accounts, Is.EqualTo(new[] { m_alice }), "the admin API tokens of the account are revoked");
+        }
+
+        [Test]
+        public void AWrongCodeOrANotPendingConfirmEndsNothing()
+        {
+            string elsewhere = m_rig.SignIn(m_alice);
+            byte[] key = Begin(m_alice);
+
+            Assert.That(Call(m_alice, "confirm", new { code = "000000" }).Outcome, Is.EqualTo("bad_code"));
+            Assert.That(Call(m_bob, "confirm", new { code = "000000" }).Outcome, Is.EqualTo("not_pending"));
+
+            Assert.That(m_rig.IsAlive(elsewhere), Is.True);
+            Assert.That(m_tokens.Accounts, Is.Empty);
+        }
+
+        [Test]
+        public void TheSessionsEndEvenWhenTheStoreOfSessionsCannotBeReachedTheConfirmationStandsAndSaysSo()
+        {
+            AccountTwoFactorService failing = new AccountTwoFactorService(m_rig.Caller, m_twoFactor, (account, keep) => throw new InvalidOperationException("Server=cache;Password=hunter2"));
+            byte[] key = Begin(m_alice);
+
+            AccountServiceAnswer answer = failing.Handle(m_rig.Body(m_alice, "confirm", new { code = Totp.Code(key, Now - 30) }));
+
+            Assert.That(Encoding.UTF8.GetString(answer.ToUtf8()), Does.Contain("recovery_codes").And.Not.Contain("hunter2"));
+            Assert.That(m_twoFactor.IsOn(m_alice.Guid), Is.True, "a failure of the ending never undoes the turning on");
         }
 
         // Turning off, and new recovery codes

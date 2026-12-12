@@ -168,6 +168,9 @@ namespace Halcyon.AdminApi.Auth
         /// </summary>
         public Halcyon.Framework.Communications.Services.AccountTwoFactor TwoFactor { get; set; }
 
+        /// <summary>A copy with the switch off watches for confirmed rows another copy made (M1 of the C5 review); null when <see cref="TwoFactor"/> is set.</summary>
+        public Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch SwitchOffWatch { get; set; }
+
         /// <summary>The least a failed login takes. Tests shorten it.</summary>
         public TimeSpan FailureFloor { get; set; } = DefaultFailureFloor;
 
@@ -345,7 +348,24 @@ namespace Halcyon.AdminApi.Auth
         {
             Halcyon.Framework.Communications.Services.AccountTwoFactor factor = TwoFactor;
             if (factor == null)
-                return null;
+            {
+                // A copy with the switch off asks no code, so an account another copy has a second factor for must not get a token with the password alone (M1 of the C5 review).
+                Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch watch = SwitchOffWatch;
+                if (watch == null)
+                    return null;
+
+                switch (watch.Check(user))
+                {
+                    case Halcyon.Framework.Communications.Services.SwitchOffVerdict.Clear:
+                        return null;
+                    case Halcyon.Framework.Communications.Services.SwitchOffVerdict.InUse:
+                        m_log.ErrorFormat("[ADMIN API]: Refused a login as account {0}: it has a second factor and this copy of the user server has [TwoFactor] enabled off.", user);
+                        return new Outcome { SecondFactorUnavailable = true };
+                    default:
+                        m_log.ErrorFormat("[ADMIN API]: Refused a login as account {0}: its second factor could not be looked at on a copy with [TwoFactor] enabled off.", user);
+                        return new Outcome { SecondFactorUnavailable = true };
+                }
+            }
 
             try
             {

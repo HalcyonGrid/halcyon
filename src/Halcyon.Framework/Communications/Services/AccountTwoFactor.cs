@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
@@ -70,7 +71,8 @@ namespace Halcyon.Framework.Communications.Services
     /// <param name="Computers">Remembered computers that have not lapsed.</param>
     /// <param name="LockedUntil">Seconds since the epoch the lock ends, or 0 when the second factor is not locked now.</param>
     /// <param name="Confirmed">Seconds since the epoch it was turned on, or 0.</param>
-    public sealed record TwoFactorStatus(TwoFactorState State, int RecoveryCodesLeft, int Computers, long LockedUntil, long Confirmed);
+    /// <param name="RecoveryCodesLost">Recovery codes not yet used that no key this server holds can check any more (made under a key that was changed away from and removed): they are not counted in <paramref name="RecoveryCodesLeft"/>.</param>
+    public sealed record TwoFactorStatus(TwoFactorState State, int RecoveryCodesLeft, int Computers, long LockedUntil, long Confirmed, int RecoveryCodesLost = 0);
 
     /// <summary>
     /// What the user server knows of an account's second factor (ADR 0051 decision 12, brief 123 item C5 stage 1): turning it on (<see cref="Begin"/> makes and seals the key and shows it once; <see cref="Confirm"/> proves
@@ -92,8 +94,13 @@ namespace Halcyon.Framework.Communications.Services
         private static readonly TimeSpan AccountWindow = TimeSpan.FromHours(1);
         private const int PairLimit = 5;
         private const int AccountLimit = 10;
+        private static readonly TimeSpan AccountDayWindow = TimeSpan.FromHours(24);
+        private const int AccountDayLimit = 10;
         private const int LockBaseSeconds = 15 * 60;
         private const int LockMaxSeconds = 24 * 60 * 60;
+
+        /// <summary>The lock level falls one step for each whole day since the last lock ended (M2 of the C5 review): an attack that goes on climbs to a day, an hour of guessing does not keep a resident out for good.</summary>
+        private const int LockDecaySeconds = 24 * 60 * 60;
 
         private readonly AccountTwoFactorStore m_store;
         private readonly TwoFactorKeys m_keys;
@@ -124,7 +131,17 @@ namespace Halcyon.Framework.Communications.Services
             if (row.Confirmed == 0)
                 return new TwoFactorStatus(TwoFactorState.Pending, 0, 0, 0, 0);
 
-            return new TwoFactorStatus(TwoFactorState.On, m_store.UnusedRecoveryCodes(user), m_store.Computers(user).Count, row.LockedUntil > row.Now ? row.LockedUntil : 0, row.Confirmed);
+            int left = 0;
+            int lost = 0;
+            foreach (KeyValuePair<string, int> group in m_store.UnusedRecoveryCodesByKey(user))
+            {
+                if (m_keys.Holds(group.Key))
+                    left += group.Value;
+                else
+                    lost += group.Value;
+            }
+
+            return new TwoFactorStatus(TwoFactorState.On, left, m_store.Computers(user).Count, row.LockedUntil > row.Now ? row.LockedUntil : 0, row.Confirmed, lost);
         }
 
         /// <summary>True when the account's second factor is confirmed. One read; the state is a column, so a key the key file cannot read is still on.</summary>
@@ -184,7 +201,7 @@ namespace Halcyon.Framework.Communications.Services
                 }
 
                 string[] shown = NewCodes(user, out string[] hashes);
-                if (!m_store.Confirm(user, row.Nonce, step, hashes))
+                if (!m_store.Confirm(user, row.Nonce, step, hashes, m_keys.CurrentId))
                     return ConfirmOutcome.NotPending;
 
                 Right(user, pair, row);
@@ -209,30 +226,43 @@ namespace Halcyon.Framework.Communications.Services
             if (row == null || row.Confirmed == 0)
                 return new CodeCheck(CodeOutcome.NotOn);
 
-            CodeCheck gate = Gate(user, row, address, out string pair);
-            if (gate.Outcome != CodeOutcome.Accepted)
-                return gate;
+            // A recovery code is 80 bits of randomness, not guessable: it is accepted while the second factor is locked and from an address that has spent its tries, so a password holder cannot keep a resident out who holds a
+            // printout (M2 of the C5 review). A wrong one is still counted, as a wrong code is, so it feeds the limits that protect the 20-bit code space. Only a code of the clock goes through the lock and the address limit.
+            string normalised = Normalise(input);
+            bool recovery = normalised != null && !IsCode(normalised) && IsRecoveryCode(normalised);
+            string pair;
+            if (recovery)
+            {
+                pair = PairKey(user, address);
+            }
+            else
+            {
+                CodeCheck gate = Gate(user, row, address, out pair);
+                if (gate.Outcome != CodeOutcome.Accepted)
+                    return gate;
+            }
 
             if (!m_keys.TryOpen(user, row.Cipher, row.Nonce, row.KeyId, out byte[] secret))
                 return new CodeCheck(CodeOutcome.Unreadable);
 
             try
             {
-                string normalised = Normalise(input);
                 CodeOutcome outcome = CodeOutcome.Wrong;
-                if (normalised != null && IsCode(normalised))
-                {
-                    if (Totp.TryMatch(secret, normalised, m_clock.GetUtcNow().ToUnixTimeSeconds(), row.LastStep, out long step) && m_store.AcceptStep(user, step))
-                        outcome = CodeOutcome.Accepted;
-                }
-                else if (normalised != null && IsRecoveryCode(normalised))
+                if (recovery)
                 {
                     if (m_store.UseRecoveryCode(user, m_keys.RecoveryHashes(user, normalised)))
                         outcome = CodeOutcome.AcceptedRecovery;
                 }
+                else if (normalised != null && IsCode(normalised))
+                {
+                    if (Totp.TryMatch(secret, normalised, m_clock.GetUtcNow().ToUnixTimeSeconds(), row.LastStep, out long step) && m_store.AcceptStep(user, step))
+                        outcome = CodeOutcome.Accepted;
+                }
 
                 if (outcome == CodeOutcome.Wrong)
                 {
+                    if (recovery)
+                        CountPair(pair);   // the code of the clock was counted by the gate, before the guess
                     Wrong(user);
                     return new CodeCheck(CodeOutcome.Wrong);
                 }
@@ -248,10 +278,28 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
+        private static string PairKey(Guid user, IPAddress address)
+        {
+            return "twofactor:pair:" + SubjectHash(user) + ":" + LoginThrottle.AddressPart(address);
+        }
+
+        // One more try from this address for this account, counted after the guess (a recovery code's, or a remembered computer's). Best effort: the answer was decided already.
+        private void CountPair(string pairKey)
+        {
+            try
+            {
+                m_counters.IncrementAsync(pairKey, PairWindow).GetAwaiter().GetResult();
+            }
+            catch (Exception)
+            {
+                // A counter that cannot count is not a reason to answer a different thing.
+            }
+        }
+
         // The checks that come before a code is looked at: a lock, then this address's count.
         private CodeCheck Gate(Guid user, TwoFactorRow row, IPAddress address, out string pairKey)
         {
-            pairKey = "twofactor:pair:" + SubjectHash(user) + ":" + LoginThrottle.AddressPart(address);
+            pairKey = PairKey(user, address);
             if (row.LockedUntil > row.Now)
                 return new CodeCheck(CodeOutcome.Locked, TimeSpan.FromSeconds(row.LockedUntil - row.Now));
 
@@ -275,11 +323,16 @@ namespace Halcyon.Framework.Communications.Services
             try
             {
                 string key = "twofactor:account:" + SubjectHash(user);
+                string dayKey = "twofactor:day:" + SubjectHash(user);
                 (long count, _) = m_counters.IncrementAsync(key, AccountWindow).GetAwaiter().GetResult();
-                if (count >= AccountLimit)
+                // The daily cap (the owner's decision of 2026-12-11): ten wrong answers in 24 hours lock the account however slowly they come, so an attacker that stays just under the hour's ten gets ten a day, not
+                // two hundred. The day's count is not cleared by a right code (it is the last day's wrong answers, whoever gave them); the lock clears both counts, as the hour's limit clears its own.
+                (long dayCount, _) = m_counters.IncrementAsync(dayKey, AccountDayWindow).GetAwaiter().GetResult();
+                if (count >= AccountLimit || dayCount >= AccountDayLimit)
                 {
-                    m_store.Lock(user, LockBaseSeconds, LockMaxSeconds);
+                    m_store.Lock(user, LockBaseSeconds, LockMaxSeconds, LockDecaySeconds);
                     m_counters.ResetAsync(key).GetAwaiter().GetResult();
+                    m_counters.ResetAsync(dayKey).GetAwaiter().GetResult();
                 }
             }
             catch (Exception)
@@ -376,7 +429,7 @@ namespace Halcyon.Framework.Communications.Services
                 return null;
 
             string[] shown = NewCodes(user, out string[] hashes);
-            m_store.ReplaceRecoveryCodes(user, hashes);
+            m_store.ReplaceRecoveryCodes(user, hashes, m_keys.CurrentId);
             return shown;
         }
 
@@ -413,19 +466,56 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
+        /// <see cref="CheckComputer"/> with the guess limits (L1 of the C5 review): a presented value that is not one of the account's computers, or is one for another machine, is a wrong try. It counts in the same per
+        /// address counter and the same per account counter as a wrong code (so an address that has spent its five tries is refused here too, <see cref="CodeOutcome.AddressRefused"/>, and ten in an hour lock the
+        /// second factor), because the machine value (an MD5 of a hardware address) is guessable by someone who holds a copied value. A right pair is <see cref="CodeOutcome.Accepted"/> and counts nothing, and is not
+        /// affected by the lock (ADR 0051 decision 12.7). A value that is not 64 hexadecimal characters is <see cref="CodeOutcome.Wrong"/> and counts nothing (it is never looked up). A counter store that is away
+        /// does not refuse a remembered computer (the value is 256 bits; the counters only limit the machine value's guesses). A database that fails throws.
+        /// </summary>
+        public CodeCheck VerifyComputer(Guid user, string deviceValue, string mac, IPAddress address)
+        {
+            if (!LooksLikeDeviceValue(deviceValue))
+                return new CodeCheck(CodeOutcome.Wrong);
+
+            string pairKey = PairKey(user, address);
+            try
+            {
+                if (m_counters.GetAsync(pairKey).GetAwaiter().GetResult() >= PairLimit)
+                    return new CodeCheck(CodeOutcome.AddressRefused, PairWindow);
+            }
+            catch (Exception)
+            {
+                // The counters are away: the value is still checked.
+            }
+
+            if (CheckComputer(user, deviceValue, mac))
+                return new CodeCheck(CodeOutcome.Accepted);
+
+            CountPair(pairKey);
+            Wrong(user);
+            return new CodeCheck(CodeOutcome.Wrong);
+        }
+
+        /// <summary>
         /// Whether <paramref name="deviceValue"/> (the <c>mfa_hash</c> a viewer sent) is a computer this account remembers, for the machine value <paramref name="mac"/> the viewer sent now: the value is 64 hexadecimal characters
         /// (anything else is no computer and nothing is looked up), its SHA-256 is found among the account's computers that have not lapsed, and the computer either bound no machine value or bound this one (under the current key
         /// or the previous one). A viewer that sends no machine value, or an all-zero one, passes only a computer that bound none. A store that fails throws: a failure is never "not remembered" and never "remembered".
         /// </summary>
         public bool CheckComputer(Guid user, string deviceValue, string mac)
         {
-            if (deviceValue == null || deviceValue.Length != 64 || !deviceValue.All(Uri.IsHexDigit))
+            if (!LooksLikeDeviceValue(deviceValue))
                 return false;
 
             byte[] raw = Convert.FromHexString(deviceValue);
             string tokenHash = Convert.ToHexStringLower(SHA256.HashData(raw));
             string[] machineHashes = BindsNothing(mac) ? Array.Empty<string>() : m_keys.MachineHashes(user, mac.Trim().ToLowerInvariant());
             return m_store.UseComputer(user, tokenHash, machineHashes);
+        }
+
+        /// <summary>True for a text of the shape of a device value: exactly 64 hexadecimal characters. Anything else is no computer, is never looked up and counts nothing.</summary>
+        public static bool LooksLikeDeviceValue(string deviceValue)
+        {
+            return deviceValue != null && deviceValue.Length == 64 && deviceValue.All(Uri.IsHexDigit);
         }
 
         /// <summary>How many accounts have a confirmed second factor.</summary>

@@ -148,6 +148,8 @@ namespace Halcyon.AdminApi.Auth
                         Lacking = (id, held) => accountRows.LacksToTakeOver(id, held),
                         Reset = twoFactor.TurnOff,
                         ForgetComputers = twoFactor.ForgetComputers,
+                        // A reset logs the account's viewer session off too (L4 of the C5 review); the account having no agent record, or being gone, is nothing to log off.
+                        LogOff = logoff == null ? null : id => logoff(id, Grid.TwoFactorRoutes.LogOffMessage) == Grid.LogoffResult.Done,
                         ConfirmedAccounts = twoFactor.ConfirmedAccounts,
                     });
                 }

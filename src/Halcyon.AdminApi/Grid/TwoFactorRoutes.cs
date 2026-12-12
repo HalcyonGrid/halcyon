@@ -19,13 +19,13 @@ namespace Halcyon.AdminApi.Grid
     public sealed record TwoFactorModel(string State, DateTimeOffset? Confirmed, int RecoveryCodesLeft, int RememberedComputers, DateTimeOffset? LockedUntil);
 
     /// <summary>The answer of a reset: whether the account had a second factor to remove, how many browser sessions ended, and what became of its admin API tokens (<c>applied</c>, <c>recorded</c>, <c>no_store</c>, <c>failed</c>, or <c>not_needed</c> when nothing was removed).</summary>
-    public sealed record TwoFactorResetResponse(bool Removed, int SessionsEnded, string Revocation);
+    public sealed record TwoFactorResetResponse(bool Removed, int SessionsEnded, string Revocation, string Note = null);
 
     /// <summary>
     /// The answer of the reset of every account's second factor: how many accounts were reset, how many were skipped because the caller does not hold every scope the account holds (the rule of the single reset), how many
     /// failed (the database did not answer for them: their second factor stays), and how many browser sessions ended in all. Never which account.
     /// </summary>
-    public sealed record TwoFactorResetAllResponse(int Reset, int Skipped, int Failed, int SessionsEnded);
+    public sealed record TwoFactorResetAllResponse(int Reset, int Skipped, int Failed, int SessionsEnded, string Note = null);
 
     /// <summary>The answer of forgetting an account's remembered computers: how many were forgotten.</summary>
     public sealed record ForgottenComputersResponse(int Forgotten);
@@ -41,6 +41,9 @@ namespace Halcyon.AdminApi.Grid
         public Func<Guid, bool> Reset { get; set; }
 
         public Func<Guid, int> ForgetComputers { get; set; }
+
+        /// <summary>Logs the account off the grid, as <c>user log-off</c> does, so that an attacker's logged-in viewer session does not outlive a reset (L4 of the C5 review); best effort; null: not done.</summary>
+        public Func<Guid, bool> LogOff { get; set; }
 
         /// <summary>The accounts that have a confirmed second factor: what the reset of every second factor walks.</summary>
         public Func<IReadOnlyList<Guid>> ConfirmedAccounts { get; set; }
@@ -58,6 +61,17 @@ namespace Halcyon.AdminApi.Grid
     /// </summary>
     public static class TwoFactorRoutes
     {
+        /// <summary>
+        /// What a reset says about the order (M2 of the C5 review): the reset removes the second factor, so an account whose password someone else holds is a password-only account from then on. Set the new password first, then reset.
+        /// </summary>
+        public const string ResetNote = "If the account's password may be known to someone else, set a new password (user passwd) before a reset: once the second factor is gone the password alone logs in. If it has not been set yet, set it now.";
+
+        /// <summary>What a viewer is told when a reset logs it off.</summary>
+        public const string LogOffMessage = "Your two-factor login was reset by the grid's operator. Please log in again.";
+
+        /// <summary>The note of the reset of every account, with the same advice for each account.</summary>
+        public const string ResetAllNote = "For an account whose password may be known to someone else, set a new password (user passwd) before the reset: once its second factor is gone the password alone logs in.";
+
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         /// <summary>The model of a status of the service.</summary>
@@ -165,7 +179,9 @@ namespace Halcyon.AdminApi.Grid
 
                     // Everything the account was let in with ends: the second factor was what the resident had, and an operator removing it says the account may be in other hands.
                     int sessions = WebSessionEnding.Account(new UUID(user), "two-factor reset");
-                    return Task.FromResult(OperationOutcome.Ok(new TwoFactorResetResponse(true, sessions, Revocation(PrincipalInvalidation.User(new UUID(user), "two-factor reset")))));
+                    string revocation = Revocation(PrincipalInvalidation.User(new UUID(user), "two-factor reset"));
+                    LogOff(control, user);
+                    return Task.FromResult(OperationOutcome.Ok(new TwoFactorResetResponse(true, sessions, revocation, ResetNote)));
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {
@@ -213,6 +229,7 @@ namespace Halcyon.AdminApi.Grid
                         {
                             sessions += WebSessionEnding.Account(new UUID(user), "two-factor reset");
                             PrincipalInvalidation.User(new UUID(user), "two-factor reset");
+                            LogOff(control, user);
                         }
                         catch (Exception e) when (!(e is OutOfMemoryException))
                         {
@@ -230,8 +247,24 @@ namespace Halcyon.AdminApi.Grid
 
                 if (skipped > 0)
                     m_log.InfoFormat("[ADMIN API]: Reset of every second factor: {0} reset, {1} skipped (the caller lacks a scope the account holds), {2} failed.", reset, skipped, failed);
-                return Task.FromResult(OperationOutcome.Ok(new TwoFactorResetAllResponse(reset, skipped, failed, sessions)));
+                return Task.FromResult(OperationOutcome.Ok(new TwoFactorResetAllResponse(reset, skipped, failed, sessions, ResetAllNote)));
             });
+        }
+
+        // The viewer session of the account ends too, as 'user log-off' ends it: the reset says the account may be in other hands, and a logged-in viewer is one of them. Best effort: the second factor is gone already.
+        private static void LogOff(TwoFactorControl control, Guid user)
+        {
+            if (control.LogOff == null)
+                return;
+
+            try
+            {
+                control.LogOff(user);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[ADMIN API]: An account whose second factor was reset could not be logged off the grid ({0}).", e.GetType().Name);
+            }
         }
 
         private static string Revocation(RevocationOutcome outcome)

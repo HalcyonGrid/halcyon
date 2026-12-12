@@ -376,6 +376,27 @@ namespace Halcyon.Grid.UserServer.Modules
         }
 
         /// <summary>
+        /// Ends every session of the account but the one with this value (the browser that is changing the account's second factor), and says how many ended (L2 of the C5 review). Never throws: 0 when the store
+        /// could not be reached, which is said in the log; the caller's change stands.
+        /// </summary>
+        public int EndOtherSessions(UUID account, string keepSession)
+        {
+            try
+            {
+                string keep = WebSessionRules.LooksLikeValue(keepSession) ? WebSessionRules.Hash(keepSession) : null;
+                int ended = m_store.EndAccountExcept(account.Guid, keep);
+                if (ended > 0)
+                    LoginMetrics.RecordWebSession("ended");
+                return ended;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                SayStoreAway("the other browser sessions of an account could not be ended and may still stand (" + e.GetType().Name + ")");
+                return 0;
+            }
+        }
+
+        /// <summary>
         /// Ends every session of the account and says how many ended, and <b>throws</b> when the store cannot be reached: the operator's route (<c>DELETE /v1/users/{id}/web-sessions</c>) must say "they may still stand"
         /// rather than "none".
         /// </summary>

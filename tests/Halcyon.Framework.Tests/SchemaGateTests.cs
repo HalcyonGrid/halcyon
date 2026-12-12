@@ -44,15 +44,15 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void ALevelEqualToWhatTheProcessNeedsStarts()
         {
-            Assert.That(Refusal(Rows(Series("core", 1, 25))), Is.Null);
+            Assert.That(Refusal(Rows(Series("core", 1, 26))), Is.Null);
         }
 
         [Test]
         public void ANewerLevelOfTheSameMajorIsNeverRefused()
         {
             // The rollback: the databases were upgraded by the next minor and the code went back one.
-            Assert.That(Refusal(Rows(Series("core", 1, 25))), Is.Null);
-            Assert.That(Refusal(Rows(Series("core", 1, 25).Append(("major", 10)).ToArray())), Is.Null);
+            Assert.That(Refusal(Rows(Series("core", 1, 26))), Is.Null);
+            Assert.That(Refusal(Rows(Series("core", 1, 26).Append(("major", 10)).ToArray())), Is.Null);
         }
 
         [Test]
@@ -69,7 +69,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void AHoleBelowTheNeededLevelIsRefusedEvenWhenTheNeededVersionIsPresent()
         {
-            (string, int)[] rows = Series("core", 1, 25).Where(r => r.Item2 != 12).ToArray();
+            (string, int)[] rows = Series("core", 1, 26).Where(r => r.Item2 != 12).ToArray();
 
             string refusal = Refusal(Rows(rows));
 
@@ -89,7 +89,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void EachSeriesIsReadOnItsOwn()
         {
-            SchemaState state = Rows(Series("core", 1, 25).Concat(Series("rdb", 1, 2)).ToArray());
+            SchemaState state = Rows(Series("core", 1, 26).Concat(Series("rdb", 1, 2)).ToArray());
 
             Assert.That(Refusal(state, "core", 21), Is.Null);
             Assert.That(Refusal(state, "rdb", 4), Does.Contain("rdb database schema").And.Contain("upgrade 2").And.Contain("hc-database --upgrade --type rdb"));
@@ -98,7 +98,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void ADatabaseWithNoMajorRowCountsAsTens()
         {
-            SchemaState state = Rows(Series("core", 1, 25));
+            SchemaState state = Rows(Series("core", 1, 26));
 
             Assert.That(state.DatabaseMajor, Is.EqualTo(10));
             Assert.That(Refusal(state, major: 10), Is.Null);
@@ -120,7 +120,7 @@ namespace Halcyon.Framework.Tests
         public void AnOlderMajorRowIsNotARefusal()
         {
             // The same schema seen by an 11 process after a 10 upgrade: the highest row decides, and a lower one is only history.
-            SchemaState state = Rows(Series("core", 1, 25).Append(("major", 10)).ToArray());
+            SchemaState state = Rows(Series("core", 1, 26).Append(("major", 10)).ToArray());
 
             Assert.That(Refusal(state, major: 11), Is.Null);
         }
@@ -151,7 +151,7 @@ namespace Halcyon.Framework.Tests
         public void ADatabaseIsReadOnceHoweverManySeriesAndSpellingsPointAtIt()
         {
             int reads = 0;
-            SchemaState state = Rows(Series("core", 1, 25).Concat(Series("rdb", 1, 7)).ToArray());
+            SchemaState state = Rows(Series("core", 1, 26).Concat(Series("rdb", 1, 7)).ToArray());
 
             string refusal = SchemaGate.Refusal(new[]
             {
@@ -171,7 +171,7 @@ namespace Halcyon.Framework.Tests
             List<string> reads = new List<string>();
 
             SchemaGate.Refusal(new[] { SchemaTarget.Core("Server=a;Database=core"), SchemaTarget.Rdb("Server=a;Database=rdb"), SchemaTarget.Core("Server=a;Database=core") }, 10,
-                connection => { reads.Add(connection); return Rows(Series("core", 1, 25).Concat(Series("rdb", 1, 7)).ToArray()); }, _ => { });
+                connection => { reads.Add(connection); return Rows(Series("core", 1, 26).Concat(Series("rdb", 1, 7)).ToArray()); }, _ => { });
 
             Assert.That(reads, Is.EqualTo(new[] { "Server=a;Database=core", "Server=a;Database=rdb" }));
         }
@@ -180,7 +180,7 @@ namespace Halcyon.Framework.Tests
         public void TheSeriesOfOneDatabaseAreEachChecked()
         {
             // "both": the core series is fine and the rdb series is behind in the same schema.
-            SchemaState state = Rows(Series("core", 1, 25).Concat(Series("rdb", 1, 3)).ToArray());
+            SchemaState state = Rows(Series("core", 1, 26).Concat(Series("rdb", 1, 3)).ToArray());
 
             string refusal = SchemaGate.Refusal(new[] { SchemaTarget.Core(Connection), SchemaTarget.Rdb(Connection) }, 10, _ => state, _ => { });
 
@@ -229,7 +229,7 @@ namespace Halcyon.Framework.Tests
         public void PassesIsFalseForARefusalAndTrueOtherwise()
         {
             Assert.That(SchemaGate.Passes("TEST", new[] { SchemaTarget.Core(Connection) }, 10, _ => Rows(Series("core", 1, 20))), Is.False);
-            Assert.That(SchemaGate.Passes("TEST", new[] { SchemaTarget.Core(Connection) }, 10, _ => Rows(Series("core", 1, 25))), Is.True);
+            Assert.That(SchemaGate.Passes("TEST", new[] { SchemaTarget.Core(Connection) }, 10, _ => Rows(Series("core", 1, 26))), Is.True);
             Assert.That(SchemaGate.Passes("TEST", new[] { SchemaTarget.Core(Connection) }, 10, _ => throw new TimeoutException()), Is.True);
         }
     }

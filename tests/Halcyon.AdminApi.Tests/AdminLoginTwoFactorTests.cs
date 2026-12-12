@@ -198,6 +198,20 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task ACopyWithTheSwitchOffIs503ForAnAccountThatAnotherCopyConfirmedAndNeverALogin()
+        {
+            using Rig r = new Rig();
+            r.Auth.Login.TwoFactor = null;
+            r.Auth.Login.SwitchOffWatch = new TwoFactorSwitchWatch(r.Store, TimeProvider.System);
+
+            (HttpStatusCode status, JsonElement body, _, _) = await r.Login(AuthFixture.Password, r.Code());
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(body.GetProperty("error").GetString(), Is.EqualTo("unavailable"));
+            Assert.That(r.Auth.Store.LastCreated, Is.Null);
+        }
+
+        [Test]
         public async Task ASecondFactorTheKeyFileCannotReadIs503AndNeverALogin()
         {
             using Rig r = new Rig();

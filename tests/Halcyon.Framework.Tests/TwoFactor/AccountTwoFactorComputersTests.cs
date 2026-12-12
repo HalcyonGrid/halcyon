@@ -163,6 +163,96 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(m_service.ConfirmedAccounts(), Is.Empty);
         }
 
+        // A wrong pair is a wrong try (L1 of the C5 review)
+
+        private static readonly IPAddress Here = IPAddress.Parse("203.0.113.9");
+        private const string OtherMac = "ffffffffffffffffffffffffffffffff";
+
+        [Test]
+        public void ARightPairIsAcceptedAndCountsNothing()
+        {
+            Confirm(m_user);
+            string value = m_service.RememberComputer(m_user, Mac, "Viewer");
+
+            for (int i = 0; i < 20; i++)
+                Assert.That(m_service.VerifyComputer(m_user, value, Mac, Here).Outcome, Is.EqualTo(CodeOutcome.Accepted));
+        }
+
+        [Test]
+        public void AWrongPairCountsInTheSamePerAddressCounterAsAWrongCode()
+        {
+            Confirm(m_user);
+            string value = m_service.RememberComputer(m_user, Mac, "Viewer");
+            for (int i = 0; i < 5; i++)
+                Assert.That(m_service.VerifyComputer(m_user, value, OtherMac, Here).Outcome, Is.EqualTo(CodeOutcome.Wrong), "a guess at the machine value");
+
+            Assert.That(m_service.VerifyComputer(m_user, value, Mac, Here).Outcome, Is.EqualTo(CodeOutcome.AddressRefused), "the sixth is refused, as a sixth wrong code is, even with the right machine value");
+            Assert.That(m_service.Verify(m_user, "123456", Here).Outcome, Is.EqualTo(CodeOutcome.AddressRefused), "and the same counter refuses this address's codes");
+            Assert.That(m_service.VerifyComputer(m_user, value, Mac, IPAddress.Parse("198.51.100.7")).Outcome, Is.EqualTo(CodeOutcome.Accepted), "another address is untouched");
+        }
+
+        [Test]
+        public void AValueThatIsNoComputerOfTheAccountCountsToo()
+        {
+            Confirm(m_user);
+            for (int i = 0; i < 5; i++)
+                m_service.VerifyComputer(m_user, new string('a', 64), Mac, Here);
+
+            Assert.That(m_service.VerifyComputer(m_user, new string('b', 64), Mac, Here).Outcome, Is.EqualTo(CodeOutcome.AddressRefused));
+        }
+
+        [Test]
+        public void TenWrongPairsFromManyAddressesLockTheSecondFactorLikeTenWrongCodes()
+        {
+            Confirm(m_user);
+            string value = m_service.RememberComputer(m_user, Mac, "Viewer");
+            for (int i = 0; i < 10; i++)
+                m_service.VerifyComputer(m_user, value, OtherMac, IPAddress.Parse("198.51.100." + (i + 1)));
+
+            Assert.That(m_store.Get(m_user).LockedUntil, Is.GreaterThan(m_store.Now));
+            Assert.That(m_service.VerifyComputer(m_user, value, Mac, Here).Outcome, Is.EqualTo(CodeOutcome.Accepted), "a remembered computer is still not affected by the lock (ADR 0051 12.7)");
+        }
+
+        [Test]
+        public void AValueThatIsNotSixtyFourHexCharactersIsWrongAndCountsNothing()
+        {
+            Confirm(m_user);
+            for (int i = 0; i < 20; i++)
+                Assert.That(m_service.VerifyComputer(m_user, "not a value", Mac, Here).Outcome, Is.EqualTo(CodeOutcome.Wrong));
+
+            Assert.That(m_store.Get(m_user).LockedUntil, Is.LessThanOrEqualTo(m_store.Now));
+            Assert.That(m_service.Verify(m_user, "000000", Here).Outcome, Is.EqualTo(CodeOutcome.Wrong), "no address limit was reached");
+        }
+
+        [Test]
+        public void ARememberedComputerWithNoMachineBindingIsStillABearerValue()
+        {
+            Confirm(m_user);
+            string value = m_service.RememberComputer(m_user, "00000000000000000000000000000000", "Viewer with no id");
+
+            Assert.That(m_service.VerifyComputer(m_user, value, OtherMac, Here).Outcome, Is.EqualTo(CodeOutcome.Accepted), "documented: a computer remembered with no machine value binds nothing");
+        }
+
+        [Test]
+        public void ACounterStoreThatIsAwayDoesNotRefuseARememberedComputer()
+        {
+            Confirm(m_user);
+            string value = m_service.RememberComputer(m_user, Mac, "Viewer");
+            AccountTwoFactor broken = new AccountTwoFactor(m_store, new TwoFactorKeys(KeyA), new BrokenCounters(), 30, m_clock);
+
+            Assert.That(broken.VerifyComputer(m_user, value, Mac, Here).Outcome, Is.EqualTo(CodeOutcome.Accepted), "the value is 256 bits: its counters only limit machine guesses");
+            Assert.That(broken.VerifyComputer(m_user, value, OtherMac, Here).Outcome, Is.EqualTo(CodeOutcome.Wrong), "a miss that cannot be counted is still a miss");
+        }
+
+        private sealed class BrokenCounters : IThrottleCounters
+        {
+            public System.Threading.Tasks.Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window) => throw new InvalidOperationException("down");
+
+            public System.Threading.Tasks.Task<long> GetAsync(string key) => throw new InvalidOperationException("down");
+
+            public System.Threading.Tasks.Task ResetAsync(string key) => throw new InvalidOperationException("down");
+        }
+
         private void Confirm(Guid user)
         {
             m_service.Begin(user, out string secret);

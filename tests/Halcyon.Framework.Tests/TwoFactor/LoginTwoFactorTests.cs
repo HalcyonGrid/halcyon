@@ -553,6 +553,71 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(second, Is.InRange(29 * 60, 30 * 60));
         }
 
+        // A wrong remembered-computer pair is a wrong try (L1 of the C5 review)
+
+        [Test]
+        public void SixWrongRememberedComputerPairsFromOneAddressRefuseTheAddressAsSixWrongCodesDo()
+        {
+            byte[] key = TurnOn();
+            string hash = Remembered(Mac);
+            TestLogin login = Login();
+            for (int i = 0; i < 5; i++)
+                Assert.That(Fields(login.XmlRpcLoginMethod(Request(hash: hash, mac: "ffffffffffffffffffffffffffffffff"), Home))["reason"], Is.EqualTo("mfa_challenge"));
+
+            Hashtable sixth = Fields(login.XmlRpcLoginMethod(Request(hash: hash, mac: Mac), Home));
+
+            Assert.That((string)sixth["reason"], Is.EqualTo("mfa_locked"), "the right pair is refused too: the address has spent its tries");
+            Assert.That(WentOn(Login(), Request(token: Code(key)), From(7)), Is.True, "another address is not refused");
+        }
+
+        [Test]
+        public void AWrongPairIsLoggedOnceWithNoValue()
+        {
+            TurnOn();
+            string hash = Remembered(Mac);
+            using LogCapture log = new LogCapture(log4net.Core.Level.All);
+
+            Login().XmlRpcLoginMethod(Request(hash: hash, mac: "ffffffffffffffffffffffffffffffff"), Home);
+
+            string[] lines = log.Events.Select(e => e.RenderedMessage).Where(m => m.Contains("remembered computer")).ToArray();
+            Assert.That(lines, Has.Length.EqualTo(1));
+            Assert.That(String.Join("\n", log.Events.Select(e => e.RenderedMessage)), Does.Not.Contain(hash).And.Not.Contain("ffffffffffffffffffffffffffffffff"));
+        }
+
+        [Test]
+        public void ARightPairIsNeverCountedAsAWrongOne()
+        {
+            TurnOn();
+            string hash = Remembered(Mac);
+
+            for (int i = 0; i < 10; i++)
+                Assert.That(WentOn(Login(), Request(hash: hash, mac: Mac), From(20)), Is.True);
+        }
+
+        // A web login key is a credential: it is not logged (L7 of the C5 review)
+
+        [Test]
+        public void AWebLoginKeyIsNeverLoggedRightOrWrongFromTheUrlOrTheBody()
+        {
+            string viaUrl = UUID.Random().ToString();
+            string badBody = "BADBODYKEY" + Guid.NewGuid().ToString("N");
+            using LogCapture log = new LogCapture(log4net.Core.Level.All);
+
+            // The key a viewer puts in the URL, with a password that passes.
+            Hashtable withPassword = new Hashtable { { "first", "Factor" }, { "last", "Tester" }, { "start", "last" }, { "version", "7.2.5" }, { "passwd", "$1$secret" } };
+            WentOn(Login(), new XmlRpcRequest("login_to_simulator", new ArrayList { withPassword, "unused", new Uri("http://localhost:8002/?web_login_key=" + viaUrl) }));
+
+            // A key in the body that is no key at all, with no password.
+            Hashtable noPassword = new Hashtable { { "first", "Factor" }, { "last", "Tester" }, { "start", "last" }, { "version", "7.2.5" }, { "web_login_key", badBody } };
+            TestLogin login = Login();
+            login.PasswordAccepted = false;
+            login.XmlRpcLoginMethod(new XmlRpcRequest("login_to_simulator", new ArrayList { noPassword, "unused", new Uri("http://localhost:8002/") }), Home);
+
+            string all = String.Join("\n", log.Events.Select(e => e.RenderedMessage + " " + e.GetExceptionString()));
+            Assert.That(all, Does.Not.Contain(viaUrl));
+            Assert.That(all, Does.Not.Contain(badBody));
+        }
+
         // A row that cannot be read
 
         [Test]
@@ -637,6 +702,93 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(WentOn(login, Request(token: "123456")), Is.True);
 
             Assert.That(m_store.Reads, Is.EqualTo(reads));
+        }
+
+        // A copy with the switch off (M1 of the C5 review)
+
+        private TestLogin SwitchOffLogin(UserProfileData account = null)
+        {
+            TestLogin login = Login(account, factorOn: false);
+            login.SwitchOffWatch = new TwoFactorSwitchWatch(m_store, m_clock);
+            return login;
+        }
+
+        [Test]
+        public void ACopyWithTheSwitchOffRefusesAnAccountThatAnotherCopyConfirmedAndEndsNothing()
+        {
+            byte[] key = TurnOn();
+            TestLogin login = SwitchOffLogin();
+
+            Hashtable answer = Fields(login.XmlRpcLoginMethod(Request(token: Code(key)), Home));
+
+            Assert.That((string)answer["login"], Is.EqualTo("false"));
+            Assert.That((string)answer["reason"], Is.EqualTo("mfa_unavailable"), "a password alone is never enough for an account with a second factor, whichever copy it reaches");
+            Assert.That(m_events, Is.Empty);
+            Assert.That(Outcomes(), Is.EqualTo(new[] { "error" }));
+        }
+
+        [Test]
+        public void ACopyWithTheSwitchOffRefusesEvenARememberedComputer()
+        {
+            TurnOn();
+            string hash = Remembered();
+
+            Hashtable answer = Fields(SwitchOffLogin().XmlRpcLoginMethod(Request(hash: hash), Home));
+
+            Assert.That((string)answer["reason"], Is.EqualTo("mfa_unavailable"));
+        }
+
+        [Test]
+        public void ACopyWithTheSwitchOffLetsAnAccountWithNoSecondFactorInAsBeforeEvenWhileSomeoneElseHasOne()
+        {
+            TurnOn(Profile(online: true));
+
+            Assert.That(WentOn(SwitchOffLogin(), Request()), Is.True);
+        }
+
+        [Test]
+        public void ACopyWithTheSwitchOffLetsAnAccountWithOnlyABegunKeyIn()
+        {
+            m_service.Begin(m_account.ID.Guid, out _);
+            TurnOn(Profile(online: true));
+
+            Assert.That(WentOn(SwitchOffLogin(), Request()), Is.True);
+        }
+
+        [Test]
+        public void ACopyWithTheSwitchOffThatCannotReadTheDatabaseRefusesNeverLetsIn()
+        {
+            TurnOn();
+            TestLogin login = SwitchOffLogin();
+            m_store.Fails = new InvalidOperationException("Server=db;Password=hunter2");
+
+            Hashtable answer = Fields(login.XmlRpcLoginMethod(Request(), Home));
+
+            Assert.That((string)answer["reason"], Is.EqualTo("mfa_unavailable"));
+            Assert.That(m_events, Is.Empty);
+        }
+
+        [Test]
+        public void ACopyWithTheSwitchOffReadsNoRowForAGridThatNeverUsedTheFeature()
+        {
+            TestLogin login = SwitchOffLogin();
+            int reads = m_store.Reads;
+
+            Assert.That(WentOn(login, Request()), Is.True);
+            Assert.That(WentOn(login, Request()), Is.True);
+
+            Assert.That(m_store.Reads, Is.EqualTo(reads), "one count, and no row per login");
+            Assert.That(m_store.ConfirmedChecks, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ACopyWithTheSwitchOffRefusesAWebLoginKeyForAnAccountThatAnotherCopyConfirmed()
+        {
+            TurnOn();
+            m_account.WebLoginKey = UUID.Random();
+            TestLogin login = new TestLogin(null) { Account = m_account, SwitchOffWatch = new TwoFactorSwitchWatch(m_store, m_clock) };
+
+            Assert.That(login.AuthenticateUser(m_account, m_account.WebLoginKey), Is.False);
         }
 
         // The terms and the second factor together

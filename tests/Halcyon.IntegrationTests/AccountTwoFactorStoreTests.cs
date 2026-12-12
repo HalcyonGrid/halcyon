@@ -150,6 +150,22 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void RecoveryCodesKeepTheIdOfTheKeyTheyWereMadeUnderAndAreCountedByIt()
+        {
+            Begin(m_alice);
+            Assert.That(m_store.Confirm(m_alice, m_store.Get(m_alice).Nonce, 5, Hashes("e", 10), "aaaaaaaa"), Is.True);
+            Assert.That(m_store.UnusedRecoveryCodesByKey(m_alice), Is.EqualTo(new Dictionary<string, int> { ["aaaaaaaa"] = 10 }));
+
+            m_store.UseRecoveryCode(m_alice, new[] { Hashes("e", 10)[0] });
+            m_store.ReplaceRecoveryCodes(m_alice, Hashes("f", 4), "bbbbbbbb");
+            Assert.That(m_store.UnusedRecoveryCodesByKey(m_alice), Is.EqualTo(new Dictionary<string, int> { ["bbbbbbbb"] = 4 }), "replacing replaces every code, the used ones too");
+
+            m_store.ReplaceRecoveryCodes(m_alice, Hashes("g", 3));
+            Assert.That(m_store.UnusedRecoveryCodesByKey(m_alice), Is.EqualTo(new Dictionary<string, int> { [""] = 3 }), "no id given: empty, unknown");
+            Assert.That(m_store.UnusedRecoveryCodesByKey(m_bob), Is.Empty);
+        }
+
+        [Test]
         public void ConfirmingTwiceOrAfterBeginningAgainIsRefusedAndStoresNoCodes()
         {
             Begin(m_alice);
@@ -253,6 +269,31 @@ namespace Halcyon.IntegrationTests
             Sql("UPDATE account_two_factor SET locked_until = 1 WHERE user_id = '" + m_alice + "'");
             long capped = m_store.Lock(m_alice, 900, 86400);
             Assert.That(capped - m_store.Get(m_alice).Now, Is.InRange(86399L, 86402L), "a day at most");
+        }
+
+        [Test]
+        public void TheLockLevelDecaysOneStepForEachWholeQuietDayAndNoFurtherThanZeroInSql()
+        {
+            Begin(m_alice);
+            m_store.Confirm(m_alice, m_store.Get(m_alice).Nonce, 1, Hashes("d", 10));
+
+            // Level 3, the last lock ended two days and ten seconds ago: the level is 1 when the next lock comes, so it lasts 15 minutes doubled once, and the level becomes 2.
+            Sql("UPDATE account_two_factor SET lock_level = 3, locked_until = UNIX_TIMESTAMP() - 2 * 86400 - 10 WHERE user_id = '" + m_alice + "'");
+            long second = m_store.Lock(m_alice, 900, 86400, 86400);
+            Assert.That(second - m_store.Get(m_alice).Now, Is.InRange(1799L, 1802L));
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(2));
+
+            // Less than a day since the last lock ended: nothing decays, level 3 doubled three times.
+            Sql("UPDATE account_two_factor SET lock_level = 3, locked_until = UNIX_TIMESTAMP() - 23 * 3600 WHERE user_id = '" + m_alice + "'");
+            long third = m_store.Lock(m_alice, 900, 86400, 86400);
+            Assert.That(third - m_store.Get(m_alice).Now, Is.InRange(7199L, 7202L));
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(4));
+
+            // A month quiet: back to zero (and never negative: the column is unsigned), so the lock is 15 minutes and the level 1.
+            Sql("UPDATE account_two_factor SET lock_level = 5, locked_until = UNIX_TIMESTAMP() - 30 * 86400 WHERE user_id = '" + m_alice + "'");
+            long fresh = m_store.Lock(m_alice, 900, 86400, 86400);
+            Assert.That(fresh - m_store.Get(m_alice).Now, Is.InRange(899L, 902L));
+            Assert.That(m_store.Get(m_alice).LockLevel, Is.EqualTo(1));
         }
 
         [Test]

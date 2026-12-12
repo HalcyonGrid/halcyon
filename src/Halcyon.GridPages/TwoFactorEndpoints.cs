@@ -161,7 +161,7 @@ namespace Halcyon.GridPages
                     await AccountEndpoints.WriteDone(context, settings, KeyPage(settings, who, up, answer.Secret));
                     return;
                 case ConfirmPath:
-                    await AccountEndpoints.WriteDone(context, settings, RecoveryPage(up, answer.RecoveryCodes, "Two-factor login is on."));
+                    await AccountEndpoints.WriteDone(context, settings, RecoveryPage(up, answer.RecoveryCodes, "Two-factor login is on. Turning it on signs your other browsers out."));
                     return;
                 case RecoveryPath:
                     await AccountEndpoints.WriteDone(context, settings, RecoveryPage(up, answer.RecoveryCodes, "Your old recovery codes no longer work."));
@@ -243,8 +243,19 @@ namespace Halcyon.GridPages
                 return;
             }
 
-            html.Append("<p>Two-factor login is <strong>on</strong>. You have ").Append(status.RecoveryCodesLeft.ToString(CultureInfo.InvariantCulture))
-                .Append(status.RecoveryCodesLeft == 1 ? " recovery code" : " recovery codes").Append(" left.</p>\n");
+            html.Append("<p>Two-factor login is <strong>on</strong>.");
+            if (status.RecoveryCodesLost > 0)
+            {
+                // Made under a key the user server no longer holds: they cannot be used, so they are not counted as left, and new ones end the loss.
+                html.Append(' ').Append(status.RecoveryCodesLost.ToString(CultureInfo.InvariantCulture)).Append(" of your recovery codes can no longer be used; make new recovery codes below.");
+                if (status.RecoveryCodesLeft > 0)
+                    html.Append(" You have ").Append(status.RecoveryCodesLeft.ToString(CultureInfo.InvariantCulture)).Append(status.RecoveryCodesLeft == 1 ? " that still works." : " that still work.");
+            }
+            else
+            {
+                html.Append(" You have ").Append(status.RecoveryCodesLeft.ToString(CultureInfo.InvariantCulture)).Append(status.RecoveryCodesLeft == 1 ? " recovery code" : " recovery codes").Append(" left.");
+            }
+            html.Append("</p>\n");
 
             html.Append("<h3>New recovery codes</h3>\n<form method=\"post\" action=\"").Append(up).Append("account/two-factor/recovery-codes\">\n").Append(AccountEndpoints.AntiForgery(who)).Append(AccountEndpoints.PasswordField())
                 .Append(CodeField("Current code, or a recovery code", required: true))

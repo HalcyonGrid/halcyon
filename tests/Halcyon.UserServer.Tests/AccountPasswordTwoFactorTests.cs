@@ -63,6 +63,36 @@ namespace Halcyon.UserServer.Tests
             return m_service.Handle(JsonDocument.Parse(JsonSerializer.Serialize(fields)).RootElement.Clone());
         }
 
+        // L4 of the C5 review
+
+        [Test]
+        public void ARightPasswordChangeForgetsTheRememberedComputersAndKeepsTheSecondFactor()
+        {
+            m_rig.Users.TwoFactorStore = m_store;
+            byte[] key = TurnOn();
+            m_twoFactor.RememberComputer(m_alice.Guid, "0123456789abcdef0123456789abcdef", "Firestorm 7.2.5");
+            m_twoFactor.RememberComputer(m_alice.Guid, "00112233445566778899aabbccddeeff", "Firestorm 7.3.0");
+            m_rig.Time.Advance(TimeSpan.FromSeconds(30));
+            m_store.Now = Now;
+
+            Assert.That(Change(Totp.Code(key, Now)).Outcome, Is.EqualTo("ok"));
+
+            Assert.That(m_twoFactor.Computers(m_alice.Guid), Is.Empty, "a stolen viewer's standing pass does not outlive the password it was given under");
+            Assert.That(m_twoFactor.IsOn(m_alice.Guid), Is.True, "the second factor itself stays");
+        }
+
+        [Test]
+        public void ARefusedPasswordChangeLeavesTheRememberedComputers()
+        {
+            m_rig.Users.TwoFactorStore = m_store;
+            TurnOn();
+            m_twoFactor.RememberComputer(m_alice.Guid, "0123456789abcdef0123456789abcdef", "Firestorm 7.2.5");
+
+            Assert.That(Change("000000").Outcome, Is.EqualTo("bad_code"));
+
+            Assert.That(m_twoFactor.Computers(m_alice.Guid), Has.Count.EqualTo(1));
+        }
+
         [Test]
         public void AnAccountWithNoSecondFactorIsAskedNoCode()
         {

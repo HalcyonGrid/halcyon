@@ -87,6 +87,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         public bool EndSession(string sessionHash) { Enter(); return m_inner.EndSession(sessionHash); }
         public int EndLoginSession(Guid account, Guid loginSession) { Enter(); return m_inner.EndLoginSession(account, loginSession); }
         public int EndAccount(Guid account) { Enter(); return m_inner.EndAccount(account); }
+        public int EndAccountExcept(Guid account, string keepSessionHash) { Enter(); return m_inner.EndAccountExcept(account, keepSessionHash); }
 
         /// <summary>The generation the store says (not counted in <see cref="Calls"/>: it is read once per service and kept); <see cref="GenerationAway"/> makes only that read fail.</summary>
         public long Generation;

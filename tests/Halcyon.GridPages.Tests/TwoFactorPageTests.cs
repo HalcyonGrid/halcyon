@@ -321,6 +321,31 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
+        public async Task RecoveryCodesThatNoKeyCanCheckAnyMoreAreSaidToBeLostAndNotCountedAsLeft()
+        {
+            Start();
+            m_service.TwoFactorState = "on";
+            m_service.RecoveryCodesLost = 7;
+
+            string page = await Page();
+
+            Assert.That(page, Does.Contain("7 of your recovery codes can no longer be used"));
+            Assert.That(page, Does.Contain("make new recovery codes"));
+            Assert.That(page, Does.Not.Contain("recovery codes left"), "they are not counted as left");
+        }
+
+        [Test]
+        public async Task TheRecoveryCodesPageAfterConfirmingSaysTheOtherBrowsersAreSignedOut()
+        {
+            Start();
+            await PostPage(Begin, ("password", FakeAccountService.RightPassword));
+
+            (_, string html, HttpResponseMessage right) = await PostPage(Confirm, ("code", FakeAccountService.RightCode));
+            using (right)
+                Assert.That(html, Does.Contain("signs your other browsers out"));
+        }
+
+        [Test]
         public async Task ConfirmingNeedsNoPasswordButNeedsACodeAndTheCodeIsForwardedWithTheSessionAndTheAddress()
         {
             Start();

@@ -12,7 +12,7 @@ namespace Halcyon.Grid.UserServer.Modules
     /// "address", "password", "code", "id"}</c>: <b>the resident is the account the session value belongs to</b> (<see cref="AccountCaller"/>), no field of the body names an account, and what a change asks is: the password
     /// again (through the login's gate and throttle) and, to turn off or to make new recovery codes, a code as well (a recovery code does for one).
     /// <list type="bullet">
-    /// <item><c>status</c>: <c>ok</c> with <c>state</c> (<c>off</c>, <c>pending</c> or <c>on</c>), <c>recovery_codes_left</c> and <c>computers</c>. Asks nothing; never a key.</item>
+    /// <item><c>status</c>: <c>ok</c> with <c>state</c> (<c>off</c>, <c>pending</c> or <c>on</c>), <c>recovery_codes_left</c> (counting only the codes a key the server holds can check), <c>computers</c> and, only when above zero, <c>recovery_codes_lost</c> (unused codes made under a key that was changed away from and removed). Asks nothing; never a key.</item>
     /// <item><c>begin</c> (password): <c>ok</c> with <c>secret</c> (the key in base32, shown this once), <c>digits</c> and <c>period</c>; a key begun earlier and not confirmed is replaced. <c>already_on</c> when it is on.</item>
     /// <item><c>confirm</c> (a code of the new key; no password, because nothing is on until it): <c>ok</c> with <c>recovery_codes</c> (ten, shown this once); <c>not_pending</c>; <c>bad_code</c>.</item>
     /// <item><c>turn_off</c> and <c>new_recovery_codes</c> (password, then a code): <c>ok</c> (the latter with <c>recovery_codes</c>); <c>not_on</c>.</item>
@@ -26,8 +26,14 @@ namespace Halcyon.Grid.UserServer.Modules
         private readonly AccountCaller m_caller;
         private readonly AccountTwoFactor m_twoFactor;
 
-        public AccountTwoFactorService(AccountCaller caller, AccountTwoFactor twoFactor)
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        private readonly Func<LibreMetaverse.UUID, string, int> m_endOtherSessions;
+
+        /// <param name="endOtherSessions">Ends every browser session of an account but the one whose value is given (L2 of the C5 review); null: none is ended.</param>
+        public AccountTwoFactorService(AccountCaller caller, AccountTwoFactor twoFactor, Func<LibreMetaverse.UUID, string, int> endOtherSessions = null)
         {
+            m_endOtherSessions = endOtherSessions;
             m_caller = caller ?? throw new ArgumentNullException(nameof(caller));
             m_twoFactor = twoFactor ?? throw new ArgumentNullException(nameof(twoFactor));
         }
@@ -64,7 +70,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 case "computers":
                     return Computers(user);
                 case "confirm":
-                    return Confirm(user, code, address);
+                    return Confirm(user, code, address, body.Value);
             }
 
             refusal = m_caller.AskAgain(body, resident);
@@ -146,12 +152,18 @@ namespace Halcyon.Grid.UserServer.Modules
         {
             TwoFactorStatus status = m_twoFactor.Status(user);
             string state = status.State == TwoFactorState.On ? "on" : status.State == TwoFactorState.Pending ? "pending" : "off";
-            return AccountServiceAnswer.Ok(new Dictionary<string, object>
+            Dictionary<string, object> fields = new Dictionary<string, object>
             {
                 ["state"] = state,
                 ["recovery_codes_left"] = status.RecoveryCodesLeft,
                 ["computers"] = status.Computers,
-            });
+            };
+
+            // Said only when there are some, so the answer of a grid whose key was never changed is the one it always was.
+            if (status.RecoveryCodesLost > 0)
+                fields["recovery_codes_lost"] = status.RecoveryCodesLost;
+
+            return AccountServiceAnswer.Ok(fields);
         }
 
         private AccountServiceAnswer Begin(Guid user)
@@ -162,12 +174,31 @@ namespace Halcyon.Grid.UserServer.Modules
             return AccountServiceAnswer.Ok(new Dictionary<string, object> { ["secret"] = secret, ["digits"] = Halcyon.Security.Totp.Digits, ["period"] = Halcyon.Security.Totp.PeriodSeconds });
         }
 
-        private AccountServiceAnswer Confirm(Guid user, string code, IPAddress address)
+        // Turning it on ends what the account was let in with before it had a second factor (L2 of the C5 review), as a password change does: every other browser session, and every admin API token. Someone who held
+        // a session or a token of the account cannot go on holding it past the point at which the resident asked for more. The browser that confirmed stays signed in, because it is showing the recovery codes. Best
+        // effort: the second factor is on already, and a store that cannot be reached is said in the log, by type.
+        private void EndWhatTheAccountWasLetInWith(Guid user, JsonElement body)
+        {
+            try
+            {
+                if (m_endOtherSessions != null && TryString(body, "session", out string session))
+                    m_endOtherSessions(new LibreMetaverse.UUID(user), session);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[ACCOUNT SERVICE]: The other browser sessions of an account that turned on two-factor login could not be ended ({0}).", e.GetType().Name);
+            }
+
+            Halcyon.Security.PrincipalInvalidation.User(new LibreMetaverse.UUID(user), "two-factor login turned on");
+        }
+
+        private AccountServiceAnswer Confirm(Guid user, string code, IPAddress address, JsonElement body)
         {
             ConfirmOutcome outcome = m_twoFactor.Confirm(user, code, address, out string[] recoveryCodes);
             switch (outcome)
             {
                 case ConfirmOutcome.Confirmed:
+                    EndWhatTheAccountWasLetInWith(user, body);
                     return AccountServiceAnswer.Ok(new Dictionary<string, object> { ["recovery_codes"] = recoveryCodes });
                 case ConfirmOutcome.NotPending:
                     return new AccountServiceAnswer(200, "not_pending", null);

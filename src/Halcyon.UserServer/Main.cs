@@ -112,6 +112,7 @@ namespace Halcyon.Grid.UserServer
         /// <summary>[TwoFactor] (ADR 0051 decision 12): off unless <c>enabled</c>, and then the key it needs is read at start-up (no key, no start). The service exists only while it is on.</summary>
         private TwoFactorSettings m_twoFactorSettings;
         private Halcyon.Framework.Communications.Services.AccountTwoFactor m_twoFactor;
+        private Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch m_twoFactorWatch;
 
         /// <summary>[WebSession] (ADR 0051 decision 10): the sign-in token and the browser session. Off unless set; the service exists only while it is on.</summary>
         private WebSessionSettings m_webSessionSettings;
@@ -265,7 +266,7 @@ namespace Halcyon.Grid.UserServer
                 Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(Cfg.DatabaseConnect));
             System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup> adminApiGroups = new System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup>
             {
-                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies, TwoFactor = m_twoFactor }),
+                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies, TwoFactor = m_twoFactor, SwitchOffWatch = m_twoFactorWatch }),
                 Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 // The process routes (shutdown, no restart) and the jobs and their event stream: every API-hosting process serves them (ADR 0037).
                 Halcyon.AdminApi.Operations.ProcessRoutes.Group(new Halcyon.AdminApi.Operations.ProcessControl
@@ -554,9 +555,18 @@ namespace Halcyon.Grid.UserServer
                     m_twoFactorSettings.RememberDays, TimeProvider.System);
                 // The viewer login asks for the code after the password and the terms (ADR 0051 decision 13), and refuses the web login key for an account that has a second factor.
                 m_loginService.TwoFactor = m_twoFactor;
+                // A password change (the account page's, the operator's) forgets the account's remembered computers (L4 of the C5 review).
+                m_userDataBaseService.TwoFactorStore = new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect);
+            }
+            else
+            {
+                // The switch is off here. The start-up check passed (no confirmed row then); another copy with the switch on may confirm one later, and then a password alone must not let that account in through this copy
+                // (M1 of the C5 review): the watch counts the confirmed rows at most once a minute and refuses the logins of an account that has one.
+                m_twoFactorWatch = new Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch(new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect));
+                m_loginService.SwitchOffWatch = m_twoFactorWatch;
             }
             m_log.InfoFormat("[STARTUP]: Two-factor login: {0}", m_twoFactor == null
-                ? "off ([TwoFactor] enabled is not true)"
+                ? "off ([TwoFactor] enabled is not true); logins of an account that another copy has a second factor for are refused, the confirmed rows being counted once a minute"
                 : "on; the key is read; a computer is remembered for " + m_twoFactorSettings.RememberDays + " days; wrong codes are limited per address and per account, counted "
                     + (m_sharedStore != null ? "in the shared store at " + m_sharedStore.Server : "in this process (no [SharedStore] is set; one copy of the user server only)"));
             m_signUpInvites = new Halcyon.Data.MySQL.SignUpInviteStore(Cfg.DatabaseConnect);
@@ -728,7 +738,7 @@ namespace Halcyon.Grid.UserServer
                 residentTerms = new AccountTermsService(resident, m_terms);
                 residentPassword = new AccountPasswordService(resident, m_userDataBaseService, m_loginService.Gate, m_twoFactor);
                 if (m_twoFactor != null)
-                    residentTwoFactor = new AccountTwoFactorService(resident, m_twoFactor);
+                    residentTwoFactor = new AccountTwoFactorService(resident, m_twoFactor, m_webSession.EndOtherSessions);
             }
 
             new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword, residentTwoFactor).Register(m_httpServer);
