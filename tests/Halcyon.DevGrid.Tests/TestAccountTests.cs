@@ -26,7 +26,7 @@ namespace Halcyon.DevGrid.Tests
         {
             string mise = File.ReadAllText(Path.Combine(RepositoryRoot(), "mise.toml"));
 
-            Assert.That(Regex.Matches(mise, @"\$\{HALCYON_TEST_PASSWORD:-password\}").Count, Is.EqualTo(2), "grid:up and grid:dev print it");
+            Assert.That(Regex.Matches(mise, @"\$\{HALCYON_TEST_PASSWORD:-password\}").Count, Is.EqualTo(3), "grid:up and grid:dev print it, and grid:dev:admin-login logs in with it");
             Assert.That(mise, Does.Not.Contain("halcyon-test-pass"));
         }
 

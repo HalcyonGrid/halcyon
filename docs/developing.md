@@ -151,6 +151,32 @@ The existing entries (Simulator, User Server, ...) still run from `run/` as befo
 To attach to something already running, "Attach to process" works on a host process (not one in a container: the runtime
 image has diagnostics off, `DOTNET_EnableDiagnostics=0`, so that nothing in a container opens sockets in `/tmp`).
 
+## Your own settings
+
+The developer grid's user server and grid pages also read an environment file of your own if it is there: `run/userserver.local.env` and `run/gridpages.local.env` (under `HALCYON_DEV_RUN` when that is set). Each line is one setting as `HALCYON__SECTION__KEY=value`, the form [configuration.md](configuration.md) names for the environment. `run/` is not in git, and with no file nothing changes. A key that `compose.dev.yaml` sets itself wins over the file, so two settings are variables:
+
+- `HALCYON_DEV_PAGES_URL` moves the grid pages' address (`[GridPages] public_url`) for the user server, the grid pages and the regions. The default is `http://127.0.0.1:8009`. The regions register on `127.0.0.1`, so a signed-in built-in browser (`[WebSession] enabled`, with `allow_plain_http`) needs the pages on another host name: `http://localhost:8009`.
+- `HALCYON_TWO_FACTOR_KEY` is the two-factor key (`openssl rand -hex 32`). It has no default, as in `compose.yaml`.
+
+Set the two in your shell or in `mise.local.toml` (`[env]`, not in git). A change takes effect when the service is made again: run `mise run grid:dev` again, and the services whose settings changed restart. The viewer keeps the grid's information from when the grid was added, so refresh the grid in its grid manager after moving the pages.
+
+## The admin API
+
+The developer grid's admin API listens on `127.0.0.1:9701` (the user server) and on the regions' ports (9702 on). Test User holds no scope when the grid makes it, so it cannot log in to the API until it is given some. One task does both steps:
+
+```sh
+mise run grid:dev:admin-login                                 # Test User gets the administrator template, then logs in
+export HALCYON_ADMIN_TOKEN_FILE=$PWD/run/admin-token          # or HALCYON_ADMIN_TOKEN_FILE = "{{config_root}}/run/admin-token" in mise.local.toml's [env]
+mise run admin -- token whoami
+mise run admin -- user list
+```
+
+- **Giving the template again is harmless.** It copies the template's scopes onto the account, so a run after a build that added scopes picks them up.
+- **The token is a login token.** It lasts an hour idle and twelve hours in all. A command that exits with 3 (the token was refused) means it is time to run the task again.
+- **The token is written to `run/admin-token`** with mode 0600. `run/` is not in git.
+
+The task uses the database's throwaway root password and `HALCYON_TEST_PASSWORD`, as the grid does. It is for the developer grid only; a real grid's operator logs in as their own account ([admin-cli.md](admin-cli.md#getting-a-token)).
+
 ## Resetting, and ports that are taken
 
 `mise run grid:dev:reset` deletes the grid's volumes (MySQL, WHIP's assets) and `run/<service>/var`; the next

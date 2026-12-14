@@ -61,6 +61,8 @@ x-dev-simulator-environment: &dev-simulator-environment
   HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE: Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__PROFILE__PROFILECONNSTRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
   HALCYON__NETWORK__ASSET_SERVER_URL: whip://halcyon-test-whip@127.0.0.1:32700
+  # The grid pages' address (the destination guide): HALCYON_DEV_PAGES_URL moves it, as for the user server and the grid pages below.
+  HALCYON__GRIDPAGES__PUBLIC_URL: ${HALCYON_DEV_PAGES_URL:-http://127.0.0.1:8009}
 
 services:
   # The pause container that gave the test grid one network namespace is not needed: the host is the namespace.
@@ -107,6 +109,13 @@ services:
       # The two-factor key: no default, as in compose.yaml (two-factor login stays off unless HALCYON__TWOFACTOR__ENABLED is set and this holds 64 hexadecimal characters).
       HALCYON__TWOFACTOR__SECRET_KEY: ${HALCYON_TWO_FACTOR_KEY:-}
       HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      # The pages' address in get_grid_info and the sign-in of the built-in browser. The regions register on 127.0.0.1, so the signed-in browser ([WebSession]) needs the pages on
+      # another host name: HALCYON_DEV_PAGES_URL=http://localhost:8009 (docs/developing.md, "Your own settings").
+      HALCYON__GRIDPAGES__PUBLIC_URL: ${HALCYON_DEV_PAGES_URL:-http://127.0.0.1:8009}
+    # Your own settings for this grid's user server, as HALCYON__SECTION__KEY lines, in a file under run/ (not in git); none is needed. A key set above wins over the file.
+    env_file:
+      - path: ${HALCYON_DEV_RUN:-../../run}/userserver.local.env
+        required: false
     volumes:
       - ../../artifacts/bin/Halcyon.UserServer/debug:/app:ro
       - ../docker/log4net.halcyon.config:/app/Halcyon.UserServer.dll.config:ro
@@ -273,6 +282,11 @@ services:
       HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL: http://127.0.0.1:8002
       HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN: ${HALCYON_ACCOUNT_SERVICE_TOKEN:-halcyon-test-account-service-token-0123456789}
       HALCYON__GRIDPAGES__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      HALCYON__GRIDPAGES__PUBLIC_URL: ${HALCYON_DEV_PAGES_URL:-http://127.0.0.1:8009}
+    # Your own settings for the grid pages, as for the user server above.
+    env_file:
+      - path: ${HALCYON_DEV_RUN:-../../run}/gridpages.local.env
+        required: false
     volumes:
       - ../../artifacts/bin/Halcyon.GridPages/debug:/app:ro
       - ../docker/log4net.gridpages.config:/app/Halcyon.GridPages.dll.config:ro
