@@ -878,14 +878,20 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The destination of each local teleport sent, in order.</summary>
+        public List<(LibreMetaverse.Vector3 Position, LibreMetaverse.Vector3 LookAt, uint Flags)> LocalTeleports { get; } = new List<(LibreMetaverse.Vector3, LibreMetaverse.Vector3, uint)>();
+
         public void SendLocalTeleport(LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 lookAt, uint flags)
         {
-            
+            LocalTeleports.Add((position, lookAt, flags));
         }
+
+        /// <summary>The reason of each teleport failure sent, in order.</summary>
+        public List<string> TeleportFailures { get; } = new List<string>();
 
         public void SendTeleportFailed(string reason)
         {
-            
+            TeleportFailures.Add(reason);
         }
 
         private int m_teleportLocationStarts;
@@ -1731,9 +1737,12 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>What the viewer's telehub window was told, in order (the spawn points are copied).</summary>
+        public List<(LibreMetaverse.Vector3 Position, LibreMetaverse.Quaternion Rotation, List<LibreMetaverse.Vector3> SpawnPoints, LibreMetaverse.UUID ObjectId, string Name)> TelehubInfos { get; } = new List<(LibreMetaverse.Vector3, LibreMetaverse.Quaternion, List<LibreMetaverse.Vector3>, LibreMetaverse.UUID, string)>();
+
         public void SendTelehubInfo(LibreMetaverse.Vector3 TelehubPos, LibreMetaverse.Quaternion TelehubRot, List<LibreMetaverse.Vector3> SpawnPoint, LibreMetaverse.UUID ObjectID, string nameT)
         {
-            
+            TelehubInfos.Add((TelehubPos, TelehubRot, new List<LibreMetaverse.Vector3>(SpawnPoint), ObjectID, nameT));
         }
 
         public virtual void HandleWithInventoryWriteThread(Action toHandle)

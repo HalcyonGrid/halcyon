@@ -54,7 +54,8 @@ namespace Halcyon.Framework
         public UUID RegionID = UUID.Zero;
 
         /// <summary>
-        ///     Positions users will spawn at in order of creation
+        ///     Positions users will spawn at in order of creation: each an offset from <see cref="TelehubLoc"/> in the world frame (the region's axes), as every release has stored them.
+        ///     Use <see cref="SpawnRegionPosition"/> for where a visitor lands and <see cref="ViewerFrameOffset"/> for what the viewer is told.
         /// </summary>
         public List<Vector3> SpawnPos = new List<Vector3>();
 
@@ -67,6 +68,24 @@ namespace Halcyon.Framework
         ///     Rotation of the av
         /// </summary>
         public Quaternion TelehubRot;
+
+        /// <summary>The telehub's rotation as the helpers use it: an all-zero quaternion (what a row with no rotation reads as) is no rotation.</summary>
+        public Quaternion EffectiveRotation
+        {
+            get { return TelehubRot.X == 0f && TelehubRot.Y == 0f && TelehubRot.Z == 0f && TelehubRot.W == 0f ? Quaternion.Identity : TelehubRot; }
+        }
+
+        /// <summary>The region position of a stored spawn point. A stored offset is in the world frame: the offset from the telehub's position.</summary>
+        public Vector3 SpawnRegionPosition(Vector3 offset)
+        {
+            return TelehubLoc + offset;
+        }
+
+        /// <summary>The offset the viewer's telehub window is told for a stored one: the viewer draws <c>hub position + offset * hub rotation</c>, so it is given <c>offset * conjugate(hub rotation)</c>.</summary>
+        public Vector3 ViewerFrameOffset(Vector3 offset)
+        {
+            return offset * Quaternion.Conjugate(EffectiveRotation);
+        }
 
         public string BuildFromList(List<Vector3> SpawnPos)
         {

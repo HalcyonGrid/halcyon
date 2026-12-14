@@ -1527,7 +1527,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
                     telehub.RegionID = client.Scene.RegionInfo.RegionID;
                     if (telehub.TelehubLoc.X == 0 && telehub.TelehubLoc.Y == 0)
                         return; //No spawns without a telehub
-                    telehub.SpawnPos.Add(part.AbsolutePosition - telehub.TelehubLoc); //Spawns are offsets
+                    telehub.SpawnPos.Add(part.AbsolutePosition - telehub.TelehubLoc); //Spawns are offsets from the telehub, in the world frame (as every release stores them: the viewer is sent them turned, SendTelehubInfo)
                     m_scene.StorageManager.EstateDataStore.AddTelehub(telehub);
                     SendTelehubInfo(client);
                 }
@@ -1567,7 +1567,9 @@ namespace Halcyon.Region.CoreModules.World.Estate
             }
             else
             {
-                client.SendTelehubInfo(telehub.TelehubLoc, telehub.TelehubRot, telehub.SpawnPos, telehub.ObjectUUID, telehub.Name);
+                // The viewer draws a spawn point at the telehub's position plus the offset turned by the telehub's rotation, so it is given the stored (world frame) offsets turned back by it.
+                List<Vector3> spawnPoints = telehub.SpawnPos.ConvertAll(telehub.ViewerFrameOffset);
+                client.SendTelehubInfo(telehub.TelehubLoc, telehub.EffectiveRotation, spawnPoints, telehub.ObjectUUID, telehub.Name);
             }
         }
 

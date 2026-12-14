@@ -278,6 +278,21 @@ namespace Halcyon.Region.Tests.Damage
         }
 
         [Test]
+        public void ActionTwoSendsTheAvatarToASpawnPointOfARotatedTelehubWhereTheSpawnPointIs()
+        {
+            m_world.Settings(s => s.DeathAction = 2);
+            Quaternion quarterTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)(System.Math.PI / 2));
+            Telehub hub = new Telehub { TelehubLoc = new Vector3(60f, 70f, 25f), TelehubRot = quarterTurn };
+            hub.SpawnPos.Add(new Vector3(3f, 0f, 1f));   // stored as an offset in the world frame, so the telehub's rotation does not move it
+            WithTelehub(hub);
+            PrivacyWorld.Avatar avatar = m_world.Avatar();
+
+            m_world.Hit(avatar, 100f);
+
+            Assert.That(Vector3.Distance(m_sentToPlaces.Single().Where, new Vector3(63f, 70f, 26f)), Is.LessThan(1e-4f));
+        }
+
+        [Test]
         public void ActionTwoWithNoTelehubFallsBackToHome()
         {
             m_world.Settings(s => s.DeathAction = 2);

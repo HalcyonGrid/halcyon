@@ -6034,7 +6034,7 @@ namespace Halcyon.Region.Framework.Scenes
                             //Randomly put the user at one of the spawn points
                             set = true;
                             int spawnIndex = Util.RandomClass.Next(0, telehub.SpawnPos.Count);
-                            position = telehub.SpawnPos[spawnIndex];
+                            position = telehub.SpawnRegionPosition(telehub.SpawnPos[spawnIndex]);   // the stored offset is from the telehub, in the world frame
                         }
                     }
                 }

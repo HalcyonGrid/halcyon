@@ -305,7 +305,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
                 SendHome(scene, dead);
         }
 
-        /// <summary>Death action 2: the region's telehub, at one of its spawn points when it has any (they are offsets from the telehub); home when the region has no telehub.</summary>
+        /// <summary>Death action 2: the region's telehub, at one of its spawn points when it has any (they are offsets from the telehub, in the world frame); home when the region has no telehub.</summary>
         private void SendToTelehub(Scene scene, ScenePresence dead)
         {
             Telehub hub = dead.IsBot ? null : scene.StorageManager?.EstateDataStore?.FindTelehub(scene.RegionInfo.RegionID);
@@ -317,7 +317,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
 
             Vector3 place = hub.TelehubLoc;
             if (hub.SpawnPos != null && hub.SpawnPos.Count > 0)
-                place += hub.SpawnPos[Util.RandomClass.Next(0, hub.SpawnPos.Count)];
+                place = hub.SpawnRegionPosition(hub.SpawnPos[Util.RandomClass.Next(0, hub.SpawnPos.Count)]);
 
             SendToPlace(scene, dead, place, Vector3.UnitX * hub.TelehubRot);
         }

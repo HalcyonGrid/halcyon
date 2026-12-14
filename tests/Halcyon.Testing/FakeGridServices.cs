@@ -51,7 +51,10 @@ namespace Halcyon.Testing
         public RegionInfo RequestClosestRegion(string regionName) { throw new NotSupportedException(); }
         public Dictionary<string, string> GetGridSettings() { throw new NotSupportedException(); }
         public List<MapBlockData> RequestNeighbourMapBlocks(int minX, int minY, int maxX, int maxY) { throw new NotSupportedException(); }
-        public LandData RequestLandData(ulong regionHandle, uint x, uint y) { throw new NotSupportedException(); }
+        /// <summary>The answer to a land lookup by position (a teleport asks for the parcels at both ends). Unset, it throws.</summary>
+        public Func<ulong, uint, uint, LandData> LandAt { get; set; }
+
+        public LandData RequestLandData(ulong regionHandle, uint x, uint y) { if (LandAt == null) throw new NotSupportedException(); return LandAt(regionHandle, x, y); }
         public LandData RequestLandData(ulong regionHandle, int localLandID) { throw new NotSupportedException(); }
         public List<RegionInfo> RequestNamedRegions(string name, int maxNumber) { throw new NotSupportedException(); }
     }

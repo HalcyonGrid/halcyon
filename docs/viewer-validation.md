@@ -1466,6 +1466,17 @@ Set up: run **core upgrade 24** (`hc-database --upgrade --type core`), put a sho
 - [ ] **The grid's own text.** Set `[Terms] login_message` to a sentence with no `http://` in it and restart. *Good:* the dialog shows the sentence as plain text instead of the page.
 - [ ] **The sign-up box.** With `[Terms] require = ["signup"]` and sign-up open, the form on `/signup` has an unticked box with a link to the terms page; leaving it unticked shows the form again with "To make an account you need to agree to the terms."; ticked, the account is made and `user terms ID` lists the version with `via` `sign-up`.
 
+### Brief 123 item C3: the login screen's password link (10.1)
+
+Automated: `PasswordResetPageTests` (the grid pages' `/password-reset` form against a stand-in account service), `PasswordResetRedeemTests`, `PasswordResetCodesTests`, `PasswordResetRouteTests` and `PasswordResetSettingsTests` (the user server, the admin route, and the `password` entry of `get_grid_info`), and `PasswordResetStoreTests` (integration). What only a real Firestorm shows is that its login screen's **Forgot password?** link opens the grid's page. Firestorm's OpenSim build opens the grid's `password` address in its built-in browser (`fspanellogin.cpp`).
+
+Set up: on the user server, set `[PasswordReset] channels = ["operator_code"]`, `[GridPages] public_url`, and the account service for the pages (`[AccountService] token`, and on the grid pages `account_service_url` and `account_service_token`). Restart the user server, then refresh the grid in Firestorm's grid manager (Preferences > OpenSim, select the grid, Refresh): the viewer keeps the grid's information from when the grid was added.
+
+- [ ] **The link opens the grid's page.** On the login screen, click **Forgot password?**. *Good:* `<public_url>/password-reset` opens in the viewer's built-in browser, with a form for the name, the code and a new password.
+- [ ] **A code sets a new password.** Run `halcyon-admin user reset-code ID` for a test account (the code is printed once), and enter the name, the code and a new password on the page. *Good:* the page says the password is changed and to log in with the new one. The new password logs in, and the old one does not.
+- [ ] **A used or wrong code tells nothing.** Enter the same code again, then a made-up one. *Good:* both times the page says "That name and code cannot be used.", the same sentence an unknown name gets.
+- [ ] **Switched off.** Remove `channels`, restart the user server and refresh the grid. *Good:* `<public_url>/password-reset` shows only "Password reset is closed.", and the login screen's link no longer points at the grid: Firestorm falls back to its own default address.
+
 ### Brief 123 item C4 stage 2: the signed-in built-in browser (10.1)
 
 Automated: `WebSessionViewerTests` (`tests/Halcyon.ViewerTests`). A second copy of the user server has `[WebSession] enabled` (and `allow_plain_http`, since the test's pages are on `http://localhost:<port>`: the grid's region is on `127.0.0.1`, so no region is on the pages' host) and the grid pages run as a process of their own. A real client logs in through that copy; **LibreMetaverse does not expose `openid_url` and `openid_token`**, so the test reads them from the raw login answer (`ViewerSession.RawLoginResponse`, as the other raw-answer tests do). It posts the token **as the viewer does** (the raw string as the whole body, `Content-Type: application/x-www-form-urlencoded`, no `Origin`, no cookie, from an HTTP stack that is not a browser), takes the `Set-Cookie` header and parses it **as the viewer's own parser does** (the name up to the first `=`, the value up to the first `;`, and no cookie at all when no `;` follows the value), and fetches `/account` with `Cookie: halcyon_session=<value>`: the page shows the account's first name. A second post of the same token gets `400` and no cookie and ends the session the first made. After the client logs out the same cookie gets the plain page. What the harness cannot do is draw the page in the viewer's browser, send the viewer's own cookie handling, or run the viewer's `SameSite` and `Secure` code, so the checks below are the owner's.
@@ -1539,6 +1550,22 @@ Automated: `TwoFactorPageTests` and `TwoFactorLinkTests` (`tests/Halcyon.GridPag
 - [ ] **The dialog, end to end, with the page's codes.** Log out and in. *Good:* the challenge dialog opens and takes a code **typed with spaces** (as the app shows it, `123 456`); the box "Remember this computer for 30 days" is there **only when the viewer remembers the user name**; ticked, the next login asks nothing; unticked, it asks again; **a recovery code from the page is accepted in the same field** (and is gone from "recovery codes left").
 - [ ] **After the operator's reset the login asks nothing.** Run `halcyon-admin user reset-two-factor ID` for the account. *Good:* the next login needs the password alone, the account page offers to turn it on again, and the old key, recovery codes and remembered computers are gone.
 - [ ] **A viewer without `Origin`.** If the viewer's browser sends no `Origin` the forms refuse (`400`, "could not be checked"): **record** that for these forms as for the C4 ones.
+
+### Brief 123: telehub spawn points (10.1)
+
+Automated: `TelehubTests` (the two conversions: no rotation, an all-zero one and a quarter turn), `TelehubSpawnTests` (a visitor lands at the telehub plus the offset, or at the telehub when it has no spawn points; the offsets the viewer is told for a rotated telehub; "spawnpoint add" stores the world-frame offset) and `DeathTests` (a rotated telehub); no real viewer. What only a real viewer shows is where Firestorm draws the spawn-point beacons, and where a routed visitor lands. Use **Test User** (the estate owner) and **Test Friend** (not an estate manager).
+
+Set up, as Test User:
+
+1. In World > Region/Estate > Estate, untick **Allow direct teleport**.
+2. Rez a cube named **Hub** and turn it a quarter turn about Z (rotation Z 90).
+3. In the Region/Estate window's telehub panel, select Hub and press **Connect Telehub**.
+4. Rez two small cubes, one 5 m east of Hub and one 5 m north. Select each and press **Add Spawn Point**.
+
+- [ ] **The beacons sit on the cubes.** *Good:* the telehub panel's spawn-point beacons are drawn on the two small cubes. Before 10.1 they were drawn a quarter turn away from them on a turned hub.
+- [ ] **A visitor lands on a spawn point.** As Test Friend, teleport into the region several times by double-clicking a spot on the World Map far from Hub. *Good:* each arrival is on one of the two small cubes, and both are used. No arrival is at the spot clicked or near the region's corner.
+- [ ] **With no spawn points, at the hub.** Remove both spawn points and teleport Test Friend in again. *Good:* the arrival is at Hub.
+- [ ] **A manager is not routed.** Teleport Test User in by the map. *Good:* the arrival is at the spot clicked.
 
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
