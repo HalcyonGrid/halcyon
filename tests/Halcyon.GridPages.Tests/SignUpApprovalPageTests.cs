@@ -280,7 +280,7 @@ namespace Halcyon.GridPages.Tests
                 Assert.That(html, Does.Contain("href=\"signup/status\""));
                 Assert.That(html, Does.Contain("only time").Or.Contain("will not be shown again").IgnoreCase);
                 Assert.That(Header(answer, "Cache-Control"), Is.EqualTo("no-store"), "the page that shows the code is never stored");
-                Assert.That(Header(answer, "Referrer-Policy"), Is.EqualTo("no-referrer"));
+                Assert.That(Header(answer, "Referrer-Policy"), Is.EqualTo("same-origin"));
                 Assert.That(SetCookie(answer), Is.Null);
                 Assert.That(html, Does.Not.Contain("<script").IgnoreCase);
             }
@@ -440,7 +440,7 @@ namespace Halcyon.GridPages.Tests
                 Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"code\"[^>]*value="), Is.False, "never filled in");
                 Assert.That(Header(page, "Cache-Control"), Is.EqualTo("no-store"));
                 Assert.That(Header(page, "X-Frame-Options"), Is.EqualTo("DENY"));
-                Assert.That(Header(page, "Referrer-Policy"), Is.EqualTo("no-referrer"));
+                Assert.That(Header(page, "Referrer-Policy"), Is.EqualTo("same-origin"));
                 Assert.That(Header(page, "Content-Security-Policy"), Does.Contain("default-src 'none'").And.Contain("form-action 'self'"));
                 Assert.That(Header(page, "X-Content-Type-Options"), Is.EqualTo("nosniff"));
                 Assert.That(html, Does.Not.Contain("<script").IgnoreCase);

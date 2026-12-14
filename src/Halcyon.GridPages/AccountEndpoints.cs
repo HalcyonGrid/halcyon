@@ -77,7 +77,7 @@ namespace Halcyon.GridPages
         {
             string up = SessionEndpoints.Up(path);
 
-            if (!PageSecurity.FromThisSite(context, settings))
+            if (!PageSecurity.FromThisSite(context, settings, "account"))
             {
                 await SessionEndpoints.WritePage(context, StatusCodes.Status400BadRequest, settings, "Your account", "<h1>Your account</h1>\n<p>" + FormRefusal.Sentence + "</p>");
                 return null;
@@ -101,8 +101,16 @@ namespace Halcyon.GridPages
             }
 
             StringValues field = form == null ? default : form[SessionCookie.AntiForgeryField];
-            if (form == null || field.Count != 1 || !SessionCookie.FixedTimeEquals(field[0], who.AntiForgery) || !SingleValued(form))
+            if (form == null || field.Count != 1 || !SessionCookie.FixedTimeEquals(field[0], who.AntiForgery))
             {
+                PageSecurity.Refused(settings, "account", form == null ? "form_unreadable" : "anti_forgery_mismatch");
+                await SessionEndpoints.WritePage(context, StatusCodes.Status400BadRequest, settings, "Your account", "<h1>Your account</h1>\n<p>" + FormRefusal.Sentence + "</p>");
+                return null;
+            }
+
+            if (!SingleValued(form))
+            {
+                PageSecurity.Refused(settings, "account", "field_sent_twice");
                 await SessionEndpoints.WritePage(context, StatusCodes.Status400BadRequest, settings, "Your account", "<h1>Your account</h1>\n<p>" + FormRefusal.Sentence + "</p>");
                 return null;
             }

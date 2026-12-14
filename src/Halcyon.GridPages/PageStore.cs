@@ -236,15 +236,27 @@ namespace Halcyon.GridPages
 
         public void Warn(string key, string message)
         {
+            if (Due(key))
+                m_log.Warn(message);
+        }
+
+        public void Info(string key, string message)
+        {
+            if (Due(key))
+                m_log.Info(message);
+        }
+
+        /// <summary>True when nothing was logged under this key in the last minute, and then records that something is.</summary>
+        private bool Due(string key)
+        {
             DateTimeOffset now = m_time.GetUtcNow();
             lock (m_last)
             {
                 if (m_last.TryGetValue(key, out DateTimeOffset last) && now - last < Interval)
-                    return;
+                    return false;
                 m_last[key] = now;
+                return true;
             }
-
-            m_log.Warn(message);
         }
     }
 }

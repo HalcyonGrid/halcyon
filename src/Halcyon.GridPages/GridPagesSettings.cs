@@ -95,6 +95,9 @@ namespace Halcyon.GridPages
         /// <summary>Set to 1 when the advice about <c>trusted_proxies</c> has been given (once per settings object, so once per process).</summary>
         internal int ProxyAdviceGiven;
 
+        /// <summary>Where the reason a form post was refused is logged (<see cref="PageSecurity.Refused"/>): one line a minute for each form and reason. A test replaces it to move the clock.</summary>
+        internal RateLimitedLog RefusalLog { get; set; } = new RateLimitedLog(log4net.LogManager.GetLogger(typeof(PageSecurity)), TimeProvider.System);
+
         /// <summary>The services the status polls (<c>status_services</c>), in the order given.</summary>
         public IReadOnlyList<StatusServiceEntry> StatusServices
         {

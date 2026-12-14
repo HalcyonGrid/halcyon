@@ -192,7 +192,7 @@ namespace Halcyon.GridPages
         private static async Task SignOut(HttpContext context, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown, bool secure)
         {
             // The origin first: a post from another site, or from nobody, costs nobody a question.
-            if (!PageSecurity.FromThisSite(context, settings))
+            if (!PageSecurity.FromThisSite(context, settings, "sign-out"))
             {
                 await WritePage(context, StatusCodes.Status400BadRequest, settings, "Your account", "<h1>Your account</h1>\n<p>" + FormRefusal.Sentence + "</p>");
                 return;
@@ -217,8 +217,11 @@ namespace Halcyon.GridPages
             }
 
             StringValues field = form == null ? default : form[SessionCookie.AntiForgeryField];
-            if (form == null || form.Count != 1 || field.Count != 1 || !SessionCookie.FixedTimeEquals(field[0], who.AntiForgery))
+            bool rightValue = form != null && field.Count == 1 && SessionCookie.FixedTimeEquals(field[0], who.AntiForgery);
+            if (!rightValue || form.Count != 1)
             {
+                // The sign-out form holds the anti-forgery field and nothing else: anything more is not the form this page made.
+                PageSecurity.Refused(settings, "sign-out", form == null ? "form_unreadable" : rightValue ? "field_sent_twice" : "anti_forgery_mismatch");
                 await WritePage(context, StatusCodes.Status400BadRequest, settings, "Your account", "<h1>Your account</h1>\n<p>" + FormRefusal.Sentence + "</p>");
                 return;
             }

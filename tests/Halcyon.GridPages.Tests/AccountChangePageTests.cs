@@ -535,7 +535,7 @@ namespace Halcyon.GridPages.Tests
                 {
                     Assert.That(Header(answer, "Cache-Control"), Is.EqualTo("no-store"), form.Name);
                     Assert.That(Header(answer, "X-Frame-Options"), Is.EqualTo("DENY"), form.Name);
-                    Assert.That(Header(answer, "Referrer-Policy"), Is.EqualTo("no-referrer"), form.Name);
+                    Assert.That(Header(answer, "Referrer-Policy"), Is.EqualTo("same-origin"), form.Name);
                     Assert.That(Header(answer, "Content-Security-Policy"), Does.Contain("frame-ancestors 'none'").And.Contain("form-action 'self'"), form.Name);
                 }
             }

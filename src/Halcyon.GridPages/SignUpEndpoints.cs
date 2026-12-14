@@ -22,7 +22,7 @@ namespace Halcyon.GridPages
     /// <c>POST</c> through with no token (a <see cref="Halcyon.ServiceHost.TokenExemptionMode.PublicForm"/>, so a body is bounded and typed before this code sees it); everything the pages decide is here.
     /// <list type="bullet">
     /// <item>A <c>GET</c> asks the account service which modes are in force. None, or any failure to ask, is the one plain page "Sign-up is closed.", <c>200</c>, no cookie. Otherwise the form page: it sets the
-    /// form cookie and holds the form token as a hidden field, and carries the headers of ADR 4.7 (no store, no sniffing, no referrer, no framing, a policy that allows nothing but its own form).</item>
+    /// form cookie and holds the form token as a hidden field, and carries the headers of ADR 4.7 (no store, no sniffing, a referrer only to this site, no framing, a policy that allows nothing but its own form).</item>
     /// <item>A <c>POST</c> is refused with one <c>400</c> page, setting nothing and asking the account service nothing, unless it came from this site (the <c>Origin</c> is the pages' own, and a
     /// <c>Sec-Fetch-Site</c> that is there says <c>same-origin</c>) and carries the cookie and the one field that go together for this form and this hour. A missing <c>Origin</c> is refused: every browser sends it on a form post.</item>
     /// <item>The form (stage 2, ADR 4.3 and 4.4) takes the first name, the last name (which may be left empty: a single-name account), the password and the password again. A post that passes every check and whose two
@@ -126,15 +126,9 @@ namespace Halcyon.GridPages
 
         private static async Task Post(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure)
         {
-            IFormCollection form = null;
-            if (tokens == null || !FromThisSite(context, settings) || (form = await FormWithTheToken(context, tokens, cookieName)) == null)
-            {
-                await WritePage(context, StatusCodes.Status400BadRequest, settings, "<p>" + FormRefusal.Sentence + "</p>");
-                return;
-            }
-
             // A field sent twice is not a form this page made: the same plain refusal, and nobody is asked.
-            if (Fields.Any(name => form[name].Count > 1))
+            IFormCollection form = await AdmitTheForm(context, settings, tokens, cookieName, FormName, "sign-up", Fields);
+            if (form == null)
             {
                 await WritePage(context, StatusCodes.Status400BadRequest, settings, "<p>" + FormRefusal.Sentence + "</p>");
                 return;
@@ -312,8 +306,8 @@ namespace Halcyon.GridPages
 
         private static async Task PostStatus(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure)
         {
-            IFormCollection form = null;
-            if (tokens == null || !FromThisSite(context, settings) || (form = await FormWithTheToken(context, tokens, cookieName, StatusFormName)) == null || StatusFields.Any(name => form[name].Count > 1))
+            IFormCollection form = await AdmitTheForm(context, settings, tokens, cookieName, StatusFormName, "sign-up status", StatusFields);
+            if (form == null)
             {
                 await WritePage(context, StatusCodes.Status400BadRequest, settings, "<p>" + FormRefusal.Sentence + "</p>");
                 return;
@@ -494,12 +488,43 @@ namespace Halcyon.GridPages
             await WritePage(context, status, settings, body.ToString());
         }
 
-        /// <summary>The posted form when the cookie and the token field go together for this form and this hour; otherwise null.</summary>
-        internal static async Task<IFormCollection> FormWithTheToken(HttpContext context, FormTokens tokens, string cookieName, string formName = FormName)
+        /// <summary>
+        /// The first steps every form that is protected by the form token takes: there is a key to check with, the post is from this site, the cookie and the token field go together for this form and this hour, and none
+        /// of <paramref name="singleFields"/> was sent twice. The posted form when all hold; otherwise null, and the reason is logged for the operator (<see cref="PageSecurity.Refused"/>): the caller answers with the one sentence.
+        /// </summary>
+        internal static async Task<IFormCollection> AdmitTheForm(HttpContext context, GridPagesSettings settings, FormTokens tokens, string cookieName, string formName, string label, string[] singleFields)
+        {
+            if (tokens == null)
+            {
+                PageSecurity.Refused(settings, label, "no_form_tokens");
+                return null;
+            }
+
+            if (!PageSecurity.FromThisSite(context, settings, label))
+                return null;
+
+            IFormCollection form = await FormWithTheToken(context, settings, tokens, cookieName, formName, label);
+            if (form == null)
+                return null;
+
+            if (singleFields.Any(name => form[name].Count > 1))
+            {
+                PageSecurity.Refused(settings, label, "field_sent_twice");
+                return null;
+            }
+
+            return form;
+        }
+
+        /// <summary>The posted form when the cookie and the token field go together for this form and this hour; otherwise null, with the reason logged.</summary>
+        private static async Task<IFormCollection> FormWithTheToken(HttpContext context, GridPagesSettings settings, FormTokens tokens, string cookieName, string formName, string label)
         {
             string cookie = context.Request.Cookies[cookieName];
             if (String.IsNullOrEmpty(cookie))
+            {
+                PageSecurity.Refused(settings, label, "no_form_cookie");
                 return null;
+            }
 
             IFormCollection form;
             try
@@ -508,16 +533,16 @@ namespace Halcyon.GridPages
             }
             catch (InvalidDataException)
             {
+                PageSecurity.Refused(settings, label, "form_unreadable");
                 return null;
             }
 
             StringValues field = form[FieldName];
-            return field.Count == 1 && tokens.Verify(formName, cookie, field[0]) ? form : null;
-        }
+            if (field.Count == 1 && tokens.Verify(formName, cookie, field[0]))
+                return form;
 
-        private static bool FromThisSite(HttpContext context, GridPagesSettings settings)
-        {
-            return PageSecurity.FromThisSite(context, settings);
+            PageSecurity.Refused(settings, label, "form_token_mismatch");
+            return null;
         }
 
         private static string Address(HttpContext context, GridPagesSettings settings)

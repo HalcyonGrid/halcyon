@@ -69,9 +69,8 @@ namespace Halcyon.GridPages
 
         private static async Task Post(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure)
         {
-            IFormCollection form = null;
-            if (tokens == null || !PageSecurity.FromThisSite(context, settings) || (form = await SignUpEndpoints.FormWithTheToken(context, tokens, cookieName, FormName)) == null
-                || Fields.Any(name => form[name].Count > 1))
+            IFormCollection form = await SignUpEndpoints.AdmitTheForm(context, settings, tokens, cookieName, FormName, "password reset", Fields);
+            if (form == null)
             {
                 await WritePage(context, StatusCodes.Status400BadRequest, settings, "<p>" + FormRefusal.Sentence + "</p>");
                 return;
