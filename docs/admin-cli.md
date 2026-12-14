@@ -97,6 +97,13 @@ well); nothing else is ever repeated, so a write is never sent twice.
 `halcyon-admin --help` lists them, `halcyon-admin <group> --help` a group's, `halcyon-admin <group> <command> --help` a command's options, the route it calls and the scope
 it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a value that is not what its argument must be is refused before it reaches a URL or a body.
 
+**`USER` is an account's id or its name.** Wherever a command below takes a `USER` (`user show`, `access apply`, `token revoke-all --user`, `region create --owner-id` and the rest of the table), `halcyon-admin user reset-code "Jane Doe"` does what `halcyon-admin user reset-code 123e4567-e89b-12d3-a456-426614174000` does. A value that parses as a dashed UUID is an id, exactly as before, and nothing is looked up. Anything else is a name, which the tool resolves before it builds the request: it calls `GET /v1/users?name=` (the search `user list --name` makes, a page at a time, following `next`) and keeps the account whose name is **exactly** the one given.
+
+- **How a name is compared** is how the grid compares one at login: the text is composed (so a decomposed spelling is the same name), case does not matter, and a name is a first name and a last name. A first name alone is the **single-name account**: `halcyon-admin user show Jane` finds the account `user list` shows as `Jane Resident`. A name of three words, or with a control character in it, is no account's name and costs no request. The grid's database also ignores accents when it matches a name; the tool does not copy that, so `Jose Muller` finds no account named `José Müller` (give the exact spelling, or the id) and a near miss is never acted on.
+- **No match** is exit 1 with `No account is named X.`. **More than one** (it should not happen, since a name is unique by its look-alike key) is exit 1 listing each account's name and id, and nothing is sent.
+- **The account is said on standard error** as `account: Name (id)`, once for each account; standard output is exactly what the command prints for the id, so a script that parses it is not affected. A destructive command's confirmation names the account the same way (`About to run "user delete Jane Doe (123e4567-e89b-12d3-a456-426614174000)": ...`), and a name that nobody has is refused before a password is asked for.
+- **A name needs `users:read`**, because the search is `user list`. A token without it (a service token for one job, say) must use ids; the search answers `403` and the tool says so, with exit 3. The search is the user server's, so with `--url` at a region process or the bridge a name cannot be resolved (`404`, and the tool says to point `--url` at the user server): the commands that go there (`alert agent`, `agent caps`, `nuke --owner-id`, the archive filters, `blacklist`, `im`) take ids only.
+
 | Command | Route | Needs |
 | --- | --- | --- |
 | `health` | `GET /v1/health` | nothing |
@@ -105,30 +112,30 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `logout` | `POST /v1/auth/logout` | a token |
 | `token whoami` | `GET /v1/auth/whoami` | a token |
 | `token create --label L --scope S ... [--expires-at WHEN]` | `POST /v1/tokens` | `tokens:admin` |
-| `token list [--user ID]` | `GET /v1/tokens` | `tokens:admin` |
+| `token list [--user USER]` | `GET /v1/tokens` | `tokens:admin` |
 | `token revoke TOKEN_ID` | `DELETE /v1/tokens/{id}` | `tokens:admin` |
-| `token revoke-all --user ID` | `POST /v1/tokens/revoke-all` | `tokens:admin` |
+| `token revoke-all --user USER` | `POST /v1/tokens/revoke-all` | `tokens:admin` |
 | `user create --first F [--last L] [--email E] [--start-region-x X --start-region-y Y]` | `POST /v1/users` | `users:write` |
 | `user list [--name N] [--email E] [--limit N] [--offset N]` | `GET /v1/users` | `users:read` |
-| `user show ID` | `GET /v1/users/{id}` | `users:read` |
-| `user terms ID` | `GET /v1/users/{id}/terms`: the versions of the terms the account accepted, newest first, with when and how (`sign-up`, `login`, `account-page`), then the version in force and whether the account accepted it | `users:read` |
-| `user two-factor ID` | `GET /v1/users/{id}/two-factor` (the user server, with `[TwoFactor] enabled`): whether the account has two-factor login (`off`, `pending`, `on`), when it was turned on, how many recovery codes are unused, how many computers are remembered and until when it is locked. Never a key or a code | `users:read` |
-| `user reset-two-factor ID` | `DELETE /v1/users/{id}/two-factor`: removes the key, the recovery codes and the remembered computers of an account whose resident lost the authenticator and every recovery code, ends its browser sessions and admin tokens and logs its viewer session off, and prints a `note`: if the password may be known to someone else, set a new password first (`user passwd`), then reset. You must hold every scope the account holds | `users:write` |
+| `user show USER` | `GET /v1/users/{id}` | `users:read` |
+| `user terms USER` | `GET /v1/users/{id}/terms`: the versions of the terms the account accepted, newest first, with when and how (`sign-up`, `login`, `account-page`), then the version in force and whether the account accepted it | `users:read` |
+| `user two-factor USER` | `GET /v1/users/{id}/two-factor` (the user server, with `[TwoFactor] enabled`): whether the account has two-factor login (`off`, `pending`, `on`), when it was turned on, how many recovery codes are unused, how many computers are remembered and until when it is locked. Never a key or a code | `users:read` |
+| `user reset-two-factor USER` | `DELETE /v1/users/{id}/two-factor`: removes the key, the recovery codes and the remembered computers of an account whose resident lost the authenticator and every recovery code, ends its browser sessions and admin tokens and logs its viewer session off, and prints a `note`: if the password may be known to someone else, set a new password first (`user passwd`), then reset. You must hold every scope the account holds | `users:write` |
 | `user reset-all-two-factor` | `POST /v1/users/two-factor/reset-all`: removes the second factor of every account that has one, for the operator who is switching two-factor login off (a user server with the switch off does not start while any account has one): switch `[TwoFactor] enabled` on, run this, switch it off. It asks first (`--yes` skips). Each account's rule applies, as for `reset-two-factor`: an account that holds a scope you lack is skipped and counted. Prints `reset`, `skipped`, `failed`, `sessionsEnded` and a `note` (set a new password first for an account whose password may be known to someone else), never which account; each account's viewer session is logged off | `users:write` |
-| `user reset-code ID` | `POST /v1/users/{id}/password-reset-code`: makes a password reset code for a resident who cannot log in and **prints it once** (only a hash is kept; treat the output as a secret). One per account (running it again replaces the code); it ends after `[PasswordReset] code_hours`, a day by default. You must hold every scope the account holds, and an account with an in-world god level is refused. Needs `[PasswordReset] channels` set on the grid | `users:write` |
-| `user cancel-reset-code ID` | `DELETE /v1/users/{id}/password-reset-code`: removes the account's code, so that one you gave out can no longer be used; says whether there was one. Works with no `[PasswordReset]` channel configured | `users:write` |
-| `user forget-computers ID` | `DELETE /v1/users/{id}/remembered-computers`: forgets the computers the account asked the grid to remember; the second factor stays | `users:write` |
+| `user reset-code USER` | `POST /v1/users/{id}/password-reset-code`: makes a password reset code for a resident who cannot log in and **prints it once** (only a hash is kept; treat the output as a secret). One per account (running it again replaces the code); it ends after `[PasswordReset] code_hours`, a day by default. You must hold every scope the account holds, and an account with an in-world god level is refused. Needs `[PasswordReset] channels` set on the grid | `users:write` |
+| `user cancel-reset-code USER` | `DELETE /v1/users/{id}/password-reset-code`: removes the account's code, so that one you gave out can no longer be used; says whether there was one. Works with no `[PasswordReset]` channel configured | `users:write` |
+| `user forget-computers USER` | `DELETE /v1/users/{id}/remembered-computers`: forgets the computers the account asked the grid to remember; the second factor stays | `users:write` |
 | `user password-stats` | `GET /v1/users/password-stats` | `users:read` |
-| `user passwd ID` | `PUT /v1/users/{id}/password` | `users:write` |
-| `user block ID`, `user unblock ID`, `user delete ID` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |
-| `region create --name N --location-x X --location-y Y --internal-port P --external-host H --owner-id ID [...]` | `POST /v1/regions` | `regions:write` |
+| `user passwd USER` | `PUT /v1/users/{id}/password` | `users:write` |
+| `user block USER`, `user unblock USER`, `user delete USER` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |
+| `region create --name N --location-x X --location-y Y --internal-port P --external-host H --owner-id USER [...]` | `POST /v1/regions` | `regions:write` |
 | `region list [--name N]`, `region show ID`, `region by-port PORT [--host H] [--xml]` | `GET /v1/regions...` | `regions:read` (`by-port` also `region:self`) |
-| `region update ID [--field value ...]`, `region delete ID` | `PUT`, `DELETE /v1/regions/{id}` | `regions:write` |
+| `region update ID [--field value ...]`, `region delete ID` (`--owner-id` is a `USER`) | `PUT`, `DELETE /v1/regions/{id}` | `regions:write` |
 | `region token ID [--expires-in-days N]` | `POST /v1/regions/{id}/tokens` | `tokens:admin` (and `regions:read`) |
 | `role-template list`, `role-template show NAME` | `GET /v1/role-templates...` | `access:read` |
 | `role-template put NAME --description D --scope S ...`, `role-template delete NAME` | `PUT`, `DELETE /v1/role-templates/{name}` | `access:write` |
-| `access show ID`, `access holders SCOPE` | `GET /v1/users/{id}/scopes`, `GET /v1/scopes/{scope}/holders` | `access:read` |
-| `access apply ID --template NAME`, `access grant ID SCOPE`, `access remove ID SCOPE`, `access remove-all ID` | `POST .../scopes:apply`, `PUT`/`DELETE .../scopes/{scope}`, `DELETE .../scopes` | `access:write` |
+| `access show USER`, `access holders SCOPE` | `GET /v1/users/{id}/scopes`, `GET /v1/scopes/{scope}/holders` | `access:read` |
+| `access apply USER --template NAME`, `access grant USER SCOPE`, `access remove USER SCOPE`, `access remove-all USER` | `POST .../scopes:apply`, `PUT`/`DELETE .../scopes/{scope}`, `DELETE .../scopes` | `access:write` |
 | `im list [--state S]`, `im show AVATAR_ID`, `im revoke AVATAR_ID` | `GET`, `DELETE /v1/im/links...` | `im:read`, `im:write` |
 | `process info` | `GET /v1/process` | `diagnostics:read` |
 | `process shutdown [--confirm NAME] [--delay-seconds N] [--message T] [--run-id ID]` | `POST /v1/process/shutdown` | `process:control` |
@@ -149,8 +156,8 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `running-region start --region-id ID` | `POST /v1/running-regions` | `regions:control` |
 | `process logins`, `process set-logins --enabled true\|false` | `GET`, `PUT /v1/process/logins` | `regions:read`, `regions:control` |
 | `agent kick REGION_ID AGENT_ID [--message T]`, `agent teleport REGION_ID AGENT_ID --region-name N --x X --y Y --z Z` | `POST .../agents/{agentId}/kick`, `.../teleport` | `sessions:write` |
-| `agent logoff USER_ID [--message T]` | `POST /v1/users/{id}/logoff` (the user server) | `sessions:write` |
-| `user end-web-sessions ID` | `DELETE /v1/users/{id}/web-sessions` (the user server) | `sessions:write` |
+| `agent logoff USER [--message T]` | `POST /v1/users/{id}/logoff` (the user server) | `sessions:write` |
+| `user end-web-sessions USER` | `DELETE /v1/users/{id}/web-sessions` (the user server) | `sessions:write` |
 | `blacklist list`, `blacklist add --kind K --value V`, `blacklist remove --kind K --value V` | `GET`, `POST`, `DELETE /v1/process/blacklist` | `diagnostics:read`, `moderation:write` |
 | `blacklist clear [--confirm clear]` | `POST /v1/process/blacklist:clear` | `moderation:write` |
 | `blacklist purge REGION_ID --kind K --value V [--confirm purge] [--dry-run]` | `POST /v1/running-regions/{id}/blacklist:purge` | `moderation:write` |
@@ -163,18 +170,18 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `terrain elevate REGION_ID --amount M`, `terrain lower ...`, `terrain multiply REGION_ID --factor F`, `terrain flip REGION_ID --direction x\|y`, `terrain rescale REGION_ID --min M --max M`, `terrain bake REGION_ID` | `POST /v1/running-regions/{id}/terrain:elevate`, `:lower`, `:multiply`, `:flip`, `:rescale`, `:bake` | `content:write` |
 | `terrain load REGION_ID --file NAME [--confirm load] [--file-width N --file-height N --start-x N --start-y N]`, `terrain save REGION_ID --file NAME [--overwrite]` | `POST /v1/running-regions/{id}/terrain:load`, `:save` | `content:write` |
 | `estate list`, `estate show ESTATE_ID` | `GET /v1/estates`, `GET /v1/estates/{id}` (the user server) | `estates:read` |
-| `estate put-region ESTATE_ID REGION_ID`, `estate set-owner ESTATE_ID --owner-id UUID`, `estate set-managers ESTATE_ID [--manager UUID ...]` | `PUT /v1/estates/{id}/regions/{regionId}`, `/owner`, `/managers` (the user server) | `estates:write` |
+| `estate put-region ESTATE_ID REGION_ID`, `estate set-owner ESTATE_ID --owner-id USER`, `estate set-managers ESTATE_ID [--manager USER ...]` | `PUT /v1/estates/{id}/regions/{regionId}`, `/owner`, `/managers` (the user server) | `estates:write` |
 | `names reserved-list`, `names reserved-add PATTERN`, `names reserved-remove PATTERN_ID` | `GET`, `POST /v1/names/reserved`, `DELETE /v1/names/reserved/{id}` (the user server) | `names:read`, `names:write` |
 | `names conflicts --set accounts\|groups\|regions\|estates [--cursor C] [--limit N]`, `names backfill --set accounts\|groups [--cursor C]` | `GET /v1/names/conflicts`, `POST /v1/names/backfill` (the user server) | `names:read`, `names:write` |
 | `names lookalikes --name NAME [--cursor C] [--limit N]` | `GET /v1/names/lookalikes` (the user server) | `names:read` |
 | `names status` | `GET /v1/names/status` (the user server): counts over the whole sets of the names that hold no key of their own and of the keys that have no owner, and the policy | `names:read` |
 | `names orphans --set accounts\|groups [--cursor C] [--limit N]`, `names release SET KEY` | `GET /v1/names/orphans`, `DELETE /v1/names/orphans/{set}/{key}` (the user server): the keys whose owner is gone, and freeing one (only an orphan is ever deleted) | `names:read`, `names:write` |
 | `sign-up invite [--uses N \| --unlimited] [--hours N \| --no-expiry] [--label L] [--for-first F [--for-last L]]` | `POST /v1/sign-up/invites` (the user server): makes an invitation code and **prints it, the one time it is shown** | `signup:write` |
-| `sign-up invites [--state S] [--created-by ID] [--created-before WHEN] [--cursor C] [--limit N]` | `GET /v1/sign-up/invites` (the user server): the codes by label and count, never a code | `signup:read` |
+| `sign-up invites [--state S] [--created-by USER] [--created-before WHEN] [--cursor C] [--limit N]` | `GET /v1/sign-up/invites` (the user server): the codes by label and count, never a code | `signup:read` |
 | `sign-up revoke-invite ID`, `sign-up clear-invite ID` | `DELETE /v1/sign-up/invites/{id}`, `POST /v1/sign-up/invites/{id}/clear` (the user server): stop one code; delete one that has ended | `signup:write` |
 | `sign-up applications [--state S] [--cursor C] [--limit N]`, `sign-up application ID` | `GET /v1/sign-up/applications`, `GET /v1/sign-up/applications/{id}` (the user server): the approval queue, oldest first: the name, the state, the times and the note the applicant wrote, cleaned of control characters before it is printed (it is a stranger's text); never a code | `signup:read` |
 | `sign-up approve ID`, `sign-up reject ID` | `POST /v1/sign-up/applications/{id}:approve`, `:reject` (the user server): approving turns the application's code into an invitation for that one name and lets the applicant set a password; rejecting keeps the application seven days and then removes it. Both are safe to do twice; `reject` asks before it sends | `signup:write` |
-| `sign-up retire-invites --state S [--created-by ID] [--created-before WHEN]`, `sign-up clear-invites --state S [...]` | `POST /v1/sign-up/invites/retire`, `POST /v1/sign-up/invites/clear` (the user server): stop every chosen code that can still be used, or delete every chosen code that can no longer be used; each prints how many (a state is required: `all` is one) | `signup:write` |
+| `sign-up retire-invites --state S [--created-by USER] [--created-before WHEN]`, `sign-up clear-invites --state S [...]` | `POST /v1/sign-up/invites/retire`, `POST /v1/sign-up/invites/clear` (the user server): stop every chosen code that can still be used, or delete every chosen code that can no longer be used; each prints how many (a state is required: `all` is one) | `signup:write` |
 | `sign-up reject-applications --state waiting [--applied-before WHEN] [--applied-after WHEN]` | `POST /v1/sign-up/applications/reject` (the user server): rejects every waiting application the filter names (a flood of applications from many addresses is cleared this way) and revokes any invitation an approval of one had made; prints how many were rejected and revoked. The state is required and is `waiting`; it asks before it sends | `signup:write` |
 | `grid login`, `grid set-login [--min-level N] [--text T]` | `GET`, `PUT /v1/grid/login` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
@@ -244,6 +251,8 @@ halcyon-admin capabilities
 halcyon-admin user create --first Jane --last Doe --email jane@example.org --password-env JANE_PASSWORD
 halcyon-admin user list --name "Jane Doe"
 halcyon-admin user show 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin user show "Jane Doe"                                       # a name in place of the id; the account is said on standard error
+halcyon-admin user reset-code "Jane Doe"                                 # prints the code once; "Jane" alone for a single-name account
 halcyon-admin user passwd 123e4567-e89b-12d3-a456-426614174000          # asks twice, without echo
 halcyon-admin user block 123e4567-e89b-12d3-a456-426614174000
 halcyon-admin user unblock 123e4567-e89b-12d3-a456-426614174000

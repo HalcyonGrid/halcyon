@@ -106,6 +106,10 @@ namespace Halcyon.Admin
                     throw new UsageException("--timeout must be a number of seconds from 1 to 3600.");
 
                 Credentials credentials = new Credentials(env, line, cancel);
+
+                // An account given by name becomes its id first (a search, which changes nothing), so that a name nobody has is refused before a password is asked for.
+                ResolvedLine resolved = await AccountNames.ResolveAsync(line, credentials, env, TimeSpan.FromSeconds(seconds), cancel);
+                line = resolved.Line;
                 PlannedRequest plan = RequestBuilder.Build(command, line, credentials);
                 Uri baseUri = credentials.BaseUri();
                 string token = command.NeedsToken ? credentials.Token() : null;
@@ -114,7 +118,7 @@ namespace Halcyon.Admin
                 if (command.IssuesToken && line.Has("force") && tokenFile == null)
                     throw new UsageException("--force goes with --token-out.");
 
-                if (command.Destructive && !line.Has("yes") && !await Confirm(env, command, line, cancel))
+                if (command.Destructive && !line.Has("yes") && !await Confirm(env, command, resolved, cancel))
                 {
                     env.Error.WriteLine("halcyon-admin: not confirmed; nothing was sent.");
                     return ExitCodes.Usage;
@@ -230,12 +234,14 @@ namespace Halcyon.Admin
         }
 
         /// <summary>Asks at the terminal; with none, refuses (a script must say --yes).</summary>
-        private static async Task<bool> Confirm(CliEnvironment env, CommandSpec command, ParsedCommandLine line, CancellationToken cancel)
+        private static async Task<bool> Confirm(CliEnvironment env, CommandSpec command, ResolvedLine resolved, CancellationToken cancel)
         {
             if (!env.InputIsTerminal)
                 throw new UsageException(command.Name + " needs --yes when there is no terminal to ask at.");
 
-            string target = line.Positionals.Count > 0 ? " " + CommandLineParser.Safe(string.Join(" ", line.Positionals)) : string.Empty;
+            // An account that was given by name is named in the question with its id, so that what is about to be done to whom is read before "yes" is typed.
+            ParsedCommandLine line = resolved.Line;
+            string target = resolved.Accounts.Count > 0 ? " " + resolved.Describe() : line.Positionals.Count > 0 ? " " + CommandLineParser.Safe(string.Join(" ", line.Positionals)) : string.Empty;
             env.Error.Write("About to run \"" + command.Name + target + "\": " + command.Summary.Split(". ")[0].TrimEnd('.') + ". Type yes to go on: ");
             string answer = await env.In.ReadLineAsync(cancel).AsTask().WaitAsync(cancel);
             return string.Equals(answer?.Trim(), "yes", StringComparison.OrdinalIgnoreCase);

@@ -19,13 +19,21 @@ namespace Halcyon.Admin
 
         private const int MaxOffset = 100000;
 
+        /// <summary>What every argument that names an account says: an id as today, or a name the tool looks up (<see cref="AccountNames"/>).</summary>
+        private const string AccountHelp = "The account's id, or its full name (\"First Last\"; a single-name account by its first name alone)." + AccountNote;
+
+        private const string AccountNote = " A name is looked up with user list, which needs users:read.";
+
+        /// <summary>The positional argument of a route that acts on an account: an id, or a name that <see cref="AccountNames"/> turns into one before the request is built.</summary>
+        private static ParamSpec AccountId() => new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "USER", Help = AccountHelp, Account = true };
+
         private static ParamSpec Id(string name, string arg, string help) => new ParamSpec { Name = name, In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = arg, Help = help };
 
-        private static ParamSpec Body(string name, ParamType type, string help, bool required = false, string arg = null, string flag = null, long min = long.MinValue, long max = long.MaxValue)
-            => new ParamSpec { Name = name, In = ParamIn.Body, Type = type, Required = required, Arg = arg ?? DefaultArg(type), Help = help, Flag = flag, Min = min, Max = max };
+        private static ParamSpec Body(string name, ParamType type, string help, bool required = false, string arg = null, string flag = null, long min = long.MinValue, long max = long.MaxValue, bool account = false)
+            => new ParamSpec { Name = name, In = ParamIn.Body, Type = type, Required = required, Arg = account ? "USER" : arg ?? DefaultArg(type), Help = account ? help + AccountNote : help, Flag = flag, Min = min, Max = max, Account = account };
 
-        private static ParamSpec Query(string name, ParamType type, string help, string arg = null, string flag = null, long min = long.MinValue, long max = long.MaxValue, bool required = false)
-            => new ParamSpec { Name = name, In = ParamIn.Query, Type = type, Required = required, Arg = arg ?? DefaultArg(type), Help = help, Flag = flag, Min = min, Max = max };
+        private static ParamSpec Query(string name, ParamType type, string help, string arg = null, string flag = null, long min = long.MinValue, long max = long.MaxValue, bool required = false, bool account = false)
+            => new ParamSpec { Name = name, In = ParamIn.Query, Type = type, Required = required, Arg = account ? "USER" : arg ?? DefaultArg(type), Help = account ? help + AccountNote : help, Flag = flag, Min = min, Max = max, Account = account };
 
         private static ParamSpec Limit() => Query("limit", ParamType.Integer, "How many to list (1 to 200, default 50).", min: 1, max: 200);
 
@@ -117,7 +125,7 @@ namespace Halcyon.Admin
                 Body("externalHost", ParamType.Host, "The name or address viewers and neighbours reach the region at.", create),
                 Body("httpPort", ParamType.Integer, "The process's http_listener_port (default: the UDP port); the definition is found by it.", min: 1, max: 65535),
                 Body("allowAlternatePorts", ParamType.Boolean, "Whether a viewer may reach the region on another port."),
-                Body("ownerId", ParamType.Guid, "The account that owns the region (an account's id, from user list).", create),
+                Body("ownerId", ParamType.Guid, "The account that owns the region (an account's id or name).", create, account: true),
                 Body("primLimit", ParamType.Integer, "The region's prim COUNT limit, 0 to 1000000 (0: the default, 45000). It is the most prims the region holds, not a prim size.", min: 0, max: 1000000),
                 Body("nonphysicalPrimMax", ParamType.Integer, "The old name of primLimit (the same count, in spite of the name; kept for scripts written against it). primLimit wins when both are given.", min: 0, max: 1000000),
                 Body("physicalPrimMax", ParamType.Integer, "The largest size in metres on any axis of a physical prim, 0 to 1000000 (0: the process's [Startup] PhysicalPrimMax, 10 m by default).", min: 0, max: 1000000),
@@ -194,7 +202,7 @@ namespace Halcyon.Admin
             {
                 Group = "token", Verb = "list", Method = "GET", Route = "/v1/tokens", Needs = "tokens:admin", View = ViewSpec.Rows("tokens", "tokenId", "kind", "label", "scopes", "expiresAt", "lastUsedAt"),
                 Summary = "Lists an account's live tokens (yours unless --user names another account).",
-                Params = new[] { Query("user", ParamType.Guid, "The account whose tokens to list (an id); default: your own.") },
+                Params = new[] { Query("user", ParamType.Guid, "The account whose tokens to list (an id or a name); default: your own.", account: true) },
             },
             new CommandSpec
             {
@@ -206,7 +214,7 @@ namespace Halcyon.Admin
             {
                 Group = "token", Verb = "revoke-all", Method = "POST", Route = "/v1/tokens/revoke-all", Needs = "tokens:admin", Destructive = true, View = ViewSpec.Record("userId", "notValidBefore"),
                 Summary = "Revokes every token an account holds, service tokens it made included, in every process at once; logging in again afterwards works.",
-                Params = new[] { Query("user", ParamType.Guid, "The account whose tokens to revoke (an id).", required: true) },
+                Params = new[] { Query("user", ParamType.Guid, "The account whose tokens to revoke (an id or a name).", required: true, account: true) },
             },
 
             // Accounts.
@@ -247,35 +255,35 @@ namespace Halcyon.Admin
             {
                 Group = "user", Verb = "show", Method = "GET", Route = "/v1/users/{id}", Needs = "users:read", View = ViewSpec.Record("id", "firstName", "lastName", "email", "state", "created", "lastLogin"),
                 Summary = "Shows one account.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "terms", Method = "GET", Route = "/v1/users/{id}/terms", Needs = "users:read",
                 View = ViewSpec.RowsWithFooter("accepted", new[] { "version", "acceptedCurrent" }, "version", "accepted", "via"),
                 Summary = "Shows the terms an account accepted, newest first, with when and how (sign-up, login or account-page), and after them the version in force now and whether the account accepted it.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "end-web-sessions", Method = "DELETE", Route = "/v1/users/{id}/web-sessions", Needs = "sessions:write", Idempotent = true,
                 View = ViewSpec.Record("ended"),
                 Summary = "Signs an account out of every browser at once: ends every session of the grid pages' sign-in and says how many ended (none is not an error). The viewer's own login is not touched (agent logoff does that).",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "two-factor", Method = "GET", Route = "/v1/users/{id}/two-factor", Needs = "users:read",
                 View = ViewSpec.Record("state", "confirmed", "recoveryCodesLeft", "rememberedComputers", "lockedUntil"),
                 Summary = "Shows whether an account has two-factor login (off, pending or on), when it was turned on, how many recovery codes are unused, how many computers are remembered and until when it is locked. Never a key or a code.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "reset-two-factor", Method = "DELETE", Route = "/v1/users/{id}/two-factor", Needs = "users:write", Idempotent = true,
                 View = ViewSpec.Record("removed", "sessionsEnded", "revocation", "note"),
                 Summary = "Removes an account's two-factor login for a resident who lost the authenticator and every recovery code: the key, the recovery codes and the remembered computers go, and the account's browser sessions and admin tokens end and its viewer is logged off. After the reset the password alone logs in, so if the password may be known to someone else, set a new password (user passwd) first and reset after. You must hold every scope the account holds.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
@@ -288,14 +296,14 @@ namespace Halcyon.Admin
                 Group = "user", Verb = "forget-computers", Method = "DELETE", Route = "/v1/users/{id}/remembered-computers", Needs = "users:write", Idempotent = true,
                 View = ViewSpec.Record("forgotten"),
                 Summary = "Forgets every computer the account asked the grid to remember, so that the next login from each asks for a code again. The second factor stays. You must hold every scope the account holds.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "reset-code", Method = "POST", Route = "/v1/users/{id}/password-reset-code", Needs = "users:write",
                 View = ViewSpec.Record("code", "expires"),
                 Summary = "Makes a password reset code for a resident who cannot log in and prints it: the one time it is shown (only a hash is kept, and no list, log or audit line holds it). Give it to the resident, who enters it with a new password on the grid's password reset page. One per account: running this again replaces the code, and it ends after [PasswordReset] code_hours (a day by default). You must hold every scope the account holds; an account with an in-world god level is refused. Needs a [PasswordReset] channel configured on the grid. Treat the output as a secret.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
                 Examples = new[] { "halcyon-admin user reset-code 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c" },
             },
             new CommandSpec
@@ -303,7 +311,7 @@ namespace Halcyon.Admin
                 Group = "user", Verb = "cancel-reset-code", Method = "DELETE", Route = "/v1/users/{id}/password-reset-code", Needs = "users:write", Idempotent = true,
                 View = ViewSpec.Record("removed"),
                 Summary = "Removes an account's password reset code, so that a code you gave out can no longer be used. Says whether there was one. Works whether or not a [PasswordReset] channel is configured, so it clears what is left when the feature is switched off. You must hold every scope the account holds.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
@@ -311,7 +319,7 @@ namespace Halcyon.Admin
                 Summary = "Sets an account's password and revokes its tokens. A blocked account stays blocked.",
                 Params = new[]
                 {
-                    Id("id", "USER_ID", "The account's id."),
+                    AccountId(),
                     Password("The new password (8 to 128 characters), asked for twice at the terminal without echo, or read from --password-env or --password-file.", confirm: true),
                 },
             },
@@ -319,19 +327,19 @@ namespace Halcyon.Admin
             {
                 Group = "user", Verb = "block", Method = "POST", Route = "/v1/users/{id}/block", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Blocks an account (it cannot log in, to a viewer or the API) and revokes its tokens.",
-                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "unblock", Method = "POST", Route = "/v1/users/{id}/unblock", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Unblocks an account.",
-                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
                 Group = "user", Verb = "delete", Method = "DELETE", Route = "/v1/users/{id}", Needs = "users:write", Destructive = true, View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Soft-deletes an account: blocked for good, its password and email replaced, its tokens revoked; every row and the name are kept.",
-                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+                Params = new[] { AccountId() },
             },
 
             // Region definitions.
@@ -424,7 +432,7 @@ namespace Halcyon.Admin
             {
                 Group = "access", Verb = "show", Method = "GET", Route = "/v1/users/{id}/scopes", Needs = "access:read", View = ViewSpec.Rows("scopes", "scope", "via", "granted", "grantedBy"),
                 Summary = "Shows the scopes an account holds.",
-                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
@@ -432,7 +440,7 @@ namespace Halcyon.Admin
                 Summary = "Applies a role template: grants the account each scope on its list that it lacks, and that is all. You must hold every scope of the template. observer and administrator include auth:login, so the account can log in at once.",
                 Params = new[]
                 {
-                    Id("id", "USER_ID", "The account's id."),
+                    AccountId(),
                     Body("template", ParamType.TemplateName, "The template's name (administrator, observer, or a custom one).", required: true, arg: "NAME"),
                 },
                 Examples = new[] { "halcyon-admin access apply <account id> --template observer" },
@@ -441,19 +449,19 @@ namespace Halcyon.Admin
             {
                 Group = "access", Verb = "grant", Method = "PUT", Route = "/v1/users/{id}/scopes/{scope}", Needs = "access:write", View = ViewSpec.Record("userId", "scope", "changed", "revoked", "revocation", "note"),
                 Summary = "Grants one scope you hold; safe to repeat. Revokes nothing: the account logs in again to use it.",
-                Params = new[] { Id("id", "USER_ID", "The account's id."), ScopeArg() },
+                Params = new[] { AccountId(), ScopeArg() },
             },
             new CommandSpec
             {
                 Group = "access", Verb = "remove", Method = "DELETE", Route = "/v1/users/{id}/scopes/{scope}", Needs = "access:write", View = ViewSpec.Record("userId", "scope", "changed", "revoked", "revocation", "note"),
                 Summary = "Removes one scope you hold and revokes the account's tokens. Refused (last_holder) when no other account that can log in would hold the scope.",
-                Params = new[] { Id("id", "USER_ID", "The account's id."), ScopeArg() },
+                Params = new[] { AccountId(), ScopeArg() },
             },
             new CommandSpec
             {
                 Group = "access", Verb = "remove-all", Method = "DELETE", Route = "/v1/users/{id}/scopes", Needs = "access:write", Destructive = true, View = ViewSpec.Record("userId", "removed", "revoked", "revocation", "note"),
                 Summary = "Removes every scope of an account and revokes its tokens. Refused whole when the account holds a scope you lack, or would leave a scope with no holder.",
-                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+                Params = new[] { AccountId() },
             },
             new CommandSpec
             {
@@ -750,7 +758,7 @@ namespace Halcyon.Admin
                 Group = "agent", Verb = "logoff", Method = "POST", Route = "/v1/users/{id}/logoff", Needs = "sessions:write", Idempotent = true,
                 View = ViewSpec.Record("loggedOff"),
                 Summary = "Logs an account off the grid, by account id (point --url at the user server): the region it is in is told to log the agent off, and the agent is marked offline.",
-                Params = new[] { Id("id", "USER_ID", "The account's id (user list shows them)."), Body("message", ParamType.String, "What the agent is shown (1 to 230 characters of plain text). Default: a standard text.", arg: "TEXT") },
+                Params = new[] { AccountId(), Body("message", ParamType.String, "What the agent is shown (1 to 230 characters of plain text). Default: a standard text.", arg: "TEXT") },
             },
 
             // Moderation. Adding an entry deletes nothing; `nuke` and `blacklist purge` are the only routes that delete content, per region.
@@ -962,14 +970,14 @@ namespace Halcyon.Admin
                 Group = "estate", Verb = "set-owner", Method = "PUT", Route = "/v1/estates/{id}/owner", Needs = "estates:write",
                 View = ViewSpec.Record("estateId", "ownerId", "previousOwnerId", "revocation"),
                 Summary = "Sets an estate's owner to an account. Refused (estate_region_running) while any region of the estate is registered with the grid: a running region would write the old owner back, so take it offline first. The old and the new owner's admin API tokens are revoked.",
-                Params = new[] { EstateId(), Body("ownerId", ParamType.String, "The account's id (user list shows them).", required: true, arg: "USER_ID", flag: "owner-id") },
+                Params = new[] { EstateId(), Body("ownerId", ParamType.String, "The account's id or name.", required: true, flag: "owner-id", account: true) },
             },
             new CommandSpec
             {
                 Group = "estate", Verb = "set-managers", Method = "PUT", Route = "/v1/estates/{id}/managers", Needs = "estates:write",
                 View = ViewSpec.Record("estateId", "managers", "added", "removed", "revocation"),
                 Summary = "Replaces an estate's list of managers (0 to 100 accounts; give no --manager for none). Refused (estate_region_running) while any region of the estate is registered with the grid. The tokens of every manager added or removed are revoked.",
-                Params = new[] { EstateId(), Body("managers", ParamType.StringList, "A manager's account id (repeat the option). A single empty value, --manager \"\", is the empty list.", required: true, flag: "manager", arg: "USER_ID") },
+                Params = new[] { EstateId(), Body("managers", ParamType.StringList, "A manager's account id or name (repeat the option). A single empty value, --manager \"\", is the empty list.", required: true, flag: "manager", account: true) },
             },
 
             // Look-alike names (handoff brief 62, part B): the user server serves them.
@@ -1198,7 +1206,7 @@ namespace Halcyon.Admin
                 Params = new[]
                 {
                     new ParamSpec { Name = "state", In = ParamIn.Query, Type = ParamType.String, Arg = "STATE", Help = "live, partly_used, used_up, expired, revoked or all (default all)." },
-                    Query("createdBy", ParamType.Guid, "Only the codes this account made.", flag: "created-by", arg: "USER_ID"),
+                    Query("createdBy", ParamType.Guid, "Only the codes this account made (an id or a name).", flag: "created-by", account: true),
                     Query("createdBefore", ParamType.DateTime, "Only the codes made before this time (ISO 8601).", flag: "created-before"),
                     Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."),
                     Limit(),
@@ -1287,7 +1295,7 @@ namespace Halcyon.Admin
         private static ParamSpec[] FilterParams() => new[]
         {
             new ParamSpec { Name = "state", In = ParamIn.Body, Type = ParamType.String, Required = true, Arg = "STATE", Help = "live, partly_used, used_up, expired, revoked or all." },
-            Body("createdBy", ParamType.Guid, "Only the codes this account made.", flag: "created-by", arg: "USER_ID"),
+            Body("createdBy", ParamType.Guid, "Only the codes this account made (an id or a name).", flag: "created-by", account: true),
             Body("createdBefore", ParamType.DateTime, "Only the codes made before this time (ISO 8601).", flag: "created-before"),
         };
 

@@ -83,6 +83,12 @@ namespace Halcyon.Admin
         /// <summary>For a secret read from the terminal: ask twice and compare (a password being chosen, not typed to log in).</summary>
         public bool Confirm { get; init; }
 
+        /// <summary>
+        /// The value names an account: its id, or its full name, which <see cref="AccountNames"/> looks up with the account search and puts the id in its place before the request is built. Only for
+        /// a route the user server serves, which is the process that answers the search.
+        /// </summary>
+        public bool Account { get; init; }
+
         public bool Positional => In == ParamIn.Path;
 
         /// <summary>The option name: the explicit <see cref="Flag"/> or the kebab-case of the API name.</summary>

@@ -197,13 +197,13 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
-        public async Task AnAccountsTermsNeedAnAccountIdAndANonIdIsAMistakeSentToNobody()
+        public async Task AnAccountsTermsNeedAnAccountAndANonIdIsLookedUpAsANameAndNeverSentToTheRoute()
         {
             RecordingHandler handler = new RecordingHandler(200, "{}");
 
-            Assert.That((await Cli.Run(Shell(), new[] { "user", "terms", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "terms", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(1), "a name, and the search's answer here is not a list of accounts");
             Assert.That((await Cli.Run(Shell(), new[] { "user", "terms" }, handler: handler)).Exit, Is.EqualTo(2));
-            Assert.That(handler.Sent, Is.Empty);
+            Assert.That(handler.Sent.Select(s => new Uri(s.Uri).AbsolutePath), Is.All.EqualTo("/v1/users"), "only the account search was made");
         }
 
         [Test]
@@ -217,9 +217,9 @@ namespace Halcyon.Admin.Tests
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
             Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/web-sessions"));
             Assert.That(result.Out, Does.Contain("3"));
-            Assert.That((await Cli.Run(Shell(), new[] { "user", "end-web-sessions", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "end-web-sessions", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(1), "a name, and nobody has it");
             Assert.That((await Cli.Run(Shell(), new[] { "user", "end-web-sessions" }, handler: handler)).Exit, Is.EqualTo(2));
-            Assert.That(handler.Sent, Has.Count.EqualTo(1), "a mistake is sent to nobody");
+            Assert.That(handler.Sent.Count(s => s.Method == "DELETE"), Is.EqualTo(1), "a mistake ends no one's sessions");
         }
 
         [Test]
@@ -246,10 +246,10 @@ namespace Halcyon.Admin.Tests
             RecordingHandler never = new RecordingHandler(200, "{}");
             foreach (string verb in new[] { "two-factor", "reset-two-factor", "forget-computers" })
             {
-                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(2));
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(1), "a name, and nobody has it");
                 Assert.That((await Cli.Run(Shell(), new[] { "user", verb }, handler: never)).Exit, Is.EqualTo(2));
             }
-            Assert.That(never.Sent, Is.Empty, "a mistake is sent to nobody");
+            Assert.That(never.Sent.Select(s => new Uri(s.Uri).AbsolutePath), Is.All.EqualTo("/v1/users"), "only the account search was made");
         }
 
         [Test]
@@ -270,10 +270,10 @@ namespace Halcyon.Admin.Tests
             RecordingHandler never = new RecordingHandler(200, "{}");
             foreach (string verb in new[] { "reset-code", "cancel-reset-code" })
             {
-                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(2));
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(1), "a name, and nobody has it");
                 Assert.That((await Cli.Run(Shell(), new[] { "user", verb }, handler: never)).Exit, Is.EqualTo(2));
             }
-            Assert.That(never.Sent, Is.Empty, "a mistake is sent to nobody");
+            Assert.That(never.Sent.Select(s => new Uri(s.Uri).AbsolutePath), Is.All.EqualTo("/v1/users"), "only the account search was made");
         }
 
         [Test]
