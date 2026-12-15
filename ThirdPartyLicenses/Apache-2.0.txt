@@ -1,8 +1,10 @@
 The Apache License, Version 2.0, under which these libraries are used:
 
-  log4net 3.6.0         Copyright (c) 2004-2026 The Apache Software Foundation
-  protobuf-net 3.4.40   Copyright (c) Marc Gravell (protobuf-net and protobuf-net.Core)
-  SQLitePCLRaw 3.0.5    Copyright 2014-2026 SourceGear, LLC
+  log4net 3.6.0               Copyright (c) 2004-2026 The Apache Software Foundation
+  protobuf-net 3.4.51         Copyright (c) Marc Gravell (protobuf-net and protobuf-net.Core)
+  SQLitePCLRaw 3.0.5          Copyright 2014-2026 SourceGear, LLC
+  OpenTelemetry 1.21.0        Copyright The OpenTelemetry Authors (and its packages; notices in OpenTelemetry.txt)
+  Halcyon.Whip.Client 2.1.0   Copyright 2017-2026 InWorldz and Halcyon developers (src/Halcyon.Whip.Client in the Halcyon repository)
 
 The text below is the licence, unchanged.
 
