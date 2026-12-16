@@ -37,6 +37,12 @@ namespace Halcyon.GridPages
             return text != null && text.Length >= LeastKey && text.Length <= MostKey && text.All(IsBase32Character);
         }
 
+        /// <summary>The text without the dashes and spaces that group it (a recovery code as the user server sends it, <c>XXXX-XXXX-XXXX-XXXX</c>); null for null. Nothing else is changed, so a code of any other shape still fails <see cref="IsRecoveryCode"/>.</summary>
+        public static string WithoutGrouping(string text)
+        {
+            return text?.Replace("-", String.Empty).Replace(" ", String.Empty);
+        }
+
         /// <summary>Whether the text is shaped like a recovery code the service makes.</summary>
         public static bool IsRecoveryCode(string text)
         {

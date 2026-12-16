@@ -459,6 +459,12 @@ namespace Halcyon.GridPages.Tests
             return new string(Enumerable.Range(0, length).Select(_ => Base32Alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(32)]).ToArray());
         }
 
+        /// <summary>A recovery code as the real user server sends it (<c>AccountTwoFactor.Group</c>): four groups of four joined by dashes.</summary>
+        private static string Grouped(string code)
+        {
+            return code.Substring(0, 4) + "-" + code.Substring(4, 4) + "-" + code.Substring(8, 4) + "-" + code.Substring(12, 4);
+        }
+
         private List<string> MakeRecoveryCodes()
         {
             return Enumerable.Range(0, 10).Select(_ => RandomBase32(16)).ToList();
@@ -522,7 +528,7 @@ namespace Halcyon.GridPages.Tests
                     m_twoFactorState = "on";
                     m_recovery = MakeRecoveryCodes();
                     m_changes.Add("account/two-factor/confirm");
-                    return "{\"outcome\":\"ok\",\"recovery_codes\":[" + String.Join(",", m_recovery.Select(c => "\"" + c + "\"")) + "]}";
+                    return "{\"outcome\":\"ok\",\"recovery_codes\":[" + String.Join(",", m_recovery.Select(c => "\"" + Grouped(c) + "\"")) + "]}";
                 }
 
                 if (password == null || password != RightPassword)
@@ -553,7 +559,7 @@ namespace Halcyon.GridPages.Tests
                             return "{\"outcome\":\"ok\"}";
                         }
                         m_recovery = MakeRecoveryCodes();
-                        return "{\"outcome\":\"ok\",\"recovery_codes\":[" + String.Join(",", m_recovery.Select(c => "\"" + c + "\"")) + "]}";
+                        return "{\"outcome\":\"ok\",\"recovery_codes\":[" + String.Join(",", m_recovery.Select(c => "\"" + Grouped(c) + "\"")) + "]}";
                     }
                     case "forget":
                         m_changes.Add("account/two-factor/forget/" + id);

@@ -237,12 +237,16 @@ run = [
 # The admin API on the developer grid (docs/developing.md, "The admin API"): Test User gets the administrator role template (a copy of its scopes; again is harmless,
 # and picks up scopes a newer build added), then logs in; the token goes to run/admin-token (mode 0600; an hour idle, twelve in all: run it again when a command exits 3).
 #   export HALCYON_ADMIN_TOKEN_FILE=$PWD/run/admin-token; mise run admin -- token whoami
+# With two-factor login on for Test User the login asks for the code at the terminal (raw, so the prompt reaches it), or reads HALCYON_DEV_ADMIN_CODE when that is set.
 [tasks."grid:dev:admin-login"]
 description = "Developer grid: give Test User the administrator template and log in to the admin API as Test User; the token goes to run/admin-token, for HALCYON_ADMIN_TOKEN_FILE"
+raw = true
 run = '''
 set -e
 dotnet run --project tools/Halcyon.Database/Halcyon.Database.csproj -- --access-apply administrator --account "Test User" --host 127.0.0.1 --port "${HALCYON_DEV_MYSQL_PORT:-3306}" --user root --password "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"
-HALCYON_DEV_ADMIN_PASSWORD="${HALCYON_TEST_PASSWORD:-password}" dotnet run --project tools/Halcyon.Admin/Halcyon.Admin.csproj -- --url http://127.0.0.1:9701 login --name "Test User" --password-env HALCYON_DEV_ADMIN_PASSWORD --token-out run/admin-token --force
+code_option=""
+if [ -n "${HALCYON_DEV_ADMIN_CODE:-}" ]; then code_option="--code-env HALCYON_DEV_ADMIN_CODE"; fi
+HALCYON_DEV_ADMIN_PASSWORD="${HALCYON_TEST_PASSWORD:-password}" dotnet run --project tools/Halcyon.Admin/Halcyon.Admin.csproj -- --url http://127.0.0.1:9701 login --name "Test User" --password-env HALCYON_DEV_ADMIN_PASSWORD $code_option --token-out run/admin-token --force
 echo "Token in run/admin-token: export HALCYON_ADMIN_TOKEN_FILE=$PWD/run/admin-token (or set it in mise.local.toml), then mise run admin -- token whoami"
 '''
 

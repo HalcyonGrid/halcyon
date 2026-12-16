@@ -174,6 +174,7 @@ mise run admin -- user list
 - **Giving the template again is harmless.** It copies the template's scopes onto the account, so a run after a build that added scopes picks them up.
 - **The token is a login token.** It lasts an hour idle and twelve hours in all. A command that exits with 3 (the token was refused) means it is time to run the task again.
 - **The token is written to `run/admin-token`** with mode 0600. `run/` is not in git.
+- **With two-factor login on for Test User**, the login asks for the code at the terminal (a recovery code works too), or reads it from `HALCYON_DEV_ADMIN_CODE` when that is set. Turning two-factor login on also ends the account's admin tokens, so run the task again after it.
 
 The task uses the database's throwaway root password and `HALCYON_TEST_PASSWORD`, as the grid does. It is for the developer grid only; a real grid's operator logs in as their own account ([admin-cli.md](admin-cli.md#getting-a-token)).
 

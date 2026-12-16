@@ -188,9 +188,11 @@ namespace Halcyon.GridPages
                             return false;
                         foreach (JsonElement item in list.EnumerateArray())
                         {
-                            if (item.ValueKind != JsonValueKind.String || !TwoFactorPages.IsRecoveryCode(item.GetString()))
+                            // The user server sends each code in four groups joined by dashes (XXXX-XXXX-XXXX-XXXX); the page groups it itself, so only the sixteen characters are kept.
+                            string code = item.ValueKind == JsonValueKind.String ? TwoFactorPages.WithoutGrouping(item.GetString()) : null;
+                            if (!TwoFactorPages.IsRecoveryCode(code))
                                 return false;
-                            codes.Add(item.GetString());
+                            codes.Add(code);
                         }
                     }
                     else if (word == "locked")
