@@ -88,6 +88,20 @@ namespace Halcyon.UserServer.Tests.WebSession
         public int EndLoginSession(Guid account, Guid loginSession) { Enter(); return m_inner.EndLoginSession(account, loginSession); }
         public int EndAccount(Guid account) { Enter(); return m_inner.EndAccount(account); }
         public int EndAccountExcept(Guid account, string keepSessionHash) { Enter(); return m_inner.EndAccountExcept(account, keepSessionHash); }
+        public void OpenPageSession(string sessionHash, WebSessionRecord record, TimeSpan life) { Enter(); m_inner.OpenPageSession(sessionHash, record, life); }
+        public void PutSignInStep(string stepHash, Guid account, int tries, string binding, TimeSpan life) { Enter(); m_inner.PutSignInStep(stepHash, account, tries, binding, life); }
+        public SignInStep? TakeSignInStep(string stepHash) { Enter(); return m_inner.TakeSignInStep(stepHash); }
+
+        /// <summary>The page-made sessions' generation the store says; <see cref="PageGenerationAway"/> makes only that read fail.</summary>
+        public long PageGeneration;
+        public bool PageGenerationAway;
+
+        public long ReadPageGeneration()
+        {
+            if (Away || PageGenerationAway)
+                throw new SharedStoreUnavailableException();
+            return PageGeneration;
+        }
 
         /// <summary>The generation the store says (not counted in <see cref="Calls"/>: it is read once per service and kept); <see cref="GenerationAway"/> makes only that read fail.</summary>
         public long Generation;

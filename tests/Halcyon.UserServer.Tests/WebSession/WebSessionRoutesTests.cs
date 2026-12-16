@@ -98,6 +98,18 @@ namespace Halcyon.UserServer.Tests.WebSession
         }
 
         [Test]
+        public async Task WithNoSignInServiceThePageRoutesAreNotThereButTheOptionsAre()
+        {
+            Start();
+
+            Assert.That((await Post("session/sign-in", "{}")).Status, Is.EqualTo(404));
+            Assert.That((await Post("session/sign-in-code", "{}")).Status, Is.EqualTo(404));
+            (int status, string body) = await Post("session/options", "{}");
+            Assert.That(status, Is.EqualTo(200));
+            Assert.That(JsonDocument.Parse(body).RootElement.GetProperty("sign_in").GetBoolean(), Is.False);
+        }
+
+        [Test]
         public async Task TheTokenIsCheckedBeforeTheBodyOfEachRoute()
         {
             Start();

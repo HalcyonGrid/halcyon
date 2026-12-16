@@ -22,6 +22,8 @@ namespace Halcyon.Framework.Tests.Metrics
         [TestCase("no_session")]
         [TestCase("ended")]
         [TestCase("error")]
+        [TestCase("page_signed_in")]
+        [TestCase("page_refused")]
         public void ACallIsCountedUnderItsOutcomeAndNoOther(string outcome)
         {
             using MetricCollector<long> calls = new MetricCollector<long>(null, LoginMetrics.MeterName, "halcyon.websession.calls");

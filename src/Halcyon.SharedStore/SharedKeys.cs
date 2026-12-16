@@ -161,6 +161,12 @@ namespace Halcyon.SharedStore
         public static readonly SharedKeyNamespace WebSignInUsed = new SharedKeyNamespace("websigninused", SharedKeyRule.Hex);
 
         /// <summary>
+        /// What links the two steps of a sign-in on the grid pages (ADR 0051 decision 10, the note of 2026-12-15, brief 123 item C6): <c>halcyon:websigninstep:&lt;SHA-256 of the step value&gt;</c>, the account whose password has passed and
+        /// the tries left, as JSON, read and deleted in one step and kept for a few minutes. It holds no password and no code, and the value itself is never stored.
+        /// </summary>
+        public static readonly SharedKeyNamespace WebSignInStep = new SharedKeyNamespace("websigninstep", SharedKeyRule.Hex);
+
+        /// <summary>
         /// The browser sessions: <c>halcyon:websession:&lt;SHA-256 of the session value&gt;</c>, the account, the login session, the anti-forgery value and the time it was made, as JSON, with the session's life (<c>max_hours</c>)
         /// as the key's. The value a browser holds is never stored.
         /// </summary>
@@ -187,7 +193,7 @@ namespace Halcyon.SharedStore
         /// <summary>The start-up probe's own keys.</summary>
         public static readonly SharedKeyNamespace Probe = new SharedKeyNamespace("probe", SharedKeyRule.Hex);
 
-        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, AdminIdempotency, Held, WebSignIn, WebSignInUsed, WebSession, WebSessionOf, WebSessionGeneration, Probe };
+        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, AdminIdempotency, Held, WebSignIn, WebSignInUsed, WebSignInStep, WebSession, WebSessionOf, WebSessionGeneration, Probe };
 
         /// <summary>Every namespace.</summary>
         public static IReadOnlyList<SharedKeyNamespace> All

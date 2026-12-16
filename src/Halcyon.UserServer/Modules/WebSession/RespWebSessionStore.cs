@@ -39,6 +39,12 @@ namespace Halcyon.Grid.UserServer.Modules
             get { return SharedKeys.WebSessionGeneration.Key("0"); }
         }
 
+        /// <summary>The key of the page-made sessions' generation: a second key of the same namespace (so the same ACL pattern allows it), raised by a user server that starts with the sign-in page off.</summary>
+        private static RedisKey PageGenerationKey
+        {
+            get { return SharedKeys.WebSessionGeneration.Key("1"); }
+        }
+
         /// <summary>
         /// The generation the sessions are made under: the number in <c>halcyon:websessiongen:0</c>, or 0 when the key is not there. A value that is not a number is an error and not 0: reading it as 0 would bring back the
         /// sessions an earlier bump ended.
@@ -64,6 +70,119 @@ namespace Halcyon.Grid.UserServer.Modules
             if (store == null)
                 throw new ArgumentNullException(nameof(store));
             return store.Guard(() => store.Database.StringIncrementAsync(GenerationKey)).GetAwaiter().GetResult();
+        }
+
+        /// <summary>
+        /// The generation of the sessions the sign-in page made: the number in <c>halcyon:websessiongen:1</c>, or 0 when the key is not there; a value that is not a number is an error and not 0, as for <see cref="ReadGeneration"/>.
+        /// </summary>
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
+        public long ReadPageGeneration()
+        {
+            RedisValue value = m_store.Guard(() => m_store.Database.StringGetAsync(PageGenerationKey)).GetAwaiter().GetResult();
+            if (value.IsNull)
+                return 0;
+            if (!long.TryParse(value.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out long generation))
+                throw new InvalidOperationException("The generation of the sign-in page's sessions in the shared store is not a number.");
+            return generation;
+        }
+
+        /// <summary>Raises the page-made sessions' generation by one (one <c>INCR</c>): what a user server that starts with the sign-in page off does, so that a page session made before is no session if the page is switched on again.</summary>
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
+        public static long BumpPageGeneration(SharedStoreConnection store)
+        {
+            if (store == null)
+                throw new ArgumentNullException(nameof(store));
+            return store.Guard(() => store.Database.StringIncrementAsync(PageGenerationKey)).GetAwaiter().GetResult();
+        }
+
+        public void PutSignInStep(string stepHash, Guid account, int tries, string binding, TimeSpan life)
+        {
+            WebSessionRules.CheckLife(life, WebSessionRules.MaxStepLife, nameof(life));
+            string value = JsonSerializer.Serialize(new { a = account.ToString("D"), t = tries, b = binding ?? String.Empty });
+            SharedKeys.CheckValue(value, SharedKeys.WebSignInMaxValueBytes);
+            m_store.SetAsync(SharedKeys.WebSignInStep.Key(stepHash), value, life, SharedKeys.WebSignInMaxValueBytes).GetAwaiter().GetResult();
+        }
+
+        public SignInStep? TakeSignInStep(string stepHash)
+        {
+            if (!WebSessionRules.LooksLikeHash(stepHash))
+                return null;
+            RedisKey key = SharedKeys.WebSignInStep.Key(stepHash);
+            RedisValue taken = m_store.Guard(() => m_store.Database.StringGetDeleteAsync(key)).GetAwaiter().GetResult();
+            if (taken.IsNull)
+                return null;
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(taken.ToString());
+                JsonElement root = document.RootElement;
+                if (root.ValueKind == JsonValueKind.Object && Guid.TryParseExact(root.GetProperty("a").GetString(), "D", out Guid account) && root.GetProperty("t").TryGetInt32(out int tries) && root.GetProperty("b").GetString() is string binding)
+                    return new SignInStep(account, tries, binding);
+            }
+            catch (Exception e) when (e is JsonException || e is KeyNotFoundException || e is InvalidOperationException || e is FormatException)
+            {
+            }
+            return null;
+        }
+
+        public void OpenPageSession(string sessionHash, WebSessionRecord record, TimeSpan life)
+        {
+            if (record == null)
+                throw new ArgumentNullException(nameof(record));
+            if (record.Kind != WebSessionKind.Page)
+                throw new ArgumentException("A session made by the sign-in page is of kind Page.", nameof(record));
+            WebSessionRules.CheckLife(life, WebSessionRules.MaxSessionLife, nameof(life));
+            string json = record.ToJson();
+            SharedKeys.CheckValue(json, SharedKeys.WebSessionMaxValueBytes);
+            RedisKey sessionKey = SharedKeys.WebSession.Key(sessionHash);
+            RedisKey index = SharedKeys.WebSessionOf.Key(record.Account);
+            m_store.Guard(() => OpenPageAsync(sessionKey, index, sessionHash, record, json, life)).GetAwaiter().GetResult();
+        }
+
+        private async Task<bool> OpenPageAsync(RedisKey sessionKey, RedisKey index, string sessionHash, WebSessionRecord record, string json, TimeSpan life)
+        {
+            IDatabase db = m_store.Database;
+
+            // The account's page sessions that still exist; the oldest go when it already holds the most (a resident signing in again is not refused). Viewer-token sessions are not looked at.
+            List<(RedisValue Field, long Created)> pages = new List<(RedisValue, long)>();
+            List<RedisValue> drop = new List<RedisValue>();
+            foreach (HashEntry entry in await db.HashGetAllAsync(index))
+            {
+                if (!TryParseEntry(entry.Value, out _, out long created, out bool page) || !WebSessionRules.LooksLikeHash(entry.Name.ToString()))
+                    drop.Add(entry.Name);
+                else if (page)
+                    pages.Add((entry.Name, created));
+            }
+            if (pages.Count > 0)
+            {
+                RedisValue[] present = await db.StringGetAsync(pages.Select(p => SharedKeys.WebSession.Key(p.Field.ToString())).ToArray());
+                List<(RedisValue Field, long Created)> live = new List<(RedisValue, long)>();
+                for (int i = 0; i < present.Length; i++)
+                {
+                    if (present[i].IsNull)
+                        drop.Add(pages[i].Field);
+                    else
+                        live.Add(pages[i]);
+                }
+                live.Sort((a, b) => a.Created.CompareTo(b.Created));
+                for (int i = 0; live.Count - i >= WebSessionRules.MaxSessionsPerAccount; i++)
+                {
+                    await db.KeyDeleteAsync(SharedKeys.WebSession.Key(live[i].Field.ToString()));
+                    drop.Add(live[i].Field);
+                }
+            }
+            if (drop.Count > 0)
+                await db.HashDeleteAsync(index, drop.ToArray());
+
+            await db.StringSetAsync(sessionKey, json, life);
+            await db.HashSetAsync(index, sessionHash, EntryOf(record));
+            await db.KeyExpireAsync(index, WebSessionRules.MaxSessionLife);
+            return true;
+        }
+
+        /// <summary>The index's value for a session: <c>&lt;login session&gt;|&lt;time made&gt;</c> for the viewer's token, and the same with <c>|p</c> after it for one the sign-in page made.</summary>
+        private static string EntryOf(WebSessionRecord record)
+        {
+            return record.LoginSession.ToString("D") + "|" + record.Created.ToString(CultureInfo.InvariantCulture) + (record.Kind == WebSessionKind.Page ? "|p" : String.Empty);
         }
 
         public void PutSignIn(string tokenHash, Guid account, Guid loginSession, TimeSpan life)
@@ -143,8 +262,10 @@ namespace Halcyon.Grid.UserServer.Modules
             List<RedisValue> sameFields = new List<RedisValue>();
             foreach (HashEntry entry in entries)
             {
-                if (!TryParseEntry(entry.Value, out Guid login, out _) || !WebSessionRules.LooksLikeHash(entry.Name.ToString()))
+                if (!TryParseEntry(entry.Value, out Guid login, out _, out bool page) || !WebSessionRules.LooksLikeHash(entry.Name.ToString()))
                     drop.Add(entry.Name);
+                else if (page)
+                    continue;   // a session the sign-in page made has no login session: a viewer's new login does not end it
                 else if (login != record.LoginSession)
                 {
                     others.Add(SharedKeys.WebSession.Key(entry.Name.ToString()));
@@ -175,7 +296,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 await db.HashDeleteAsync(index, drop.ToArray());
 
             await db.StringSetAsync(sessionKey, json, life);
-            await db.HashSetAsync(index, sessionHash, record.LoginSession.ToString("D") + "|" + record.Created.ToString(CultureInfo.InvariantCulture));
+            await db.HashSetAsync(index, sessionHash, EntryOf(record));
             await db.KeyExpireAsync(index, WebSessionRules.MaxSessionLife);
 
             // A replay that came between took the mark: then this exchange was one of two posts of one token and neither keeps a session.
@@ -216,8 +337,11 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public int EndLoginSession(Guid account, Guid loginSession)
         {
+            // Only the viewer's token sessions have a login session; the nil id names none, and a page-made session is not ended by a viewer's log-off.
+            if (loginSession == WebSessionRules.PageLogin)
+                return 0;
             RedisKey index = SharedKeys.WebSessionOf.Key(account);
-            return m_store.Guard(() => EndWhereAsync(index, login => login == loginSession)).GetAwaiter().GetResult();
+            return m_store.Guard(() => EndWhereAsync(index, (login, page) => !page && login == loginSession)).GetAwaiter().GetResult();
         }
 
         public int EndAccount(Guid account)
@@ -225,16 +349,16 @@ namespace Halcyon.Grid.UserServer.Modules
             RedisKey index = SharedKeys.WebSessionOf.Key(account);
             // The index key is not deleted after the loop: a session opened since the loop read it would lose its entry and could not be ended by account (review L2 of item C4). The fields the loop saw are deleted one
             // by one, a hash with no field is no key, and a key that is left expires with the longest session.
-            return m_store.Guard(() => EndWhereAsync(index, login => true)).GetAwaiter().GetResult();
+            return m_store.Guard(() => EndWhereAsync(index, (login, page) => true)).GetAwaiter().GetResult();
         }
 
         public int EndAccountExcept(Guid account, string keepSessionHash)
         {
             RedisKey index = SharedKeys.WebSessionOf.Key(account);
-            return m_store.Guard(() => EndWhereAsync(index, login => true, keepSessionHash)).GetAwaiter().GetResult();
+            return m_store.Guard(() => EndWhereAsync(index, (login, page) => true, keepSessionHash)).GetAwaiter().GetResult();
         }
 
-        private async Task<int> EndWhereAsync(RedisKey index, Func<Guid, bool> match, string keep = null)
+        private async Task<int> EndWhereAsync(RedisKey index, Func<Guid, bool, bool> match, string keep = null)
         {
             IDatabase db = m_store.Database;
             int ended = 0;
@@ -249,7 +373,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     fields.Add(entry.Name);
                     continue;
                 }
-                if (TryParseEntry(entry.Value, out Guid login, out _) && !match(login))
+                if (TryParseEntry(entry.Value, out Guid login, out _, out bool page) && !match(login, page))
                     continue;
                 if (await db.KeyDeleteAsync(SharedKeys.WebSession.Key(name)))
                     ended++;
@@ -277,13 +401,22 @@ namespace Halcyon.Grid.UserServer.Modules
             }
         }
 
-        private static bool TryParseEntry(RedisValue value, out Guid login, out long created)
+        private static bool TryParseEntry(RedisValue value, out Guid login, out long created, out bool page)
         {
             login = Guid.Empty;
             created = 0;
+            page = false;
             string text = value.ToString();
             int bar = text.IndexOf('|');
-            return bar == 36 && Guid.TryParseExact(text.AsSpan(0, bar), "D", out login) && Int64.TryParse(text.AsSpan(bar + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out created);
+            if (bar != 36 || !Guid.TryParseExact(text.AsSpan(0, bar), "D", out login))
+                return false;
+            ReadOnlySpan<char> rest = text.AsSpan(bar + 1);
+            if (rest.EndsWith("|p".AsSpan(), StringComparison.Ordinal))
+            {
+                page = true;
+                rest = rest.Slice(0, rest.Length - 2);
+            }
+            return Int64.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out created);
         }
     }
 }

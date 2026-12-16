@@ -124,6 +124,8 @@ namespace Halcyon.Grid.UserServer
         /// <summary>[WebSession] (ADR 0051 decision 10): the sign-in token and the browser session. Off unless set; the service exists only while it is on.</summary>
         private WebSessionSettings m_webSessionSettings;
         private WebSessionService m_webSession;
+        private WebSignInService m_webSignIn;
+        private Halcyon.Security.IThrottleCounters m_throttleCounters;
 
         /// <summary>[AccountService]: the secret of the account service channel the grid pages call (ADR 0051 decision 1.3). No token, no routes.</summary>
         private AccountServiceSettings m_accountServiceSettings;
@@ -562,6 +564,7 @@ namespace Halcyon.Grid.UserServer
             Halcyon.Security.IThrottleCounters signUpCounters = m_sharedStore != null
                 ? new Halcyon.AdminApi.Auth.TokenStoreThrottleCounters(new Halcyon.AdminApi.Tokens.RespTokenStore(m_sharedStore))
                 : new Halcyon.Security.MemoryThrottleCounters();
+            m_throttleCounters = signUpCounters;
             StartWebSession(signUpCounters);
             // A password change (the account page's, the operator's, a resident's reset) forgets the account's remembered computers (L4 of the C5 review), whatever this copy's switch says: the table is there since core upgrade 25 (L5 of item C3's review).
             m_userDataBaseService.TwoFactorStore = new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect);
@@ -670,6 +673,16 @@ namespace Halcyon.Grid.UserServer
                 : "[STARTUP]: Browser session: on; sign-in tokens live {0} s and sessions {1} h, kept in this process (no [SharedStore] is set; one copy of the user server only)",
                 m_webSessionSettings.SignInTokenSeconds, m_webSessionSettings.MaxHours, m_sharedStore?.Server);
 
+            // The sign-in page (brief 123 item C6) makes sessions of its own; with it off, the ones an earlier start made are ended for good (a second generation, raised here).
+            m_webSession.LoginThrottleIsOn = () => m_loginService.Throttle != null;
+            m_webSession.LoginLevelAllows = m_loginService.LoginLevelAllows;
+            if (m_webSessionSettings.SignInPage && m_loginService.Throttle == null)
+                m_log.Warn("[STARTUP]: Browser session: the sign-in page is set on ([WebSession] sign_in_page) but stays closed: the viewer login's throttle is off ([Security] throttle_viewer_logins = false), and a password form open to everyone is not offered without a limit on the tries. Turn the throttle on to use the page.");
+            else if (m_webSessionSettings.SignInPage)
+                m_log.Info("[STARTUP]: Browser session: the sign-in page is on ([WebSession] sign_in_page): a resident may sign in from any browser on the grid pages, and a session so made ends at " + m_webSessionSettings.MaxHours + " h, on sign-out, on a change of the password and as the operator ends it, and not with a viewer's log-off");
+            else
+                EndPageSessionsLeftInTheSharedStore();
+
             // The generation is read once now (and kept): a store that cannot be asked is said at start-up, and no session is made or served until a later call can read it.
             m_webSession.LoadGeneration();
 
@@ -695,6 +708,26 @@ namespace Halcyon.Grid.UserServer
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
                 m_log.WarnFormat("[STARTUP]: Browser session: off, but the generation of the browser sessions in the shared store could not be raised ({0}); a session made before may be good again if it is switched on within its hours (at most max_hours). Start this copy again once the store can be reached, or switch the session on only after those hours.", e.GetType().Name);
+            }
+        }
+
+        /// <summary>
+        /// With the sign-in page off and a shared store, raises the page-made sessions' generation by one (<c>INCR</c> of <c>halcyon:websessiongen:1</c>), so a page session made before is no session if the page is switched on again. A store that
+        /// cannot be reached is one warning that names no key.
+        /// </summary>
+        private void EndPageSessionsLeftInTheSharedStore()
+        {
+            Halcyon.SharedStore.SharedStoreConnection store = m_sharedStore;
+            if (store == null)
+                return;
+
+            try
+            {
+                RespWebSessionStore.BumpPageGeneration(store);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[STARTUP]: Browser session: the sign-in page is off, but the generation of its sessions in the shared store could not be raised ({0}); a session it made before may be good again if the page is switched on within its hours (at most max_hours).", e.GetType().Name);
             }
         }
 
@@ -760,6 +793,8 @@ namespace Halcyon.Grid.UserServer
             AccountTermsService residentTerms = null;
             AccountPasswordService residentPassword = null;
             AccountTwoFactorService residentTwoFactor = null;
+            if (m_webSession != null && m_webSessionSettings.SignInPage)
+                m_webSignIn = new WebSignInService(m_webSession, m_userDataBaseService, m_loginService, m_twoFactor, m_throttleCounters);
             if (m_webSession != null)
             {
                 AccountCaller resident = new AccountCaller(m_webSession, m_loginService.CheckAccountPassword);
@@ -770,7 +805,7 @@ namespace Halcyon.Grid.UserServer
                     residentTwoFactor = new AccountTwoFactorService(resident, m_twoFactor, m_webSession.EndOtherSessions);
             }
 
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword, residentTwoFactor, m_passwordReset).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms, m_webSession, residentInvites, residentTerms, residentPassword, residentTwoFactor, m_passwordReset, m_webSignIn).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

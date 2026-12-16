@@ -30,6 +30,9 @@ namespace Halcyon.UserServer.Tests.WebSession
         /// <summary>A lifetime short enough to wait for on a real server, and long enough not to end in the middle of a test.</summary>
         protected virtual TimeSpan ShortLife { get { return TimeSpan.FromSeconds(2); } }
 
+        /// <summary>A browser binding as the pages make it (64 lower-case hex digits).</summary>
+        protected static readonly string Binding = new string('c', 64);
+
         protected static string Hash()
         {
             return Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
@@ -304,6 +307,189 @@ namespace Halcyon.UserServer.Tests.WebSession
             }
         }
 
+        private static long s_created = 1_800_000_000;
+
+        protected static WebSessionRecord PageRecord(Guid account, long pageGeneration = 0)
+        {
+            return new WebSessionRecord(account, WebSessionRules.PageLogin, "anti-forgery-value-0123456789-abcdefghijklmnop", System.Threading.Interlocked.Increment(ref s_created), "0123456789abcdef", 0, WebSessionKind.Page, pageGeneration);
+        }
+
+        protected string OpenPage(Guid account, long pageGeneration = 0)
+        {
+            string session = Hash();
+            Store.OpenPageSession(session, PageRecord(account, pageGeneration), SessionLife);
+            return session;
+        }
+
+        [Test]
+        public void APageSessionIsFoundByItsHashWithItsKindAndItsPageGenerationAndNoLoginSession()
+        {
+            Guid account = Guid.NewGuid();
+
+            string session = OpenPage(account, 3);
+
+            WebSessionRecord found = Store.FindSession(session);
+            Assert.That(found, Is.Not.Null);
+            Assert.That((found.Account, found.Kind, found.LoginSession, found.PageGeneration), Is.EqualTo((account, WebSessionKind.Page, WebSessionRules.PageLogin, 3L)));
+        }
+
+        [Test]
+        public void ATokenSessionIsOfKindTokenAndALoginSessionIsNeverMistakenForAPageOne()
+        {
+            Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+            string token = Hash();
+            Store.PutSignIn(token, account, login, TokenLife);
+            (_, string session, _) = Exchange(token, account, login);
+
+            Assert.That(Store.FindSession(session).Kind, Is.EqualTo(WebSessionKind.Token));
+        }
+
+        [Test]
+        public void ATokenRecordIsNotAPageSession()
+        {
+            Assert.Catch<ArgumentException>(() => Store.OpenPageSession(Hash(), Record(Guid.NewGuid(), Guid.NewGuid()), SessionLife));
+        }
+
+        [Test]
+        public void EndingALoginSessionNeverEndsAPageSessionAndTheViewersTokenSessionsGoOnEndingAsTheyDid()
+        {
+            Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+            string token = Hash();
+            Store.PutSignIn(token, account, login, TokenLife);
+            (_, string tokenSession, _) = Exchange(token, account, login);
+            string page = OpenPage(account);
+
+            int ended = Store.EndLoginSession(account, login);
+
+            Assert.That(ended, Is.EqualTo(1));
+            Assert.That(Store.FindSession(tokenSession), Is.Null);
+            Assert.That(Store.FindSession(page), Is.Not.Null, "a viewer logout is not a page session's end");
+            Assert.That(Store.EndLoginSession(account, WebSessionRules.PageLogin), Is.EqualTo(0), "no login session is not a login session to end");
+            Assert.That(Store.FindSession(page), Is.Not.Null);
+        }
+
+        [Test]
+        public void ANewTokenSessionEndsTheOtherLoginSessionsTokenSessionsAndLeavesPageSessionsAlone()
+        {
+            Guid account = Guid.NewGuid(), older = Guid.NewGuid(), newer = Guid.NewGuid();
+            string a = Hash(), b = Hash();
+            Store.PutSignIn(a, account, older, TokenLife);
+            (_, string oldSession, _) = Exchange(a, account, older);
+            string page = OpenPage(account);
+            Store.PutSignIn(b, account, newer, TokenLife);
+
+            (_, string newSession, bool opened) = Exchange(b, account, newer);
+
+            Assert.That(opened, Is.True);
+            Assert.That(Store.FindSession(oldSession), Is.Null);
+            Assert.That(Store.FindSession(newSession), Is.Not.Null);
+            Assert.That(Store.FindSession(page), Is.Not.Null, "a new login does not end the page's session");
+        }
+
+        [Test]
+        public void EndingAnAccountEndsItsPageSessionsAndItsTokenSessionsAndNoOneElses()
+        {
+            Guid account = Guid.NewGuid(), other = Guid.NewGuid(), login = Guid.NewGuid();
+            string token = Hash();
+            Store.PutSignIn(token, account, login, TokenLife);
+            (_, string tokenSession, _) = Exchange(token, account, login);
+            string page = OpenPage(account);
+            string theirs = OpenPage(other);
+
+            int ended = Store.EndAccount(account);
+
+            Assert.That(ended, Is.EqualTo(2));
+            Assert.That(Store.FindSession(tokenSession), Is.Null);
+            Assert.That(Store.FindSession(page), Is.Null);
+            Assert.That(Store.FindSession(theirs), Is.Not.Null);
+        }
+
+        [Test]
+        public void EndingOnePageSessionEndsThatOneAndNoOther()
+        {
+            Guid account = Guid.NewGuid();
+            string first = OpenPage(account), second = OpenPage(account);
+
+            Assert.That(Store.EndSession(first), Is.True);
+
+            Assert.That(Store.FindSession(first), Is.Null);
+            Assert.That(Store.FindSession(second), Is.Not.Null);
+        }
+
+        [Test]
+        public async Task APageSessionEndsAtItsLife()
+        {
+            Guid account = Guid.NewGuid();
+            string session = Hash();
+            Store.OpenPageSession(session, PageRecord(account), ShortLife);
+            Assert.That(Store.FindSession(session), Is.Not.Null);
+
+            await Pass(ShortLife + TimeSpan.FromSeconds(1));
+
+            Assert.That(Store.FindSession(session), Is.Null);
+        }
+
+        [Test]
+        public void AnAccountHoldsAtMostEightPageSessionsAndAnotherSignInEndsTheOldestNotTheNewOneAndNoTokenSession()
+        {
+            Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+            string token = Hash();
+            Store.PutSignIn(token, account, login, TokenLife);
+            (_, string tokenSession, _) = Exchange(token, account, login);
+            string[] pages = new string[WebSessionRules.MaxSessionsPerAccount];
+            for (int i = 0; i < pages.Length; i++)
+                pages[i] = OpenPage(account);
+
+            string ninth = OpenPage(account);
+
+            Assert.That(Store.FindSession(ninth), Is.Not.Null, "the newest sign-in always works: the page of a stranger's tries cannot lock the owner out");
+            Assert.That(Store.FindSession(pages[0]), Is.Null, "the oldest ended");
+            Assert.That(pages.Skip(1).Select(p => Store.FindSession(p) != null), Is.All.True);
+            Assert.That(Store.FindSession(tokenSession), Is.Not.Null, "the viewer's token session is not counted and not touched");
+        }
+
+        [Test]
+        public void ASignInStepIsTakenOnceWithTheAccountAndTheTriesLeft()
+        {
+            Guid account = Guid.NewGuid();
+            string step = Hash();
+            Store.PutSignInStep(step, account, 2, Binding, TimeSpan.FromMinutes(5));
+
+            SignInStep? taken = Store.TakeSignInStep(step);
+
+            Assert.That(taken, Is.Not.Null);
+            Assert.That((taken.Value.Account, taken.Value.Tries, taken.Value.Binding), Is.EqualTo((account, 2, Binding)), "the step comes back with the browser binding it was kept with");
+            Assert.That(Store.TakeSignInStep(step), Is.Null, "a step is used once");
+            Assert.That(Store.TakeSignInStep(Hash()), Is.Null, "a made-up step is nothing");
+        }
+
+        [Test]
+        public async Task ASignInStepLapsesAtItsLife()
+        {
+            string step = Hash();
+            Store.PutSignInStep(step, Guid.NewGuid(), 3, Binding, ShortLife);
+
+            await Pass(ShortLife + TimeSpan.FromSeconds(1));
+
+            Assert.That(Store.TakeSignInStep(step), Is.Null);
+        }
+
+        [Test]
+        public void ASignInStepOfALifeOutsideTheBoundsIsRefusedAndIsNeverASession()
+        {
+            Assert.Catch<ArgumentOutOfRangeException>(() => Store.PutSignInStep(Hash(), Guid.NewGuid(), 3, Binding, TimeSpan.Zero));
+            Assert.Catch<ArgumentOutOfRangeException>(() => Store.PutSignInStep(Hash(), Guid.NewGuid(), 3, Binding, WebSessionRules.MaxStepLife + TimeSpan.FromSeconds(1)));
+            string step = Hash();
+            Store.PutSignInStep(step, Guid.NewGuid(), 3, Binding, TimeSpan.FromMinutes(5));
+            Assert.That(Store.FindSession(step), Is.Null);
+        }
+
+        [Test]
+        public void ThePageGenerationStartsAtZero()
+        {
+            Assert.That(Store.ReadPageGeneration(), Is.EqualTo(0));
+        }
+
         [Test]
         public void ALifetimeOutsideTheBoundsIsRefused()
         {
@@ -407,6 +593,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         {
             // The one key is shared by every test of the server's life; each starts from none.
             await Inspect.KeyDeleteAsync("halcyon:websessiongen:0");
+            await Inspect.KeyDeleteAsync("halcyon:websessiongen:1");
         }
 
         [OneTimeTearDown]
@@ -567,6 +754,64 @@ namespace Halcyon.UserServer.Tests.WebSession
             await Inspect.StringSetAsync("halcyon:websessiongen:0", "not a number");
 
             Assert.Catch<Exception>(() => m_store.ReadGeneration(), "a planted value must not read as generation 0, which would bring old sessions back");
+        }
+
+        [Test]
+        public async Task StartingWithTheSignInPageOffRaisesThePageGenerationInItsOwnKeyAndLeavesTheTokenGenerationAlone()
+        {
+            string session = OpenPage(Guid.NewGuid(), 0);
+            Assert.That(m_store.ReadPageGeneration(), Is.EqualTo(0));
+
+            Assert.That(RespWebSessionStore.BumpPageGeneration(m_shared), Is.EqualTo(1));
+            Assert.That(RespWebSessionStore.BumpPageGeneration(m_shared), Is.EqualTo(2));
+
+            Assert.That(m_store.ReadPageGeneration(), Is.EqualTo(2));
+            Assert.That(m_store.ReadGeneration(), Is.EqualTo(0), "the viewer's sessions have their own generation");
+            Assert.That(await Inspect.StringGetAsync("halcyon:websessiongen:1"), Is.EqualTo((RedisValue)"2"));
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:websessiongen:1"), Is.Null);
+            Assert.That(m_store.FindSession(session), Is.Not.Null, "the bump touches no other key: the service refuses the record of the older generation");
+        }
+
+        [Test]
+        public async Task APageSessionIsIndexedWithAMarkAndASignInStepKeepsItsLifeAndHoldsNoValueOfItsOwn()
+        {
+            Guid account = Guid.NewGuid();
+            string sessionText = WebSessionRules.NewValue();
+            string session = WebSessionRules.Hash(sessionText);
+            m_store.OpenPageSession(session, PageRecord(account), SessionLife);
+
+            HashEntry[] index = await Inspect.HashGetAllAsync("halcyon:websessionof:" + account.ToString("D"));
+            Assert.That(index.Select(e => (string)e.Name), Is.EqualTo(new[] { session }));
+            Assert.That(index.Single().Value.ToString(), Does.EndWith("|p"), "a page session is told from a viewer's token session in the index");
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:websession:" + session), Is.Not.Null.And.GreaterThan(TimeSpan.FromHours(11)));
+
+            string stepText = WebSessionRules.NewValue();
+            string step = WebSessionRules.Hash(stepText);
+            m_store.PutSignInStep(step, account, 3, Binding, TimeSpan.FromMinutes(5));
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:websigninstep:" + step), Is.Not.Null.And.LessThanOrEqualTo(TimeSpan.FromMinutes(5)).And.GreaterThan(TimeSpan.FromMinutes(4)));
+            Assert.That(m_store.TakeSignInStep(step), Is.Not.Null);
+            Assert.That(await Inspect.KeyExistsAsync("halcyon:websigninstep:" + step), Is.False, "read and deleted in one step");
+
+            IServer server = m_inspector.GetServer(m_inspector.GetEndPoints().Single());
+            foreach (RedisKey key in server.Keys(pattern: "halcyon:websession*").Concat(server.Keys(pattern: "halcyon:websigninstep*")))
+                Assert.That(key.ToString(), Does.Not.Contain(sessionText).And.Not.Contain(stepText));
+        }
+
+        [Test]
+        public async Task AnIndexEntryOfAPageSessionIsNeverCountedAgainstATokenSessionOrEndedByALoginSession()
+        {
+            Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+            string page = OpenPage(account);
+            for (int i = 0; i < WebSessionRules.MaxSessionsPerAccount; i++)
+            {
+                string t = Hash();
+                m_store.PutSignIn(t, account, login, TokenLife);
+                Assert.That(Exchange(t, account, login).Opened, Is.True, "eight token sessions fit beside a page session");
+            }
+
+            Assert.That(m_store.EndLoginSession(account, login), Is.EqualTo(WebSessionRules.MaxSessionsPerAccount));
+            Assert.That(m_store.FindSession(page), Is.Not.Null);
+            Assert.That(await Inspect.HashLengthAsync("halcyon:websessionof:" + account.ToString("D")), Is.EqualTo(1));
         }
 
         [Test]

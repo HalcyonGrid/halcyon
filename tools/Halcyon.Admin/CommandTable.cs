@@ -758,6 +758,7 @@ namespace Halcyon.Admin
                 Group = "agent", Verb = "logoff", Method = "POST", Route = "/v1/users/{id}/logoff", Needs = "sessions:write", Idempotent = true,
                 View = ViewSpec.Record("loggedOff"),
                 Summary = "Logs an account off the grid, by account id (point --url at the user server): the region it is in is told to log the agent off, and the agent is marked offline.",
+                Note = "a log-off does not end the browser sessions made on the grid pages' sign-in page. If the account may be in the wrong hands and the grid has the sign-in page, also run: halcyon-admin user end-web-sessions USER",
                 Params = new[] { AccountId(), Body("message", ParamType.String, "What the agent is shown (1 to 230 characters of plain text). Default: a standard text.", arg: "TEXT") },
             },
 

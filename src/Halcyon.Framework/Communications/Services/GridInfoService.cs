@@ -138,6 +138,7 @@ namespace Halcyon.Framework.Communications.Services
             PublishGridPages(configSource);
             PrepareRegister(configSource);
             PublishPasswordReset(configSource);
+            PublishAccountPage(configSource);
             _log.InfoFormat("[GridInfoService] Grid info service initialized with {0} keys", _info.Count);
 
         }
@@ -190,6 +191,19 @@ namespace Halcyon.Framework.Communications.Services
                 _log.Info("[GridInfoService] " + note);
             if (address != null)
                 _info[GridPagesUrls.PasswordKey] = address;
+        }
+
+        /// <summary>
+        /// The resident's account page (ADR 0051, the note of 2026-12-15): <c>account</c> is the page on <c>[GridPages] public_url</c> while the sign-in page is on, unless the operator set <c>[GridInfo] account</c> themselves. No viewer
+        /// reads the key today; a viewer that hands its sign-in cookie to its browsers, or shows an Account menu item for another grid, could use it with no further change here. Decided once, as the other page keys are.
+        /// </summary>
+        private void PublishAccountPage(IConfigSource configSource)
+        {
+            string address = GridPagesUrls.AccountPage(configSource, out string note);
+            if (note != null)
+                _log.Info("[GridInfoService] " + note);
+            if (address != null)
+                _info[GridPagesUrls.AccountKey] = address;
         }
 
         private void IssueWarning()

@@ -34,7 +34,7 @@ namespace Halcyon.SharedStore.Tests
                 .OrderBy(n => n).ToArray();
 
             Assert.That(SharedKeys.All.Select(n => n.Name).OrderBy(n => n), Is.EqualTo(declared));
-            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens", "websession", "websessiongen", "websessionof", "websignin", "websigninused" }));
+            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens", "websession", "websessiongen", "websessionof", "websignin", "websigninstep", "websigninused" }));
         }
 
         [Test]

@@ -89,6 +89,8 @@ work: exit 1, with the command that revokes them), `no_store` (this process has 
 **Destructive commands** (`user delete`, `region delete`, `role-template delete`, `access remove-all`, `token revoke-all`, `im revoke`, and `process shutdown` and `process restart`, which stop a whole process) ask `Type yes to go on` at a terminal; in a
 script they need `--yes`, and without it exit with 2. (The typed operations add the server-side `confirm` field, `--idempotency-key`, `--wait` and `--all`: [below](#typed-operations). A stop has **both** guards: the `--yes` question here and the server's `confirm`. `--dry-run` exists on the commands whose routes can count what they would do; the commands here have none.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
 
+**A log-off does not end browser sessions.** `agent logoff USER` logs the account's viewer off, and a session that the grid pages' sign-in page made stands (it is bound to no viewer login, by design). The command cannot know whether the grid has the sign-in page, so it always says so on standard error after it succeeds (`halcyon-admin: note: ...`, never on standard output, so a script that parses the answer is not affected) and names the command that ends them, `user end-web-sessions USER`. For an account that may be in the wrong hands, run both.
+
 **Retries.** A read (`GET`) and `login` are tried again, at most twice, when the server answers `503` with a `Retry-After` of at most ten seconds (`429` for a read as
 well); nothing else is ever repeated, so a write is never sent twice.
 

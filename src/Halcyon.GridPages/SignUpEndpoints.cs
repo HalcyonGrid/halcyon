@@ -558,7 +558,7 @@ namespace Halcyon.GridPages
         private static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string bodyHtml)
         {
             Harden(context);
-            string html = PageLayout.Wrap("Sign up - " + PageDefaults.Name(settings), "<h1>Sign up</h1>\n" + bodyHtml);
+            string html = PageLayout.Wrap("Sign up - " + PageDefaults.Name(settings), "<h1>Sign up</h1>\n" + bodyHtml, await AccountBar.LineAsync(context));
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = status;
             context.Response.ContentType = "text/html; charset=utf-8";

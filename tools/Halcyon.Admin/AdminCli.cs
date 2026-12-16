@@ -174,6 +174,8 @@ namespace Halcyon.Admin
                 }
 
                 int code = Show(env, command, response, json, tokenFile, plan.Xml);
+                if (command.Note != null && code == ExitCodes.Ok)
+                    env.Error.WriteLine("halcyon-admin: note: " + command.Note);
                 if (response.Replayed)
                     env.Error.WriteLine("halcyon-admin: note: the server had already answered this --idempotency-key; this is its first answer and nothing ran again.");
                 if (command.StartsJob && line.Has("wait") && response.Status == 202 && code == ExitCodes.Ok)

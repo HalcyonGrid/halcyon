@@ -29,7 +29,7 @@ namespace Halcyon.Grid.UserServer.Modules
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), terms/current, session/exchange, session/check and session/end (with the browser session service),
+        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), terms/current, session/exchange, session/check, session/end and session/options (with the browser session service), session/sign-in and session/sign-in-code (with the sign-in page),
         // and the resident calls account/invites, account/terms, account/password and account/two-factor (each with its service, which the user server gives only while the browser session is on: the resident is the account of the call's session value).
 
         /// <summary>Where the routes are: the one prefix, versioned.</summary>
@@ -49,7 +49,7 @@ namespace Halcyon.Grid.UserServer.Modules
         private long m_lastReport = Environment.TickCount64;
 
         public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null, WebSessionService webSessions = null,
-            AccountInviteService invites = null, AccountTermsService accountTerms = null, AccountPasswordService accountPassword = null, AccountTwoFactorService accountTwoFactor = null, PasswordResetService passwordReset = null)
+            AccountInviteService invites = null, AccountTermsService accountTerms = null, AccountPasswordService accountPassword = null, AccountTwoFactorService accountTwoFactor = null, PasswordResetService passwordReset = null, WebSignInService signIn = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -84,6 +84,14 @@ namespace Halcyon.Grid.UserServer.Modules
                 m_routes[Prefix + "session/exchange"] = webSessions.Exchange;
                 m_routes[Prefix + "session/check"] = webSessions.Check;
                 m_routes[Prefix + "session/end"] = webSessions.End;
+                // The pages ask whether the sign-in page works (it names no one), so that they show the link and the form only then.
+                m_routes[Prefix + "session/options"] = webSessions.Options;
+            }
+            // The sign-in page (ADR 0051, the note of 2026-12-15, item C6): given only while [WebSession] sign_in_page is on, as the other session routes are given only with the browser session.
+            if (webSessions != null && signIn != null)
+            {
+                m_routes[Prefix + "session/sign-in"] = signIn.SignIn;
+                m_routes[Prefix + "session/sign-in-code"] = signIn.SignInCode;
             }
 
             // The resident calls (ADR 0051 decision 11, brief 123 item C4 stage 3; review M2 of item C1). Each takes the resident from the browser session's value in the call and asks the password again for a change: a holder

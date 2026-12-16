@@ -298,8 +298,11 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         /// <summary>The name of the cookie the grid's grid pages make for a signed-in browser (<c>GridPages</c> <c>SessionCookie.Name</c>): never given to a script.</summary>
         public const string SessionCookieName = "halcyon_session";
 
+        /// <summary>The name a session the sign-in page made has on an https grid (<c>GridPages</c> <c>SessionCookie.HostName</c>): never given to a script either.</summary>
+        public const string HostSessionCookieName = "__Host-halcyon_session";
+
         /// <summary>
-        /// A <c>Cookie</c> header's value without the pair named <see cref="SessionCookieName"/> (compared exactly, as cookie names are case-sensitive; every pair of that name goes), the others kept in their order and
+        /// A <c>Cookie</c> header's value without the pairs named <see cref="SessionCookieName"/> or <see cref="HostSessionCookieName"/> (compared exactly, as cookie names are case-sensitive; every pair of those names goes), the others kept in their order and
         /// joined by <c>"; "</c>. Empty when that was the only cookie; a header that held none of that name is returned as it was.
         /// </summary>
         public static string WithoutTheSessionCookie(string cookieHeader)
@@ -316,7 +319,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                     continue;
                 int equals = pair.IndexOf('=');
                 string name = equals < 0 ? pair : pair.Substring(0, equals);
-                if (String.Equals(name, SessionCookieName, StringComparison.Ordinal))
+                if (String.Equals(name, SessionCookieName, StringComparison.Ordinal) || String.Equals(name, HostSessionCookieName, StringComparison.Ordinal))
                 {
                     dropped = true;
                     continue;

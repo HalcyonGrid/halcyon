@@ -17,6 +17,9 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public bool AllowPlainHttp { get; set; }
 
+        /// <summary>The sign-in form on the grid pages (ADR 0051, the note of 2026-12-15): any browser may make a session of its own by typing the account's name and password. It works only while <see cref="Enabled"/> is on and its conditions hold.</summary>
+        public bool SignInPage { get; set; }
+
         public int SignInTokenSeconds { get; set; } = 120;
 
         public int MaxHours { get; set; } = 12;
@@ -29,6 +32,7 @@ namespace Halcyon.Grid.UserServer.Modules
             {
                 Enabled = Switch(config, "enabled"),
                 AllowPlainHttp = Switch(config, "allow_plain_http"),
+                SignInPage = Switch(config, "sign_in_page"),
                 SignInTokenSeconds = Range(config, "signin_token_seconds", 120, 10, 600),
                 MaxHours = Range(config, "max_hours", 12, 1, 168),
             };

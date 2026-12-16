@@ -261,6 +261,55 @@ namespace Halcyon.Framework.Tests
             Assert.That(GridPagesUrls.ForGridInfo(Config("[PasswordReset]\nchannels = [\"operator_code\"]\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n")).Added.Keys, Is.EquivalentTo(AllFive), "the five page keys are as they were");
         }
 
+        // The resident's account page: account (ADR 0051, the note of 2026-12-15, brief 123 item C6)
+
+        [Test]
+        public void WithTheSignInPageOnAndAPublicUrlAccountIsTheAccountPage()
+        {
+            string toml = "[WebSession]\nenabled = true\nsign_in_page = true\n[GridPages]\npublic_url = \"https://grid.example/pages/\"\n";
+
+            Assert.That(GridInfoOf(toml).SelectSingleNode("/gridinfo/account").InnerText, Is.EqualTo("https://grid.example/pages/account"));
+            GridInfoService service = new GridInfoService(Config(toml));
+            Assert.That(((System.Collections.Hashtable)service.XmlRpcGridInfoMethod(null, null).Value)["account"], Is.EqualTo("https://grid.example/pages/account"));
+        }
+
+        [TestCase("[WebSession]\nenabled = true\n")]
+        [TestCase("[WebSession]\nsign_in_page = true\n")]
+        [TestCase("[WebSession]\nenabled = true\nsign_in_page = false\n")]
+        [TestCase("")]
+        public void WithoutBothSwitchesTheKeyIsAbsentAsToday(string web)
+        {
+            Assert.That(GridInfoOf(web + "[GridPages]\npublic_url = \"http://pages.example\"\n").SelectSingleNode("/gridinfo/account"), Is.Null);
+        }
+
+        [Test]
+        public void WithBothSwitchesAndNoPublicUrlThereIsNoPageToPointAtSoNothingIsPublished()
+        {
+            Assert.That(GridInfoOf("[WebSession]\nenabled = true\nsign_in_page = true\n[GridInfo]\nlogin = \"http://login.example/\"\n").SelectSingleNode("/gridinfo/account"), Is.Null);
+        }
+
+        [Test]
+        public void AnExplicitGridInfoAccountWinsEvenWhenEmptyAndIsNamedInTheNote()
+        {
+            Assert.That(GridInfoOf("[GridInfo]\naccount = \"http://toolkit.example/me\"\n[WebSession]\nenabled = true\nsign_in_page = true\n[GridPages]\npublic_url = \"http://pages.example\"\n")
+                .SelectSingleNode("/gridinfo/account").InnerText, Is.EqualTo("http://toolkit.example/me"));
+            Assert.That(GridInfoOf("[GridInfo]\naccount = \"\"\n[WebSession]\nenabled = true\nsign_in_page = true\n[GridPages]\npublic_url = \"http://pages.example\"\n")
+                .SelectSingleNode("/gridinfo/account").InnerText, Is.EqualTo(""));
+            string address = GridPagesUrls.AccountPage(Config("[GridInfo]\naccount = \"x\"\n[WebSession]\nenabled = true\nsign_in_page = true\n[GridPages]\npublic_url = \"http://pages.example\"\n"), out string note);
+            Assert.That(address, Is.Null);
+            Assert.That(note, Does.Contain("[GridInfo] account"));
+        }
+
+        [Test]
+        public void PublishingAccountChangesNoOtherKey()
+        {
+            XmlDocument without = GridInfoOf("[GridPages]\npublic_url = \"http://pages.example:8009\"\n");
+            XmlDocument with = GridInfoOf("[WebSession]\nenabled = true\nsign_in_page = true\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n");
+
+            Assert.That(with.SelectNodes("/gridinfo/*").Cast<XmlNode>().Select(n => n.Name).Except(new[] { "account" }),
+                Is.EquivalentTo(without.SelectNodes("/gridinfo/*").Cast<XmlNode>().Select(n => n.Name)));
+        }
+
         // Where the terms dialog of a viewer is pointed (ADR 0051 decision 8.5): the page get_grid_info calls tos.
 
         [Test]

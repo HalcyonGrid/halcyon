@@ -1050,6 +1050,9 @@ namespace Halcyon.GridPages.Tests
                 yield return new ExemptProbe("GET", route);
             yield return new ExemptProbe("HEAD", "/password-reset");
             yield return new ExemptProbe("POST", "/password-reset", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+            yield return new ExemptProbe("GET", "/account/sign-in");
+            yield return new ExemptProbe("HEAD", "/account/sign-in");
+            yield return new ExemptProbe("POST", "/account/sign-in", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
             yield return new ExemptProbe("HEAD", "/signup");
             yield return new ExemptProbe("POST", "/signup", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
             yield return new ExemptProbe("HEAD", "/signup/status");

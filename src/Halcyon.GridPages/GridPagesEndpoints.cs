@@ -41,14 +41,14 @@ namespace Halcyon.GridPages
                 app.MapMethods("/" + pageName, GetAndHead, async (HttpContext context) =>
                 {
                     PageContent page = await pages.GetAsync(pageName, context.RequestAborted);
-                    await WriteHtml(context, page.Body, page.IsBuiltInLayout, PageMaxAgeSeconds);
+                    await WriteHtml(context, page.Body, page.IsBuiltInLayout, PageMaxAgeSeconds, "/" + pageName);
                 });
             }
 
             app.MapMethods("/status", GetAndHead, async (HttpContext context) =>
             {
                 StatusReply reply = await status.GetAsync(context.RequestAborted);
-                await WriteHtml(context, PageLayout.Wrap(PageDefaults.Title("status", settings), PageDefaults.StatusPage(reply)), true, StatusMaxAgeSeconds);
+                await WriteHtml(context, PageLayout.Wrap(PageDefaults.Title("status", settings), PageDefaults.StatusPage(reply)), true, StatusMaxAgeSeconds, "/status");
             });
 
             // The one route behind the region token: who answers and which contract it speaks. It gives the host's token machinery something real to guard
@@ -62,11 +62,26 @@ namespace Halcyon.GridPages
             context.Response.Headers["Cache-Control"] = "public, max-age=" + maxAgeSeconds.ToString(CultureInfo.InvariantCulture);
         }
 
-        private static async Task WriteHtml(HttpContext context, string html, bool builtInLayout, int maxAgeSeconds)
+        private static async Task WriteHtml(HttpContext context, string html, bool builtInLayout, int maxAgeSeconds, string path)
         {
             Harden(context, maxAgeSeconds);
             if (builtInLayout)
                 context.Response.Headers["Content-Security-Policy"] = PageLayout.ContentSecurityPolicy;
+
+            // The sign-in line (ADR 0051, the note of 2026-12-15): only while the user server says the sign-in page is on, only in the built-in layout (a document an operator wrote whole is theirs), and only a request that
+            // carries a cookie costs a session check. With the switch off, nothing here changes a byte or a header.
+            AccountBar bar = builtInLayout ? AccountBar.Of(context) : null;
+            AccountBarState state = bar == null ? null : await bar.StateAsync(context, path);
+            if (state != null)
+            {
+                html = PageLayout.WithAccountBar(html, state.Html);
+                AccountBar.VaryOnCookie(context);
+                if (state.SignedIn)
+                {
+                    // A page that names a resident and holds the sign-out form is never kept by a cache, and has the policy that lets that form post to this site.
+                    PageSecurity.Harden(context);
+                }
+            }
 
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = StatusCodes.Status200OK;

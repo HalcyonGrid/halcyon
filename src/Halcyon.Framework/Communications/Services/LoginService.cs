@@ -923,15 +923,19 @@ namespace Halcyon.Framework.Communications.Services
 
         private long m_lastFailClosedLogMs = Environment.TickCount64 - 120000;
 
-        /// <summary>Counts a failed login, and holds the answer back as long as the throttle says (the name's failures from everywhere slow it; a correct password is never held).</summary>
-        private void ThrottleFailed(LoginThrottle throttle, LoginSubject subject, IPAddress address)
+        /// <summary>
+        /// Counts a failed login, and holds the answer back as long as the throttle says (the name's failures from everywhere slow it; a correct password is never held). With <paramref name="holdBack"/> false the failure is
+        /// counted all the same but the answer is not held: the sign-in on the grid pages needs that, because the slowing is by the name's account when the name is one and by its spelling when it is not, so a held answer
+        /// would tell a visitor which spellings are accounts (review M2 of item C6).
+        /// </summary>
+        private void ThrottleFailed(LoginThrottle throttle, LoginSubject subject, IPAddress address, bool holdBack = true)
         {
             if (throttle == null)
                 return;
             try
             {
                 TimeSpan slowing = BoundedWait.Run(throttle.FailedAsync(subject, address), ThrottleTimeout);
-                if (slowing > TimeSpan.Zero)
+                if (holdBack && slowing > TimeSpan.Zero)
                     System.Threading.Thread.Sleep(slowing);
             }
             catch (Exception e)
@@ -1061,7 +1065,68 @@ namespace Halcyon.Framework.Communications.Services
             return CheckPassword(new Lazy<UserProfileData>(() => account), account.FirstName + " " + account.SurName, password, address ?? IPAddress.None, "password check", page: true);
         }
 
-        private bool CheckPassword(Lazy<UserProfileData> account, string spelling, string password, IPAddress address, string what, bool page = false)
+        /// <summary>
+        /// The password of a sign-in on the grid pages (ADR 0051, the note of 2026-12-15, brief 123 item C6): checked as the viewer login's is, through <see cref="Gate"/> and <see cref="Throttle"/> (the same counters, by the account and by
+        /// <paramref name="address"/>, so tries on the page and in the viewer add up), before any password is looked at. A try over a limit, a gate that is full, an unknown name and a wrong password are all <see cref="SignInPasswordResult.Refused"/>, after the time of a check;
+        /// counters that cannot be read, and no throttle at all, refuse the try (a public form is a place to guess: the viewer's own login fails open, this does not); an account that could not be looked up is <see cref="SignInPasswordResult.LookupFailed"/>
+        /// and counts nothing. A right password forgets the failures, as a login does. A wrong password is counted but its answer is <b>not held back</b> by the name's slowing (the viewer login's is), so every refusal takes the time of one check. <paramref name="account"/> is the account found, or null.
+        /// </summary>
+        public SignInPasswordResult CheckSignInPassword(string firstname, string lastname, string password, IPAddress address, out UserProfileData account)
+        {
+            account = null;
+            // A public password form with no throttle is unlimited by address and account, so with none (<c>[Security] throttle_viewer_logins = false</c>) every try is refused (review L1 of item C6); the page is off then as well.
+            if (Throttle == null)
+                return SignInPasswordResult.Refused;
+
+            Lazy<UserProfileData> lookup = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
+            try
+            {
+                bool good = CheckPassword(lookup, firstname + " " + lastname, password ?? String.Empty, address ?? IPAddress.None, "sign-in", failClosed: true, holdBack: false);
+                account = lookup.IsValueCreated ? lookup.Value : null;
+                return good && account != null ? SignInPasswordResult.Good : SignInPasswordResult.Refused;
+            }
+            catch (AccountLookupFailedException)
+            {
+                // Not a wrong name or password, so nothing was counted. The answer takes as long as any other refusal.
+                m_log.Warn("[LOGIN END]: The account of a sign-in on the pages could not be looked up; the sign-in is refused.");
+                SpendTheTimeOfACheck();
+                return SignInPasswordResult.LookupFailed;
+            }
+        }
+
+        /// <summary>Whether the grid's login level lets the account log in now (<see cref="MinLoginLevel"/>, the same rule the viewer login applies after the password).</summary>
+        public bool LoginLevelAllows(UserProfileData account)
+        {
+            if (account == null)
+                throw new ArgumentNullException(nameof(account));
+            return account.GodLevel >= MinLoginLevel;
+        }
+
+        /// <summary>
+        /// What a sign-in on the pages does about the second factor of an account whose password has passed: the same reading of the account's state as the viewer login's (<see cref="CheckTheSecondFactor"/>), including the copy
+        /// with the switch off that refuses an account another copy gave a second factor. A state that cannot be read is <see cref="SignInSecondFactor.Unavailable"/>, never "none".
+        /// </summary>
+        public SignInSecondFactor SecondFactorForSignIn(UserProfileData account)
+        {
+            if (account == null)
+                throw new ArgumentNullException(nameof(account));
+
+            AccountTwoFactor factor = TwoFactor;
+            if (factor == null)
+                return SwitchOffRefuses(account.ID.Guid) ? SignInSecondFactor.Unavailable : SignInSecondFactor.None;
+
+            try
+            {
+                return factor.IsOn(account.ID.Guid) ? SignInSecondFactor.Required : SignInSecondFactor.None;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[LOGIN END]: The second factor of account {0} could not be looked at for a sign-in on the pages ({1}); the sign-in is refused.", account.ID.Guid, e.GetType().Name);
+                return SignInSecondFactor.Unavailable;
+            }
+        }
+
+        private bool CheckPassword(Lazy<UserProfileData> account, string spelling, string password, IPAddress address, string what, bool page = false, bool failClosed = false, bool holdBack = true)
         {
             LoginGate gate = Gate;
             IDisposable slot = gate.TryEnter(address, out GateRefusal refusal);
@@ -1087,7 +1152,7 @@ namespace Halcyon.Framework.Communications.Services
             try
             {
                 bool unreadable;
-                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, spelling), address, page ? what : null, out unreadable);
+                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, spelling), address, page || failClosed ? what : null, out unreadable);
                 if (!throttled.Allowed)
                 {
                     if (!unreadable)
@@ -1127,7 +1192,7 @@ namespace Halcyon.Framework.Communications.Services
             }
             else
             {
-                ThrottleFailed(throttle, throttled.Subject, address);
+                ThrottleFailed(throttle, throttled.Subject, address, holdBack);
                 if (page)
                     PageThrottle(throttle, () => throttle.PageFailedAsync(throttled.Subject));
             }

@@ -207,6 +207,20 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        public async Task ALogOffSaysOnStandardErrorThatTheSignInPagesBrowserSessionsStandAndNamesTheCommandThatEndsThem()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"loggedOff\":true}");
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+
+            CliResult result = await Cli.Run(Shell(), new[] { "agent", "logoff", id }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(result.Error, Does.Contain("user end-web-sessions").And.Contain("does not end the browser sessions"));
+            Assert.That(result.Out, Does.Not.Contain("end-web-sessions"), "standard output is the answer and nothing else");
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("POST http://127.0.0.1:9701/v1/users/" + id + "/logoff"));
+        }
+
+        [Test]
         public async Task AnAccountsBrowserSessionsAreEndedByIdAndTheCountIsShown()
         {
             RecordingHandler handler = new RecordingHandler(200, "{\"ended\":3}");

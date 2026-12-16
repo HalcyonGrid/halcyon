@@ -48,6 +48,12 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>The <c>[GridInfo]</c> key the viewer's "forgot password" link is read from.</summary>
         public const string PasswordKey = "password";
 
+        /// <summary>Where the grid pages process serves the resident's account page.</summary>
+        public const string AccountPath = "/account";
+
+        /// <summary>The <c>[GridInfo]</c> key that names the resident's account page, for a viewer that reads it (none does today; ADR 0051, the note of 2026-12-15).</summary>
+        public const string AccountKey = "account";
+
         private GridPagesUrls(Dictionary<string, string> added, List<string> notes, List<string> warnings)
         {
             Added = added;
@@ -143,6 +149,37 @@ namespace Halcyon.Framework.Communications.Services
             }
 
             return publicUrl + PasswordResetPath;
+        }
+
+        /// <summary>
+        /// The address of the resident's account page for the grid info's <c>account</c> key (ADR 0051, the note of 2026-12-15, brief 123 item C6): <c>public_url</c> and <c>/account</c>, published only while <c>[WebSession] enabled</c> and
+        /// <c>[WebSession] sign_in_page</c> are both on and there is a usable <c>public_url</c>, unless the operator set <c>[GridInfo] account</c> (an explicit key always wins, even when empty; <paramref name="note"/> then says so). Decided
+        /// once, as the page keys are: the switches are configuration only. No viewer reads the key today.
+        /// </summary>
+        public static string AccountPage(IConfigSource source, out string note)
+        {
+            note = null;
+            IConfig web = source?.Configs["WebSession"];
+            if (!IsOn(web, "enabled") || !IsOn(web, "sign_in_page"))
+                return null;
+
+            string publicUrl = ReadPublicUrl(source, out string _);
+            if (publicUrl == null)
+                return null;
+
+            if (KeysOf(source.Configs["GridInfo"]).Contains(AccountKey))
+            {
+                note = "[GridInfo] account is set, so the grid pages' account page is not published.";
+                return null;
+            }
+
+            return publicUrl + AccountPath;
+        }
+
+        private static bool IsOn(IConfig config, string key)
+        {
+            string text = config?.Get(key);
+            return text != null && String.Equals(text.Trim(), "true", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

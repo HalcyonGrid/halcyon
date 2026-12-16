@@ -59,8 +59,12 @@ namespace Halcyon.UserServer.Tests
             return Profiles.TryGetValue(uuid, out UserProfileData profile) ? profile : null;
         }
 
+        /// <summary>Every account the layer read straight from storage (past the cache), in order.</summary>
+        public List<UUID> StorageReads { get; } = new List<UUID>();
+
         public override UserProfileData GetUserProfileFromStorage(UUID uuid)
         {
+            StorageReads.Add(uuid);
             return GetUserProfile(uuid, true);
         }
 

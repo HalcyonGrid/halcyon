@@ -206,6 +206,9 @@ namespace Halcyon.Admin
         /// <summary>The route sends no token (health, capabilities, login).</summary>
         public bool NeedsToken => Needs != "nothing";
 
+        /// <summary>A line printed to standard error after the command has succeeded (<c>halcyon-admin: note: ...</c>), for what the command does not do and the operator may think it did. Never in the answer, so a script reads the same output.</summary>
+        public string Note { get; init; }
+
         public string[] Examples { get; init; } = Array.Empty<string>();
 
         public string Name => Group == null ? Verb : Group + " " + Verb;

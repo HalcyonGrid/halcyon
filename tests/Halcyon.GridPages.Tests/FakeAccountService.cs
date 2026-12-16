@@ -74,6 +74,15 @@ namespace Halcyon.GridPages.Tests
 
                 if (path.Contains("/session/", StringComparison.Ordinal))
                 {
+                    if (path.EndsWith("/session/options", StringComparison.Ordinal) || path.EndsWith("/session/sign-in", StringComparison.Ordinal) || path.EndsWith("/session/sign-in-code", StringComparison.Ordinal))
+                    {
+                        // Without the sign-in page's switch the user server registers no such route in a build that has none (its own 404); with the page off it answers options with false and the two steps with closed.
+                        context.Response.StatusCode = SignInRoutes ? SignInStatus : 404;
+                        context.Response.ContentType = "application/json";
+                        await context.Response.WriteAsync(SignInRoutes ? SignInReply(path, body) : String.Empty);
+                        return;
+                    }
+
                     context.Response.StatusCode = SessionStatus;
                     context.Response.ContentType = "application/json";
                     await context.Response.WriteAsync(SessionReply(path, body));
@@ -137,6 +146,99 @@ namespace Halcyon.GridPages.Tests
         public IReadOnlyList<AccountServiceCall> SessionCalls(string route)
         {
             return Calls.Where(c => c.Path.EndsWith("/session/" + route, StringComparison.Ordinal)).ToArray();
+        }
+
+        // The sign-in page (ADR 0051, the note of 2026-12-15): session/options, session/sign-in and session/sign-in-code, as the user server answers them. One account signs in with one password (and a code when it has a second factor).
+
+        /// <summary>Whether the routes exist; off, every call to them is the host's <c>404</c> (a user server of a build that has no sign-in page).</summary>
+        public bool SignInRoutes { get; set; } = true;
+
+        /// <summary>The status of every answer of the three routes.</summary>
+        public int SignInStatus { get; set; } = 200;
+
+        /// <summary>The switch as <c>session/options</c> says it (<c>sign_in</c>); the two steps answer <c>closed</c> while it is off.</summary>
+        public bool SignInOn { get; set; }
+
+        /// <summary>The name (first, last) that signs in, as the form carries it (an empty last name is a single name).</summary>
+        public (string First, string Last) SignInAccount { get; set; } = ("Alice", "Jones");
+
+        /// <summary>The password of the account that signs in.</summary>
+        public const string SignInPassword = "sign in password 1";
+
+        /// <summary>Whether the account that signs in has two-factor login: a right password then gives a step, and the code <see cref="RightCode"/> the session.</summary>
+        public bool SignInSecondFactor { get; set; }
+
+        /// <summary>When set, the body the two steps answer with whatever was asked (a hostile or broken answer).</summary>
+        public string SignInOverride { get; set; }
+
+        /// <summary>The steps the stand-in has made and not yet taken, with the tries left and the browser binding they were made for (as the user server keeps them).</summary>
+        private readonly Dictionary<string, (int Tries, string Bind)> m_steps = new Dictionary<string, (int, string)>();
+
+        private string SignInReply(string path, string body)
+        {
+            if (path.EndsWith("/session/options", StringComparison.Ordinal))
+                return "{\"outcome\":\"ok\",\"sign_in\":" + (SignInOn ? "true" : "false") + "}";
+
+            if (SignInOverride != null)
+                return SignInOverride;
+
+            if (!SignInOn)
+                return "{\"outcome\":\"closed\"}";
+
+            string first = null, last = null, password = null, step = null, code = null, bind = null;
+            try
+            {
+                using (System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(body))
+                {
+                    string Read(string name) => document.RootElement.TryGetProperty(name, out System.Text.Json.JsonElement e) && e.ValueKind == System.Text.Json.JsonValueKind.String ? e.GetString() : null;
+                    first = Read("first");
+                    last = Read("last");
+                    password = Read("password");
+                    step = Read("step");
+                    code = Read("code");
+                    bind = Read("bind");
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+
+            lock (m_sessionLock)
+            {
+                if (path.EndsWith("/session/sign-in", StringComparison.Ordinal))
+                {
+                    bool name = String.Equals(first, SignInAccount.First, StringComparison.OrdinalIgnoreCase) && String.Equals(last ?? String.Empty, SignInAccount.Last, StringComparison.OrdinalIgnoreCase);
+                    if (!name || password != SignInPassword || bind == null)
+                        return "{\"outcome\":\"refused\"}";
+                    if (SignInSecondFactor)
+                    {
+                        string made = Random43();
+                        m_steps[made] = (3, bind);
+                        return "{\"outcome\":\"second_factor\",\"step\":\"" + made + "\"}";
+                    }
+
+                    return MakeSession();
+                }
+
+                if (step == null || !m_steps.Remove(step, out (int Tries, string Bind) taken) || taken.Bind != bind)
+                    return "{\"outcome\":\"refused\"}";
+                int tries = taken.Tries;
+                if (code == RightCode)
+                    return MakeSession();
+                if (tries <= 1)
+                    return "{\"outcome\":\"refused\"}";
+                string again = Random43();
+                m_steps[again] = (tries - 1, bind);
+                return "{\"outcome\":\"second_factor\",\"step\":\"" + again + "\"}";
+            }
+        }
+
+        private string MakeSession()
+        {
+            string session = Random43();
+            string anti = Random43();
+            m_alive[session] = anti;
+            return System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["outcome"] = "ok", ["session"] = session, ["anti_forgery"] = anti });
         }
 
         private static string Random43()
@@ -564,9 +666,25 @@ namespace Halcyon.GridPages.Tests
         /// <summary>Accept the request and never answer.</summary>
         public bool Hang { get; set; }
 
+        /// <summary>
+        /// The calls a page made about a visitor or a form. The one question the layout asks for itself, <c>session/options</c> ("is the sign-in page on?", once in fifteen seconds for a copy of the pages and about nobody),
+        /// is not among them, so the tests of what a page asks stay about what a page asks; <see cref="AllCalls"/> and <see cref="OptionsCalls"/> have it.
+        /// </summary>
         public IReadOnlyList<AccountServiceCall> Calls
         {
+            get { lock (m_calls) return m_calls.Where(c => !c.Path.EndsWith("/session/options", StringComparison.Ordinal)).ToArray(); }
+        }
+
+        /// <summary>Every call, the layout's question about the sign-in page included.</summary>
+        public IReadOnlyList<AccountServiceCall> AllCalls
+        {
             get { lock (m_calls) return m_calls.ToArray(); }
+        }
+
+        /// <summary>The questions "is the sign-in page on?".</summary>
+        public IReadOnlyList<AccountServiceCall> OptionsCalls
+        {
+            get { lock (m_calls) return m_calls.Where(c => c.Path.EndsWith("/session/options", StringComparison.Ordinal)).ToArray(); }
         }
 
         public async ValueTask DisposeAsync()

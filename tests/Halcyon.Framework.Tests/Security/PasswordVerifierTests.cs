@@ -379,6 +379,22 @@ namespace Halcyon.Framework.Tests.Security
         }
 
         [Test]
+        public void DenyCostsARightPasswordTheSameOneComputationAsAWrongOne()
+        {
+            PasswordVerifier verifier = Verifier(allowLegacy: false);
+            verifier.CheckUnknownAccount();    // makes the dummy hash
+
+            long before = verifier.Hasher.Computations;
+            Assert.That(verifier.Check(Legacy(), AsViewerSends(Password)).Outcome, Is.EqualTo(PasswordOutcome.LegacyDenied));
+            long right = verifier.Hasher.Computations - before;
+            before = verifier.Hasher.Computations;
+            Assert.That(verifier.Check(Legacy(), "wrong").Outcome, Is.EqualTo(PasswordOutcome.Rejected));
+            long wrong = verifier.Hasher.Computations - before;
+
+            Assert.That((right, wrong), Is.EqualTo((1L, 1L)), "a visitor who times the answer cannot tell the right password of a legacy account from a wrong one (review L7 of item C6)");
+        }
+
+        [Test]
         public void DenyGivesAWrongPasswordTheOrdinaryAnswerSoNothingIsRevealed()
         {
             Assert.That(Verifier(allowLegacy: false).Check(Legacy(), "wrong").Outcome, Is.EqualTo(PasswordOutcome.Rejected));

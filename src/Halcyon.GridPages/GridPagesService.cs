@@ -17,7 +17,7 @@ namespace Halcyon.GridPages
     /// <c>public_url</c> or is relative; SIGTERM turns readiness to 503 first (the host). Any number of copies behind a balancer give the answers one copy would,
     /// within those two bounds (ADR 0032, AGENTS.md rule 13).
     /// <para>
-    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c> (and <c>/signup</c>, <c>/signup/status</c> and <c>/password-reset</c>, the public forms, for <c>POST</c> too), and answers its one
+    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c> (and <c>/signup</c>, <c>/signup/status</c>, <c>/password-reset</c> and <c>/account/sign-in</c>, the public forms, for <c>POST</c> too), and answers its one
     /// <c>401</c> to every other request. <see cref="LogTag"/> is the one string that holds the name in a log line.
     /// </para>
     /// </summary>
@@ -89,6 +89,8 @@ namespace Halcyon.GridPages
             builder.ExemptFromToken(TokenExemptRoute.Exact(SignUpEndpoints.StatusPath, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
             // Password reset (ADR 0051 decision 9): the same kind of form. Without the account service token the page says "closed" and every post is refused; off on the user server (no route there) it says the same.
             builder.ExemptFromToken(TokenExemptRoute.Exact(PasswordResetEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
+            // The sign-in page (ADR 0051, the note of 2026-12-15): the same kind of form. While the user server says it is off, or when there is no account service token, it is the closed page and every post is refused.
+            builder.ExemptFromToken(TokenExemptRoute.Exact(SignInEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
             // The browser session (ADR 0051 decisions 10 and 11): pages for a visitor who holds a cookie. The viewer posts its sign-in token to /session; /account and /account/sign-out answer a visitor with no usable cookie with the
             // plain page, never the host's 401. The host bounds a POST (one content type, 16 KiB) and the routes check the rest.
             builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.SessionPath, TokenExemptionMode.Session, "GET", "HEAD", "POST"));
@@ -121,13 +123,21 @@ namespace Halcyon.GridPages
             // The one small memory of the pages (decision 17): a cost brake for made-up cookies, not state any request depends on.
             UnknownSessions unknownSessions = new UnknownSessions(TimeProvider.System);
 
-            builder.ConfigureServices(services => services.AddSingleton(status));
+            // The sign-in line of the layout (the sign-in page's switch, kept for fifteen seconds, and the session check of a request that has a cookie).
+            AccountBar accountBar = new AccountBar(accountService, unknownSessions, TimeProvider.System);
+
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton(status);
+                services.AddSingleton(accountBar);
+            });
             builder.MapRoutes(app =>
             {
                 GridPagesEndpoints.Map(app, settings, pages, status);
                 SignUpEndpoints.Map(app, settings, accountService, formTokens);
                 PasswordResetEndpoints.Map(app, settings, accountService, formTokens);
                 SessionEndpoints.Map(app, settings, accountService, unknownSessions);
+                SignInEndpoints.Map(app, settings, accountService, formTokens, unknownSessions);
             });
         }
     }

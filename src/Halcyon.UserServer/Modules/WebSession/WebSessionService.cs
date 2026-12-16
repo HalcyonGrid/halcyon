@@ -109,6 +109,22 @@ namespace Halcyon.Grid.UserServer.Modules
             return System.Threading.Interlocked.Read(ref m_generation);
         }
 
+        private long m_pageGeneration = -1;
+
+        /// <summary>
+        /// The generation of the sessions the sign-in page makes, read and kept as <see cref="Generation"/> is (a user server that starts with the page off raises the stored one, so a page session made before is no session
+        /// when the page is switched on again). Throws when it cannot be read; no page session is made or served until a read works.
+        /// </summary>
+        private long PageGeneration()
+        {
+            long kept = System.Threading.Interlocked.Read(ref m_pageGeneration);
+            if (kept >= 0)
+                return kept;
+            long read = m_store.ReadPageGeneration();
+            System.Threading.Interlocked.CompareExchange(ref m_pageGeneration, read, -1);
+            return System.Threading.Interlocked.Read(ref m_pageGeneration);
+        }
+
         /// <summary>
         /// Reads the generation now, at start-up, so that a store that cannot be asked is said in the log at once and not at the first login. False when it could not be read; the next call that needs it tries again, so there is no
         /// separate retry: no session is made or served until a read works.
@@ -118,6 +134,8 @@ namespace Halcyon.Grid.UserServer.Modules
             try
             {
                 Generation();
+                if (m_settings.SignInPage)
+                    PageGeneration();
                 return true;
             }
             catch (SharedStoreUnavailableException)
@@ -201,6 +219,10 @@ namespace Halcyon.Grid.UserServer.Modules
                     return Refused("replayed");
                 }
                 if (take.Outcome != SignInTakeOutcome.Taken)
+                    return Refused("refused");
+
+                // A token of the viewer is always for a login session: the nil id is what a session made by the sign-in page has, and a token that names it makes no session.
+                if (take.LoginSession == WebSessionRules.PageLogin)
                     return Refused("refused");
 
                 // The login the token was issued to must still be the account's current, online one: a login since, or a log-off, has made it a token of a dead session.
@@ -298,7 +320,17 @@ namespace Halcyon.Grid.UserServer.Modules
                     return null;
                 }
 
-                if (!IsCurrent(record.Account, record.LoginSession))
+                if (record.Kind == WebSessionKind.Page)
+                {
+                    // A session the sign-in page made is bound to no login session: it does not end with a viewer's log-off or a new login, and it works with no viewer online. It is good only while the page is on,
+                    // and a start with the page off ended it (the page generation).
+                    if (!m_settings.SignInPage || record.PageGeneration != PageGeneration())
+                    {
+                        m_store.EndSession(hash);
+                        return null;
+                    }
+                }
+                else if (!IsCurrent(record.Account, record.LoginSession))
                 {
                     m_store.EndSession(hash);
                     return null;
@@ -312,6 +344,11 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_store.EndSession(hash);
                     return null;
                 }
+
+                // A session the sign-in page made is not good while the grid's login level is above the account's (review L5 of item C6): an operator who closes the grid by raising the level shuts the pages' sessions too. It is not
+                // ended, so it is good again when the level is lowered. A session of a viewer's token needs a current, online login session, which the closing log-off ended.
+                if (record.Kind == WebSessionKind.Page && LoginLevelAllows != null && !LoginLevelAllows(profile))
+                    return null;
 
                 return new ResidentSession(record.Account, profile, record.AntiForgery);
             }
@@ -343,11 +380,107 @@ namespace Halcyon.Grid.UserServer.Modules
             return AccountServiceAnswer.Ok(null);
         }
 
+        // The sign-in page (ADR 0051 decision 10, the note of 2026-12-15, brief 123 item C6)
+
+        /// <summary>Whether the grid's login level lets an account in now (<see cref="LoginService.LoginLevelAllows"/>), asked live; a page session is good only while it does. Unset (a test with no host) it is taken as allowed.</summary>
+        public Func<UserProfileData, bool> LoginLevelAllows { get; set; }
+
+        /// <summary>
+        /// Whether the viewer login's throttle is on (<c>[Security] throttle_viewer_logins</c>), asked live. The sign-in page counts its tries in that throttle, so a public password form with none would be unlimited by address and
+        /// account (review L1 of item C6): the page is off while it is not. Unset (a test with no host) it is taken as on.
+        /// </summary>
+        public Func<bool> LoginThrottleIsOn { get; set; }
+
+        /// <summary>Whether the sign-in page works now: its switch and the browser session's are on, the viewer login's throttle is on and every condition of decision 10.8 holds.</summary>
+        public bool SignInIsOn()
+        {
+            return m_settings.Enabled && m_settings.SignInPage && (LoginThrottleIsOn == null || LoginThrottleIsOn()) && m_preconditions.Problem() == null;
+        }
+
+        /// <summary><c>session/options</c>: <c>{"sign_in": true}</c> while the sign-in page works, otherwise false. The pages ask it to know whether to show their link and the form; it names no one.</summary>
+        public AccountServiceAnswer Options(JsonElement? body)
+        {
+            return AccountServiceAnswer.Ok(new Dictionary<string, object> { ["sign_in"] = SignInIsOn() });
+        }
+
+        /// <summary>
+        /// Makes the session of a resident who has signed in on the pages (<see cref="WebSessionKind.Page"/>): a fresh random value for the cookie and a fresh anti-forgery value, whatever cookie the browser held, so there is no fixation.
+        /// The account's row is read from storage now (past the cache) for the fingerprint of its password. Null when the sign-in page is not on, the account is blocked or gone, or the store cannot take it (said in the log).
+        /// </summary>
+        public (string Session, string AntiForgery)? OpenPageSession(Guid account)
+        {
+            if (!SignInIsOn())
+                return null;
+
+            try
+            {
+                long generation = Generation();
+                long pageGeneration = PageGeneration();
+                UserProfileData profile = m_users.GetUserProfileFromStorage(new UUID(account));
+                if (profile == null || WebSessionRules.IsBlockedOrDeleted(profile))
+                    return null;
+
+                string session = WebSessionRules.NewValue();
+                string antiForgery = WebSessionRules.NewValue();
+                WebSessionRecord record = new WebSessionRecord(account, WebSessionRules.PageLogin, antiForgery, m_time.GetUtcNow().ToUnixTimeSeconds(), WebSessionRules.AccountFingerprint(profile), generation, WebSessionKind.Page, pageGeneration);
+                m_store.OpenPageSession(WebSessionRules.Hash(session), record, TimeSpan.FromHours(m_settings.MaxHours));
+                LoginMetrics.RecordWebSession("page_signed_in");
+                return (session, antiForgery);
+            }
+            catch (SharedStoreUnavailableException)
+            {
+                SayStoreAway("a sign-in on the page could not be given a session");
+                return null;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[WEBSESSION]: A sign-in on the page could not be given a session ({0}).", e.GetType().Name);
+                return null;
+            }
+        }
+
+        /// <summary>The step between a right password and the second factor, bound to the browser that is given it (<paramref name="binding"/>, see <see cref="SignInStep.Binding"/>): kept for <see cref="WebSessionRules.SignInStepLife"/>, returned as the value the page carries. Null when the store cannot take it.</summary>
+        public string PutSignInStep(Guid account, int tries, string binding)
+        {
+            try
+            {
+                string value = WebSessionRules.NewValue();
+                m_store.PutSignInStep(WebSessionRules.Hash(value), account, tries, binding, WebSessionRules.SignInStepLife);
+                return value;
+            }
+            catch (Exception e) when (e is SharedStoreUnavailableException || e is InvalidOperationException)
+            {
+                SayStoreAway("a sign-in step could not be kept");
+                return null;
+            }
+        }
+
+        /// <summary>Takes a step once. Null for a value that is not a step, has lapsed or was taken, and for a store that cannot answer (said in the log).</summary>
+        public SignInStep? TakeSignInStep(string value, out bool failed)
+        {
+            failed = false;
+            if (!WebSessionRules.LooksLikeValue(value))
+                return null;
+            try
+            {
+                return m_store.TakeSignInStep(WebSessionRules.Hash(value));
+            }
+            catch (SharedStoreUnavailableException)
+            {
+                SayStoreAway("a sign-in step could not be taken");
+                failed = true;
+                return null;
+            }
+        }
+
         // Ending from elsewhere
 
         /// <summary>The login session ended (a log-off, a new login): the sessions made from it end. Never throws; says so in the log when the store could not be reached.</summary>
         public void EndLoginSession(UUID account, UUID loginSession)
         {
+            // The nil id is no login session (a session of the sign-in page has it), so a call that names it ends nothing.
+            if (loginSession == UUID.Zero)
+                return;
             try
             {
                 m_store.EndLoginSession(account.Guid, loginSession.Guid);

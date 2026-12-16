@@ -300,6 +300,10 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCase("my_halcyon_session=AAAA; halcyon_session_2=BBBB", "my_halcyon_session=AAAA; halcyon_session_2=BBBB")]
         [TestCase("Halcyon_Session=AAAA; a=1", "Halcyon_Session=AAAA; a=1")]
         [TestCase("halcyon_session=AAAA; halcyon_session=BBBB; a=1", "a=1")]
+        [TestCase("a=1; __Host-halcyon_session=AAAA; b=2", "a=1; b=2")]
+        [TestCase("__Host-halcyon_session=AAAA; halcyon_session=BBBB; a=1", "a=1")]
+        [TestCase("a=1; __host-halcyon_session=AAAA", "a=1; __host-halcyon_session=AAAA")]
+        [TestCase("a=1; x__Host-halcyon_session=AAAA", "a=1; x__Host-halcyon_session=AAAA")]
         public void OnlyTheCookieNamedHalcyonSessionIsDroppedWhateverTheOthersLookLike(string sent, string expected)
         {
             Assert.That(CookieAScriptSees(sent), Is.EqualTo(expected));

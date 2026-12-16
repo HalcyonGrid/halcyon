@@ -247,7 +247,7 @@ namespace Halcyon.GridPages
             {
                 // Every browser session of the account ended with the change, this one included: the cookie goes with it and nothing here needs the session any more.
                 PageSecurity.Harden(context);
-                context.Response.Headers.Append("Set-Cookie", SessionCookie.Cleared(secure));
+                SessionCookie.Clear(context, secure);
                 await WriteDone(context, settings, "<h1>Your account</h1>\n<p>Your password was changed.</p>\n"
                     + "<p>Every browser that was signed in to this account, this one too, has been signed out. Your viewer stays logged in until you log out of it. To come back to this page, log in to the grid with your viewer and open it there.</p>");
                 return;

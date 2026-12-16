@@ -36,16 +36,26 @@ namespace Halcyon.GridPages
         }
 
         /// <summary>A whole document around a fragment, with the links to the other pages. <paramref name="bodyHtml"/> is trusted markup (built here, or the operator's).</summary>
-        public static string Wrap(string title, string bodyHtml)
+        public static string Wrap(string title, string bodyHtml, string accountBarHtml = null)
         {
             StringBuilder page = new StringBuilder();
             page.Append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
             page.Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
             page.Append("<title>").Append(Encode(title)).Append("</title>\n<style>").Append(Style).Append("</style>\n</head>\n<body>\n<main>\n");
+            if (accountBarHtml != null)
+                page.Append(accountBarHtml).Append('\n');
             page.Append(bodyHtml);
             page.Append("\n<nav><a href=\"splash\">Welcome</a><a href=\"terms\">Terms</a><a href=\"about\">About</a><a href=\"help\">Help</a>")
                 .Append("<a href=\"status\">Status</a><a href=\"destinations\">Destinations</a></nav>\n</main>\n</body>\n</html>\n");
             return page.ToString();
+        }
+
+        /// <summary>The sign-in line inserted at the top of a page that <see cref="Wrap"/> made (a cached one): after the first <c>&lt;main&gt;</c>. A page that has none is returned as it is.</summary>
+        public static string WithAccountBar(string html, string accountBarHtml)
+        {
+            const string Marker = "<main>\n";
+            int at = accountBarHtml == null ? -1 : html.IndexOf(Marker, StringComparison.Ordinal);
+            return at < 0 ? html : html.Insert(at + Marker.Length, accountBarHtml + "\n");
         }
 
         /// <summary>True for a document the operator wrote whole: after any space or byte order mark it starts with a doctype or an <c>html</c> element.</summary>

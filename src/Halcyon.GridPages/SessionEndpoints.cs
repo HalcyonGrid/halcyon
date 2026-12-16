@@ -233,15 +233,25 @@ namespace Halcyon.GridPages
             }
 
             Harden(context);
-            context.Response.Headers.Append("Set-Cookie", SessionCookie.Cleared(secure));
+            SessionCookie.Clear(context, secure);
             context.Response.StatusCode = StatusCodes.Status303SeeOther;
             context.Response.Headers.Location = "../account";
             context.Response.ContentLength = 0;
         }
 
-        internal static Task WritePlain(HttpContext context, GridPagesSettings settings)
+        /// <summary>
+        /// The page of a visitor with no session, the same bytes for every reason there is for it. While the sign-in page is on it points at the form (ADR 0051, the note of 2026-12-15); with it off it is the sentence it always was.
+        /// </summary>
+        internal static async Task WritePlain(HttpContext context, GridPagesSettings settings)
         {
-            return WritePage(context, StatusCodes.Status200OK, settings, "Your account", "<h1>Your account</h1>\n" + PlainSentence);
+            AccountBar bar = AccountBar.Of(context);
+            string sentence = PlainSentence;
+            if (bar != null && await bar.SignInIsOnAsync(context.RequestAborted))
+            {
+                sentence = "<p>This page is for residents who are signed in. <a href=\"" + Up(context.Request.Path.Value ?? AccountPath) + "account/sign-in?next=" + Uri.EscapeDataString(AccountPath) + "\">Sign in</a> with the name and password of your account.</p>";
+            }
+
+            await WritePage(context, StatusCodes.Status200OK, settings, "Your account", "<h1>Your account</h1>\n" + sentence);
         }
 
         /// <summary>An answer with the headers of the design, no cookie and no body: the viewer reads only the status and the cookie, and a stranger is told nothing.</summary>

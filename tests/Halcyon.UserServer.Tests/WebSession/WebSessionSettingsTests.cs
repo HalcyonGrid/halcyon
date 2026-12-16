@@ -23,6 +23,16 @@ namespace Halcyon.UserServer.Tests.WebSession
             WebSessionSettings settings = WebSessionSettings.From(new ConfigSource());
 
             Assert.That((settings.Enabled, settings.AllowPlainHttp, settings.SignInTokenSeconds, settings.MaxHours), Is.EqualTo((false, false, 120, 12)));
+            Assert.That(settings.SignInPage, Is.False, "the sign-in page is off until the operator says so");
+        }
+
+        [Test]
+        public void TheSignInPageSwitchIsReadAndANonSwitchStopsTheStartNamingTheKey()
+        {
+            Assert.That(WebSessionSettings.From(Toml("[WebSession]\nenabled = true\nsign_in_page = true\n")).SignInPage, Is.True);
+            Assert.That(WebSessionSettings.From(Toml("[WebSession]\nsign_in_page = false\n")).SignInPage, Is.False);
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => WebSessionSettings.From(Toml("[WebSession]\nsign_in_page = \"maybe\"\n")));
+            Assert.That(e.Message, Does.Contain("[WebSession] sign_in_page").And.Not.Contain("maybe"));
         }
 
         [Test]

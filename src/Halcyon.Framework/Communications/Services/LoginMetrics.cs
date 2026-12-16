@@ -140,9 +140,9 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>
         /// The outcomes of the browser session's calls, a fixed list (ADR 0051 decision 18): <c>issued</c> and <c>not_issued</c> (a login answered without the token: the switch is off, a condition is unmet or the store is away), <c>exchanged</c>,
         /// <c>replayed</c> (a second exchange of a token, which ended the session the first made), <c>refused</c> (an unknown, expired or malformed token, or a login session that is not the account's current one), <c>checked</c> and
-        /// <c>no_session</c> (a check of a session that is not good), <c>ended</c>, <c>error</c>.
+        /// <c>no_session</c> (a check of a session that is not good), <c>ended</c>, <c>error</c>, and the sign-in page's <c>page_signed_in</c> (a session made by a sign-in on the pages) and <c>page_refused</c> (a sign-in that was refused, whatever the reason).
         /// </summary>
-        public static readonly string[] WebSessionOutcomes = { "issued", "not_issued", "exchanged", "replayed", "refused", "checked", "no_session", "ended", "error" };
+        public static readonly string[] WebSessionOutcomes = { "issued", "not_issued", "exchanged", "replayed", "refused", "checked", "no_session", "ended", "error", "page_signed_in", "page_refused" };
 
         private static readonly TagList[] WebSessionTags = Array.ConvertAll(WebSessionOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
 
