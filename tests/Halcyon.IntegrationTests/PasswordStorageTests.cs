@@ -767,6 +767,63 @@ namespace Halcyon.IntegrationTests
             Assert.That(Script(unknown), Is.EqualTo(ofReal), "an unknown name: the same");
         }
 
+        /// <summary>The spellings a name cache keyed by upper-cased text equates with an account and the database's collation does not, or does: each is asked of a warm cache and of a cold one.</summary>
+        private static (string First, string Last)[] OddSpellings(string first, string last)
+        {
+            return new[]
+            {
+                (first + " " + last, ""),                       // the whole name in the first name alone
+                (" " + first, last),                            // a leading space (the collation ignores trailing spaces only)
+                (first, " " + last),
+                (first + "  ", last + " "),                     // trailing spaces: the table matches these
+                (first.ToUpperInvariant(), last.ToLowerInvariant()),   // case: the table matches these
+                (first.Replace("i", "\u0131"), last),           // a dotless i
+                (first.Replace("s", "\u017F"), last),           // a long s
+                (first.Replace("e", "\u00E9"), last),           // an accent: the table matches these
+            };
+        }
+
+        [Test]
+        public void AWarmNameCacheAnswersAnOddSpellingAsAColdOneDoesAndItsLoginIsCountedAsAColdOnesIsAgainstTheRealTable()
+        {
+            // A by-name lookup used the cache for spellings the database does not match (the whole name in the first name, a leading space, letters the invariant upper-casing joins), so such a login was counted by the account
+            // while the cache was warm and as an unknown name while it was cold (a review of 2026-12-16). Storage decides now: every spelling gets the answer, and the count, a cold cache gives.
+            string last = WebsiteAccountTests.UniqueSurname();
+            UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Iris", last, Password, "iris-" + last + "@example.org");
+            Account exact = new Account { Id = id, First = "Iris", Last = last };
+
+            TestLoginService WarmLogin()
+            {
+                TestLoginService login = Login();
+                Assert.That(login.LogIn("Iris", last, AsViewerSends(Password)), Is.True, "the exact spelling logs in, and warms the cache");
+                return login;
+            }
+
+            foreach ((string first, string lastName) in OddSpellings("Iris", last))
+            {
+                string spelling = "[" + first + "] [" + lastName + "]";
+
+                // the password check: the same answer warm and cold
+                bool cold = Login().LogIn(first, lastName, AsViewerSends(Password));
+                Assert.That(WarmLogin().LogIn(first, lastName, AsViewerSends(Password)), Is.EqualTo(cold), "a correct password: " + spelling);
+
+                // the throttle: two failures at the spelling, then whether the account's own name is refused from that address
+                bool Counted(TestLoginService login)
+                {
+                    login.Throttle = ViewerThrottle(new SpyCounters(), 2);
+                    Account odd = new Account { Id = id, First = first, Last = lastName };
+                    TryLogin(login, odd, "wrong 1", s_homeAddress);
+                    TryLogin(login, odd, "wrong 2", s_homeAddress);
+                    return IsTooMany(TryLogin(login, exact, "wrong 3", s_homeAddress));
+                }
+
+                Assert.That(Counted(WarmLogin()), Is.EqualTo(Counted(Login())), "the count: " + spelling);
+            }
+
+            Assert.That(Login().LogIn("Iris " + last, "", AsViewerSends(Password)), Is.False, "the whole name in the first name alone is no account's name");
+            Assert.That(WarmLogin().LogIn("Iris " + last, "", AsViewerSends(Password)), Is.False, "and a warm cache does not make it one");
+        }
+
         [Test]
         public void ASuccessfulViewerLoginForgetsItsAddressesCountForThatName()
         {

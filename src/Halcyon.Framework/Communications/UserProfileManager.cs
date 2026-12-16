@@ -240,6 +240,35 @@ namespace Halcyon.Framework.Communications
             return TryGetUUIDByName(name, removeIfFound);
         }
 
+        /// <summary>
+        /// The account a by-name lookup may be answered with from the name cache: only when the requested spelling is one the user table would match to that account for certain. A cached account of storage counts
+        /// when the requested first and last name (composed by the caller, trailing spaces cut: the collation pads, so they never matter) are ordinally equal to the account's own. Any other spelling, a case variant, a
+        /// leading space, the whole name in the first name alone, a character the invariant upper-casing joins and the collation does not, is no hit: storage decides, so a login's answer, and the account the throttle
+        /// counts it by, does not depend on what the cache holds. A temporary profile (a bot, in no storage) and a local user (a region's own copy) keep the name index's answer as it was. Zero when not answered.
+        /// </summary>
+        private UUID TryGetUUIDByExactName(string firstName, string lastName)
+        {
+            UUID uuid = TryGetUUIDByName(firstName.Trim() + " " + lastName.Trim(), false);
+            if (uuid == UUID.Zero)
+                return UUID.Zero;
+
+            lock (m_userDataLock)
+            {
+                if (m_tempDataByUUID.ContainsKey(uuid) || m_localUser.ContainsKey(uuid))
+                    return uuid;
+
+                TimestampedItem<UserProfileData> item;
+                if (m_userDataByUUID.TryGetValue(uuid, out item)
+                    && String.Equals(Halcyon.Security.NameFold.TrimPad(firstName), Halcyon.Security.NameFold.TrimPad(item.Item.FirstName), StringComparison.Ordinal)
+                    && String.Equals(Halcyon.Security.NameFold.TrimPad(lastName), Halcyon.Security.NameFold.TrimPad(item.Item.SurName), StringComparison.Ordinal))
+                {
+                    return uuid;
+                }
+            }
+
+            return UUID.Zero;
+        }
+
         private void RemoveName(string name)
         {
             TryGetUUIDByName(name, true);
@@ -494,7 +523,7 @@ namespace Halcyon.Framework.Communications
             if (name == " ")
                 return null;    // no user specified: there is no such account
 
-            UUID uuid = TryGetUUIDByName(name, false);
+            UUID uuid = TryGetUUIDByExactName(firstName, lastName);   // the cache answers only for the spelling the table would match for certain
             if (uuid != UUID.Zero)
                 return LookUpUserProfile(uuid, forceRefresh, out answered);    // in case it has expired
 
@@ -561,7 +590,7 @@ namespace Halcyon.Framework.Communications
 
             UserProfileData profile;
 
-            uuid = TryGetUUIDByName(name, false);
+            uuid = TryGetUUIDByExactName(firstName, lastName);   // the cache answers only for the spelling the table would match for certain
 
             // Now if we know the UUID, just use the other function.
             if (uuid != UUID.Zero)

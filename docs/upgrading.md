@@ -64,6 +64,8 @@ Replace the user server, the grid server, the messaging server, the inventory se
 
 **Login throttling counts every spelling of a name the same way** ([the item](#login-every-spelling-of-a-name-is-counted-the-same-way-security-review-of-2026-12-16), [row 367](compatibility.md)). The user server and every process that hosts the admin API of 10.1.0 count a name that is no account's by the user table's own idea of a name (accents, case and trailing spaces ignored), as they count an account's, so no spelling is counted apart. Nothing to run and nothing to set. The counters held under the old keys of unknown names are not read any more, so such a name starts again at zero, at most one window (15 minutes by default); while copies of 10.0.x and 10.1.0 share one counter store they count an unknown name under different keys, so replace every copy of the user server and of the admin API's hosts to have the rule everywhere. It asks the user database one more question (a weight string of the name) for each login attempt under a name that is no account's, and only then.
 
+**A lookup of an account by name is answered from memory only for the exact spelling** ([the item](#login-a-lookup-by-name-is-answered-from-memory-only-for-the-exact-spelling-security-review-of-2026-12-16), [row 370](compatibility.md)). The user server of 10.1.0 answers a name from its cache of profiles (`[UserServer] profile_cache_seconds`, 0 by default, so none) only when the name is spelled as the account is, trailing spaces aside; any other spelling, a case variant too, asks the database. Nothing to run and nothing to set; a grid that left the setting at 0 sees no change. Replace every copy of the user server to have the rule everywhere.
+
 ### 4. The regions
 
 A region is **restarted, never migrated**, and its residents lose it while it restarts; there is no drain. Two ways ([admin-api.md](admin-api.md), `halcyon-admin`):
@@ -314,6 +316,15 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **What is dropped.** The counters held under the old keys of unknown names are not read after the upgrade, so such a name starts again at zero: at most one window, 15 minutes by default. Counters of accounts are unchanged. While copies of 10.0.x and 10.1.0 share one counter store (the shared store, or the admin API's token store) they count an unknown name under different keys until the last 10.0.x copy is replaced.
 - **Affects** 10.0.0, 10.0.1 and 10.0.2 (the viewer login and the admin API login). The sign-in on the pages and the throttle of the old web login page are new in 10.1.0 and were never released with the difference.
 - **Rolling back** to 10.0.x: nothing is stored; an unknown name is counted by its spelling again.
+
+### Login: a lookup by name is answered from memory only for the exact spelling (security review of 2026-12-16)
+
+**Nothing to run** (no setting, table, column, route or stored format; [row 370](compatibility.md)). [security.md](security.md#throttled-logins) has the rule.
+
+- **What changes for an operator.** When the user server keeps profiles in memory (`[UserServer] profile_cache_seconds` above 0; the default 0 keeps none), it matched a name to a cached account by the name's upper-cased text. That joined spellings the user table does not read as that account's name: the whole name in the first name with an empty last name, a leading space, and characters that upper-casing equates and the table's collation keeps apart. While the account was cached, such a spelling resolved to it, was counted by the login throttle as the account, and could log in; while it was not cached, the same spelling was no account and counted as an unknown name. Now the cache answers only when the first and last name, composed and with trailing spaces cut, are exactly the account's own; any other spelling (a case variant too) asks the database, which decides, so the answer and the count no longer depend on what is cached. Such a login costs one query, as a login with nothing cached does. A region process (which keeps profiles for five minutes) answers its own name lookups in the same way; a bot's temporary profile and a region's local user are found as before.
+- **What is dropped.** Nothing.
+- **Affects** every tagged release from v0.9.25.6002 to v0.9.45, whose user server always cached profiles by name, and 10.0.0, 10.0.1 and 10.0.2 where `[UserServer] profile_cache_seconds` is above 0 (a 10.0.x user server on the default 0 was not affected).
+- **Rolling back** to 10.0.x: nothing is stored.
 
 ### Command line: `halcyon-admin` takes an account's name where it takes its id
 
