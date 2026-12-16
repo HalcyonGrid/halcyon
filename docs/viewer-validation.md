@@ -1039,9 +1039,10 @@ default
 }
 ```
 
-- [ ] **Turning in place.** Stand still on the ground and turn with the Left and Right arrow keys (not the strafe keys), a few turns each way. *Good:* `Turning Left` and `Turning Right` appear in the chat while you turn, the avatar plays the turning animation in both viewers, and `Standing` returns when you stop. Then turn while you walk: *Good:* only `Walking`, no turning state. (The turn is the viewer's to start: it sets its turn control while the body is turning to follow the camera or the arrow keys, so a turn that the viewer does not call a turn shows no state. Note, in the report, which of your turns showed one.)
-- [ ] **A slow walk and a push against a wall are walks.** Walk into a wall or a tall object and keep the key held for several seconds. *Good:* `Walking` the whole time, never `Striding`, with the walk animation in both viewers; let go: `Standing`. Walk in the open, and tap a walk key for a step or two: *Good:* `Walking`, no `Striding`. A slow walk (the first half second of any walk, or a walk with the avatar's speed lowered) is `Walking` too.
+- [x] **Turning in place.** Stand still on the ground and turn with the Left and Right arrow keys (not the strafe keys), a few turns each way. *Good:* `Turning Left` and `Turning Right` appear in the chat while you turn, the avatar plays the turning animation in both viewers, and `Standing` returns when you stop. Then turn while you walk: *Good:* only `Walking`, no turning state. (The turn is the viewer's to start: it sets its turn control while the body is turning to follow the camera or the arrow keys, so a turn that the viewer does not call a turn shows no state. Note, in the report, which of your turns showed one.)
+- [x] **A slow walk and a push against a wall are walks.** Walk into a wall or a tall object and keep the key held for several seconds. *Good:* `Walking` the whole time, never `Striding`, with the walk animation in both viewers; let go: `Standing`. Walk in the open, and tap a walk key for a step or two: *Good:* `Walking`, no `Striding`. A slow walk (the first half second of any walk, or a walk with the avatar's speed lowered) is `Walking` too.
 - [ ] **Stuck on another avatar: Striding.** Have **Test Friend** stand still on open ground. With **Test User**, fly above them and land on their head (press Page Down when over them, or jump from a ledge onto them), then let go of every key. *Good:* once Test User rests on the head (a quarter of a second) the chat shows `Striding` and **the avatar walks in place** on the head, in both viewers, with **no key held**: this is the wiki's "on top of another avatar" and a reading of it that no one has checked against Second Life, so note what you see, including whether the avatar slides off at once, and whether it stays at all. Step off (any walk key): *Good:* `Walking` once on the ground, no `Striding` afterwards. Have Test Friend walk away while you stand on their head: *Good:* you fall to the ground and `Striding` ends with no key pressed.
+  - Unable to stay on head, slides off immediately. However striding plays.
 - [ ] **Stuck on the edge of an object: Striding.** Build a box 4 m by 4 m by 1 m on the ground. Climb onto it and walk along one edge with the avatar's centre just past the rim (walk with the camera turned so the avatar slides along the outside edge, or step off a corner slowly). *Good:* while the avatar rests on the rim and rolls round it (about a second: the avatar does not stay on an edge), the chat shows `Striding` and the stride animation, then the avatar drops off the edge and `Walking` or `Standing` returns on the ground. Standing squarely on the box, and walking across its top: `Standing` and `Walking`, never `Striding`; and the slope of a hill or a ramp prim: `Walking`, no `Striding`.
 - [ ] **A take-off.** Stand on the ground and press **Fly** (the End key, or the Fly button), with no other key. *Good:* `Taking Off` appears at once and plays the hover-up animation, about half a second, then `Hovering`; the animation is the same one `Hovering Up` plays (hold Page Up in the air: `Hovering Up`). Switch flying off and on again on the ground: `Taking Off` again. Fly up into the air and switch flight off, then on (Fly button twice quickly): no `Taking Off` (it is for a flight that starts on the ground).
 - [ ] **An override of each is played.** Put the second script in a cube named **Four overrides** and wear it; it overrides the four states with built-in dances, on `/5 on`, and resets on `/5 off`:
@@ -1076,7 +1077,7 @@ default
 ```
 
   Say `/5 on` and repeat the three checks above. *Good:* the avatar dances the state's own dance in both viewers (left and right turns two different ones), and the **State watch** chat shows the same state names as before: the name is the state's, whatever is played. `/5 off`: the stock animations come back at once.
-- [ ] **"Stop Avatar Animations & Revoke Permissions" (Avatar > Avatar Health, or Alt+Shift+A for the plain stop).** Rez a cube named **Foreign** (not worn) with the script below, touch it and **Allow** the dialog, then say `/5 on` as above, so that the avatar plays the animation of the foreign object, walks in its `dance6` override of `Walking`, and has the worn object's overrides too:
+- [ ] **"Stop Avatar Animations & Revoke Permissions" (Avatar > Avatar Health, or Alt+Shift+A for the plain stop).** Rez a cube named **Foreign** (not worn) with the script below, touch it and press **Yes** on the permission question, then say `/5 on` as above, so that the avatar plays the animation of the foreign object, walks in its `dance6` override of `Walking`, and has the worn object's overrides too:
 
 ```lsl
 default
@@ -1101,7 +1102,7 @@ default
 }
 ```
 
-  Choose **Stop Avatar Animations & Revoke Permissions**. *Good:* the animations stop in both viewers (the dance of **Foreign** stops, and your walk is the stock one again: the viewer's stop resets the overrides of an object that is not worn); **Foreign** says `foreign: perms 0` within two seconds, and **no** `foreign: run_time_permissions` line appears at all (the region posts none: the wiki describes that event for a grant only); **the worn objects keep what they had**: `State watch` keeps its permissions (`perms 32784` stays in its lines), and **Four overrides** keeps its permission **and its overrides** (turn, and take off, still dance the state's own dance without a new `/5 on`; the wiki: an override of an object attached to the granter is not reset). Touch **Foreign** again and **Allow**: it works again, a new dialog.
+  Choose **Stop Avatar Animations & Revoke Permissions**. *Good:* the animations stop in both viewers (the dance of **Foreign** stops, and your walk is the stock one again: the viewer's stop resets the overrides of an object that is not worn); **Foreign** says `foreign: perms 0` within two seconds, and **no** `foreign: run_time_permissions` line appears at all (the region posts none: the wiki describes that event for a grant only); **the worn objects keep what they had**: `State watch` keeps its permissions (`perms 32784` stays in its lines), and **Four overrides** keeps its permission **and its overrides** (turn, and take off, still dance the state's own dance without a new `/5 on`; the wiki: an override of an object attached to the granter is not reset). Touch **Foreign** again and press **Yes**: it works again, a new dialog.
 - [ ] **The plain stop keeps the permissions.** Choose **Stop Avatar Animations** (no revoke) while **Foreign** holds its permission and the overrides are on. *Good:* the animations stop, **Foreign**'s `Walking` override is reset (the stock walk), the worn **Four overrides**' overrides stay, and **Foreign** still says `foreign: perms 32784`.
 - [ ] **An object, by itself.** In Firestorm's Animation Explorer, pick the animation of **Foreign** and use its stop-and-revoke button (it sends the object's id and all permission bits; the region takes the two animation bits). *Good:* only **Foreign** loses its animation permissions (`foreign: perms 0`); a second foreign cube you touched too keeps its permission.
 - [ ] **Another avatar.** Have Test Friend do the same on their own viewer with a cube of their own that holds a permission from them, then choose **Stop Avatar Animations & Revoke Permissions** on **their** viewer. *Good:* **your** cubes keep their permissions (`foreign: perms 32784` on yours): a revoke never reaches another avatar's grants.
@@ -1191,15 +1192,25 @@ default
 }
 ```
 
-- [ ] **The question.** Touch the cube as Test User. *Good:* Firestorm shows its own permission question from **Sit test**, and the line for the new bit reads "Force your avatar to sit" (write down the exact words if they differ); the script has not said anything yet. Press **Allow**: *Good:* `run_time_permissions 131072`.
-- [ ] **The script seats you, with no walk.** Say `/5 sit`. *Good:* `llSitOnLink: 1`, and your avatar is on the cube at once (no walk to it, no click needed), with the normal sit animation and camera, and Test Friend sees you sit.
-- [ ] **A stand that is allowed.** Press the stand key or Stand Up (with `/5 free` the default). *Good:* you stand. Say `/5 sit` again to sit.
-- [ ] **A stand that is refused.** Say `/5 hold`, then press the stand key or the Stand Up button. *Good:* you stay seated; the viewer shows one alert, "This seat holds you until its object lets you go. You can still teleport."; pressing again shows nothing more; the viewer shows no error and you can still turn the camera and chat. Rez any other cube and right-click it > Sit Here: you stay put (the same alert is not repeated).
-- [ ] **Freed by the script, a teleport and the flag.** Say `/5 free`: *Good:* the next stand key works at once without sitting again. Say `/5 hold`, `/5 sit`, then `/5 unsit`: you stand. `/5 sit` once more and teleport to the other region from the map: you are not held (teleport back to the cube's region before the next steps).
-- [ ] **Someone else's permission.** Say `/5 free` so that nobody is held. Have Test Friend touch the cube and press **Allow**, then say `/5 sit`. *Good:* Test Friend is seated and you are not moved. Have Test Friend stand, touch the cube again and press **Deny**, then say `/5 sit`. *Good:* `llSitOnLink: -2` and one debug line names `HAL_PERMISSION_FORCE_SIT` (the second answer replaced the first). Have Test Friend touch once more and press **Allow**: the next steps need the permission, and the script seats whoever touched last.
-- [ ] **A manual sit on a scripted-only seat.** Have everyone stand (Test Friend too), say `/5 only`, then right-click the cube > Sit Here as Test Friend. *Good:* Test Friend stays where they are and the viewer shows "Only a script can seat you on this object."; `/5 sit` seats Test Friend, who granted the permission and touched last. Have Test Friend stand, say `/5 anyone`, and Test Friend can sit by clicking.
-- [ ] **A crossing keeps the hold.** Have everyone stand. Link the cube to a vehicle that Test Friend drives from the vehicle's own seat, so that the cube's seat is the free one. Say `/5 hold`, then touch the cube as Test User and press **Allow** (the script seats whoever touched last, and Test Friend was the last to touch), and say `/5 sit`: Test User is seated on the cube. Have Test Friend drive across the border of the test world's regions. *Good:* Test User stays seated across the border and the stand key is refused in the region entered with the same alert, as before the border.
-- [ ] **A restart keeps the flags.** Bring the vehicle back, have everyone stand and unlink the cube (Edit > Unlink). Say `/5 only`, take a copy of the cube into your inventory and rez it again (or restart the region): `/5 flags` says `7` on the cube (the sit target bit, allow unsit and scripted only).
+- [x] **The question.** Touch the cube as Test User. *Good:* Firestorm shows its own permission question from **Sit test**, and the line for the new bit reads "Force your avatar to sit" (write down the exact words if they differ); the script has not said anything yet. Press **Yes**: *Good:* `run_time_permissions 131072`.
+
+    ```plaintext
+    'Primitive', an object owned by 'Test User', would like to:
+
+
+        Force your avatar to sit
+    Is this OK?
+    ```
+
+- [x] **The script seats you, with no walk.** Say `/5 sit`. *Good:* `llSitOnLink: 1`, and your avatar is on the cube at once (no walk to it, no click needed), with the normal sit animation and camera, and Test Friend sees you sit.
+- [x] **A stand that is allowed.** Press the stand key or Stand Up (with `/5 free` the default). *Good:* you stand. Say `/5 sit` again to sit.
+- [x] **A stand that is refused.** Say `/5 hold`, then press the stand key or the Stand Up button. *Good:* you stay seated; the viewer shows one alert, "This seat holds you until its object lets you go. You can still teleport."; pressing again shows nothing more; the viewer shows no error and you can still turn the camera and chat. Rez any other cube and right-click it > Sit Here: you stay put (the same alert is not repeated).
+- [x] **Freed by the script, a teleport and the flag.** Say `/5 free`: *Good:* the next stand key works at once without sitting again. Say `/5 hold`, `/5 sit`, then `/5 unsit`: you stand. `/5 sit` once more and teleport to the other region from the map: you are not held (teleport back to the cube's region before the next steps).
+- [x] **Someone else's permission.** Say `/5 free` so that nobody is held. Have Test Friend touch the cube and press **Yes**, then say `/5 sit`. *Good:* Test Friend is seated and you are not moved. Have Test Friend stand, touch the cube again and press **No**, then say `/5 sit`. *Good:* `llSitOnLink: -2` and one debug line names `HAL_PERMISSION_FORCE_SIT` (the second answer replaced the first). Have Test Friend touch once more and press **Yes**: the next steps need the permission, and the script seats whoever touched last.
+  - The buttons are **Yes** and **No** (and Firestorm's **Block**), not Allow and Deny: corrected in this list and in the other permission checks.
+- [x] **A manual sit on a scripted-only seat.** Have everyone stand (Test Friend too), say `/5 only`, then right-click the cube > Sit Here as Test Friend. *Good:* Test Friend stays where they are and the viewer shows "Only a script can seat you on this object."; `/5 sit` seats Test Friend, who granted the permission and touched last. Have Test Friend stand, say `/5 anyone`, and Test Friend can sit by clicking.
+- [x] **A crossing keeps the hold.** Have everyone stand. Link the cube to a vehicle that Test Friend drives from the vehicle's own seat, so that the cube's seat is the free one. Say `/5 hold`, then touch the cube as Test User and press **Yes** (the script seats whoever touched last, and Test Friend was the last to touch), and say `/5 sit`: Test User is seated on the cube. Have Test Friend drive across the border of the test world's regions. *Good:* Test User stays seated across the border and the stand key is refused in the region entered with the same alert, as before the border.
+- [x] **A restart keeps the flags.** Bring the vehicle back, have everyone stand and unlink the cube (Edit > Unlink). Say `/5 only`, take a copy of the cube into your inventory and rez it again (or restart the region): `/5 flags` says `7` on the cube (the sit target bit, allow unsit and scripted only).
 
 ### Brief 123 item B8: game controllers (10.1)
 
@@ -1233,13 +1244,13 @@ default
 }
 ```
 
-- [ ] **The viewer sends.** Log in to the 10.1 test region and, with the cube rezzed on the ground, touch it as Test User. *Good:* the viewer shows its own permission question from **Pad test** (write down the words of the new line, as the viewer has no name for it that Halcyon knows), and after **Allow** the script says `run_time_permissions 1048576`.
+- [ ] **The viewer sends.** Log in to the 10.1 test region and, with the cube rezzed on the ground, touch it as Test User. *Good:* the viewer shows its own permission question from **Pad test** (write down the words of the new line, as the viewer has no name for it that Halcyon knows), and after **Yes** the script says `run_time_permissions 1048576`.
 - [ ] **A keyboard walk is an event.** Walk forward with W, then stop. *Good:* chat from the cube begins with `mode 0` (avatar), the first event reports the state the viewer holds at that moment, an axis in `axes` moves to near 1 (or -1) while you walk and back to 0 when you stop, `modal axes` has five values and the advance axis (index 1) follows the key; **nothing is said while you stand still and press nothing**, though the viewer goes on resending. Press and hold the sit or jump key: `modal buttons` shows the bit (`GAME_CONTROL_BUTTON_JUMP` is 1).
 - [ ] **A mode change is an event.** Press Mouselook (M). *Good:* one line with `mode 1` even if you have not moved. Leave Mouselook: `mode 0`. Open the flycam (the viewer's flycam shortcut), `mode 2` and `modal axes` has seven values; leave it.
-- [ ] **A refused permission.** Touch the cube and press **Deny**. *Good:* `run_time_permissions 0` and no more `game_control` lines, whatever you press.
+- [ ] **A refused permission.** Touch the cube and press **No**. *Good:* `run_time_permissions 0` and no more `game_control` lines, whatever you press.
 - [ ] **A worn object is granted at once.** Add `attach(key id) { if (id != NULL_KEY) llRequestPermissions(id, PERMISSION_GAME_CONTROL); }` to the script, take the cube into your inventory and wear it on the right hand. *Good:* no question is asked and `run_time_permissions 1048576` is said at once; walk and the lines come.
 - [ ] **A seat grants it too.** Put the unworn cube down, add `llSitTarget(<0.0, 0.0, 0.5>, ZERO_ROTATION);` to `state_entry` and a `changed(integer c)` handler that calls `llRequestPermissions(llAvatarOnSitTarget(), PERMISSION_GAME_CONTROL);` when `c & CHANGED_LINK` and someone sits, then sit on it. *Good:* no question is asked and `run_time_permissions 1048576` is said; the lines come as you press movement keys.
-- [ ] **A friend by remote.** Have Test Friend touch the (unworn) cube and press **Allow**: *Good:* Test Friend's keyboard walk is said by the cube (the id in the event is theirs) and yours is not, because the script holds one granter at a time.
+- [ ] **A friend by remote.** Have Test Friend touch the (unworn) cube and press **Yes**: *Good:* Test Friend's keyboard walk is said by the cube (the id in the event is theirs) and yours is not, because the script holds one granter at a time.
 - [ ] **The first event after a reset.** Reset the script and ask again: *Good:* the first line after the grant repeats the state the viewer holds (that is the accepted repeat, ADR scripting/0009 question 7), and then only changes.
 - [ ] **A crossing.** The border walks below.
 
@@ -1458,13 +1469,29 @@ Automated: `TermsLoginTests` (`tests/Halcyon.ViewerTests`, against a real user s
 Set up: run **core upgrade 24** (`hc-database --upgrade --type core`), put a short `terms.html` in the grid pages content folder, set `[Terms] version = "2026-12-09"` and `[Terms] require = ["login"]` on the user server, and restart it. Make a new account with `halcyon-admin user create` (it has accepted nothing). Do it once on an `http` grid and once on an `https` one (the same checks; the address sent differs).
 
 - [ ] **The dialog shows the page.** Log in as the new account with the right password. *Good:* before any region loads, the viewer's terms dialog opens and shows the grid's terms page (not a blank panel, not a line of text with a link in it) with **Agree** and **Cancel**. **Record** what the dialog shows on the `https` grid: on an `https` grid the message carries `#http://` after the address, and if the dialog is blank, that is the failure to report, with the viewer's version.
+  - [x] http
+  - [ ] https
 - [ ] **Cancel ends the attempt.** Press **Cancel**. *Good:* the login ends and the login screen is back; `halcyon-admin user terms ID` shows nothing accepted, and the account is not logged in anywhere (`halcyon-admin` shows no session).
+  - [x] http
+  - [ ] https
 - [ ] **Agree logs in.** Log in again and press **Agree**. *Good:* the login goes on at once with the same password and the avatar arrives. `halcyon-admin user terms ID` shows the version `2026-12-09`, `via` `login`, and `acceptedCurrent` true.
+  - [x] http
+  - [ ] https
 - [ ] **The second login is not asked.** Log out and in again. *Good:* no dialog.
+  - [x] http
+  - [ ] https
 - [ ] **A stranger to the terms cannot take a session away.** Log in as the account (accepted), and from a second viewer log in as the same account with the **wrong** password, then with the right password and **Cancel** at a new version's dialog (set one with `halcyon-admin grid set-terms --terms-version 2026-12-10` first). *Good:* the first viewer stays in; a login that stops at the dialog changes nothing.
+  - [x] http
+  - [ ] https
 - [ ] **A new version asks again.** With `grid set-terms --terms-version 2026-12-10`, wait 5 seconds and log in with the accepted account. *Good:* the dialog opens again; after **Agree** `user terms ID` lists both versions.
+  - [x] http
+  - [ ] https
 - [ ] **The grid's own text.** Set `[Terms] login_message` to a sentence with no `http://` in it and restart. *Good:* the dialog shows the sentence as plain text instead of the page.
+  - [ ] http
+  - [ ] https
 - [ ] **The sign-up box.** With `[Terms] require = ["signup"]` and sign-up open, the form on `/signup` has an unticked box with a link to the terms page; leaving it unticked shows the form again with "To make an account you need to agree to the terms."; ticked, the account is made and `user terms ID` lists the version with `via` `sign-up`.
+  - [ ] http
+  - [ ] https
 
 ### Brief 123 item C3: the login screen's password link (10.1)
 
@@ -1472,9 +1499,11 @@ Automated: `PasswordResetPageTests` (the grid pages' `/password-reset` form agai
 
 Set up: on the user server, set `[PasswordReset] channels = ["operator_code"]`, `[GridPages] public_url`, and the account service for the pages (`[AccountService] token`, and on the grid pages `account_service_url` and `account_service_token`). Restart the user server, then refresh the grid in Firestorm's grid manager (Preferences > OpenSim, select the grid, Refresh): the viewer keeps the grid's information from when the grid was added.
 
-- [ ] **The link opens the grid's page.** On the login screen, click **Forgot password?**. *Good:* `<public_url>/password-reset` opens in the viewer's built-in browser, with a form for the name, the code and a new password.
-- [ ] **A code sets a new password.** Run `halcyon-admin user reset-code ID` for a test account (the code is printed once), and enter the name, the code and a new password on the page. *Good:* the page says the password is changed and to log in with the new one. The new password logs in, and the old one does not.
-- [ ] **A used or wrong code tells nothing.** Enter the same code again, then a made-up one. *Good:* both times the page says "That name and code cannot be used.", the same sentence an unknown name gets.
+- [x] **The link opens the grid's page.** On the login screen, click **Forgot password?**. *Good:* `<public_url>/password-reset` opens in the viewer's built-in browser, with a form for the name, the code and a new password.
+- [x] **A code sets a new password.** Run `halcyon-admin user reset-code "First Last"` for a test account (a name or an id; the code is printed once), and enter the name, the code and a new password on the page. *Good:* the page says the password is changed and to log in with the new one. The new password logs in, and the old one does not.
+  - First run: two tries each got only "That form could not be checked. Open the page again and try once more.", which is unhelpful. Cause: the pages sent `Referrer-Policy: no-referrer`, under which a browser sends `Origin: null` with a form post, and the origin check refused it (every form of the pages, not only this one).
+  - Fixed (row 359: `Referrer-Policy: same-origin`, and a refused post is logged with the check that failed); rerun: works.
+- [x] **A used or wrong code tells nothing.** Enter the same code again, then a made-up one. *Good:* both times the page says "That name and code cannot be used.", the same sentence an unknown name gets.
 - [ ] **Switched off.** Remove `channels`, restart the user server and refresh the grid. *Good:* `<public_url>/password-reset` shows only "Password reset is closed.", and the login screen's link no longer points at the grid: Firestorm falls back to its own default address.
 
 ### Brief 123 item C4 stage 2: the signed-in built-in browser (10.1)
@@ -1485,7 +1514,12 @@ What was read of the viewer, and what the build did with it (read, not run): the
 
 Set up: a grid with `https` pages (the TLS overlay), `[WebSession] enabled = true` on every user server copy, the account service token set, `[GridPages] public_url` set to the pages' address, no web profile address, and no region under the pages' name. Log in with Firestorm (the owner's daily viewer). Then once on a plain-HTTP developer grid (`allow_plain_http`).
 
+> [!WARNING]
+> **Viewer limit (2026-12-15): a stock Firestorm does not sign its built-in browser in on a Halcyon grid** ([ADR 0051, the note of 2026-12-15](adr/0051-getting-in-the-login-service-decides-and-the-grid-pages-are-its-web-face.md)). The viewer posts the token and the pages make the session (seen on the developer grid: a browser session existed for the account after each login), but Firestorm gives the cookie to its browsers only when the grid has a web profile address, which this design forbids, or through a Destination Guide loaded before the token post was answered. So every check below that expects a signed-in page shows the plain page in Firestorm, and the owner decided not to work around it. Record what Firestorm shows; the checks that need no signed-in viewer browser (the system browser, the capture of the viewer's `POST /session`) still apply.
+
 - [ ] **The built-in browser opens the account page signed in.** After the login, open the viewer's built-in browser at `<public_url>/account` (the address bar, or a web floater). *Good:* "You are signed in as" your name and a **Sign out of this browser** button. **Record** the viewer's version, whether it was open at once after login, and what happens if you open it a minute later.
+  - Firestorm 7.4.0, compiled locally, and the internal web browser (ctrl-shift-z) going to `http://localhost:8009/account` shows text like "this page is for residents who are signed in. ..."
+  - Also after opening the Destination Guide first, and on a prim face: the plain page. The viewer limit above; not a grid fault.
 - [ ] **A prim face shows it signed in too.** Set the media of a prim face to `<public_url>/account`. *Good:* the face shows the same signed-in page (the viewer gives its cookie to every new browser instance, including media). **Record** this: it is the fact the safety rules start from.
 - [ ] **A click on a disguised prim changes nothing but the session.** On that face press **Sign out of this browser**. *Good:* the page becomes the plain page ("This page is for residents who are signed in"), the viewer stays logged in, and nothing else about the account changed (the forms that change things, which ask for the password, are the next section).
 - [ ] **The system browser shows the plain page.** Open `<public_url>/account` in Firefox or Chrome. *Good:* the plain page, no error, no form that asks for a password.
@@ -1498,7 +1532,7 @@ Set up: a grid with `https` pages (the TLS overlay), `[WebSession] enabled = tru
 
 ### Brief 123 item C4 stage 3: the account page's forms (10.1)
 
-Automated: `AccountChangePageTests` (`tests/Halcyon.GridPages.Tests`, the pages against a stand-in account service: every changing form, every way to get it wrong, and that the account service is never told an account), and `AccountCallerTests`, `AccountPasswordServiceTests`, `AccountInvitesTests` and `AccountTermsServiceTests` (`tests/Halcyon.UserServer.Tests`, the account service routes with a real throttle, a real browser session store and a recording password writer). No viewer test covers this stage: the harness has no browser, so the forms are drawn and pressed only by a real viewer. What follows is the owner's, with Firestorm, after the checks of the section above pass.
+Automated: `AccountChangePageTests` (`tests/Halcyon.GridPages.Tests`, the pages against a stand-in account service: every changing form, every way to get it wrong, and that the account service is never told an account), and `AccountCallerTests`, `AccountPasswordServiceTests`, `AccountInvitesTests` and `AccountTermsServiceTests` (`tests/Halcyon.UserServer.Tests`, the account service routes with a real throttle, a real browser session store and a recording password writer). No viewer test covers this stage: the harness has no browser, so the forms are drawn and pressed only by a real viewer. What follows is the owner's, with Firestorm, after the checks of the section above pass. **With a stock Firestorm it cannot be run**: its built-in browser is never signed in on a Halcyon grid (the viewer limit in the section above).
 
 Set up: as for the section above, with `[SignUp] resident_invites = 2` and `resident_invite_min_account_days = 0` on the user server for the codes, and `[Terms] version` and `require` set for the terms form (the page's terms section shows only while a version is in force). Use an account whose password you know.
 

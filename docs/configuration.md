@@ -265,7 +265,7 @@ Whether and where the terms of use are asked, and which version is in force ([ge
 
 ## [WebSession]
 
-The sign-in token a viewer's login answer may carry and the browser session it is exchanged for ([getting-in.md](getting-in.md#the-browser-session), ADR 0051 decision 10). Read by the user server only, at start: a change needs a restart. A value that is not a number, or is out of its range, stops the start with a message that names the key and never the value.
+The sign-in token a viewer's login answer may carry and the browser session it is exchanged for ([getting-in.md](getting-in.md#the-browser-session), ADR 0051 decision 10). A stock Firestorm does not hand the cookie to its built-in browser on a Halcyon grid, so with it the account pages show the plain page ([getting-in.md](getting-in.md#the-browser-session)). Read by the user server only, at start: a change needs a restart. A value that is not a number, or is out of its range, stops the start with a message that names the key and never the value.
 
 | Key | Default | What it does |
 | --- | --- | --- |
