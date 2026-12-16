@@ -17,8 +17,8 @@ namespace Halcyon.GridPages
     /// <c>public_url</c> or is relative; SIGTERM turns readiness to 503 first (the host). Any number of copies behind a balancer give the answers one copy would,
     /// within those two bounds (ADR 0032, AGENTS.md rule 13).
     /// <para>
-    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c> (and <c>/signup</c>, <c>/signup/status</c>, <c>/password-reset</c> and <c>/account/sign-in</c>, the public forms, for <c>POST</c> too), and answers its one
-    /// <c>401</c> to every other request. <see cref="LogTag"/> is the one string that holds the name in a log line.
+    /// The routes are public: the host's token guard exempts exactly the routes declared below, as the router decides (another case or a trailing slash reaches the same endpoint), for <c>GET</c> and <c>HEAD</c> (and <c>/signup</c>, <c>/signup/status</c>, <c>/password-reset</c> and <c>/account/sign-in</c>, the public forms, for <c>POST</c> too),
+    /// answers a path that matches no route with the pages' own <c>404</c> (<see cref="NotFoundPage"/>), and answers its one <c>401</c> to every other request. <see cref="LogTag"/> is the one string that holds the name in a log line.
     /// </para>
     /// </summary>
     public static class GridPagesService
@@ -77,11 +77,15 @@ namespace Halcyon.GridPages
                 Log.Info(LogTag + " [GridPages] public_url is not set here; set it (and in the user server and each simulator) to publish these pages in get_grid_info.");
             pages.CheckContentFolder();
 
-            // Public by exact path, GET and HEAD: the viewer's embedded browser has no token. Nothing near these paths is exempt: the host answers its one 401.
+            // Public, GET and HEAD, each for the endpoint mapped at that exact path: the viewer's embedded browser has no token. Another case or a trailing slash is the same endpoint to the router, so it is exempt too; any other endpoint is the host's one 401.
             builder.ExemptFromToken(
                 GridPagesEndpoints.HtmlPaths
                     .Select(path => TokenExemptRoute.Exact(path, TokenExemptionMode.Public, "GET", "HEAD"))
                     .ToArray());
+
+            // The grid's public web face: a browser asks for pages and files that are not here (/favicon.ico, /robots.txt, a typo). A request that matches no endpoint is a plain 404 page with no token asked
+            // and nothing logged; a path that matches an endpoint that needs the token (the service route) is still the host's 401, in every spelling.
+            builder.AnswerUnknownPaths(context => NotFoundPage.Write(context, settings));
 
             // Sign-up (ADR 0051): a form a stranger posts to, by exact path. The host bounds its POST (16 KiB, one content type); the page checks the form token. Both need the account service token:
             // without it the page says "closed" and every post is refused.

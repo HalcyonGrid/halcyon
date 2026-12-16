@@ -42,6 +42,9 @@ namespace Halcyon.GridPages.Tests
 
         protected override string ServiceRoute { get { return "/gridpages/v1/service"; } }
 
+        // The pages are the grid's public web face: a path that matches no endpoint is a 404 (owner decision of 2026-12-16), and one that matches the service route stays the host's 401.
+        protected override bool UnknownPathsAre404 { get { return true; } }
+
         protected override GridPagesSettings ValidSettings()
         {
             return new GridPagesSettings { Token = "grid-pages-contract-test-token", ContentDir = s_content.Path, GridName = "Contract Grid" };
@@ -158,32 +161,181 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
-        public async Task APathThatIsNotOneOfTheNamedRoutesIsTheHostsOne401AndNoFileIsRead()
+        public async Task APathThatIsNotOneOfTheNamedRoutesIsAPlain404AndNoFileIsRead()
         {
             Uri uri = new Uri(BaseUrl);
-            RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here");
+            Assert.That((await RawHttp.Send(uri, "GET", "/nothing/here")).Status, Is.EqualTo(404));
 
-            foreach (string target in new[] { "/splash/../x", "/splash/x", "//splash", "/%2e%2e/x", "/splash%2f..%2fx", "/x", "/" + new string('a', 5000), "/splash.html", "/status-message", "/status-message.txt", "/pages/splash" })
+            foreach (string target in new[] { "/splash/../x", "/splash/x", "/%2e%2e/x", "/splash%2f..%2fx", "/x", "/" + new string('a', 5000), "/splash.html", "/status-message", "/status-message.txt", "/pages/splash" })
             {
                 RawAnswer answer = await RawHttp.Send(uri, "GET", target);
-                Assert.That(answer.Status, Is.EqualTo(401), target.Length > 60 ? "a very long path" : target);
-                Assert.That(answer.Body, Is.EqualTo(baseline.Body));
+                Assert.That(answer.Status, Is.EqualTo(404), target.Length > 60 ? "a very long path" : target);
                 Assert.That(answer.Text, Does.Not.Contain("SECRET-FILE-CONTENT"));
+            }
+
+            // A path with an empty segment is not a page either, and is not served as the page beside it.
+            foreach (string target in new[] { "//splash", "/splash//" })
+            {
+                RawAnswer answer = await RawHttp.Send(uri, "GET", target);
+                Assert.That(answer.Status, Is.Not.EqualTo(200), target);
+                Assert.That(answer.Text, Does.Not.Contain("The splash from a file"), target);
             }
         }
 
         [Test]
-        public async Task OnlyGetAndHeadReachAPublicRoute()
+        public async Task AnUnknownPageOrFileIsA404InThePagesOwnStyleWithTheirHeadersAndNothingOfTheRequestInIt()
         {
             Uri uri = new Uri(BaseUrl);
-            RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here");
-
-            foreach (string method in new[] { "POST", "PUT", "DELETE", "PATCH", "OPTIONS" })
+            foreach (string target in new[] { "/favicon.ico", "/robots.txt", "/no-such-page", "/%3Cscript%3Ealert(1)%3C/script%3E", "/x?name=%3Cscript%3Ealert(2)%3C/script%3E", "/a/b/c.png" })
             {
-                RawAnswer answer = await RawHttp.Send(uri, method, "/splash", method == "OPTIONS" ? null : "{}");
-                Assert.That(answer.Status, Is.EqualTo(401), method);
-                Assert.That(answer.Body, Is.EqualTo(baseline.Body));
+                RawAnswer answer = await RawHttp.Send(uri, "GET", target);
+                Assert.That(answer.Status, Is.EqualTo(404), target);
+                Assert.That(answer.Headers, Does.Contain("content-type: text/html; charset=utf-8"), target);
+                Assert.That(answer.Headers, Does.Contain("cache-control: public, max-age=60"), target);
+                Assert.That(answer.Headers, Does.Contain("x-content-type-options: nosniff"), target);
+                Assert.That(answer.Headers, Does.Contain("x-frame-options: DENY"), target);
+                Assert.That(answer.Headers, Does.Contain("referrer-policy: same-origin"), target);
+                Assert.That(answer.Headers, Does.Contain("content-security-policy: " + PageSecurity.Policy), target);
+                Assert.That(answer.Headers, Does.Not.Contain("set-cookie").And.Not.Contain("access-control").And.Not.Contain("location:"), target);
+                Assert.That(answer.Body, Does.StartWith("<!doctype html>").And.Contain("<h1>Page not found</h1>").And.Contain("Contract Grid"), target);
+                Assert.That(answer.Body, Does.Not.Contain("script").And.Not.Contain("alert").And.Not.Contain("favicon").And.Not.Contain("robots").And.Not.Contain("no-such"), target + " is not echoed");
+                Assert.That(answer.Body, Does.Not.Contain("SECRET-FILE-CONTENT").And.Not.Contain("Exception").And.Not.Contain("   at "), target);
             }
+
+            // The links of the layout climb from where the page was asked for, so that they lead to the pages and not to more 404s.
+            Assert.That((await RawHttp.Send(uri, "GET", "/favicon.ico")).Body, Does.Contain("<a href=\"splash\">"));
+            Assert.That((await RawHttp.Send(uri, "GET", "/a/b/c.png")).Body, Does.Contain("<a href=\"../../splash\">"));
+            Assert.That((await RawHttp.Send(uri, "GET", "/a/b/c.png")).Body, Does.Not.Contain("a/b"));
+            Assert.That((await RawHttp.Send(uri, "GET", "/" + new string('/', 5000).Replace("/", "a/"))).Body.Length, Is.LessThan(4000), "a path of thousands of segments does not make the page longer");
+        }
+
+        [Test]
+        public async Task AnUnknownPathIsA404WhateverTheMethodAndHeadSendsNoBody()
+        {
+            Uri uri = new Uri(BaseUrl);
+            foreach (string method in new[] { "GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS" })
+            {
+                RawAnswer answer = await RawHttp.Send(uri, method, "/no-such-page", method == "POST" || method == "PUT" ? "x=1" : null);
+                Assert.That(answer.Status, Is.EqualTo(404), method);
+                if (method == "HEAD")
+                    Assert.That(answer.Body, Is.Empty);
+            }
+        }
+
+        [Test]
+        public async Task AnUnknownPathAsksForNoTokenCountsNoRefusalAndLogsNothing()
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                Uri uri = new Uri(BaseUrl);
+                foreach (string target in new[] { "/favicon.ico", "/robots.txt", "/no-such-page" })
+                {
+                    for (int i = 0; i < 5; i++)
+                        Assert.That((await RawHttp.Send(uri, "GET", target)).Status, Is.EqualTo(404));
+                }
+
+                Assert.That(log.Lines(log4net.Core.Level.Warn).Where(line => line.Contains("token")), Is.Empty, log.Text());
+                Assert.That(log.Text(), Does.Not.Contain("favicon").And.Not.Contain("robots").And.Not.Contain("no-such-page"));
+                Assert.That(log.Lines(log4net.Core.Level.Info).Count(line => line.Contains("404")), Is.LessThanOrEqualTo(1), "nothing is logged per request");
+            }
+        }
+
+        [Test]
+        public async Task TheTokenRouteStaysRefusedWithoutTheTokenInEverySpellingAndIsReachedWithIt()
+        {
+            Uri uri = new Uri(BaseUrl);
+            RawAnswer baseline = await RawHttp.Send(uri, "GET", ServiceRoute);
+            Assert.That(baseline.Status, Is.EqualTo(401));
+
+            foreach (string target in new[] { ServiceRoute + "/", ServiceRoute.ToUpperInvariant(), ServiceRoute.ToUpperInvariant() + "/", "/GridPages/V1/Service" })
+            {
+                foreach (string method in new[] { "GET", "HEAD", "POST", "DELETE" })
+                {
+                    RawAnswer answer = await RawHttp.Send(uri, method, target, method == "POST" ? "x" : null);
+                    Assert.That(answer.Status, Is.EqualTo(401), method + " " + target);
+                    if (method == "GET")
+                        Assert.That(answer.Body, Is.EqualTo(baseline.Body), target);
+                }
+
+                RawAnswer opened = await RawHttp.Send(uri, "GET", target, null, "Authorization: Bearer " + ServiceToken);
+                Assert.That(opened.Status, Is.EqualTo(200), target + " with the token: the same route");
+            }
+        }
+
+        [TestCase("/splash/")]
+        [TestCase("/Splash")]
+        [TestCase("/SPLASH/")]
+        [TestCase("/status/")]
+        [TestCase("/STATUS")]
+        [TestCase("/terms/")]
+        [TestCase("/Destinations/")]
+        public async Task APageIsShownWhateverCaseAndTrailingSlashTheVisitorTyped(string target)
+        {
+            RawAnswer answer = await RawHttp.Send(new Uri(BaseUrl), "GET", target);
+            Assert.That(answer.Status, Is.EqualTo(200), target);
+            Assert.That(answer.Body, Does.Contain("Contract Grid"), target);
+            Assert.That(answer.Headers, Does.Contain("x-content-type-options: nosniff"));
+
+            // Routing sends /terms/ to the terms page, one level further down than the page's relative links assume: they climb it, so that they lead to the pages and not to more 404s.
+            if (target.EndsWith("/"))
+            {
+                Assert.That(answer.Body, Does.Contain("<a href=\"../splash\">Welcome</a>").And.Contain("<a href=\"../destinations\">"), target);
+                Assert.That(answer.Body, Does.Not.Contain("<a href=\"splash\">").And.Not.Contain("<a href=\"terms\">"), target);
+            }
+            else
+            {
+                Assert.That(answer.Body, Does.Contain("<a href=\"splash\">Welcome</a>"), target);
+                Assert.That(answer.Body, Does.Not.Contain("../"), target);
+            }
+        }
+
+        [Test]
+        public async Task TheDefaultSplashPageAskedForWithATrailingSlashClimbsTheLinksInItsBodyToo()
+        {
+            // The splash of the fixture is a file; the terms page is the built-in default, whose body links to the other pages.
+            RawAnswer plain = await RawHttp.Send(new Uri(BaseUrl), "GET", "/terms");
+            RawAnswer slash = await RawHttp.Send(new Uri(BaseUrl), "GET", "/terms/");
+            Assert.That(plain.Body, Does.Contain("href=\"about\""));
+            Assert.That(slash.Body, Is.EqualTo(plain.Body.Replace("href=\"", "href=\"../")), "only the relative links differ");
+        }
+
+        [TestCase("/account/")]
+        [TestCase("/ACCOUNT")]
+        [TestCase("/Account/")]
+        [TestCase("/ACCOUNT/")]
+        public async Task TheAccountPageIsShownWhateverCaseAndTrailingSlashTheVisitorTypedAndIsTheSamePlainPageWithNoSession(string target)
+        {
+            Uri uri = new Uri(BaseUrl);
+            RawAnswer plain = await RawHttp.Send(uri, "GET", "/account");
+            Assert.That(plain.Status, Is.EqualTo(200));
+            Assert.That(plain.Body, Does.Contain("This page is for residents who are signed in"));
+
+            RawAnswer answer = await RawHttp.Send(uri, "GET", target);
+            Assert.That(answer.Status, Is.EqualTo(200), target);
+            Assert.That(answer.Body, Does.Contain("This page is for residents who are signed in"), target);
+            Assert.That(answer.Body, Does.Not.Contain("halcyon_session"));
+            Assert.That(Without(answer.Headers, "content-length"), Is.EqualTo(Without(plain.Headers, "content-length")), "the same headers as /account: no store, no framing, the policy");
+            Assert.That(answer.Headers, Does.Not.Contain("set-cookie"));
+            Assert.That(answer.Body, Does.Contain(target.EndsWith("/") ? "<a href=\"../splash\">" : "<a href=\"splash\">"), "a visitor at /account/ is one level down: the links climb to the pages' root");
+
+            RawAnswer head = await RawHttp.Send(uri, "HEAD", target);
+            Assert.That(head.Status, Is.EqualTo(200), "HEAD " + target);
+        }
+
+        [Test]
+        public async Task ThePostsAndTheOtherAccountPathsFollowTheRouterToo()
+        {
+            Uri uri = new Uri(BaseUrl);
+            // A post to the sign-out form in another spelling reaches the form, which refuses a post from nobody: its own 400, not the host's 401.
+            foreach (string target in new[] { "/account/sign-out/", "/ACCOUNT/SIGN-OUT", "/Session/" })
+            {
+                RawAnswer answer = await RawHttp.Send(uri, "POST", target, "x=1", "Content-Type: application/x-www-form-urlencoded");
+                Assert.That(answer.Status, Is.EqualTo(400), target);
+            }
+
+            // A path that only begins like an exempt one is nothing at all.
+            foreach (string target in new[] { "/account/x", "/accounts", "/account/sign-out/x", "/session/x" })
+                Assert.That((await RawHttp.Send(uri, "GET", target)).Status, Is.EqualTo(404), target);
         }
 
         [Test]
@@ -222,19 +374,19 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
-        public async Task NoJsonStatusOrPageListRouteExistsSoBothPathsAreTheHostsOne401ForGetAndHead()
+        public async Task NoJsonStatusOrPageListRouteExistsSoBothPathsAreTheUnknownPage404ForGetAndHead()
         {
             Uri uri = new Uri(BaseUrl);
-            RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here");
+            RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here/now");
 
             // The paths are built from their last segment so that a search for the old routes finds only code that still serves them.
             foreach (string route in new[] { "status", "pages" }.Select(leaf => "/gridpages/v1/" + leaf))
                 foreach (string method in new[] { "GET", "HEAD" })
                 {
                     RawAnswer answer = await RawHttp.Send(uri, method, route);
-                    Assert.That(answer.Status, Is.EqualTo(401), method + " " + route);
+                    Assert.That(answer.Status, Is.EqualTo(404), method + " " + route);
                     if (method == "GET")
-                        Assert.That(answer.Body, Is.EqualTo(baseline.Body), route + " answers like any path that is not exempt");
+                        Assert.That(answer.Body, Is.EqualTo(baseline.Body), route + " answers like any path that is not a route (same depth)");
                 }
         }
 
@@ -263,6 +415,11 @@ namespace Halcyon.GridPages.Tests
                 ("/account/two-factor/begin", false, TokenExemptionMode.Session), ("/account/two-factor/confirm", false, TokenExemptionMode.Session), ("/account/two-factor/off", false, TokenExemptionMode.Session),
                 ("/account/two-factor/recovery-codes", false, TokenExemptionMode.Session), ("/account/two-factor/forget", false, TokenExemptionMode.Session), ("/account/two-factor/forget-all", false, TokenExemptionMode.Session),
             }));
+        }
+
+        private static string Without(string headers, string name)
+        {
+            return String.Join("\n", headers.Split('\n').Where(line => !line.StartsWith(name + ":", StringComparison.Ordinal)));
         }
 
         private static string Header(HttpResponseMessage response, string name)

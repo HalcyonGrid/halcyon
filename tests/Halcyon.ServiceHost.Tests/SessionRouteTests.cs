@@ -183,11 +183,19 @@ namespace Halcyon.ServiceHost.Tests
                 Uri uri = new Uri(TestService.BaseUrl(app));
                 RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here");
 
-                foreach (string target in new[] { "/session-page/", "/Session-Page", "/session-page.", "/session-pagex", "//session-page" })
+                foreach (string target in new[] { "/session-page.", "/session-pagex", "//session-page", "/session-page//" })
                 {
                     RawAnswer answer = await RawHttp.Send(uri, "GET", target, "Cookie: halcyon_session=" + TestService.GoodSession);
                     Assert.That(answer.Status, Is.EqualTo(401), target);
                     Assert.That(answer.Body, Is.EqualTo(baseline.Body), target);
+                }
+
+                // Another case and a trailing slash are the same route to the router, so the same page (an exemption follows the router).
+                foreach (string target in new[] { "/session-page/", "/Session-Page", "/SESSION-PAGE/" })
+                {
+                    RawAnswer answer = await RawHttp.Send(uri, "GET", target, null, "Cookie: halcyon_session=" + TestService.GoodSession);
+                    Assert.That(answer.Status, Is.EqualTo(200), target);
+                    Assert.That(answer.Body, Is.EqualTo("<p>signed in</p>"), target);
                 }
                 foreach (string method in new[] { "PUT", "DELETE", "PATCH" })
                     Assert.That((await RawHttp.Send(uri, method, "/session-page")).Status, Is.EqualTo(401), method);

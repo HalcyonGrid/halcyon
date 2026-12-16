@@ -9,6 +9,7 @@ using Halcyon.AdminApi;
 using Halcyon.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -21,7 +22,7 @@ namespace Halcyon.ServiceHost
 {
     /// <summary>
     /// Collects what a service adds to the host, then builds it. A service's <see cref="ServiceDefinition{TSettings}.Configure"/> is
-    /// handed one. What the host already does is not configurable: the health endpoints, the token guard on every other path, the
+    /// handed one. What the host already does is not configurable: the health endpoints, the token guard on every other route (and on every path that matches none, unless the service declared that those are 404), the
     /// catch-all, no logging providers but log4net.
     /// </summary>
     public sealed class ServiceAppBuilder
@@ -35,6 +36,7 @@ namespace Halcyon.ServiceHost
         private readonly List<Action<IServiceCollection>> m_services = new List<Action<IServiceCollection>>();
         private readonly List<Action<IEndpointRouteBuilder>> m_routes = new List<Action<IEndpointRouteBuilder>>();
         private readonly List<TokenExemptRoute> m_exempt = new List<TokenExemptRoute>();
+        private Func<HttpContext, Task> m_unknownPath;
         private IEnumerable<AdminApiRouteGroup> m_adminGroups;
         private IConfigSource m_adminEnvironment;
         private bool m_adminApi;
@@ -99,6 +101,24 @@ namespace Halcyon.ServiceHost
         }
 
         /// <summary>
+        /// Declares that a request which matches <b>no endpoint</b> is answered <c>404</c> by this service, with no token asked: for a service that is a public web face, whose browsers
+        /// ask for pages and files that are not there (a favicon, a typo). <paramref name="answer"/> is given the request with the status already <c>404</c>, and writes the headers
+        /// and the body (a plain page; it must say nothing of the request, and echo no part of its path unencoded). The host logs nothing and counts no refusal for such a request.
+        /// <b>Off unless this is called</b>, and no private service calls it: theirs keep the <c>401</c> for every path that does not exist, so that a stranger cannot tell which routes there
+        /// are. A path that matches an endpoint, in any spelling routing accepts (another case, a trailing <c>/</c>), is not an unknown path: it needs the token unless an exempt route describes it
+        /// (<see cref="ExemptFromToken"/>). Only from the service's own code, never from configuration or a request. Declared once.
+        /// </summary>
+        /// <exception cref="ArgumentNullException"><paramref name="answer"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">Already declared.</exception>
+        public ServiceAppBuilder AnswerUnknownPaths(Func<HttpContext, Task> answer)
+        {
+            if (m_unknownPath != null)
+                throw new InvalidOperationException("The answer to an unknown path is declared once.");
+            m_unknownPath = answer ?? throw new ArgumentNullException(nameof(answer));
+            return this;
+        }
+
+        /// <summary>
         /// Hosts the admin API of ADR 0019 beside the service, as the grid servers do: its <c>[AdminApi]</c> settings are read from the
         /// <b>environment only</b> (where one installation shares a file between processes, one process's section must not start a second
         /// listener on the same address), it is off unless <c>HALCYON__ADMINAPI__ENABLED=true</c>, it reports down while the host drains,
@@ -146,9 +166,11 @@ namespace Halcyon.ServiceHost
                 if (m_exempt.Count > 0)
                 {
                     // What is public, by template: an operator reads this to see what answers without the token. Never a request's path.
-                    m_log.InfoFormat("[{0}]: {1} route(s) are exempt from the token, by the service's own declaration: {2}. Every other path needs it.", m_logTag, m_exempt.Count,
+                    m_log.InfoFormat("[{0}]: {1} route(s) are exempt from the token, by the service's own declaration: {2}. Every other route needs it.", m_logTag, m_exempt.Count,
                         TokenExemptions.Describe(m_exempt));
                 }
+                if (m_unknownPath != null)
+                    m_log.InfoFormat("[{0}]: A path that matches no endpoint is answered 404 without the token, by the service's own declaration.", m_logTag);
                 if (Settings.AllowTestToken)
                 {
                     m_log.WarnFormat("[{0}]: allow_test_token is set: the token is accepted although it may be a published throwaway (a test grid's: shorter than {1} "
@@ -200,7 +222,7 @@ namespace Halcyon.ServiceHost
                 GuardHostedServices(builder.Services, framework, m_logTag, Settings.HostedServiceStopTimeout);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter, m_exempt).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter, m_exempt, m_unknownPath).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 

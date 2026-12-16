@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.AspNetCore.Routing;
 
 namespace Halcyon.ServiceHost
 {
@@ -41,13 +42,17 @@ namespace Halcyon.ServiceHost
     /// <see cref="ServiceAppBuilder.ExemptFromToken"/>: never from configuration, never from a request.
     /// <para>
     /// A route is an exact path or a fixed prefix (which ends in <c>/</c> and is at least one segment), the methods it takes, and a
-    /// <see cref="TokenExemptionMode"/>. The match is on <b>the decoded, normalised path that routing sees</b>, ordinal (case matters) and exact: a path
-    /// that only resembles the declared one (a trailing <c>/</c> or <c>.</c>, another case, <c>//</c>, <c>;x</c>, an encoded <c>?</c>, a sibling that begins with the
-    /// prefix's letters) is refused with the same <c>401</c> as any path with no token. On top of that a path is only ever matched when it is <i>clean</i>
-    /// (<see cref="IsCleanPath"/>): letters, digits and <c>- . _ ~ /</c> only, no empty segment and no segment of dots only. So no <c>%</c> escape (a
-    /// <c>%2F</c> that Kestrel leaves encoded), <c>\</c>, <c>;</c>, control character or non-ASCII letter gets through a prefix, and nothing that still contains
-    /// <c>..</c> does. A request is also let through only when routing matched one of the service's own endpoints to it (a path under a prefix that no endpoint
-    /// serves is a <c>401</c>, not a <c>404</c>, so the answer does not say what is there).
+    /// <see cref="TokenExemptionMode"/>. <b>An exemption follows what the router decided</b>: a request is exempt when routing matched it to an endpoint that the
+    /// declaration describes (<see cref="Describes(string, string, string)"/>), whatever case or trailing <c>/</c> the visitor typed, because routing ignores both and
+    /// so the exemption cannot be stricter or looser than the route. An exact route describes the endpoint whose route pattern is its path (case ignored, one
+    /// trailing <c>/</c> ignored); a prefix describes every endpoint whose route pattern begins with the prefix (<c>/pages/{name}</c> is under <c>/pages/</c>; a
+    /// pattern that begins with a parameter, or with a sibling's letters, is not). The method must be one of the route's, exactly and in upper case. On top of that a path
+    /// is only ever let through when it is <i>clean</i> (<see cref="IsCleanPath"/>): letters, digits and <c>- . _ ~ /</c> only, no empty segment and no segment of
+    /// dots only, so no <c>%</c> escape (a <c>%2F</c> that Kestrel leaves encoded), <c>\</c>, <c>;</c>, control character or non-ASCII letter gets through a prefix, and
+    /// nothing that still contains <c>..</c> does. A request that routing did not match to one of the service's own endpoints (a path under a prefix that no endpoint
+    /// serves, or a method the endpoint does not take, which routing answers as a <c>405</c> endpoint that is not a route endpoint) is never exempt: it is a <c>401</c>, not a
+    /// <c>404</c>, so the answer does not say what is there, unless the service declared that its unknown paths are <c>404</c>
+    /// (<see cref="ServiceAppBuilder.AnswerUnknownPaths"/>).
     /// </para>
     /// </summary>
     public sealed class TokenExemptRoute
@@ -96,13 +101,13 @@ namespace Halcyon.ServiceHost
             m_methods = (string[])methods.Clone();
         }
 
-        /// <summary>One path, matched exactly (<c>/terms</c>; <c>/terms/</c>, <c>/Terms</c> and <c>/terms.</c> are other paths and need the token).</summary>
+        /// <summary>One path (<c>/terms</c>): the endpoint with that route pattern, reached however routing accepts it (<c>/terms/</c> and <c>/Terms</c> are the same route; <c>/terms.</c> and <c>/terms/x</c> are other paths and need the token).</summary>
         public static TokenExemptRoute Exact(string path, TokenExemptionMode mode, params string[] methods)
         {
             return new TokenExemptRoute(path, false, mode, methods);
         }
 
-        /// <summary>Every path that begins with a fixed prefix, which ends in <c>/</c> (<c>/pages/</c> matches <c>/pages/about</c>, and not <c>/pages</c> or <c>/pagesX</c>).</summary>
+        /// <summary>Every endpoint whose route pattern begins with a fixed prefix, which ends in <c>/</c> (<c>/pages/</c> describes <c>/pages/{name}</c>, and not <c>/pages</c>, <c>/pagesX</c> or <c>/{name}</c>).</summary>
         public static TokenExemptRoute Prefix(string prefix, TokenExemptionMode mode, params string[] methods)
         {
             return new TokenExemptRoute(prefix, true, mode, methods);
@@ -123,15 +128,35 @@ namespace Halcyon.ServiceHost
             get { return String.Join(",", m_methods) + " " + Path + (IsPrefix ? "*" : String.Empty); }
         }
 
-        /// <summary>True when this request is the route's: the method is one of its methods (exactly, upper case) and the clean decoded path is its path or begins with its prefix.</summary>
-        public bool Matches(string method, string decodedPath)
+        /// <summary>
+        /// True when this request is the route's: routing matched it to <paramref name="endpoint"/> (<see cref="Describes(string, string, string)"/> has the rule), the method is one
+        /// of the route's and the decoded path is clean.
+        /// </summary>
+        internal bool Describes(RouteEndpoint endpoint, string method, string decodedPath)
         {
-            if (Array.IndexOf(m_methods, method) < 0 || !IsCleanPath(decodedPath))
+            return endpoint != null && Describes(endpoint.RoutePattern.RawText, method, decodedPath);
+        }
+
+        /// <summary>
+        /// The rule, on the endpoint's route pattern as the service mapped it (<c>/terms</c>, <c>/pages/{name}</c>, <c>/hook/{secret}/save/</c>). An exact route describes the endpoint whose pattern is its path,
+        /// compared without case and without one trailing <c>/</c> (routing accepts both spellings of a request, so a pattern spelled either way is the same route); a prefix describes an endpoint whose pattern begins
+        /// with it, without case. The decoded request path is not compared with the declared one at all (that is what the router decided), only checked to be clean (<see cref="IsCleanPath"/>) and the method to be
+        /// one of the route's, exactly and in upper case.
+        /// </summary>
+        internal bool Describes(string endpointPattern, string method, string decodedPath)
+        {
+            if (String.IsNullOrEmpty(endpointPattern) || Array.IndexOf(m_methods, method) < 0 || !IsCleanPath(decodedPath))
                 return false;
 
+            string pattern = endpointPattern[0] == '/' ? endpointPattern : "/" + endpointPattern;
             return IsPrefix
-                ? decodedPath.StartsWith(Path, StringComparison.Ordinal)
-                : String.Equals(decodedPath, Path, StringComparison.Ordinal);
+                ? pattern.StartsWith(Path, StringComparison.OrdinalIgnoreCase)
+                : String.Equals(WithoutTrailingSlash(pattern), WithoutTrailingSlash(Path), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string WithoutTrailingSlash(string path)
+        {
+            return path.Length > 1 && path[path.Length - 1] == '/' ? path.Substring(0, path.Length - 1) : path;
         }
 
         /// <summary>

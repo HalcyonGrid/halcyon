@@ -27,6 +27,7 @@ namespace Halcyon.ServiceHost
         private readonly byte[][] m_tokenDigests;
         private readonly ConnectionLimiter m_limiter;
         private readonly TokenExemptRoute[] m_exempt;
+        private readonly Func<HttpContext, Task> m_unknownPath;
         private long m_refusedSinceReport;
         private long m_lastRefusalReport = Environment.TickCount64 - RefusalReportMilliseconds;
 
@@ -34,10 +35,13 @@ namespace Halcyon.ServiceHost
         /// <param name="previousToken">The token it replaced, still accepted during a rotation, or empty.</param>
         /// <param name="limiter">The connection cap, told when a connection has shown the token; null when there is no cap.</param>
         /// <param name="exempt">The routes the service declared as needing no token (<see cref="ServiceAppBuilder.ExemptFromToken"/>), already validated; none by default.</param>
-        public HostPipeline(string logTag, string token, string previousToken = null, ConnectionLimiter limiter = null, IReadOnlyList<TokenExemptRoute> exempt = null)
+        /// <param name="unknownPath">What answers a request that matches no endpoint (<see cref="ServiceAppBuilder.AnswerUnknownPaths"/>), or null (the default): the <c>401</c> of every other path.</param>
+        public HostPipeline(string logTag, string token, string previousToken = null, ConnectionLimiter limiter = null, IReadOnlyList<TokenExemptRoute> exempt = null,
+            Func<HttpContext, Task> unknownPath = null)
         {
             m_tag = logTag;
             m_limiter = limiter;
+            m_unknownPath = unknownPath;
             m_exempt = exempt == null ? Array.Empty<TokenExemptRoute>() : exempt.ToArray();
             m_tokenDigests = String.IsNullOrEmpty(previousToken)
                 ? new[] { TokenGuard.Digest(token) }
@@ -112,7 +116,17 @@ namespace Halcyon.ServiceHost
                 return;
             }
 
-            // A route the service declared in its code as needing no token: only when it matches exactly (and an endpoint of the service answers it).
+            // A request that routing matched to no endpoint at all, on a service that declared that its unknown paths are 404 (the grid pages, whose browsers ask for pages and files
+            // that are not there): the service's own 404, with no token asked, nothing counted as a refusal and no line logged. A path that matches an endpoint, a token-protected one
+            // included, never comes here, in any spelling routing accepts: it is the 401 below. The 405 that routing gives a known path with another method is an endpoint too.
+            if (m_unknownPath != null && context.GetEndpoint() == null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                await m_unknownPath(context);
+                return;
+            }
+
+            // A route the service declared in its code as needing no token: when routing matched the request to an endpoint that the declaration describes (TokenExemptRoute.Describes).
             // Everything the host does around the guard still applies to it: the limits, the timeouts, the catch-all, the logging rules.
             TokenExemptRoute exempt = FindExemption(context);
             if (exempt != null)
@@ -176,20 +190,21 @@ namespace Halcyon.ServiceHost
         }
 
         /// <summary>
-        /// The declared route this request is, or null (the usual case, and always when the service declared none). The decoded path routing sees, matched exactly
-        /// and only when clean (<see cref="TokenExemptRoute.Matches"/>); and only when routing has matched one of the service's own route endpoints to it: a path under a
-        /// prefix that nothing serves, or a method the endpoint does not take (routing's 405 is not a route endpoint), is the <c>401</c> of every other path, not a 404 or a 405.
+        /// The declared route this request is, or null (the usual case, and always when the service declared none). An exemption follows what the router decided: the route
+        /// whose declaration describes the route endpoint that routing matched to this request (<see cref="TokenExemptRoute.Describes(RouteEndpoint, string, string)"/>), whatever case or trailing
+        /// <c>/</c> the visitor typed, and only for a clean path. A path under a prefix that nothing serves, or a method the endpoint does not take (routing's 405 is not a route endpoint), is the
+        /// <c>401</c> of every other path, not a 404 or a 405.
         /// </summary>
         private TokenExemptRoute FindExemption(HttpContext context)
         {
-            if (m_exempt.Length == 0 || context.GetEndpoint() is not RouteEndpoint)
+            if (m_exempt.Length == 0 || context.GetEndpoint() is not RouteEndpoint endpoint)
                 return null;
 
             string method = context.Request.Method;
             string path = context.Request.Path.Value;
             foreach (TokenExemptRoute route in m_exempt)
             {
-                if (route.Matches(method, path))
+                if (route.Describes(endpoint, method, path))
                     return route;
             }
 

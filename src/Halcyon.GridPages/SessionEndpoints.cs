@@ -271,7 +271,9 @@ namespace Halcyon.GridPages
         internal static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string title, string bodyHtml)
         {
             Harden(context);
-            string html = PageLayout.Wrap(title + " - " + PageDefaults.Name(settings), bodyHtml);
+            // The layout's links are relative to the page's declared path. Routing also accepts a trailing slash (/account/), which is one level further down: the links climb that one level.
+            string asked = context.Request.Path.Value;
+            string html = PageLayout.Wrap(title + " - " + PageDefaults.Name(settings), bodyHtml, null, asked != null && asked.Length > 1 && asked.EndsWith('/') ? "../" : String.Empty);
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = status;
             context.Response.ContentType = "text/html; charset=utf-8";

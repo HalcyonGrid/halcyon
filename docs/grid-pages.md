@@ -30,8 +30,9 @@ setting. **What a viewer does with each address has not been checked in a viewer
 ## The routes
 
 Six paths are public pages: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. (`/signup`, `/signup/status` and `/password-reset` are forms, below.) A request never names a file: the names are a
-fixed list. Every other path, near these or not, and every other method, is the service host's one `401` (the host exempts exactly these six paths from its region
-token, by exact path; "Routes that need no token" in [service-host.md](service-host.md)). The one other route, `/gridpages/v1/service`, needs the token.
+fixed list. The host exempts exactly these six routes from its region token, **as the router decides**: `/Terms`, `/TERMS/` and `/terms/` reach the terms page as `/terms` does, because routing ignores case and a trailing slash, and a path that is not clean (`//terms`, `/terms;x`, an encoded `?`) is not served ("Routes that need no token" in [service-host.md](service-host.md)). Every other method on these paths is the host's one `401`. The one other route, `/gridpages/v1/service`, needs the token, in every spelling routing accepts.
+
+**An unknown page or file is a `404`** (the owner's decision of 2026-12-16: a `404` for all unknown pages and files; [row 369](compatibility.md)). A request that matches no route (`/favicon.ico`, `/robots.txt`, a mistyped address, any method) is answered by a plain page, `Page not found`, in the layout of the other pages: no token is asked, nothing is logged for it (no line per request, and not the region-token warning, which is for a token that was wrong), and the page says nothing of the request, no path and no query. It carries the security headers of the form pages (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, the `no script` policy), no cookie, and `Cache-Control: public, max-age=60` (the same page for everyone), and its links to the six pages climb from the path that was asked for. A path that matches a route which needs the token (`/gridpages/v1/service`) is still the `401`, however it is typed. The pages serve no favicon and no `robots.txt`.
 
 | Path | What | Cache |
 | --- | --- | --- |

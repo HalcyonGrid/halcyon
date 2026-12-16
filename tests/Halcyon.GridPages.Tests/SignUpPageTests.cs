@@ -1033,6 +1033,9 @@ namespace Halcyon.GridPages.Tests
 
         protected override string ServiceRoute { get { return "/gridpages/v1/service"; } }
 
+        // The pages answer a path that matches no endpoint with a 404 (owner decision of 2026-12-16).
+        protected override bool UnknownPathsAre404 { get { return true; } }
+
         protected override GridPagesSettings ValidSettings()
         {
             return new GridPagesSettings

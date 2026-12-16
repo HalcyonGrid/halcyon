@@ -35,8 +35,12 @@ namespace Halcyon.GridPages
             return WebUtility.HtmlEncode(text ?? String.Empty);
         }
 
-        /// <summary>A whole document around a fragment, with the links to the other pages. <paramref name="bodyHtml"/> is trusted markup (built here, or the operator's).</summary>
-        public static string Wrap(string title, string bodyHtml, string accountBarHtml = null)
+        /// <summary>
+        /// A whole document around a fragment, with the links to the other pages. <paramref name="bodyHtml"/> is trusted markup (built here, or the operator's). <paramref name="root"/> is the way up from the page's
+        /// own path to the pages' root (<c>../</c> for a page one level down, see <c>SessionEndpoints.Up</c>), put in front of each link: the links are relative so that they work wherever a proxy serves the process, and
+        /// a page that is not at the root (or that was asked for with a trailing slash) needs it. Only <c>../</c> repeated, never text from a request.
+        /// </summary>
+        public static string Wrap(string title, string bodyHtml, string accountBarHtml = null, string root = "")
         {
             StringBuilder page = new StringBuilder();
             page.Append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
@@ -45,9 +49,22 @@ namespace Halcyon.GridPages
             if (accountBarHtml != null)
                 page.Append(accountBarHtml).Append('\n');
             page.Append(bodyHtml);
-            page.Append("\n<nav><a href=\"splash\">Welcome</a><a href=\"terms\">Terms</a><a href=\"about\">About</a><a href=\"help\">Help</a>")
-                .Append("<a href=\"status\">Status</a><a href=\"destinations\">Destinations</a></nav>\n</main>\n</body>\n</html>\n");
+            page.Append("\n<nav><a href=\"").Append(root).Append("splash\">Welcome</a><a href=\"").Append(root).Append("terms\">Terms</a><a href=\"").Append(root).Append("about\">About</a><a href=\"")
+                .Append(root).Append("help\">Help</a><a href=\"").Append(root).Append("status\">Status</a><a href=\"").Append(root).Append("destinations\">Destinations</a></nav>\n</main>\n</body>\n</html>\n");
             return page.ToString();
+        }
+
+        // A link or a form target of the built-in layout that is relative to the pages' root: not an address with a scheme, not rooted, not a fragment, not already climbing.
+        private static readonly System.Text.RegularExpressions.Regex RelativeTarget = new System.Text.RegularExpressions.Regex(
+            "((?:href|action)=\")(?![a-zA-Z][a-zA-Z0-9+.\\-]*:|/|#|\\.\\./|\")", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// A page of the built-in layout that was asked for with a trailing slash (<c>/terms/</c>, which routing sends to <c>/terms</c>) is one level further down than the links in it assume: every relative link and form target
+        /// climbs <paramref name="root"/> (<c>../</c>, see <c>SessionEndpoints.Up</c>) first, so that <c>terms</c> still leads to <c>/terms</c> and not to <c>/terms/terms</c>. Nothing else of the page changes.
+        /// </summary>
+        public static string Reroot(string html, string root)
+        {
+            return String.IsNullOrEmpty(root) ? html : RelativeTarget.Replace(html, match => match.Groups[1].Value + root);
         }
 
         /// <summary>The sign-in line inserted at the top of a page that <see cref="Wrap"/> made (a cached one): after the first <c>&lt;main&gt;</c>. A page that has none is returned as it is.</summary>

@@ -58,10 +58,11 @@ namespace Halcyon.ServiceHost.Tests.Contract
     /// prove as well: <b>nothing is open but what was declared, and nothing near it is</b>. The requests are written on the wire by hand (<see cref="RawHttp"/>).
     /// <list type="bullet">
     /// <item>With no exemption declared, every path a service might be tempted to leave open gets the one <c>401</c>, byte for byte, with any method.</item>
-    /// <item>With exemptions: each declared route has a probe that is let through with no token and gets the status the route gives; every other method on it, and
-    /// every near-miss of the declared path (a trailing <c>/</c> or <c>.</c>, another case, <c>//</c>, an encoded <c>?</c>, <c>;</c>, <c>%2e</c>, a prefix without its slash, a sibling
-    /// that begins with the prefix's letters, a way up out of the prefix, an escaped <c>/</c>, an encoded letter that is not ASCII, a very long name) gets the identical
-    /// <c>401</c> of an unknown path.</item>
+    /// <item>With exemptions: each declared route has a probe that is let through with no token and gets the status the route gives, <b>in every spelling routing accepts</b> (another
+    /// case, a trailing <c>/</c>: an exemption follows what the router decided); every other method on it, and every near-miss of the declared path (a trailing <c>.</c>, <c>//</c>, an encoded
+    /// <c>?</c>, <c>;</c>, <c>%2e</c>, a prefix without its slash, a sibling that begins with the prefix's letters, a way up out of the prefix, an escaped <c>/</c>, an encoded letter that is not
+    /// ASCII, a very long name) gets the identical <c>401</c> of an unknown path (or, on a service that declared that unknown paths are <c>404</c>, a <c>404</c> identical to an unknown path's:
+    /// never the route's own answer).</item>
     /// <item>The token presented to an exempt route is not echoed in its answer.</item>
     /// </list>
     /// </summary>
@@ -107,15 +108,35 @@ namespace Halcyon.ServiceHost.Tests.Contract
         /// <param name="token">The service's token.</param>
         /// <param name="declared">What the running service declared (<c>ServiceApp.TokenExemptions</c>).</param>
         /// <param name="probes">What the service's own test says its exempt routes answer.</param>
-        public static async Task Assert(string baseUrl, string token, IReadOnlyList<TokenExemptRoute> declared, IEnumerable<ExemptProbe> probes)
+        /// <param name="unknownPathsAre404">True for a service that declared <see cref="ServiceAppBuilder.AnswerUnknownPaths"/>: a path that matches no endpoint is then a <c>404</c>, and a path that
+        /// matches one the token protects (or a method it does not take) is still the one <c>401</c>, for which <paramref name="protectedRoute"/> is the sample.</param>
+        /// <param name="protectedRoute">A route of the service that needs the token and answers <c>GET</c>; only needed when <paramref name="unknownPathsAre404"/>.</param>
+        public static async Task Assert(string baseUrl, string token, IReadOnlyList<TokenExemptRoute> declared, IEnumerable<ExemptProbe> probes, bool unknownPathsAre404 = false, string protectedRoute = null)
         {
             Uri uri = new Uri(baseUrl);
             List<ExemptProbe> probeList = probes.ToList();
 
-            RawAnswer baseline = await RawHttp.Send(uri, "GET", UnknownPath);
-            NUnitAssert.That(baseline.Status, Is.EqualTo(401), "an unknown path with no token");
-            RawAnswer baselineHead = await RawHttp.Send(uri, "HEAD", UnknownPath);
-            NUnitAssert.That(baselineHead.Status, Is.EqualTo(401));
+            Baselines baselines = new Baselines
+            {
+                Unknown = await RawHttp.Send(uri, "GET", UnknownPath),
+                UnknownHead = await RawHttp.Send(uri, "HEAD", UnknownPath),
+                UnknownIs404 = unknownPathsAre404,
+            };
+            if (unknownPathsAre404)
+            {
+                NUnitAssert.That(protectedRoute, Is.Not.Null, "a service that answers unknown paths 404 names a route that needs the token");
+                NUnitAssert.That(baselines.Unknown.Status, Is.EqualTo(404), "an unknown path with no token");
+                NUnitAssert.That(baselines.UnknownHead.Status, Is.EqualTo(404));
+                baselines.Refused = await RawHttp.Send(uri, "GET", protectedRoute);
+                baselines.RefusedHead = await RawHttp.Send(uri, "HEAD", protectedRoute);
+            }
+            else
+            {
+                baselines.Refused = baselines.Unknown;
+                baselines.RefusedHead = baselines.UnknownHead;
+            }
+            NUnitAssert.That(baselines.Refused.Status, Is.EqualTo(401), "a path that needs the token, with no token");
+            NUnitAssert.That(baselines.RefusedHead.Status, Is.EqualTo(401));
 
             if (declared.Count == 0)
             {
@@ -123,7 +144,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
                 foreach (string path in TemptingPaths)
                 {
                     foreach (string method in AllMethods)
-                        AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, method, path), method, path);
+                        AssertRefused(baselines, await RawHttp.Send(uri, method, path), method, path);
                 }
                 return;
             }
@@ -131,7 +152,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
             foreach (TokenExemptRoute route in declared)
             {
                 // Each declared route is shown to pass the guard: a probe that it matches, with a status that is not the guard's own.
-                List<ExemptProbe> mine = probeList.Where(p => p.ExpectedStatus != 401 && route.Matches(p.Method, p.Path)).ToList();
+                List<ExemptProbe> mine = probeList.Where(p => p.ExpectedStatus != 401 && IsProbeOf(route, p)).ToList();
                 NUnitAssert.That(mine, Is.Not.Empty, "the exempt route " + route.Template + " has no probe that proves it passes the guard: add an ExemptProbe for it that is not a 401");
 
                 foreach (ExemptProbe probe in mine)
@@ -145,6 +166,17 @@ namespace Halcyon.ServiceHost.Tests.Contract
                     NUnitAssert.That(withToken.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with the token");
                 }
 
+                // An exemption follows what the router decided: the same request in every spelling routing accepts (another case, a trailing / added or taken away) reaches the same route
+                // and gets the same status with no token. A page or a form is the route's, so only the status is compared (a relative link in a body depends on the path asked for).
+                foreach (ExemptProbe probe in mine.Where(p => p.Method == "GET" || p.Method == "HEAD"))
+                {
+                    foreach (string spelling in Spellings(probe.Path))
+                    {
+                        RawAnswer other = await RawHttp.Send(uri, probe.Method, spelling);
+                        NUnitAssert.That(other.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + spelling + " is the same route as " + probe.Path + " and is exempt in the same way (" + other.Body + ")");
+                    }
+                }
+
                 // A self-authenticated route that takes a body checks the credential before it reads or parses the body.
                 if (route.Mode == TokenExemptionMode.SelfAuthenticated && route.Methods.Contains("POST"))
                 {
@@ -156,8 +188,12 @@ namespace Halcyon.ServiceHost.Tests.Contract
                         foreach (string body in new[] { "{not json", "{}", "[1,2", "", new string('x', LargeBody) })
                         {
                             RawAnswer wrong = await RawHttp.Send(uri, "POST", probe.WrongCredentialTarget, body, "Content-Type: " + probe.ContentType);
-                            AssertRefused(baseline, baselineHead, wrong, "POST", probe.WrongCredentialTarget + " (a wrong credential, a body of " + body.Length + " characters)");
+                            AssertRefused(baselines, wrong, "POST", probe.WrongCredentialTarget + " (a wrong credential, a body of " + body.Length + " characters)");
                         }
+
+                        // The same wrong credential, the path spelled another way routing accepts: still the route's own refusal in the host's bytes, never the page of a stranger.
+                        foreach (string spelling in Spellings(probe.WrongCredentialTarget))
+                            AssertRefused(baselines, await RawHttp.Send(uri, "POST", spelling, "{}", "Content-Type: " + probe.ContentType), "POST", spelling + " (a wrong credential)");
                     }
                 }
 
@@ -214,18 +250,45 @@ namespace Halcyon.ServiceHost.Tests.Contract
                 // Every other method on a path the route covers.
                 ExemptProbe example = mine[0];
                 foreach (string method in AllMethods.Where(m => !route.Methods.Contains(m)))
-                    AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, method, example.Path, method == "POST" ? "{}" : null), method, example.Path);
-                AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, route.Methods[0].ToLowerInvariant(), example.Path), route.Methods[0].ToLowerInvariant(), example.Path);
+                    AssertRefused(baselines, await RawHttp.Send(uri, method, example.Path, method == "POST" ? "{}" : null), method, example.Path);
+                AssertRefused(baselines, await RawHttp.Send(uri, route.Methods[0].ToLowerInvariant(), example.Path), route.Methods[0].ToLowerInvariant(), example.Path);
 
                 // And every way of writing something close to the declared path.
                 foreach (string target in NearMisses(route, example.Path))
                 {
                     foreach (string method in route.Methods)
-                        AssertRefused(baseline, baselineHead, await RawHttp.Send(uri, method, target, method == "POST" ? "{}" : null), method, target);
+                        AssertRefused(baselines, await RawHttp.Send(uri, method, target, method == "POST" ? "{}" : null), method, target);
                 }
             }
 
             // The service's own token-protected paths and the health lookalikes are still what they were: PathContract proves those.
+        }
+
+        /// <summary>The other ways of writing a request path that routing accepts as the same route: the whole path in upper case, and a trailing <c>/</c> added or taken away (each with the other).</summary>
+        public static IEnumerable<string> Spellings(string path)
+        {
+            string toggled = path.Length > 1 && path.EndsWith("/", StringComparison.Ordinal) ? path.TrimEnd('/') : path + "/";
+            string upper = path.ToUpperInvariant();
+            string upperToggled = upper.Length > 1 && upper.EndsWith("/", StringComparison.Ordinal) ? upper.TrimEnd('/') : upper + "/";
+            return new[] { toggled, upper, upperToggled }.Distinct(StringComparer.Ordinal).Where(p => p != path);
+        }
+
+        /// <summary>True when the probe is a request to this route as written: its method is one of the route's, and its path is the route's (an exact path, case and one trailing slash aside) or under its prefix.</summary>
+        private static bool IsProbeOf(TokenExemptRoute route, ExemptProbe probe)
+        {
+            if (!route.Methods.Contains(probe.Method))
+                return false;
+            string path = probe.Path;
+            return route.IsPrefix
+                ? path.StartsWith(route.Path, StringComparison.OrdinalIgnoreCase)
+                : String.Equals(path.TrimEnd('/'), route.Path.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>What a refusal looks like on this service: the answer to a path that needs the token, and to an unknown one (the same, unless the service answers unknown paths 404).</summary>
+        private sealed class Baselines
+        {
+            public RawAnswer Unknown, UnknownHead, Refused, RefusedHead;
+            public bool UnknownIs404;
         }
 
         /// <summary>
@@ -235,13 +298,10 @@ namespace Halcyon.ServiceHost.Tests.Contract
         public static IEnumerable<string> NearMisses(TokenExemptRoute route, string examplePath)
         {
             string path = route.Path;
-            string upper = path.ToUpperInvariant();
-            string swapped = String.Concat(path.Select(c => Char.IsLower(c) ? Char.ToUpperInvariant(c) : c));
             List<string> misses = new List<string>();
 
             if (!route.IsPrefix)
             {
-                misses.Add(path.EndsWith("/", StringComparison.Ordinal) ? path.TrimEnd('/') : path + "/");
                 misses.Add(path + ".");
                 misses.Add(path + "x");
                 misses.Add(path + "%2e");
@@ -273,11 +333,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
                 misses.Add(stem + "%3Fx/a");
             }
 
-            // Case: only where it makes a different path.
-            if (upper != path)
-                misses.Add(upper + (route.IsPrefix ? "a" : String.Empty));
-            if (swapped != path)
-                misses.Add(swapped + (route.IsPrefix ? "a" : String.Empty));
+            // Another case and a trailing / are not near-misses: routing accepts both, so they are the same route (<see cref="Spellings"/>).
 
             if (route.IsPrefix)
             {
@@ -300,10 +356,19 @@ namespace Halcyon.ServiceHost.Tests.Contract
             return misses.Distinct(StringComparer.Ordinal).Where(m => m != path && m != examplePath);
         }
 
-        private static void AssertRefused(RawAnswer baseline, RawAnswer baselineHead, RawAnswer actual, string method, string target)
+        private static void AssertRefused(Baselines baselines, RawAnswer actual, string method, string target)
         {
-            RawAnswer expected = method == "HEAD" ? baselineHead : baseline;
+            bool head = method == "HEAD";
             string what = method + " " + (target.Length > 80 ? target.Substring(0, 80) + "..." : target);
+
+            // Where a path matches no endpoint and the service says so, its own 404 is the refusal (what it says is the service's: the pages' own tests pin it); a path that matches an endpoint is the one 401.
+            if (baselines.UnknownIs404 && actual.Status == 404)
+            {
+                NUnitAssert.That(actual.Headers, Does.Not.Contain("set-cookie"), what);
+                return;
+            }
+
+            RawAnswer expected = head ? baselines.RefusedHead : baselines.Refused;
             NUnitAssert.That(actual.Status, Is.EqualTo(401), what + " must be refused (the answer was " + actual.Status + " " + actual.Body + ")");
             NUnitAssert.That(actual.Body, Is.EqualTo(expected.Body), what + " got a different body from an unknown path's");
             NUnitAssert.That(actual.Headers, Is.EqualTo(expected.Headers), what + " got different headers from an unknown path's");

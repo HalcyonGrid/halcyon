@@ -15,8 +15,8 @@ namespace Halcyon.GridPages
     /// The routes (brief 39 decision 2). The six HTML paths are for viewers and browsers and are <b>URLs in other people's <c>[GridInfo]</c></b>, so they keep
     /// their names for ever (a change is a breaking change with a release note). Every one is a plain <c>GET</c> or <c>HEAD</c> with no cookie, no redirect, no
     /// CORS header and no use of the query string; a request never names a file. They are declared exempt from the region token in
-    /// <see cref="GridPagesService"/> by exact path; everything else, near these or not, is the host's one <c>401</c>, the one JSON route (<see cref="ServicePath"/>)
-    /// included unless the request carries the token.
+    /// <see cref="GridPagesService"/>, each for the endpoint mapped at its path (the host follows the router, so <c>/Terms/</c> is <c>/terms</c>); every other route that exists is the host's one <c>401</c>, the one JSON route (<see cref="ServicePath"/>)
+    /// included unless the request carries the token, and a path that matches no route is the pages' <c>404</c> (<see cref="NotFoundPage"/>).
     /// </summary>
     internal static class GridPagesEndpoints
     {
@@ -82,6 +82,10 @@ namespace Halcyon.GridPages
                     PageSecurity.Harden(context);
                 }
             }
+
+            // Routing also sends /terms/ to the terms page, one level further down than the page's relative links assume.
+            if (builtInLayout)
+                html = PageLayout.Reroot(html, SessionEndpoints.Up(context.Request.Path.Value ?? path));
 
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = StatusCodes.Status200OK;

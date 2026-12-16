@@ -168,6 +168,29 @@ namespace Halcyon.ServiceHost.Tests
             });
         }
 
+        /// <summary>What <see cref="DeclareUnknownPaths"/> answers: a plain body that says nothing of the request.</summary>
+        public const string NothingHere = "nothing here";
+
+        /// <summary>Declares that a request which matches no endpoint is a <c>404</c> (as the grid pages do), written as plain text.</summary>
+        public static void DeclareUnknownPaths(ServiceAppBuilder builder)
+        {
+            builder.AnswerUnknownPaths(async context =>
+            {
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                context.Response.Headers["Cache-Control"] = "public, max-age=60";
+                byte[] body = System.Text.Encoding.UTF8.GetBytes(NothingHere);
+                context.Response.ContentLength = body.Length;
+                await context.Response.Body.WriteAsync(body);
+            });
+        }
+
+        /// <summary>The exempt routes of <see cref="DeclareExemptions(ServiceAppBuilder)"/> on a service that also answers unknown paths 404.</summary>
+        public static void DeclareExemptionsAndUnknownPaths(ServiceAppBuilder builder)
+        {
+            DeclareExemptions(builder);
+            DeclareUnknownPaths(builder);
+        }
+
         /// <summary>How many posts to the public form carried the token <see cref="FormToken"/>: the route's one "change". A post without it must leave this as it was.</summary>
         public static int FormChanges;
 
