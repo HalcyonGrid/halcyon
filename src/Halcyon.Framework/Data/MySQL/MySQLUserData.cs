@@ -330,6 +330,34 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>
+        /// See IUserDataPlugin: the database's own key for a name, the weight string of each name column's text under that column's collation (<c>utf8mb4_unicode_520_ci</c>, written out for the
+        /// <c>username</c> and <c>lastname</c> columns by core upgrade 19 and held by <c>TextColumnTests</c>), as hexadecimal. Two first and last names have the same key exactly when
+        /// <c>username = ?first AND lastname = ?second</c> would match them to one row. Trailing spaces are cut first (the collation pads, and <c>WEIGHT_STRING</c> does not), and a part is read to
+        /// <see cref="NameFold.MaxCodePoints"/> characters at most. Null for a name that holds half of a surrogate pair (it matches no account, and the caller folds it in process).
+        /// </summary>
+        public override string ReadNameKey(string user, string last)
+        {
+            if (IdentifierText.HasUnpairedSurrogate(user) || IdentifierText.HasUnpairedSurrogate(last))
+                return null;
+
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?first"] = TextLimits.TruncateCodePoints(NameFold.TrimPad(user), NameFold.MaxCodePoints);
+            param["?second"] = TextLimits.TruncateCodePoints(NameFold.TrimPad(last), NameFold.MaxCodePoints);
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                const string query = "SELECT HEX(WEIGHT_STRING(CONVERT(?first USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)) AS firstKey, "
+                    + "HEX(WEIGHT_STRING(CONVERT(?second USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)) AS lastKey";
+                using (IDataReader reader = conn.QueryAndUseReader(query, param))
+                {
+                    if (!reader.Read() || reader.IsDBNull(0) || reader.IsDBNull(1))
+                        return null;
+                    return "db:" + Convert.ToString(reader["firstKey"]) + ":" + Convert.ToString(reader["lastKey"]);
+                }
+            }
+        }
+
         #region User Friends List Data
 
         public override void AddNewUserFriend(UUID friendlistowner, UUID friend, uint perms)

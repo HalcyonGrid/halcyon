@@ -25,6 +25,7 @@ namespace Halcyon.AdminApi.Auth
         private readonly Action m_spendUnknown;
         private readonly Func<Guid, IReadOnlyList<EstateRole>> m_estateRoles;
         private readonly Func<Guid, IReadOnlyList<string>> m_grants;
+        private readonly Func<string, string, string> m_unknownNameKey;
 
         /// <param name="findByName">The account with this first and last name, or null (a cached copy will do: only its id is used).</param>
         /// <param name="readFresh">The account as storage has it now, or null.</param>
@@ -32,9 +33,10 @@ namespace Halcyon.AdminApi.Auth
         /// <param name="spendUnknown">Spends the time of a check, for a name that does not exist.</param>
         /// <param name="estateRoles">The estates the account owns or manages; null: none are looked up.</param>
         /// <param name="grants">The scopes the account was granted, read fresh at each login (ADR 0036); null: nobody was granted anything, so nobody can log in (deny by default).</param>
+        /// <param name="unknownNameKey">The key a first and last name that is no account's is counted by: equal for the spellings the user table reads as one name; null: the in-process <see cref="NameFold.Key"/>.</param>
         public AdminAccounts(Func<string, string, UserProfileData> findByName, Func<UUID, UserProfileData> readFresh,
             Func<UserProfileData, string, PasswordOutcome> verify, Action spendUnknown, Func<Guid, IReadOnlyList<EstateRole>> estateRoles,
-            Func<Guid, IReadOnlyList<string>> grants = null)
+            Func<Guid, IReadOnlyList<string>> grants = null, Func<string, string, string> unknownNameKey = null)
         {
             m_findByName = findByName ?? throw new ArgumentNullException(nameof(findByName));
             m_readFresh = readFresh ?? throw new ArgumentNullException(nameof(readFresh));
@@ -42,6 +44,7 @@ namespace Halcyon.AdminApi.Auth
             m_spendUnknown = spendUnknown ?? throw new ArgumentNullException(nameof(spendUnknown));
             m_estateRoles = estateRoles ?? (_ => Array.Empty<EstateRole>());
             m_grants = grants ?? (_ => Array.Empty<string>());
+            m_unknownNameKey = unknownNameKey ?? NameFold.Key;
         }
 
         /// <summary>The accounts of a process's user data layer, with the password verifier of ADR 0021.</summary>
@@ -60,12 +63,18 @@ namespace Halcyon.AdminApi.Auth
                 },
                 users.AuthenticateUnknownAccount,
                 estateRoles,
-                grants);
+                grants,
+                users.UnknownNameKey);
         }
 
         internal UserProfileData FindByName(string first, string last)
         {
             return m_findByName(first, last);
+        }
+
+        internal string UnknownNameKey(string first, string last)
+        {
+            return m_unknownNameKey(first, last);
         }
 
         internal UserProfileData ReadFresh(UUID id)
@@ -256,7 +265,8 @@ namespace Halcyon.AdminApi.Auth
             }
 
             // The account the name resolves to (the user table's idea of a name: accents and case do not matter) is what the
-            // throttle counts; looked up once, after the address has passed its own check, and used again by the check below.
+            // throttle counts; looked up once, after the address has passed its own check, and used again by the check below. A name that
+            // resolves to none is counted by the key the user table's collation gives it, so its spellings share a counter as an account's do.
             string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
             UserProfileData found = null;
             LoginThrottle throttle = new LoginThrottle(new TokenStoreThrottleCounters(store), Limits, "admin");
@@ -268,7 +278,9 @@ namespace Halcyon.AdminApi.Auth
                 decision = await throttle.AttemptAsync(async () =>
                 {
                     found = await Task.Run(() => parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null);
-                    return LoginSubject.For(found?.ID.Guid, name);
+                    if (found != null || parts.Length != 2)
+                        return LoginSubject.For(found?.ID.Guid, name);   // an account, or a name no account can have (not two words): its in-process fold
+                    return LoginSubject.ForNameKey(await Task.Run(() => m_accounts.UnknownNameKey(parts[0], parts[1])));
                 }, from);
                 if (!decision.Allowed)
                 {

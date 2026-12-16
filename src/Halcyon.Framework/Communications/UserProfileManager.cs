@@ -840,6 +840,30 @@ namespace Halcyon.Framework.Communications
             return profile;
         }
 
+        /// <summary>
+        /// The key a login throttle counts a name by when <see cref="ReadUserProfile(string, string, bool)"/> found no account: equal for exactly the spellings the user table reads as one name, so an unknown name's
+        /// spellings share a counter as an account's do (the database's weight string of the name as the lookup sends it, or <see cref="Halcyon.Security.NameFold"/> when the store has none or the call fails). It never throws and
+        /// never returns null: a login that could not get the database's key is counted by the fold, not left uncounted and not refused.
+        /// </summary>
+        public string UnknownNameKey(string firstName, string lastName)
+        {
+            // The spelling the lookup asks storage with.
+            string first = AccountRules.NormalizeName(firstName) ?? firstName ?? String.Empty;
+            string last = AccountRules.NormalizeName(lastName) ?? lastName ?? String.Empty;
+            try
+            {
+                string key = m_storage.ReadNameKey(first, last);
+                if (key != null)
+                    return key;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the database's key for an unknown name could not be read ({0}); the name is counted by its in-process fold.", e.GetType().Name);
+            }
+
+            return Halcyon.Security.NameFold.Key(first, last);
+        }
+
         /// <summary><see cref="ReadUserProfile(string, string, bool)"/> by id.</summary>
         public UserProfileData ReadUserProfile(UUID uuid, bool forceRefresh)
         {

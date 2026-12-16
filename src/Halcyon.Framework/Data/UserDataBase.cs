@@ -53,6 +53,11 @@ namespace Halcyon.Data
         {
             throw new NotSupportedException(GetType().Name + " cannot tell a search that found nothing from one that failed");
         }
+        /// <summary>See <see cref="IUserDataPlugin.ReadNameKey"/>: a store that can compute the user table's key for a name overrides it.</summary>
+        public virtual string ReadNameKey(string fname, string lname)
+        {
+            return null;
+        }
         public abstract UserAgentData GetAgentByUUID(UUID user);
         public abstract UserAgentData ReadAgentByUUID(UUID user);
         public abstract bool EndAgentSession(UUID user, UUID session, int logoutTime);

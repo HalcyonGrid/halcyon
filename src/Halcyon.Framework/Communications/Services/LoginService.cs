@@ -388,7 +388,8 @@ namespace Halcyon.Framework.Communications.Services
 
                     // Throttled before the password is looked at, so the answer says nothing about the account.
                     // The throttle counts by the account the name resolves to (the user table's idea of a name: accents and case do not
-                    // matter), found once and used again by the authentication below.
+                    // matter), found once and used again by the authentication below. A name that resolves to none is counted by the key the
+                    // user table's collation gives it (UnknownNameKey), so its spellings share a counter as an account's do.
                     LoginThrottle throttle = Throttle;
                     Lazy<UserProfileData> account = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
                     ThrottleDecision throttled;
@@ -396,7 +397,7 @@ namespace Halcyon.Framework.Communications.Services
                     PasswordOutcome passwordOutcome;
                     try
                     {
-                        throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, firstname + " " + lastname), IPaddr);
+                        throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, () => UnknownNameKey(firstname, lastname)), IPaddr);
                         if (!throttled.Allowed)
                         {
                             m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: too many attempts for that name or from that address.", IPstr);
@@ -1048,7 +1049,7 @@ namespace Halcyon.Framework.Communications.Services
         private bool CheckWebLogin(string firstname, string lastname, string password, IPAddress address, out UserProfileData user)
         {
             Lazy<UserProfileData> account = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
-            bool good = CheckPassword(account, firstname + " " + lastname, password, address, "web login");
+            bool good = CheckPassword(account, firstname, lastname, password, address, "web login");
             user = account.IsValueCreated ? account.Value : null;
             return good;
         }
@@ -1062,7 +1063,7 @@ namespace Halcyon.Framework.Communications.Services
         {
             if (account == null)
                 throw new ArgumentNullException(nameof(account));
-            return CheckPassword(new Lazy<UserProfileData>(() => account), account.FirstName + " " + account.SurName, password, address ?? IPAddress.None, "password check", page: true);
+            return CheckPassword(new Lazy<UserProfileData>(() => account), account.FirstName, account.SurName, password, address ?? IPAddress.None, "password check", page: true);
         }
 
         /// <summary>
@@ -1081,7 +1082,7 @@ namespace Halcyon.Framework.Communications.Services
             Lazy<UserProfileData> lookup = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
             try
             {
-                bool good = CheckPassword(lookup, firstname + " " + lastname, password ?? String.Empty, address ?? IPAddress.None, "sign-in", failClosed: true, holdBack: false);
+                bool good = CheckPassword(lookup, firstname, lastname, password ?? String.Empty, address ?? IPAddress.None, "sign-in", failClosed: true, holdBack: false);
                 account = lookup.IsValueCreated ? lookup.Value : null;
                 return good && account != null ? SignInPasswordResult.Good : SignInPasswordResult.Refused;
             }
@@ -1126,7 +1127,7 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
-        private bool CheckPassword(Lazy<UserProfileData> account, string spelling, string password, IPAddress address, string what, bool page = false, bool failClosed = false, bool holdBack = true)
+        private bool CheckPassword(Lazy<UserProfileData> account, string firstname, string lastname, string password, IPAddress address, string what, bool page = false, bool failClosed = false, bool holdBack = true)
         {
             LoginGate gate = Gate;
             IDisposable slot = gate.TryEnter(address, out GateRefusal refusal);
@@ -1152,7 +1153,7 @@ namespace Halcyon.Framework.Communications.Services
             try
             {
                 bool unreadable;
-                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, spelling), address, page || failClosed ? what : null, out unreadable);
+                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, () => UnknownNameKey(firstname, lastname)), address, page || failClosed ? what : null, out unreadable);
                 if (!throttled.Allowed)
                 {
                     if (!unreadable)
@@ -1575,6 +1576,15 @@ namespace Halcyon.Framework.Communications.Services
         public void CreateAgent(UserProfileData profile, OSD request)
         {
             m_userManager.CreateAgent(profile, request);
+        }
+
+        /// <summary>
+        /// The key the throttle counts a name by when <see cref="GetTheUser"/> found no account for it: equal for exactly the spellings the user table reads as one name (<see cref="UserProfileManager.UnknownNameKey"/>:
+        /// the database's weight string of the first and last name, or the in-process fold where it has none). Asked only for a name with no account. A service with no user manager folds in process.
+        /// </summary>
+        protected virtual string UnknownNameKey(string firstname, string lastname)
+        {
+            return m_userManager != null ? m_userManager.UnknownNameKey(firstname, lastname) : NameFold.Key(firstname, lastname);
         }
 
         /// <summary>

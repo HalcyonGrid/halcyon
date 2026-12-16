@@ -131,6 +131,19 @@ namespace Halcyon.Framework.Communications
             return null;
         }
 
+        /// <summary>The key a login throttle counts a name that is no account's by, from the first plugin that can compute one (<see cref="IUserDataPlugin.ReadNameKey"/>); null when none can. A call that failed throws.</summary>
+        public string ReadNameKey(string fname, string lname)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                string key = plugin.ReadNameKey(fname, lname);
+                if (key != null)
+                    return key;
+            }
+
+            return null;
+        }
+
         public virtual UserAgentData GetAgentData(UUID uuid)
         {
             // m_log.DebugFormat("[USERSTORAGE]: GetAgentData plugin request for {0}", uuid);

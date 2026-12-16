@@ -64,6 +64,15 @@ namespace Halcyon.Data
         }
 
         /// <summary>
+        /// The key a login throttle counts a name that is no account's by: equal for exactly the spellings of a first and last name that the user table compares as one (its collation's weight string of each name
+        /// column), null when this plugin cannot compute one (the default), and an exception when it could and the call failed. The caller falls back to <c>NameFold</c> on either.
+        /// </summary>
+        string ReadNameKey(string fname, string lname)
+        {
+            return null;
+        }
+
+        /// <summary>
         /// <see cref="GeneratePickerResults"/>, but a search that could not be made throws: an empty list is only ever a search that found nothing. A plugin that cannot tell the two apart does not support this (the default).
         /// </summary>
         List<AvatarPickerAvatar> ReadPickerResults(UUID queryID, string query)

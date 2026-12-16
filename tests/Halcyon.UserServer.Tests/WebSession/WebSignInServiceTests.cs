@@ -37,6 +37,9 @@ namespace Halcyon.UserServer.Tests.WebSession
             public bool LookupFails;
             public int TimeSpent;
 
+            /// <summary>The lookup reads a name as the user table does (the first and last name each by <see cref="NameFold"/>: case and accents do not matter) instead of by its lower-case spelling.</summary>
+            public bool ByCollation;
+
             public SignInLogin() : base(null, null, null, null, null) { }
 
             protected override int MinLoginLevel { get { return Level; } }
@@ -45,6 +48,8 @@ namespace Halcyon.UserServer.Tests.WebSession
             {
                 if (LookupFails)
                     throw new AccountLookupFailedException();
+                if (ByCollation)
+                    return Accounts.Values.FirstOrDefault(a => NameFold.Key(a.FirstName, a.SurName) == NameFold.Key(firstname, lastname));
                 return Accounts.TryGetValue(firstname.ToLowerInvariant() + " " + lastname.ToLowerInvariant(), out UserProfileData found) ? found : null;
             }
 
@@ -261,6 +266,41 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That((unknown.Status, unknown.Outcome, unknown.Fields), Is.EqualTo((known.Status, known.Outcome, known.Fields)));
             Assert.That(knownMs, Is.LessThan(2000), "thirteen failures against one name were not held back (they would have taken about 20 s)");
             Assert.That(m_login.PasswordChecks, Is.EqualTo(12), "the failures were counted all the same: the thirteenth try of the pair was refused before any password was looked at");
+        }
+
+        /// <summary>One sign-in with a wrong password from an address: its answer, and whether the throttle counted it as a failure (the address's count rose) or refused it first.</summary>
+        private ((int Status, string Outcome) Answer, bool Counted) Observe(string first, string last, string address)
+        {
+            long before = m_counters.GetAsync("viewer:address:" + address).GetAwaiter().GetResult();
+            AccountServiceAnswer answer = SignIn(first, last, "wrong", address);
+            return ((answer.Status, answer.Outcome), m_counters.GetAsync("viewer:address:" + address).GetAwaiter().GetResult() > before);
+        }
+
+        [Test]
+        public void TheVariantsOfAnUnknownNameAreThrottledAsThoseOfARealNameAre()
+        {
+            // A visitor must not tell the accounts from the other names by how the throttle counts a spelling (a review of 2026-12-16): the same script, three wrong tries at one spelling and then an accent variant and a case variant
+            // of it, gives the same answers and the same counting for a real name and for an unknown one. (This page never holds an answer back, so its slowing is not in the answer; the counting is.)
+            m_login.ByCollation = true;
+            List<((int, string), bool)> Run(string first, string last, string[] variants)
+            {
+                m_counters = new MemoryThrottleCounters(m_time);
+                m_login.Throttle = new LoginThrottle(m_counters, new ThrottleLimits(3, 1000, TimeSpan.FromMinutes(15)) { DelayMax = TimeSpan.Zero }, "viewer");
+                Build();
+                List<((int, string), bool)> seen = new List<((int, string), bool)>();
+                for (int i = 0; i < 3; i++)
+                    seen.Add(Observe(first, last, Here));
+                foreach (string variant in variants)
+                    seen.Add(Observe(variant.Split(' ')[0], variant.Split(' ')[1], Here));
+                seen.Add(Observe(first, last, "198.51.100.77"));   // another address is not refused
+                return seen;
+            }
+
+            List<((int, string), bool)> real = Run("Alice", "Jones", new[] { "Al\u00edce Jon\u00e9s", "ALICE jones", "\u00c1lice J\u00f6nes" });
+            List<((int, string), bool)> unknown = Run("Nobody", "Here", new[] { "N\u00f3body H\u00e9re", "NOBODY here", "N\u00f6body H\u00ebre" });
+
+            Assert.That(real.Select(o => o.Item2), Is.EqualTo(new[] { true, true, true, false, false, false, true }), "a real name: three counted failures, its variants refused first, another address counted");
+            Assert.That(unknown, Is.EqualTo(real), "an unknown name's variants are throttled exactly as a real name's");
         }
 
         [Test]

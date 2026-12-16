@@ -743,6 +743,31 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AnUnknownNamesAccentAndCaseVariantsShareACounterAsARealNamesDoAgainstTheRealTable()
+        {
+            // A visitor must not tell the accounts from the other names by how the throttle counts a spelling (a review of 2026-12-16). With the real user table the database gives the key of a name that is no account's.
+            string last = WebsiteAccountTests.UniqueSurname();
+            UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Eve", last, Password, "eve-" + last + "@example.org");
+            Account real = new Account { Id = id, First = "Eve", Last = last };
+            Account unknown = new Account { First = "Eve", Last = last + "zz" };
+
+            bool[] Script(Account named)
+            {
+                TestLoginService login = Login();
+                login.Throttle = ViewerThrottle(new SpyCounters(), 2);
+                TryLogin(login, named, "wrong 1", s_homeAddress);
+                TryLogin(login, named, "wrong 2", s_homeAddress);
+                string[] firsts = { "\u00c9ve", "EVE", "\u00e9v\u00e8", "eve" };
+                bool[] seen = firsts.Select(f => IsTooMany(TryLogin(login, new Account { Id = named.Id, First = f, Last = named.Last.ToUpperInvariant() }, "wrong", s_homeAddress))).ToArray();
+                return seen.Append(IsTooMany(TryLogin(login, new Account { First = "Eve", Last = named.Last }, "wrong", s_otherAddress))).ToArray();
+            }
+
+            bool[] ofReal = Script(real);
+            Assert.That(ofReal, Is.EqualTo(new[] { true, true, true, true, false }), "a real name: every spelling is refused from the address that used its tries, and none from another");
+            Assert.That(Script(unknown), Is.EqualTo(ofReal), "an unknown name: the same");
+        }
+
+        [Test]
         public void ASuccessfulViewerLoginForgetsItsAddressesCountForThatName()
         {
             Account account = Register();

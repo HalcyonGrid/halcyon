@@ -195,18 +195,29 @@ namespace Halcyon.Security
     }
 
     /// <summary>
-    /// What a login throttle counts attempts against. The user table compares names by its collation (accent and case
-    /// insensitive, spaces trimmed), so "Grid Owner", "Gr\u00edd \u00d6wner" and "grid  owner" are one account but would be three
-    /// spellings: a name that resolves to an account is counted by the <b>account</b>; only a name that resolves to none
-    /// is counted by its normalised spelling (<see cref="LoginThrottle.CanonicalName"/>), which no account can share.
-    /// A string converts to the spelling subject, for callers that have no account.
+    /// What a login throttle counts attempts against. The user table compares names by its collation (<c>utf8mb4_unicode_520_ci</c>: accent and case
+    /// insensitive, trailing spaces ignored, the first and last name one column at a time), so "Grid Owner", "Gr\u00edd \u00d6wner" and "grid owner" are one account but would be three
+    /// spellings: a name that resolves to an account is counted by the <b>account</b>. A name that resolves to none is counted by a key that is equal for exactly the spellings the user table treats
+    /// as one name (<see cref="ForNameKey"/>: the database's own weight string of each name column, or <see cref="NameFold"/> where it has none), so an unknown name's spellings share a counter just as an
+    /// account's do, and no spelling is told apart by how the throttle counts it. A string converts to a subject by the in-process fold of the whole text, for callers that have neither an account nor a store.
     /// </summary>
     public readonly record struct LoginSubject(string Key)
     {
-        /// <summary>The account <paramref name="accountId"/> when the name resolved to one (not empty); otherwise the name's spelling.</summary>
+        /// <summary>The account <paramref name="accountId"/> when the name resolved to one (not empty); otherwise the name's in-process fold (<see cref="LoginThrottle.CanonicalName"/>).</summary>
         public static LoginSubject For(Guid? accountId, string name)
         {
             return accountId.HasValue && accountId.Value != Guid.Empty ? ForAccount(accountId.Value) : ForName(name);
+        }
+
+        /// <summary>
+        /// The account <paramref name="accountId"/> when the name resolved to one (not empty); otherwise the key <paramref name="nameKey"/> gives. The function is called only when no account was found, so a
+        /// login that finds its account pays nothing for the key.
+        /// </summary>
+        public static LoginSubject For(Guid? accountId, Func<string> nameKey)
+        {
+            if (nameKey == null)
+                throw new ArgumentNullException(nameof(nameKey));
+            return accountId.HasValue && accountId.Value != Guid.Empty ? ForAccount(accountId.Value) : ForNameKey(nameKey());
         }
 
         public static LoginSubject ForAccount(Guid accountId)
@@ -214,9 +225,16 @@ namespace Halcyon.Security
             return new LoginSubject("account:" + accountId.ToString("N"));
         }
 
+        /// <summary>A name that is no account's, by a key that is equal for the spellings the user table reads as one name (the database's weight string, or <see cref="NameFold.Key"/>).</summary>
+        public static LoginSubject ForNameKey(string nameKey)
+        {
+            return new LoginSubject("name:" + (nameKey ?? String.Empty));
+        }
+
+        /// <summary>A name that is no account's, by the in-process fold of the whole text (<see cref="LoginThrottle.CanonicalName"/>).</summary>
         public static LoginSubject ForName(string name)
         {
-            return new LoginSubject("name:" + LoginThrottle.CanonicalName(name));
+            return ForNameKey("spelling:" + LoginThrottle.CanonicalName(name));
         }
 
         public static implicit operator LoginSubject(string name)
@@ -247,7 +265,7 @@ namespace Halcyon.Security
     /// correct password is never refused or delayed because of what others did to the name. A distributed guesser is slowed, not
     /// stopped; the Argon2id cost per guess is the brake there (docs/security.md).</item>
     /// </list>
-    /// A name's key is a hash of the name as the user table compares it (trimmed, spaces collapsed, case folded), so no name is
+    /// A name's key is a hash of the name as the user table compares it (the account, or the database's weight string of the spelling, or the in-process fold <see cref="NameFold"/>), so no name is
     /// kept in the counters. An IPv6 address counts by its /64, which one subscriber usually holds whole.
     /// </summary>
     public sealed class LoginThrottle
@@ -339,11 +357,11 @@ namespace Halcyon.Security
             return m_counters.ResetAsync(PairKey(subject, address));
         }
 
-        /// <summary>A name as the user table compares it: trimmed, runs of white space as one space, case folded.</summary>
+        /// <summary>A whole name ("First Last", or any text) as the user table compares it, folded in this process: runs of white space as one space, then each word folded as <see cref="NameFold.Fold"/> does (case, accents and the rest the collation ignores).</summary>
         public static string CanonicalName(string name)
         {
             string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-            return String.Join(" ", parts).ToLowerInvariant();
+            return String.Join(" ", parts.Select(NameFold.Fold));
         }
 
         internal string NameKey(LoginSubject subject)
