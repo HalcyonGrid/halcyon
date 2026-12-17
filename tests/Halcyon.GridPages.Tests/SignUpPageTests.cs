@@ -283,7 +283,7 @@ namespace Halcyon.GridPages.Tests
         {
             Start();
 
-            using (HttpResponseMessage page = await Get("/signup?first=%3Cscript%3Ealert(1)%3C/script%3E&last=x&code=abcd-efgh&form_token=zzz"))
+            using (HttpResponseMessage page = await Get("/signup?name=%3Cscript%3Ealert(1)%3C/script%3E&last=x&code=abcd-efgh&form_token=zzz"))
             {
                 string html = await page.Content.ReadAsStringAsync();
                 Assert.That(html, Does.Not.Contain("alert(1)"));
@@ -425,7 +425,7 @@ namespace Halcyon.GridPages.Tests
 
         // The form's fields and sentences (ADR 4.3, 4.4)
 
-        private static readonly string[] CollectedFields = { "form_token", "first", "last", "password", "password2" };
+        private static readonly string[] CollectedFields = { "form_token", "name", "password", "password2" };
 
         private static string[] InputNames(string html)
         {
@@ -435,7 +435,7 @@ namespace Halcyon.GridPages.Tests
         private async Task<(HttpResponseMessage Answer, string Html)> SubmitSignUp(string first = "Alice", string last = "Jones", string password = "a-good-password", string password2 = null, string extra = "", string forwardedFor = null)
         {
             (string cookie, string field, _) = await OpenTheForm();
-            string body = "form_token=" + field + "&first=" + Uri.EscapeDataString(first) + "&last=" + Uri.EscapeDataString(last)
+            string body = "form_token=" + field + "&name=" + Uri.EscapeDataString(last.Length == 0 ? first : first + " " + last)
                 + "&password=" + Uri.EscapeDataString(password) + "&password2=" + Uri.EscapeDataString(password2 ?? password) + extra;
             HttpResponseMessage answer = await Post(body, cookie);
             return (answer, await answer.Content.ReadAsStringAsync());
@@ -451,7 +451,7 @@ namespace Halcyon.GridPages.Tests
             Assert.That(InputNames(html), Is.EquivalentTo(CollectedFields), "no email address, no date of birth, no real name, no code when no mode asks for one");
             Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"password\"[^>]*type=\"password\"|<input [^>]*type=\"password\"[^>]*name=\"password\""), Is.True);
             Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"password2\"[^>]*type=\"password\"|<input [^>]*type=\"password\"[^>]*name=\"password2\""), Is.True);
-            foreach (string name in new[] { "first", "last", "password", "password2" })
+            foreach (string name in new[] { "name", "password", "password2" })
                 Assert.That(html, Does.Contain("<label for=\"" + name + "\">"), name + " has a label");
             Assert.That(html, Does.Contain("autocomplete=\"new-password\""), "a password manager is told it is a new password");
             Assert.That(html, Does.Contain("<button type=\"submit\">"));
@@ -599,8 +599,7 @@ namespace Halcyon.GridPages.Tests
 
         // Every field is bounded before it is forwarded (review N4)
 
-        private const string FirstNameSentence = "The first name must be 1 to 32 letters, marks or digits, with no space or dot.";
-        private const string LastNameSentence = "The last name must be 1 to 32 letters, marks or digits with no space, or left empty.";
+        private const string NameSentence = "The name must be one word, or a first and a last name with a space or a dot between them, each of 1 to 32 letters, marks or digits.";
         private const string PasswordSentence = "The password must be 8 to 128 characters, with no control character.";
         private const string CodeSentence = "That invitation code is not valid.";
 
@@ -616,7 +615,7 @@ namespace Halcyon.GridPages.Tests
             {
                 (HttpResponseMessage first, string firstHtml) = await SubmitSignUp(first: value);
                 (HttpResponseMessage last, string lastHtml) = await SubmitSignUp(last: value);
-                foreach ((HttpResponseMessage answer, string html, string sentence) in new[] { (first, firstHtml, FirstNameSentence), (last, lastHtml, LastNameSentence) })
+                foreach ((HttpResponseMessage answer, string html, string sentence) in new[] { (first, firstHtml, NameSentence), (last, lastHtml, NameSentence) })
                 {
                     using (answer)
                     {
@@ -707,7 +706,7 @@ namespace Halcyon.GridPages.Tests
             {
                 HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/signup")
                 {
-                    Content = new StringContent("form_token=" + field + "&first=Alice&last=Jones&password=a-good-password&password2=a-good-password", Encoding.UTF8, FormType),
+                    Content = new StringContent("form_token=" + field + "&name=Alice+Jones&password=a-good-password&password2=a-good-password", Encoding.UTF8, FormType),
                 };
                 request.Headers.TryAddWithoutValidation("Cookie", cookie);
                 request.Headers.TryAddWithoutValidation("Origin", m_url);
@@ -721,8 +720,8 @@ namespace Halcyon.GridPages.Tests
         }
 
         [TestCase("name_unavailable", "That name is not available.")]
-        [TestCase("bad_first_name", "The first name must be 1 to 32 letters, marks or digits, with no space or dot.")]
-        [TestCase("bad_last_name", "The last name must be 1 to 32 letters, marks or digits with no space, or left empty.")]
+        [TestCase("bad_first_name", "The name must be one word, or a first and a last name with a space or a dot between them, each of 1 to 32 letters, marks or digits.")]
+        [TestCase("bad_last_name", "The name must be one word, or a first and a last name with a space or a dot between them, each of 1 to 32 letters, marks or digits.")]
         [TestCase("bad_password", "The password must be 8 to 128 characters, with no control character.")]
         [TestCase("busy", "Sign-up is busy. Try again later.")]
         [TestCase("closed", "Sign-up is closed.")]
@@ -776,7 +775,7 @@ namespace Halcyon.GridPages.Tests
             (string cookie, string field, _) = await OpenTheForm();
             m_service.Hang = true;
 
-            using (HttpResponseMessage answer = await Post("form_token=" + field + "&first=Alice&last=Jones&password=a-good-password&password2=a-good-password", cookie))
+            using (HttpResponseMessage answer = await Post("form_token=" + field + "&name=Alice+Jones&password=a-good-password&password2=a-good-password", cookie))
             {
                 Assert.That((int)answer.StatusCode, Is.EqualTo(503));
                 Assert.That(await answer.Content.ReadAsStringAsync(), Does.Contain("Sign-up is not available right now. Try again later."));
@@ -805,7 +804,7 @@ namespace Halcyon.GridPages.Tests
             m_service.CreateReply = "{\"outcome\":\"bad_first_name\"}";
             Start();
 
-            (HttpResponseMessage answer, string html) = await SubmitSignUp(first: "<script>alert(1)</script>", last: "\"><img src=x onerror=alert(2)>", password: "p<script>alert(3)");
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(first: "<script>alert(1)</script>", last: "\"><img/src=x/onerror=alert(2)>", password: "p<script>alert(3)");
 
             using (answer)
             {
@@ -837,7 +836,7 @@ namespace Halcyon.GridPages.Tests
 
             using (HttpClient client = Client())
             {
-                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/signup?first=FromQuery&password=FromQuery1")
+                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/signup?name=FromQuery&password=FromQuery1")
                 {
                     Content = new StringContent("form_token=" + field, Encoding.UTF8, FormType),
                 };
@@ -856,7 +855,7 @@ namespace Halcyon.GridPages.Tests
         {
             Start();
 
-            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&first=Mallory");
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&name=Mallory");
 
             using (answer)
             {
@@ -880,7 +879,7 @@ namespace Halcyon.GridPages.Tests
         }
         // The invitation code (ADR 0051 decision 5, brief 123 item C1 stage 3)
 
-        private static string[] CodeFields { get { return new[] { "form_token", "code", "first", "last", "password", "password2" }; } }
+        private static string[] CodeFields { get { return new[] { "form_token", "code", "name", "password", "password2" }; } }
 
         [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\"]}", true, true)]
         [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\",\"open\"]}", true, false)]
@@ -997,7 +996,7 @@ namespace Halcyon.GridPages.Tests
             {
                 HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/signup?code=" + TypedCode)
                 {
-                    Content = new StringContent("form_token=" + field + "&first=Alice&last=Jones&password=a-good-password&password2=a-good-password", Encoding.UTF8, FormType),
+                    Content = new StringContent("form_token=" + field + "&name=Alice+Jones&password=a-good-password&password2=a-good-password", Encoding.UTF8, FormType),
                 };
                 request.Headers.TryAddWithoutValidation("Cookie", cookie);
                 request.Headers.TryAddWithoutValidation("Origin", m_url);
@@ -1009,6 +1008,65 @@ namespace Halcyon.GridPages.Tests
             Assert.That(System.Text.Json.JsonDocument.Parse(m_service.CreateCalls.Single().Body).RootElement.TryGetProperty("code", out _), Is.False);
         }
 
+
+        // One Name field, read as the viewer's login reads it (brief 123 item C7)
+
+        [Test]
+        public async Task TheFormHasOneNameFieldAndNoFirstOrLastField()
+        {
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            Assert.That(InputNames(html), Is.EquivalentTo(CollectedFields));
+            Assert.That(html, Does.Not.Contain("name=\"first\"").And.Not.Contain("name=\"last\"").And.Not.Contain("First name").And.Not.Contain("Last name"));
+            Assert.That(html, Does.Contain("<label for=\"name\">Name</label>"));
+        }
+
+        private async Task<(HttpResponseMessage Answer, string Html)> SubmitName(string typed)
+        {
+            (string cookie, string field, _) = await OpenTheForm();
+            HttpResponseMessage answer = await Post("form_token=" + field + "&name=" + Uri.EscapeDataString(typed) + "&password=a-good-password&password2=a-good-password", cookie);
+            return (answer, await answer.Content.ReadAsStringAsync());
+        }
+
+        [TestCase("Alice Jones", "Alice", "Jones")]
+        [TestCase("alice.jones", "alice", "jones")]
+        [TestCase("  Alice   Jones  ", "Alice", "Jones")]
+        [TestCase("Carol", "Carol", "Resident")]
+        [TestCase("First_Last", "First_Last", "Resident")]
+        public async Task ANameTypedInTheOneFieldReachesTheAccountServiceAsFirstAndLastAsTheLoginReadsIt(string typed, string first, string last)
+        {
+            m_service.CreateReply = "{\"outcome\":\"created\",\"first\":\"x\",\"last\":\"y\",\"name\":\"x y\"}";
+            Start();
+
+            (HttpResponseMessage answer, _) = await SubmitName(typed);
+
+            using (answer)
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+            System.Text.Json.JsonElement body = System.Text.Json.JsonDocument.Parse(m_service.CreateCalls.Single().Body).RootElement;
+            Assert.That((body.GetProperty("first").GetString(), body.GetProperty("last").GetString()), Is.EqualTo((first, last)));
+        }
+
+        [TestCase("a@b")]
+        [TestCase("alice@grid.example")]
+        [TestCase("Alice Jones Smith")]
+        [TestCase("")]
+        [TestCase("   ")]
+        public async Task WhatIsNoNameGetsTheNameSentenceAndNobodyIsAsked(string typed)
+        {
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitName(typed);
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html, Does.Contain(NameSentence));
+                Assert.That(html, Does.Not.Contain("The first name").And.Not.Contain("The last name"), "the sentence speaks of the name, not of a part of it");
+            }
+            Assert.That(m_service.CreateCalls, Is.Empty);
+        }
     }
 
     /// <summary>The grid pages' wire contract for the new path: the host's near-miss and method tests, and a post with no form token changes nothing.</summary>

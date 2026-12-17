@@ -1883,6 +1883,26 @@ The time from the border to the first update of the region entered (from the vie
 - **On Windows the heartbeat is slow on both versions.** It runs on the default 15.6 ms timer tick, a median 45 ms instead of 31. With a 1 ms timer the figure falls to 41 ms. The simulator asks for that timer from 10.0.1.
 - **The handover after detection takes about as long as v0.9.45's.**
 
+## An object at an edge with no region beyond it (a glitch, documented and not fixed)
+
+Seen by the owner on 2026-12-16: an arrow and a large coin dropped from 4 km stopped dead in mid-air several times. Each was found at the region's edge. A long fall gives the wind time to carry an object across a region, and a body that tumbles or flies at an angle glides sideways too.
+
+**What the code does** (read in the source, 2026-12-16; not run on a grid). A physical object whose position passes an edge starts a crossing (`SceneObjectGroup.TestForAndBeginCrossing`). With no region beyond the edge, there is nothing to cross to, and `ForcePositionInRegion` calls `JoltPrim.CrossingFailure`, which in one physics command:
+
+- puts the object back inside the region, its centre by its own half-size from the edge (and above the terrain);
+- sets its velocity and its spin to zero;
+- deactivates its body (puts it to sleep), wherever it is, mid-air included.
+
+The physics has no wall at the edge: the edge is this check on the object's position, after the step.
+
+**The glitches.**
+
+1. **A falling object stops in mid-air.** All its motion is lost in one step, its fall included, not only the part that carried it outward.
+2. **It hangs there until something wakes it.** A sleeping body is woken by a script, by a collision, or by the wind rule (`JoltPrim.WakeIfTheWindPushesHarderThanWhatHolds`, ADR physics/0007 item 6). That rule weighs the wind's push against the friction the body would have resting on the ground, which a body in mid-air does not have. So in a wind strong enough it falls again from rest, and in calm air it stays in the sky.
+3. **It is never returned.** The count that returns an object to its owner after 100 failed crossings (`SceneObjectGroup.CrossingFailure`, above) counts only a crossing whose sending failed (`Scene.CrossPrimGroupIntoNewRegion`). An edge with no region beyond it puts the object back every time without counting. `STATUS_DIE_AT_EDGE` and `STATUS_RETURN_AT_EDGE` still act there.
+
+**Not fixed.** The crossing code is to be rebuilt, and until then its glitches are documented, not patched (owner, 2026-12-13). Under consideration (owner, 2026-12-16): an edge with no region beyond it becomes a hard boundary in the physics, so that a physical object bounces off it instead of trying a crossing and being reset.
+
 ## Known limits
 
 The run state and the fly boost are in "What the first measurement found"; the limits are:

@@ -115,7 +115,7 @@ namespace Halcyon.GridPages
             if (!await SignInIsOnAsync(context.RequestAborted).ConfigureAwait(false))
                 return null;
 
-            string up = SessionEndpoints.Up(path);
+            string up = PageLayout.Up(path);
             string session = SessionCookie.FromRequest(context);
             if (session != null && !m_unknown.IsUnknown(session) && TryTakeCheck())
             {
@@ -171,7 +171,9 @@ namespace Halcyon.GridPages
         /// <summary>The link of a visitor with no session. The page it comes from is the return path, escaped as a query value.</summary>
         public static string SignedOut(string up, string path)
         {
-            string next = ReturnPaths.Contains(path, StringComparer.Ordinal) ? "?next=" + Uri.EscapeDataString(path) : String.Empty;
+            // A page asked for with a trailing slash is the same page (routing ignores the slash), so it is returned to as the page.
+            string page = path.Length > 1 ? path.TrimEnd('/') : path;
+            string next = ReturnPaths.Contains(page, StringComparer.Ordinal) ? "?next=" + Uri.EscapeDataString(page) : String.Empty;
             return "<p class=\"note\"><a href=\"" + up + "account/sign-in" + next + "\">Sign in</a></p>";
         }
 
@@ -199,10 +201,10 @@ namespace Halcyon.GridPages
             return DefaultReturn;
         }
 
-        /// <summary>The address to redirect to from <c>/account/sign-in</c>: relative, so it works wherever a proxy serves the pages. <paramref name="path"/> is one of <see cref="ReturnPath"/>'s results.</summary>
-        public static string RedirectTo(string path)
+        /// <summary>The address to redirect to from <c>/account/sign-in</c>: relative, so it works wherever a proxy serves the pages, and climbing from the path as asked (<see cref="PageLayout.UpFrom"/>), with or without a trailing slash. <paramref name="path"/> is one of <see cref="ReturnPath"/>'s results.</summary>
+        public static string RedirectTo(HttpContext context, string path)
         {
-            return "../" + ReturnPath(path).TrimStart('/');
+            return PageLayout.UpFrom(context) + ReturnPath(path).TrimStart('/');
         }
 
         /// <summary>The same line for a page whose cache headers the caller sets: adds <c>Vary: Cookie</c> so no shared cache hands a page made for one cookie to a visitor with another.</summary>

@@ -126,7 +126,7 @@ namespace Halcyon.GridPages.Tests
 
         private static string Form(string field, string first = "Alice", string last = "Jones", string code = "ABCDE-FGHJK-MNPQR-STVWX", string password = NewPassword, string again = null)
         {
-            return "form_token=" + field + "&first=" + Uri.EscapeDataString(first) + "&last=" + Uri.EscapeDataString(last) + "&code=" + Uri.EscapeDataString(code)
+            return "form_token=" + field + "&name=" + Uri.EscapeDataString(last.Length == 0 ? first : first + " " + last) + "&code=" + Uri.EscapeDataString(code)
                 + "&password=" + Uri.EscapeDataString(password) + "&password2=" + Uri.EscapeDataString(again ?? password);
         }
 
@@ -245,7 +245,7 @@ namespace Halcyon.GridPages.Tests
 
             Assert.That(field.Length, Is.GreaterThanOrEqualTo(32));
             Assert.That(html, Does.Contain("<form method=\"post\" action=\"password-reset\">"), "a relative action, so it works wherever a proxy serves the process");
-            foreach (string name in new[] { "first", "last", "code", "password", "password2" })
+            foreach (string name in new[] { "name", "code", "password", "password2" })
                 Assert.That(html, Does.Contain("name=\"" + name + "\""), name);
             Assert.That(html, Does.Contain("type=\"password\"").And.Contain("autocomplete=\"new-password\""));
             Assert.That(html, Does.Not.Contain(ClosedSentence));
@@ -373,7 +373,7 @@ namespace Halcyon.GridPages.Tests
                 ("no origin", await Post(Form(field), cookie, origin: null)),
                 ("a fetch from another site", await Post(Form(field), cookie, fetchSite: "cross-site")),
                 ("a fetch from a sibling site", await Post(Form(field), cookie, fetchSite: "same-site")),
-                ("a first name sent twice", await Post(Form(field) + "&first=Bob", cookie)),
+                ("a name sent twice", await Post(Form(field) + "&name=Bob", cookie)),
             };
 
             try
@@ -666,6 +666,55 @@ namespace Halcyon.GridPages.Tests
             using (HttpClient client = Client())
             using (HttpResponseMessage put = await client.SendAsync(new HttpRequestMessage(HttpMethod.Put, m_url + "/password-reset")))
                 Assert.That((int)put.StatusCode, Is.AnyOf(401, 404, 405));
+        }
+
+        // One Name field, read as the viewer's login reads it (brief 123 item C7)
+
+        [Test]
+        public async Task TheFormAsksForTheNameInOneFieldAndHasNoFirstOrLastField()
+        {
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            Assert.That(Regex.Matches(html, "<input [^>]*name=\"([a-z0-9_]+)\"").Select(m => m.Groups[1].Value).ToArray(), Is.EquivalentTo(new[] { "form_token", "name", "code", "password", "password2" }));
+            Assert.That(html, Does.Contain("<label for=\"name\">Name</label>"));
+            Assert.That(html, Does.Not.Contain("First name").And.Not.Contain("Last name"));
+        }
+
+        [TestCase("Alice Jones", "Alice", "Jones")]
+        [TestCase("alice.jones", "alice", "jones")]
+        [TestCase("  Alice   Jones  ", "Alice", "Jones")]
+        [TestCase("Carol", "Carol", "Resident")]
+        [TestCase("First_Last", "First_Last", "Resident")]
+        public async Task ANameTypedInTheOneFieldReachesTheAccountServiceAsFirstAndLastAsTheLoginReadsIt(string typed, string first, string last)
+        {
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+
+            using (HttpResponseMessage post = await Post("form_token=" + field + "&name=" + Uri.EscapeDataString(typed) + "&code=ABCDE-FGHJK-MNPQR-STVWX&password=" + Uri.EscapeDataString(NewPassword) + "&password2=" + Uri.EscapeDataString(NewPassword), cookie))
+                Assert.That((int)post.StatusCode, Is.EqualTo(200));
+
+            Dictionary<string, string> sent = JsonSerializer.Deserialize<Dictionary<string, string>>(m_service.RedeemCalls.Last().Body);
+            Assert.That((sent["first"], sent["last"]), Is.EqualTo((first, last)));
+        }
+
+        [TestCase("a@b")]
+        [TestCase("Alice Jones Smith")]
+        [TestCase("")]
+        [TestCase("   ")]
+        public async Task WhatIsNoNameGetsTheSentenceOfAnyNameThatCannotBeUsedAndNobodyIsAsked(string typed)
+        {
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+            int before = m_service.RedeemCalls.Count;
+
+            using (HttpResponseMessage post = await Post("form_token=" + field + "&name=" + Uri.EscapeDataString(typed) + "&code=ABCDE-FGHJK-MNPQR-STVWX&password=" + Uri.EscapeDataString(NewPassword) + "&password2=" + Uri.EscapeDataString(NewPassword), cookie))
+            {
+                Assert.That((int)post.StatusCode, Is.EqualTo(200));
+                Assert.That(await post.Content.ReadAsStringAsync(), Does.Contain(RefusedSentence));
+            }
+            Assert.That(m_service.RedeemCalls.Count, Is.EqualTo(before), "nobody was asked");
         }
     }
 }

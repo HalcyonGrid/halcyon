@@ -25,7 +25,7 @@ namespace Halcyon.GridPages
     /// form cookie and holds the form token as a hidden field, and carries the headers of ADR 4.7 (no store, no sniffing, a referrer only to this site, no framing, a policy that allows nothing but its own form).</item>
     /// <item>A <c>POST</c> is refused with one <c>400</c> page, setting nothing and asking the account service nothing, unless it came from this site (the <c>Origin</c> is the pages' own, and a
     /// <c>Sec-Fetch-Site</c> that is there says <c>same-origin</c>) and carries the cookie and the one field that go together for this form and this hour. A missing <c>Origin</c> is refused: every browser sends it on a form post.</item>
-    /// <item>The form (stage 2, ADR 4.3 and 4.4) takes the first name, the last name (which may be left empty: a single-name account), the password and the password again. A post that passes every check and whose two
+    /// <item>The form (stage 2, ADR 4.3 and 4.4, and the note of 2026-12-16) takes the name in one field, as the viewer's login does (<see cref="NameField"/>: <c>First Last</c> or <c>First.Last</c>, or one word for a single-name account), the password and the password again. A post that passes every check and whose two
     /// passwords agree is sent to the account service's <c>signup/create</c> with the browser's address; the answer is one of a fixed list of words and each has one sentence. A refusal shows the form again with a fresh
     /// token; a failure to get an answer is one <c>503</c> sentence that never says why. The names are not filled in again and the password never is.</item>
     /// </list>
@@ -47,8 +47,7 @@ namespace Halcyon.GridPages
         public const string UnavailableSentence = "Sign-up is not available right now. Try again later.";
         public const string BusySentence = "Sign-up is busy. Try again later.";
         public const string NameUnavailableSentence = "That name is not available.";
-        public const string FirstNameSentence = "The first name must be 1 to 32 letters, marks or digits, with no space or dot.";
-        public const string LastNameSentence = "The last name must be 1 to 32 letters, marks or digits with no space, or left empty.";
+        public const string NameSentence = "The name must be one word, or a first and a last name with a space or a dot between them, each of 1 to 32 letters, marks or digits.";
         public const string PasswordSentence = "The password must be 8 to 128 characters, with no control character.";
         public const string MismatchSentence = "The two passwords are not the same.";
         public const string CodeSentence = "That invitation code is not valid.";
@@ -64,7 +63,7 @@ namespace Halcyon.GridPages
         /// What a field may hold before the pages forward it (review N4), in characters: far more than any account rule takes (a name is 32, a password 128, a code about 30, a note is cut at 500 by the service), so a real
         /// visitor never meets one, and little enough that the 16 KiB body of the account service's channel is never reached by a single field. A field past its bound gets the form's own sentence for it, not a call.
         /// </summary>
-        public const int NameBound = 64;
+        public const int NameBound = NameField.PartBound;
         public const int PasswordBound = 256;
         public const int CodeBound = 256;
         public const int NoteBound = 2000;
@@ -143,7 +142,7 @@ namespace Halcyon.GridPages
             }
 
             bool finishing = String.Equals(step, "finish", StringComparison.Ordinal);
-            string tooLong = FirstFieldPastItsBound(form);
+            string tooLong = FirstFieldRefused(form, out string first, out string last);
             if (tooLong != null)
             {
                 if (finishing && String.Equals(tooLong, CodeSentence, StringComparison.Ordinal))
@@ -157,13 +156,13 @@ namespace Halcyon.GridPages
             if (!String.Equals(password, form["password2"].ToString(), StringComparison.Ordinal))
             {
                 if (finishing)
-                    await WriteApprovedForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, MismatchSentence, form["code"].ToString(), form["first"].ToString(), form["last"].ToString());
+                    await WriteApprovedForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, MismatchSentence, form["code"].ToString(), first, last);
                 else
                     await Redisplay(context, settings, client, tokens, cookieName, secure, MismatchSentence);
                 return;
             }
 
-            SignUpCreateAnswer answer = await client.CreateAccountAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), password, form["code"].ToString(), String.Equals(form["agree_to_terms"].ToString(), "1", StringComparison.Ordinal), context.RequestAborted);
+            SignUpCreateAnswer answer = await client.CreateAccountAsync(Address(context, settings), first, last, password, form["code"].ToString(), String.Equals(form["agree_to_terms"].ToString(), "1", StringComparison.Ordinal), context.RequestAborted);
             if (finishing && await Finishing(context, settings, client, tokens, cookieName, secure, form, answer))
                 return;
 
@@ -183,10 +182,8 @@ namespace Halcyon.GridPages
                     await Redisplay(context, settings, client, tokens, cookieName, secure, NameUnavailableSentence);
                     return;
                 case "bad_first_name":
-                    await Redisplay(context, settings, client, tokens, cookieName, secure, FirstNameSentence);
-                    return;
                 case "bad_last_name":
-                    await Redisplay(context, settings, client, tokens, cookieName, secure, LastNameSentence);
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, NameSentence);
                     return;
                 case "bad_password":
                     await Redisplay(context, settings, client, tokens, cookieName, secure, PasswordSentence);
@@ -204,7 +201,7 @@ namespace Halcyon.GridPages
             }
         }
 
-        private static readonly string[] Fields = { FieldName, "step", "code", "first", "last", "note", "password", "password2", "agree_to_terms" };
+        private static readonly string[] Fields = { FieldName, "step", "code", NameField.Name, "note", "password", "password2", "agree_to_terms" };
 
         private static readonly string[] StatusFields = { FieldName, "code" };
 
@@ -215,8 +212,7 @@ namespace Halcyon.GridPages
         private static async Task<bool> Finishing(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure, IFormCollection form, SignUpCreateAnswer answer)
         {
             string code = form["code"].ToString();
-            string first = form["first"].ToString();
-            string last = form["last"].ToString();
+            NameField.TryRead(form[NameField.Name].ToString(), out string first, out string last);
             switch (answer.Outcome)
             {
                 case "busy":
@@ -242,13 +238,14 @@ namespace Halcyon.GridPages
             }
         }
 
-        /// <summary>The sentence for the first sign-up field past its bound (in the order the form has them), or null when every one is within it. What was typed is not in the sentence.</summary>
-        private static string FirstFieldPastItsBound(IFormCollection form)
+        /// <summary>
+        /// The sentence for the first sign-up field that is refused here (in the order the form has them): the name when it is no name (<see cref="NameField.TryRead"/>: empty, a third word, an <c>@</c>, a part past its bound),
+        /// or a field past its bound; null when every one is within it, and then <paramref name="first"/> and <paramref name="last"/> are the name. What was typed is not in the sentence.
+        /// </summary>
+        private static string FirstFieldRefused(IFormCollection form, out string first, out string last)
         {
-            if (form["first"].ToString().Length > NameBound)
-                return FirstNameSentence;
-            if (form["last"].ToString().Length > NameBound)
-                return LastNameSentence;
+            if (!NameField.TryRead(form[NameField.Name].ToString(), out first, out last))
+                return NameSentence;
             if (form["password"].ToString().Length > PasswordBound || form["password2"].ToString().Length > PasswordBound)
                 return PasswordSentence;
             if (form["code"].ToString().Length > CodeBound)
@@ -259,8 +256,7 @@ namespace Halcyon.GridPages
         private static async Task Apply(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure, IFormCollection form)
         {
             string note = form["note"].ToString();
-            string tooLong = form["first"].ToString().Length > NameBound ? FirstNameSentence
-                : form["last"].ToString().Length > NameBound ? LastNameSentence
+            string tooLong = !NameField.TryRead(form[NameField.Name].ToString(), out string first, out string last) ? NameSentence
                 : note.Length > NoteBound ? NoteSentence
                 : null;
             if (tooLong != null)
@@ -269,7 +265,7 @@ namespace Halcyon.GridPages
                 return;
             }
 
-            SignUpApplyAnswer answer = await client.ApplyAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), form["note"].ToString(), context.RequestAborted);
+            SignUpApplyAnswer answer = await client.ApplyAsync(Address(context, settings), first, last, note, context.RequestAborted);
             switch (answer.Outcome)
             {
                 case "applied":
@@ -293,10 +289,8 @@ namespace Halcyon.GridPages
                     await Redisplay(context, settings, client, tokens, cookieName, secure, NameUnavailableSentence);
                     return;
                 case "bad_first_name":
-                    await Redisplay(context, settings, client, tokens, cookieName, secure, FirstNameSentence);
-                    return;
                 case "bad_last_name":
-                    await Redisplay(context, settings, client, tokens, cookieName, secure, LastNameSentence);
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, NameSentence);
                     return;
                 default:
                     await WritePage(context, StatusCodes.Status503ServiceUnavailable, settings, "<p>" + UnavailableSentence + "</p>");
@@ -360,7 +354,7 @@ namespace Halcyon.GridPages
             await WritePage(context, status, settings,
                 (sentence == null ? String.Empty : "<p role=\"alert\">" + sentence + "</p>\n")
                 + "<p>Enter the application code you were given when you applied.</p>\n"
-                + "<form method=\"post\" action=\"status\">\n"
+                + "<form method=\"post\" action=\"signup/status\">\n"
                 + "<input type=\"hidden\" name=\"" + FieldName + "\" value=\"" + issue.Field + "\">\n"
                 + "<p><label for=\"code\">Application code</label><br><input id=\"code\" name=\"code\" type=\"text\" required autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\"></p>\n"
                 + "<p><button type=\"submit\">Check</button></p>\n"
@@ -376,20 +370,19 @@ namespace Halcyon.GridPages
             bool askTerms = (await client.GetSignUpOptionsAsync(Address(context, settings), context.RequestAborted)).AskTerms;
             FormIssue issue = tokens.Issue(FormName);
             context.Response.Headers.Append("Set-Cookie", CookieValue(cookieName, issue.Cookie, secure));
-            string name = String.IsNullOrEmpty(last) ? first : first + " " + last;
+            string name = NameField.Written(first, last);
             await WritePage(context, status, settings,
                 (sentence == null ? String.Empty : "<p role=\"alert\">" + sentence + "</p>\n")
                 + "<p>Your application for <strong>" + PageLayout.Encode(name) + "</strong> is approved. Choose a password to make the account.</p>\n"
-                + "<form method=\"post\" action=\"../signup\">\n"
+                + "<form method=\"post\" action=\"signup\">\n"
                 + "<input type=\"hidden\" name=\"" + FieldName + "\" value=\"" + issue.Field + "\">\n"
                 + "<input type=\"hidden\" name=\"step\" value=\"finish\">\n"
                 + "<input type=\"hidden\" name=\"code\" value=\"" + PageLayout.Encode(code) + "\">\n"
-                + "<input type=\"hidden\" name=\"first\" value=\"" + PageLayout.Encode(first) + "\">\n"
-                + "<input type=\"hidden\" name=\"last\" value=\"" + PageLayout.Encode(last) + "\">\n"
+                + "<input type=\"hidden\" name=\"" + NameField.Name + "\" value=\"" + PageLayout.Encode(name) + "\">\n"
                 + "<p><label for=\"password\">Password</label><br><input id=\"password\" name=\"password\" type=\"password\" required autocomplete=\"new-password\"><br>"
                 + "<span class=\"note\">8 to 128 characters.</span></p>\n"
                 + "<p><label for=\"password2\">Password again</label><br><input id=\"password2\" name=\"password2\" type=\"password\" required autocomplete=\"new-password\"></p>\n"
-                + (askTerms ? TermsBox("../terms") : String.Empty)
+                + (askTerms ? TermsBox("terms") : String.Empty)
                 + "<p><button type=\"submit\">Make my account</button></p>\n"
                 + "</form>");
         }
@@ -454,9 +447,7 @@ namespace Halcyon.GridPages
                         .Append("<input type=\"hidden\" name=\"" + FieldName + "\" value=\"" + issue.Field + "\">\n");
                 }
 
-                body.Append("<p><label for=\"first\">First name</label><br><input id=\"first\" name=\"first\" type=\"text\" required autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"></p>\n")
-                    .Append("<p><label for=\"last\">Last name</label><br><input id=\"last\" name=\"last\" type=\"text\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"><br>")
-                    .Append("<span class=\"note\">Leave this empty for a single name.</span></p>\n")
+                body.Append(NameField.Html("name", "off"))
                     .Append("<p><label for=\"password\">Password</label><br><input id=\"password\" name=\"password\" type=\"password\" required autocomplete=\"new-password\"><br>")
                     .Append("<span class=\"note\">8 to 128 characters.</span></p>\n")
                     .Append("<p><label for=\"password2\">Password again</label><br><input id=\"password2\" name=\"password2\" type=\"password\" required autocomplete=\"new-password\"></p>\n")
@@ -472,9 +463,7 @@ namespace Halcyon.GridPages
                 body.Append("<form method=\"post\" action=\"signup\">\n")
                     .Append("<input type=\"hidden\" name=\"" + FieldName + "\" value=\"" + issue.Field + "\">\n")
                     .Append("<input type=\"hidden\" name=\"step\" value=\"apply\">\n")
-                    .Append("<p><label for=\"first2\">First name</label><br><input id=\"first2\" name=\"first\" type=\"text\" required autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"></p>\n")
-                    .Append("<p><label for=\"last2\">Last name</label><br><input id=\"last2\" name=\"last\" type=\"text\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"><br>")
-                    .Append("<span class=\"note\">Leave this empty for a single name.</span></p>\n");
+                    .Append(NameField.Html("name2", "off"));
                 if (options.AskNote)
                 {
                     body.Append("<p><label for=\"note\">A note for the operator (optional)</label><br><textarea id=\"note\" name=\"note\" rows=\"4\" maxlength=\"500\" autocomplete=\"off\"></textarea><br>")
@@ -558,7 +547,7 @@ namespace Halcyon.GridPages
         private static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string bodyHtml)
         {
             Harden(context);
-            string html = PageLayout.Wrap("Sign up - " + PageDefaults.Name(settings), "<h1>Sign up</h1>\n" + bodyHtml, await AccountBar.LineAsync(context));
+            string html = PageLayout.Document(context, "Sign up - " + PageDefaults.Name(settings), "<h1>Sign up</h1>\n" + bodyHtml, await AccountBar.LineAsync(context));
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = status;
             context.Response.ContentType = "text/html; charset=utf-8";

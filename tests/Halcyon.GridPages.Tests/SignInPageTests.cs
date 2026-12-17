@@ -135,7 +135,7 @@ namespace Halcyon.GridPages.Tests
 
         private static string Form(string field, string first = "Alice", string last = "Jones", string password = Password, string next = null)
         {
-            return "form_token=" + field + "&first=" + Uri.EscapeDataString(first) + "&last=" + Uri.EscapeDataString(last) + "&password=" + Uri.EscapeDataString(password)
+            return "form_token=" + field + "&name=" + Uri.EscapeDataString(last.Length == 0 ? first : first + " " + last) + "&password=" + Uri.EscapeDataString(password)
                 + (next == null ? String.Empty : "&next=" + Uri.EscapeDataString(next));
         }
 
@@ -248,8 +248,8 @@ namespace Halcyon.GridPages.Tests
                 (string cookie, string field, _) = Read(page, html);
                 Assert.That(cookie, Does.StartWith("halcyon_form="));
                 Assert.That(field.Length, Is.GreaterThanOrEqualTo(32));
-                Assert.That(html, Does.Contain("<form method=\"post\" action=\"sign-in\">"), "a relative action, so it works wherever a proxy serves the process");
-                foreach (string name in new[] { "first", "last", "password" })
+                Assert.That(html, Does.Contain("<form method=\"post\" action=\"../account/sign-in\">"), "a relative action that climbs to the pages' root and back down, so it works wherever a proxy serves the process");
+                foreach (string name in new[] { "name", "password" })
                     Assert.That(html, Does.Contain("name=\"" + name + "\""), name);
                 Assert.That(html, Does.Contain("type=\"password\"").And.Contain("autocomplete=\"current-password\""));
                 Assert.That(html, Does.Not.Contain("remember").IgnoreCase);
@@ -471,7 +471,7 @@ namespace Halcyon.GridPages.Tests
         public async Task AFieldPastItsBoundIsRefusedWithTheSentenceAndTheUserServerIsNotAsked()
         {
             Start();
-            foreach ((string first, string last, string password) in new[] { ("Alice", "Jones", new string('x', 300)), (new string('a', 65), "Jones", Password), ("Alice", new string('b', 65), Password), ("", "Jones", Password) })
+            foreach ((string first, string last, string password) in new[] { ("Alice", "Jones", new string('x', 300)), (new string('a', 65), "Jones", Password), ("Alice", new string('b', 65), Password), ("", "", Password), ("Alice", "Jones Smith", Password) })
             {
                 (string cookie, string field, _) = await OpenTheForm();
                 using (HttpResponseMessage answer = await Post(Form(field, first, last, password), cookie))
@@ -497,7 +497,7 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
-        public async Task ASingleNameSignsInWithAnEmptyLastName()
+        public async Task ASingleNameSignsInAsOneWord()
         {
             m_service.SignInAccount = ("Carol", String.Empty);
             Start();
@@ -813,7 +813,7 @@ namespace Halcyon.GridPages.Tests
                 string html = await page.Content.ReadAsStringAsync();
                 Assert.That(html, Does.Contain("<input type=\"hidden\" name=\"next\" value=\"/account\">"));
                 if (next.Length > 0)
-                    Assert.That(html, Does.Not.Contain(next.Trim()).And.Not.Contain(WebUtilityEncode(next)));
+                    Assert.That(html.Replace("href=\"../terms\"", "href=\"\""), Does.Not.Contain(next.Trim()).And.Not.Contain(WebUtilityEncode(next)), "what was sent is not printed (the layout's own link to the terms page is not it)");
                 (string cookie, string field, _) = Read(page, html);
 
                 using (HttpResponseMessage answer = await Post(Form(field, next: next), cookie))
@@ -1085,6 +1085,99 @@ namespace Halcyon.GridPages.Tests
 
             using (HttpResponseMessage account = await Get("/account", "halcyon_session=" + session))
                 Assert.That(await account.Content.ReadAsStringAsync(), Does.Contain("You are signed in as <strong>Alice Jones</strong>"));
+        }
+
+        // One Name field, read as the viewer's login reads it (brief 123 item C7)
+
+        [Test]
+        public async Task TheFormAsksForTheNameInOneFieldAndHasNoFirstOrLastField()
+        {
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            string[] names = Regex.Matches(html, "<input [^>]*name=\"([a-z0-9_]+)\"").Select(m => m.Groups[1].Value).ToArray();
+            Assert.That(names, Is.EquivalentTo(new[] { "form_token", "next", "name", "password" }));
+            Assert.That(html, Does.Contain("<label for=\"name\">Name</label>"));
+            Assert.That(html, Does.Not.Contain("First name").And.Not.Contain("Last name"));
+        }
+
+        [TestCase("Alice Jones", "Alice", "Jones")]
+        [TestCase("alice.jones", "alice", "jones")]
+        [TestCase("  Alice   Jones  ", "Alice", "Jones")]
+        [TestCase("Alice.Jones", "Alice", "Jones")]
+        [TestCase("Carol", "Carol", "Resident")]
+        [TestCase("  carol ", "carol", "Resident")]
+        [TestCase("First_Last", "First_Last", "Resident")]
+        public async Task ANameTypedInTheOneFieldReachesTheUserServerAsFirstAndLastAsTheLoginReadsIt(string typed, string first, string last)
+        {
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+
+            using (HttpResponseMessage answer = await Post("form_token=" + field + "&name=" + Uri.EscapeDataString(typed) + "&password=" + Uri.EscapeDataString(Password), cookie))
+                Assert.That((int)answer.StatusCode, Is.AnyOf(200, 303));
+
+            System.Text.Json.JsonElement body = System.Text.Json.JsonDocument.Parse(m_service.SessionCalls("sign-in").Single().Body).RootElement;
+            Assert.That((body.GetProperty("first").GetString(), body.GetProperty("last").GetString()), Is.EqualTo((first, last)));
+        }
+
+        [Test]
+        public async Task ACarolTypedAsOneWordSignsInAndTheOldFirstAndLastFieldsAreNoLongerRead()
+        {
+            m_service.SignInAccount = ("Carol", "Resident");
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+
+            using (HttpResponseMessage old = await Post("form_token=" + field + "&first=Carol&last=&password=" + Uri.EscapeDataString(Password), cookie))
+            {
+                Assert.That((int)old.StatusCode, Is.EqualTo(200));
+                Assert.That(await old.Content.ReadAsStringAsync(), Does.Contain(Refused), "the fields of an older form are read as no name");
+            }
+            Assert.That(m_service.SessionCalls("sign-in"), Is.Empty);
+            (string cookie2, string field2, _) = await OpenTheForm();
+            using (HttpResponseMessage answer = await Post("form_token=" + field2 + "&name=Carol&password=" + Uri.EscapeDataString(Password), cookie2))
+                Assert.That((int)answer.StatusCode, Is.EqualTo(303));
+        }
+
+        [TestCase("a@b")]
+        [TestCase("alice@grid.example")]
+        [TestCase("Alice Jones Smith")]
+        [TestCase("Alice Jones.Smith Jr")]
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase(".Jones")]
+        public async Task WhatIsNoNameGetsTheOneSentenceAsAnyWrongNameDoesAndTheUserServerIsNotAsked(string typed)
+        {
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+            string refused;
+            using (HttpResponseMessage answer = await Post("form_token=" + field + "&name=" + Uri.EscapeDataString(typed) + "&password=" + Uri.EscapeDataString(Password), cookie))
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(SessionOf(answer), Is.Null);
+                refused = await answer.Content.ReadAsStringAsync();
+                Assert.That(refused, Does.Contain(Refused));
+            }
+            (string cookie2, string field2, _) = await OpenTheForm();
+            using (HttpResponseMessage wrong = await Post(Form(field2, password: "wrong password"), cookie2))
+                Assert.That(WithoutToken(refused), Is.EqualTo(WithoutToken(await wrong.Content.ReadAsStringAsync())), "the same page as a wrong password");
+
+            Assert.That(m_service.SessionCalls("sign-in").Count, Is.EqualTo(1), "only the wrong password was asked");
+        }
+
+        [Test]
+        public async Task ANameWithAnUnderscoreIsNeverSplitThereAndANameTheUserServerDoesNotKnowIsRefusedAsAnyWrongOneIs()
+        {
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+
+            using (HttpResponseMessage answer = await Post("form_token=" + field + "&name=Alice_Jones&password=" + Uri.EscapeDataString(Password), cookie))
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(await answer.Content.ReadAsStringAsync(), Does.Contain(Refused));
+            }
+            System.Text.Json.JsonElement body = System.Text.Json.JsonDocument.Parse(m_service.SessionCalls("sign-in").Single().Body).RootElement;
+            Assert.That((body.GetProperty("first").GetString(), body.GetProperty("last").GetString()), Is.EqualTo(("Alice_Jones", "Resident")), "Firestorm takes an underscore as a separator only on Second Life");
         }
     }
 }

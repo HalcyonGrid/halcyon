@@ -259,7 +259,7 @@ namespace Halcyon.GridPages.Tests
                 ("origin_malformed", () => SignUpPost(field, cookie, origin: "not an origin SECRETWORD")),
                 ("fetch_site_not_same_origin", () => SignUpPost(field, cookie, fetchSite: "cross-site")),
                 ("fetch_site_not_same_origin", () => SignUpPost(field, cookie, fetchSite: "same-site")),
-                ("field_sent_twice", () => SignUpPost(field, cookie, "&first=a&first=b")),
+                ("field_sent_twice", () => SignUpPost(field, cookie, "&name=a&name=b")),
             };
 
             foreach ((string reason, Func<Task<HttpResponseMessage>> send) in ways)
@@ -405,7 +405,7 @@ namespace Halcyon.GridPages.Tests
                 Assert.That((int)answer.StatusCode, Is.EqualTo(400));
             using (HttpResponseMessage answer = await Post("/password-reset", "form_token=" + field, null))
                 Assert.That((int)answer.StatusCode, Is.EqualTo(400));
-            using (HttpResponseMessage answer = await Post("/password-reset", "form_token=" + field + "&first=a&first=b", cookie))
+            using (HttpResponseMessage answer = await Post("/password-reset", "form_token=" + field + "&name=a&name=b", cookie))
                 Assert.That((int)answer.StatusCode, Is.EqualTo(400));
 
             string[] lines = Refusals(log);

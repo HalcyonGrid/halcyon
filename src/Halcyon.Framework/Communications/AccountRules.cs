@@ -120,6 +120,72 @@ namespace Halcyon.Framework.Communications
             last = StoredLastName(last);
         }
 
+        /// <summary>The longest text <see cref="TryReadTypedName"/> looks at: twice a part's bound of 64 and a separator, with room for spaces that are collapsed. A text past it is no name.</summary>
+        public const int MaxTypedNameLength = 256;
+
+        /// <summary>
+        /// Reads an account's name as a person types it into the one name field of a page (brief 123 item C7), the way the viewer's login field is read on a grid that is not Second Life (Firestorm's <c>FSPanelLogin</c>), and
+        /// gives the first and last name the account is stored under. <b>Forgiving input</b>: the text is composed (NFC), trimmed, and every run of white space inside is one space; <c>First Last</c> and <c>First.Last</c> are two
+        /// names (split at the first space or dot, the last name trimmed), and <b>one word is a single-name account</b>, whose last name is <see cref="SingleNameLastName"/> through <see cref="StoredLastName"/>, the one place that rule
+        /// lives (the login stores it, <see cref="SplitUserName"/> reads it). What is not a name is false, for the page's one refusal: nothing, a text past <see cref="MaxTypedNameLength"/>, a control character, a text that cannot be
+        /// composed, an <c>@</c> anywhere (there is no federation, so nothing from an <c>@</c> on is dropped: a name with one is not a name), a first or last name that is empty, and a last name that still holds a space (three
+        /// words). <c>_</c> is not a separator (Firestorm takes it only for Second Life): <c>First_Last</c> is one word. It validates no more than that: whether the name may be made is <see cref="IsValidName"/> and the name policy, whether
+        /// it exists is the lookup's, and the bound of a part is the caller's (the pages' 64).
+        /// </summary>
+        public static bool TryReadTypedName(string typed, out string first, out string last)
+        {
+            first = last = null;
+            if (string.IsNullOrEmpty(typed) || typed.Length > MaxTypedNameLength)
+                return false;
+
+            string composed = NormalizeName(typed);
+            if (composed == null)
+                return false;
+
+            StringBuilder text = new StringBuilder(composed.Length);
+            bool pendingSpace = false;
+            foreach (char c in composed)
+            {
+                if (char.IsWhiteSpace(c))
+                {
+                    pendingSpace = text.Length > 0;
+                    continue;
+                }
+
+                if (char.IsControl(c) || c == '@')
+                    return false;
+
+                if (pendingSpace)
+                {
+                    text.Append(' ');
+                    pendingSpace = false;
+                }
+
+                text.Append(c);
+            }
+
+            if (text.Length == 0)
+                return false;
+
+            string name = text.ToString();
+            int separator = name.IndexOfAny(new[] { ' ', '.' });
+            if (separator < 0)
+            {
+                first = name;
+                last = StoredLastName(null);
+                return true;
+            }
+
+            string typedFirst = name.Substring(0, separator);
+            string typedLast = name.Substring(separator + 1).Trim();
+            if (typedFirst.Length == 0 || typedLast.Length == 0 || typedLast.IndexOf(' ') >= 0)
+                return false;
+
+            first = typedFirst;
+            last = typedLast;
+            return true;
+        }
+
         /// <summary>A first name: <see cref="IsValidName"/> and no <c>.</c> (the user name <c>first.last</c> is split at its first dot).</summary>
         public static bool IsValidFirstName(string name)
         {

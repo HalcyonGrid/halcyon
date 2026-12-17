@@ -75,7 +75,7 @@ namespace Halcyon.GridPages
                 }
 
                 await WritePage(context, StatusCodes.Status200OK, settings, "Your account",
-                    await AccountEndpoints.Body(client, session, who, String.Empty, null, false, context.RequestAborted));
+                    await AccountEndpoints.Body(client, session, who, PageLayout.UpFrom(context), null, false, context.RequestAborted));
             });
 
             AccountEndpoints.Map(app, settings, client, unknown, secure);
@@ -88,19 +88,13 @@ namespace Halcyon.GridPages
                     // A link to this address changes nothing: it goes to the account page, which shows whatever the visitor may see.
                     Harden(context);
                     context.Response.StatusCode = StatusCodes.Status303SeeOther;
-                    context.Response.Headers.Location = "../account";
+                    context.Response.Headers.Location = PageLayout.UpFrom(context) + "account";
                     context.Response.ContentLength = 0;
                     return;
                 }
 
                 await SignOut(context, settings, client, unknown, secure);
             });
-        }
-
-        /// <summary>The way up from a page's path to the root of the pages, as relative links need it: nothing for <c>/account</c>, <c>../</c> for <c>/account/password</c>, <c>../../</c> for <c>/account/invites/revoke</c>.</summary>
-        internal static string Up(string path)
-        {
-            return String.Concat(Enumerable.Repeat("../", path.Count(c => c == '/') - 1));
         }
 
         private static void Head(HttpContext context)
@@ -235,7 +229,7 @@ namespace Halcyon.GridPages
             Harden(context);
             SessionCookie.Clear(context, secure);
             context.Response.StatusCode = StatusCodes.Status303SeeOther;
-            context.Response.Headers.Location = "../account";
+            context.Response.Headers.Location = PageLayout.UpFrom(context) + "account";
             context.Response.ContentLength = 0;
         }
 
@@ -248,7 +242,7 @@ namespace Halcyon.GridPages
             string sentence = PlainSentence;
             if (bar != null && await bar.SignInIsOnAsync(context.RequestAborted))
             {
-                sentence = "<p>This page is for residents who are signed in. <a href=\"" + Up(context.Request.Path.Value ?? AccountPath) + "account/sign-in?next=" + Uri.EscapeDataString(AccountPath) + "\">Sign in</a> with the name and password of your account.</p>";
+                sentence = "<p>This page is for residents who are signed in. <a href=\"" + PageLayout.UpFrom(context) + "account/sign-in?next=" + Uri.EscapeDataString(AccountPath) + "\">Sign in</a> with the name and password of your account.</p>";
             }
 
             await WritePage(context, StatusCodes.Status200OK, settings, "Your account", "<h1>Your account</h1>\n" + sentence);
@@ -271,9 +265,8 @@ namespace Halcyon.GridPages
         internal static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string title, string bodyHtml)
         {
             Harden(context);
-            // The layout's links are relative to the page's declared path. Routing also accepts a trailing slash (/account/), which is one level further down: the links climb that one level.
-            string asked = context.Request.Path.Value;
-            string html = PageLayout.Wrap(title + " - " + PageDefaults.Name(settings), bodyHtml, null, asked != null && asked.Length > 1 && asked.EndsWith('/') ? "../" : String.Empty);
+            // The layout's links climb from the path as asked (PageLayout.Document), a trailing slash and the depth of a nested page included.
+            string html = PageLayout.Document(context, title + " - " + PageDefaults.Name(settings), bodyHtml);
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = status;
             context.Response.ContentType = "text/html; charset=utf-8";

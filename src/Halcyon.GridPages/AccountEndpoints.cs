@@ -57,7 +57,7 @@ namespace Halcyon.GridPages
                 {
                     if (!HttpMethods.IsPost(context.Request.Method))
                     {
-                        RedirectToAccountPage(context, here);
+                        RedirectToAccountPage(context);
                         return;
                     }
 
@@ -73,9 +73,9 @@ namespace Halcyon.GridPages
         /// The first four steps every changing form takes (the origin, the session, the anti-forgery value, no field posted twice): null when one failed and the answer has been written (the refusal, the plain page), otherwise what
         /// the form was admitted with. Written once so that the forms of the account page, the two-factor forms included, cannot differ in it.
         /// </summary>
-        internal static async Task<Admitted> Admit(HttpContext context, string path, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown)
+        internal static async Task<Admitted> Admit(HttpContext context, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown)
         {
-            string up = SessionEndpoints.Up(path);
+            string up = PageLayout.UpFrom(context);
 
             if (!PageSecurity.FromThisSite(context, settings, "account"))
             {
@@ -119,17 +119,17 @@ namespace Halcyon.GridPages
         }
 
         /// <summary>A link to a changing address changes nothing: it goes to the account page, which shows whatever the visitor may see.</summary>
-        internal static void RedirectToAccountPage(HttpContext context, string path)
+        internal static void RedirectToAccountPage(HttpContext context)
         {
             PageSecurity.Harden(context);
             context.Response.StatusCode = StatusCodes.Status303SeeOther;
-            context.Response.Headers.Location = SessionEndpoints.Up(path) + "account";
+            context.Response.Headers.Location = PageLayout.UpFrom(context) + "account";
             context.Response.ContentLength = 0;
         }
 
         private static async Task Change(HttpContext context, string path, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown, bool secure)
         {
-            Admitted admitted = await Admit(context, path, settings, client, unknown);
+            Admitted admitted = await Admit(context, settings, client, unknown);
             if (admitted == null)
                 return;
             string up = admitted.Up;

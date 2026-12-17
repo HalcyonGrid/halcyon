@@ -664,7 +664,7 @@ namespace Halcyon.GridPages.Tests
                 using (HttpResponseMessage answer = await SignOut("anti_forgery=" + anti, cookie))
                 {
                     Assert.That((int)answer.StatusCode, Is.EqualTo(200), "nothing to sign out of: the plain page, not an error");
-                    Assert.That(await answer.Content.ReadAsStringAsync(), Is.EqualTo(await PlainPage()));
+                    Assert.That(await answer.Content.ReadAsStringAsync(), Is.EqualTo(PageLayout.Reroot(await PlainPage(), "../")), "the plain page, with its links right for a page one level down");
                     Assert.That(SetCookies(answer), Is.Empty);
                 }
             }

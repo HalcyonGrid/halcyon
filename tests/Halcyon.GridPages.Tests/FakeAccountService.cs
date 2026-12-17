@@ -207,7 +207,7 @@ namespace Halcyon.GridPages.Tests
             {
                 if (path.EndsWith("/session/sign-in", StringComparison.Ordinal))
                 {
-                    bool name = String.Equals(first, SignInAccount.First, StringComparison.OrdinalIgnoreCase) && String.Equals(last ?? String.Empty, SignInAccount.Last, StringComparison.OrdinalIgnoreCase);
+                    bool name = String.Equals(first, SignInAccount.First, StringComparison.OrdinalIgnoreCase) && String.Equals(Halcyon.Framework.Communications.AccountRules.StoredLastName(last), Halcyon.Framework.Communications.AccountRules.StoredLastName(SignInAccount.Last), StringComparison.OrdinalIgnoreCase);
                     if (!name || password != SignInPassword || bind == null)
                         return "{\"outcome\":\"refused\"}";
                     if (SignInSecondFactor)

@@ -201,7 +201,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(field.Success, Is.True, "the form is there while the user server says the page is on: " + html);
             string formCookie = Regex.Match(string.Join("\n", page.Headers.GetValues("Set-Cookie")), "(__Host-halcyon_form=[A-Za-z0-9_-]+)").Groups[1].Value;
             return await Browser(baseUrl, HttpMethod.Post, "/account/sign-in",
-                "form_token=" + field.Groups[1].Value + "&first=" + m_first + "&last=" + m_last + "&password=" + Uri.EscapeDataString(password) + "&next=%2Fterms", formCookie);
+                "form_token=" + field.Groups[1].Value + "&name=" + Uri.EscapeDataString(m_first + " " + m_last) + "&password=" + Uri.EscapeDataString(password) + "&next=%2Fterms", formCookie);
         }
 
         [Test, Order(3)]

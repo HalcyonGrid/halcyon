@@ -33,7 +33,7 @@ namespace Halcyon.GridPages
         public const string UnavailableSentence = "Password reset is not available right now. Try again later.";
 
         private static readonly string[] Methods = { "GET", "HEAD", "POST" };
-        private static readonly string[] Fields = { SignUpEndpoints.FieldName, "first", "last", "code", "password", "password2" };
+        private static readonly string[] Fields = { SignUpEndpoints.FieldName, NameField.Name, "code", "password", "password2" };
 
         public static void Map(IEndpointRouteBuilder app, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens)
         {
@@ -76,13 +76,12 @@ namespace Halcyon.GridPages
                 return;
             }
 
-            string first = form["first"].ToString();
-            string last = form["last"].ToString();
             string code = form["code"].ToString();
             string password = form["password"].ToString();
 
-            // Decided here, with nobody asked: a field no real form could hold cannot be a name or a code of anyone, so it gets the sentence of any name and code that cannot be used.
-            if (first.Length > SignUpEndpoints.NameBound || last.Length > SignUpEndpoints.NameBound || code.Length > SignUpEndpoints.CodeBound)
+            // Decided here, with nobody asked: a text that is no name (empty, a third word, an @, a part past its bound; the viewer's login reads the one field the same way) or a code no real form could hold cannot be of
+            // anyone, so it gets the sentence of any name and code that cannot be used.
+            if (!NameField.TryRead(form[NameField.Name].ToString(), out string first, out string last) || code.Length > SignUpEndpoints.CodeBound)
             {
                 await WriteForm(context, settings, tokens, cookieName, secure, RefusedSentence);
                 return;
@@ -137,9 +136,7 @@ namespace Halcyon.GridPages
                 + "<p>To set a new password you need a reset code. Ask the grid's operator for one (the <a href=\"help\">help page</a> says how to reach them). The operator makes the code and never sees the password you choose here.</p>\n"
                 + "<form method=\"post\" action=\"password-reset\">\n"
                 + "<input type=\"hidden\" name=\"" + SignUpEndpoints.FieldName + "\" value=\"" + issue.Field + "\">\n"
-                + "<p><label for=\"first\">First name</label><br><input id=\"first\" name=\"first\" type=\"text\" required autocomplete=\"username\" autocapitalize=\"off\" spellcheck=\"false\"></p>\n"
-                + "<p><label for=\"last\">Last name</label><br><input id=\"last\" name=\"last\" type=\"text\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"><br>"
-                + "<span class=\"note\">Leave this empty for a single name.</span></p>\n"
+                + NameField.Html("name", "username")
                 + "<p><label for=\"code\">Reset code</label><br><input id=\"code\" name=\"code\" type=\"text\" required autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\"><br>"
                 + "<span class=\"note\">Upper or lower case, with or without dashes.</span></p>\n"
                 + "<p><label for=\"password\">New password</label><br><input id=\"password\" name=\"password\" type=\"password\" required autocomplete=\"new-password\"><br>"
@@ -152,7 +149,7 @@ namespace Halcyon.GridPages
         private static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string bodyHtml)
         {
             PageSecurity.Harden(context);
-            string html = PageLayout.Wrap("Reset your password - " + PageDefaults.Name(settings), "<h1>Reset your password</h1>\n" + bodyHtml, await AccountBar.LineAsync(context));
+            string html = PageLayout.Document(context, "Reset your password - " + PageDefaults.Name(settings), "<h1>Reset your password</h1>\n" + bodyHtml, await AccountBar.LineAsync(context));
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = status;
             context.Response.ContentType = "text/html; charset=utf-8";

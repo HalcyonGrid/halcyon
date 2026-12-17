@@ -31,8 +31,8 @@ namespace Halcyon.GridPages
         public const string RefusedSentence = "That name, password or code cannot be used.";
         public const string UnavailableSentence = "Signing in is not available right now. Try again later.";
 
-        /// <summary>The longest name part, password and code the form takes (the user server's own bounds): a field past it is refused here, with the one sentence, and the user server is not asked.</summary>
-        public const int NameBound = 64;
+        /// <summary>The longest name part, password and code the form takes (the user server's own bounds; a part of the one name field is held to it, <see cref="NameField.PartBound"/>): a field past it is refused here, with the one sentence, and the user server is not asked.</summary>
+        public const int NameBound = NameField.PartBound;
 
         public const int PasswordBound = 256;
 
@@ -105,9 +105,11 @@ namespace Halcyon.GridPages
             string bind = Binding(formCookie);
 
             // A value no resident could have typed is refused here, as any wrong one is, and the user server is not asked (review M1 of item C6).
+            // The name is one field, read as the viewer's login reads it (NameField): what is no name of anyone (empty, a third word, an @, a part past its bound) is refused here as any wrong one is.
             bool secondStep = form.ContainsKey(StepField);
+            string first = null, last = null;
             if (secondStep ? form["code"].ToString().Length > CodeBound
-                : form["first"].ToString().Length == 0 || form["first"].ToString().Length > NameBound || form["last"].ToString().Length > NameBound || form["password"].ToString().Length > PasswordBound)
+                : !NameField.TryRead(form[NameField.Name].ToString(), out first, out last) || form["password"].ToString().Length > PasswordBound)
             {
                 await WriteForm(context, settings, tokens, cookieName, formSecure, next, RefusedSentence);
                 return;
@@ -124,7 +126,7 @@ namespace Halcyon.GridPages
             else
             {
                 // The first step.
-                answer = await client.SignInAsync(address, bind, form["first"].ToString(), form["last"].ToString(), form["password"].ToString(), context.RequestAborted);
+                answer = await client.SignInAsync(address, bind, first, last, form["password"].ToString(), context.RequestAborted);
             }
 
             switch (answer.Outcome)
@@ -134,7 +136,7 @@ namespace Halcyon.GridPages
                     PageSecurity.Harden(context);
                     context.Response.Headers.Append("Set-Cookie", SessionCookie.PageHeader(answer.Session, formSecure, secure));
                     context.Response.StatusCode = StatusCodes.Status303SeeOther;
-                    context.Response.Headers.Location = AccountBar.RedirectTo(next);
+                    context.Response.Headers.Location = AccountBar.RedirectTo(context, next);
                     context.Response.ContentLength = 0;
                     return;
                 case "second_factor":
@@ -164,14 +166,14 @@ namespace Halcyon.GridPages
         /// <summary>The fields that may come once, whichever step posted.</summary>
         private static string[] Union()
         {
-            return new[] { SignUpEndpoints.FieldName, "first", "last", "password", NextField, StepField, "code" };
+            return new[] { SignUpEndpoints.FieldName, NameField.Name, "password", NextField, StepField, "code" };
         }
 
         private static void Redirect(HttpContext context, string next)
         {
             PageSecurity.Harden(context);
             context.Response.StatusCode = StatusCodes.Status303SeeOther;
-            context.Response.Headers.Location = AccountBar.RedirectTo(next);
+            context.Response.Headers.Location = AccountBar.RedirectTo(context, next);
             context.Response.ContentLength = 0;
         }
 
@@ -183,11 +185,9 @@ namespace Halcyon.GridPages
             await WritePage(context, StatusCodes.Status200OK, settings,
                 (sentence == null ? String.Empty : "<p role=\"alert\">" + sentence + "</p>\n")
                 + "<p>Sign in with the name and password of your account. Type your password only here, on a page whose address in the browser is this grid's own, and never on anything you are shown inside the virtual world.</p>\n"
-                + "<form method=\"post\" action=\"sign-in\">\n"
+                + "<form method=\"post\" action=\"account/sign-in\">\n"
                 + Hidden(SignUpEndpoints.FieldName, issue.Field) + Hidden(NextField, next)
-                + "<p><label for=\"first\">First name</label><br><input id=\"first\" name=\"first\" type=\"text\" required autocomplete=\"username\" autocapitalize=\"off\" spellcheck=\"false\"></p>\n"
-                + "<p><label for=\"last\">Last name</label><br><input id=\"last\" name=\"last\" type=\"text\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"><br>"
-                + "<span class=\"note\">Leave this empty for a single name.</span></p>\n"
+                + NameField.Html("name", "username")
                 + "<p><label for=\"password\">Password</label><br><input id=\"password\" name=\"password\" type=\"password\" required autocomplete=\"current-password\"></p>\n"
                 + "<p><button type=\"submit\">Sign in</button></p>\n"
                 + "</form>\n"
@@ -204,13 +204,13 @@ namespace Halcyon.GridPages
             await WritePage(context, StatusCodes.Status200OK, settings,
                 (sentence == null ? String.Empty : "<p role=\"alert\">" + sentence + "</p>\n")
                 + "<p>Your account asks for a second step. Type the code your authenticator app shows, or one of your recovery codes.</p>\n"
-                + "<form method=\"post\" action=\"sign-in\">\n"
+                + "<form method=\"post\" action=\"account/sign-in\">\n"
                 + Hidden(SignUpEndpoints.FieldName, issue.Field) + Hidden(NextField, next) + Hidden(StepField, step)
                 + "<p><label for=\"code\">Code</label><br><input id=\"code\" name=\"code\" type=\"text\" required autocomplete=\"one-time-code\" autocapitalize=\"characters\" spellcheck=\"false\"><br>"
                 + "<span class=\"note\">Six digits, or a recovery code with or without dashes.</span></p>\n"
                 + "<p><button type=\"submit\">Sign in</button></p>\n"
                 + "</form>\n"
-                + "<p class=\"note\">The step lasts a few minutes. If it runs out, <a href=\"sign-in\">start again</a>.</p>");
+                + "<p class=\"note\">The step lasts a few minutes. If it runs out, <a href=\"account/sign-in\">start again</a>.</p>");
         }
 
         private static string Hidden(string name, string value)
@@ -221,7 +221,7 @@ namespace Halcyon.GridPages
         private static async Task WritePage(HttpContext context, int status, GridPagesSettings settings, string bodyHtml)
         {
             PageSecurity.Harden(context);
-            string html = PageLayout.Wrap("Sign in - " + PageDefaults.Name(settings), "<h1>Sign in</h1>\n" + bodyHtml);
+            string html = PageLayout.Document(context, "Sign in - " + PageDefaults.Name(settings), "<h1>Sign in</h1>\n" + bodyHtml);
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = status;
             context.Response.ContentType = "text/html; charset=utf-8";

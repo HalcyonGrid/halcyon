@@ -51,7 +51,7 @@ namespace Halcyon.GridPages
                 {
                     if (!HttpMethods.IsPost(context.Request.Method))
                     {
-                        AccountEndpoints.RedirectToAccountPage(context, here);
+                        AccountEndpoints.RedirectToAccountPage(context);
                         return;
                     }
 
@@ -62,7 +62,7 @@ namespace Halcyon.GridPages
 
         private static async Task Change(HttpContext context, string path, GridPagesSettings settings, AccountServiceClient client, UnknownSessions unknown)
         {
-            AccountEndpoints.Admitted admitted = await AccountEndpoints.Admit(context, path, settings, client, unknown);
+            AccountEndpoints.Admitted admitted = await AccountEndpoints.Admit(context, settings, client, unknown);
             if (admitted == null)
                 return;
 

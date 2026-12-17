@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Text;
 
@@ -28,6 +29,32 @@ namespace Halcyon.GridPages
             ".up{color:#1a7f37}.degraded{color:#9a6700}.down{color:#cf222e}" +
             "@media (prefers-color-scheme:dark){body{background:#121212;color:#e6e6e6}a{color:#6cb6ff}nav{border-color:#444}" +
             ".notice{background:#3a2a10;border-color:#d29922}.note{color:#aaa}.up{color:#3fb950}.degraded{color:#d29922}.down{color:#ff7b72}}";
+
+        /// <summary>
+        /// The way up from a request's path, as asked, to the pages' root: nothing for <c>/account</c>, <c>../</c> for <c>/account/password</c> and for <c>/terms/</c> (a trailing slash is one level further down, which routing
+        /// ignores and a relative link does not), <c>../../</c> for <c>/account/invites/revoke</c>. The one rule for the depth of a page: every relative link and redirect the pages write is this in front of a target written
+        /// from the root (<c>account/sign-in</c>), so that it is right for the page's own depth whether or not the address ended in a slash. Only <c>../</c> repeated, never text from a request.
+        /// </summary>
+        public static string Up(string path)
+        {
+            return String.Concat(System.Linq.Enumerable.Repeat("../", Math.Max(0, (path ?? "/").Count(c => c == '/') - 1)));
+        }
+
+        /// <summary><see cref="Up"/> for the path this request asked for.</summary>
+        public static string UpFrom(Microsoft.AspNetCore.Http.HttpContext context)
+        {
+            return Up(context.Request.Path.Value);
+        }
+
+        /// <summary>
+        /// A whole page of the built-in layout for the request, with every relative link and form target (the layout's own and the body's, which are written from the pages' root, <c>account/sign-in</c> and not
+        /// <c>sign-in</c>) made right for the depth of the path as asked: <see cref="Wrap"/> then <see cref="Reroot"/>. A target that already climbs (<c>../</c>) is left as it is, so a body that worked out its own climb for
+        /// this request (<see cref="UpFrom"/>) is not climbed twice.
+        /// </summary>
+        public static string Document(Microsoft.AspNetCore.Http.HttpContext context, string title, string bodyHtml, string accountBarHtml = null)
+        {
+            return Reroot(Wrap(title, bodyHtml, accountBarHtml), UpFrom(context));
+        }
 
         /// <summary>Text as HTML text or an attribute value: every character that could start markup is an entity.</summary>
         public static string Encode(string text)

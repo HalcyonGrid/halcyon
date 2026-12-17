@@ -23,7 +23,7 @@ namespace Halcyon.GridPages
             context.Response.Headers["Cache-Control"] = "public, max-age=" + MaxAgeSeconds;
 
             // The links climb from the path as asked for, but never more than MaxLevels: a made-up path of thousands of slashes must not make the page thousands of times longer than the request.
-            string up = SessionEndpoints.Up(context.Request.Path.Value ?? "/");
+            string up = PageLayout.UpFrom(context);
             if (up.Length > MaxLevels * 3)
                 up = up.Substring(0, MaxLevels * 3);
 

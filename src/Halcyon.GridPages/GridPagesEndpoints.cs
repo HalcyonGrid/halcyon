@@ -85,7 +85,7 @@ namespace Halcyon.GridPages
 
             // Routing also sends /terms/ to the terms page, one level further down than the page's relative links assume.
             if (builtInLayout)
-                html = PageLayout.Reroot(html, SessionEndpoints.Up(context.Request.Path.Value ?? path));
+                html = PageLayout.Reroot(html, PageLayout.UpFrom(context));
 
             byte[] bytes = new UTF8Encoding(false).GetBytes(html);
             context.Response.StatusCode = StatusCodes.Status200OK;
