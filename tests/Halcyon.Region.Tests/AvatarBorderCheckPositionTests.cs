@@ -7,7 +7,7 @@ namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// The border check reads the avatar's position as the physics has it, not as the scene's heartbeat last copied it: that copy is made after the check, so it is a heartbeat old, and a
-    /// crossing read from it started a heartbeat late (docs/legacy-comparison.md, "Diagnosed").
+    /// crossing read from it started a heartbeat late (found by measuring crossings against the last release of the old line, 2026-12-05).
     /// </summary>
     [TestFixture]
     public class AvatarBorderCheckPositionTests

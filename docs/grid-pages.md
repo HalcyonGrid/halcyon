@@ -25,7 +25,7 @@ A viewer learns the grid's pages from two places, and **neither has a built-in p
 
 How the keys and `public_url` are read is in [configuration.md](configuration.md) (`[GridInfo]` and `[GridPages]`). The user server logs one line for each key it
 kept ("`[GridInfo] welcome is set, so the grid pages' splash is not published.`"), and with no `public_url` and some page key unset, one warning that names the
-setting. **What a viewer does with each address has not been checked in a viewer** (the viewer checks are in [viewer-validation.md](viewer-validation.md)).
+setting. **What a viewer does with each address has not been checked in a viewer** (a hand check for the owner).
 
 ## The routes
 

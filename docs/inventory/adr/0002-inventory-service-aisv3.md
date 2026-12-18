@@ -16,7 +16,7 @@ ADR 0029's two tests pass cleanly. The viewer reaches AISv3 through capability U
 which can point anywhere. Inventory is user data, not the region's scene. So the job is hosted where its data lives: in
 a grid-side process.
 
-What the design has to live with, from the survey in [`docs/inventory/inventory-service-survey.md`](../inventory-service-survey.md):
+What the design has to live with, from a survey of the viewers' source and the region (2026-11-15):
 
 - **The region stays a writer.** Even with AIS offered, both viewers move items and folders, copy items and create items
   (notecards, scripts, landmarks) over UDP to the region. In-world operations (rez, take, give, attach, detach, buy, scripts
@@ -349,7 +349,7 @@ lost and found, or what is under them was a limit of the legacy path and is not 
 
 ## Evidence
 
-- The survey, [`docs/inventory/inventory-service-survey.md`](../inventory-service-survey.md): the AISv3 requests and responses from
+- The survey of 2026-11-15: the AISv3 requests and responses from
   Firestorm `master` at `50b54c51d0be` and Linden Lab's `develop` at `bff117789e74` (`indra/newview/llaisapi.cpp`, `llaisapi.h`,
   `llinventorymodel.cpp`, `llviewerinventory.cpp`, `llinventorymodelbackgroundfetch.cpp`, `llappearancemgr.cpp`, `llagentwearables.cpp`,
   `llviewerwearable.cpp`, `llpreviewgesture.cpp`, `app_settings/settings.xml`), every inventory read and write the region makes, and its

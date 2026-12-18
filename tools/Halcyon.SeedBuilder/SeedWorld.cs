@@ -7,8 +7,8 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The seed world of the Compose test grid: Region A (1000, 1000), the main test yard, and Region B (1001, 1000), its neighbour across A's east edge. The release checklist
-    /// (<c>docs/viewer-validation.md</c>) needs something to sit on, a border to cross, a script that talks: this is where those are, the same on every grid. The layout is C# so that a place and a
+    /// The seed world of the Compose test grid: Region A (1000, 1000), the main test yard, and Region B (1001, 1000), its neighbour across A's east edge. The hand pass in a viewer before a release
+    /// needs something to sit on, a border to cross, a script that talks: this is where those are, the same on every grid. The layout is C# so that a place and a
     /// size are checked by the compiler and by the tests; the scripts and the notecards are readable files in <c>deploy/compose/seed/</c>.
     /// <para>Region A, north is +y: the welcome sign at the landing point (128, 128 is where a new avatar arrives), the chair, the Hello box, the giver box and the teleporter pad in a row 6 m south of the
     /// border path, the no-copy cube beside them; the shape gallery and the texture wall to the north, the mesh ramp north-east, the contents test box (a hundred items inside it) 8 m west of the welcome sign, the physical objects south-west of the flat 80 m square build area (x 150 to 230,

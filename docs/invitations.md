@@ -82,5 +82,5 @@ the number of groups, a malformed request and a flood), `SchemaUpgraderTests` an
 
 ## What a viewer should show (the human pass)
 
-[viewer-validation.md](viewer-validation.md): with Firestorm's OpenSim build and Cool VL Viewer, offer a friendship to an offline friend, log in as them, accept and decline; the same for a group
+The owner's hand check: with Firestorm's OpenSim build and Cool VL Viewer, offer a friendship to an offline friend, log in as them, accept and decline; the same for a group
 invitation.

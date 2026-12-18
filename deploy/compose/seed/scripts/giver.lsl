@@ -1,5 +1,5 @@
 // The giver box of the Compose test grid's world: on touch it gives the toucher the notecard and the object it holds.
-// Checklist lines: give, and task inventory (docs/viewer-validation.md).
+// Checked by hand in a viewer: giving, and task inventory.
 
 default
 {

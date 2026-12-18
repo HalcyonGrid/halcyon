@@ -25,7 +25,6 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [map-change-notices.md](map-change-notices.md) | What a region tells a map tile service when it changes |
 | [compatibility.md](compatibility.md) | What a website toolkit and other operator tooling depend on |
 | [asset-provenance.md](asset-provenance.md) | Where every binary asset Halcyon ships comes from |
-| [issue-triage.md](issue-triage.md) | The open issues and pull requests, sorted |
 
 ## Residents' features, as the grid provides them
 
@@ -50,7 +49,6 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [lsl-json.md](lsl-json.md), [lsl-string-codec.md](lsl-string-codec.md) | The JSON functions and the string codec |
 | [bot-lsl-functions/](bot-lsl-functions/) | The bot functions, with examples |
 | [script-editor-syntax.md](script-editor-syntax.md) | The syntax file a script editor uses |
-| [physics-validation.md](physics-validation.md) | What to expect of the physics, and what to check in a viewer |
 
 ## Developers
 
@@ -64,7 +62,6 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [aperture/](aperture/README.md), [inventory/](inventory/api.md), [offline-messages/](offline-messages/api.md) | The protocols of the grid services |
 | [phlox/](phlox/architecture.md) | The LSL compiler and virtual machine |
 | [chattel/](chattel/releasing.md) | The asset library: modernization notes and release runbook |
-| [viewer-validation.md](viewer-validation.md), [wire-comparison.md](wire-comparison.md) | Checking behaviour against a real viewer |
+| [wire-comparison.md](wire-comparison.md) | Checking behaviour against a real viewer |
 | [legacy-viewer-paths.md](legacy-viewer-paths.md) | Which old viewer paths are retired and why |
-| [legacy-comparison.md](legacy-comparison.md) | Halcyon 10 measured against v0.9.45: crossings, physics, scripts |
 | [grid-features.md](grid-features.md) | The audit of which grid features Halcyon provides itself |

@@ -9,7 +9,7 @@ namespace Halcyon.Physics.Tests
     /// <summary>
     /// Brief 79b stage 2 (ADR physics/0007 item 9, spike S1): the avatar's push and weight at its real mass. The shove is limited by the foot's grip on the ground, mu_s m g, and
     /// brings a prim to the avatar's speed and no faster; the weight is the real m g through the speed-change guard; the avatar's material is the shoes' row of the pair table; a pushed
-    /// avatar slows by the foot's friction on the ground. Riding (check 19 of docs/physics-validation.md) still holds under the real weight.
+    /// avatar slows by the foot's friction on the ground. Riding on a moving floor still holds under the real weight.
     /// </summary>
     public partial class JoltPrimTests
     {

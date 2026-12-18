@@ -158,7 +158,7 @@ logs a batch sent again as `OUT AGAIN`. No metric counts these: the log lines ar
 
 **The proxy tier carries the textures.** It is where most of the bytes go (every texture and mesh); it scales by adding instances. An operator who would rather not pay that can point
 `[Startup] aperture_server_url` at a balancer of its own on another host: nothing in Halcyon assumes one or the other. With Aperture and the inventory service on one host, a viewer that limits its
-connections per host queues inventory requests behind textures in a burst (measured with a headless client, [viewer-validation.md](viewer-validation.md); Firestorm itself is a manual check there);
+connections per host queues inventory requests behind textures in a burst (measured with a headless client; Firestorm itself is a manual check there);
 a host or a port of their own for Aperture is the way round it.
 
 ## Work to make it scale

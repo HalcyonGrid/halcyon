@@ -3,7 +3,7 @@
 - Status: Accepted (2026-11-19, the owner)
 - Date: 2026-11-19
 - Refines: inventory/0002 point 7 (the library: the same files and the same `LibraryRootFolder` in every process)
-- Concerns: the library owner id in the login response, on every library folder and item, and in the viewers' per-library cache file; `docs/issue-triage.md` issue 8 (Library items and the owner check)
+- Concerns: the library owner id in the login response, on every library folder and item, and in the viewers' per-library cache file; HalcyonGrid/halcyon#8 (Library items and the owner check)
 
 Second Life claims in this record carry one of two marks. **Documented** names the viewer source it was read in (Firestorm 7.3.0 as the owner builds it, file and function). **Recalled** is from memory of Second Life or of Linden Lab's own viewer, not checked in a source for this record. None is Measured: no run against Second Life was made.
 
@@ -60,4 +60,4 @@ The change is not forced: the agent's capability answering for the library makes
 
 - Firestorm 7.3.0 as the owner builds it (read-only source): `indra/llcommon/indra_constants.cpp` (`ALEXANDRIA_LINDEN_ID`); `indra/newview/llinventorymodelbackgroundfetch.cpp` (`bulkFetchViaAis`, `bulkFetch`); `llinventorymodel.cpp` (`getInvCacheAddres`, the cache purge that names the library file, `getLibraryOwnerID`); `llinventoryobserver.cpp` (the fetch request split by owner); `llstartup.cpp` and `llappviewer.cpp` (the library skeleton and cache under the login's owner); `llselectmgr.cpp` (`selectionSetGLTFMaterial`); `llpanelface.cpp` (`onPbrSelectionChanged`); `llinventorygallery.cpp` (`startDrag`); `llinventorygallerymenu.cpp` (`updateMenuItemsVisibility`); `llsidepaneliteminfo.cpp` (`refreshFromItem`). Cited by file and function only.
 - Halcyon: `src/Halcyon.Framework/Communications/Cache/LibraryRootFolder.cs` (the owner, the loader and the keys it reads); `src/Halcyon.Framework/Communications/Services/LoginService.cs` (`GetLibraryOwner`); `src/Halcyon.Framework/Communications/CommunicationsManager.cs` (`HandleUUIDNameRequest`); `src/Halcyon.Region/Framework/Scenes/Scene.Inventory.cs` (`CopyInventoryItem`); `src/Halcyon.InventoryServer/AisService.cs` (`CopyFolder`); `src/Halcyon.Region/Framework/NotecardRecordKeeper.cs` (`IsLibraryNotecard`); `src/Halcyon.Region/CoreModules/World/Archiver/ArchiveReadRequest.cs`; `src/Halcyon.Framework/Data/DefaultOutfit.cs`; `tests/Halcyon.ViewerTests/LibraryTests.cs`.
-- Related: inventory/0002 point 7; [docs/inventory/api.md](../api.md); [docs/inventory/inventory-service-survey.md](../inventory-service-survey.md); [docs/upgrading.md](../../upgrading.md); `docs/issue-triage.md` issue 8.
+- Related: inventory/0002 point 7; [docs/inventory/api.md](../api.md); [docs/upgrading.md](../../upgrading.md); HalcyonGrid/halcyon#8.

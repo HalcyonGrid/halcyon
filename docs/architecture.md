@@ -97,8 +97,8 @@ Arrows read "references". Nothing references upward.
 | `aperture` | `Chattel`, `Halcyon.Whip.Client` | Own executable; shares no code with the simulator beyond the configuration layer and the health-endpoint files, compiled in as links. |
 | `hc-database` | nothing in Halcyon | [`tools/Halcyon.Database/`](../tools/Halcyon.Database/). |
 
-The namespaces are `Halcyon.*` (ADR 0039), and the directories under `src/` carry the same names. Physics has its own record,
-[`docs/physics/adr/`](physics/adr/README.md), and the list to check it in a viewer, [physics-validation.md](physics-validation.md).
+The namespaces are `Halcyon.*` (ADR 0039, brief 46 stage C; ADR 0012 had merged only the assemblies); the directories still carry the old names until stage D moves them to `src/`. Physics has its own record,
+[`docs/physics/adr/`](physics/adr/README.md), and the decisions behind it.
 
 ## How the simulator starts
 

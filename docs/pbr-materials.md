@@ -454,8 +454,26 @@ The other limits are not settings: 30 reads of the agent's inventory for a reque
 - **A message lost in the network is resent by the reliable channel, not by the region**; a viewer that misses one (it was out of view when the prim changed) is told the whole set the next time the prim is sent to it, which is when it sees the prim again.
 - **A prim that goes out of a viewer's view and comes back is told again on the first send** even if nothing changed (a message for each prim it is sent anyway).
 - **Only the prim is addressed, never a link set**: each prim of a linkset is its own message; a 255-prim linkset is up to 255 messages over several intervals.
-- **Terrain PBR is its own section** ([Terrain](#terrain)). **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
-- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md)): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
+- **Terrain PBR is its own section** ([Terrain](#terrain), handoff brief 61). **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
+- **Real-viewer checks are the owner's** (a hand check in a viewer): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
+
+## Owner decisions
+
+The open questions of [ADR 0042](adr/0042-pbr-materials.md) and where they stand (the owner accepted the ADR as written on 2026-11-20; nothing below was changed by building):
+
+1. **The asset rule (point 5)**: built as written (stage d).
+2. **A script naming a material by key only when the object already holds it (point 7)**: built as written (stage f), then **withdrawn** on 2026-11-23: the check `17-gltf` showed Second Life accepts any key (the cases `prm-key-foreign`, `lsrm-key-foreign`, `lslrm-key-foreign`, `prm-key-of-a-texture`), and the owner's rule is to align; a key is taken as it is (see "What a script sees").
+3. **A new material item gets the blank material (point 6)**: built as written (stage c).
+4. **No switch to turn PBR off**: none; there is no `Enabled` key, and the cost for a viewer that does not use PBR is nil (it is sent no override messages for objects that have none).
+5. **The document limits (8 KiB read, 2048 written)**: built as written (stage b). Raise only if a real viewer's document is measured above 8 KiB.
+6. **Terrain PBR**: built by brief 61 ([ADR 0043](adr/0043-terrain-pbr.md), the section [Terrain](#terrain)).
+7. **`PBRMaterialSwatchEnabled` announced**: announced (stage d).
+
+Built in stage e and worth the owner's eye (neither changes an ADR decision): **an override that a replaced or removed material takes with it is sent** (the viewer would otherwise keep it, above), and **the first send is sent as the object update is queued, so it may arrive before the object** (the viewer keeps it: see "Telling the viewers").
+
+Built in stage f and worth the owner's eye (none changes an ADR decision; each is a reading of what the wiki leaves open, and the check `17-gltf` asks Second Life about it): **a script's get returns the glTF default for a value that is not overridden** (a texture as `NULL_KEY`); **`NULL_KEY`
+is an override to no image and `""` no override**; **a value beyond a range is clamped, not refused**; **an override on a face with no material is an error**; **clearing the colour factor or the alpha alone clears both** (they are stored as one value); **a script's key is accepted only
+when the object holds it** (above). Two functions and a constant beyond the brief's list were added under the 2026-11-20 general approval: `llIsLinkGLTFMaterial` and `INVENTORY_MATERIAL`.
 
 ## Terrain
 
@@ -543,7 +561,7 @@ rate limited before any read, at most four asset reads and no inventory read. A 
 ### Known limits of terrain PBR
 
 - **Cool VL Viewer re-reads the overrides only when a handshake changed its terrain ids or heights** (**Documented**, `llviewerregion.cpp`, the `RegionInfo` handler: it calls `GET ModifyRegion` only `if (changed)`). Firestorm GETs on every handshake. So a **transform-only** POST is followed by a handshake with the same ids and heights, and a Cool VL Viewer in view may keep the old transforms; the extra handshake does not make a Cool VL Viewer that held `ModifyRegion` late fetch; and the `texturecommit`
-  handshake of a material change can reach it before the POST. The candidate fix (a handshake with four null ids and the real heights after an effective POST, which Cool VL Viewer counts as a change and Firestorm ignores) leans on two viewers' internals and is not built ([viewer-validation.md](viewer-validation.md) has the real-viewer check).
+  handshake of a material change can reach it before the POST. **This was left as recorded**: the candidate fix (a handshake with four null ids and the real heights after an effective POST, which Cool VL Viewer counts as a change and Firestorm ignores) leans on two viewers' internals and is built only if the owner's real-viewer check shows the limit.
 - **A filtered archive load trusts the creator data the archive itself supplies.** The whitelist of a filtered load is checked against the creators the archive's own assets and objects name (the same trust model as the filtering of objects), so a filtered load is not a security boundary against a hostile archive: an operator who loads an archive they do not trust has already given it the region.
 - **Classifying an id loads the whole asset** (see "What `texturedetail` does"): no metadata-only lookup exists in Chattel or WHIP. A real fix is a WHIP extension that answers an asset's type and size without its body; nothing here depends on it.
 - **The map tile is made from the legacy textures** and misrepresents a region whose manager chose PBR.

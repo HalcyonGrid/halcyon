@@ -12,7 +12,7 @@ using NUnit.Framework;
 
 namespace Halcyon.SeedBuilder.Tests
 {
-    /// <summary>The flat walk field of region B: a level, open area with a labelled row of things to walk into, one for each of the avatar checks of docs/physics-validation.md.</summary>
+    /// <summary>The flat walk field of region B: a level, open area with a labelled row of things to walk into, one for each of the hand checks of an avatar walking into things, avatars and riding.</summary>
     public sealed partial class SeedWorldTests
     {
         private const string FieldPrefix = "Walk field: ";

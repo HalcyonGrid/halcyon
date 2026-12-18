@@ -34,7 +34,7 @@ namespace Halcyon.DevGrid.Tests
         public void NoDocumentNamesTheOldDefault()
         {
             string root = RepositoryRoot();
-            foreach (string path in new[] { "deploy/compose/README.md", "docs/developing.md", "docs/viewer-validation.md", "docs/containers.md" })
+            foreach (string path in new[] { "deploy/compose/README.md", "docs/developing.md", "docs/containers.md" })
                 Assert.That(File.ReadAllText(Path.Combine(root, path)), Does.Not.Contain("halcyon-test-pass"), path);
         }
 

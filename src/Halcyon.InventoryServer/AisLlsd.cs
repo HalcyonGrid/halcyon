@@ -35,7 +35,7 @@ namespace Halcyon.InventoryServer
 {
     /// <summary>
     /// AISv3's LLSD for folders, items and links, both ways (ADR inventory/0002 point 10; the fields are those the viewers
-    /// read, docs/inventory/inventory-service-survey.md section 1). What is written uses integers for every type and mask,
+    /// read). What is written uses integers for every type and mask,
     /// which every viewer and LibreMetaverse read; what is read accepts what viewers send: types as integers or names,
     /// flags as an integer or the four big-endian bytes of <c>ll_sd_from_U32</c>.
     /// </summary>

@@ -18,7 +18,7 @@ AssetTool found no concrete lock/signal dependency that requires joining
 registration to return immediately. Halcyon and WHIP-LRU assume completion before
 return and can report a false miss with the old joining behavior. Anaximander2
 explicitly waits for its callback; AssetTool uses an older synchronous API.
-See the [consumer audit](../modernization/consumer-read-audit.md).
+This is what an audit of the consumers found on 2026-11-12.
 
 The owner asked to prioritize a coherent library design, then consumer needs,
 after reconsidering an initial request to restore joining behavior. Consistent

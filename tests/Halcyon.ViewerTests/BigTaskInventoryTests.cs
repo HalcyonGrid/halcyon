@@ -17,7 +17,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// 3.3): a viewer asks for the prim's inventory and must be told of every item, on both of the ways a viewer asks: <c>RequestTaskInventory</c> the capability (what current viewers use), and the UDP
     /// <c>RequestTaskInventory</c> with the Xfer of the inventory file (what a viewer without the capability falls back on; LibreMetaverse 3.3 reads the file with <c>InventoryManager.ParseTaskInventory</c>). The counts are those around 26 and
     /// beyond it: if a limit were anywhere on the way from the region's prim to the viewer's list, one of these would stop short and say where. The file of 100 items is some 70 KB, seventy packets of the Xfer.
-    /// What this cannot show is what Firestorm does with the answer: that is the owner's check with the viewer (docs/viewer-validation.md).
+    /// What this cannot show is what Firestorm does with the answer: that is the owner's check with the viewer.
     /// </summary>
     [TestFixture]
     [NonParallelizable]

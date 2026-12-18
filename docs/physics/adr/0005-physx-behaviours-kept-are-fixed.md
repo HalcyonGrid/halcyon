@@ -10,7 +10,7 @@
 
 ## Context
 
-The Jolt port (physics/0002) kept five behaviours of the PhysX plugin that a tester would meet, because changing them changed what existing content did, and listed them in `docs/physics-validation.md` as "kept on purpose, the owner's call": an avatar's push spun what it pushed (and sent it flying), commands sent to a prim while it was being linked were lost, `PhysUtil.Rot2Euler` returned a wrong Z angle whenever X or Y was not zero, an axis lock let one step of rotation through, and setting the position of a free physical object did nothing unless it was selected. On 2026-11-18 the owner decided to fix all five on this major-revision branch.
+The Jolt port (physics/0002) kept five behaviours of the PhysX plugin that a tester would meet, because changing them changed what existing content did, and listed them in the owner's hand checks as "kept on purpose, the owner's call": an avatar's push spun what it pushed (and sent it flying), commands sent to a prim while it was being linked were lost, `PhysUtil.Rot2Euler` returned a wrong Z angle whenever X or Y was not zero, an axis lock let one step of rotation through, and setting the position of a free physical object did nothing unless it was selected. On 2026-11-18 the owner decided to fix all five on this major-revision branch.
 
 ## Decision
 
@@ -27,7 +27,7 @@ The Jolt port (physics/0002) kept five behaviours of the PhysX plugin that a tes
 ## Consequences
 
 - Content that depended on the old behaviour acts differently, and `docs/upgrading.md` says how: pushed objects move much less far, a prim that friction holds is not shifted by a walking avatar, prims up to half a metre high are stepped onto rather than pushed, linked-prim commands are no longer lost, vehicles turning while pitched and yawed swing a little differently, locked axes do not twitch, and `llSetPos` on a physical object moves it.
-- `docs/physics-validation.md` has no list of kept behaviours any more; checks 10, 17, 23, 25 and 33 say what is true.
+- The owner's hand checks have no list of kept behaviours any more.
 - The two force constants are the place to tune a push if the owner wants a stronger or weaker avatar. A different shove model (a force over several frames, or a push that scales with the avatar's mass) would be a new record.
 - Prims whose rendering shape is small and light but which a walking avatar steps onto (a ball of 0.3 m) may be walked over rather than pushed, depending on how the avatar's moves fall against the physics steps; the tests accept both and bound the speed and the spin.
 - A ball rolling across a metre boundary of the terrain's height field gets a small kick there (observed, not investigated): not part of this change.
@@ -67,7 +67,7 @@ contradicted what was seen (it pushed what lay in its way, and an edited object 
   contact, and a placed platform is at the same pose at the end of the step as a moved one was, so the avatar is lifted as before (tested: steps of 0.3 m and 1 m carry the avatar the whole 3 m). A
   single 3 m placement leaves it behind, and so did the swept move. A non-physical platform does not carry an avatar sideways, before or after.
 
-**Consequences.** `docs/upgrading.md` and `docs/physics-validation.md` (check 25) say the same. If the formal check shows that Second Life does something other than a placement (a short server-side
+**Consequences.** `docs/upgrading.md` says the same. If the formal check shows that Second Life does something other than a placement (a short server-side
 translation, or pushing), a new record replaces this amendment.
 
 **Evidence.** `tests/Halcyon.Physics.Tests/JoltPrimTests.SetPosition.cs` (nothing between the points is disturbed; an object overlapping the old place is not thrown, red before the change for the
@@ -131,7 +131,7 @@ decided above; a child prim, an attachment and `llSetPrimitiveParams(PRIM_POSITI
 asked, so `llSetRot` on a free physical object turns it at once, as the amendment of 2026-11-18 decided) and by `llSetRegionPos` and `PRIM_POSITION`, which the measurement did not cover. Nothing in the code of the
 placement was removed, so the tests of the physics layer that place a free body through `JoltPrim.Position` stand; the scripting layer's test is `LslSetPosPhysicalTests`.
 
-**Consequences.** `docs/upgrading.md` and `docs/physics-validation.md` (check 25) say the same: against the last release (PhysX), `llSetPos` on a free physical object is unchanged, and `llSetRot` now turns it.
+**Consequences.** `docs/upgrading.md` says the same: against the last release (PhysX), `llSetPos` on a free physical object is unchanged, and `llSetRot` now turns it.
 Where this amendment and the amendment of 2026-11-18 disagree about a free physical object and `llSetPos`, this one holds; the rest of that amendment (the placement of non-physical and selected bodies, riding, the viewer's
 smoothing) is not changed by it.
 
@@ -198,7 +198,7 @@ friction, which was not part of this check, left alone).
 - **Deliberate differences already on the books**, unchanged: `llSetRegionPos` above 4096 m is done and answers 1 (brief 70, decision 2); Halcyon has no forced delay for `llSetRegionPos` and
   neither has Second Life (one frame).
 
-**Consequences.** `docs/upgrading.md` ("LSL behaviour changes: the position, rotation and size setters of a physical object") and `docs/physics-validation.md` (check 25) say the same. Where the amendment of 2026-11-23 says that
+**Consequences.** `docs/upgrading.md` ("LSL behaviour changes: the position, rotation and size setters of a physical object") says the same. Where the amendment of 2026-11-23 says that
 `llSetRot` turns a free physical object and that `llSetRegionPos` and `PRIM_POSITION` still reach the physics layer's placement, this amendment holds: the scripting layer does nothing; the physics layer's placement stays for the
 viewer.
 
@@ -286,7 +286,7 @@ is right afterwards, and the only losers are scripts tuned on this grid's kilogr
 is the "only `llGetMass` / 100" column, which is not the proposal.
 
 **Left as it is, with the reason.** The unit (above). Stone's friction and restitution (0.5 and 0.05 against Second Life's 0.8 and 0.4: the preset acts mostly like the ground, for roads; a call for the owner, with a re-run of the
-vehicle and road checks of `docs/physics-validation.md`). The 1 s lag of Second Life's mass after a shape or a size change (it reads the old mass for a second; Halcyon answers the new one at once: a lag of the grid, not a rule). The start
+vehicle and road hand checks). The 1 s lag of Second Life's mass after a shape or a size change (it reads the old mass for a second; Halcyon answers the new one at once: a lag of the grid, not a rule). The start
 of a held force or torque about 0.04 s late (a frame of the grid's physics; Halcyon applies it at once). The spin limit (with the unit). How long `llLookAt` takes to settle (Halcyon 0.9 to 1.0 s and about 2 degrees short of the pose, Second Life 1.4
 to 1.6 s and exact; the settling is tuning, not a rule). The smallest size (Second Life's 0.01 m was accepted, a smaller was not asked; Halcyon's is 0.001 m). **Not measured:** what `PRIM_MATERIAL` does to a density a script
 set; the other ranges of `llSetPhysicsMaterial`; a physical object made bigger than 10 m while it is not physical and then made physical; `llGetMass` of a child prim of a linkset and the mass of a linkset (measured since: Amendment 2026-11-24 (linkset mass),

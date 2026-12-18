@@ -77,7 +77,6 @@ namespace Halcyon.AdminApi.Tests
                 ["docs/admin-api.md"] = "\"There is no remote console\" names the routes and commands that are gone",
                 ["docs/admin-operations.md"] = "the audit of every console command and the record of what stage 5 removed",
                 ["docs/compatibility.md"] = "the list of breaking changes",
-                ["docs/issue-triage.md"] = "the triage verdicts (restoring IAR is a won't do)",
             };
 
             // The table rows that record the removal in files that must otherwise be clean (the line starts with the prefix).

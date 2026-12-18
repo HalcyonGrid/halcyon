@@ -91,7 +91,7 @@ namespace Halcyon.InventoryServer
 
     /// <summary>
     /// AISv3 for the requests the target viewers make (ADR inventory/0002 points 2, 3, 9 and 10;
-    /// docs/inventory/inventory-service-survey.md section 1; the wire contract is docs/inventory/api.md). Every request acts
+    /// the wire contract is docs/inventory/api.md). Every request acts
     /// as the capability's agent. Every write goes through <see cref="ICheckedInventoryStorage"/>, whose folder rules
     /// (<see cref="InventoryFolderRules"/>) decide every folder create, update, move, remove and purge; item updates are
     /// decided by <see cref="InventoryItemRules"/>, with "worn" read from the stored attachment list. A write reports the

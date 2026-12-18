@@ -379,4 +379,4 @@ advance. A failed **read** of the record is never taken as "legacy": it refuses 
   `openEmbeddedItem`, `copyInventory`), and Firestorm's `llviewerinventory.cpp` (the UDP fallback of `updateServer`), read
   2026-11-17.
 - Related: inventory/0002 points 9 and 12, [docs/inventory/write-failures.md](../write-failures.md); the cross-agent copy
-  refusal in `docs/issue-triage.md` ("Findings without an issue").
+  refusal (found 2026-11-15: the UDP `CopyInventoryItem` packet names the agent to copy from and was honoured; a source outside the library and the caller's own inventory is now refused).

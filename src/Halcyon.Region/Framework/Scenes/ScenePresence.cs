@@ -4954,7 +4954,7 @@ namespace Halcyon.Region.Framework.Scenes
                     return;   // let the prim we're sitting on drag the presence across
 
                 // The position as the physics has it, like the velocity: the scene's copy is made after this check (CheckForSignificantMovement), so it is a heartbeat old,
-                // and a crossing read from it starts a heartbeat late (docs/legacy-comparison.md, "Diagnosed").
+                // and a crossing read from it starts a heartbeat late (found by measuring crossings against the last release of the old line, 2026-12-05).
                 Vector3 vel = Velocity;
                 JoltCharacter pa = PhysicsActor;
                 pos = (pa != null) ? pa.Position : m_posInfo.Position;

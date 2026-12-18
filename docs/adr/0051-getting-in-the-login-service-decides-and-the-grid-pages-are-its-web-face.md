@@ -8,7 +8,7 @@
 
 ## Context
 
-### What 10.1 has today (read at `3e6a089a`)
+### What 10.1 has today (read on the 10.1 branch when ADR 0050 was proposed)
 
 - **An account is made by an operator.** `POST /v1/users` and `halcyon-admin user create` check the name (`AccountRules`, then `NameGuard.Check` in the set `NameSet.Account`), take a hash slot (`LoginGate`), and call `UserProfileManager.AddUser`, which makes the `users` row, the starting inventory and the default outfit, and records the name's skeleton keys. The user server's console `create user` calls the same `AddUser`. There is no form.
 - **A password is reset by an operator** (`PUT /v1/users/{id}/password`: the caller must hold every scope the account holds, and it is refused for an account with a god level). There is no way for a resident.
@@ -290,7 +290,7 @@ Counted by the user server with the counters the login throttle uses (`IThrottle
    > - **Terms accepted are the terms shown** (decision 11, L7): the form's hidden `terms_version` goes to `account/terms` as `version`, and a mismatch is `stale` before the password is asked.
    > - **Two warnings** (L5, N4): a plain `http://` `account_service_url` at a host that does not look private, and a pages copy that sees private-address visitors with `trusted_proxies` empty. Neither refuses anything.
    > - **The host comparison is normalised** (decision 10.8, N3): lower case, trailing dot, IPv6 brackets and IPv4-mapped addresses are read as a browser reads them.
-   > - **Left as a note, not changed**: the cookie header of a browser may carry the cookie twice (such a visitor is the plain page), the operator's own full-document pages on the pages' host get the cookie (operators are trusted), and a cookie holder can read the facts of decision 11.1 plus the invite ids and counts. Whether the viewer sends the cookie to a `<grid id>.lindenlab.com` name on a Halcyon grid, which a marketplace-importer request would do, is on the owner's checklist in `viewer-validation.md`.
+   > - **Left as a note, not changed**: the cookie header of a browser may carry the cookie twice (such a visitor is the plain page), the operator's own full-document pages on the pages' host get the cookie (operators are trusted), and a cookie holder can read the facts of decision 11.1 plus the invite ids and counts. Whether the viewer sends the cookie to a `<grid id>.lindenlab.com` name on a Halcyon grid, which a marketplace-importer request would do, is on the owner's checklist for a real viewer.
 
 ### 12. Two-factor login
 
@@ -681,7 +681,7 @@ One item under "10.1.0: the items", "Getting in: sign-up, terms, password reset,
 
 ### Documents each item keeps in step
 
-`docs/configuration.md` (the new sections), `docs/admin-api.md` and `docs/admin-cli.md` (routes, scopes, commands), `docs/grid-pages.md` (the new paths; "What is not recorded" is no longer "nothing"), `docs/service-host.md` (the two new kinds of route), `docs/security.md` (a chapter for getting in; the regions' host rule tightened), `docs/scaling.md`, `docs/database.md`, `docs/metrics.md`, `docs/grid-features.md` (rows 2, 4 and 9), `docs/viewer-validation.md` (the owner's checks), `docs/setting-up-a-grid.md`, `docs/compatibility.md`, `docs/upgrading.md`, the release notes, and a new `docs/getting-in.md` that an operator reads first.
+`docs/configuration.md` (the new sections), `docs/admin-api.md` and `docs/admin-cli.md` (routes, scopes, commands), `docs/grid-pages.md` (the new paths; "What is not recorded" is no longer "nothing"), `docs/service-host.md` (the two new kinds of route), `docs/security.md` (a chapter for getting in; the regions' host rule tightened), `docs/scaling.md`, `docs/database.md`, `docs/metrics.md`, `docs/grid-features.md` (rows 2, 4 and 9), the owner's hand checks, `docs/setting-up-a-grid.md`, `docs/compatibility.md`, `docs/upgrading.md`, the release notes, and a new `docs/getting-in.md` that an operator reads first.
 
 ### Known limits
 
@@ -723,7 +723,7 @@ The questions as put:
 
 ## Evidence
 
-- Halcyon's code at `3e6a089a`: `LoginService`, `LoginResponse`, `UserLoginService`, `AccountRoutes`, `AccountRules`, `NameGuard`, `LoginThrottle`, `LoginGate`, `MySQLAdminAccounts`, `PasswordVerifier`, `SharedKeys`, `GridPagesService`, `UrlModule`, the proxy table and core upgrades 13 and 20; `docs/grid-pages.md`, `docs/service-host.md`, `docs/security.md`, `docs/configuration.md`.
+- Halcyon's code on the 10.1 branch when ADR 0050 was proposed: `LoginService`, `LoginResponse`, `UserLoginService`, `AccountRoutes`, `AccountRules`, `NameGuard`, `LoginThrottle`, `LoginGate`, `MySQLAdminAccounts`, `PasswordVerifier`, `SharedKeys`, `GridPagesService`, `UrlModule`, the proxy table and core upgrades 13 and 20; `docs/grid-pages.md`, `docs/service-host.md`, `docs/security.md`, `docs/configuration.md`.
 - Firestorm's source on its 7.3 line, read on 2026-12-08, by the functions named in "What the viewer does". Nothing was run in a viewer.
 - RFC 6238 (time-based codes) and RFC 4226 (the key length and the code it builds on).
 - The NuGet gallery's page for QRCoder, read on 2026-12-08, for its dates, licence and dependencies.

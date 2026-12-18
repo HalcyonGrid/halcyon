@@ -576,8 +576,8 @@ a region still cannot tell that a message came from the neighbour it names (a si
    avatar and session (`ArrivalSessionCheck`; at most 1024 kept), a refusal is never kept, and an avatar the user server does not confirm, or cannot be asked about, is refused with one fixed text for the viewer
    ("This region could not verify your session. Please log in again.": no name, id or cause; the log has the cause). **A child agent is checked the same way** (it carries the avatar's session; a teleport and a
    neighbour's child agent arrive through the same `POST /agent/`). **An arrival from another region of the same process is not asked about again** (the process is the trust boundary). The user server's
-   `check_auth_session` needs the grid key in the `Authorization` header (checked before its body is read) and is not reachable as a method named in a POST to `/`; no sender other than a region's
-   session check exists. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival).*
+   `check_auth_session` now needs the grid key in the `Authorization` header (checked before its body is read) and is no longer reachable as a method named in a POST to `/`; no sender other than a region's
+   session check exists, and the old release line never called it. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival).*
 2. **A child agent update's group powers, god level and attachments are not taken on the sender's word.** The group table in an update (`Groups`) is never applied, and neither is the group table in a circuit: the
    region's client has the table its own groups service gave it; the update's **active group** is taken only when the avatar is a member of it there (one re-read of the membership when it is not, for an avatar
    who joined a moment ago), **with the powers the groups service gave**. The update's
@@ -639,7 +639,7 @@ Each bound below is confirmed by a test (red first where a test could fail witho
    delete, and `Scene.IncomingCreateObject` refuses one too (the in-process path). In a child agent update each attachment's item must be **in the avatar's own inventory, an object (not a link or a notecard), and not
    already worn** (nor named twice in the update), or **that attachment is dropped and the avatar is not**; a temporary attachment (a script's `llAttachToAvatarTemp`) has no item and is not looked up; an inventory
    that cannot be read is a no. Halcyon keeps no inventory in memory (ADR inventory/0002 point 8), so this is one indexed read of the inventory store per attachment, on the `attachments` phase of the arrival
-   ([crossings.md](crossings.md#what-else-the-arrival-reads-not-measured-on-a-grid)).
+   ([crossings.md](crossings.md#what-else-an-arrival-costs-not-measured-on-a-grid)). The seam `Scene.IncomingAttachmentValidator`, which nothing set, is gone (an abstraction needs two implementations).
 2. **The part count did not bound memory.** The count was taken after the deserialiser had built a snapshot for every repeated child entry, so a body of empty entries (two bytes each) allocated about 550 bytes an entry
    (measured: 300,000 entries, 165 MB; a 32 MiB body is some 9 GB). **Rule:** the count is taken on the wire format before anything is built (stated in item 5 above).
 3. **The remote presences of an update were an unbounded amplifier.** Each region of the list that was not a known neighbour was one synchronous question to the grid server (3 s when it does not answer) on the handler's
@@ -750,7 +750,7 @@ but a line of chat, or make the region allocate more than a body of 16 KiB and a
 **Nothing of a message is logged**: no text, no name, no id (AGENTS.md rule 14). A refusal is a status and a fixed word; the metrics count, by region, the lines relayed out, relayed in and dropped
 ([metrics.md](metrics.md)); the debug log says, **once for each 60-second silence of each region and neighbour** (not once for all time), that a neighbour has no relay and for how long it is left alone, with handles and numbers; and each region says **once at start** at information level, when no `[Network] grid_send_key` is set, that chat is not sent to or taken from other processes.
 
-**A land holder can close a parcel to it.** A line that is in range of the border is relayed to the avatars and the scripts' listens on the far side, which is Second Life's default, unless the speaker's parcel has "Avatars on other parcels can see and chat with avatars on this parcel" off: then the region relays nothing an avatar there says, and delivers no relayed avatar line to an avatar there ([crossings.md](crossings.md#what-the-land-holder-decides-handoff-brief-123-item-p1)). What an object says is not affected. A line relayed to a region is delivered to the listens of the open zone and to the speaker's own objects only, not to the listens on a closed parcel there (ADR 0049 point 9). An operator who does not want any of it sets `[Chat] relay_across_borders = false`.
+**A land holder can close a parcel to it.** A line that is in range of the border is relayed to the avatars and the scripts' listens on the far side, which is Second Life's default, unless the speaker's parcel has "Avatars on other parcels can see and chat with avatars on this parcel" off: then the region relays nothing an avatar there says, and delivers no relayed avatar line to an avatar there ([crossings.md](crossings.md#what-the-land-holder-decides)). What an object says is not affected. A line relayed to a region is delivered to the listens of the open zone and to the speaker's own objects only, not to the listens on a closed parcel there (ADR 0049 point 9). An operator who does not want any of it sets `[Chat] relay_across_borders = false`.
 
 ## The privacy zone between regions (ADR 0049 point 6)
 
@@ -762,7 +762,7 @@ A root region tells its neighbours which privacy zone its avatar is in, in one o
 
 ## The access copy between regions (ADR 0050 point 4)
 
-A region tells each of its eight neighbours what its entry rules say along their shared edge, so that a neighbour can answer "may this avatar stand there" without asking ([crossings.md](crossings.md#the-copy-moves-adr-0050-point-4-handoff-brief-63d-c-stage-c3)). The channel is the grid-key channel between regions (ADR 0045 point 8: a request is not signed, regions are trusted, one operator runs them all). What the copy holds is sensitive in one way: the ids of the avatars on a parcel's ban and pass lists, on the estate's lists and on the region's blacklist.
+A region tells each of its eight neighbours what its entry rules say along their shared edge, so that a neighbour can answer "may this avatar stand there" without asking ([crossings.md](crossings.md#the-copy-moves-adr-0050-point-4)). The channel is the grid-key channel between regions (ADR 0045 point 8: a request is not signed, regions are trusted, one operator runs them all). What the copy holds is sensitive in one way: the ids of the avatars on a parcel's ban and pass lists, on the estate's lists and on the region's blacklist.
 
 **The route.** `PUT /region2/access` (a push, protobuf `AccessCopyMessage`) and `GET /region2/access/<holder handle>/<started>/<sequence>` (the holder's version check), on a region's HTTP port, registered with the neighbour routes and removed with them when the region closes. What each call is checked for, **in this order**:
 
@@ -817,7 +817,7 @@ An avatar on foot whose viewer is late crosses on alone, and the region it left 
 
 ## The forwarded controls (handoff brief 63c-2)
 
-During a crossing the viewer keeps sending its `AgentUpdate` to the region it left, which forwards the keys, the facing and the camera to the region entered for the first 5 seconds ([crossings.md](crossings.md#the-controls-follow-the-avatar-handoff-brief-63c-2)). The sender is a region of this grid
+During a crossing the viewer keeps sending its `AgentUpdate` to the region it left, which forwards the keys, the facing and the camera to the region entered for the first 5 seconds ([crossings.md](crossings.md#the-controls-follow-the-avatar)). The sender is a region of this grid
 and the channel is the existing grid-key channel (ADR 0045 point 8; ADR 0046 stays shelved, a request is not signed). The reason for the limits below is a region that is **wrong**, and anything else that can reach a region's port, not a hostile region.
 
 **The endpoint.** `PUT /agent2/<agent id>/<region handle>/controls`, protobuf (`ControlsForwardMessage`), on the `/agent2/` path of a region's HTTP port. What it accepts, **in this order**:
@@ -846,7 +846,7 @@ an avatar it did not send, cannot steer one after the viewer's own updates have 
 
 ## The forwarded script events (handoff brief 109 Part 2)
 
-What reaches a script after the state of its object was captured for a crossing (an event, the reply to an `llHTTPRequest`, a `dataserver` answer) is sent by the region left to the region entered for 60 s ([crossings.md](crossings.md#what-reaches-a-script-after-its-state-was-taken-is-sent-on-handoff-brief-109-part-2-101)). The sender is a region of this grid and the channel is the existing grid-key channel (ADR 0045 point 8): the limits below are for a region that is **wrong**, and for anything else that can reach a region's port.
+What reaches a script after the state of its object was captured for a crossing (an event, the reply to an `llHTTPRequest`, a `dataserver` answer) is sent by the region left to the region entered for 60 s ([crossings.md](crossings.md#what-reaches-a-script-after-its-state-was-taken-is-sent-on)). The sender is a region of this grid and the channel is the existing grid-key channel (ADR 0045 point 8): the limits below are for a region that is **wrong**, and for anything else that can reach a region's port.
 
 **The endpoint.** `PUT /object2/<object id>/<region handle>/scriptevents`, protobuf (`ScriptEventsForwardMessage`), on the `/object2/` path of a region's HTTP port (a binary stream handler, which the server's `HttpHandlerGuard` does not cover, so the handler checks the key itself). What it accepts, **in this order**; the answer is a status and one fixed word and **nothing of a message is ever in an answer or a log** (AGENTS.md rule 14):
 
@@ -868,7 +868,7 @@ A region holds at most **1024 windows** at once; over that a crossing is taken a
 
 ## The cancel and the query of a crossing (handoff brief 63c-3)
 
-A region that accepts a crossing starts to simulate the avatar at once, before the viewer has arrived (the provisional root, [crossings.md](crossings.md#the-provisional-root-handoff-brief-63c-3)). Two calls let the region the avatar left take that back or ask what became of it. The sender is a region of this grid on the existing grid-key channel (ADR 0045 points 6 and 7; a request is not signed), and the reason for the limits below is a region that is **wrong**, and anything else that can reach a region's port.
+A region that accepts a crossing starts to simulate the avatar at once, before the viewer has arrived (the provisional root, [crossings.md](crossings.md#the-provisional-root)). Two calls let the region the avatar left take that back or ask what became of it. The sender is a region of this grid on the existing grid-key channel (ADR 0045 points 6 and 7; a request is not signed), and the reason for the limits below is a region that is **wrong**, and anything else that can reach a region's port.
 
 **The endpoints.** `DELETE` (the cancel) and `GET` (the query) `/agent2/<agent id>/<region handle>/crossing/<sender handle>/<chain>/<epoch>`, on the `/agent2/` path of a region's HTTP port. They carry **no body**: the sender, the chain identifier and the epoch are in the path, because the epoch alone does not say which chain it is of. What they accept, **in this order**:
 

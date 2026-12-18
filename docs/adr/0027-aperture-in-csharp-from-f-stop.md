@@ -8,7 +8,7 @@
 
 Aperture is the HTTP server that sends textures and meshes to viewers. Each region server runs one, on port 8000 by default. The simulator hands viewers `GetTexture` and `GetMesh` capability URLs that point at it, and drives it over a small HTTP control protocol: `/CAPS/HTT/ADDCAP`, `REMCAP`, `PAUSE`, `RESUME` and `LIMIT`, each carrying a shared token (`OpenSim/Region/CoreModules/Capabilities/AssetCapsModule.cs`, keys `use_aperture_server`, `aperture_server_port`, `aperture_server_caps_token`). Pausing is how a region crossing stops texture traffic for an avatar in transit (`docs/transit/avatar_transit_sequence.txt`). `LIMIT` applies the viewer's bandwidth slider.
 
-On 2026-11-13 the owner said that Aperture is the way textures and meshes are served. Second Life no longer serves assets from its regions, and the region's own asset serving may be removed. Aperture should be extended to serve the modern `ViewerAsset` capability, rather than the simulator serving it (`docs/issue-triage.md`, issue 103). Until then the plan had been to drop the prebuilt `bin/aperture.exe` and document Aperture as a separate project (ADR 0017 point 6, brief 05 item 6).
+On 2026-11-13 the owner said that Aperture is the way textures and meshes are served. Second Life no longer serves assets from its regions, and the region's own asset serving may be removed. Aperture should be extended to serve the modern `ViewerAsset` capability, rather than the simulator serving it (issue 103 on GitHub). Until then the plan had been to drop the prebuilt `bin/aperture.exe` and document Aperture as a separate project (ADR 0017 point 6, brief 05 item 6).
 
 Two implementations exist:
 
@@ -42,7 +42,7 @@ The owner does not want a C++ toolchain in this repository. Halcyon already cont
 - `HalcyonGrid/aperture` at `fa9c7b1`: `aperture/request_handler.cpp` (routes, Range handling, content types), `aperture/TokenBucket.cpp`, `aperture/Settings.cpp` (configuration keys), `conanfile.txt`, `appveyor.yml`. GitHub API, 2026-11-13: not archived, last push 2018-11-09, five closed pull requests, no issues, releases or tags. Local clones: `/home/kf6kjg/develop/dev_halcyon/inworldz/aperture` (current with `HalcyonGrid`) and `/home/kf6kjg/develop/dev_halcyon/aperture` (older; its unmerged branches hold build and editor configuration only).
 - `kf6kjg/f-stop` at `2d2104d`: `apertureAPI.md`, `Source/LibF_Stop/F_StopRouter.cs`, its tests; issue #1. Local clones `/home/kf6kjg/develop/dev_halcyon/f-stop` and `/home/kf6kjg/develop/dev_halcyon/inworldz/f-stop`, both at `2d2104d`. The second has an uncommitted package-version change and a 2018 stash, both of which only reorder or downgrade package references.
 - NancyFx/Nancy: archived, last push 2021-01-24, last release 2.0.0 (2019-04-27).
-- `docs/issue-triage.md`, issue 103, owner's note of 2026-11-13.
+- Issue 103 on GitHub (HalcyonGrid/halcyon#103), owner's note of 2026-11-13.
 - Related: 0012, 0016, 0017, 0018, 0022, 0026; assets/0001.
 
 ## Amendment (2026-11-16, the owner): Aperture is mandatory

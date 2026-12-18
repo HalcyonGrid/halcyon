@@ -80,9 +80,9 @@ is then answered as an empty folder named `[unable to load folder]`; 5 minutes f
 `COPY`. **The agent's own capability also reads the library**: a `GET` of `/category/{id}`, `/category/{id}/children` or `/item/{id}` whose id is a library
 folder or item is answered from the library, exactly as `LibraryAPIv3` answers it (the library's owner in `agent_id` and the items' permissions); any other method against a library id
 (`POST`, `PUT`, `PATCH`, `DELETE`, `COPY`, `MOVE`) is `403`, and an id that is neither the agent's nor the library's (another agent's included) is `404` as before. Firestorm needs this: its AIS
-fetch (`bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`) names the library capability only for a folder owned by Second Life's library owner, so, the library's owner being Second Life's (ADR inventory/0005), it
-asks `LibraryAPIv3`. The agent's capability reading the library stays as the fallback. The aliases (`root` and the others) are always the agent's own folders. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
-(`docs/inventory/inventory-service-survey.md` section 1). Bodies are LLSD XML both ways, `application/llsd+xml`, no
+fetch (`bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`) names the library capability only for a folder owned by Second Life's library owner, so before the library's owner was Second Life's (ADR inventory/0005) it
+asked `InventoryAPIv3` for Halcyon's library, and a `404` there left the viewer with library folders and no items. It stays as the fallback. The aliases (`root` and the others) are always the agent's own folders. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
+(the survey of 2026-11-15). Bodies are LLSD XML both ways, `application/llsd+xml`, no
 byte-order mark. A folder may be named by its ID or by `root`, `current` (the current outfit), `trash` or `lost_and_found`.
 
 | Method and path | Does |

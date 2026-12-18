@@ -30,7 +30,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The speed (m/s), the travel east of home (m) and the round trips, as the description holds them.</summary>
         public const float Speed = 2f, Travel = 60f, Trips = 1f;
 
-        /// <summary>The channel the platform listens on (7000 and the number of check 62 of docs/physics-validation.md): <c>go</c> starts it for a rider who wants to stand on it, <c>home</c> sends it home.</summary>
+        /// <summary>The channel the platform listens on (7000 and the number of the hand check of riding it): <c>go</c> starts it for a rider who wants to stand on it, <c>home</c> sends it home.</summary>
         public const int Channel = 7062;
 
         /// <summary>The description: speed, travel and round trips.</summary>
