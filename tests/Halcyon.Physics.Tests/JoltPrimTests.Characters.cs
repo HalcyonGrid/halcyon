@@ -187,7 +187,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A ramp rising eastward from x = 103 at the given angle.</summary>
-        private void AddRamp(float degrees)
+        private JoltPrim AddRamp(float degrees)
         {
             float angle = degrees * Utils.DEG_TO_RAD;
             const float length = 12f, thickness = 0.5f;
@@ -198,7 +198,7 @@ namespace Halcyon.Physics.Tests
             Vector3 up = new Vector3(-(float)Math.Sin(angle), 0f, (float)Math.Cos(angle));
             Vector3 centre = new Vector3(103f, 128f, Ground) + alongTop * (length / 2f) - up * (thickness / 2f);
 
-            AddBox(centre, new Vector3(length, 10f, thickness), JoltScene.AddPrimShapeFlags.FromSceneStartup, rotation: pitch);
+            return AddBox(centre, new Vector3(length, 10f, thickness), JoltScene.AddPrimShapeFlags.FromSceneStartup, rotation: pitch);
         }
 
         [Test]

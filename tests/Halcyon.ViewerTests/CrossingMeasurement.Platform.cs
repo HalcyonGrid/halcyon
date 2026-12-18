@@ -51,7 +51,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
         /// <summary>The height of the middle of a rider standing on the deck: the deck's centre at 25.2 m (<see cref="RezPlatform"/>), half its 0.4 m thickness, and <see cref="StandingHeight"/>.</summary>
         private const double OnTheDeckZ = 25.2 + 0.2 + StandingHeight;
-        /// <summary>The platform's lane (the frame's Y). The west side of region A has the beach: at the lane 80 the ground is 24.75 m and slopes, and a standing rider teleported 2.75 m over it stayed in the air where it arrived, with no update for 25 s (on the lane 100, beyond the beach's 95 m, the ground is the level 25 m and the rider lands on the deck as it does on every other side); the west therefore uses the lane 100.</summary>
+        /// <summary>The platform's lane (the frame's Y). The west side of region A has the beach: at the lane 80 the ground is 24.75 m and slopes, and a standing rider teleported 2.75 m over it stayed in the air where it arrived, with no update for 25 s (on the lane 100, beyond the beach's 95 m, the ground is the level 25 m and the rider lands on the deck as it does on every other side). The cause is a known limit of the region's physics (a still avatar's hold on a slope keeps the ground of its last move: ADR physics/0008, note of 2026-12-18, left for the avatar rebuild of 10.2); the west keeps the lane 100.</summary>
         private double PlatformLane { get { return Frame == CrossingFrame.West ? 100.0 : 80.0; } }
         private const double PlatformHomeX = 226.0;   // the harness's own platform: 24 m south of the seed world's (see RezPlatform)
 
