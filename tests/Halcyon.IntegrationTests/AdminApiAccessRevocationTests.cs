@@ -29,7 +29,7 @@ namespace Halcyon.IntegrationTests
     public class AdminApiAccessRevocationTests
     {
         /// <summary>The Valkey the Compose grid runs (deploy/compose/compose.yaml) and the admin API's own tests use.</summary>
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
 
         private const string Password = "console-test-password";
 

@@ -23,7 +23,7 @@ namespace Halcyon.IntegrationTests
     [Category("Integration")]
     public class ImBridgeValkeyAclTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
         private const string AdminPassword = "acl-test-admin";
         private const string BridgePassword = "acl-test-bridge";
 

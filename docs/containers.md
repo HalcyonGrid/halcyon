@@ -119,7 +119,7 @@ mise run grid:up:metrics                                                    # th
 docker compose -f deploy/compose/compose.yaml --profile metrics up --wait   # the same by hand
 ```
 
-It adds two services, `prometheus` (`prom/prometheus:v3.16.0`, its OTLP receiver on) and `grafana` (`grafana/grafana:13.3.1`, the
+It adds two services, `prometheus` (`prom/prometheus:v3.17.0`, its OTLP receiver on) and `grafana` (`grafana/grafana:13.4.0`, the
 starter dashboard `Halcyon overview` provisioned), and two volumes, `prometheus-data` and `grafana-data`. Both images are pinned to a
 tag and a digest. `mise run test:containers` brings the profile up and checks that the metrics arrive.
 
@@ -194,7 +194,7 @@ docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventor
 
 It does not start `inventoryserver`; it starts `inventoryserver-1` and `inventoryserver-2`, each in a container (and so a network
 namespace) of its own, because every other Halcyon container shares the `net` container's, where two copies would both want 8004
-and 8005, and `inventory-lb`, HAProxy 3.4 (the long-term-support line; `haproxy:3.4.7-alpine3.24` pinned by digest), which
+and 8005, and `inventory-lb`, HAProxy 3.5 (`haproxy:3.5.0-alpine3.24` pinned by digest), which
 takes 8004 from the `net` container's published list and sends each request to the next copy, polling each copy's `/health/ready`
 on its internal port every two seconds. Both copies keep the registrations in the one `valkey` service (the overlay gives each
 `HALCYON__SHAREDSTORE__CONNECTION` and waits for it to be healthy). The regions are given the balancer's address as `public_url` and,

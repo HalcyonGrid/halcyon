@@ -26,7 +26,7 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class AdminApiNoConsoleTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
         private const string Password = "no-console-test-password";
 
         private IContainer m_valkey;

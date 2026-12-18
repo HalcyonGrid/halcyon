@@ -26,7 +26,7 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class AdminApiToolkitRecipeTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
         private const string Password = "recipe-test-password";
         private static readonly string[] RecipeScopes = { "announce:write", "diagnostics:read", "process:control" };
 

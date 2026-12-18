@@ -22,12 +22,12 @@ namespace Halcyon.GridInit
     {
         // The pins of the test grid (deploy/compose/compose.yaml); a test holds these equal to it, so a bump there is a failing test here.
         public const string PauseImage = "registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a";
-        public const string ValkeyImage = "valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7";
-        public const string PrometheusImage = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06";
-        public const string GrafanaImage = "grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf";
+        public const string ValkeyImage = "valkey/valkey:9.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91";
+        public const string PrometheusImage = "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c";
+        public const string GrafanaImage = "grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2";
 
         /// <summary>The Caddy of the TLS proxy tier (ADR 0030); a test holds it equal to <c>deploy/compose/compose.tls.yaml</c>'s.</summary>
-        public const string CaddyImage = "caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b";
+        public const string CaddyImage = "caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7";
 
         /// <summary>The <c>edge</c> network the proxy and the <c>net</c> container meet on, and their addresses in it (the test grid's defaults; change all three together if the subnet clashes with another network).</summary>
         public const string EdgeSubnet = "172.30.91.0/28";

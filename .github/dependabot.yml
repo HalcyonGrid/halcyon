@@ -76,3 +76,9 @@ updates:
       day: monday
     cooldown:
       default-days: 3
+    ignore:
+      # Ubuntu 24.04 (Boost 1.83) is the newest release the image builds on: Boost 1.87, which later releases ship, removed
+      # boost::asio::io_service, and the legacy WHIP server source uses it. Moving to another release is a decision about the
+      # WHIP source, not an update (#172 proposed 25.10 and every test that needs the image failed in set-up; #185 proposed 26.04).
+      - dependency-name: ubuntu
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

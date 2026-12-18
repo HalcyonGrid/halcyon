@@ -16,7 +16,7 @@ Halcyon's Testcontainers decision is now root ADR 0015 (formerly referenced as
 Use a separate tests/Chattel.IntegrationTests project, entirely Category=Integration.
 Test local-disk reopen, failed-upload replay with a mock upstream, and a real WHIP
 server round trip, missing asset, and persistence through container restart.
-Testcontainers builds the pinned upstream C++ source in a test-only Ubuntu 20.04
+Testcontainers builds the pinned upstream C++ source in a test-only Ubuntu 24.04
 image. Distribution Boost/SQLite replace the retired Conan dependency recipe.
 No sibling checkout or existing server is required. Docker/build/startup failures
 are failures, not silent skips. This image is not supported for production use.

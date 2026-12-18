@@ -35,7 +35,7 @@ namespace Halcyon.IntegrationTests.Viewer
     {
         private const string Domain = "im.test";
         private const string Component = "avatars.im.test";
-        private const string EjabberdImage = "ghcr.io/processone/ejabberd@sha256:ec5cf7bc85627fd9bde47309a34600d6c16895e9808807ec9ff57426f2508115";
+        private const string EjabberdImage = "ghcr.io/processone/ejabberd@sha256:1842577c33c8088ea15a2a7f940a7b8ffcfb09a4d1c0e713caf03df663f3b069";
         private const string ComponentSecret = "viewer-test-xmpp-component-secret";
         private const string InvitesPassword = "viewer-test-xmpp-invites-password";
         private const string OfflineSecret = "viewer-test-offline-hook-secret-0123456789";

@@ -39,7 +39,7 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class AdminApiContentTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
         private const string Password = "content-test-password";
         private const int SeededObjects = 3;
 

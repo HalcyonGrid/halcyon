@@ -234,7 +234,7 @@ divides the fixtures by weight (`tests/Halcyon.ViewerTests/shard-weights.json`, 
 the file gets the median weight**, so a new fixture is never left out), starts the shards with one results directory each
 (`artifacts/viewer-tests/<time>/shard-N`: results, output and timing report), and then **fails when the tests that ran do not add
 up to the tests that were listed, fixture by fixture**, or when any shard failed. `TlsViewerTests` and `TlsLoadMeasurementTests`
-always share a shard (they start Caddy on the host network, one per host). `HALCYON_TEST_REUSE_DB` is ignored with more than one
+always share a shard (they start Caddy on the host network, one per host). The crossing harness against earlier releases (`CrossingPreviousWestTests`, `CrossingPreviousNorthTests`, `CrossingPreviousSouthTests`) is not run by `test:viewer` unless named with `--only`: it fetches those releases and measures, so it is a gate run of its own ([crossings.md](crossings.md)). An `[Explicit]` test is listed but never run by a filter, so the runner keeps a count of them per fixture (`EXPLICIT_TESTS`): a new one fails the totals check until it is added there. `HALCYON_TEST_REUSE_DB` is ignored with more than one
 shard: several processes would race to create the one reused container. After a change that moves the time between fixtures,
 refresh the weights from a finished run with `python3 eng/viewer_shards.py --update-weights artifacts/viewer-tests/<time>`
 (or `--update-weights-after` on the run itself), and commit the file. The runner's own tests need no Docker: `mise run test:viewer:runner`.

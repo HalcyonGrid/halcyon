@@ -133,7 +133,7 @@ namespace Halcyon.IntegrationTests.Viewer
             // viewer in this suite runs against a service that is scaled out (ADR 0032, docs/inventory/scaling.md). The
             // region gives viewers the proxy's address and sends every capability to the first copy only: the registrations are in the
             // grid's shared store (ADR 0034), one Valkey that both copies use, so a request that lands on the second copy is a test of the store.
-            m_valkey = new ContainerBuilder("valkey/valkey:9.1")
+            m_valkey = new ContainerBuilder("valkey/valkey:9.2")
                 .WithCommand("valkey-server", "--maxmemory-policy", "noeviction")
                 .WithPortBinding(6379, true)
                 .WithLabel("halcyon.integration-tests", "valkey")

@@ -15,7 +15,7 @@ namespace Halcyon.ImBridge.Tests
     [TestFixture]
     public class ImBridgeListsTests
     {
-        private const string Digest = "sha256:ec5cf7bc85627fd9bde47309a34600d6c16895e9808807ec9ff57426f2508115";
+        private const string Digest = "sha256:1842577c33c8088ea15a2a7f940a7b8ffcfb09a4d1c0e713caf03df663f3b069";
 
         private static string Root()
         {

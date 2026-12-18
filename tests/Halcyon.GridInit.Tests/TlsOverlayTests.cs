@@ -202,7 +202,7 @@ namespace Halcyon.GridInit.Tests
             JsonElement services = Services(Both);
 
             JsonElement proxy = services.GetProperty("proxy");
-            Assert.That(proxy.GetProperty("image").GetString(), Is.EqualTo("caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b"));
+            Assert.That(proxy.GetProperty("image").GetString(), Is.EqualTo("caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7"));
             Assert.That(proxy.GetProperty("ports").EnumerateArray().Select(p => (p.GetProperty("target").GetInt32(), p.GetProperty("published").GetString())), Is.EqualTo(new[] { (443, "443") }), "443 only, as the ADR says");
             Assert.That(proxy.GetProperty("read_only").GetBoolean(), Is.True);
             Assert.That(proxy.GetProperty("volumes").EnumerateArray().Select(v => (v.GetProperty("type").GetString(), v.GetProperty("target").GetString())), Is.EquivalentTo(new[] { ("bind", "/etc/caddy/Caddyfile"), ("volume", "/data") }), "the table read only, the state in a named volume, nothing at /config");

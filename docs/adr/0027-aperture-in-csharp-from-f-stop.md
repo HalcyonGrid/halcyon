@@ -96,8 +96,8 @@ Viewer has none), so the hash must not include it. When an instance leaves, the 
 which has them (every verb went to all instances) and serves them with a fresh bucket. The balancer polls each instance's
 `/health/ready` (ADR 0028), which every Halcyon process has.
 
-**The balancer in the optional Compose overlay** (`deploy/compose/compose.aperture-scale.yaml`) is HAProxy 3.2 (a long-term
-supported branch, fixes until about 2030; the image is pinned by digest), with `balance hash path,field(4,/)` and
+**The balancer in the optional Compose overlay** (`deploy/compose/compose.aperture-scale.yaml`) is HAProxy 3.4 (the long-term
+supported branch, as the inventory overlay's; moved from 3.2 in 10.1; the image is pinned by digest), with `balance hash path,field(4,/)` and
 `hash-type consistent`. Caddy's path-hash policy was not tried. HAProxy's plain `balance uri` was tried and rejected: run against
 two stand-in backends, it left the query out (the same instance for different queries) but hashed the trailing slash, so
 `/CAPS/HTT/{cap}/?...` and `/CAPS/HTT/{cap}?...` went to different instances for four capabilities in eight. `path,field(4,/)`

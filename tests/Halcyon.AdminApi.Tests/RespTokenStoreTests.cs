@@ -21,7 +21,7 @@ namespace Halcyon.AdminApi.Tests
     [Category("Integration")]
     public class RespTokenStoreTests : TokenStoreContract
     {
-        public const string Valkey = "valkey/valkey:9.1";
+        public const string Valkey = "valkey/valkey:9.2";
         public const string Garnet = "ghcr.io/microsoft/garnet:2.2.12";
 
         /// <summary>Short timeouts so a server that is gone is noticed within the test.</summary>

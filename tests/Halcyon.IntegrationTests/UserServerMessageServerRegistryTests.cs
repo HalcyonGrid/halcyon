@@ -21,7 +21,7 @@ namespace Halcyon.IntegrationTests
     {
         public static async Task<IContainer> StartValkey(int hostPort)
         {
-            IContainer valkey = new ContainerBuilder("valkey/valkey:9.1")
+            IContainer valkey = new ContainerBuilder("valkey/valkey:9.2")
                 .WithCommand("valkey-server", "--maxmemory-policy", "noeviction")
                 .WithPortBinding(hostPort, 6379)
                 .WithLabel("halcyon.integration-tests", "valkey")

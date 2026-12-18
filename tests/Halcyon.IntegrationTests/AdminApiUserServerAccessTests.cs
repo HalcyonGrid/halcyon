@@ -25,7 +25,7 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class AdminApiUserServerAccessTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
         private const string Password = "user-server-access-pw";
 
         private IContainer m_valkey;

@@ -89,7 +89,7 @@ namespace Halcyon.IntegrationTests
             }
         }
 
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
 
         private readonly List<Copy> m_copies = new List<Copy>();
         private IContainer m_valkey;

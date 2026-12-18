@@ -20,7 +20,7 @@ namespace Halcyon.IntegrationTests
     [Category("Integration")]
     public class ImSharedRateCountersTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
 
         private IContainer m_valkey;
         private string m_connection;

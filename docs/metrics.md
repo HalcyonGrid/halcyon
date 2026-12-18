@@ -189,8 +189,8 @@ docker compose -f deploy/compose/compose.yaml --profile metrics up --wait   # by
 
 | Service | Image | Port (loopback unless `HALCYON_BIND`) | What |
 | --- | --- | --- | --- |
-| `prometheus` | `prom/prometheus:v3.16.0` (released 2026-11-05) | 9090 (`HALCYON_PROMETHEUS_PORT`) | Prometheus 3 with its OTLP receiver on; keeps 7 days; `config/prometheus/prometheus.yml` |
-| `grafana` | `grafana/grafana:13.3.1` (released 2026-11-10) | 3000 (`HALCYON_GRAFANA_PORT`) | Grafana with Prometheus provisioned as its data source and the dashboard below; user `admin`, a throwaway password (`HALCYON_GRAFANA_PASSWORD`, default `halcyon-test-grafana`) |
+| `prometheus` | `prom/prometheus:v3.17.0` (released 2026-12-11) | 9090 (`HALCYON_PROMETHEUS_PORT`) | Prometheus 3 with its OTLP receiver on; keeps 7 days; `config/prometheus/prometheus.yml` |
+| `grafana` | `grafana/grafana:13.4.0` (released 2026-12-08) | 3000 (`HALCYON_GRAFANA_PORT`) | Grafana with Prometheus provisioned as its data source and the dashboard below; user `admin`, a throwaway password (`HALCYON_GRAFANA_PASSWORD`, default `halcyon-test-grafana`) |
 
 Both images are pinned to a tag and a digest. The profile adds two volumes, `prometheus-data` and `grafana-data`.
 

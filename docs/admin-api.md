@@ -831,12 +831,12 @@ EOF
 docker run -d --name halcyon-valkey --restart unless-stopped \
   -v "$PWD/valkey.conf:/etc/valkey/valkey.conf:ro" -v halcyon-valkey-data:/data \
   -p 127.0.0.1:6379:6379 \
-  valkey/valkey:9.1 valkey-server /etc/valkey/valkey.conf
+  valkey/valkey:9.2 valkey-server /etc/valkey/valkey.conf
 ```
 
 On a package install the same three lines go in `valkey.conf` (usually `/etc/valkey/valkey.conf`) and `systemctl enable --now
 valkey` runs it (the unit's name depends on the distribution). `-p 127.0.0.1:6379:6379` publishes the port to this machine only: for a grid on several hosts bind it to the private
-network's address instead, never to every address. The image in the tests is `valkey/valkey:9.1`, pinned by digest in the
+network's address instead, never to every address. The image in the tests is `valkey/valkey:9.2`, pinned by digest in the
 Compose file.
 
 ### Garnet
@@ -862,7 +862,7 @@ programs, and make it start before the Halcyon processes.
 
 ### The Compose test grid, and what a real deployment changes
 
-The test grid ([deploy/compose/README.md](../deploy/compose/README.md)) has a `valkey` service: `valkey/valkey:9.1` (pinned by digest),
+The test grid ([deploy/compose/README.md](../deploy/compose/README.md)) has a `valkey` service: `valkey/valkey:9.2` (pinned by digest),
 started with `--requirepass`, `--protected-mode yes`, `--maxmemory-policy noeviction` and `--appendonly yes`, its data in the
 `valkey-data` volume, a `valkey-cli ping` healthcheck, and **no published port**. The user server and both regions have the
 API on (`*:9701`, `*:9702`, `*:9703`, not published), `token_store = resp`, a `service_healthy` dependency on `valkey`, and

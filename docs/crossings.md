@@ -325,7 +325,7 @@ It must run on a **quiet machine**: the numbers are of timing. A headless LibreM
 
 Under [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) a grid upgrades one region at a time, so for a while a region of this minor has a neighbour of the previous one, and every crossing item of 10.1 promises to fall back to the old crossing when the region on the other side is older. The harness
 measures that: region A is this build's, and its neighbour is an earlier release's own simulator. The fixtures are `CrossingPreviousWestTests`, `CrossingPreviousNorthTests` and `CrossingPreviousSouthTests` (`tests/Halcyon.ViewerTests/CrossingPreviousNeighbourTests.cs`), in the categories `CrossingMeasurement` (so
-they are left out of `test:viewer` and of CI, as the other crossing measurements are) and `CrossingPrevious`, which picks them for the gate run:
+they are left out of CI, as the other crossing measurements are, and out of `test:viewer`, whose runner leaves them to their own gate run) and `CrossingPrevious`, which picks them for the gate run:
 
 ```sh
 mise exec -- dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingPrevious --logger "console;verbosity=detailed"
