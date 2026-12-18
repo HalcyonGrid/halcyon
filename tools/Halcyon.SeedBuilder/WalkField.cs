@@ -48,7 +48,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The manifest's account of the field in <paramref name="region"/> (bounds, and every object with its name, prims, whether it is physical and its text), or null for a region that has none.</summary>
         public static object Manifest(BuiltRegion region)
         {
-            List<SceneObjectGroup> field = region.Objects.Where(o => o.RootPart.Name.StartsWith(Prefix, StringComparison.Ordinal)).ToList();
+            List<SceneObjectGroup> field = region.Seeded.Where(o => o.RootPart.Name.StartsWith(Prefix, StringComparison.Ordinal)).ToList();
             if (field.Count == 0)
                 return null;
 

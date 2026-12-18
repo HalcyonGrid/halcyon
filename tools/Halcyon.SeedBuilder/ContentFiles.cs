@@ -14,10 +14,13 @@ namespace Halcyon.SeedBuilder
 
         public ContentFiles(string directory)
         {
-            if (!Directory.Exists(directory))
+            if (!System.IO.Directory.Exists(directory))
                 throw new DirectoryNotFoundException("The seed content directory is not there: " + directory);
             m_directory = directory;
         }
+
+        /// <summary>The content directory itself (the captured objects are read from its <c>captured</c> folder: <see cref="Captured"/>).</summary>
+        public string Directory { get { return m_directory; } }
 
         /// <summary>The text of <c>scripts/<paramref name="name"/>.lsl</c> as the bytes of a script asset.</summary>
         public byte[] Script(string name)
@@ -34,7 +37,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The names of the scripts in the content directory (for the test that compiles every one).</summary>
         public string[] ScriptNames()
         {
-            string[] files = Directory.GetFiles(Path.Combine(m_directory, "scripts"), "*.lsl");
+            string[] files = System.IO.Directory.GetFiles(Path.Combine(m_directory, "scripts"), "*.lsl");
             string[] names = new string[files.Length];
             for (int i = 0; i < files.Length; i++)
                 names[i] = Path.GetFileNameWithoutExtension(files[i]);

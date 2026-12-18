@@ -90,7 +90,7 @@ namespace Halcyon.SeedBuilder.Tests
         {
             float[] field = { (float)TerrainModel.FieldMinX, (float)TerrainModel.FieldMinY, -1000f, (float)TerrainModel.FieldMaxX, (float)TerrainModel.FieldMaxY, 1000f };
 
-            foreach (SceneObjectGroup group in B.Objects)
+            foreach (SceneObjectGroup group in B.Seeded)
             {
                 bool isField = group.RootPart.Name.StartsWith(FieldPrefix, StringComparison.Ordinal);
                 foreach (SceneObjectPart part in group.GetParts())

@@ -261,7 +261,8 @@ namespace Halcyon.SeedBuilder.Tests
         public void EveryTextureOfRegionThreeIsGeneratedHereAndTheNonTextureAndTheMaterialAreCarriedToo()
         {
             Assert.That(s_materials.Archive.Assets.Count(a => a.Type == AssetType.Texture), Is.GreaterThanOrEqualTo(11));
-            Assert.That(s_materials.Archive.Assets.Count(a => a.Type == AssetType.Material), Is.EqualTo(1));
+            // The blue metal, and the PBR panels' eleven more (F1, F2, F3, F5a, F5b, F5c, F6, F7, F8, F10a and F10b; F4 is the blue metal, F9 and F11 use F2's and F3's).
+            Assert.That(s_materials.Archive.Assets.Count(a => a.Type == AssetType.Material), Is.EqualTo(12));
             Assert.That(s_materials.Archive.Assets.Count(a => a.Type == AssetType.Notecard), Is.EqualTo(1));
         }
     }

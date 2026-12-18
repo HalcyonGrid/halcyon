@@ -140,7 +140,7 @@ namespace Halcyon.SeedBuilder.Tests
 
             List<(string name, float[] box)> others = new List<(string, float[])>();
             foreach (BuiltRegion region in s_world)
-                foreach (SceneObjectGroup group in region.Objects.Where(o => o.RootPart.Name != BridgeNameA && o.RootPart.Name != BridgeNameB))
+                foreach (SceneObjectGroup group in region.Seeded.Where(o => o.RootPart.Name != BridgeNameA && o.RootPart.Name != BridgeNameB))
                     foreach (SceneObjectPart part in group.GetParts())
                         others.Add((region.Name + ": " + part.Name, GlobalBox(part, region)));
 

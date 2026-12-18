@@ -120,7 +120,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void EveryTileOfThePathThatCrossesTheTrenchIsASolidPrimAtThePathHeightSoThePathStaysLevel()
         {
-            SceneObjectGroup[] tiles = A.Objects.Concat(B.Objects).Where(o => o.RootPart.Name.StartsWith("Border path ", StringComparison.Ordinal)).ToArray();
+            SceneObjectGroup[] tiles = A.Seeded.Concat(B.Seeded).Where(o => o.RootPart.Name.StartsWith("Border path ", StringComparison.Ordinal)).ToArray();
             int over = 0;
             foreach (SceneObjectGroup tile in tiles)
             {
@@ -150,8 +150,8 @@ namespace Halcyon.SeedBuilder.Tests
         {
             SceneObjectGroup[] overSeam =
             {
-                A.Objects.Single(o => o.RootPart.Name.StartsWith("Border path A ", StringComparison.Ordinal) && Math.Abs(o.RootPart.GroupPosition.X + o.RootPart.Scale.X / 2.0 - 256.0) < 0.001),
-                B.Objects.Single(o => o.RootPart.Name.StartsWith("Border path B ", StringComparison.Ordinal) && Math.Abs(o.RootPart.GroupPosition.X - o.RootPart.Scale.X / 2.0) < 0.001),
+                A.Seeded.Single(o => o.RootPart.Name.StartsWith("Border path A ", StringComparison.Ordinal) && Math.Abs(o.RootPart.GroupPosition.X + o.RootPart.Scale.X / 2.0 - 256.0) < 0.001),
+                B.Seeded.Single(o => o.RootPart.Name.StartsWith("Border path B ", StringComparison.Ordinal) && Math.Abs(o.RootPart.GroupPosition.X - o.RootPart.Scale.X / 2.0) < 0.001),
             };
             foreach (SceneObjectGroup tile in overSeam)
             {
@@ -166,7 +166,7 @@ namespace Halcyon.SeedBuilder.Tests
             foreach (BuiltRegion region in s_world)
             {
                 double shift = region.Column * SeamX;
-                foreach (SceneObjectGroup group in region.Objects.Where(o => !o.RootPart.Name.StartsWith("Border path ", StringComparison.Ordinal) && (!o.RootPart.Name.StartsWith("Crossing bridge ", StringComparison.Ordinal) || o.RootPart.Name == "Crossing bridge sign")))
+                foreach (SceneObjectGroup group in region.Seeded.Where(o => !o.RootPart.Name.StartsWith("Border path ", StringComparison.Ordinal) && (!o.RootPart.Name.StartsWith("Crossing bridge ", StringComparison.Ordinal) || o.RootPart.Name == "Crossing bridge sign")))
                 {
                     foreach (SceneObjectPart part in group.GetParts())
                     {

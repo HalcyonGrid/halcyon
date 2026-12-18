@@ -51,9 +51,9 @@ namespace Halcyon.SeedBuilder.Tests
         // ---- who is built -------------------------------------------------------------------------------------
 
         [Test]
-        public void AllTwelveRegionsAreBuiltNow()
+        public void AllThirteenRegionsAreBuiltNow()
         {
-            Assert.That(s_lab.Select(l => l.Region.Number), Is.EquivalentTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c }));
+            Assert.That(s_lab.Select(l => l.Region.Number), Is.EquivalentTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d }));
             Assert.That(File.Exists(Path.Combine(s_output, "lab-07.oar")) && File.Exists(Path.Combine(s_output, "lab-08.oar")), Is.True);
         }
 
@@ -252,10 +252,10 @@ namespace Halcyon.SeedBuilder.Tests
         // ---- the manifest ---------------------------------------------------------------------------------------------
 
         [Test]
-        public void TheManifestDescribesEachRegionsEnvironmentAndHoldsAllTwelveRegions()
+        public void TheManifestDescribesEachRegionsEnvironmentAndHoldsAllThirteenRegions()
         {
             JsonElement[] regions = s_manifest.GetProperty("regions").EnumerateArray().ToArray();
-            Assert.That(regions.Length, Is.EqualTo(12));
+            Assert.That(regions.Length, Is.EqualTo(13));
             JsonElement Of(string hex) { return regions.Single(r => r.GetProperty("number").GetString() == hex); }
 
             Assert.That(Of("0b").GetProperty("environment").GetProperty("kind").GetString(), Is.EqualTo("default"));

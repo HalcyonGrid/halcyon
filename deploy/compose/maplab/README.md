@@ -22,7 +22,7 @@ the table, so a region built later never moves another's port).
 | --- | --- | --- | --- | --- |
 | 01 | Map Lab Terrain | 1010,1000 | isolated | terrain and water only: no objects at all; water height 40 |
 | 02 | Map Lab Shapes | 1010,1010 | isolated | every primitive shape, size, altitude and linkset arrangement; the plants |
-| 03 | Map Lab Matériaux 🎨 | 1010,1020 | isolated | textures, transparency, glow, missing and broken assets; the plants. (The one name with text outside ASCII.) |
+| 03 | Map Lab Matériaux 🎨 | 1010,1020 | isolated | textures, transparency, glow, missing and broken assets; a row of PBR panels F1 to F11 ([PBR panels](#pbr-panels-region-03-and-04)); the plants. (The one name with text outside ASCII.) |
 | 04 | Map Lab Night | 1020,1000 | block | the shared scene, the edge kit, the plants; a night environment (the sun under the horizon in every keyframe, a moon up, dark ambient); 200 lamps in a spiral and six odd ones; fourteen projector cases (seventeen projectors) |
 | 05 | Map Lab Fog | 1021,1000 | block | the shared scene, the edge kit, the plants; a hollow below its water height on its east edge; dense fog and a murky green water fog under a daytime sun |
 | 06 | Map Lab Dusk | 1020,1001 | block | the shared scene, the edge kit, the plants; a dusk cycle of six keyframes whose highest sun is at 0.62 of the day and 12 degrees up |
@@ -32,14 +32,15 @@ the table, so a region built later never moves another's port).
 | 07 | Map Lab Parcels | 1020,1010 | isolated | the shared scene, the plants (and four on the lines where the parcels split the region), the default region environment; the parcels of its land file, the switch on |
 | 08 | Map Lab Parcels Locked | 1030,1010 | isolated | the same scene and plants, under region 05's fog; the same parcels, the switch off |
 | 0c | Map Lab Motion | 1040,1010 | isolated | plain ground with one hill, and **everything on it moves all the time**: six bots, four vehicles with no driver and eight physical prims, at altitudes from the ground to 200 m; one control pauses them ([Motion](#motion-region-lab-0c)). No scene, no edge kit, no plants |
+| 0d | Map Lab PBR Terrain | 1010,1030 | isolated | gentle hills and a textured PBR terrain material set with an override on slot 2; no objects at all ([PBR terrain](#pbr-terrain-region-lab-0d)) |
 
-No lab region is within one cell of A (1000,1000) or B (1001,1000), diagonals included. Six (01, 02, 03, 07, 08, 0c) are within one cell of no other lab
+No lab region is within one cell of A (1000,1000) or B (1001,1000), diagonals included. Seven (01, 02, 03, 07, 08, 0c, 0d) are within one cell of no other lab
 region. The other six are **the block**: the cells x 1020 to 1022 and y 1000 and 1001. A 3 by 2 block cannot have every cell within one cell of every
 other (its two ends are two cells apart); in it every region has a neighbour east or west, one north or south and one diagonally, and the middle
 cells (05 and 0b) meet the others at two **four-way corners** (at the global points x 1021, y 1001 and x 1022, y 1001, in cell coordinates).
 The table in `tools/Halcyon.SeedBuilder/LabRegions.cs` holds both properties, and `MapLabTests` computes them.
 
-All twelve are built. 09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
+All thirteen are built. 09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
 
 ## Finding an object in a database
 
@@ -91,11 +92,18 @@ counts them lab-wide); a column of 60 ten-metre boxes straddling the boundary of
 water seam of 05 and 09. Objects cross into 09 and 0a and out of them.
 
 **The Linden plants** (every region with objects). The grove: one of every tree species and every grass type the simulator's libraries define, each
-at two scales (default, and three times that) and each tree in both tree codes (`Tree` 255 and `NewTree` 111; grass is 95), spread over land, slope,
+at two scales (default, and three times that), every tree in the tree code viewers draw (`Tree` 255; grass is 95), spread over land, slope,
 beach and shallow water, and one on the highest ground, one on the water line and one in the pond. The edges: on every edge that has a neighbour (all
 four edges in an isolated region) plants centred 1, 5 and 20 m inside at both scales, a tree and a grass centred on the boundary coordinate, a row of
 twelve along it; and at every corner shared with another region, one inside the corner and one exactly on it. A plant is one phantom prim with the
 species in the shape's `State`, as the simulator stores it, and is never linked.
+
+**The tree code viewers do not draw.** The simulator has a second tree code, `NewTree` (111), and sends it to viewers as stored, but viewers make no object for it, so the place looks empty. In Firestorm's source, `LLViewerObject::createObject` returns NULL for `LL_PCODE_TREE_NEW`, where `LL_PCODE_LEGACY_TREE` (255) and `LL_PCODE_LEGACY_GRASS` (95) make an `LLVOTree` and an `LLVOGrass`. The species numbers of both trees (0 to 20) and grass (0 to 5) are the ones the viewer's tables define, so every species is drawn. So every tree in the lab is 255, except two oaks of code 111 in region 02, kept so that anything that handles plants (a viewer, the map renderer, a test) can be checked against the code viewers do not draw. They stand on open level ground, at least 20 m from anything else (feature `plants/not-drawn`):
+
+| Name | Position | Size |
+| --- | --- | --- |
+| Tree (code 111, not drawn) Oak sample 1 | 140, 150, 32 | 4 by 4 by 4 m |
+| Tree (code 111, not drawn) Oak large sample 2 | 164, 150, 32 | 12 by 12 by 12 m |
 
 **The projectors (region 04 only).** A projector is a prim with a light parameter and a **light-image parameter**: the lamp's light, cast through a texture along the prim's local -Z.
 There are fourteen cases and seventeen projectors (three cases are pairs), each an object of its own with a unique name (`Projector NN ...`), cited in the manifest under the feature
@@ -142,25 +150,25 @@ edges, by a search over whole metres in a fixed order (so building twice gives t
 within 1.5 times the light radius plus 10 m** (28 m; 32.5 m for item 11; 10 m for item 13, which has no light). Everything counts: the 200 lamps of the spiral, the edge kit, the plants, the scene, the other
 cases, and the objects of the neighbouring regions that reach into 04 (distance from the projector to the nearest point of the box that holds the object, in three dimensions). **The region cannot give that
 clearance to all of them**: the spiral covers a disc 124 m from the middle of the region and the megaprim at the north-east corner is a 256 m box. In the manifest each projector's `clearance` says the clearance
-`required`, the `nearest` thing, its `distance` and the `shortfall`. A pair's partner and a case's own wall, box, roof and posts are not counted. As built: items 1 to 14 fall short by 6.9 to 12.5 m
-(item 7: 12.5 and 12.2 m, the lamps of the spiral; item 11: 12.0 m of 32.5), **except item 13, which has its 10 m**. The positions (region metres, centre of the carrier; each at 32 m ground):
+`required`, the `nearest` thing, its `distance` and the `shortfall`. A pair's partner and a case's own wall, box, roof and posts are not counted. As built: items 1 to 14 fall short by 5.2 to 13.6 m
+(item 6: 12.5 and 12.2 m, the lamps of the spiral; item 7: 13.3 m each, item 11's roof; item 11: 13.6 m of 32.5), **except item 13, which has its 10 m**. The positions (region metres, centre of the carrier; each at 32 m ground):
 
 | Item | Carrier | x, y, z | Local -Z | Nearest other thing | Distance | Short by |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Projector 01 down, square | 207, 9, 42 | (0, 0, -1) | item 2 | 19.1 | 8.9 |
-| 2 | Projector 02 down, wide | 226, 14, 42 | (0, 0, -1) | Edge box east, 1 m inside | 19.0 | 9.0 |
-| 3 | Projector 03 sideways at a wall | 225, 32, 34 | (0, 1, 0) | item 2 | 19.5 | 8.5 |
-| 4 | Projector 04 up | 15, 9, 34 | (0, 0, 1) | a tree (Pine1) | 20.2 | 7.8 |
-| 5 | Projector 05 narrow and wide | 151, 9, 42 and 179, 9, 42 | (0, 0, -1) | lamps of the spiral | 17.6 and 18.1 | 10.4 and 9.9 |
-| 6 | Projector 06 ambiance 0 and 1 | 9, 227, 42 and 37, 227, 42 | (0, 0, -1) | the corner box north-west; a lamp of the spiral | 18.0 and 17.6 | 10.0 and 10.4 |
-| 7 | Projector 07 focus 0 and 10 | 94, 15, 42 and 122, 15, 42 | (0, 0, -1) | lamps of the spiral | 15.5 and 15.8 | 12.5 and 12.2 |
-| 8 | Projector 08 quadrant texture | 9, 200, 42 | (0, 0, -1) | a grass plant | 21.1 | 6.9 |
-| 9 | Projector 09 missing texture | 9, 27, 42 | (0, 0, -1) | a tree (Pine1) | 18.8 | 9.2 |
-| 10 | Projector 10 with a caster | 9, 48, 44 | (0, 0, -1) | a tree | 19.8 | 8.2 |
-| 11 | Projector 11 under an eave | 50, 18.5, 35.5 | (0, 0.7071, -0.7071) | a lamp of the spiral | 20.5 | 12.0 |
-| 12 | Projector 12 no texture | 9, 72, 42 | (0, 0, -1) | a tree | 18.9 | 9.1 |
-| 13 | Projector 13 no light | 9, 157, 42 | (0, 0, -1) | a tree | 18.8 | none (10 m asked) |
-| 14 | Projector 14 child carrying the parameters | 9, 98, 42 (the root is at 9, 96, 42) | (-0.7071, 0, -0.7071) | a lamp of the spiral | 18.1 | 9.9 |
+| 1 | Projector 01 down, square | 210, 9, 42 | (0, 0, -1) | item 4 | 22.7 | 5.3 |
+| 2 | Projector 02 down, wide | 34, 9, 42 | (0, 0, -1) | a tree (Pine1) | 19.2 | 8.8 |
+| 3 | Projector 03 sideways at a wall | 52, 17, 34 | (0, 1, 0) | item 2 | 20.7 | 7.3 |
+| 4 | Projector 04 up | 222, 27, 34 | (0, 0, 1) | item 1 | 22.7 | 5.3 |
+| 5 | Projector 05 narrow and wide | 151, 9, 42 and 179, 9, 42 | (0, 0, -1) | a lamp of the spiral | 17.6 and 18.1 | 10.4 and 9.9 |
+| 6 | Projector 06 ambiance 0 and 1 | 94, 15, 42 and 122, 15, 42 | (0, 0, -1) | a lamp of the spiral | 15.5 and 15.8 | 12.5 and 12.2 |
+| 7 | Projector 07 focus 0 and 10 | 9, 230, 42 and 37, 230, 42 | (0, 0, -1) | item 11's roof | 14.7 and 14.7 | 13.3 and 13.3 |
+| 8 | Projector 08 quadrant texture | 10, 9, 42 | (0, 0, -1) | item 12 | 22.8 | 5.2 |
+| 9 | Projector 09 missing texture | 9, 190, 42 | (0, 0, -1) | a lamp of the spiral | 18.9 | 9.1 |
+| 10 | Projector 10 with a caster | 9, 157, 44 | (0, 0, -1) | a lamp of the spiral | 20.1 | 7.9 |
+| 11 | Projector 11 under an eave | 23, 217.5, 35.5 | (0, 0.7071, -0.7071) | the tiny lamp | 18.9 | 13.6 |
+| 12 | Projector 12 no texture | 9, 32, 42 | (0, 0, -1) | a tree (Pine1) | 18.9 | 9.1 |
+| 13 | Projector 13 no light | 228, 97, 42 | (0, 0, -1) | a lamp of the spiral | 14.5 | none (10 m asked) |
+| 14 | Projector 14 child carrying the parameters | 9, 96, 42 (the root is at 9, 94, 42) | (-0.7071, 0, -0.7071) | a tree (Eelgrass) | 18.9 | 9.1 |
 
 (The table is read from the manifest; where a build ever differs from it, the manifest is right.)
 
@@ -176,6 +184,54 @@ rotations, one prim with eight different faces, textures of 1 by 1, 4 by 4 and 1
 viewer reads (a bare codestream) and one wrapped in a JP2 file (which it does not read), a fully transparent one; legacy alpha masks at cut-offs 64, 128
 and 192, a legacy material with a normal map and a specular map, a PBR material; and faces that name a texture that is not in the asset store, a notecard
 named as a texture, and a texture cut to 40% of its bytes. Every texture is generated by the builder.
+
+**Hand-made objects.** Regions 02, 03, 06 and 0b (and Test Regions A and B) also hold objects built by hand in the developer grid, and the ground of regions 01 and 02 (and of Test Region A) has been dug in places. They were captured into the seed so that a new grid has them too. [The captured folder's README](../seed/captured/README.md) lists every object with its id and position, and says what was not captured and why. In the manifest they are the feature `captured/hand-made`, each with the file it came from.
+
+## PBR panels: region 03 and 04
+
+Region 03 holds a row of PBR (glTF) samples for a map renderer to read, F1 to F11. Each sample is cited in the manifest under the feature `materials/pbr-panels`, with its material id and what is on it. The textures are generated by the builder (`LabPbr`), 256 px on a side, and stored as texture assets like the lab's other textures. Each material is a type 57 asset in Halcyon's canonical form, and its id is made from its bytes.
+
+- **The row:** y 46, x 38 to 122, one sample every 6 m, on level ground at 32 m. It is at least 1 m clear of every other object of the region.
+- **A panel** is a box 3 by 3 by 0.3 m, lying flat with no rotation, so face 0 (its top) is up. It has a material entry (`0x80`) on all six faces, all naming the same material. Its name starts with its id.
+- **A sphere** (F11) is 2 m across. It has one face, which has the entry.
+- **The legacy face** is plywood, with every repeat, offset and rotation at the default and alpha 1, unless the table says otherwise.
+
+| Id | Name | Position | Material | What is on it |
+| --- | --- | --- | --- | --- |
+| F1 | F1 rough dielectric | 38, 46, 32.15 | `90cc89f2-c1cd-5194-9f88-0474dbf8a132` | base (0.3, 0.6, 0.25), metallic 0, roughness 1, no textures |
+| F2 | F2 rough metal | 44, 46, 32.15 | `976ce6b9-ef44-5eb3-bcc2-4aa1f184f3b5` | base (0.9, 0.6, 0.2), metallic 1, roughness 0.5 |
+| F3 | F3 mirror metal | 50, 46, 32.15 | `07a747b5-20ff-58d4-bccd-a4ef715ad979` | base (0.95, 0.95, 0.95), metallic 1, roughness 0 |
+| F4 | F4 blue metal on top | 56, 46, 32.15 | `6d468b9c-41de-54ff-a8fc-1306e47c806e` | the blue metal: the same asset as face 4 of `Render material (blue metal)` |
+| F5a | F5a alpha opaque | 62, 46, 32.15 | `597f78ca-8e6a-50be-921b-9b6d3ce37036` | the alpha gradient with holes as base colour, alpha mode OPAQUE. The legacy face is the fully transparent texture |
+| F5b | F5b alpha mask 0.5 | 68, 46, 32.15 | `fe74c96b-8f6f-5926-863c-aedc5402026c` | the same texture, alpha mode MASK, cut-off 0.5 |
+| F5c | F5c alpha blend | 74, 46, 32.15 | `02813881-89f1-5fc7-91a6-6e32d41d3278` | the same texture, alpha mode BLEND |
+| F6 | F6 transforms | 80, 46, 32.15 | `7aac8722-5b90-5afb-b907-2b07a670a543` | the asymmetric arrow as base colour, with a texture transform of scale (2, 3), offset (0.25, 0.1) and rotation 30 degrees. The legacy face has repeats 4 by 4 and rotation 45 degrees |
+| F7 | F7 emissive | 86, 46, 32.15 | `e964cc45-de84-5274-b342-340dbf5449d4` | a dark base (0.05, 0.05, 0.06), emissive factor (1, 0.5, 0), the emissive rings as emissive texture |
+| F8 | F8 full texture set | 92, 46, 32.15 | `d72596ce-7bf0-57c5-878b-41a7816aefa1` | bricks base colour, the matching normal map, and an ORM texture as metallic-roughness (R occlusion, G roughness, B metallic; also written as the occlusion texture) |
+| F9 | F9 override | 98, 46, 32.15 | `976ce6b9-ef44-5eb3-bcc2-4aa1f184f3b5` (F2's) | an override on every face: base colour (1, 0, 0, 1), roughness 0.1. The prim's Materials blob has member 2 |
+| F10a | F10a visibility: hidden | 104, 46, 32.15 | `d578ca0c-167a-5325-b76c-00763a9488fe` | base (0.9, 0.2, 0.2) with alpha 0, alpha mode BLEND. The legacy face has alpha 1. Invisible in-world: it must be absent from the map |
+| F10b | F10b visibility: shown | 110, 46, 32.15 | `2f272089-08c4-57a6-add2-33af09bb4292` | base (0.2, 0.5, 0.9), alpha mode OPAQUE. The legacy face has alpha 0. Visible in-world: it must be on the map |
+| F11 | F11 curved rough metal | 116, 46, 33 | `976ce6b9-ef44-5eb3-bcc2-4aa1f184f3b5` (F2's) | a sphere |
+| F11 | F11 curved mirror metal | 122, 46, 33 | `07a747b5-20ff-58d4-bccd-a4ef715ad979` (F3's) | a sphere |
+
+The generated textures, each 256 by 256 px:
+
+| Texture | Id | Used by |
+| --- | --- | --- |
+| alpha gradient with holes: orange to blue, alpha 1 falling to 0.1 from left to right, and a 4 by 4 grid of fully clear round holes | `5215c681-c18c-57e8-8bd3-af3ccee67b92` | F5a, F5b, F5c |
+| asymmetric arrow: black, pointing up, a bar on its left only, a red square at the top left, on white | `b7bfffd8-2ce5-5cf8-bf48-261f6bad2d84` | F6; the night projector |
+| emissive rings: white rings and a cross on black | `1c66f06b-b68f-5cf9-a00b-d4a642b6ac8d` | F7 and its night copy |
+| bricks base colour | `6f92ac85-1e58-5790-ac81-39aaae20f43f` | F8 |
+| bricks normal map (tangent space, OpenGL: +Y up) | `53df6bbd-759d-52e5-aa6c-89e47c8a53cd` | F8 |
+| bricks occlusion, roughness, metallic | `c3e67801-86da-5650-be80-b6912ce004d3` | F8 |
+
+**At night, in region 04** (feature `materials/pbr-night`):
+
+- **A copy of F7:** `F7 emissive (night copy)` at 14, 126, 32.15.
+- **An F1 sphere under a point light:** `F1 sphere under a point light` at 90, 222, 33. The lamp (`Night lamp over the F1 sphere`, at 90, 222, 37) is 3 m above the sphere's top, with radius 6, intensity 1 and falloff 0.5.
+- **An F1 sphere under a projector:** `F1 sphere under a projector` at 12, 64, 33. The projector (`Night projector over the F1 sphere`, at 12, 64, 37) points straight down, with the same light, the arrow texture and a field of view of 1.0.
+
+The builder puts each of the three at the clearest level, dry place left once everything else in 04 stands. Each is outside the 28 m reach the lab asks around every one of the region's own projectors, and at least 20 m from the other two. The nearest other object or light is 13 m from the F7 copy, 13.19 m from the lamp's sphere and 14.14 m from the projector's sphere: the manifest's `clearanceMetres`. Region 04 is full (200 lamps in a spiral, the projector cases, the scene), and no place in it is farther from everything than that.
 
 ## Left out, and why
 
@@ -259,6 +315,25 @@ hovercraft are thinner than a metre and never do. If a steady stream of `Prim` n
 a free physical prim with a vehicle type: the physics tests `AVehicleLinearMotorMovesItInTheMotorsDirection` and `AVehicleHoverHoldsItsHeight` run with none).
 
 **Hand proof** (needs a viewer; the dynamics are not tested by a machine): see [what to look at](#hand-proof-what-the-owner-or-controller-must-do), item 6.
+
+## PBR terrain: `region-lab-0d`
+
+`Map Lab PBR Terrain` (cell 1010,1030, HTTP and UDP 9014, admin API 9716) is a region whose ground a map renderer must draw from a PBR terrain material set. It holds nothing else: no objects and no plants.
+
+**The ground** is gentle hills from 23 m at the south-west corner to 69.4 m at the north-east, with a swell of 3 m. The water is at 20 m, so nothing is under it. A region's four slots blend from one to the next over the default 10 m to 70 m, and this ground covers nearly all of it (23 m to 69.4 m), so all four materials show.
+
+**The material set** (`LabPbr.TerrainSet`; the archive's `terrain-materials/` entry), one textured material in each slot:
+
+| Slot | Material | Base colour texture | Other textures |
+| --- | --- | --- | --- |
+| 1 | rock `12c8a404-fa14-5e68-9040-ab4ecb4097ed`: factors base 1, metallic 1, roughness 1 | grey rock with darker cracks `365ffba6-ba7d-55e5-8932-3a61c613f0eb` | normal map `d6d78ee5-f8c9-59d8-b8f0-3bba366790d0`; ORM `0706102e-f2cb-59cf-a921-5b0c7243ffaa` (B metallic 0.1) |
+| 2 | grass `9f9f26d3-fc53-5af5-b265-eb9f6e00e6ae`: metallic 0, roughness 1 | green grass `8343775b-d9b2-5bc3-aaba-8c534cefc177` | none |
+| 3 | sand `4b3d4644-0d33-5479-8b70-9d20dcf5d2eb`: metallic 0, roughness 1 | pale sand with ripples `87beeaba-baea-5f6d-ad42-2c475ea7d2eb` | none |
+| 4 | soil `1a122e2b-fc3f-52bf-9d69-113b8f116138`: metallic 0, roughness 1 | dark soil with pebbles `32aac81b-2bf8-5c16-9a94-39d83466cd7a` | none |
+
+Every texture is generated by the builder, 256 by 256 px.
+
+**One override, on slot 2** (face 1): scale (2, 2) and rotation 30 degrees. It is set the same on the base colour, normal, metallic-roughness and emissive transforms, the way a viewer's Terrain tab writes an override. The manifest says so under `terrain.overrides`. The legacy terrain textures are the grid's four defaults, for a viewer that does not draw PBR terrain.
 
 ## Offline and crashed: `region-lab-09` and `region-lab-0a`
 

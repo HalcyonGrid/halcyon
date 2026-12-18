@@ -25,9 +25,12 @@ namespace Halcyon.SeedBuilder
 
         /// <summary>The four terrain textures of the archive's settings.</summary>
         public UUID[] TerrainTextures { get; init; }
+
+        /// <summary>The terrain samples a captured terrain patch wrote over the lab's own ground (<see cref="Captured"/>).</summary>
+        public int TerrainPatchSamples { get; init; }
     }
 
-    /// <summary>Builds the lab's regions (brief 107, stage 1: 01 to 06, 09, 0a and 0b; the motion region 0c).</summary>
+    /// <summary>Builds the lab's regions (brief 107, stage 1: 01 to 06, 09, 0a and 0b; the motion region 0c; the textured PBR terrain 0d).</summary>
     public static class LabBuild
     {
         private static readonly Dictionary<int, float[,]> s_heights = new Dictionary<int, float[,]>();
@@ -79,11 +82,14 @@ namespace Halcyon.SeedBuilder
                     LabShapes.Build(lab);
                     LabPlants.BuildGrove(lab);
                     LabPlants.BuildEdges(lab);
+                    // The lab's only trees of the code viewers do not draw (111), at known places.
+                    LabPlants.BuildNotDrawn(lab);
                     break;
                 case 0x03:
                     LabMaterials.Build(lab);
                     LabPlants.BuildGrove(lab);
                     LabPlants.BuildEdges(lab);
+                    LabPbr.BuildPanels(lab);
                     break;
                 case 0x09:
                 case 0x0a:
@@ -96,6 +102,9 @@ namespace Halcyon.SeedBuilder
                     // The motion region: plain ground, and everything that moves (bots, vehicles, physical prims) with the control that stops it.
                     LabMotion.Build(lab);
                     break;
+                case 0x0d:
+                    // The textured PBR terrain: terrain and its material set only, no objects.
+                    break;
                 default:
                     LabScene.Build(lab);
                     LabEdgeKit.Build(lab, HeightsOf);
@@ -105,13 +114,26 @@ namespace Halcyon.SeedBuilder
                     {
                         LabLamps.Build(lab);
                         LabProjectors.Build(lab, HeightsOf);
+                        // After the projectors, which are placed by a search over what already stands.
+                        LabPbr.BuildNight(lab);
                     }
                     if (region.Number == 0x07 || region.Number == 0x08)
                         LabPlants.BuildParcelBoundaries(lab);
                     break;
             }
 
-            UUID[] materials = region.Number == 0x01 ? TerrainMaterialSet(lab) : null;
+            // What was built by hand in the developer grid and is now part of the seed, last, so that nothing above moves; the ground under it is patched after every object stands.
+            foreach (CapturedObject captured in Captured.Add(lab.Builder, "lab-" + region.Hex))
+                lab.Cite(Captured.Feature, captured.Group, false, ("source", captured.File), ("capturedFrom", "the developer grid, 2026-12-17"), ("physical", (captured.Group.RootPart.ObjectFlags & (uint)PrimFlags.Physics) != 0),
+                    ("ownerAccount", captured.Group.RootPart.OwnerID.ToString()), ("creatorAccount", captured.Group.RootPart.CreatorID.ToString()));
+            int patched = Captured.ApplyTerrain(content, "lab-" + region.Hex, lab.Heights);
+
+            UUID[] materials = null;
+            List<Halcyon.Framework.Materials.GltfOverride> overrides = null;
+            if (region.Number == 0x01)
+                materials = TerrainMaterialSet(lab);
+            else if (region.Number == 0x0d)
+                (materials, overrides) = LabPbr.TerrainSet(lab);
             double water = LabTerrain.WaterOf(region);
             UUID[] textures = region.Number == 0x01
                 ? new[] { DefaultTextures.Grass, DefaultTextures.Cobbles, DefaultTextures.GraniteBlock, DefaultTextures.Bricks }
@@ -119,8 +141,8 @@ namespace Halcyon.SeedBuilder
 
             // A settings entry only where the lab region differs from a new region (its water height or its terrain textures).
             bool settings = water != LabTerrain.DefaultWater || region.Number == 0x01;
-            BuiltRegion archive = lab.Builder.FinishLab(region.ArchiveName, "lab-" + region.Hex, lab.Heights, settings ? new LabSettings(water, textures) : null, materials, LabEnvironments.EntryXml(region.Number));
-            return new LabBuilt { Region = region, Archive = archive, Records = lab.Records, NotedAssets = lab.NotedAssets, Heights = lab.Heights, Water = water, TerrainTextures = textures };
+            BuiltRegion archive = lab.Builder.FinishLab(region.ArchiveName, "lab-" + region.Hex, lab.Heights, settings ? new LabSettings(water, textures) : null, materials, LabEnvironments.EntryXml(region.Number), overrides, patched);
+            return new LabBuilt { Region = region, Archive = archive, Records = lab.Records, NotedAssets = lab.NotedAssets, Heights = lab.Heights, Water = water, TerrainTextures = textures, TerrainPatchSamples = patched };
         }
     }
 }

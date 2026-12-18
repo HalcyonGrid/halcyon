@@ -50,6 +50,8 @@ namespace Halcyon.SeedBuilder.Tests
 
         private static readonly UUID TestAccount = new UUID("5d8a2c10-0000-4000-8000-000000ac0001");
 
+        private static readonly UUID TestFriend = new UUID("5d8a2c10-0000-4000-8000-000000ac0002");
+
         private static string s_root;
         private static string s_output;
         private static ContentFiles s_content;
@@ -83,14 +85,14 @@ namespace Halcyon.SeedBuilder.Tests
         // ---- the table -----------------------------------------------------------------------------------
 
         [Test]
-        public void TheTableHasTwelveRegionsAtTheCellsTheBriefGives()
+        public void TheTableHasThirteenRegionsAtTheCellsTheBriefGives()
         {
             (int number, string name, int x, int y)[] expected =
             {
                 (0x01, "Map Lab Terrain", 1010, 1000), (0x02, "Map Lab Shapes", 1010, 1010), (0x03, null, 1010, 1020), (0x04, "Map Lab Night", 1020, 1000), (0x05, "Map Lab Fog", 1021, 1000), (0x06, "Map Lab Dusk", 1020, 1001),
-                (0x07, "Map Lab Parcels", 1020, 1010), (0x08, "Map Lab Parcels Locked", 1030, 1010), (0x09, "Map Lab Offline", 1022, 1000), (0x0a, "Map Lab Crashed", 1022, 1001), (0x0b, "Map Lab Edge", 1021, 1001), (0x0c, "Map Lab Motion", 1040, 1010),
+                (0x07, "Map Lab Parcels", 1020, 1010), (0x08, "Map Lab Parcels Locked", 1030, 1010), (0x09, "Map Lab Offline", 1022, 1000), (0x0a, "Map Lab Crashed", 1022, 1001), (0x0b, "Map Lab Edge", 1021, 1001), (0x0c, "Map Lab Motion", 1040, 1010), (0x0d, "Map Lab PBR Terrain", 1010, 1030),
             };
-            Assert.That(LabWorld.Regions, Has.Count.EqualTo(12));
+            Assert.That(LabWorld.Regions, Has.Count.EqualTo(13));
             foreach ((int number, string name, int x, int y) in expected)
             {
                 LabRegion region = LabWorld.ByNumber(number);
@@ -108,12 +110,12 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void SixRegionsAreIsolatedAndSixFormTheBlockOfAdjacentCells()
+        public void SevenRegionsAreIsolatedAndSixFormTheBlockOfAdjacentCells()
         {
             // Computed from the table: the isolated ones have no lab region within one cell; the block's six are a 3 by 2 block, every region of which has a neighbour east or west, one north or south and one diagonally (a 3 by 2 block
             // cannot have every region within one cell of every other: the two ends are two cells apart).
             LabRegion[] isolated = LabWorld.Regions.Where(r => r.Group == LabGroup.Isolated).ToArray();
-            Assert.That(isolated.Select(r => r.Number), Is.EquivalentTo(new[] { 1, 2, 3, 7, 8, 0x0c }));
+            Assert.That(isolated.Select(r => r.Number), Is.EquivalentTo(new[] { 1, 2, 3, 7, 8, 0x0c, 0x0d }));
             foreach (LabRegion region in isolated)
                 Assert.That(LabWorld.Surrounding(region), Is.Empty, region.Name + " has a lab region within one cell");
 
@@ -164,9 +166,9 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void TheBuildHoldsAllTwelveRegionsInTheOrderOfTheTable()
+        public void TheBuildHoldsAllThirteenRegionsInTheOrderOfTheTable()
         {
-            Assert.That(s_lab.Select(l => l.Region.Number), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c }));
+            Assert.That(s_lab.Select(l => l.Region.Number), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d }));
         }
 
         // ---- the build -------------------------------------------------------------------------------------
@@ -239,9 +241,10 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void EveryObjectsNameIsUniqueInItsRegionBecauseTheLoadAssignsNewIdentifiersAndTheNameIsHowTheDatabaseIsMatched()
         {
+            // The builder's own objects. A captured object (deploy/compose/seed/captured/) keeps the name it had in the developer grid, often "Primitive": it is matched by its name and its position.
             foreach (LabBuilt lab in s_lab)
             {
-                string[] names = lab.Archive.Objects.Select(g => g.Name).ToArray();
+                string[] names = lab.Archive.Seeded.Select(g => g.Name).ToArray();
                 Assert.That(names, Is.Unique, lab.Region.Name);
             }
         }
@@ -249,8 +252,9 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void EveryPrimIsOwnedAndCreatedByTheTestAccount()
         {
+            // The builder's own objects; a captured object keeps the owner it had in the developer grid, one of the two test accounts (MapLabCapturedTests).
             foreach (LabBuilt lab in s_lab)
-                foreach (SceneObjectPart part in lab.Archive.Objects.SelectMany(g => g.GetParts()))
+                foreach (SceneObjectPart part in lab.Archive.Seeded.SelectMany(g => g.GetParts()))
                 {
                     Assert.That(part.OwnerID, Is.EqualTo(TestAccount), part.Name);
                     Assert.That(part.CreatorID, Is.EqualTo(TestAccount), part.Name);
@@ -280,6 +284,7 @@ namespace Halcyon.SeedBuilder.Tests
             ArchiverModule archiver = new ArchiverModule();
             archiver.Initialize(scene, config);
             ((TestCommunicationsManager)scene.CommsManager).Profiles.Set(TestAccount, 0);
+            ((TestCommunicationsManager)scene.CommsManager).Profiles.Set(TestFriend, 0); // the owner of a captured object, an account of every grid the seed is for
             result = archiver.LoadArchive(Oar(lab), true, false, null, System.Threading.CancellationToken.None, null, null, ArchiveLimits.Default);
             return scene;
         }
@@ -318,7 +323,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheWaterHeightsAre40InTerrain30InOfflineAnd20ElsewhereAndTheTexturesOfTerrainAreFourDifferentDefaultTextures()
         {
-            Assert.That(s_lab.ToDictionary(l => l.Region.Number, l => l.Water), Is.EqualTo(new Dictionary<int, double> { [1] = 40, [2] = 20, [3] = 20, [4] = 20, [5] = 20, [6] = 20, [7] = 20, [8] = 20, [9] = 30, [0x0a] = 20, [0x0b] = 20, [0x0c] = 20 }));
+            Assert.That(s_lab.ToDictionary(l => l.Region.Number, l => l.Water), Is.EqualTo(new Dictionary<int, double> { [1] = 40, [2] = 20, [3] = 20, [4] = 20, [5] = 20, [6] = 20, [7] = 20, [8] = 20, [9] = 30, [0x0a] = 20, [0x0b] = 20, [0x0c] = 20, [0x0d] = 20 }));
             Assert.That(Lab(1).TerrainTextures, Is.Unique);
             Assert.That(Lab(1).TerrainTextures.All(t => DefaultTextures.Names.ContainsKey(t)), Is.True, "default textures of the grid");
             Assert.That(Lab(1).TerrainTextures.Intersect(new[] { Halcyon.Framework.RegionSettings.DEFAULT_TERRAIN_TEXTURE_1, Halcyon.Framework.RegionSettings.DEFAULT_TERRAIN_TEXTURE_2 }), Is.Empty);
@@ -343,7 +348,8 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void RegionOneHoldsTheTerrainExtremesTheBriefAsksFor()
         {
-            float[,] h = Lab(1).Heights;
+            // The builder's own ground; the archive's is this with the captured patch over it (MapLabCapturedTests).
+            float[,] h = LabTerrain.Heights(Lab(1).Region);
             Assert.That(h[20, 20], Is.EqualTo(40f), "a plateau at exactly the water height");
             Assert.That(h[60, 20], Is.EqualTo(40.01f).Within(1e-4), "one 0.01 m above it");
             Assert.That(h[100, 20], Is.EqualTo(39.99f).Within(1e-4), "and one 0.01 m below");
@@ -667,11 +673,11 @@ namespace Halcyon.SeedBuilder.Tests
 
         // ---- the plants -------------------------------------------------------------------------------------------
 
-        // Every region has plants but the terrain region (01: nothing at all) and the motion region (0c: plain ground, only what moves).
-        private static bool HasPlants(LabBuilt lab) { return lab.Region.Number != 1 && lab.Region.Number != 0x0c; }
+        // Every region has plants but the terrain region (01: nothing at all) the motion region (0c: plain ground, only what moves) and the PBR terrain region (0d: terrain and nothing on it).
+        private static bool HasPlants(LabBuilt lab) { return lab.Region.Number != 1 && lab.Region.Number != 0x0c && lab.Region.Number != 0x0d; }
 
         [Test]
-        public void EveryRegionWithPlantsHoldsEveryTreeSpeciesEveryGrassTypeAndAllThreePlantObjectTypes()
+        public void EveryRegionWithPlantsHoldsEveryTreeSpeciesAndEveryGrassTypeInTheCodesViewersDraw()
         {
             Assert.That(LabPlants.TreeSpecies.Length, Is.GreaterThanOrEqualTo(20), "the library defines the species");
             foreach (LabBuilt lab in s_lab)
@@ -682,10 +688,11 @@ namespace Halcyon.SeedBuilder.Tests
                     Assert.That(plants, Is.Empty);
                     continue;
                 }
-                foreach (PCode code in new[] { PCode.Tree, PCode.NewTree })
-                    foreach (Tree species in LabPlants.TreeSpecies)
-                        foreach (bool large in new[] { false, true })
-                            Assert.That(plants.Any(p => p.RootPart.Shape.PCode == (byte)code && p.RootPart.Shape.State == (byte)species && IsLarge(p) == large), Is.True, lab.Region.Name + " " + code + " " + species + " " + (large ? "large" : "default"));
+                foreach (Tree species in LabPlants.TreeSpecies)
+                    foreach (bool large in new[] { false, true })
+                        Assert.That(plants.Any(p => p.RootPart.Shape.PCode == (byte)PCode.Tree && p.RootPart.Shape.State == (byte)species && IsLarge(p) == large), Is.True, lab.Region.Name + " " + species + " " + (large ? "large" : "default"));
+                Assert.That(plants.Select(p => p.RootPart.Shape.PCode).Distinct().OrderBy(c => c), Is.EqualTo(lab.Region.Number == 2 ? new byte[] { 95, 111, 255 } : new byte[] { 95, 255 }),
+                    lab.Region.Name + ": grass and the tree code viewers draw; the code they do not draw (111) only in region 02's two samples");
                 foreach (Grass species in LabPlants.GrassSpecies)
                     foreach (bool large in new[] { false, true })
                         Assert.That(plants.Any(p => p.RootPart.Shape.PCode == (byte)PCode.Grass && p.RootPart.Shape.State == (byte)species && IsLarge(p) == large), Is.True, lab.Region.Name + " " + species + " " + (large ? "large" : "default"));
@@ -693,6 +700,31 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         private static bool IsLarge(SceneObjectGroup plant) { return plant.RootPart.Scale.X > 6f || (plant.RootPart.Shape.PCode == (byte)PCode.Grass && plant.RootPart.Scale.X > 2f); }
+
+        [Test]
+        public void TheOnlyTreesOfTheCodeViewersDoNotDrawAreRegionTwosTwoOaksOnOpenGround()
+        {
+            // Viewers make no object for PCode 111 (Firestorm LLViewerObject::createObject: LL_PCODE_TREE_NEW returns NULL), so the lab has two, at known places, and no more.
+            SceneObjectGroup[] notDrawn = s_lab.SelectMany(l => l.Archive.Objects).Where(g => g.RootPart.Shape.PCode == (byte)PCode.NewTree).ToArray();
+            Assert.That(notDrawn.Select(g => g.RootPart.Name), Is.EquivalentTo(new[] { "Tree (code 111, not drawn) Oak sample 1", "Tree (code 111, not drawn) Oak large sample 2" }));
+            LabBuilt shapes = Lab(2);
+            Assert.That(notDrawn.All(g => shapes.Archive.Objects.Contains(g)), Is.True, "both in region 02");
+            LabRecord[] cited = shapes.Records.Where(r => r.Feature == LabPlants.NotDrawn).ToArray();
+            Assert.That(cited.Select(r => r.Group), Is.EquivalentTo(notDrawn));
+            foreach (((float x, float y, bool large), int i) in LabPlants.NotDrawnPlaces.Select((p, i) => (p, i)))
+            {
+                SceneObjectGroup tree = notDrawn.Single(g => g.RootPart.Name.EndsWith("sample " + (i + 1), StringComparison.Ordinal));
+                Assert.That((tree.RootPart.GroupPosition.X, tree.RootPart.GroupPosition.Y), Is.EqualTo((x, y)));
+                Assert.That(tree.RootPart.Shape.State, Is.EqualTo((byte)Tree.Oak));
+                Assert.That(IsLarge(tree), Is.EqualTo(large));
+                foreach (SceneObjectPart other in shapes.Archive.Objects.Where(g => !notDrawn.Contains(g)).SelectMany(g => g.GetParts()).Where(p => Math.Max(p.Scale.X, p.Scale.Y) < 200))
+                {
+                    Vector3 c = other.IsRootPart() ? other.GroupPosition : other.GroupPosition + other.OffsetPosition * other.ParentGroup.RootPart.RotationOffset;
+                    double apart = Math.Sqrt((c.X - x) * (c.X - x) + (c.Y - y) * (c.Y - y)) - Math.Max(other.Scale.X, other.Scale.Y) / 2.0 - Math.Max(tree.RootPart.Scale.X, tree.RootPart.Scale.Y) / 2.0;
+                    Assert.That(apart, Is.GreaterThanOrEqualTo(20.0), tree.RootPart.Name + " and " + other.Name + ": open ground round it, so an empty place is plainly empty");
+                }
+            }
+        }
 
         [Test]
         public void TheGroveHasOneOnTheHighestGroundOneOnTheWaterLineAndOneInThePondInEveryRegionWithPlants()
@@ -775,7 +807,7 @@ namespace Halcyon.SeedBuilder.Tests
         public void TheManifestNamesTheRegionsTheirPlaceTheirPortsAndTheirCounts()
         {
             Assert.That(s_manifest.GetProperty("owner").GetString(), Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0001"));
-            Assert.That(s_manifest.GetProperty("regions").GetArrayLength(), Is.EqualTo(12));
+            Assert.That(s_manifest.GetProperty("regions").GetArrayLength(), Is.EqualTo(13));
             foreach (LabBuilt lab in s_lab)
             {
                 JsonElement r = RegionOfManifest(lab.Region);
@@ -800,17 +832,22 @@ namespace Halcyon.SeedBuilder.Tests
                 Scene scene = Load(lab, out ArchiveLoadResult result);
                 try
                 {
-                    // The load gives every object a new identifier (so that an archive can be loaded twice), so the cited object is found by its name, which is unique in its region.
-                    Dictionary<string, SceneObjectGroup> loaded = scene.GetEntities().OfType<SceneObjectGroup>().ToDictionary(g => g.Name);
+                    // The load gives every object a new identifier (so that an archive can be loaded twice), so the cited object is found by its name, which is unique in its region among the builder's
+                    // own objects; a captured one may share its name with others, and is the one of that name at its position.
+                    ILookup<string, SceneObjectGroup> byName = scene.GetEntities().OfType<SceneObjectGroup>().ToLookup(g => g.Name);
                     int checkedObjects = 0;
                     foreach (JsonElement feature in RegionOfManifest(lab.Region).GetProperty("features").EnumerateArray())
                         foreach (JsonElement cited in feature.GetProperty("objects").EnumerateArray())
                         {
-                            Assert.That(loaded.TryGetValue(cited.GetProperty("name").GetString(), out SceneObjectGroup group), Is.True, lab.Region.Name + " " + cited.GetProperty("name").GetString() + " is not in the region");
                             double[] position = cited.GetProperty("position").EnumerateArray().Select(e => e.GetDouble()).ToArray();
-                            Assert.That(group.RootPart.GroupPosition.X, Is.EqualTo(position[0]).Within(0.002), cited.GetProperty("name").GetString());
-                            Assert.That(group.RootPart.GroupPosition.Y, Is.EqualTo(position[1]).Within(0.002), cited.GetProperty("name").GetString());
-                            Assert.That(group.RootPart.GroupPosition.Z, Is.EqualTo(position[2]).Within(0.002), cited.GetProperty("name").GetString());
+                            Vector3 at = new Vector3((float)position[0], (float)position[1], (float)position[2]);
+                            SceneObjectGroup group = byName[cited.GetProperty("name").GetString()].OrderBy(g => Vector3.Distance(g.RootPart.GroupPosition, at)).FirstOrDefault();
+                            Assert.That(group, Is.Not.Null, lab.Region.Name + " " + cited.GetProperty("name").GetString() + " is not in the region");
+                            // A captured physical object resting on the ground may be lifted out of it by the physics when it is added (by 0.01 m in one case): it is a physical object, not a fixture.
+                            double within = feature.GetProperty("feature").GetString() == Captured.Feature && cited.GetProperty("physical").GetBoolean() ? 0.05 : 0.002;
+                            Assert.That(group.RootPart.GroupPosition.X, Is.EqualTo(position[0]).Within(within), cited.GetProperty("name").GetString());
+                            Assert.That(group.RootPart.GroupPosition.Y, Is.EqualTo(position[1]).Within(within), cited.GetProperty("name").GetString());
+                            Assert.That(group.RootPart.GroupPosition.Z, Is.EqualTo(position[2]).Within(within), cited.GetProperty("name").GetString());
                             Assert.That(group.GetParts().Count, Is.EqualTo(cited.GetProperty("parts").GetInt32()));
 
                             if (cited.TryGetProperty("reaches", out JsonElement reaches))
@@ -858,7 +895,7 @@ namespace Halcyon.SeedBuilder.Tests
         public void TheManifestIsAFixedSizeAndHoldsEveryCitedPlant()
         {
             Assert.That(RegionOfManifest(Lab(2).Region).GetProperty("features").EnumerateArray().Single(f => f.GetProperty("feature").GetString() == LabPlants.Grove).GetProperty("count").GetInt32(),
-                Is.EqualTo((LabPlants.TreeSpecies.Length * 4) + (LabPlants.GrassSpecies.Length * 2)));
+                Is.EqualTo((LabPlants.TreeSpecies.Length * 2) + (LabPlants.GrassSpecies.Length * 2)), "every species at two scales, trees in the one code viewers draw");
         }
     }
 }

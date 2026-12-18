@@ -41,7 +41,7 @@ namespace Halcyon.DevGrid.Tests
             return next.Success ? text.Substring(start.Index, start.Length + next.Index) : text.Substring(start.Index);
         }
 
-        private static readonly string[] LabNumbers = { "01", "02", "03", "04", "05", "06", "07", "08", "09", "0a", "0b", "0c" };
+        private static readonly string[] LabNumbers = { "01", "02", "03", "04", "05", "06", "07", "08", "09", "0a", "0b", "0c", "0d" };
 
         [Test]
         public void OnlyTheOfflineAndTheCrashedRegionAreNotRestartedAndThatIsWhyAKilledOneStaysDown()

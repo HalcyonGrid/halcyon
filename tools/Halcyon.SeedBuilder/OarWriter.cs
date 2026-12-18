@@ -43,7 +43,7 @@ namespace Halcyon.SeedBuilder
                     if (region.EnvironmentXml != null)
                         tar.WriteFile(ArchiveConstants.ENVIRONMENT_PATH + (region.EntryName ?? region.Name) + ".xml", Encoding.UTF8.GetBytes(region.EnvironmentXml));
                     if (region.TerrainMaterials != null)
-                        tar.WriteFile(ArchiveConstants.TERRAIN_MATERIALS_PATH + (region.EntryName ?? region.Name) + ".xml", Encoding.UTF8.GetBytes(Halcyon.Region.CoreModules.World.Archiver.TerrainMaterialArchive.Write(region.TerrainMaterials, new System.Collections.Generic.List<Halcyon.Framework.Materials.GltfOverride>())));
+                        tar.WriteFile(ArchiveConstants.TERRAIN_MATERIALS_PATH + (region.EntryName ?? region.Name) + ".xml", Encoding.UTF8.GetBytes(Halcyon.Region.CoreModules.World.Archiver.TerrainMaterialArchive.Write(region.TerrainMaterials, region.TerrainMaterialOverrides)));
                     tar.WriteFile(TerrainEntryName(region), Terrain(region.Heights));
 
                     foreach (SeedAsset asset in region.Assets)

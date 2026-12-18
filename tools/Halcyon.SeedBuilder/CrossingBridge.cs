@@ -70,7 +70,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The manifest's account of the bridge in <paramref name="region"/>: its line and global extent, and every object with its name, prims, whether it is transparent and its text; null for a region without it.</summary>
         public static object Manifest(BuiltRegion region)
         {
-            List<SceneObjectGroup> objects = region.Objects.Where(o => o.RootPart.Name.StartsWith(Prefix, StringComparison.Ordinal)).ToList();
+            List<SceneObjectGroup> objects = region.Seeded.Where(o => o.RootPart.Name.StartsWith(Prefix, StringComparison.Ordinal)).ToList();
             if (objects.Count == 0)
                 return null;
 

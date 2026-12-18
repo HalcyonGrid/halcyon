@@ -159,7 +159,7 @@ On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
 | 8002 | login (the user server); `HALCYON_LOGIN_PORT` changes the host side |
 | 9000 TCP and UDP | Test Region A: HTTP and the viewers' UDP port |
 | 9001 TCP and UDP | Test Region B |
-| 9002 to 9013 TCP and UDP | the map lab's regions, `region-lab-NN` at 9002 + NN - 1 (`HALCYON_REGION_LAB_NN_PORT` moves the host side) |
+| 9002 to 9014 TCP and UDP | the map lab's regions, `region-lab-NN` at 9002 + NN - 1 (`HALCYON_REGION_LAB_NN_PORT` moves the host side) |
 | 8000 | Aperture, textures and meshes |
 | 8004 | The inventory service's viewer port: the inventory capabilities (AISv3). Its internal port 8005, where the regions register capabilities and the health endpoints are, is not published |
 | 8009 | The grid pages: splash, terms, about, help, destinations and status, public with no token ([docs/grid-pages.md](../../docs/grid-pages.md)); `HALCYON_PAGES_PORT` changes the host side. `get_grid_info` points viewers at it, from `HALCYON_PUBLIC_HOST` |
@@ -350,6 +350,6 @@ service is healthy, both regions are in the grid database and answer their three
 the console, logs it in, reads its inventory through the AISv3 capability the login's seed offers on port 8004, stops a region and checks it exited 0 inside its grace period, and takes everything down.
 `SeededGridTests` brings the grid up with the seed world and checks the objects in `halcyon_rdb` against `artifacts/seed/manifest.json`, that they are Test User's, that a restart does not load the archive again and
 that a region with content and no marker is not seeded over; a grid without it holds no objects.
-It needs ports 8000, 8002, 8004 and 9000 to 9013 on 127.0.0.1 free, so stop this grid first.
+It needs ports 8000, 8002, 8004 and 9000 to 9014 on 127.0.0.1 free, so stop this grid first.
 `ApertureScaleTests` does the same for the two-instance overlay above, in a project of its own with every published port
 moved (18000 to 18010, 19000, 19001, 19010 to 19018), so it can run beside a grid you have up.

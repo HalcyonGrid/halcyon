@@ -60,7 +60,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The manifest's account of the platform in <paramref name="region"/>: its lane, home and the far end of its travel in global metres, the speed and travel, and each object's name, text and whether it is physical; null for a region without it.</summary>
         public static object Manifest(BuiltRegion region)
         {
-            List<SceneObjectGroup> objects = region.Objects.Where(o => o.RootPart.Name == PlatformName || o.RootPart.Name == SignName).ToList();
+            List<SceneObjectGroup> objects = region.Seeded.Where(o => o.RootPart.Name == PlatformName || o.RootPart.Name == SignName).ToList();
             if (objects.Count == 0)
                 return null;
 

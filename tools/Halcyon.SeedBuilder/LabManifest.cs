@@ -82,6 +82,16 @@ namespace Halcyon.SeedBuilder
                     lowest = R(lowest),
                     highest = R(highest),
                     textures = b.TerrainTextures.Select(t => t.ToString()).ToArray(),
+                    materials = b.Archive.TerrainMaterials?.Select(t => t.ToString()).ToArray(),
+                    overrides = b.Archive.TerrainMaterialOverrides.Select(o => new
+                    {
+                        slot = o.Face + 1,
+                        face = o.Face,
+                        scale = o.BaseColorTransform?.Scale,
+                        rotationDegrees = o.BaseColorTransform?.Rotation is float r ? Math.Round(r * 180.0 / Math.PI, 3) : (double?)null,
+                        on = "base colour, normal, metallic-roughness and emissive transforms alike",
+                    }).ToArray(),
+                    capturedPatchSamples = b.TerrainPatchSamples,
                 },
                 environment = LabEnvironments.Summary(r.Number),
                 parcels = LabLand.Has(r.Number) ? "see land: the parcels of the region's land file (an archive carries none)" : "one parcel over the whole region: an archive carries no parcels (the loader neither reads nor writes land data)",

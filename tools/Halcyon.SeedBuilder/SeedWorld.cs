@@ -61,6 +61,7 @@ namespace Halcyon.SeedBuilder
             PhysicalObjects(b);
             MeshRamp(b);
             ContentsTest.Build(b);
+            Captured.Add(b, "region-a");
 
             return b.Finish("region-a.oar", 0);
         }
@@ -75,6 +76,7 @@ namespace Halcyon.SeedBuilder
             Teleporter(b, "Teleporter to Region A", "teleport-to-a", 32f, 122f, "Touch: the map opens at Region A.", 255, 190, 120);
             HelloBox(b, 40f, 122f);
             WalkField.Build(b);
+            Captured.Add(b, "region-b");
 
             return b.Finish("region-b.oar", 1);
         }

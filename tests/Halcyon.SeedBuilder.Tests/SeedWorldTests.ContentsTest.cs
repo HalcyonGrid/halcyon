@@ -42,7 +42,7 @@ namespace Halcyon.SeedBuilder.Tests
 
             Assert.That(box.RootPart.Text, Is.EqualTo(ContentsTestHover));
             Assert.That(box.RootPart.Text.Length, Is.LessThanOrEqualTo(254), "hover text is cut at 254 characters");
-            Assert.That(B.Objects.Any(o => o.RootPart.Name == box.RootPart.Name), Is.False, "one box, in region A");
+            Assert.That(B.Seeded.Any(o => o.RootPart.Name == box.RootPart.Name), Is.False, "one box, in region A");
             Assert.That(box.GetParts().Count, Is.EqualTo(1));
             Assert.That(box.RootPart.OwnerID, Is.EqualTo(SeedIdsTestAccount));
             Assert.That(box.RootPart.CreatorID, Is.EqualTo(SeedIdsTestAccount));

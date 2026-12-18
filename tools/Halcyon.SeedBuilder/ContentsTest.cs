@@ -134,7 +134,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The manifest's account of the box in <paramref name="region"/> (its name, item count, hover text and place), or null for a region that has none.</summary>
         public static object Manifest(BuiltRegion region)
         {
-            SceneObjectGroup box = region.Objects.FirstOrDefault(o => o.RootPart.Name == ObjectName);
+            SceneObjectGroup box = region.Seeded.FirstOrDefault(o => o.RootPart.Name == ObjectName);
             if (box == null)
                 return null;
 

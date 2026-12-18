@@ -132,9 +132,15 @@ namespace Halcyon.ContainerTests
                 int stored = int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + id + "' AND Name NOT LIKE '" + EdgePhysical + "'").Trim()); // one query: a box moving between two would be counted wrongly
                 Assert.That(stored, Is.EqualTo(prims), who + " does not hold the prims of its archive (the physical edge boxes aside)\n" + Logs(who));
                 if (prims > 0)
-                    Assert.That(Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Trim(), Is.EqualTo(TestAccount + "\t" + TestAccount), who);
+                {
+                    // The test account's, and a captured object's (deploy/compose/seed/captured/) the owner and creator it had in the developer grid, one of the two test accounts.
+                    string[] owners = new[] { TestAccount + "\t" + TestAccount }.Concat(region.GetProperty("features").EnumerateArray().Where(f => f.GetProperty("feature").GetString() == "captured/hand-made")
+                        .SelectMany(f => f.GetProperty("objects").EnumerateArray()).Select(o => o.GetProperty("ownerAccount").GetString() + "\t" + o.GetProperty("creatorAccount").GetString())).Distinct().OrderBy(o => o, StringComparer.Ordinal).ToArray();
+                    string[] storedOwners = Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Trim()).OrderBy(o => o, StringComparer.Ordinal).ToArray();
+                    Assert.That(storedOwners, Is.EqualTo(owners), who);
+                }
 
-                // The plants are stored as the simulator stores them: the shape table (primshapes, keyed by the prim's UUID) holds PCode 255, 111 or 95 and the species in State.
+                // The plants are stored as the simulator stores them: the shape table (primshapes, keyed by the prim's UUID) holds PCode 255, 111 (region 02's two samples only) or 95 and the species in State.
                 int plants = region.GetProperty("counts").GetProperty("plants").GetInt32();
                 string ofRegion = "UUID IN (SELECT UUID FROM prims WHERE RegionUUID = '" + id + "')";
                 Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM primshapes WHERE PCode IN (255, 111, 95) AND " + ofRegion).Trim()), Is.EqualTo(plants), who + " plants");

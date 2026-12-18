@@ -10,8 +10,8 @@ namespace Halcyon.ContainerTests
     /// </summary>
     internal static class MapLab
     {
-        /// <summary>The lab numbers of the regions that are services of the grid: all twelve, in the order the compose files list them (01 to 06, 09, 0a, 0b, 0c, then 07 and 08).</summary>
-        public static readonly string[] Numbers = { "01", "02", "03", "04", "05", "06", "09", "0a", "0b", "0c", "07", "08" };
+        /// <summary>The lab numbers of the regions that are services of the grid: all thirteen, in the order the compose files list them (01 to 06, 09, 0a, 0b, 0c, 0d, then 07 and 08).</summary>
+        public static readonly string[] Numbers = { "01", "02", "03", "04", "05", "06", "09", "0a", "0b", "0c", "0d", "07", "08" };
 
         /// <summary>The block's offline region: <c>up --wait</c> finds it ready like every other service, and <c>deploy/compose/maplab/take-down.sh</c> stops it cleanly afterwards (exit code 0).</summary>
         public const string OfflineService = "region-lab-09";
