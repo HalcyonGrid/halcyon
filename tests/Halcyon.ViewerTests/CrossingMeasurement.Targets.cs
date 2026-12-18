@@ -315,7 +315,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 CrossingRun[] g = group.ToArray();
                 CrossingRun[] valid = g.Where(Counts).ToArray();
-                text.AppendLine(Row(group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
+                text.AppendLine(Row(group.Key.Item1, group.First().Direction, g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(CrossingAnalysis.Spread(valid.Where(r => !double.IsNaN(r.DecisionX)).Select(r => (r.DecisionX - Border) * (r.East ? 1.0 : -1.0)))),
                     Cell(Of(valid, r => r.Overshoot)), Cell(Of(valid, r => r.Blackout), "0"), string.Join(" ", valid.Select(r => r.AppliedBy).Where(a => a.Length > 0).GroupBy(a => a).Select(a => a.Count() + "x" + a.Key)), Loads(g)));
             }
@@ -349,7 +349,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 CrossingRun[] g = group.ToArray();
                 CrossingRun[] valid = g.Where(r => r.Avatar != null).ToArray();
-                text.AppendLine(Row(group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
+                text.AppendLine(Row(group.Key.Item1, group.First().Direction, g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(Of(valid, r => r.HeadingChange), "0.0"), Cell(Of(valid, r => r.Lateral)), Cell(Of(valid, r => r.HeadingChangeFinal), "0.0"), Cell(Of(valid, r => r.Blackout), "0"),
                     string.Join(" ", valid.Select(r => r.AppliedBy).Where(a => a.Length > 0).GroupBy(a => a).Select(a => a.Count() + "x" + a.Key)), Loads(g)));
             }
@@ -381,7 +381,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 n++;
                 double attachments = r.PhaseMilliseconds("attachments");
-                text.AppendLine(Row(n + " (repetition " + r.Repetition + ")", r.East ? "A to B" : "B to A", r.Outcome, r.AttachmentsBrought, F(attachments, "0.0"), r.ScriptStarts.Count, Cell(CrossingAnalysis.Spread(r.ScriptStarts), "0"), r.ScriptStarts.Count == 0 ? "-" : F(attachments + r.ScriptStarts.Max(), "0"), F(r.Load, "0.0")));
+                text.AppendLine(Row(n + " (repetition " + r.Repetition + ")", r.Direction, r.Outcome, r.AttachmentsBrought, F(attachments, "0.0"), r.ScriptStarts.Count, Cell(CrossingAnalysis.Spread(r.ScriptStarts), "0"), r.ScriptStarts.Count == 0 ? "-" : F(attachments + r.ScriptStarts.Max(), "0"), F(r.Load, "0.0")));
             }
             return text.ToString();
         }

@@ -94,7 +94,7 @@ namespace Halcyon.IntegrationTests.Viewer
             List<string> broken = new List<string>();
             foreach (CrossingRun r in runs)
             {
-                string who = r.Scenario + " " + (r.East ? "A to B" : "B to A") + " #" + r.Repetition;
+                string who = r.Scenario + " " + r.Direction + " #" + r.Repetition;
                 if (!r.Clean)
                 {
                     broken.Add(who + ": " + r.Outcome + " " + r.Notes);
@@ -153,8 +153,8 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         private ChildProcess m_regionA, m_regionB;
-        private string m_nameA, m_nameB, m_seedDirectory;
-        private int m_blockX;
+        protected string m_nameA, m_nameB, m_seedDirectory;
+        protected int m_blockX;
         private static readonly string s_stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         private readonly List<CrossingRun> m_runs = new List<CrossingRun>();
 
@@ -174,11 +174,45 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>
+        /// The frame the measurements are in: the side of region A the neighbour (the second region of the pair) is on. Region B of this build is to the east; an earlier release's region stands on an open side (<see cref="CrossingPreviousNeighbourTests"/>).
+        /// </summary>
+        protected virtual CrossingFrame Frame { get { return CrossingFrame.East; } }
+
+        /// <summary>What the neighbour is called in a table: "B", or the release and the side of an earlier neighbour.</summary>
+        protected virtual string PairLabel { get { return "B"; } }
+
+        /// <summary>The folder of <c>artifacts/crossing/&lt;time&gt;/</c> this fixture writes to.</summary>
+        protected virtual string ArtifactName { get { return GetType().Name; } }
+
+        /// <summary>Extra arguments of the seed builder (the earlier neighbours' fixtures ask for the ground beside region A).</summary>
+        protected virtual string[] SeedBuilderArguments { get { return Array.Empty<string>(); } }
+
+        /// <summary>Called first of the set-up, before anything is started: a fixture that cannot run says so here (<c>Assert.Ignore</c>) and one that needs something fetched fetches it.</summary>
+        protected virtual void BeforeTheRegionsStart() { }
+
+        /// <summary>Called last of the set-up, with both regions up: a fixture that wants the processes warm before it measures says so here.</summary>
+        internal virtual Task AfterTheRegionsStart() { return Task.CompletedTask; }
+
+        /// <summary>The name of the neighbour region (the second of the pair) and the region it is started as, with the archive and settings of the harness: this build's region B to the east by default.</summary>
+        protected virtual string NeighbourName { get { return "Measure B " + (m_blockX + 1); } }
+
+        protected virtual Task<ChildProcess> StartNeighbour(Action<Halcyon.Configuration.ConfigSource> configure)
+        {
+            return World.StartRegion(m_nameB, m_blockX + 1, config =>
+            {
+                config.Configs["Startup"].Set("seed_oar", Path.Combine(m_seedDirectory, "region-b.oar"));
+                configure(config);
+            });
+        }
+
         [OneTimeSetUp]
         public async Task StartTheSeedWorldInTwoRegions()
         {
+            BeforeTheRegionsStart();
+
             m_seedDirectory = Path.Combine(Path.GetTempPath(), "halcyon-crossing-measure-" + Guid.NewGuid().ToString("N"));
-            using (ChildProcess builder = new ChildProcess("Halcyon.SeedBuilder", HalcyonDatabase.RepositoryRoot, "--content", Path.Combine("deploy", "compose", "seed"), "--output", m_seedDirectory))
+            using (ChildProcess builder = new ChildProcess("Halcyon.SeedBuilder", HalcyonDatabase.RepositoryRoot, new[] { "--content", Path.Combine("deploy", "compose", "seed"), "--output", m_seedDirectory }.Concat(SeedBuilderArguments).ToArray()))
             {
                 Assert.That(builder.WaitForExit(TimeSpan.FromMinutes(2)), Is.True, "the seed builder did not finish\n" + builder.OutputTail());
                 Assert.That(builder.ExitCode, Is.EqualTo(0), builder.OutputTail());
@@ -186,18 +220,15 @@ namespace Halcyon.IntegrationTests.Viewer
 
             m_blockX = TestGrid.UniqueRegionXBlock(6) + 2;   // two unused locations on each side
             m_nameA = "Measure A " + m_blockX;
-            m_nameB = "Measure B " + (m_blockX + 1);
+            m_nameB = NeighbourName;
             // Script crossing is on (a vehicle's script goes with it, as it does on the grids this is meant to match).
-            m_regionB = await World.StartRegion(m_nameB, m_blockX + 1, config =>
-            {
-                config.Configs["Startup"].Set("seed_oar", Path.Combine(m_seedDirectory, "region-b.oar"));
-                config.Configs["Startup"].Set("AllowScriptCrossing", true);
-            });
+            m_regionB = await StartNeighbour(config => config.Configs["Startup"].Set("AllowScriptCrossing", true));
             m_regionA = await World.StartRegion(m_nameA, m_blockX, config =>
             {
                 config.Configs["Startup"].Set("seed_oar", Path.Combine(m_seedDirectory, "region-a.oar"));
                 config.Configs["Startup"].Set("AllowScriptCrossing", true);
             });
+            await AfterTheRegionsStart();
         }
 
         [OneTimeTearDown]
@@ -219,6 +250,7 @@ namespace Halcyon.IntegrationTests.Viewer
             private readonly Stopwatch m_clock = Stopwatch.StartNew();
             private readonly long m_unixMillisecondsAtStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             private readonly double m_originX, m_originY;
+            private readonly CrossingFrame m_frame;
             private readonly List<CrossingSample> m_avatar = new List<CrossingSample>();
             private readonly List<(double T, string Region)> m_avatarTimes = new List<(double, string)>();
             private readonly List<CrossingSample> m_vehicle = new List<CrossingSample>();
@@ -231,11 +263,14 @@ namespace Halcyon.IntegrationTests.Viewer
             private double m_lastStamp;
             private Simulator m_controlSim;
 
-            public Recorder(GridClient client, double originX, double originY, CrossingLatency latency)
+            /// <param name="originX">The global x of region A's south-west corner, in metres, and <paramref name="originY"/> its y.</param>
+            /// <param name="frame">What every position, velocity and yaw is in: the frame of the side the neighbour is on (<see cref="CrossingFrame"/>); the east frame is global metres from region A's corner.</param>
+            public Recorder(GridClient client, double originX, double originY, CrossingFrame frame, CrossingLatency latency)
             {
                 m_client = client;
                 m_originX = originX;
                 m_originY = originY;
+                m_frame = frame;
                 m_latency = latency;
                 m_upstream = new CrossingLatency.UpstreamQueue(latency);
                 if (latency.Active)
@@ -298,7 +333,9 @@ namespace Halcyon.IntegrationTests.Viewer
             private CrossingSample Make(Simulator sim, bool full, Vector3 position, Vector3 velocity)
             {
                 Utils.LongToUInts(sim.Handle, out uint west, out uint south);
-                return new CrossingSample(Stamp(), sim.Name, full, west - m_originX + position.X, south - m_originY + position.Y, position.Z, velocity.X, velocity.Y, velocity.Z);
+                (double x, double y) = m_frame.ToFrame(west - m_originX + position.X, south - m_originY + position.Y);
+                (double vx, double vy) = m_frame.VelocityToFrame(velocity.X, velocity.Y);
+                return new CrossingSample(Stamp(), sim.Name, full, x, y, position.Z, vx, vy, velocity.Z);
             }
 
             private void Terse(object sender, TerseObjectUpdateEventArgs e)
@@ -361,17 +398,18 @@ namespace Halcyon.IntegrationTests.Viewer
             /// <summary>
             /// Sends one AgentUpdate with these controls, the body facing <paramref name="yaw"/> radians (0 is east), as the viewer does for a held key: <b>every forward key sets AGENT_CONTROL_FAST_AT with AT_POS</b> and every
             /// up key FAST_UP with UP_POS (LLAgent::moveAt, ::moveUp), and what the viewer calls running or boosting is not a control flag but the SetAlwaysRun message, which is sent when it changes
-            /// (always run, or the Shift key or a double tap as a temporary run). <paramref name="alwaysRun"/> is that state. With a latency the update leaves after the one-way delay, with the controls as they were when it was called.
+            /// (always run, or the Shift key or a double tap as a temporary run). <paramref name="alwaysRun"/> is that state. <paramref name="yaw"/> is a heading of the recorder's frame (0 towards the neighbour on a crossing out). With a latency the update leaves after the one-way delay, with the controls as they were when it was called.
             /// </summary>
             public void Send(bool forward, bool fly, bool up, double yaw, bool alwaysRun, bool turnLeft = false)
             {
                 Vector3 camera = m_client.Self.SimPosition + new Vector3(0, 0, 1);
+                float worldYaw = (float)m_frame.GlobalYaw(yaw);
                 m_upstream.Post(() =>
                 {
                     AgentManager.AgentMovement movement = m_client.Self.Movement;
-                    movement.BodyRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)yaw);
+                    movement.BodyRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, worldYaw);
                     movement.HeadRotation = movement.BodyRotation;
-                    movement.Camera.SetPositionOrientation(camera, 0f, 0f, (float)yaw);
+                    movement.Camera.SetPositionOrientation(camera, 0f, 0f, worldYaw);
                     if (movement.AlwaysRun != alwaysRun)
                         movement.AlwaysRun = alwaysRun;
                     movement.ResetControlFlags();
@@ -459,6 +497,8 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             public string Scenario;
             public bool East;
+            /// <summary>What region A's neighbour is called in a table: "B" for this build's region B (the east crossing is "A to B"), the release and side of an earlier neighbour ("10.0.2 west").</summary>
+            public string Pair = "B";
             public int Repetition;
             public string Outcome;
             public string Notes = "";
@@ -496,6 +536,9 @@ namespace Halcyon.IntegrationTests.Viewer
             /// <summary>The server's end of the crossing: (region, kind, outcome, reason, milliseconds).</summary>
             public List<(string Region, string Kind, string Outcome, string Reason, double Milliseconds)> Ends = new List<(string, string, string, string, double)>();
             public bool Clean { get { return Outcome == "clean"; } }
+
+            /// <summary>The direction as a table names it: "A to B" and "B to A", or the earlier neighbour's name in place of B.</summary>
+            public string Direction { get { return East ? "A to " + Pair : Pair + " to A"; } }
 
             /// <summary>The server's time for one phase of the avatar's crossing (the avatar's own, not the object's), in milliseconds; NaN when it was not logged.</summary>
             public double PhaseMilliseconds(string phase)
@@ -638,21 +681,43 @@ namespace Halcyon.IntegrationTests.Viewer
             });
         }
 
+        /// <summary>A heading of the frame in degrees (0 towards the neighbour, counter-clockwise on the east frame) as the world's, which a scripted object's heading is: the same on the east frame, the way the frame points on the others.</summary>
+        internal double HeadingDegrees(double frameDegrees)
+        {
+            if (Frame.Side == CrossingSide.East)
+                return frameDegrees;
+
+            double degrees = Frame.GlobalYaw(frameDegrees * Math.PI / 180.0) * 180.0 / Math.PI;
+            return Math.Round(degrees < 0 ? degrees + 360.0 : degrees, 4);
+        }
+
+        /// <summary>One crossing each way of a scenario that is not recorded (not in the tables or the artifacts): the line of each is written to the test output, so that what a cold process does is not lost.</summary>
+        internal async Task WarmUpWith(Scenario scenario)
+        {
+            foreach (bool east in new[] { true, false })
+            {
+                CrossingRun run = await CrossOrFail(scenario, east, 0, null, null);
+                run.Scenario = "warm-up: " + run.Scenario;
+                TestContext.Out.WriteLine(Line(run));
+            }
+        }
+
         private async Task<CrossingRun> CrossOnce(Scenario scenario, bool east, int repetition, Func<GodRezObjectTests.Visitor, Task> setup = null, Func<Recorder, CrossingRun, Task> during = null)
         {
-            CrossingRun run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() };
+            CrossingRun run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Pair = PairLabel, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() };
             string home = east ? m_nameA : m_nameB, other = east ? m_nameB : m_nameA;
             double originX = m_blockX * 256.0, originY = 1000 * 256.0;
             double yaw = east ? 0.0 : Math.PI;
 
-            // The start: Approach metres from the border on its own side, in global x; the local x in the region it logs in to.
-            double startLocalX = east ? Border - scenario.Approach : scenario.Approach;
+            // The start: Approach metres from the border on its own side (the frame's x), in the lane; the place in the region it logs in to.
+            double startAlong = east ? Border - scenario.Approach : scenario.Approach;
             double lane = scenario.Lane;
             if (scenario.Vehicle && scenario.Angle != 0)
                 lane = scenario.Lane - Math.Tan(scenario.Angle * Math.PI / 180.0) * scenario.Approach;
 
             ViewerAccount account = await World.CreateReturningAccount();
-            string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", startLocalX, lane, scenario.Height);
+            (double startX, double startY) = Frame.Local(!east, startAlong, lane);
+            string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", startX, startY, scenario.Height);
             GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, home, start, client =>
             {
                 EventQueueTap.Attach(client, connectNeighbours: true);
@@ -667,7 +732,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     await setup(visitor);   // the scenario's own preparation of the avatar (the attachments a scenario crosses with)
 
                 UUID[] subjects;
-                using (Recorder recorder = new Recorder(client, originX, originY, m_latency))
+                using (Recorder recorder = new Recorder(client, originX, originY, Frame, m_latency))
                 {
                     if (scenario.Vehicle)
                         subjects = await DriveVehicle(scenario, east, visitor, recorder, run, during);
@@ -776,7 +841,7 @@ namespace Halcyon.IntegrationTests.Viewer
             double life = 1.5 + distance / scenario.Speed + 2.0 + 3.0;   // the wait before it drives, the run, the time to reach speed, a margin
             string text = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "tests", "Halcyon.ViewerTests", "crossing-vehicle.lsl"))
                 .Replace("float SPEED = 10.0;", "float SPEED = " + scenario.Speed.ToString("0.0###", CultureInfo.InvariantCulture) + ";")
-                .Replace("float HEADING = 0.0;", "float HEADING = " + ((east ? 0.0 : 180.0) + (east ? scenario.Angle : -scenario.Angle)).ToString("0.0###", CultureInfo.InvariantCulture) + ";")
+                .Replace("float HEADING = 0.0;", "float HEADING = " + HeadingDegrees((east ? 0.0 : 180.0) + (east ? scenario.Angle : -scenario.Angle)).ToString("0.0###", CultureInfo.InvariantCulture) + ";")
                 .Replace("float LIFE = 20.0;", "float LIFE = " + life.ToString("0.0###", CultureInfo.InvariantCulture) + ";")
                 .Replace("integer STEERABLE = 0;", "integer STEERABLE = " + (scenario.Steerable ? "1" : "0") + ";");
 
@@ -865,7 +930,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
             catch (Exception e)
             {
-                return new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds };
+                return new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Pair = PairLabel, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds };
             }
         }
 
@@ -877,7 +942,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private static string Line(CrossingRun r)
         {
             StringBuilder text = new StringBuilder();
-            text.AppendFormat(CultureInfo.InvariantCulture, "{0} {1} #{2} (load {3}): {4}", r.Scenario, r.East ? "A to B" : "B to A", r.Repetition, F(r.Load), r.Outcome);
+            text.AppendFormat(CultureInfo.InvariantCulture, "{0} {1} #{2} (load {3}): {4}", r.Scenario, r.Direction, r.Repetition, F(r.Load), r.Outcome);
             if (r.Avatar != null)
                 text.Append("\n    ").Append(r.Avatar.Describe());
             if (r.Notes.Length > 0)
@@ -911,7 +976,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 CrossingRun[] g = group.ToArray();
                 CrossingRun[] clean = g.Where(r => r.Avatar != null).ToArray();
                 string outcomes = string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key));
-                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", g.Length, outcomes,
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} |\n", group.Key.Item1, g[0].Direction, g.Length, outcomes,
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.MaxPop))),
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.Dip))),
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.SpeedBefore))),
@@ -965,7 +1030,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             try
             {
-                string directory = Path.Combine(HalcyonDatabase.RepositoryRoot, "artifacts", "crossing", s_stamp, GetType().Name);
+                string directory = Path.Combine(HalcyonDatabase.RepositoryRoot, "artifacts", "crossing", s_stamp, ArtifactName);
                 Directory.CreateDirectory(Path.Combine(directory, "series"));
                 File.WriteAllText(Path.Combine(directory, "table.md"), Table(runs));
                 File.WriteAllText(Path.Combine(directory, "runs.txt"), string.Join("\n", runs.Select(Line)));
@@ -974,7 +1039,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 foreach (CrossingRun r in runs)
                 {
                     CrossingAnalysis a = r.Avatar;
-                    csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},", r.Scenario, r.East ? "east" : "west", r.Repetition, r.Outcome.Replace(',', ';'), F(r.Load));
+                    csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},", r.Scenario, Frame.Side == CrossingSide.East ? (r.East ? "east" : "west") : (r.East ? "out" : "in"), r.Repetition, r.Outcome.Replace(',', ';'), F(r.Load));
                     if (a != null)
                         csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15}", a.Updates, F(a.MaxPop, "0.000"), F(a.MaxHorizontalPop, "0.000"), F(a.MaxVerticalPop, "0.000"), F(a.SteadyMaxPop, "0.000"), F(a.Dip, "0.000"),
                             F(a.SpeedBefore), F(a.SpeedAfter), F(a.SpeedChange), F(a.BorderToFirstUpdate, "0.000"), F(a.LastOldToFirstNew, "0.000"), F(a.LongestGapInWindow, "0.000"), a.OutOfOrder, a.Duplicates, a.BorderPasses, F(a.LowestZ));

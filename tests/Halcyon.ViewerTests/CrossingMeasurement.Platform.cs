@@ -51,7 +51,9 @@ namespace Halcyon.IntegrationTests.Viewer
 
         /// <summary>The height of the middle of a rider standing on the deck: the deck's centre at 25.2 m (<see cref="RezPlatform"/>), half its 0.4 m thickness, and <see cref="StandingHeight"/>.</summary>
         private const double OnTheDeckZ = 25.2 + 0.2 + StandingHeight;
-        private const double PlatformHomeX = 226.0, PlatformLane = 80.0;   // the harness's own platform: 24 m south of the seed world's (see RezPlatform)
+        /// <summary>The platform's lane (the frame's Y). The west side of region A has the beach: at the lane 80 the ground is 24.75 m and slopes, and a standing rider teleported 2.75 m over it stayed in the air where it arrived, with no update for 25 s (on the lane 100, beyond the beach's 95 m, the ground is the level 25 m and the rider lands on the deck as it does on every other side); the west therefore uses the lane 100.</summary>
+        private double PlatformLane { get { return Frame == CrossingFrame.West ? 100.0 : 80.0; } }
+        private const double PlatformHomeX = 226.0;   // the harness's own platform: 24 m south of the seed world's (see RezPlatform)
 
         private static readonly Regex StoppedLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} object scripts stopped for the crossing at (?<at>[0-9]+)", RegexOptions.Compiled);
         private static readonly Regex RunningLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} script running [0-9.]+ ms after its start was requested \(at (?<at>[0-9]+)\)", RegexOptions.Compiled);
@@ -132,7 +134,7 @@ namespace Halcyon.IntegrationTests.Viewer
             catch (Exception e)
             {
                 string name = ScenarioName(ride, speed, motion);
-                return new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds }).ToArray();
+                return new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Pair = PairLabel, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds }).ToArray();
             }
         }
 
@@ -155,10 +157,21 @@ namespace Halcyon.IntegrationTests.Viewer
             Require(script, Does.Contain(go), "the platform script's listen is not the one this fixture adds its bye command to");
             script = script.Replace(go, "        if (message == \"bye\")\n        {\n            llDie();\n        }\n        else if (message == \"go\")\n        {");
 
+            if (Frame.Side != CrossingSide.East)
+            {
+                // The script travels along +x of the world; on another side it travels along the frame's +X (towards the neighbour).
+                const string along = "Chase(homeGlobal + <offset, 0.0, 0.0>);";
+                Require(script, Does.Contain(along), "the platform script's travel is not the line this fixture changes the direction of");
+                (double dx, double dy) = Frame.ToGlobal(CrossingFrame.RegionSize + 1.0, 0.0);
+                (double ox, double oy) = Frame.ToGlobal(CrossingFrame.RegionSize, 0.0);
+                script = script.Replace(along, "Chase(homeGlobal + <offset * " + (dx - ox).ToString("0.0", CultureInfo.InvariantCulture) + ", offset * " + (dy - oy).ToString("0.0", CultureInfo.InvariantCulture) + ", 0.0>);");
+            }
+
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
             Simulator sim = client.Network.CurrentSim;
             client.Objects.SetScale(sim, box.LocalID, scale ?? new Vector3(2f, 2f, 0.4f), false, false);
-            client.Objects.SetPosition(sim, box.LocalID, new Vector3((float)PlatformHomeX, (float)PlatformLane, 25.2f));
+            (double homeX, double homeY) = Frame.Local(false, PlatformHomeX, PlatformLane);
+            client.Objects.SetPosition(sim, box.LocalID, new Vector3((float)homeX, (float)homeY, 25.2f));
             // <speed, travel, trips>: 30 m into region B and back, once, at the speed; far enough that the rider's place 2 s after the border (RiderOnDeck.SettleSeconds) is read while the platform still runs: 2.5 s past the border and 5 m more
             double travel = Math.Max(60.0, 30.0 + 2.5 * speed + 5.0);
             client.Objects.SetDescription(sim, box.LocalID, "<" + speed.ToString("0.0", CultureInfo.InvariantCulture) + ", " + travel.ToString("0.0", CultureInfo.InvariantCulture) + ", 1.0>");
@@ -183,11 +196,12 @@ namespace Halcyon.IntegrationTests.Viewer
             bool onDeck = ride == PlatformRide.Standing || ride == PlatformRide.Moving;
             bool bigDeck = ride == PlatformRide.Moving && !motion.WalkOff;   // a deck 10 m by 8 m: a rider that walks and runs on it for a second stays on it
             double originX = m_blockX * 256.0, originY = 1000 * 256.0;
-            CrossingRun[] runs = new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() }).ToArray();
+            CrossingRun[] runs = new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Pair = PairLabel, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() }).ToArray();
             CrossingRun eastRun = runs[0], westRun = runs[1];
 
             // Seated: 4 m west of the platform's middle, where a rider arrives. Standing: over its middle (it falls the 1.5 m onto it). Alone: well clear of it, 6 m south.
-            string start = ride == PlatformRide.Seated ? "222&80&27" : onDeck ? "221&80&27" : "232&74&27";
+            (double startX, double startY) = ride == PlatformRide.Seated ? Frame.Local(false, 222, PlatformLane) : onDeck ? Frame.Local(false, 221, PlatformLane) : Frame.Local(false, 232, 74);
+            string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&27", startX, startY);
             ViewerAccount account = await World.CreateReturningAccount();
             GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, m_nameA, start, client =>
             {
@@ -211,7 +225,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 LibreMetaverse.Primitive platform = await RezPlatform(visitor, speed, bigDeck ? new Vector3(10f, 8f, 0.4f) : (Vector3?)null);
                 platformId = platform.ID;
                 Require(PrimsNearHome(client).Where(p => p.ID != platform.ID), Is.Empty, "a platform of an earlier session is still at the home of this one, and the rider would stand on it:\n" + PrimsNearHomeText(client));
-                using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = onDeck })
+                using (Recorder recorder = new Recorder(client, originX, originY, Frame, m_latency) { KeepAvatarSamples = onDeck })
                 using (CrossingWire wire = new CrossingWire(client, recorder.Arrival))
                 {
                     wire.TrackPlatform(platform.ID);
@@ -233,7 +247,8 @@ namespace Halcyon.IntegrationTests.Viewer
                             // west, over the 0.4 m step; a bot that walks into a step with its key held did not always get onto it (it stood at the face of the deck, or short of it, in 2 of the 5 sessions that were watched),
                             // and a rider that never boarded was counted as a rider that was left behind (docs/crossings.md, "Why the standing rider was left behind").
                             Simulator sim = client.Network.CurrentSim;
-                            Require(await client.Self.TeleportAsync(sim.Handle, new Vector3((float)PlatformHomeX, (float)PlatformLane, 27.5f)), Is.True, "the teleport onto the deck: " + client.Self.TeleportMessage);
+                            (double deckX, double deckY) = Frame.Local(false, PlatformHomeX, PlatformLane);
+                            Require(await client.Self.TeleportAsync(sim.Handle, new Vector3((float)deckX, (float)deckY, 27.5f)), Is.True, "the teleport onto the deck: " + client.Self.TeleportMessage);
                             double landing = recorder.Now;
                             CrossingSample at = default;
                             while (recorder.Now - landing < 8)
@@ -245,7 +260,8 @@ namespace Halcyon.IntegrationTests.Viewer
                             }
 
                             Require(at.Region != null && Math.Abs(at.X - PlatformHomeX) < 0.4 && Math.Abs(at.Z - OnTheDeckZ) < 0.15,
-                                Is.True, "the rider is not standing on the middle of the deck after the teleport: the rider at " + F(at.X) + ", " + F(at.Y) + ", " + F(at.Z) + " (on the deck: " + F(OnTheDeckZ) + "); prims within 4 m of the home:\n" + PrimsNearHomeText(client));
+                                Is.True, "the rider is not standing on the middle of the deck after the teleport: the rider at " + F(at.X) + ", " + F(at.Y) + ", " + F(at.Z) + ", vertical speed " + F(at.Vz) + ", " + recorder.Avatar.Length + " samples, the last " + F(recorder.Now - at.T) + " s ago "
+                                + "(on the deck: " + F(OnTheDeckZ) + "); prims within 4 m of the home:\n" + PrimsNearHomeText(client));
                             await Task.Delay(2500);
                             if (bigDeck)
                                 control = await ControlWalk(recorder, motion);
@@ -363,13 +379,14 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>The prims the viewer knows in the region it is in within 4 m of the platform's home (it forgets the ones that were removed).</summary>
-        private static List<LibreMetaverse.Primitive> PrimsNearHome(GridClient client)
+        private List<LibreMetaverse.Primitive> PrimsNearHome(GridClient client)
         {
             Simulator sim = client.Network.CurrentSim;
-            return sim.ObjectsPrimitives.Values.Where(p => p != null && Math.Abs(p.Position.X - PlatformHomeX) < 4 && Math.Abs(p.Position.Y - PlatformLane) < 4).ToList();
+            (double homeX, double homeY) = Frame.Local(false, PlatformHomeX, PlatformLane);
+            return sim.ObjectsPrimitives.Values.Where(p => p != null && Math.Abs(p.Position.X - homeX) < 4 && Math.Abs(p.Position.Y - homeY) < 4).ToList();
         }
 
-        private static string PrimsNearHomeText(GridClient client)
+        private string PrimsNearHomeText(GridClient client)
         {
             return string.Join("\n", PrimsNearHome(client).Select(p => "  " + p.ID + " local " + p.LocalID + " owner " + p.OwnerID + " at " + p.Position + " scale " + p.Scale + " flags " + p.Flags));
         }
@@ -609,7 +626,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             try
             {
-                string directory = Path.Combine(HalcyonDatabase.RepositoryRoot, "artifacts", "crossing", s_stamp, GetType().Name, "messages");
+                string directory = Path.Combine(HalcyonDatabase.RepositoryRoot, "artifacts", "crossing", s_stamp, ArtifactName, "messages");
                 Directory.CreateDirectory(directory);
                 string file = (scenario + "-" + (east ? "east" : "west") + "-" + repetition).Replace(' ', '_').Replace('/', '_').Replace('@', '_') + ".txt";
                 StringBuilder text = new StringBuilder();
@@ -632,7 +649,7 @@ namespace Halcyon.IntegrationTests.Viewer
             foreach (IGrouping<(string, bool), CrossingRun> group in runs.Where(r => m_standing.ContainsKey(r)).GroupBy(r => (r.Scenario, r.East)))
             {
                 StandingStats[] stats = group.Select(r => m_standing[r]).ToArray();
-                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} | {14} | {15} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", group.Count(),
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} | {14} | {15} |\n", group.Key.Item1, group.First().Direction, group.Count(),
                     string.Join(", ", group.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(CrossingAnalysis.Spread(stats.Select(s => s.OnTheDeck.PlaceError))),
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.Dip))),
@@ -662,7 +679,7 @@ namespace Halcyon.IntegrationTests.Viewer
             foreach (IGrouping<(string, bool), CrossingRun> group in runs.Where(r => m_standing.ContainsKey(r)).GroupBy(r => (r.Scenario, r.East)))
             {
                 StandingStats[] stats = group.Select(r => m_standing[r]).ToArray();
-                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", group.Count(),
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} |\n", group.Key.Item1, group.First().Direction, group.Count(),
                     string.Join(", ", group.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(CrossingAnalysis.Spread(stats.Select(s => s.Control.X))),
                     Cell(CrossingAnalysis.Spread(stats.Select(s => s.Control.Y))),
@@ -687,7 +704,7 @@ namespace Halcyon.IntegrationTests.Viewer
             foreach (IGrouping<(string, bool), CrossingRun> group in runs.GroupBy(r => (r.Scenario, r.East)))
             {
                 PlatformStats[] stats = group.Where(r => m_platformStats.ContainsKey(r)).Select(r => m_platformStats[r]).ToArray();
-                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", group.Count(),
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} |\n", group.Key.Item1, group.First().Direction, group.Count(),
                     string.Join(", ", group.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(CrossingAnalysis.Spread(stats.Select(s => s.CruiseSpeed))),
                     Cell(CrossingAnalysis.Spread(stats.Select(s => s.MinSpeedInWindow))),

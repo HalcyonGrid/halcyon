@@ -49,7 +49,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             string text = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "tests", "Halcyon.ViewerTests", "crossing-pusher.lsl"))
                 .Replace("float SPEED = 8.0;", "float SPEED = " + scenario.Push.ToString("0.0###", CultureInfo.InvariantCulture) + ";")
-                .Replace("float HEADING = 0.0;", "float HEADING = " + (east ? 0.0 : 180.0).ToString("0.0###", CultureInfo.InvariantCulture) + ";");
+                .Replace("float HEADING = 0.0;", "float HEADING = " + HeadingDegrees(east ? 0.0 : 180.0).ToString("0.0###", CultureInfo.InvariantCulture) + ";");
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
             client.Objects.SetPosition(client.Network.CurrentSim, box.LocalID, client.Self.SimPosition + new Vector3(0f, 1.5f, scenario.Fall ? 0f : 2f));
             await Task.Delay(500);
@@ -114,7 +114,7 @@ namespace Halcyon.IntegrationTests.Viewer
                         lastOld = i;
                 if (run.Avatar == null || firstNew < 0 || lastOld < 0)
                 {
-                    text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | - | - | - | - |\n", run.Scenario, run.East ? "A to B" : "B to A", run.Repetition, F(run.Load), run.Outcome);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | - | - | - | - |\n", run.Scenario, run.Direction, run.Repetition, F(run.Load), run.Outcome);
                     continue;
                 }
 
@@ -123,7 +123,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 double rest = (run.East ? 1.0 : -1.0) * (run.Avatar.FinalX - Border);
                 numbers.Add((hb, ha, o.Vz, n.Vz, rest));
                 text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} / {6} (t {7:+0.00;-0.00}) | {8} / {9} (t {10:+0.00;-0.00}) | {11} to {12} | {13} |\n",
-                    run.Scenario, run.East ? "A to B" : "B to A", run.Repetition, F(run.Load), run.Outcome,
+                    run.Scenario, run.Direction, run.Repetition, F(run.Load), run.Outcome,
                     F(hb), F(o.Vz), o.T - run.Avatar.BorderTime, F(ha), F(n.Vz), n.T - run.Avatar.BorderTime, F(run.Avatar.SpeedBefore), F(run.Avatar.SpeedAfter), F(rest));
             }
 

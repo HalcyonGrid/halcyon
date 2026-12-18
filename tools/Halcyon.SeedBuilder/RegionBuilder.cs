@@ -21,8 +21,11 @@ namespace Halcyon.SeedBuilder
         /// <summary>The file the archive is written to, <c>region-a.oar</c>.</summary>
         public string ArchiveName { get; init; }
 
-        /// <summary>0 for the region at the west, 1 for the one beside it to the east.</summary>
+        /// <summary>0 for the region at the west, 1 for the one beside it to the east (-1 for the one west of region A, in the crossing harness's earlier neighbours).</summary>
         public int Column { get; init; }
+
+        /// <summary>0 for the row of regions A and B; 1 for the region north of A and -1 for the one south of it (the harness's earlier neighbours).</summary>
+        public int Row { get; init; }
 
         /// <summary>The objects (root parts with their links).</summary>
         public IReadOnlyList<SceneObjectGroup> Objects { get; init; }
@@ -336,15 +339,16 @@ namespace Halcyon.SeedBuilder
             };
         }
 
-        public BuiltRegion Finish(string archiveName, int column)
+        public BuiltRegion Finish(string archiveName, int column, int row = 0)
         {
-            float[,] heights = TerrainModel.Heights(column);
+            float[,] heights = TerrainModel.Heights(column, row);
             int patched = Captured.ApplyTerrain(m_content, archiveName.Replace(".oar", ""), heights);
             return new BuiltRegion
             {
                 Name = m_name,
                 ArchiveName = archiveName,
                 Column = column,
+                Row = row,
                 Objects = m_objects.ToArray(),
                 Assets = m_assets.Values.OrderBy(a => a.Id.ToString(), StringComparer.Ordinal).ToArray(),
                 Heights = heights,

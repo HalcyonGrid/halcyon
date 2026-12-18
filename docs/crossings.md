@@ -321,6 +321,89 @@ HALCYON_CROSSING_LATENCY_MS=0,50,100 HALCYON_CROSSING_LATENCY_REPETITIONS=3 \
 It must run on a **quiet machine**: the numbers are of timing. A headless LibreMetaverse viewer logs in to one region, is told about the neighbour and connects to it as a viewer does (`EventQueueTap`), and crosses once
 (a session of its own for every crossing, because LibreMetaverse 3.3.0 does not always send the second or third crossing's `CompleteAgentMovement`: it is the client's limit, as `CrossingBridgeTests` records).
 
+## Crossings with an older neighbour
+
+Under [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) a grid upgrades one region at a time, so for a while a region of this minor has a neighbour of the previous one, and every crossing item of 10.1 promises to fall back to the old crossing when the region on the other side is older. The harness
+measures that: region A is this build's, and its neighbour is an earlier release's own simulator. The fixtures are `CrossingPreviousWestTests`, `CrossingPreviousNorthTests` and `CrossingPreviousSouthTests` (`tests/Halcyon.ViewerTests/CrossingPreviousNeighbourTests.cs`), in the categories `CrossingMeasurement` (so
+they are left out of `test:viewer` and of CI, as the other crossing measurements are) and `CrossingPrevious`, which picks them for the gate run:
+
+```sh
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingPrevious --logger "console;verbosity=detailed"
+HALCYON_CROSSING_PREVIOUS=10.0.2,10.0.1 mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~CrossingPreviousNorthTests"   # the second tag, to the north
+HALCYON_CROSSING_PREVIOUS= ...    # none: every fixture of the category is ignored, and the other crossing fixtures are as they were
+```
+
+**The setting.** `HALCYON_CROSSING_PREVIOUS` is a comma list of release tags, **at most three, newest first**, default `10.0.2` (unset; set to nothing it is no earlier neighbour). The tags take the open sides of region A in a fixed order: **the first west, the second north, the third south**; region A's east is the
+build's own region B, as in every other fixture. A side with no tag has no region, and its fixture is ignored. A list of more than three tags, an empty entry, a tag that is not a release number (`10.0.2`: three numbers, no `v`, no suffix), a tag twice, and a tag that is not an earlier version than the build are refused with a message that names the
+mistake (`CrossingPreviousTests`, `tests/Halcyon.Region.Tests`). Until a second earlier minor exists, two patches of one minor stand in for two minors (`10.0.2,10.0.1`): the harness does not tell a minor from a patch.
+
+**How an earlier release runs.** From the release's own `halcyon-<tag>-linux-x64.tar.gz`, as a child process: `PreviousRelease` fetches it with `gh release download` (as the rolling-upgrade test fetches its seed), checks it against the release's `SHA256SUMS`, extracts it and keeps it under `artifacts/crossing-previous/<tag>/`; the
+network is needed once, and `gh` has to be signed in only for that. The archive is self-contained (it carries its runtime), so its `Halcyon` program runs as it is, in a run directory of its own, against the test world's grid servers, Aperture, WHIP and inventory service, which are this build's: that is the order of an upgrade (services first, then the regions one by one). **Why the archive and not the release's container image**
+(`ghcr.io/halcyongrid/halcyon-simulator:<tag>`, which the rolling-upgrade test runs): the image would have to reach the world's services (the grid servers, WHIP, Aperture, the inventory proxy: all child processes and containers on the host's loopback) from inside a container and be reached by the viewer's UDP from outside it, which needs a host network or a remapped set of addresses for six services; the archive needs neither, and it is the same program. It is Linux x64 only; elsewhere the fixtures are ignored with that said.
+
+**Its configuration** is this checkout's test configuration, as the rolling-upgrade test gives its release one: `bin/Halcyon.sample.toml` edited by `SimulatorRunDirectory` and the world's own settings (`ViewerWorld.StartRegion`), written for the release to read; its `inventory` and `data` folders are the release's own. If the release refused it or failed a check, that would be a finding, and nothing is worked round.
+
+**The ground and the lanes.** The seed builder (`Halcyon.SeedBuilder --previous-neighbours`, which the fixtures run; a grid's own seed world does not have them) also writes `region-west.oar`, `region-north.oar` and `region-south.oar`: only land, from the one height field of `TerrainModel`, so the ground is continuous with region A's at each edge
+(the beach and the hill of A go on into the neighbours), with nothing built on it. The archive is the form the 10.0 releases read (`archive.xml` 0.8, `terrains/<name>.r32`, nothing else); it loaded into every earlier region of these runs. The harness measures in a **frame** that puts a neighbour on any side into the one the east neighbour is measured in (A at x 0 to 256, the border at 256, the
+neighbour beyond, travel along +x, the bridge lane at y 122 and the vehicle lane at 112: `CrossingFrame`), so nothing else about the scenarios changes. The lanes in region A are:
+
+| side | travel | bridge lane (walk, run, jump, fly) | vehicle lane | platform lane |
+| --- | --- | --- | --- | --- |
+| east (build's B) | +x | y 122 | y 112 | y 80 |
+| west | -x | y 122 | y 112 | y 100 |
+| north | +y | x 195 | x 185 | x 153 |
+| south | -y | x 195 | x 185 | x 153 |
+
+West is A's own lanes continued, except the platform's: at y 80 the ground of the west side is on the beach's slope (24.75 m), and a standing rider teleported onto the deck there (2.75 m over the ground) stayed in the air where it arrived, with no update for 25 s, which no other side did; at y 100 the ground is the level 25 m and the rider lands on the deck as everywhere else (the cause was not isolated; a teleported avatar that does not fall over sloping ground deserves a look of its own). North and south run along columns of A that are level land and at least 3 m clear of every object of A for as far as any scenario goes (`SeedWorldTests.PreviousNeighbours`), except that they cross the border path's flat tiles at y 128, which no body on foot reaches and a vehicle passes over at its hover height.
+
+**The scenarios** are those of the table in "The scenarios and the baseline": walk, run, fly, fly boosted, jump, the vehicle at 5, 10, 20 and 40 m/s, the vehicle at 20 m/s at 30 degrees, and the ride platform seated and standing (at 2 m/s), each **both ways**: out from A (`A to 10.0.2 west`) and in (`10.0.2 west to A`). A crossing is the first of a session of its own, as in the
+other fixtures. The artifacts are written to `artifacts/crossing/<time>/previous-<tag>-<side>/`, one folder per fixture, as the others are.
+
+**What is asserted.** With an older region on the other side the new crossing cannot happen, so the gate is the fall-back: every crossing's outcome is `clean`, and its numbers are within `PreviousGuard` (`CrossingMeasurement.Previous.cs`): the limits of the 10.0.x baseline, that is the baseline of "The baseline" and the 0 ms rows of "Latency" (a 10.0.x region with a 10.0.x neighbour), by the rule of "The guard" (1.5 times the
+largest value plus a floor), over the larger of the two where a scenario is in both, and not the build's own limits. A ride across the border into a region that never knew riding across one is the case that cannot be asserted clean: what happens is in the results below, and the fixtures assert that.
+
+### Results against 10.0.2 (2026-12-18)
+
+Region A of this build with 10.0.2 on its west side, every scenario both ways, 3 sessions each (`HALCYON_CROSSING_REPETITIONS` default), `artifacts/crossing/<time>/previous-10.0.2-west/`. **Provisional**: the machine was not quiet (load average 7 to 13 from the owner's session and other builds; the fixtures were run with `HALCYON_CROSSING_QUIET_WAIT_MINUTES=0`, and each crossing's own load is in its line). Every crossing of an on-foot or vehicle scenario is `clean` and
+every number is within `PreviousGuard` (the largest pop is 0.71 m, the 40 m/s vehicle out of A, against its limit of 1.77 m); the standing rider is the exception below.
+
+| scenario | direction | outcomes | pop m: median (max) | speed change m/s: median (max) | border to first update s: median (max) |
+| --- | --- | --- | --- | --- | --- |
+| walk | A to 10.0.2 west | 3 clean | 0.05 (0.08) | 0.00 (0.00) | 0.038 (0.040) |
+| walk | 10.0.2 west to A | 3 clean | 0.04 (0.07) | 0.00 (0.00) | 0.031 (0.039) |
+| run | A to 10.0.2 west | 3 clean | 0.11 (0.14) | 0.00 (0.00) | 0.002 (0.008) |
+| run | 10.0.2 west to A | 3 clean | 0.09 (0.15) | 0.00 (0.00) | 0.021 (0.041) |
+| fly | A to 10.0.2 west | 3 clean | 0.63 (0.66) | 0.00 (0.00) | 0.000 (0.000) |
+| fly | 10.0.2 west to A | 3 clean | 0.49 (0.51) | 0.00 (0.00) | 0.007 (0.021) |
+| fly boosted | A to 10.0.2 west | 3 clean | 0.44 (0.44) | 0.00 (0.00) | 0.000 (0.022) |
+| fly boosted | 10.0.2 west to A | 3 clean | 0.47 (0.47) | 0.00 (0.00) | 0.011 (0.026) |
+| jump | A to 10.0.2 west | 3 clean | 0.13 (0.13) | 0.01 (0.01) | 0.000 (0.004) |
+| jump | 10.0.2 west to A | 3 clean | 0.12 (0.13) | 0.00 (0.00) | 0.012 (0.013) |
+| vehicle 5 m/s | A to 10.0.2 west | 3 clean | 0.07 (0.07) | 0.02 (0.04) | 0.045 (0.045) |
+| vehicle 5 m/s | 10.0.2 west to A | 3 clean | 0.07 (0.08) | 0.01 (0.01) | 0.000 (0.000) |
+| vehicle 10 m/s | A to 10.0.2 west | 3 clean | 0.21 (0.22) | 0.08 (0.16) | 0.004 (0.043) |
+| vehicle 10 m/s | 10.0.2 west to A | 3 clean | 0.15 (0.23) | 0.08 (0.13) | 0.035 (0.049) |
+| vehicle 20 m/s | A to 10.0.2 west | 3 clean | 0.40 (0.43) | 0.31 (0.40) | 0.047 (0.053) |
+| vehicle 20 m/s | 10.0.2 west to A | 3 clean | 0.33 (0.34) | 0.39 (0.45) | 0.021 (0.024) |
+| vehicle 40 m/s | A to 10.0.2 west | 3 clean | 0.71 (0.71) | 0.57 (0.60) | 0.000 (0.030) |
+| vehicle 40 m/s | 10.0.2 west to A | 3 clean | 0.37 (0.60) | 0.48 (0.78) | 0.000 (0.042) |
+| vehicle 20 m/s at 30 degrees | A to 10.0.2 west | 3 clean | 0.28 (0.29) | 0.13 (0.27) | 0.005 (0.008) |
+| vehicle 20 m/s at 30 degrees | 10.0.2 west to A | 3 clean | 0.30 (0.31) | 0.19 (0.27) | 0.010 (0.025) |
+| platform seated | A to 10.0.2 west | 3 clean | 0.04 (0.04) | 0.18 (0.23) | 0.009 (0.015) |
+| platform seated | 10.0.2 west to A | 3 clean | 0.03 (0.05) | 0.01 (0.09) | 0.007 (0.025) |
+| platform standing 2 m/s | A to 10.0.2 west | 3 clean | 0.29 (0.32) | -0.92 (0.18) | 0.013 (0.058) |
+| platform standing 2 m/s | 10.0.2 west to A | 2 rider: no updates, 1 rider left behind (x 286.78 m; platform at 228.81 m) | 0.05 (7.10) | -0.07 (1.19) | 0.039 (0.047) |
+
+(Medians, with the largest of the 3 in brackets. The longest gap of the on-foot scenarios is the avatar standing still before the keys, not a stall, and is not asserted. The standing rider's numbers are the platform's and the rider's together and are not asserted: only its outcomes are.)
+
+**The ride platform.** Seated, a rider crosses cleanly both ways. Standing on the deck, the platform and its rider cross cleanly **into** the earlier region (`A to 10.0.2 west`, 3 of 3 clean). **Out of** the earlier region the platform itself crosses cleanly (a pop of 0.04 m) but its rider is not carried: of 3 sessions, 2 ended `rider: no updates` and 1 `rider left behind`, and the same fixture
+with 10.0.1 on the north side (one session) ended `rider stopped at the line`. This is what an earlier region does with a rider that stands on a platform it sends across, and it is the outcome the fixture guards: seated clean both ways; standing clean into the earlier region, and into this build's region one of those three outcomes, never a harness failure. When the earlier release is no longer the neighbour of any region of a grid, this guard goes with it.
+
+**The first object crossing of a region process is slow, and the fixtures warm it.** In a freshly started 10.0.2 region the first object crossing in either direction was outside the limits that the rest of the session keeps: the receipt-to-add of the object took 262 to 292 ms, the first vehicle crossing at 40 m/s out of A had its first update 0.31 to 0.37 s after the border (the limit is 0.17 s), the seated avatar's `prepare` in A was about 300 ms, and the first crossing back had a pop of 2.7 to 3.2 m (limit 1.77 m); the second to fourth crossings in the same processes were within the limits (pops 0.24 to 0.69 m, first updates 0.00 to 0.03 s, receipt-to-add 1 to 3 ms). All of them were `clean`. It looks like the cold start of the region's first object crossing (code and caches); it was measured in 10.0.2 regions only, and the build's own fresh region was not compared. Each fixture makes one vehicle crossing each way, unrecorded
+and written only to the test output ("warm-up"), before it measures.
+
+**The north side** was shown with two patches standing in for two minors (`HALCYON_CROSSING_PREVIOUS=10.0.2,10.0.1`): 10.0.1 on the north side, walk and the standing ride, one session each, behave as the west side does (walk clean both ways; standing clean out, `rider stopped at the line` in). The south side (a third tag) is the same code with the sign of the frame changed and is covered by the frame's unit tests and the seed world's tests; it was not run against a third release.
+
 ## What the viewers do at a border
 
 Read in the source of the three target viewers (Documented, not run; nothing copied). The names are file and function names in the viewers' `indra/newview/`:

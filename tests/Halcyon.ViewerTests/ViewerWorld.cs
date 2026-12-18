@@ -237,14 +237,19 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <param name="regionX">Its location; the shared simulator's region is at 1000,1000</param>
         /// <param name="configure">Changes to the simulator's configuration, after the world's own</param>
         /// <param name="httpPort">The region's HTTP port, or 0 for a free one (a test that puts a proxy in front needs it beforehand).</param>
-        public async Task<ChildProcess> StartRegion(string name, int regionX, Action<ConfigSource> configure, int httpPort = 0)
+        /// <param name="regionY">Its location north; the shared simulator's region is at 1000,1000.</param>
+        /// <param name="previousRelease">The extracted archive of an earlier release to run instead of this build (<see cref="PreviousRelease"/>), or null for this build's own simulator. The world's own settings and the test's <paramref name="configure"/> are what it is given, as they are for the build.</param>
+        public async Task<ChildProcess> StartRegion(string name, int regionX, Action<ConfigSource> configure, int httpPort = 0, int regionY = 1000, PreviousRelease previousRelease = null)
         {
             int port = httpPort != 0 ? httpPort : ChildProcess.FreeTcpPort();
-            ChildProcess simulator = m_grid.StartSimulator(port, Guid.NewGuid(), WhipServer.Url, config =>
+            Action<ConfigSource> settings = config =>
             {
                 ConfigureSimulator(config);
                 configure?.Invoke(config);
-            }, regionX, 1000, name);
+            };
+            ChildProcess simulator = previousRelease == null
+                ? m_grid.StartSimulator(port, Guid.NewGuid(), WhipServer.Url, settings, regionX, regionY, name)
+                : m_grid.StartReleaseSimulator(previousRelease.Directory, previousRelease.Tag, port, Guid.NewGuid(), WhipServer.Url, settings, regionX, regionY, name);
             await simulator.WaitForReady(port, TimeSpan.FromSeconds(180));
             return simulator;
         }

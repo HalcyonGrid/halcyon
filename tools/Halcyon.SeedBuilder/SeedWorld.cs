@@ -37,6 +37,26 @@ namespace Halcyon.SeedBuilder
             return new[] { BuildRegionA(content), BuildRegionB(content) };
         }
 
+        /// <summary>The names of the regions the crossing harness puts beside region A when it runs a release of an earlier minor there (brief 123 item A9), and the archives they are written to.</summary>
+        public const string RegionWestName = "Test Region West", RegionNorthName = "Test Region North", RegionSouthName = "Test Region South";
+        public const string RegionWestArchive = "region-west.oar", RegionNorthArchive = "region-north.oar", RegionSouthArchive = "region-south.oar";
+
+        /// <summary>
+        /// The ground of the regions west, north and south of region A, for the crossing harness's earlier neighbours (brief 123 item A9): <c>region-west.oar</c>, <c>region-north.oar</c> and <c>region-south.oar</c>. Each is the one height field of
+        /// <see cref="TerrainModel"/> over the region's own place, so its ground is continuous with A's at the shared edge, and nothing else: the lanes of the harness's scenarios are level ground in A and in the neighbour (the lanes are in
+        /// <c>tests/Halcyon.ViewerTests/CrossingPrevious.cs</c>, checked against A's objects by the tests of this project), and the region of an earlier release is given nothing that release might not read but the
+        /// archive's terrain. They are not part of the seed world of a grid: <c>--previous-neighbours</c> writes them beside the others.
+        /// </summary>
+        public static BuiltRegion[] BuildPreviousNeighbours(ContentFiles content)
+        {
+            return new[]
+            {
+                new RegionBuilder(RegionWestName, content).Finish(RegionWestArchive, -1, 0),
+                new RegionBuilder(RegionNorthName, content).Finish(RegionNorthArchive, 0, 1),
+                new RegionBuilder(RegionSouthName, content).Finish(RegionSouthArchive, 0, -1),
+            };
+        }
+
         /// <summary>The z of the centre of a prim of height <paramref name="height"/> standing on the level ground.</summary>
         internal static float OnGround(float height)
         {

@@ -118,7 +118,7 @@ namespace Halcyon.SeedBuilder.Tests
 
         private static string Oar(BuiltRegion region)
         {
-            return Path.Combine(s_output, region.ArchiveName);
+            return Path.Combine(s_neighbourOutput != null && s_neighbours != null && s_neighbours.Contains(region) ? s_neighbourOutput : s_output, region.ArchiveName);
         }
 
         // ---- the build ------------------------------------------------------------------------------------------
