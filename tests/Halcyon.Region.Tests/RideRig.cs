@@ -51,6 +51,9 @@ namespace Halcyon.Region.Tests
             m_frame = 1;
             Holder = new AccessCopyWorld(1000, 1000);
             Scene.m_physicalPrim = true;   // the test scene is made with physical prims off
+            // The land world gives the scene a flat heightmap for its parcel checks but leaves the physics on the scene's default terrain (GroundAt); the physics' own checks (an avatar is not left below the
+            // ground) read the channel that matches its height field, as a region's do since the physics follows the scene's channel.
+            Physics.TerrainChannel = new TerrainChannel();
             Physics.CharacterClock = () => (ulong)Interlocked.Read(ref m_clock);
             Client = new MockClientAPI { AgentId = UUID.Random(), SessionId = UUID.Random(), Scene = Scene };
             m_driven.Clear();

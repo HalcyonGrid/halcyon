@@ -95,11 +95,23 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Sends the viewer the prim's whole override set as one <c>GenericStreamingMessage</c> (method <see cref="OverrideMethod"/>): an empty set says the prim has none, which clears what
+        /// Tells the viewer the prim's whole override set as one <c>GenericStreamingMessage</c> (method <see cref="OverrideMethod"/>), at the prim's turn in the circuit's pull when the client has one: an empty set says the prim has none, which clears what
         /// the viewer holds. The set is read from the prim's shape as it is now (the shape object is replaced by a copy when the extra parameters are set, so it is never kept), through
         /// <see cref="GltfOverrideMessage.Encode"/>, which holds the observer's limits whatever is stored.
         /// </summary>
         public void SendOverridesTo(IClientAPI client, SceneObjectPart part)
+        {
+            if (client is IPacedOverrideClient paced)
+            {
+                // a viewer's circuit makes the message when its turn comes, after the prim's update (brief 123); the prim is read then
+                paced.QueuePrimOverrides(part);
+                return;
+            }
+            SendOverridesNow(client, part);
+        }
+
+        /// <summary>The message itself, made from the prim as it is and sent at once: what the circuit's pull calls when a prim's turn comes, and what a client without a circuit is sent.</summary>
+        internal void SendOverridesNow(IClientAPI client, SceneObjectPart part)
         {
             RenderMaterials render = part.Shape.RenderMaterials;
             List<GltfOverride> overrides = render == null ? new List<GltfOverride>() : render.GetOverrides();

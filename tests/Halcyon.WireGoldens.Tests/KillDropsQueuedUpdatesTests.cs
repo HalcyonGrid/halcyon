@@ -49,6 +49,8 @@ namespace Halcyon.WireGoldens.Tests
                 Activator.CreateInstance(viewType.GetNestedType("PrimUpdateComparer", BindingFlags.NonPublic), true)));
             PacketTap.Set(view, "m_primTerseUpdates", Activator.CreateInstance(viewType.GetField("m_primTerseUpdates", Instance).FieldType));
             PacketTap.Set(view, "_pastKills", Activator.CreateInstance(viewType.GetField("_pastKills", Instance).FieldType));
+            PacketTap.Set(view, "m_pendingOverrides", Activator.CreateInstance(viewType.GetField("m_pendingOverrides", Instance).FieldType));
+            PacketTap.Set(view, "m_pendingOverrideIds", Activator.CreateInstance(viewType.GetField("m_pendingOverrideIds", Instance).FieldType));
             PacketTap.Set(view, "m_avatarTerseUpdates", Activator.CreateInstance(
                 viewType.GetField("m_avatarTerseUpdates", Instance).FieldType,
                 Activator.CreateInstance(viewType.GetNestedType("AvatarUpdateComparer", BindingFlags.NonPublic), true)));

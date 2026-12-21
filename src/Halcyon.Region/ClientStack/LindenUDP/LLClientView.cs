@@ -60,7 +60,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
     /// Handles new client connections
     /// Constructor takes a single Packet and authenticates everything
     /// </summary>
-    public class LLClientView : IClientAPI, IClientCore, IClientIM, IClientChat, IClientIPEndpoint
+    public class LLClientView : IClientAPI, IClientCore, IClientIM, IClientChat, IClientIPEndpoint, IPacedOverrideClient
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -160,6 +160,13 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         private C5.HashedLinkedList<SceneObjectPart> m_primTerseUpdates
             = new C5.HashedLinkedList<SceneObjectPart>();
+
+        /// <summary>
+        /// The prims whose PBR override messages wait for their turn, oldest first (<see cref="QueuePrimOverrides"/>), and the local ids of the same prims. Both under <c>m_primUpdatesLock</c>, as the
+        /// prim updates are.
+        /// </summary>
+        private readonly Queue<SceneObjectPart> m_pendingOverrides = new Queue<SceneObjectPart>();
+        private readonly HashSet<uint> m_pendingOverrideIds = new HashSet<uint>();
 
 
         private readonly UUID m_agentId;
@@ -1092,6 +1099,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
                 m_lastSentFull = sentAllTerse || sentAllFull;
 
+                // The PBR override messages follow the prim updates of the pull, a few at a time: while updates still wait, a quarter of what the pull may convert (they are about six times the size of an update);
+                // when none waits, as many as it may convert. They were all put in the queue when the viewer was first sent a prim, which kept the region's updates (made only when the Task queue has run
+                // empty) waiting behind all of them, for minutes at a child agent's throttle, and past the queue's limit dropped them for good (handoff brief 123).
+                if (_hasMadeRegionHandshake)
+                    ProcessPendingOverrides(m_primFullUpdates.Count > 0 ? Math.Max(4, m_maxUpdates / 4) : m_maxUpdates);
+
                 //if (lastLatency > 35)
                 if ((m_udpClient.OutboundQueueSize > 0) && (m_udpClient.OutboundQueueSize != m_prevOutboundQueueSize))
                 {
@@ -1935,7 +1948,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         {
             if (localIDs == null || localIDs.Length == 0)
                 return;
-            if (m_primFullUpdates.Count == 0 && m_primTerseUpdates.Count == 0 && m_avatarTerseUpdates.Count == 0)
+            if (m_primFullUpdates.Count == 0 && m_primTerseUpdates.Count == 0 && m_avatarTerseUpdates.Count == 0 && m_pendingOverrideIds.Count == 0)
                 return;   // nothing waits (a count read without the lock can only be a moment stale, and a kill of an object nothing was queued for is the common one)
 
             HashSet<uint> ids = new HashSet<uint>(localIDs);
@@ -1952,6 +1965,16 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                     if (doomed != null)
                         foreach (PrimFullUpdate update in doomed)
                             m_primFullUpdates.Remove(update);
+                }
+
+                if (m_pendingOverrideIds.Count > 0 && ids.Any(m_pendingOverrideIds.Contains))
+                {
+                    // the override messages of a prim that is killed go with its update: the viewer is not told about a prim it was told is gone
+                    List<SceneObjectPart> kept = m_pendingOverrides.Where(part => !ids.Contains(part.LocalId)).ToList();
+                    m_pendingOverrides.Clear();
+                    foreach (SceneObjectPart part in kept)
+                        m_pendingOverrides.Enqueue(part);
+                    m_pendingOverrideIds.ExceptWith(ids);
                 }
 
                 if (m_primTerseUpdates.Count > 0)
@@ -3538,6 +3561,61 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
 
             return objectData;
+        }
+
+        /// <summary>
+        /// <see cref="IPacedOverrideClient"/>: the prim's override message waits in the list for the pull (<see cref="ProcessPendingOverrides"/>) instead of going into the outbound queue now.
+        /// </summary>
+        public void QueuePrimOverrides(SceneObjectPart part)
+        {
+            if (m_closeActive == 1)
+                return;
+
+            lock (m_primUpdatesLock)
+            {
+                if (_pastKills.ContainsKey(part.LocalId))
+                    return;
+                if (m_pendingOverrideIds.Add(part.LocalId))
+                    m_pendingOverrides.Enqueue(part);
+            }
+        }
+
+        /// <summary>
+        /// Sends the override messages whose turn it is, at most <paramref name="budget"/> of them, oldest first: the head waits while its prim's update is still in the list of updates (so a message never
+        /// leaves before its object's update, which goes out first in the same queue), and a prim killed since it was asked for, or in transit, is not told. Run by the pull, after the prim updates.
+        /// A paused circuit (<see cref="PauseUpdatesAndFlush"/>) is not pulled: what waits stays, as the prim updates that wait stay, and goes after the resume.
+        /// </summary>
+        private void ProcessPendingOverrides(int budget)
+        {
+            GltfMaterialService service = ((Scene)m_scene).GltfMaterials;
+            lock (m_primUpdatesLock)
+            {
+                // Each message is made and queued inside the lock, after the kill check: a kill (which takes this lock to record the id and to drop what waits, and only then queues its own
+                // packet) cannot land between the check and the send, so a message never leaves after the kill of its prim.
+                int taken = 0;
+                while (taken < budget && m_pendingOverrides.Count > 0)
+                {
+                    SceneObjectPart part = m_pendingOverrides.Peek();
+                    if (m_primFullUpdates.Contains(new PrimFullUpdate(part, 0, Vector3.Zero)))
+                        break;   // its object's update has not been made yet: after it
+
+                    m_pendingOverrides.Dequeue();
+                    m_pendingOverrideIds.Remove(part.LocalId);
+                    if (_pastKills.ContainsKey(part.LocalId) || part.ParentGroup == null || part.ParentGroup.IsDeleted || part.ParentGroup.InTransit)
+                        continue;
+
+                    taken++;
+                    try
+                    {
+                        service.SendOverridesNow(this, part);
+                    }
+                    catch (Exception e)
+                    {
+                        // one prim that cannot be told (made from a prim that is being disposed, say) must not cost the others their turn
+                        m_log.WarnFormat("[LLCLIENTVIEW]: The override message of prim {0} could not be sent to {1}: {2}", part.LocalId, Name, e.Message);
+                    }
+                }
+            }
         }
 
         bool ProcessPrimFullUpdates(int updatesToSend)

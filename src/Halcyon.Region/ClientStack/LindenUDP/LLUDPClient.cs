@@ -175,7 +175,10 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// <summary>
         /// The last time a packet drop was reported to the console
         /// </summary>
-        private DateTime _lastDropReport = DateTime.Now;
+        private DateTime _lastDropReport = DateTime.MinValue;
+        private DateTime _lastShouldDropReport = DateTime.MinValue;
+        private DateTime _lastCriticalDropReport = DateTime.MinValue;
+        private int _droppedSinceReport, _shouldDropSinceReport, _criticalDropSinceReport;
         private object _dropReportLock = new object();
 
         /// <summary>
@@ -431,39 +434,37 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         public void TestReportPacketDrop(OutgoingPacket packet)
         {
-            lock (_dropReportLock)
-            {
-                if (DateTime.Now - _lastDropReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
-                {
-                    _lastDropReport = DateTime.Now;
-                    m_log.WarnFormat("[LLUDP] Packets are being dropped for {0} due to overfilled outbound queue, last packet type {1}",
-                        AgentID, packet.Type);
-                }
-            }
+            ReportDrop(ref _lastDropReport, ref _droppedSinceReport, packet,
+                "Packets are being dropped for {0} due to overfilled outbound queue, last packet type {1} ({2} dropped since the last report)");
         }
 
         public void TestReportPacketShouldDrop(OutgoingPacket packet)
         {
-            lock (_dropReportLock)
-            {
-                if (DateTime.Now - _lastDropReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
-                {
-                    _lastDropReport = DateTime.Now;
-                    m_log.WarnFormat("[LLUDP] Packet should've been dropped for {0} due to overfilled outbound queue, but was reliable. Last packet type {1}",
-                        AgentID, packet.Type);
-                }
-            }
+            ReportDrop(ref _lastShouldDropReport, ref _shouldDropSinceReport, packet,
+                "Packet should've been dropped for {0} due to overfilled outbound queue, but was reliable. Last packet type {1} ({2} kept since the last report)");
         }
 
         public void TestReportCriticalPacketDrop(OutgoingPacket packet)
         {
+            ReportDrop(ref _lastCriticalDropReport, ref _criticalDropSinceReport, packet,
+                "Reliable packets are being dropped for {0} due to overfilled outbound queue. Last packet type {1} ({2} dropped since the last report, and none of them will be resent)");
+        }
+
+        /// <summary>
+        /// Counts a drop and says so at most once a minute for its kind. Each kind has its own clock (they shared one, so a minute with an unreliable drop in it hid a reliable one, and the critical
+        /// kind, where an update is lost for good, was never seen in a log), and the first of a kind is said at once.
+        /// </summary>
+        private void ReportDrop(ref DateTime lastReport, ref int sinceReport, OutgoingPacket packet, string format)
+        {
             lock (_dropReportLock)
             {
-                if (DateTime.Now - _lastDropReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
+                sinceReport++;
+                DateTime now = DateTime.Now;
+                if (now - lastReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
                 {
-                    _lastDropReport = DateTime.Now;
-                    m_log.WarnFormat("[LLUDP] Reliable packets are being dropped for {0} due to overfilled outbound queue. Last packet type {1}",
-                        AgentID, packet.Type);
+                    lastReport = now;
+                    m_log.WarnFormat(format, AgentID, packet.Type, sinceReport);
+                    sinceReport = 0;
                 }
             }
         }
