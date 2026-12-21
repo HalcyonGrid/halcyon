@@ -402,6 +402,17 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_sceneGraph; }
         }
 
+        /// <summary>
+        /// The physics scene reads the terrain channel for its checks (an avatar is not left below the ground, a prim's ground height, the wind): it is given the scene's every time the scene's is replaced, or an
+        /// archive or a terrain file loaded while the region runs would leave it checking against the land the region started with (brief 123).
+        /// </summary>
+        protected override void OnHeightmapReplaced(Halcyon.Region.Interfaces.ITerrainChannel channel)
+        {
+            JoltScene physics = m_sceneGraph?.PhysicsScene;
+            if (physics != null)
+                physics.TerrainChannel = channel;
+        }
+
         // The region's physics (Jolt).
         public JoltScene PhysicsScene
         {
