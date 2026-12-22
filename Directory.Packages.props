@@ -39,7 +39,7 @@
 
   <ItemGroup Label="Admin API">
     <!-- OpenAPI document generation for the admin API (ADR 0019, 0031). 11.0.0 released 2026-11-10, with the shared framework it matches. -->
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <!-- The RESP token store (ADR 0019 point 4): Valkey, Garnet or Redis. 3.4.35 released 2026-11-12, MIT; seredis/StackExchange.Redis is active. -->
     <PackageVersion Include="StackExchange.Redis" Version="3.4.35" />
   </ItemGroup>
@@ -51,7 +51,7 @@
     <!-- Tests only: the export test reads what the SDK would send. -->
     <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.21.0" />
     <!-- Tests only: MetricCollector<T>. Released 2026-11-10, with the shared framework it matches. -->
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Physics">
@@ -62,13 +62,13 @@
   <ItemGroup Label="Scripting (Phlox)">
     <!-- The C# runtime's latest release (2023-09); the ANTLR project is active (ADR phlox/0007). -->
     <PackageVersion Include="Antlr4.Runtime.Standard" Version="4.13.1" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
 
 
   <ItemGroup Label="Packaging">
     <!-- For the projects published to NuGet (eng/Package.props). -->
-    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
   </ItemGroup>
 
   <ItemGroup Label="Testing">
