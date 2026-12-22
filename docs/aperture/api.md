@@ -3,8 +3,7 @@
 Aperture serves assets to viewers and is controlled by the simulator, over HTTP on one port (8000 by default). This
 page is the contract. The simulator side is `src/Halcyon.Region/CoreModules/Capabilities/AssetCapsModule.cs`; the server is
 `src/Halcyon.Aperture/ApertureEndpoints.cs`; the tests that pin every line below are in
-`tests/Halcyon.Aperture.Tests/Api/`. It began as `apertureAPI.md` of f-stop, which described the C++ Aperture it
-re-implemented; the C++ server is the behaviour reference (ADR 0027).
+`tests/Halcyon.Aperture.Tests/Api/`. The C++ server is the behaviour reference (ADR 0027).
 
 All routes are GET. Every reply carries `Accept-Ranges: bytes`. Replies are never chunked: `Content-Length` is always set.
 A *capability ID* (cap) is a UUID in either form (`01234567-89ab-cdef-0123-456789abcdef` or the 32 digits alone). The
@@ -109,13 +108,13 @@ What Halcyon writes: `Halcyon.Framework.J2K.Encode` (and `EncodeLossy`), a bare 
 `ViewerAsset` is the one capability modern viewers fetch every asset by ID through (ADR 0022, ADR 0027 point 8). Aperture
 serves it on the route above, under the same capability registration, pause queue and bandwidth bucket as `GetTexture` and
 `GetMesh`: the simulator registers the same URL, `http://{host}:{port}/CAPS/HTT/{cap}`, as the viewer's `ViewerAsset`
-capability (brief 14 item 6). Nothing else changes for the simulator.
+capability; the simulator does nothing else for it.
 
-**What the viewers send.** Read on 2026-11-13 from Firestorm's OpenSim-capable source (`FirestormViewer/phoenix-firestorm`
+**What the viewers send.** Read from Firestorm's OpenSim-capable source (`FirestormViewer/phoenix-firestorm`
 `master` at `b1cff0c52b60`), Cool VL Viewer 1.32.5 (source archive `CoolVLViewer-src-132525`), and Linden Lab's viewer
-(`secondlife/viewer` `develop` at `32bb23f34cc4`) as the protocol reference; file names are under `indra/`. The Cool VL Viewer column was checked again on 2026-11-21 against the **stable 1.32.4.57**
+(`secondlife/viewer` `develop` at `32bb23f34cc4`) as the protocol reference; file names are under `indra/`. The Cool VL Viewer column was checked again against the **stable 1.32.4.57**
 source (`CoolVLViewer-src-132457`): the slash-less query is unchanged there (`newview/lltexturefetch.cpp:1108` `?texture_id=`, `newview/llmeshrepository.cpp:1577` `?mesh_id=`,
-`newview/llviewerassetstorage.cpp:416` `?{type}_id=`); the line numbers in the table are the 1.32.5 archive's. Kokua (`Kokua-NORLV` at `876392bb98`, read 2026-11-21) names no `GetTexture` or `GetMesh`: it fetches textures, meshes and every asset through `ViewerAsset`, with the slash (`newview/lltexturefetch.cpp:1290` `/?texture_id=`, `llmeshrepository.cpp:1448` `/?mesh_id=`, `llviewerassetstorage.cpp:643` `/?{type}_id=`).
+`newview/llviewerassetstorage.cpp:416` `?{type}_id=`); the line numbers in the table are the 1.32.5 archive's. Kokua (`Kokua-NORLV` at `876392bb98`) names no `GetTexture` or `GetMesh`: it fetches textures, meshes and every asset through `ViewerAsset`, with the slash (`newview/lltexturefetch.cpp:1290` `/?texture_id=`, `llmeshrepository.cpp:1448` `/?mesh_id=`, `llviewerassetstorage.cpp:643` `/?{type}_id=`).
 
 | What | Firestorm | Cool VL Viewer | Linden Lab |
 | --- | --- | --- | --- |
@@ -142,14 +141,14 @@ there: that is the list Aperture serves.
 | `gesture_id` | gesture | 21 | yes |
 | `settings_id` | environment settings | 56 | yes |
 | `material_id` | render material | 57 | yes |
-| `gltf_id`, `glbin_id` | glTF document, glTF binary | 58, 59 | yes, but **no Halcyon path stores such an asset** (brief 17 stage b: the asset store refuses types 58 and 59, [pbr-materials.md](../pbr-materials.md#every-path-that-stores-a-material)), so a request finds nothing |
+| `gltf_id`, `glbin_id` | glTF document, glTF binary | 58, 59 | yes, but **no Halcyon path stores such an asset** (the asset store refuses types 58 and 59, [pbr-materials.md](../pbr-materials.md#every-path-that-stores-a-material)), so a request finds nothing |
 | `callcard_id`, `script_id`, `object_id`, `notecard_id`, `category_id`, `lsltext_id`, `lslbyte_id`, `simstate_id`, `link_id`, `link_f_id`, `widget_id`, `person_id` | calling card, legacy script, object, notecard, folder, LSL source, LSL bytecode, simstate, links, widget, person | 2, 4, 6, 7, 8, 10, 11, 22, 24, 25, 40, 45 | **never**: `404`, the same as an unknown ID |
 
 The never-served list is fixed in the code: listing one of those types in `AllowedAssetTypes` does nothing but log a warning.
 Reading a script or a notecard needs an inventory permission check that Aperture, which only knows asset IDs, cannot make;
 the simulator keeps serving them through its own transfer paths. Textures served as TGA or JPEG (types 12, 18, 19) are not
 asked for through `ViewerAsset` by any viewer and stay off unless listed. `AllowedAssetTypes` narrows the served set: listing only
-`0, 49` gives the old texture-and-mesh Aperture.
+`0, 49` gives a texture-and-mesh-only Aperture.
 
 Content type: viewers do not look at it for anything but textures and meshes, so every other type is
 `application/octet-stream`.
@@ -166,7 +165,7 @@ simulator could notice (ADR 0027 point 3). Every difference that remains is here
 | Suffix range, `bytes=-N` | The first N+1 bytes | The last N bytes | RFC 7233. The C++ reading is a defect. |
 | A range that starts past the end, or ends before it starts (`bytes=10-5`) | 200, with the whole asset | 416 | RFC 7233. Firestorm takes a 416 to a texture request as "I have all the data" (`indra/newview/lltexturefetch.cpp:1710-1714` at `f0d7598991`), which is what such a request means: it asked for bytes past the ones it holds. |
 | Several ranges, `bytes=0-1,5-8` | 416 | `206 multipart/byteranges`, at most 5 ranges, more is 416 | RFC 7233, kept from f-stop. Viewers send one range. |
-| A mesh asset asked for as `texture_id`, or a texture as `mesh_id` | Served, whichever the parameter | 404 | The parameter names the kind. Keeps the typed `ViewerAsset` parameters of stage 3 honest. |
+| A mesh asset asked for as `texture_id`, or a texture as `mesh_id` | Served, whichever the parameter | 404 | The parameter names the kind. Keeps the typed `ViewerAsset` parameters honest. |
 | Image types other than 0 (12, 18, 19) | 404 | Served as `image/x-tga` (12, 18) or `image/jpeg` (19) when listed in `AllowedAssetTypes`; not listed by default | f-stop's option, kept off by default. |
 | Unknown path, or a method other than GET | 400 for a path, any method served | 404 with no body, and 405 | ASP.NET Core routing. Nothing sends them. |
 | `Accept-Ranges: bytes`, and `/CAPS/HTT/TEST` | Not sent, no such route | Sent on every reply; `TEST` answers `OK` | f-stop's additions, kept. They help operators check a server. |
