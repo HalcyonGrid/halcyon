@@ -52,10 +52,9 @@ These findings shape the typed routes; each was read in the code.
 2. **Content commands take a path on the process's disk**, relative to its working directory or absolute (`load oar x.oar`, `terrain save x.png`,
    `export save` writing under `exports/`). The typed routes take a **file name inside one configured folder** and nothing else (ADR 0037
    decision 8).
-3. **`remove-region` and `delete-region` delete the region's objects, and the rows too.** `RemoveRegion` calls `scene.DeleteAllSceneObjects()`, which calls
-   `DeleteSceneObject(sog, false)`, which is `DeleteSceneObject(sog, silent: false, fromCrossing: false, persist: true)`, which calls
-   `DataStore.RemoveObject` for each persisted object (settled by reading the code; not run against MySQL). So taking a region out of a process
-   with the console **destroys its content**. The typed route takes a region offline and deletes nothing.
+3. **`remove-region` takes the region out of the process and deletes nothing.** `RemoveRegion` calls `HalcyonBase.CloseRegion`, the close path the admin API's offline route
+   uses too: it persists the changed objects, logs the agents out, tells the neighbours, deregisters the region from the grid and stops the scene; the objects, parcels
+   and settings stay in the database. `delete-region` does the same and then deletes the region's configuration file, and nothing else.
 4. **`blacklist object owner|creator|name` and `blacklist user` delete objects.** `SceneManager.BlacklistOperation` sets `nukeObjects = true` for those
    four and deletes every matching object in every scene (and `blacklist user` also kicks the user); the entry is saved to `blacklist.txt` in the
    process's **working directory** (not `Util.dataDir()`: a read-only container filesystem fails the save; AGENTS.md rule 11), once per process. The
@@ -149,8 +148,8 @@ Registered by `HalcyonSimulator.RegisterConsoleCommands` unless another file is 
 | `login disable` | the same flag, false | region lifecycle | refuses new viewer logins | none | **route** | the same |
 | `login status` | logs whether logins are enabled | runtime | no | none | **route** | `GET /v1/process/logins`, `regions:read` |
 | `create region <name> <file>` | loads a region from a region file (`regionload_regionsdir` or a path) into the running process: `CreateRegion(new RegionInfo(...), true)` | region lifecycle | no | name, a `.toml` or `.xml` file | **route**: this is "online" (a defined region started in this process) | `POST /v1/running-regions`, `regions:control` |
-| `remove-region <name>` | `RemoveRegion(scene, false)`: deletes every non-attachment object **and its persisted row** (finding 3), closes the scene | region lifecycle | yes: the region's content | the name | **route**, but not the same operation: the typed route takes the region offline and **deletes nothing**; the console's object deletion gets no route (probably a bug) | `DELETE /v1/running-regions/{id}`, `regions:control` |
-| `delete-region <name>` | the same, and then deletes the region's configuration file | region lifecycle | yes: content and the region file | the name | **accounts API**: a region definition is a row (`DELETE /v1/regions/{id}`); the object deletion is finding 3; the file is the operator's file system | `/v1/regions` |
+| `remove-region <name>` | `RemoveRegion(scene, false)`: closes the scene and keeps its content (finding 3) | region lifecycle | stops the region | the name | **route**: the same operation | `DELETE /v1/running-regions/{id}`, `regions:control` |
+| `delete-region <name>` | the same, and then deletes the region's configuration file | region lifecycle | the region file | the name | **accounts API**: a region definition is a row (`DELETE /v1/regions/{id}`); the file is the operator's file system | `/v1/regions` |
 | `change region <name>` | selects the console's current region and prompt | console mechanics | no | a name | **console-only**: the console's own state, which no typed route reads | none |
 
 ### Moderation
