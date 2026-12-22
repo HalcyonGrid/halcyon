@@ -153,7 +153,7 @@ services:
 
   # ---- the databases and the asset server ------------------------------------------------------
   mysql:
-    image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    image: mysql:8.4@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
     restart: unless-stopped
     # The old schema dumps do not load under MySQL 8's default sql_mode; the integration tests clear it too.
     command: ["--sql-mode="]
@@ -178,7 +178,7 @@ services:
   # server that evicts keys forgets tokens and revocations) and keeps the server off every network but the grid's
   # (docs/configuration.md, "[SharedStore]").
   valkey:
-    image: valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    image: valkey/valkey:9.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     restart: unless-stopped
     command: ["valkey-server", "--requirepass", "${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}", "--protected-mode", "yes", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
     environment:
@@ -653,7 +653,7 @@ services:
   # loopback address only (HALCYON_BIND opens them, as for the grid's own).
   prometheus:
     profiles: ["metrics"]
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -675,7 +675,7 @@ services:
   # FOR A TEST GRID ONLY: the password is a throwaway (HALCYON_GRAFANA_PASSWORD), written in this repository.
   grafana:
     profiles: ["metrics"]
-    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}
