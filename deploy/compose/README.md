@@ -84,8 +84,8 @@ The first login then logs one warning per folder it created ("Created the missin
 
 ## The test world
 
-The hand pass in a viewer before a release needs a world before most of its checks can be tried, and every pass used to start by building one by hand. The grid
-now comes with one: each region loads a region archive into itself the first time it starts, so a pass starts at the welcome sign and every pass runs against the same scene. Everything in it is made in this
+The hand pass in a viewer before a release needs a world before most of its checks can be tried, and every pass would start by building one by hand. The grid
+comes with one: each region loads a region archive into itself the first time it starts, so a pass starts at the welcome sign and every pass runs against the same scene. Everything in it is made in this
 repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.SeedBuilder), the scripts and the notecard are files in [seed/](seed/)), with the grid's own default textures; it is owned by Test User.
 
 **Where things are** (region A is at 1000,1000 and its east edge is region B's west edge; x is east, y is north, in metres; a new avatar arrives at 128, 128 in region A):
@@ -96,7 +96,7 @@ repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.
 | Chair, six linked prims with a sit target | A 120, 122 | Sit; link and unlink |
 | Hello box (a script that says "Hello" on touch and every 60 seconds); another in B at 40, 122 | A 136, 122 | Scripts run and chat |
 | Giver box (a notecard and a full-permission cube; touch gives both) | A 146, 122 | Give; the contents of an object |
-| **Contents test box** `Contents test: 100 items`: a purple box holding 100 items, `Item 001 notecard` to `Item 100 notecard`, of seven kinds (85 notecards, five scripts that do nothing, and two each of textures, sounds, animations, gestures and objects; every tenth from the fifth is no-copy, no-mod or no-transfer, and its name says so; one name is 63 characters, one has accents). Hover text says what to do: open Contents (Edit, Content tab) and count: all 100 should list, the list used to stop at 26 ([issue 71](https://github.com/HalcyonGrid/halcyon/issues/71)). The manifest has its item count | A 120, 136 (8 m west of the welcome sign) | Prim contents with many items |
+| **Contents test box** `Contents test: 100 items`: a purple box holding 100 items, `Item 001 notecard` to `Item 100 notecard`, of seven kinds (85 notecards, five scripts that do nothing, and two each of textures, sounds, animations, gestures and objects; every tenth from the fifth is no-copy, no-mod or no-transfer, and its name says so; one name is 63 characters, one has accents). Hover text says what to do: open Contents (Edit, Content tab) and count: all 100 should list (a list that stops at 26 is [issue 71](https://github.com/HalcyonGrid/halcyon/issues/71)). The manifest has its item count | A 120, 136 (8 m west of the welcome sign) | Prim contents with many items |
 | Teleporter pads (touch shows the map at the other region's landing point: B at 24, 128; A at 128, 128) | A 156, 122 and B 32, 122 | Teleport |
 | No-copy cube (hover text says so) | A 110, 122 | Take and rez permissions |
 | Border path (flat prims along y = 128, from A's middle over the seam to 96 m into B), a marker post on each side, and **a trench under the crossing** (below) | A 128 to 256 and B 0 to 96; posts at A 248, 146 and B 8, 146 | Cross regions |

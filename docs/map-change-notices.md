@@ -1,6 +1,6 @@
 # Map change notices
 
-A region can tell a map tile service what changed in it, so that the service redraws only what is out of date (handoff brief 123 item M1). It is **off unless an address and a key are set**; a grid that sets neither is as it was. The region does not draw a map and does not wait for the service: it sends short notices from a background task, and a service that is away, slow or refuses a notice never touches the region.
+A region can tell a map tile service what changed in it, so that the service redraws only what is out of date. It is **off unless an address and a key are set**; a grid that sets neither is as it was. The region does not draw a map and does not wait for the service: it sends short notices from a background task, and a service that is away, slow or refuses a notice never touches the region.
 
 This page is the contract between a region and such a service, as Halcyon states it: what is sent, when, what the service may ask of the region, and what the region does with each answer.
 
@@ -111,4 +111,4 @@ The module adds no metric: a failure is a log line, and nothing in an operator's
 
 ## What a 10.0.x region does
 
-Nothing: a region of 10.0.x sends no notice, whatever the settings say, so in a grid that is being upgraded the service hears of the regions that have been upgraded only. See [the upgrade guide](upgrading.md#the-regions-tell-a-map-tile-service-what-changed-handoff-brief-123-item-m1).
+Nothing: a region of 10.0.x sends no notice, whatever the settings say, so in a grid that is being upgraded the service hears of the regions that have been upgraded only. See [the 10.1.0 release notes](release-notes/10.1.0.md).

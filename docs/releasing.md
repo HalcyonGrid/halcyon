@@ -1,6 +1,6 @@
 # Releasing Halcyon
 
-How a Halcyon release is made: what a patch may contain and what a minor may, the branches, the version number, the tags, what the release workflow publishes, and who does what. The packages that are versioned on their own, Chattel and the WHIP client, have their own runbook: [chattel/releasing.md](chattel/releasing.md). What a version number promises to an operator is in [upgrading.md](upgrading.md#what-a-version-number-promises) and [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md); this page is the maintainer's side of the same rules.
+How a Halcyon release is made: what a patch may contain and what a minor may, the branches, the version number, the tags, what the release workflow publishes, and who does what. The packages that are versioned on their own, Chattel and the WHIP client, have their own runbook: [chattel/releasing.md](chattel/releasing.md). What a version number promises to an operator is in [the 10.1.0 release notes](release-notes/10.1.0.md) and [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md); this page is the maintainer's side of the same rules.
 
 > [!IMPORTANT]
 > Only the owner pushes, opens and merges pull requests, and tags. Everyone else, a coding agent included, works on a branch and stops at a commit.
@@ -22,7 +22,7 @@ What a minor may do, in short ([ADR 0047](adr/0047-rolling-upgrades-within-a-maj
 - **A table that still has a writer of whole rows does not gain a column.** A `REPLACE INTO`, or an insert that names no columns, resets or breaks on a new column, so the new attribute of such a row goes in a table of its own keyed by the same id. A table may gain a column from the minor after the one in which its last whole-row writer was converted to an upsert that names its columns.
 - **Every new route, endpoint or message has a fallback.** A peer of the previous minor answers it with a `404`, a `405`, an unknown-method fault or a closed connection, and the new code treats that as the previous minor's behaviour: it does what it did before and does not fail. A new field on a message is optional, and a peer that does not know it ignores it.
 - **A new stored feature that an older region cannot hold** is read by it without harm, and the older region saves the object without it. The release notes list each one under the heading "While regions of the previous minor still run".
-- **A change to what an existing script function does** is a fix argued case by case, with a compatibility row and an upgrade item ([AGENTS.md](../AGENTS.md) rule 6), or it waits for the next major. New functions, constants and events are additions.
+- **A change to what an existing script function does** is a fix argued case by case, with a compatibility row and a note in the release notes ([AGENTS.md](../AGENTS.md) rule 6), or it waits for the next major. New functions, constants and events are additions.
 
 A minor does not promise an upgrade across more than one minor (10.1 goes to 10.3 through 10.2, or the grid is stopped), and none of these rules makes a region restart free: a region is restarted or moved to a process already on the new version, and its residents lose it meanwhile.
 
@@ -57,7 +57,7 @@ The names `release-10.1.0` (a hyphen) and `release/10.0` (a slash) are different
 2. If it qualifies and `release/10.0` exists (the next minor is on `master`), cut a branch from `release/10.0` (`release-10.0.N`), `git cherry-pick -x` the fix's commits onto it, run the build and the unit tests there, and open the pull request into `release/10.0`. The `-x` records the original commit in the message, so `git log` shows where each patch fix came from; merge the `master` pull request with a merge commit (not a squash), so that those commits are the ones on `master`.
 3. If it does not qualify (it adds a database script, a setting or a format change, or it depends on 10.1 work that is not in 10.0), it stays on `master` and ships in the next minor. A fix that can be made in two parts, the patch-safe one and the rest, is two commits.
 
-A fix is never made on `release/10.0` first, so a patch release never contains a fix that `master` lacks, and the next minor never reintroduces a bug a patch fixed. A patch release of a line that is no longer the newest minor is for fixes that matter to the grids still on it; the owner decides which lines get patches.
+A fix is never made on `release/10.0` first, so a patch release never contains a fix that `master` lacks, and the next minor never reintroduces a bug a patch fixed. A patch release of a line that is no longer the newest minor is for fixes that matter to the grids still on it; the project decides which lines get patches.
 
 ## The version number
 
@@ -76,7 +76,7 @@ The commit that makes a release (on the minor's pull-request branch for a minor,
 
 - `VersionPrefix` in `Directory.Build.props`, for a patch; a minor's was already raised when the previous minor shipped.
 - **`docs/release-notes/<version>.md`**: what is in the release. A minor's notes have an "Upgrading from" section for the previous minor and the section "While regions of the previous minor still run" ([ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) point 4), and a "Known limits" section. A patch's notes say that it is fixes only and that processes of the minor's patches run together. Look at [10.0.0](release-notes/10.0.0.md) and [10.0.1](release-notes/10.0.1.md).
-- **The upgrade guide**: an item in [upgrading.md](upgrading.md) for what an operator does and sees (a patch: replace the binaries or the images, nothing else), and the rows of [compatibility.md](compatibility.md) for anything operator tooling depends on.
+- **[`docs/upgrading.md`](upgrading.md)**: the version promise, what every upgrade asks and the steps from each release to the next (a patch: replace the binaries or the images, nothing else). What an operator does and sees in a minor is in its release notes, and the rows of [compatibility.md](compatibility.md) hold anything operator tooling depends on.
 - The links: the docs index ([docs/README.md](README.md)) and the [README](../README.md) point at the current release's notes.
 
 The gates for a candidate are the tasks [AGENTS.md](../AGENTS.md) lists: `mise run build`, `test`, `test:integration`, `test:viewer`, `test:containers` and `test:containers:tls`, all green on the commit to be tagged, on a quiet machine. A minor adds the rolling-upgrade test above. [`ci.yaml`](../.github/workflows/ci.yaml) runs the build and the unit tests (on Linux and on Windows), the integration tests without the crossing measurements, and the container tests with the TLS proxy tier, on every pull request, whatever branch it targets, and on every push to `master`. A pull request's run tests the result of merging it, so a pull request into `release/10.0` is checked as well as one into `master`. What it does **not** run on is the push of a merge onto a `release/` branch: there, the pull request's run is the one that counts. Tag the commit that pull request merged only after its checks passed, or run the gates by hand.
@@ -128,7 +128,7 @@ Chattel, Chattel-AssetTools and Halcyon.Whip.Client are packed from this reposit
 ## A minor, start to finish
 
 1. Cut `release-<version>` from `master`. Collect the minor's work on it, each piece with its tests, its documentation and the compatibility rows it needs. Its first commit raises `VersionPrefix` in `Directory.Build.props` to this minor's number. Merge `master` into it after each patch of the previous minor, so the patch's fixes and notes reach it.
-2. Run the gates on a quiet machine. Write the release notes, the upgrade guide item and the links.
+2. Run the gates on a quiet machine. Write the release notes, the upgrade steps and the links.
 3. The owner opens the pull request into `master`, merges it when CI is green, tags `v<version>` on the merge commit (a candidate first, if wanted) and pushes the tag.
 4. The owner reviews the draft release and the images, and publishes the release.
 5. If the previous minor will get more patches, cut `release/<previous major>.<previous minor>` from its last tag (the tag, not `master`, which now holds this minor). This minor's own patches are released from `master` until the next minor merges.
@@ -137,7 +137,7 @@ Chattel, Chattel-AssetTools and Halcyon.Whip.Client are packed from this reposit
 
 **While `master` holds only the minor being patched** (10.0.2: the 10.1 work is still on `release-10.1.0`):
 
-1. Collect the fixes on `fixes-<major>.<minor>.<N>` from `master` (the fix rule above). Set `VersionPrefix` and write the release notes and the upgrade guide item on it.
+1. Collect the fixes on `fixes-<major>.<minor>.<N>` from `master` (the fix rule above). Set `VersionPrefix` and write the release notes and the upgrade steps on it.
 2. Build and run the unit tests. The owner opens the pull request into `master`, merges it with a merge commit when its checks pass, tags `v<major>.<minor>.<N>` on the merge commit and pushes the tag.
 3. The owner reviews and publishes the draft release.
 4. Merge `master` into the next minor's collecting branch, so that the fixes and the notes reach it (the next minor keeps its own `VersionPrefix`).
@@ -146,6 +146,6 @@ Chattel, Chattel-AssetTools and Halcyon.Whip.Client are packed from this reposit
 
 1. Cut `release/<major>.<minor>` from the minor's last tag, if it does not exist yet.
 2. Collect the fixes on `fixes-<major>.<minor>.<N>` from `master` and have them merged into `master`, as above, without a version change.
-3. Cut `release-<major>.<minor>.<N>` from `release/<major>.<minor>`; `git cherry-pick -x` the fixes; set `VersionPrefix` and write the release notes and the upgrade guide item in the last commit.
+3. Cut `release-<major>.<minor>.<N>` from `release/<major>.<minor>`; `git cherry-pick -x` the fixes; set `VersionPrefix` and write the release notes and the upgrade steps in the last commit.
 4. Build and run the unit tests on it. The owner opens the pull request into `release/<major>.<minor>`, merges it when its checks pass, tags `v<major>.<minor>.<N>` on the merge commit and pushes the tag.
 5. The owner reviews and publishes the draft release. The release notes also reach `master` (a pull request of the notes alone is enough), so that `master` names every release.

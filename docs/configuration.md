@@ -207,7 +207,7 @@ A region reads none of it (ADR 0040).
 | `argon2_parallelism` | `1` | Lanes. |
 | `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
 | `throttle_viewer_logins` | `true` | Throttle viewer logins, and the user server's old web login page (deprecated in 10.1), by the same counters; see [security.md](security.md#throttled-logins). `false` also removes the limit, and the refusal when the counters cannot be read, on the password the signed-in account page asks again. |
-| `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. Twice this number is also the most wrong passwords the signed-in account page takes for one account, from every address together, in the window ([security.md](security.md#the-signed-in-account-page-handoff-brief-123-item-c4-stages-1-to-3)). |
+| `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. Twice this number is also the most wrong passwords the signed-in account page takes for one account, from every address together, in the window ([security.md](security.md#the-signed-in-account-page)). |
 | `throttle_viewer_address_failures` | `120` | Failed viewer logins from one address, whatever the name, in the window, before that address is refused. |
 | `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts the login: the user server). |
 | `throttle_admin_address_failures` | `30` | |
@@ -233,7 +233,7 @@ Read by the user server only (ADR 0028).
 
 ## [SignUp] and [AccountService]
 
-Read by the user server (ADR 0051, brief 123 item C1, [getting-in.md](getting-in.md)). **Everything is off unless it is set**: a grid that sets neither section has no sign-up and none of the routes below.
+Read by the user server (ADR 0051, [getting-in.md](getting-in.md)). **Everything is off unless it is set**: a grid that sets neither section has no sign-up and none of the routes below.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -292,7 +292,7 @@ The guess limits are not settings: five wrong codes from one address for one acc
 
 ## [PasswordReset]
 
-Password reset by the resident (ADR 0051 decision 9, brief 123 item C3; [getting-in.md](getting-in.md#password-reset)). **Off unless `channels` names one.** Read by the user server only, at start: a change needs a restart. A problem **stops the start** with a message that names the key and never what was typed.
+Password reset by the resident (ADR 0051 decision 9, [getting-in.md](getting-in.md#password-reset)). **Off unless `channels` names one.** Read by the user server only, at start: a change needs a restart. A problem **stops the start** with a message that names the key and never what was typed.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -330,7 +330,7 @@ variables are ignored.
 
 ## [MapNotices]
 
-Tells a map tile service what changed in a region (handoff brief 123 item M1, [map-change-notices.md](map-change-notices.md)). Read by the simulator. **Off unless `base_url` and a key are both set**; with only one of them the region logs one line that names the missing setting and sends nothing. The key is a secret: set it in the environment (`HALCYON__MAPNOTICES__KEY`) or in `key_file`; the command line sets no such key, and it is never logged.
+Tells a map tile service what changed in a region ([map-change-notices.md](map-change-notices.md)). Read by the simulator. **Off unless `base_url` and a key are both set**; with only one of them the region logs one line that names the missing setting and sends nothing. The key is a secret: set it in the environment (`HALCYON__MAPNOTICES__KEY`) or in `key_file`; the command line sets no such key, and it is never logged.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -382,7 +382,7 @@ The grid's shared state store (ADR 0034): one Valkey or Garnet server (Valkey 9.
 commands only, so each in its default configuration) that the services of a grid share. The admin API's tokens, revocation markers and
 login-throttle counters are in it, the inventory service keeps its capability registrations in it (`halcyon:invreg:<capability id>`), and
 with `[WebSession] enabled` the user server keeps the sign-in tokens and the browser sessions in it (`halcyon:websignin:`, `halcyon:websigninused:`, `halcyon:websession:` and `halcyon:websessionof:`, each followed by 64 lowercase hex characters of a SHA-256 or an account id: [scaling.md](scaling.md); and the one key `halcyon:websessiongen:0`, the sessions' generation, which a user server starting with the switch off raises), and the user server keeps the registry of messaging servers in it (`halcyon:msgsrv:<id>` and its index `halcyon:msgsrvidx:0`, which hold each
-messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)), and the list of the regions that hold something of a session whose viewer is late (`halcyon:held:<agent id>`, a hash of region handle to session and end, so a login handled by any copy reaches them all: [crossings.md](crossings.md#the-user-server-keeps-where-a-session-is-held-adr-0048-points-5-and-6-a8-stage-4); the user server's Valkey user must be allowed `HSET`, `HGETALL` and `HDEL` on it).
+messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)), and the list of the regions that hold something of a session whose viewer is late (`halcyon:held:<agent id>`, a hash of region handle to session and end, so a login handled by any copy reaches them all: [crossings.md](crossings.md#the-user-server-keeps-where-a-session-is-held-adr-0048-points-5-and-6); the user server's Valkey user must be allowed `HSET`, `HGETALL` and `HDEL` on it).
 Every process reads the section through the layered configuration (the user and grid servers, which read no `Halcyon.toml`, from the
 environment: `HALCYON__SHAREDSTORE__CONNECTION`). A process opens **one** connection and every consumer in it uses that.
 

@@ -4,7 +4,7 @@
 - Date: 2026-12-07
 - Decided by: the owner, on acceptance (handoff brief 123 item B3; the design is the coordinator's)
 - Builds on: scripting/0004 and the permission table of item B3 (who may call what)
-- Read with: [lsl-coverage.md](../../lsl-coverage.md#brief-123-item-b3-giving-ownership-and-teleport-batch-s1-6) (every rule of `llTransferOwnership` and the permission table), [ADR 0022](../../adr/0022-viewer-support-target.md) (the target viewers)
+- Read with: [lsl-coverage.md](../../lsl-coverage.md#giving-ownership-and-teleport) (every rule of `llTransferOwnership` and the permission table), [ADR 0022](../../adr/0022-viewer-support-target.md) (the target viewers)
 
 ## Context
 
