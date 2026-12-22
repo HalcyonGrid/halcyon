@@ -11,7 +11,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// <summary>
     /// <c>llSetEnvironment</c> through a real simulator (handoff brief 16, docs/environment.md "llSetEnvironment"): a script owned by a real estate manager (no god level) changes the region's sky, a
     /// second viewer is sent <c>RegionInfo</c> and then reads the changed day cycle through <c>ExtEnvironment</c>, a script of a stranger is refused and nobody is told, and a script that loops is
-    /// throttled and the second viewer is told once, not once for each call. The harness cannot draw; what a viewer shows is the owner's check (viewer-validation.md, "Brief 16: llSetEnvironment").
+    /// throttled and the second viewer is told once, not once for each call. The harness cannot draw; what a viewer shows is the owner's check (viewer-validation.md, "llSetEnvironment").
     /// </summary>
     [TestFixture]
     public class ScriptEnvironmentTests

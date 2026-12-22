@@ -6,9 +6,9 @@ render, so what a person sees and does is checked here before each release, with
 viewers: **Firestorm's OpenSim build** (every item) and **Cool VL Viewer** (every item that
 the viewer has), and **Kokua** if there is time (best effort; its source shows it asks for no avatar bake on this grid, so expect an avatar that is not baked: [viewer-support.md](viewer-support.md#kokua-as-read)).
 
-A feature brief adds its own items to the end of the matching section, in the same commit as
-the feature, and its headless test in `tests/Halcyon.ViewerTests`. A line here that no
-longer matches what the viewers do is a bug in this file: fix it.
+A feature adds its own items to the end of the matching section, and its headless test in
+`tests/Halcyon.ViewerTests`. A line here that does not match what the viewers do is a bug in
+this file: fix it.
 
 ## How to run it
 
@@ -36,12 +36,12 @@ longer matches what the viewers do is a bug in this file: fix it.
    debug setting of that name), or the other target viewer, or another machine.
 3. Use a fresh viewer cache (or a new viewer profile) for the first pass: a warm cache hides
    asset and inventory problems. The Library is cached too, by folder version: Halcyon gives a library
-   folder a version made from what it holds, so a viewer fetches it again when it changes (the first login
-   after this build refetches it once). Firestorm fetches the Library through the library capability (the
-   library's owner is Second Life's library owner id, ADR inventory/0005), and the agent's own capability still
-   answers it read-only: log in after this build, open the Library, expect its folders to list their items; if one still
+   folder a version made from what it holds, so a viewer fetches it again when it changes.
+   Firestorm fetches the Library through the library capability (the
+   library's owner is Second Life's library owner id, ADR inventory/0005), and the agent's own capability
+   answers it read-only: open the Library, expect its folders to list their items; if one
    shows none, clear the viewer's cache once and log in again.
-   The first login after the owner id change refetches the Library once; an item copied out of it names the library's name ("Mr Halcyon") as its creator, in its properties.
+   An item copied out of it names the library's name ("Mr Halcyon") as its creator, in its properties.
    A viewer stores a grid's information (its name, its splash page, its pages) when the grid is added to the
    grid manager, so after the grid's pages or name change, or when the splash is missing or black, refresh the
    grid in the viewer's grid manager (Firestorm: Preferences > OpenSim, select the grid, Refresh) or remove it and
@@ -64,7 +64,7 @@ Each line is one thing to try and what "works" means.
       - works fine.
       - Standing still on a ground slope causes me to slide down it. Nope, should not. Ditto for a prim slope - same problem, except weirder as my avatar crouches as it slides down.
 - [x] **Fly.** Fly up and down, hover, land. Flying over the region edge is covered by
-      "cross regions". After brief 79d: skimming the ground or a prim while flying level keeps you flying (flight ends only when you come down onto the ground with the down key, or the fly control is turned off), and turning flight off at speed carries your whole velocity into the fall (card 37 of the runbook).
+      "cross regions". Skimming the ground or a prim while flying level keeps you flying (flight ends only when you come down onto the ground with the down key, or the fly control is turned off), and turning flight off at speed carries your whole velocity into the fall.
       - Seems to work. Gonna need to test in SL but it sure seams like there should be momentum from flying at speed carried over into falling.
       - Flying while touching the ground or a prim changes animation away from flying to something vertical. In SL in the same viewer you stay in the flying pose.
 - [x] **Sit.** Right-click a prim, Sit Here: the avatar sits, the sit animation plays; Stand Up.
@@ -133,7 +133,7 @@ Each line is one thing to try and what "works" means.
 - [~] **Rename, move, delete, empty the Trash.**
       - I created a Gesture in Objects. Renamed it. Deleted it, went to trash and restored it. Found it in the Gestures folder?!?!? Did the same for a script, it restored to the scritps folder. This MATCHES Second Life and is WRONG IMO. No, objects should be aware of from whence they were deleted and attempt to restore there following the same practice as files on any normal OS.
       - Otherwise it all behaved as expected.
-- [x] **A prim with many items lists them all** (GitHub issue 71: the Contents list used to stop at 26). Edit the box "Contents test: 100 items" and open its Content tab:
+- [x] **A prim with many items lists them all** (GitHub issue 71: the Contents list shows every item, past 26). Edit the box "Contents test: 100 items" and open its Content tab:
       count the items. All 100 should list, "Item 001 notecard" to "Item 100 notecard", in that order, with the scripts, textures, sounds, animations,
       gestures and objects among the notecards; the "no copy", "no mod" and "no transfer" ones show those permissions in their properties; the
       name of 63 characters and the one with accents are whole. If the list stops short, say after which item and in which viewer. (On the test world:
@@ -207,11 +207,11 @@ Each line is one thing to try and what "works" means.
       longer than the first minute after login.
       - Getting regular 502s from an HTTP call to CAPS/EQG/ url on the region shown in the debug console.
 
-## Items added by briefs
+## Items by feature
 
-Each brief adds its lines below, under its own heading, in the commit that adds the feature.
+Each feature has its lines below, under its own heading.
 
-### Brief 36: a failed inventory write shows an alert
+### A failed inventory write shows an alert
 
 - [ ] **A failed write is told.** With the inventory database made to refuse writes (an operator test only: `docker pause` on
       the database container, or a trigger that signals an error on `inventoryfolders`), move a folder, then rename an item:
@@ -219,13 +219,13 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
       under its old name or folder after the next refresh, and the Halcyon log has one error line with the ids and no SQL.
       Take an object into inventory the same way: it stays in the region, visible, and no copy is in the inventory.
 
-### Brief 27: Firestorm 7 login and inventory
+### Firestorm 7 login and inventory
 
 - [x] **A new account shows the six system folders.** Make an account on the user server's console,
       log in: under My Inventory there are Favorites, Current Outfit, My Outfits, Received Items,
       Settings and Materials besides the original folders.
-- [ ] **An account from before this change shows them too.** Log in with an account that existed
-      before brief 27 (a copy of a production account, or one made by the website toolkit): the same
+- [ ] **An older account shows them too.** Log in with an account created before the six folders
+      existed (a copy of a production account, or one made by the website toolkit): the same
       six folders are there after the first login, and the Halcyon log has one warning line "Created
       the missing system folder" for each it lacked.
       -  unable to test with current setup.
@@ -233,12 +233,12 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
       line) and the folders are the same as after the first.
 - [x] **A folder survives.** Create a folder, rename it, move it into another folder, move it to the
       Trash and empty the Trash, then log out and in: each change is kept. (Firestorm 7 creates
-      folders through AISv3, served by the inventory service: see brief 18 below.)
+      folders through AISv3, served by the inventory service: see "The inventory service" below.)
 - [x] **System folders stay.** Try to drag the Trash, Clothing or Objects into another folder, and to
       delete one: the viewer refuses or the folder is back at the next login.
       - viewer refuses.
 
-### Brief 18: the inventory service
+### The inventory service
 
 - [x] **Inventory is served by the inventory service.** With `Halcyon.InventoryServer` running and `[InventoryService]` set in
       the region, log in and open every system folder and the Library: contents list as before. The viewer's log shows the
@@ -264,7 +264,7 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
 - [ ] **A worn object's permissions.** Try to change the next-owner permissions of a worn attachment in inventory: the viewer
       is told to detach it first; detach it (wait a few seconds) and the change is allowed.
 
-### Brief 28: permissions of a given object
+### Permissions of a given object
 
 Two accounts. The creator makes a box (next owner may copy and transfer, not modify), takes it and gives it to the recipient.
 
@@ -277,20 +277,20 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
       box is no-copy, and stays no-copy after the notecard is deleted from it.
 - [ ] **Everyone.** In an item's Properties tick "Anyone can copy", then untick it: after a relog it is still unticked.
 
-### Brief 32: the test world
+### The test world
 
 - [x] **The world is there.** Log in as Test User on a grid started with `mise run grid:up`: the welcome sign's hover text at 128, 136 names the stations, and each one named
       in the lines above is where [the README](../deploy/compose/README.md#the-test-world) says. A second login, and a grid restart, show the same objects (the seed is loaded once).
-- [x] **A no-copy object (brief 28).** Take the red no-copy cube at 110, 122: it leaves the world; its item in inventory has no Copy under its permissions; rez it from inventory: it
+- [x] **A no-copy object.** Take the red no-copy cube at 110, 122: it leaves the world; its item in inventory has no Copy under its permissions; rez it from inventory: it
       appears and the item leaves your inventory.
 - [x] **A teleporter pad.** Touch the pad at 156, 122 (Region B's, at 32, 122, in B): the world map opens at the other region and its Teleport button arrives at its landing point.
 - [x] **The giver box's contents (task inventory).** Open the Content tab of the giver box (right-click, Edit, Content): the notecard, the cube and the script are listed; copy the cube
       from it into your inventory by dragging.
 - [x] **Physical objects.** Push the physical ball at 250, 144 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of eight
-      light boxes at 140, 106 (0.3 m, 16 kg each: a walk, a run or a flight into them topples it; brief 79d replaced the five 1 m boxes of 3 t, which nothing could move).
+      light boxes at 140, 106 (0.3 m, 16 kg each: a walk, a run or a flight into them topples it).
       - One issue: the stack of boxes wont budge. I'm wondering if the calc is wrong - perhaps we've weakened the agent too much - the agent should have a pushing strength, impact mass when flying/falling, etc and the objects should have mass and momentum too. The avatar is driven yes, but the interactions should feel real, with physical items and avatars moving per mass, impact, and friction.
 
-### Brief 32: the flat walk field (avatars against objects)
+### The flat walk field (avatars against objects)
 
 For checks 16 to 19 of [physics-validation.md](physics-validation.md), where an avatar walks into things. The field is in Test Region B at x 104 to 204, y 104 to 156 (level land at 25 m, nothing else
 on it), at the east end of the border path; the [README](../deploy/compose/README.md#the-test-world) lists every object and where it is. Teleport to B (the pad at 156, 122 in A, or walk the
@@ -306,22 +306,22 @@ something else, that is the finding. Walk east along y = 128; walk each object f
 - [x] **Weaving (check 17).** Walk between the five round posts (152 to 164): no catching, no stuck at a post.
 - [x] **Phantom and volume (checks 13, 14 and 17).** The phantom box (176, 134) lets you straight through. The volume box (176, 128) does too, and says in chat `<your name> went in` and `came out`.
 - [~] **Pushing physical objects (check 17).** Through the gate (west side of the fence, 187, 130) walk into the balls and crates: the light ball (0.4 m) and the wooden ball (1 m) roll a few metres and
-      stay inside the fence; the light crate moves and may tip; the heavy metal ball and crate (2 m) hardly move; the stack of four crates (199, 127) stands against a walk or a run and loses its top crates to a flying avatar (brief 79d: the crates are 307 kg each and the avatar pushes by momentum). Balls and crates spin when
+      stay inside the fence; the light crate moves and may tip; the heavy metal ball and crate (2 m) hardly move; the stack of four crates (199, 127) stands against a walk or a run and loses its top crates to a flying avatar (the crates are 307 kg each and the avatar pushes by momentum). Balls and crates spin when
       pushed (kept from PhysX, check 17). A hard shove that takes a ball out of the gate leaves it on the level field, where it stops: note how far it went.
       - As noted above the objects seem a bit too massy.
       - Crouching while walking might be a fun way to lower the walk-over height and allow pushing smaller objects.
       - The mid size ball rolled a long ways, but maybe expected? It stopped at <151.96738, 151.34682, 25.49916>.
-- [x] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along (brief 79d: a standing avatar resists with its sliding grip, so one of equal weight is pushed about 2.8 m in 4 s at a walk and 5 m at a run, a heavier avatar moves a lighter one more easily, and a ground-sitter is not moved at all). Each is told once; the walker does not pass through.
+- [x] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along (a standing avatar resists with its sliding grip, so one of equal weight is pushed about 2.8 m in 4 s at a walk and 5 m at a run, a heavier avatar moves a lighter one more easily, and a ground-sitter is not moved at all). Each is told once; the walker does not pass through.
       With one viewer: stand on the spot and touch the Bot partner box beside it (107, 124), or say `/7018 make`: a bot, Pair Partner, wearing your appearance, appears on the far side of the
       spot and faces you. `/7018 walk at me` and `/7018 walk through` make it walk into you; `/7018 stand` keeps it still so that you can push it; `/7018 follow me` and `/7018 remove` do what
       they say. It is removed on its own after 10 minutes without a command.
-- [x] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down (brief 79d: you ride from the first touch; the one-second wait is gone). Step on the slider (176, 110): it moves 6 m east and back; it does
+- [x] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down (you ride from the first touch). Step on the slider (176, 110): it moves 6 m east and back; it does
       not carry you sideways, so you may be left behind. Both are non-physical and move by a script (`mover`, steps of `llSetPos`), as residents' elevators do. There is no moving physical platform
       in the field: a large physical platform of your own (more than 1.25 m across) is the other half of check 19.
       - The elevator works but there's jitter on the avatar we might be able to tune out. That said it works and using the same setup in SL dumps the avatar - +1 to halcyon.
       - Slider slides out from under me as expected.
 
-### Brief 14: ViewerAsset and task inventory
+### ViewerAsset and task inventory
 
 - [ ] **Assets come through `ViewerAsset`.** Log in with Firestorm's OpenSim build (or Linden Lab's
       viewer): the viewer's log lists `ViewerAsset` among the region's capabilities with a URL on Aperture's port (8000
@@ -332,7 +332,7 @@ something else, that is the finding. Walk east along y = 128; walk each object f
 - [ ] **Cool VL Viewer.** The same: it takes textures and meshes from `GetTexture` and `GetMesh` and other assets
       from `ViewerAsset` (its setting `UseViewerAssetCap`).
 - [ ] **Aperture down.** Stop Aperture, then try to log in: the region refuses the agent ("This grid's asset service is
-      unavailable. Please try again later."; its log names the refusal: see "Brief 19" below, "Aperture down at login");
+      unavailable. Please try again later."; its log names the refusal: see "Retired viewer paths" below, "Aperture down at login");
       start Aperture and log in again: it works with no restart and all three capabilities (`ViewerAsset`, `GetTexture`,
       `GetMesh`) are offered. A region configured with no `aperture_server_caps_token` does not start and says so.
 - [ ] **New Script in a prim.** Rez a box, open Edit > Content, press New Script: a script named "New Script" appears at
@@ -346,9 +346,9 @@ something else, that is the finding. Walk east along y = 128; walk each object f
       "loading" left on it; reselecting the object does not refetch what has not changed.
 - [ ] **A content item's "Anyone" permission survives an edit.** In a prim's Content, open Properties on a notecard or
       script, tick "Anyone can copy" (the item's everyone permission), close and reopen it: still ticked; rename the item:
-      still ticked. (The contents used to report the everyone permission as none, so the next edit cleared it.)
+      still ticked. (The contents report the item's everyone permission, so an edit does not clear it.)
 
-### Brief 39: the grid's pages
+### The grid's pages
 
 The harness (`tests/Halcyon.ViewerTests/SimulatorFeaturesTests.cs`) checks that a region's `SimulatorFeatures` carries `destination-guide-url` = `<[GridPages] public_url>/destinations` when
 `[SimulatorFeatures] DestinationGuideURI` is not set; and `GridPagesCoreTests`, `GridPagesTwoCopyTests` and the container test check the pages and `get_grid_info` themselves. **What a viewer does with each
@@ -364,14 +364,13 @@ note under it says what the reading of the viewer's behaviour was.
 - [x] **The pages draw.** All of the above are plain HTML with an inline stylesheet and no script, no web font and no image: the text is readable in the viewer's embedded browser (an old Chromium build).
       *H4.* Note anything that does not draw.
 - [x] **An unknown key is harmless.** `get_grid_info` carries `tos` and `gridstatus`, which an older viewer may not know: login and the splash work as with those keys absent. *H6.*
-- Not checked here, and not built: a terms-of-service step at login (H5: a login reply `reason = "tos"` and the viewer asking again with `agree_to_tos`). Halcyon does none of it (brief 39 decision 8).
+- Not checked here, and not built: a terms-of-service step at login (H5: a login reply `reason = "tos"` and the viewer asking again with `agree_to_tos`). Halcyon does none of it.
 
-### Brief 48: items embedded in notecards
+### Items embedded in notecards
 
 The harness (`NotecardTaskCapabilityTests`, `NotecardRecordTests`, `NotecardEmbeddedItemTests`) saves and copies through a headless viewer's own requests, in the formats the
 Linden viewer's source writes. What a real viewer does has not been seen by anyone: these are the owner's checks, with Firestorm 7 (and the Linden viewer if there is time), on
-a grid that has run `hc-database --upgrade --type core` (core upgrade 14). Run the notecard-in-an-object lines twice if you can: once on a release from before this brief (where the
-region did not offer `UpdateNotecardTaskInventory` and every save was the UDP path) and once on this one (the viewer's log shows a request to `UpdateNotecardTaskInventory` and none
+a grid that has run `hc-database --upgrade --type core` (core upgrade 14). Run the notecard-in-an-object lines twice if you can: once on a release that does not offer `UpdateNotecardTaskInventory` (every save is the UDP path) and once on one that does (the viewer's log shows a request to `UpdateNotecardTaskInventory` and none
 to the UDP asset upload for the same save; if Firestorm still uses UDP, note it: the checks apply to both).
 
 - [ ] **A notecard saved, the avatar logged out and in, opened.** Make a notecard in your inventory, type text, embed a landmark and another notecard (drag them onto it), save, relog, open
@@ -379,7 +378,7 @@ to the UDP asset upload for the same save; if Firestorm still uses UDP, note it:
 - [ ] **A notecard given away.** Give it to a second avatar. They open it and click the landmark (it opens, with the viewer's landmark window) and click the notecard (it opens). The copies they
       get are in their inventory, owned by them, with the permissions the item had for a next owner (no Export on anything), and are still there after a relog.
 - [ ] **The same in an object (open question 7 of the ADR).** Put the notecard in a box, open it from the box's Content, edit the text, save, relog, open it again from the box and from your
-      inventory (the one you put in): the text of the edit is in the box's copy and your inventory's copy is as it was. Both are after, and, where you can, before, the new capability is offered.
+      inventory (the one you put in): the text of the edit is in the box's copy and your inventory's copy is as it was. Both with the capability offered and, where you can, without it.
 - [ ] **A notecard made in an object.** Press New Notecard in the box's Content, type, save, relog, open it: the text is there.
 - [ ] **An item that may not be embedded.** Drag an item whose next owner may not modify onto a notecard: the viewer refuses it.
 - [ ] **Someone else's box.** A second avatar who does not own the box opens its Content and tries to open or edit the notecard: they cannot, and cannot copy an embedded item out of it.
@@ -387,7 +386,7 @@ to the UDP asset upload for the same save; if Firestorm still uses UDP, note it:
 - [ ] **A group-owned box.** Deed a box with a notecard in it to a group; a member edits and saves the notecard; the member's text is there after a relog; an avatar who is not in the group cannot.
 
 
-### Brief 16: environments (EEP), session 1
+### Environments (EEP)
 
 The harness (`EnvironmentTests`) drives the capabilities with a headless viewer's own requests, in the shapes the viewers' source writes, with a god of the grid standing in for an estate manager. What a
 real viewer draws has not been seen by anyone: these are the owner's checks, with Firestorm 7's OpenSim build (and Cool VL Viewer if there is time), on a grid that has run
@@ -406,12 +405,12 @@ real viewer draws has not been seen by anyone: these are the owner's checks, wit
 - [x] **The day cycle runs.** Set the day length to 4 hours and an offset; watch the sun cross the sky and set, the stars come out, the sun rise again; the second viewer sees the same time of day.
 - [x] **Altitude tracks.** Set three altitudes in the region's Environment tab, fly up through them: the sky changes at each.
 - [ ] **A parcel's environment.** As the parcel's owner (not an estate manager), About Land > Environment: give the parcel its own sky; the second viewer standing on it sees it, one standing next door does
-      not; reset it and both see the region's. (The estate's "Allow parcel environment" checkbox is session 2: until then every region allows it.)
+      not; reset it and both see the region's. (The estate's "Allow parcel environment" checkbox is in the block below.)
 - [ ] **A parcel's owner may not change the region's** and a resident who owns no land may not change a parcel's: the viewer's apply fails with a message, nothing changes.
 - [x] **New sky, new water, new day cycle** (Inventory > + > New Settings): each is made with the default and opens in its editor; edit one, save, close, reopen: the change is kept; relog: still kept.
 - [-] **Settings in an object.** Drop a settings item into a box, edit it from the box's Content, save: the change is kept.
       - Settings cannot be edited from prim inventory. This appears to be a viewer limitation.
-- [ ] **A region that had Windlight settings** (a region database from before this brief with a saved `regionenvironment` row): after the upgrade and a restart the region shows the same skies
+- [ ] **A region that had Windlight settings** (a region database with a saved `regionenvironment` row from before environments): after the upgrade and a restart the region shows the same skies
       as before, as an environment of the day cycle "Region (converted from Windlight)".
 
 TESTED ON
@@ -419,16 +418,16 @@ TESTED ON
 - Halcyon commit af9970c9
 - Firestorm 7.2.5 (81788) Oct 19 2026 14:34:24 (64bit / AVX2-LTO) (Firestorm-Releasex64) with OpenSimulator support
 
-### Brief 16: environments (EEP), session 2
+### Environments (EEP): parcel environment, Save As and the library
 
-The harness (`EnvironmentTests`) covers the estate checkbox's messages, a real estate manager who is not a god, Save As, the uploaders' limits and the size bounds; what a viewer draws and shows is the owner's. Same setup as session 1
+The harness (`EnvironmentTests`) covers the estate checkbox's messages, a real estate manager who is not a god, Save As, the uploaders' limits and the size bounds; what a viewer draws and shows is the owner's. Same setup as the block above
 (Firestorm 7's OpenSim build, two viewers, one an estate manager who is not a god).
 
-- [x] **The parcel Environment tab is enabled.** As a parcel's owner (not an estate manager), About Land > Environment is usable on a fresh region (it was greyed out for everyone before the region announced bit 9).
+- [x] **The parcel Environment tab is enabled.** As a parcel's owner (not an estate manager), About Land > Environment is usable on a fresh region (it is greyed out for everyone unless the region announces bit 9).
 - [x] **Allow parcel environment, off.** As the estate manager, World > Region/Estate > Environment: untick "Allow parcel environment" and confirm. The parcel owner's tab greys out, a parcel that had its own environment shows the
       region's (also in the second viewer), and an apply from the tab fails with the region's message. As a god, if you have one, the parcel can still be changed. Tick it again: the parcel's own environment is back.
 - [x] **Save As and new settings from the editor.** In the sky, water and day cycle editors: Save As a new name, and "save" of a brand-new setting made from the editor: the new inventory item appears, holds what you edited
-      after you reopen it, and survives a relog (this failed in the first session's build).
+      after you reopen it, and survives a relog.
 - [x] **The Settings library folder.** Library > Settings has "Halcyon Clear Day", "Halcyon Calm Water" and "Halcyon Day"; apply one to your parcel or the region from the library.
 - [ ] **A Windlight viewer** (a viewer that only knows Windlight, if you have one): the region's sky is the ground-level sky track; an EEP viewer changes the region's day and the legacy viewer, after a relog, sees it.
 - [x] **llGetEnvironment.** A script `llOwnerSay(llList2CSV(llGetEnvironment(<-1,-1,0>, [SKY_SUN, ENVIRONMENT_DAYINFO])))` in your region answers a rotation, a float, a vector, an integer, two vectors, and the day length, offset
@@ -437,7 +436,7 @@ The harness (`EnvironmentTests`) covers the estate checkbox's messages, a real e
       - `<0, -0.4450571, -0.7601252, 0.4734278>, 1, <1.2524723, 0.8458975, 0.59752774>, 1, <-0.5517323, -0.7197288, 0.4214048>, <0.6049086, 0.5573629, 0.63031167>, <1.2524723, 0.8458975, 0.59752774>, 14400, 57600, 6019.7783`
 - [ ] **A region archive.** Save an OAR of a region whose environment you set, change the environment, load the archive: the environment you saved is back, in both viewers.
 
-### Brief 15 session 1: Bakes on Mesh
+### Bakes on Mesh
 
 The harness (`BakesOnMeshTests`) sends the packets a viewer sends (`AgentSetAppearance`, `AgentCachedTexture`, an `UploadBakedTexture` post) and reads what a second client is sent; it cannot draw. These are the owner's checks,
 with Firestorm's OpenSim build (and Cool VL Viewer if there is time), **with a Bakes on Mesh body** (any mesh body made for it, with its Universal wearable and, if it has them, alpha layers), two viewers in one region
@@ -454,10 +453,10 @@ with Firestorm's OpenSim build (and Cool VL Viewer if there is time), **with a B
 - [ ] **A crossing keeps it.** Walk or teleport to a neighbouring region of the same grid: the second viewer still sees the avatar dressed, and so do you.
 - [ ] **A viewer that is still baking does not blank the avatar.** Change an outfit and, while "Rezzing" or the cloud shows, look at yourself from the second viewer: it shows the old look until the new one is ready, and
       never the unbaked grey.
-- [ ] **The classic avatar still works.** Without the mesh body (a system avatar with a shirt and trousers): both viewers see it dressed, as before.
+- [ ] **The classic avatar still works.** Without the mesh body (a system avatar with a shirt and trousers): both viewers see it dressed, as for any avatar.
 - [ ] **The grid's cache.** Log in with a second account wearing the same outfit (copy it to them): its bake is found in the cache (the second viewer's rez is quicker; the region log has no upload for each slot).
 
-### Brief 15 session 2: animated mesh
+### Animated mesh
 
 The harness (`AnimatedMeshTests`) sends the packet the Animated Mesh checkbox sends (`ObjectExtraParams`, type `0x70`, four bytes) and reads what a second client is sent (the object update's extra parameters, the
 `ObjectAnimation` messages, from a script's `llStartObjectAnimation`); it cannot draw, and it has no rigged mesh. These are the owner's checks, with Firestorm's OpenSim build (and Cool VL Viewer if there is time),
@@ -489,7 +488,7 @@ The harness (`AnimatedMeshTests`) sends the packet the Animated Mesh checkbox se
 - [ ] **A big animated linkset.** A pet of many prims (tens, each with a script that starts an animation at once): the second viewer shows every part moving within a few seconds (the region sends 32 messages a
       viewer every 250 ms by default, `[AnimatedObjects] MaxMessagesPerViewerPerInterval`), and its frame rate holds.
 
-### Brief 20 session A: display names and profiles
+### Display names and profiles
 
 The harness (`DisplayNameTests`, `AgentProfileTests`) is a LibreMetaverse client that asks the capabilities as a viewer does and reads the event queue; it cannot show a dialog or draw a name tag. These are the owner's checks, with
 Firestorm's OpenSim build (and Cool VL Viewer if there is time), two accounts in one region ([display-names.md](display-names.md), [profiles.md](profiles.md)).
@@ -516,17 +515,17 @@ Firestorm's OpenSim build (and Cool VL Viewer if there is time), two accounts in
 - [ ] **Show in search and Hide age.** The "Show in search" box is there and ticked; unticking it changes nothing in the people search (known; the owner decides). There is no "Hide age" box.
 - [ ] **A viewer without the capability.** In a region with `[AgentProfile] Enabled = false`, the profile opens through the older messages (the floater says so in its log) and an edit saves.
 
-Added after the review of session A (the harness covers the rules; these are what only a viewer shows):
+More profile checks (the harness covers the rules; these are what only a viewer shows):
 
 - [ ] **A picture, decoded by the viewer.** After the photo upload above, close and reopen the profile and open it from the second account: the picture draws (the asset is the bare codestream the viewer's decoder reads, not the file it was uploaded as), and its size is what you chose.
 - [ ] **A long note.** Paste more than 4096 characters into the Notes tab and save: Halcyon refuses it (`NotesMaxBytes`; the viewer's own field takes 65530), and the note you had before is still there on reopening. Then the viewer's own message for a refused save is the check: it should say the save failed, not seem to succeed.
 - [ ] **A blank-looking display name.** Paste a name of a Hangul filler (U+3164, from a character-map tool) into the display name dialog: the viewer says the name contains invalid characters.
 
-### Brief 20: LSL names
+### LSL names
 
 - [ ] **A script's names.** Rez a prim with a script that says `llGetDisplayName(llGetOwner())` and `llGetUsername(llGetOwner())` on touch, and `llRequestDisplayName` of a key of an avatar who is not in the region (a `dataserver` handler says the answer): after a display name change in the dialog it says the new name at once (the `llRequestDisplayName` one within 30 seconds if the change was made in another region), and the user name is lower case with a dot (`first.last`, the first name alone for the last name Resident).
 
-### Brief 20 session B: friendship and group invitations, offline messages, group bans
+### Friendship and group invitations, offline messages, group bans
 
 The harness (`FriendshipCapabilityTests`, `GroupInvitationCapabilityTests`, `ReadOfflineMessagesCapabilityTests`, `GroupBanCapabilityTests`) is a LibreMetaverse client that calls the capabilities as a viewer does; it cannot
 show a toast, a dialog or a tab. These are the owner's checks, with Firestorm's OpenSim build (and Cool VL Viewer if there is time), three accounts, one of them able to log out and in ([invitations.md](invitations.md),
@@ -535,7 +534,7 @@ Settings), on by default; with the setting off it sends the old request.
 
 - [ ] **A friendship offer to an absent friend.** A offers B friendship, then B is logged out (or logs in later). B logs in: the offer toast shows with A's name and message. Accept: the friends list shows A (online status
       visible both ways), a calling card is in the Calling Cards folder, and A sees "B accepted your offer of friendship". Decline instead: A sees "B declined", and a new offer from A is possible.
-- [ ] **A friendship offer to a present friend.** The same with B logged in: the toast, accept and decline work (this is the UDP path, now checked against the offer record).
+- [ ] **A friendship offer to a present friend.** The same with B logged in: the toast, accept and decline work (this is the UDP path, checked against the offer record).
 - [ ] **An offer cannot be made twice into two friendships, and an old one is gone.** Accept an offer, have A offer again, accept again: still one friend, no error. Offers older than 30 days are gone (not testable by hand: skip).
 - [ ] **A group invitation to an absent member.** A (a group officer) invites B while B is logged out. B logs in: the invitation toast shows with the group's name; Join: the group appears in B's group list and B's
       profile; the viewer asks for its data again and the group's roles tab shows B. Decline instead: nothing is added, and the invitation does not return at the next login.
@@ -544,17 +543,16 @@ Settings), on by default; with the setting off it sends the old request.
 - [ ] **Offline messages arrive once.** A sends B three instant messages while B is out. B logs in: all three show, in order, once. Log out and in again: they do not return.
 - [ ] **Offline messages: the capability is used.** With the region's log at Debug, B's login shows no "Retrieving stored messages for B" line (that line is the old request's; the capability's reads are silent
       unless something fails); with `FSUseReadOfflineMsgsCap` off, the line is there and the messages still arrive.
-- [ ] **A group notice and an inventory offer sent while away** arrive at login the way they always did (the notice in the group's notice list and as an IM, the inventory offer as an offer with Accept and Decline).
+- [ ] **A group notice and an inventory offer sent while away** arrive at login: the notice in the group's notice list and as an IM, the inventory offer as an offer with Accept and Decline.
 - [ ] **The Banned Residents tab.** A (the group's owner) opens the group's Roles tab > Banned Residents: the list loads (empty). Ban B by name (the add button): B appears with today's date. B cannot be invited
-      ("That resident is banned from the group."), and an invitation B had before the ban cannot be accepted. Unban: B can be invited and join. The account asking is never offered as bannable, and a group owner cannot be banned.
+      ("That resident cannot be invited to the group."), and an invitation B had before the ban cannot be accepted. Unban: B can be invited and join. The account asking is never offered as bannable, and a group owner cannot be banned.
 - [ ] **A member without the ban power** sees no Banned Residents tab content (or an empty list) and cannot ban; give a role the "Ban members" ability and the tab works for that member.
-- [ ] **A large group's member list.** In a group with more than 50 members the Members tab lists them (Firestorm's option "UseGroupMemberPagination" off: one answer, up to 5000). With the option **on**, **record** what the tab
-      shows: Halcyon answers the first page only (a known difference: the check request asks Second Life what it does).
+- [ ] **A large group's member list.** In a group with more than 50 members the Members tab lists them (Firestorm's option "UseGroupMemberPagination" off: one answer, up to 5000). With the option **on**, the tab fills page by page (the first check of the next block).
 
-### Brief 20 session B review: what changed after the review
+### Banned residents and large groups: more checks
 
-These lines follow the block above and **replace two of its lines**: the refusal of an invitation to a banned account now reads "That resident cannot be invited to the group." (it no longer says why), and a large group's
-member list **with "UseGroupMemberPagination" on is no longer the first page only** (a repeat of the same request is the next page).
+These lines continue the block above. The refusal of an invitation to a banned account reads "That resident cannot be invited to the group." (it does not say why), and a large group's
+member list **with "UseGroupMemberPagination" on is not the first page only** (a repeat of the same request is the next page).
 
 - [ ] **A large group, pagination on.** In a group of a few hundred members (a test grid can fill `osgroupmembership`), turn "UseGroupMemberPagination" on in Debug Settings and open the Members tab: the list fills page after page
       to the end (the viewer repeats its request and Halcyon answers the next page each time; an agent may make 30 requests a minute, so a group of more than about 1,500 members at 50 a page stops at a limit and the log says why), the
@@ -566,7 +564,7 @@ member list **with "UseGroupMemberPagination" on is no longer the first page onl
       eleventh is not delivered and the sender sees "You are offering friendship too quickly."
 - [ ] **A ban of an id that is no account** (paste a random key into the ban-by-id field if the viewer allows it) is refused and nothing is banned, not even the other residents in the same request.
 
-### Brief 20 session C: estate and region capabilities, the script editor, name search
+### Estate and region capabilities, the script editor, name search
 
 - [ ] **The estate tools.** As an estate manager (Firestorm, About Land / Region/Estate, Estate tab): the Access tab fills with the allowed residents, groups, banned residents and managers; a banned resident shows "n/a"
       for the ban date and the banned-by (Halcyon does not record them). Tick and untick "Allow public access", "Allow voice chat" and "Fixed sun" and press Apply: the change holds after you close and reopen the floater, and
@@ -586,12 +584,10 @@ member list **with "UseGroupMemberPagination" on is no longer the first page onl
 - [ ] **The picker with nothing to search for.** In Add Friend, type "!!" or "%%" (or a name with only accented letters): nothing is listed, never a page of residents. Type one letter and two letters: one finds nothing,
       two finds the residents whose names begin with them.
 
-### Brief 17d: PBR materials, applying a material
+### PBR materials: applying a material
 
 The harness (`PbrMaterialTests`, `PbrMaterialInventoryTests`) drives the capabilities as LibreMetaverse does and reads what a second client is sent (the object update's extra parameters); it cannot draw. These are the owner's checks, with
-Firestorm's OpenSim build, **with stages 17c and 17d on the grid together**, two viewers in one region and a texture or two in the inventory ([pbr-materials.md](pbr-materials.md)). The override of a face is stored but not yet sent to
-the other viewer (stage 17e): checks that need the second viewer to see an override wait for it.
-
+Firestorm's OpenSim build, two viewers in one region and a texture or two in the inventory ([pbr-materials.md](pbr-materials.md)). 
 - [x] **The editor and the PBR tab are there.** Inventory > New > New Material: an item appears. Open it: the material editor opens, with base colour, metallic-roughness, emissive and normal slots; set a base colour and a
       metallic value, Save: the item keeps it (close and reopen). Edit a prim: the Texture tab has a PBR option (Materials / PBR radio buttons).
       - Halcyon commit af9970c9. Firestorm reported the following three times in the system error log: "That material cannot be saved: the wrapper is not the LLSD binary map of a material" The it opped a modal that said "Unable to upload <UUID> due to the following reason: Error in upload request."
@@ -599,7 +595,7 @@ the other viewer (stage 17e): checks that need the second viewer to see an overr
 - [x] **Apply a material to a face.** With the PBR option on, drag the saved material from the inventory onto one face of a cube (or choose it in the PBR tab). The face draws the material in your view **and in the second viewer's**.
       Select the whole cube and apply: every face. Remove the material (the PBR tab's "Blank"/clear): the face draws its old texture again in both.
       - Halcyon commit 1293429f. All changes showed instantly in both viewers.
-- [x] **An override.** In the PBR tab change the base colour or roughness of the face: it changes in your view. Relog: the face still has the change (the override is stored). The other viewer does not see it until stage 17e.
+- [x] **An override.** In the PBR tab change the base colour or roughness of the face: it changes in your view. Relog: the face still has the change (the override is stored). The other viewer sees it too.
       - Halcyon commit 1293429f. Both viewer see the override as soon as the change is made. Relog keeps it.
 - [x] **A material that is not free.** Make a material, then give it **no modify** and **no transfer** in its properties (or take a copy-only one from someone). Apply it to a cube you own: it applies, and the item is
       in the cube's Contents afterwards **if the viewer puts it there** (the viewer decides, by the permissions: a copy-only material applied to your own prim may leave no item in its Contents; record what you see). A **no-copy** material moves out of your inventory into the cube. Applying one to a worn attachment is refused by the viewer unless it is a library or a full-permission material.
@@ -616,9 +612,9 @@ TESTED ON
 - Halcyon commit af9970c9
 - Firestorm 7.2.5 (81788) Oct 19 2026 14:34:24 (64bit / AVX2-LTO) (Firestorm-Releasex64) with OpenSimulator support
 
-### Brief 17: PBR materials
+### PBR materials
 
-The whole feature as the owner checks it, with **Firestorm's OpenSim build** and **Cool VL Viewer**, two avatars in one region (two accounts, two viewers), with stages 17a to 17e on the grid. The harness (`PbrMaterialTests`,
+The whole feature as the owner checks it, with **Firestorm's OpenSim build** and **Cool VL Viewer**, two avatars in one region (two accounts, two viewers). The harness (`PbrMaterialTests`,
 `PbrMaterialInventoryTests`, `PbrOverrideTests`) drives the capabilities and the message as LibreMetaverse does, and reads what a second client is sent; it cannot draw ([pbr-materials.md](pbr-materials.md)). Record anything that differs.
 
 - [x] **Make a material and save it.** In Firestorm: Inventory > New > New Material, set a base colour, a metallic and a roughness value, Save. The item is in the inventory and keeps its values (close and reopen it).
@@ -631,7 +627,7 @@ The whole feature as the owner checks it, with **Firestorm's OpenSim build** and
 - [ ] **Cool VL Viewer, default renderer, shows the fallback.** Log in with Cool VL Viewer in the same region, with its PBR renderer off: the PBR face shows its legacy texture and colour, or the material's base colour when its own texture is blank (it does draw PBR in its PBR renderer, next item), the object is otherwise normal, and nothing
       is reported as an error.
 - [ ] **Cool VL Viewer, PBR renderer, draws the material.** In Cool VL Viewer's graphics preferences tick the PBR renderer (OpenGL 3.1 or better; restart if it asks): the face is drawn with the material, an override made in Firestorm follows within a second, and its material editor opens, saves and applies a material. Record anything that differs; this is not run anywhere yet ([viewer-support.md](viewer-support.md#cool-vl-viewer-as-read)).
-- [ ] **PBR terrain, when ADR 0043 is built.** Every viewer is told the region's materials when it has a set (ADR 0043 point 5), Cool VL Viewer included: with its default renderer, does the terrain draw (it composites from the materials' base colour textures), and with its PBR renderer, does it draw as in Firestorm? Record a screenshot of each.
+- [ ] **PBR terrain.** Every viewer is told the region's materials when it has a set (ADR 0043 point 5), Cool VL Viewer included: with its default renderer, does the terrain draw (it composites from the materials' base colour textures), and with its PBR renderer, does it draw as in Firestorm? Record a screenshot of each.
 - [ ] **PBR terrain, Cool VL Viewer and transform-only changes** (ADR 0043's recorded limit: Cool VL Viewer reads a region's terrain overrides only when a handshake changed its terrain ids or heights). With two Cool VL Viewers in the region, change only a transform in Firestorm's Terrain tab and Apply: do both Cool VL Viewers follow? Record the result either way; if they do not, say so, and the owner decides whether the null-id handshake candidate is built.
 - [ ] **PBR terrain, Cool VL Viewer logging in to a region that has a set.** Log in with Cool VL Viewer while a material set and a transform exist: is the transform there at arrival, or only after the next change? Record it (the order-of-arrival case: the viewer may be handshaken before it holds `ModifyRegion`, and reads the overrides only when its terrain changed).
 - [ ] **A copy-only material from the inventory.** Take a material that is copy-only (no modify, no transfer) and apply it to your own object: it applies, and **the item is in the object's Contents** afterwards.
@@ -641,9 +637,9 @@ The whole feature as the owner checks it, with **Firestorm's OpenSim build** and
       - No change to the instance on the prim. A relog shows the one in the Prim Inventory to still have the modified values. However I think this makes some sense: assets are immutable, so thus saving a material creates a new asset, while the surface still referenecs the older asset.
 - [x] **Take it and rez it.** Take the cube into your inventory, rez it again: the materials and the overrides are on it, in both viewers.
 
-### Brief 17f: PBR from scripts
+### PBR from scripts
 
-The functions and rules are tested through the compiler and the VM (`GltfMaterialFunctionTests`); what a viewer draws is the owner's check, with **Firestorm's OpenSim build**, two avatars in one region, stages 17a to 17f on the grid
+The functions and rules are tested through the compiler and the VM (`GltfMaterialFunctionTests`); what a viewer draws is the owner's check, with **Firestorm's OpenSim build**, two avatars in one region
 ([pbr-materials.md](pbr-materials.md#what-a-script-sees)). Record anything that differs.
 
 - [x] **A script sets a base colour that both viewers see.** In a cube that has a material applied to a face (any saved material), put a script with
@@ -654,7 +650,7 @@ The functions and rules are tested through the compiler and the VM (`GltfMateria
 - [!] **A key you were not given.** `llSetRenderMaterial("<the key of a material that is not in the cube's Contents>", 0)` **applies** (a key is taken as it is, as a texture key is in `llSetTexture`; the Second Life wiki says a UUID has no new asset-permission consequences). Only a **name** needs the material to be an item in the cube's Contents: a name that is not there, or the name of a texture, prints an error and changes nothing.
       - Halcyon commit af9970c9: A key is a direct bypass, does not require the asset to be in the prim or prim owner's inventory. This is expected is it not? This is how texture script commands work...
 
-### Brief 62 part A: Unicode text
+### Unicode text
 
 The harness (`UnicodeCorpusViewerTests`) drives two LibreMetaverse viewers through chat, instant messages, object and folder names and a script, and reads the text back; it cannot type with a real keyboard or draw a glyph. These are the owner's checks with
 **Firestorm's OpenSim build** (and Cool VL Viewer where it has the item), two avatars in one region, a font that has the characters (a Latin accent, Greek, Cyrillic, Arabic or Hebrew, a CJK character and an emoji). Record anything that differs ([unicode.md](unicode.md)).
@@ -662,7 +658,7 @@ The harness (`UnicodeCorpusViewerTests`) drives two LibreMetaverse viewers throu
 - [ ] **Chat and IM.** A says in local chat, and then sends B an IM, a line of each: "Café Éric", "Привет", "你好", an Arabic or Hebrew line, an emoji "😀🐟", a family emoji (several people joined) and a mathematical letter "𝐀𝐁𝐂". B sees each exactly as written, in the chat window and the
       IM window, and in the chat log file. A line of about 600 CJK characters is cut at a whole character (no question mark or box at its end).
 - [ ] **A prim with a name and a description in other scripts.** Rez a cube, rename it "Café 你好 😀" and give it a description in Greek; close the edit floater, select it again, and relog: both are as typed, in the build tool, in the object's hover tip and in B's view.
-- [ ] **Inventory.** Rename an inventory item and make a new folder with an accent, a CJK character and an emoji in the name: each shows as typed after you close and reopen the inventory and after a relog. (They were shown as a row of hex digits before brief 62.)
+- [ ] **Inventory.** Rename an inventory item and make a new folder with an accent, a CJK character and an emoji in the name: each shows as typed after you close and reopen the inventory and after a relog.
 - [ ] **A notecard and a script.** Make a notecard with a line in Cyrillic, one in Hebrew and an emoji; save, close, reopen: it is unchanged. In a script put `llSay(0, "Café 你好 😀");` as a string and Save: it compiles and says it, to B as well. A stray emoji outside a string is a compile error that **names the emoji**, not a .NET message about UTF-32.
 - [ ] **The avatar picker finds an accented display name.** B sets a display name that begins with an accented letter ("Éric Zébre" plus a few random letters). A opens Add Friend (or Pay) and types "Éric": B is in the list with the display name and the user name. A name in a script with no Latin letter
       (a CJK display name) is found by its characters. Typing "!!" or two emoji finds nothing. Record anything that differs.
@@ -671,7 +667,7 @@ The harness (`UnicodeCorpusViewerTests`) drives two LibreMetaverse viewers throu
 - [ ] **A saved region archive keeps its names.** The operator saves the region (`halcyon-admin archive save`) with the prim above in it and loads it into an empty region (`archive load`): the prim has its accented, CJK and emoji name again, and the archive's own entry name is not a row of question marks.
 - [ ] **What Firestorm will not type.** In the login screen's username field an accented letter or an emoji cannot be typed (the field accepts ASCII only): that is the viewer's limit. Everywhere else in the viewer (chat, names, notecards, the picker) it can.
 
-### Brief 62 part B: look-alike names
+### Look-alike names
 
 The harness (`LookalikeNamesViewerTests`) logs two LibreMetaverse viewers in with a Cyrillic and a CJK name, reads their names back through chat, instant messages and a script (`llKey2Name`, `llGetUsername`), logs in with a decomposed spelling and is refused for a look-alike spelling, makes the console refuse a look-alike account and a viewer's create-group request refused with one message. It cannot type into **Firestorm's login field** (ASCII only) or read a name tag.
 **Firestorm's OpenSim build**, with a client or script that can send a non-ASCII name to `login_to_simulator` for the first item (the operator makes the accounts with `halcyon-admin user create`).
@@ -681,9 +677,9 @@ The harness (`LookalikeNamesViewerTests`) logs two LibreMetaverse viewers in wit
 - [ ] **A look-alike group is refused.** One avatar creates a group "Pirates plus random letters"; another tries "P1rates" (digit one) with the same letters and "Рirates" (a Cyrillic capital Er): each shows the alert "That group name cannot be used." and nothing is charged. A group called "Halcyon Helpers" is refused the same way.
 - [ ] **A look-alike account or region is refused by the operator tools.** `halcyon-admin user create --first B0b --last Smith` beside an existing "Bob Smith", and `halcyon-admin region create` with a name that looks like another region's, are each refused with "That name cannot be used.", and `--allow-reserved-name` for a reserved name needs `names:override`.
 - [ ] **Display names are free.** An avatar sets the display name "Bоb" (a Cyrillic "о") and "ᴍɪᴋᴇ": both are accepted; `halcyon-admin names lookalikes --name Bob` finds the first.
-- [ ] **A single-name account** (carried over from part A) still logs in with its first name and no last name, and a "Resident" look-alike last name is refused.
+- [ ] **A single-name account** (as in the Unicode text block) still logs in with its first name and no last name, and a "Resident" look-alike last name is refused.
 
-### Brief 16: llSetEnvironment
+### llSetEnvironment
 
 The harness (`ScriptEnvironmentTests`) runs a script that sets the environment as a god's and as a stranger's, and reads what a second viewer is sent (`RegionInfo`, then `ExtEnvironment`), what the same viewer is
 sent when a script loops, and what survives; it cannot draw. These are the owner's checks, in **Firestorm's OpenSim build**, as an estate manager (or the estate owner) on a region and the owner of a parcel in it that has
@@ -707,31 +703,31 @@ an environment of its own ([environment.md](environment.md#llsetenvironment)). U
 - [ ] **A restart.** Restart the region (or take it offline and online): the script's sky is still there in both viewers.
 - [ ] **A region archive.** Save an OAR while a script's change is in place and load it after sending the empty list: the archive's environment is the day cycle's, without the script's values.
 
-### Brief 19: legacy viewer paths retired
+### Retired viewer paths
 
 The harness (`ViewerAssetTests`, `RetiredInventoryUdpTests`, `EnvironmentTests`, `PbrMaterialInventoryTests`) sends the retired messages and asks for the retired capability, and checks that the modern paths answer; it cannot show that a
 real viewer does not need what went. These are the owner's checks, once in **Firestorm's OpenSim build** and once in **Cool VL Viewer** (Kokua too if you run it: it has none of these paths) on a fresh Compose grid with the inventory service
 ([legacy-viewer-paths.md](legacy-viewer-paths.md) says which source each rests on). Watch the viewer's log (Advanced > Show Log, or the log file) for the lines named below.
 
 - [ ] **Assets over `ViewerAsset`, none over UDP.** Log in and walk around a busy region: sounds play, animations run on avatars, a landmark teleports, wearables load. The log has no "UDP" asset-transfer lines and no repeated "asset request fails".
-      In Cool VL Viewer, leave the debug setting `UseViewerAssetCap` on (its default); with it off the viewer asks for assets over UDP and now gets "missing from database".
+      In Cool VL Viewer, leave the debug setting `UseViewerAssetCap` on (its default); with it off the viewer asks for assets over UDP and gets "missing from database".
 - [ ] **Still over UDP: a script and a notecard in a prim.** Open a script and a notecard inside an object you own, in both viewers: both load. This is the item transfer, which stays. Open the estate's covenant (World > Region/Estate > Covenant): it loads.
 - [ ] **Avatars still bake.** Wear and remove a shirt, change shape, and look at another avatar in the other viewer: the textures appear (avatar baked textures still use UDP `RequestImage`).
 - [ ] **Inventory without UDP fetch.** Log in with an empty viewer cache (`--purge` or Preferences > Network & Cache > Clear Cache), open the inventory, open a folder with many items, the Library, Received Items: every folder fills. In Firestorm's Develop
-      menu, the item "HTTP Inventory" stays checked; in Cool VL Viewer's debug settings `UseAISForInventory` stays 1. If either is switched off the viewer asks over UDP and now gets no answer: that is expected.
+      menu, the item "HTTP Inventory" stays checked; in Cool VL Viewer's debug settings `UseAISForInventory` stays 1. If either is switched off the viewer asks over UDP and gets no answer: that is expected.
 - [ ] **Links through AISv3.** Wear an outfit from My Outfits (it links into Current Outfit), add a link to a favourite (Alt-drag an item to Favorites), delete the link: the folders update and the log has no "LinkInventoryItem" or timeout line.
 - [ ] **Still over UDP: create, move, copy.** Make a new notecard and a new script in a folder, drag an item to another folder, copy an item to the Trash and back, create a new folder (Cool VL Viewer: right click > New Folder): all work.
 - [ ] **No Windlight capability.** World > Environment shows the region's EEP sky and water in both viewers; the log has no "Using legacy Windlight caps" line. Change the region's sky as an estate manager: the other viewer follows.
 - [ ] **A task inventory still lists.** Open an object's Contents tab in both viewers: Cool VL Viewer lists it over UDP and Firestorm over the `RequestTaskInventory` capability; both show the same items.
 
-Review of brief 19 (the UDP asset-by-id refusal, an agent refused when Aperture is down, the `[Environment] Enabled` key, the retired-message notices): three more owner checks, same two viewers.
+More owner checks (the UDP asset-by-id refusal, an agent refused when Aperture is down, the `[Environment] Enabled` key, the retired-message notices), same two viewers.
 
 - [ ] **Cool VL Viewer, early assets.** Log in to a region with a fresh viewer cache: some early assets (terrain assets, the first wearables) may be missing on this first login, because the viewer asks for them over UDP before it has its capabilities and the region answers "unknown asset" (`Advanced > Show Log` may show "missing from database"). This is not worked around: it is a viewer-side matter ([legacy-viewer-paths.md](legacy-viewer-paths.md#2-udp-asset-transfers)); record what is missing and whether it appears on the next login.
 - [ ] **Aperture down at login.** Stop Aperture, then try to log in with Firestorm: the login is refused with "This grid's asset service is unavailable. Please try again later." (a grid with another region the viewer can be placed in puts it there instead), and the region logs one error that Aperture could not be reached and a line that it refused the agent. Start Aperture again and log in anew: the login works, `ViewerAsset` is in the seed and assets come over HTTP.
 - [ ] **A kept `[Environment] Enabled = false`.** On a region whose `Halcyon.toml` still has it, World > Environment still shows the EEP sky and water; the region logged one start-up warning that names the key.
 - [ ] **A legacy inventory path gets one alert.** In Firestorm switch the debug setting `UseHTTPInventory` off and relog: one alert says to turn on HTTP inventory, and the region's log (at Info) has no "unhandled packet" line per fetch.
 
-### Brief 61: terrain PBR (ADR 0043)
+### Terrain PBR (ADR 0043)
 
 Automated: `PbrTerrainTests` (a manager sends `texturedetail`, `textureheights`, `texturecommit` and POSTs overrides; a second viewer is sent the four material ids in its handshake and GETs the same overrides; a relog keeps both; a stranger's POST and
 message change nothing; hostile bodies are refused; four textures clear the set; the announcement), `TerrainModifyRegionTests`, `TextureDetailTests`, `TerrainHandshakeTests` and `ArchiveTerrainMaterialsTests` in the region's unit tests. What a real viewer draws and
@@ -746,15 +742,15 @@ does is the owner's check, with **Firestorm's OpenSim build** (two accounts in o
 - [-] **Back to textures.** The manager unticks the material check box, picks four textures and presses Apply: the PBR set is gone, the textures are drawn for everyone, and the manager was told the terrain materials were cleared.
       - Halcyon commit 1293429f. Clearing the checkbox the textures were blank. Setting new textures and hitting apply the dialog refreshed to show the checkbox active again and the PBR materials selected. Can't go from PBR to textures.
 - [x] **Someone who is not a manager.** A third avatar who is no estate manager opens the Terrain tab: the controls are disabled, and nothing changes for anyone.
-- [-] **A material the manager has no copy of.** Try to Apply with a material that is no-copy: it applies, as a texture does on the non-PBR terrain (owner decision 2026-11-27, for now: Second Life could not be measured). A material the region cannot read, or a message that is not four materials, is still refused with "The terrain materials could not be set." and the terrain stays as it was.
+- [-] **A material the manager has no copy of.** Try to Apply with a material that is no-copy: it applies, as a texture does on the non-PBR terrain (Second Life could not be measured). A material the region cannot read, or a message that is not four materials, is still refused with "The terrain materials could not be set." and the terrain stays as it was.
       - Halcyon commit 1293429f. Applies no problem.
 - [ ] **An archive.** Save an OAR from a region with PBR terrain and load it on an empty region (or after switching the first back to textures): the terrain, its materials and its transform come back.
-- [ ] **Cool VL Viewer, a transform-only change.** With two Cool VL Viewers in the region, change **only** a transform (not a material): note whether the second Cool VL Viewer follows. It re-reads the overrides only when a handshake changed its terrain ids or heights (a recorded limit, [pbr-materials.md](pbr-materials.md#known-limits-of-terrain-pbr)): if it does not follow, say so, and the owner decides whether to build the null-id handshake. (The other Cool VL Viewer terrain lines, its default renderer and PBR renderer, and arriving with a set, are in Brief 17 above.)
+- [ ] **Cool VL Viewer, a transform-only change.** With two Cool VL Viewers in the region, change **only** a transform (not a material): note whether the second Cool VL Viewer follows. It re-reads the overrides only when a handshake changed its terrain ids or heights (a recorded limit, [pbr-materials.md](pbr-materials.md#known-limits-of-terrain-pbr)): if it does not follow, say so, and the owner decides whether to build the null-id handshake. (The other Cool VL Viewer terrain lines, its default renderer and PBR renderer, and arriving with a set, are in "PBR materials" above.)
 TESTED ON
 
 - Firestorm 7.2.5 (81788) Oct 19 2026 14:34:24 (64bit / AVX2-LTO) (Firestorm-Releasex64) with OpenSimulator support
 
-### Brief 19, second change: the five UDP inventory writers retired (owner decision, 2026-11-22)
+### Retired UDP inventory writers
 
 Automated: `AisTests` in the inventory service's unit tests (the folder rules, the item rules and the failed-write answers the five handlers' tests pinned, each shown to fail when its rule is broken: [inventory/udp-writers-migration.md](inventory/udp-writers-migration.md)),
 `TransferPermissionsTests` (every item update goes through the real `InventoryAPIv3` capability), `RetiredInventoryUdpTests` (the five messages change nothing, one alert, the same changes through AIS work) and `RetiredPacketNoticesTests`. What a real viewer
@@ -771,7 +767,7 @@ does with AIS on, and with it off, is the owner's check, in **Firestorm's OpenSi
 - [ ] **The unhappy case: AIS off.** In Firestorm turn the debug setting `FSUseAis3Api` off (in Cool VL Viewer `UseAISForInventory`), relog, and rename an item: one alert says to turn on HTTP inventory (and AIS), the rename does not persist, and the region's log (at Debug) has one line per message type that names the agent and no per-packet
       "unhandled packet" line. Moving, copying and creating items and folders still work. Turn the setting back on and relog: everything is as it was before.
 
-### Brief 63: region crossings (stage 63a)
+### Region crossings
 
 Automated: the four `CrossingSmoothness...Tests` fixtures (a headless viewer crosses the border walking, running, flying, jumping and seated on a scripted vehicle, east and west, and the pop, dip, speed change and time to the first update of the new region are held to
 a baseline: [crossings.md](crossings.md)), `CrossingBridgeTests` (no fall through the bridges) and `CrossingMetricsTests` and `CrossingAnalysisTests` in the region's unit tests. What the eye sees, which the harness cannot, is the owner's check, with
@@ -782,7 +778,7 @@ a baseline: [crossings.md](crossings.md)), `CrossingBridgeTests` (no fall throug
 - [ ] **A vehicle with you on it.** Sit on a vehicle that goes over the border (the harness's `crossing-vehicle.lsl`, saved into a physical box, with SPEED set to 10, 20 and 40): the vehicle does not jump, stall or lurch at the border, and keeps its speed. **Record** the speed at which you first see a glitch, and what it is (a stop, a snap back, a jump ahead, the camera, the avatar falling off the seat).
 - [ ] **The debug setting.** Repeat the vehicle at the speed that glitched with `FSExperimentalRegionCrossingMovementFix` set to 0 and then to 1, and say which is smoother (Firestorm's own mitigation, see [crossings.md](crossings.md#what-the-viewers-do-at-a-border)).
 
-### Brief 64: what a region checks of another region (stage 64b)
+### What a region checks of another region
 
 Automated: `ArrivalSessionCheckTests` and `ArrivalSessionGateTests`, `NeighbourRegistrationTests`, `RegisteredRegionsTests`, `ForgedCallbackTests`, `Object2DeleteGuardTests`, `PendingCrossingStoreTests`, `RemoteObjectTests` and `RemoteAgentDataTests` in the region's unit tests,
 and the headless viewer's `LoginTests`, `GroupTests`, `NeighbourTests`, `CrossingBridgeTests` and the `CrossingSmoothness...Tests` fixtures (a login, a teleport-free crossing walk, run, fly, jump and a scripted vehicle, with the numbers held to the baseline in [crossings.md](crossings.md)).
@@ -796,29 +792,29 @@ What the eye sees, which the harness cannot, is the owner's check, with **Firest
 - [ ] **Restart the neighbour,** wait for it to come up, and walk to it: the border opens (the regions find each other in either order of start; if the map shows the neighbour but the border stays closed after a minute, say so).
 - [ ] **Stop the user server for a minute and teleport.** The teleport is refused with the session alert and nothing breaks; start the user server and the next teleport works.
 
-### Brief 63a2: the crossing findings (run state, flight speed, the fly boost)
+### Crossing: run state, flight speed, the fly boost
 
 Automated: `AvatarPhysicsStateTests` (a new physics character runs when the avatar was told to), the flying and running tests in `JoltPrimTests.Characters.cs` (an avatar goes as far west as east) and the `CrossingSmoothness...Tests` fixtures (speed at the border, running and jumping speed change, flying 15.36 m/s both ways); [crossings.md](crossings.md).
 The eye and the real viewer settle three things:
 
-- [ ] **Run across the border.** Turn Always Run on, run across the border (both ways): the speed does not drop at the border. (Before 63a2 a runner walked from the border until the viewer's own `SetAlwaysRun` arrived, about one round trip later.) Note it if the avatar stutters or slows.
-- [ ] **Fly east and west.** Fly level for the same distance east and then west (Firestorm's speed meter or a stopwatch over 100 m): the same speed, about 15 m/s. (Before 63a2 west was twice as fast.)
+- [ ] **Run across the border.** Turn Always Run on, run across the border (both ways): the speed does not drop at the border. Note it if the avatar stutters or slows.
+- [ ] **Fly east and west.** Fly level for the same distance east and then west (Firestorm's speed meter or a stopwatch over 100 m): the same speed, about 15 m/s.
 - [ ] **The fly boost in Second Life, a question for the owner.** In Second Life itself (the target speed depends on it), fly level in a straight line over a long distance with Always Run **off**, then **on** (and with the Shift key or a double tap held), and time it: does the flying speed change with run on? Halcyon gives a flier 15.36 m/s with or without it
   (a walker 3.84, a runner 7.68). If SL gives a faster flight with run on, say the speed: it is a one-line change in `JoltCharacter.VTargetWithRunAndRamp` and `ScenePresence.AddNewMovement` and a guard.
 
-### Brief 53: the grid's currency, prim limits and export (D1, D2, D6)
+### The grid's currency, prim limits and export
 
 Automated: `SimulatorFeaturesTests` (the login response's `currency`, the region's `currency` and the three prim limits for the world's 256 and 10), `SimulatorFeaturesPerRegionTests` (each region of one process announces its own limits and its own money module's symbol), `SimulatorFeaturesModuleTests` (`ExportSupported` default true and the override), `GridPlanTests` (one answer to both processes) and `ResidentDefaultsTests` in the unit tests. What a real viewer shows is the owner's check, with **Firestorm's OpenSim build** and, where it says so, **Cool VL Viewer**; the grid is the Compose test grid or one made by `halcyon-admin grid init` (both say `hal$`).
 
 - [ ] **The login screen and the balance say `hal$`.** Before logging in the balance shows `hal$`, and every price in world (a for-sale object, the upload fee, a classified) shows `hal$`, not `OS$` and not `I'z$`.
 - [ ] **A grid with its own symbol.** Set `currency_symbol` in the user server's file and `[Economy] CurrencySymbol` in the region to the same text, restart, and the login screen, the prices and a payment's chat message all show it. Set only the region's: the login screen shows `OS$` until the user server's is set too.
-- [ ] **The region info floater** (World > Region/Estate) shows the maximum prim sizes 256 and 10 (the physical maximum is displayed only there). Set `max_prim_size = "512"` in the region file (brief 65), restart, and it shows 512 and the edit tool stops at 512 m; the number of prims the region holds is unaffected (About Land > Objects shows the parcel's capacity, 45000 times its share of the area for a region whose file sets no `prim_limit`; a region with `prim_limit = "15000"` shows 15000 times its share, and no more than 15000 in any floater, because the statistics message reports the region's own count limit).
+- [ ] **The region info floater** (World > Region/Estate) shows the maximum prim sizes 256 and 10 (the physical maximum is displayed only there). Set `max_prim_size = "512"` in the region file, restart, and it shows 512 and the edit tool stops at 512 m; the number of prims the region holds is unaffected (About Land > Objects shows the parcel's capacity, 45000 times its share of the area for a region whose file sets no `prim_limit`; a region with `prim_limit = "15000"` shows 15000 times its share, and no more than 15000 in any floater, because the statistics message reports the region's own count limit).
 - [ ] **The edit tool.** Drag a prim's size in Firestorm's edit tool: it stops at 256 m. It does **not** stop a physical prim at 10 m (the viewer reads `MaxPrimScale` only); note what the server then does (a whole-object resize is clamped to 10 m, a single part is not: [viewer-support.md](viewer-support.md#prim-limits-per-region-handoff-brief-53)).
 - [ ] **A second region of the same process.** If a second region in the same simulator process has a different definition, its region info floater shows its own limits.
 - [ ] **The Export checkbox.** With the default, the permissions panel of an object you created and own shows an **Export** checkbox; ticking it makes the everyone mask show `E`. With `[SimulatorFeatures] ExportSupported = false` the checkbox is gone for every object and export works only for what you own and created.
 - [ ] **Cool VL Viewer** reads the same keys or ignores them without an error in its log.
 
-### Brief 19a: the UDP texture path serves baked textures only
+### The UDP texture path serves baked textures only
 
 Automated: `UdpTextureBakesOnlyTests` (a viewer fetches another avatar's bake, its own new bake straight after `UploadBakedTexture` and a bake the cache named, over UDP; a texture that is in the store but is no one's bake gets `ImageNotInDatabase`
 and is served through `ViewerAsset`; a cancel gets no answer), `ServableBakeTests`, `NonBakeImageNoticeTests`. What a real viewer draws is the owner's check, with **Firestorm's OpenSim build** and **Cool VL Viewer**, two accounts in one region
@@ -829,7 +825,7 @@ and is served through `ViewerAsset`; a cancel gets no answer), `ServableBakeTest
 - [ ] **HTTP textures off: scene textures stay grey, bakes load.** In each viewer set the debug setting `ImagePipelineUseHTTP` to 0 (Firestorm's Develop menu has it too), relog and look around: scene textures **stay grey; this is expected**, avatars' bakes still load, and the region's log has one Debug line per circuit that names the agent. Switch it back on and relog: the scene loads.
 - [ ] **A log-in with a cache hit.** Log in as the account you changed outfit on and changed back (so the bake cache names an older bake than your current appearance), with an empty viewer cache: your own avatar is not grey when you arrive.
 
-### Brief 65: click-to-walk (the viewer's "Go here")
+### Click-to-walk (the viewer's "Go here")
 
 Automated: `AutoWalkTests` and `AutoWalkPresenceTests` (the decoding of the `autopilot` message, the arrival, stuck and time rules, the cancelling by a movement key, the stop control, who may ask and how often) and `AutopilotTests` (a headless viewer's `AutoPilotLocal`: it ends within a metre of the target, in a straight line, in a plausible time, runs when Always Run is on, stops on a movement control, and stops in front of a wall). What a person sees is the owner's check, with **Firestorm's OpenSim build** and **Cool VL Viewer**, on ground with a wall or a building to walk round; the walk is a straight line and does not find a way.
 
@@ -841,9 +837,9 @@ Automated: `AutoWalkTests` and `AutoWalkPresenceTests` (the decoding of the `aut
 - [ ] **Towards the border.** Pick a spot in the next region (the map, or a point past the border): the avatar walks to the border and crosses it as for a held key, then stands in the next region; it does not walk on to the spot there (not built). Note what you see.
 - [ ] **Flying.** Fly, then Go Here at a spot above the ground: the avatar flies there in a straight line (note whether the viewer's own flight controls differ).
 
-### Brief 63d: riding a platform across a border (stage A)
+### Riding a platform across a border
 
-Automated: `SeatedCrossingRefusalTests` and `CrossedFirstTests` in the region's unit tests, the seed world's tests for the platform (`SeedWorldTests.RidePlatform.cs`), and the `[Explicit]` characterisations of `CrossingPlatformTests` (a headless viewer seated on, standing on, and beside the platform; their messages are in `artifacts/crossing/`: [crossings.md](crossings.md#riding-a-platform-across-a-border-handoff-brief-63d-stage-a)).
+Automated: `SeatedCrossingRefusalTests` and `CrossedFirstTests` in the region's unit tests, the seed world's tests for the platform (`SeedWorldTests.RidePlatform.cs`), and the `[Explicit]` characterisations of `CrossingPlatformTests` (a headless viewer seated on, standing on, and beside the platform; their messages are in `artifacts/crossing/`: [crossings.md](crossings.md#riding-a-platform-across-a-border)).
 What the eye sees is the owner's check, with **Firestorm** on the test world (the platform is in region A, 30 m west of the border, on the lane y = 104, with a sign beside it at 221, 107), the camera locked on the platform (Alt-click it). Do each twice, east and west of the border being the two halves of one trip.
 
 - [ ] **Sit on it.** Click the platform ("Ride"). It leaves 2 s later, runs 60 m east over the border and back at 2 m/s. *Good:* it keeps its speed through the border, with no stop and no catch-up, and you stay seated. **Record** a jerk (a stop, then a catch-up), and whether it was going east or west.
@@ -852,18 +848,18 @@ What the eye sees is the owner's check, with **Firestorm** on the test world (th
 - [ ] **Home.** After the trip it comes back to where it started, non-physical, and stops: you can walk up its 0.4 m step again. `/7062 home` sends it back early.
 - [ ] **Speed and travel.** Change its description (Edit, General: `<speed m/s, travel m, round trips>`, for example `<10.0, 60.0, 2.0>`) and ride again: the speed, the travel and the number of round trips follow.
 
-### Briefs 111, 112, 113, 114 and 110: braking, camera pitch, the climb, the fall ladder, chat across borders (2026-11-29)
+### Braking, camera pitch, the climb, the fall ladder, chat across borders
 
-Automated: `JoltPrimTests.AvatarBrakes` (brief 111: the braking rule, its exemptions, check 18), `CameraPitchMovementTests` and `AvatarJumpPhysicsTests` (brief 112: heading-only movement, the jump is half the hip height whatever the shape and the region's gravity), `JoltPrimTests.Climb*` and `AvatarClimbTests` (brief 113: the climb, every refusal, every abort), `JoltPrimTests.FallAfterIdle` and `AvatarFallAnimationLadderTests` (brief 114: the first move after an idle stretch, Halcyon's animation sequence by fall height), and the chat relay tests (brief 110). What the eye and the hand decide is the owner's check, in the owner's cards: 37 (braking), 38 (camera pitch and the jump), 39 (the fall ladder in Second Life), 40 (the climb); the chat check is on the map lab, regions 04 and 05.
+Automated: `JoltPrimTests.AvatarBrakes` (the braking rule, its exemptions, check 18), `CameraPitchMovementTests` and `AvatarJumpPhysicsTests` (heading-only movement, the jump is half the hip height whatever the shape and the region's gravity), `JoltPrimTests.Climb*` and `AvatarClimbTests` (the climb, every refusal, every abort), `JoltPrimTests.FallAfterIdle` and `AvatarFallAnimationLadderTests` (the first move after an idle stretch, Halcyon's animation sequence by fall height), and the chat relay tests. What the eye and the hand decide is the owner's check.
 
-- [ ] **Braking (card 37).** Land from a run, from a jump and from full-speed flight turned off; take a shove from a prim and a bot. *Good:* each stops in a body length or two, the flight-off stagger is about 5 m (it was 10 to 12), a held key still walks on, and a slippery floor still skids. **Record** any stop that feels too abrupt or still slidey (the factor is `JoltCharacter.BRAKING_FACTOR`, 2.5).
+- [ ] **Braking.** Land from a run, from a jump and from full-speed flight turned off; take a shove from a prim and a bot. *Good:* each stops in a body length or two, the flight-off stagger is about 5 m, a held key still walks on, and a slippery floor still skids. **Record** any stop that feels too abrupt or still slidey (the factor is `JoltCharacter.BRAKING_FACTOR`, 2.5).
 - [ ] **Two avatars (check 18, after braking).** Walk into the second avatar and keep walking: it is pushed along (about 2.75 m in 4 s at a walk); let go: it stops within a step.
-- [ ] **Camera pitch (card 38).** Point the camera straight down, press jump: a straight-up hop of about half your hip height (about 0.46 m with the default shape: **it is much smaller than the old 3 m jump**). Pitch up and down while walking, running and flying: direction and speed follow the keys, not the camera; no hop or crouch from pitch. Flying in third person: up and down only from the keys; **flying in mouselook: forward goes where you look, pitch included**. **Record** the jump height you see and any crouch on a pitch down (that would be the viewer's own animation).
-- [ ] **The climb (card 40).** Jump at a crate and at a ledge of about 1.2 m: the avatar climbs up in about a second, shows the jump pose and ends with the Landing animation (the stagger); a 1.5 m ledge and a wall are refused (a plain hop); a running jump stays a jump; no climb on a banned parcel's top or within half a metre of a region edge; the cooldown is one second. **Record** the heights where a climb stops and whether the ending looks acceptable.
-- [ ] **The fall ladder (card 39, Second Life and Halcyon).** Run card 39 on both grids and send the capture back: which animation plays after a fall of each height, and whether Standing Up appears. Halcyon now plays Landing after a fall over about 4.9 m (it was about 11 m).
-- [ ] **Chat across a border (map lab 04 and 05).** Say, shout and whisper from a few metres either side of the border: the neighbour hears them (listens too); nothing crosses at a range the speech would not reach; speech type 3 is a normal say.
+- [ ] **Camera pitch.** Point the camera straight down, press jump: a straight-up hop of about half your hip height (about 0.46 m with the default shape). Pitch up and down while walking, running and flying: direction and speed follow the keys, not the camera; no hop or crouch from pitch. Flying in third person: up and down only from the keys; **flying in mouselook: forward goes where you look, pitch included**. **Record** the jump height you see and any crouch on a pitch down (that would be the viewer's own animation).
+- [ ] **The climb.** Jump at a crate and at a ledge of about 1.2 m: the avatar climbs up in about a second, shows the jump pose and ends with the Landing animation (the stagger); a 1.5 m ledge and a wall are refused (a plain hop); a running jump stays a jump; no climb on a banned parcel's top or within half a metre of a region edge; the cooldown is one second. **Record** the heights where a climb stops and whether the ending looks acceptable.
+- [ ] **The fall ladder (Second Life and Halcyon).** Run this on both grids and send the capture back: which animation plays after a fall of each height, and whether Standing Up appears. Halcyon plays Landing after a fall over about 4.9 m.
+- [ ] **Chat across a border.** Say, shout and whisper from a few metres either side of the border: the neighbour hears them (listens too); nothing crosses at a range the speech would not reach; speech type 3 is a normal say.
 
-### Brief 31: TLS in front of the grid (ADR 0030)
+### TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over
 https, and the login's seed, every capability of the seed response and every URL on the event queue (the neighbour's seed, a teleport's) are https on the proxy under their prefix; inventory,

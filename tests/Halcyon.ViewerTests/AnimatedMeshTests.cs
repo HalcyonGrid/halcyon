@@ -14,7 +14,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// Animated mesh (handoff brief 15, session 2; docs/animated-mesh.md). What the viewer's source says it sends and reads, done by the harness's client: the Animated Mesh checkbox
     /// is an <c>ObjectExtraParams</c> with type 0x70 and a four-byte flag word (<c>LLVOVolume::setExtendedMeshFlags</c>, <c>LLExtendedMeshParams</c>); the region sends it back in the
     /// extra parameters of the object's updates to everyone; and a script's animation reaches each viewer as an <c>ObjectAnimation</c> (<c>process_object_animation</c>). What a viewer
-    /// draws, an animesh pet walking, is the owner's check (viewer-validation.md, "Brief 15 session 2"); a mesh rigged to a skeleton is not something the harness has.
+    /// draws, an animesh pet walking, is the owner's check (viewer-validation.md, "Animated mesh"); a mesh rigged to a skeleton is not something the harness has.
     /// </summary>
     [TestFixture]
     public class AnimatedMeshTests

@@ -458,7 +458,7 @@ The other limits are not settings: 30 reads of the agent's inventory for a reque
 - **A prim that goes out of a viewer's view and comes back is told again on the first send** even if nothing changed (a message for each prim it is sent anyway).
 - **Only the prim is addressed, never a link set**: each prim of a linkset is its own message; a 255-prim linkset is up to 255 messages over several intervals.
 - **Terrain PBR is its own section** ([Terrain](#terrain), handoff brief 61). **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
-- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "Brief 17: PBR materials"): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
+- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "PBR materials"): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
 
 ## Owner decisions
 

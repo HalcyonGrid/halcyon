@@ -137,7 +137,7 @@ The mark is **one flag word on the root prim's shape**, `PrimitiveBaseShape.Exte
 - **A mesh with no known vertex count cannot be marked** (see above).
 - **The built-in animation names** come from `data/avataranimations.xml`, the same list `llStartAnimation` uses.
 - **Physical avatar events** (the other block of the message) are not sent.
-- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "Brief 15 session 2"). The harness cannot draw, and it has no rigged mesh.
+- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "Animated mesh"). The harness cannot draw, and it has no rigged mesh.
 
 ## Tests
 
