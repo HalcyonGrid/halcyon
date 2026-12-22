@@ -295,12 +295,12 @@ an operator upgrading may meet.
   rezzed ("until it has been rezzed in-world by you at least once"). No stored format is affected (ADR
   inventory/0002 point 12).
 - **A recipient's edit of a coalesced item reaches its objects, and only narrows them.** The slam bit a viewer's
-  edit sets is on the item, and the rez used to read it only from each object's own stored block, so the edit was
-  stored and ignored. It is read from both now, and each object's next-owner mask (and, under a slam, everyone mask)
+  edit sets is on the item, and the rez reads it from the item as well as from each object's own stored block.
+  Each object's next-owner mask (and, under a slam, everyone mask)
   is the intersection of its own and the item's, never replaced by the item's.
 - **A viewer's item update keeps the item's type and coalesced flag.** An update that names another inventory type, or
-  clears the multiple-items flag bit, no longer changes the stored item (a changed type stopped the slam and a give
-  treating an object as one; a cleared bit made a coalesced item rez as a single object and fail). The viewer's other
+  clears the multiple-items flag bit, does not change the stored item (a changed type would stop the slam and a give
+  treating an object as one; a cleared bit would make a coalesced item rez as a single object and fail). The viewer's other
   flags still apply.
 - **A viewer sets an item's group only to a group the agent is in.** `InventoryItemRules` takes the group and the
   group-owned flag from a viewer's item update only for a group the agent belongs to. (Firestorm's item properties
@@ -310,8 +310,7 @@ an operator upgrading may meet.
   flag, is always allowed; the flag is set only for a group the agent is in, and a group-owned item with no group is
   not group-owned. A change to a group the agent is not in is not made: the item keeps its stored group and flag
   together, the rest of the update applies, and the region logs it. The region asks the agent's own client
-  (`IsGroupMember`, as the rest of the region does). **The inventory service asks the group data itself (behaviour change,
-  brief 38 stage 4):** it reads `osgroupmembership` in the core database, one primary key lookup on `(GroupID, AgentID)`
+  (`IsGroupMember`, as the rest of the region does). **The inventory service asks the group data itself:** it reads `osgroupmembership` in the core database, one primary key lookup on `(GroupID, AgentID)`
   with the agent of the capability, and only when an AISv3 item update sets a group other than the stored one or sets the
   group-owned flag (an update that does not touch the group, such as a rename or the viewer echoing the stored group, makes no
   query). A member's group and flag take; a group the agent is not in (a stranger's, one the agent left, a group id of another
@@ -325,41 +324,38 @@ an operator upgrading may meet.
   website toolkit's too, and it writes `osgroupmembership`: a member the toolkit adds counts at once. **Leaving a group does not unshare:** an item already
   shared to a group stays shared with it after its owner leaves or is ejected (the check is on setting a group; the owner can still clear it, and cannot set
   it again); the milliseconds between the check and the write are negligible beside that.
-- **The same rule applies to an object's group and to a task-inventory item's group (behaviour change).** The region's
-  `ObjectGroup` handler (the object's group, owner only as before) and `UpdateTaskInventory` (the group of an item in a
-  prim) used to set whatever group the packet named, so a modified client could set any group, one the agent is not in.
-  They now follow the item rule, through one helper (`InventoryItemRules.GroupChangeAllowed`, asked of the agent's own
+- **The same rule applies to an object's group and to a task-inventory item's group.** The region's
+  `ObjectGroup` handler (the object's group, owner only) and `UpdateTaskInventory` (the group of an item in a
+  prim) follow the item rule, through one helper (`InventoryItemRules.GroupChangeAllowed`, asked of the agent's own
   client by `Scene.MayChangeGroup`): clearing the group is always allowed, sending the stored group back is no change, and
   any other group is set only if the agent is in it. A refused group is logged and the object or item keeps its group; the
   rest of a task item's update applies. Neither packet carries a group-owned flag the region honours (the object
   has no such flag, and the region ignores the one in `UpdateTaskInventory`), so there is nothing more to check. Firestorm's
   group picker lists only the agent's groups, so a viewer user sees no change.
-- **Groups are on by default and need no setting; an unreachable group database stops the region (behaviour change, 2026-11-17, brief 38).** With no
-  `[Groups]` section, or `Enabled` unset, groups run (FlexiGroups, the `Native` provider) on `[Startup] core_connection_string`; before, the sample's
-  placeholder string made groups silently do nothing and a missing section ran a stub with one fake group. A region whose group database cannot be opened at
-  start-up now stops with one line that names the setting and the exception's type and never the connection string (set `[Groups] Enabled = false` to run
-  without groups); an unknown `Provider`, `Module` other than `FlexiGroups` (the stub module `Default` is removed) or `NativeProviderDBType` other than
+- **Groups are on by default and need no setting; an unreachable group database stops the region.** With no
+  `[Groups]` section, or `Enabled` unset, groups run (FlexiGroups, the `Native` provider) on `[Startup] core_connection_string`. A region whose group database cannot be opened at
+  start-up stops with one line that names the setting and the exception's type and never the connection string (set `[Groups] Enabled = false` to run
+  without groups); an unknown `Provider`, `Module` other than `FlexiGroups` (there is no stub module `Default`) or `NativeProviderDBType` other than
   `MySQL` is refused or turns groups off, with a line that says so. After start-up a database that goes away is an Error line once a minute and an alert
   on the five actions that can answer ("Groups are temporarily unavailable. Please try again later."); a read shows nothing. `PriceGroupCreate` of 0 or
   below, `-1` included, is free; only above 0 charges. [groups.md](groups.md).
-- **Group checks that follow the viewer's meaning of each power (behaviour change, 2026-11-17, brief 38 stage 3).** A viewer's own
-  group floater already stops these; the region now stops a client that does not. (1) The notice list is for a member whose roles have
+- **Group checks that follow the viewer's meaning of each power.** A viewer's own
+  group floater stops these; the region stops a client that does not. (1) The notice list is for a member whose roles have
   "Receive Notices and View Notice History" (`ReceiveNotices`; the Everyone role has it by default) or a god; a notice's detail needs the
-  same, and a notice is no longer sent to a member whose roles lack it. (2) The role list and who holds each role are for members and gods; a
+  same, and a notice is not sent to a member whose roles lack it. (2) The role list and who holds each role are for members and gods; a
   non-member may read a group's profile, as the viewer's group search shows it, and nothing else. (3) Changing what a role may do needs
-  `ChangeActions` and changing its name, title or description needs `RoleProperties`; before, `RoleProperties` alone did both. (4) Open
-  enrollment and the signup fee need `ChangeOptions` and the charter, insignia and the three list and publish flags need `ChangeIdentity`;
-  before, `ChangeIdentity` alone did all of it. In both, the part of a request a member may not make is left as it was and the rest applies.
+  `ChangeActions` and changing its name, title or description needs `RoleProperties`. (4) Open
+  enrollment and the signup fee need `ChangeOptions` and the charter, insignia and the three list and publish flags need `ChangeIdentity`.
+  In both, the part of a request a member may not make is left as it was and the rest applies.
   (5) The Everyone and Owners roles cannot be deleted. (6) The Owners role is given, or offered with an invitation, only by an owner. (7) A
-  role is given only to a member. A grid whose members relied on one of these as it was (a role with `RoleProperties` that also edits powers,
+  role is given only to a member. A grid whose members rely on one of these without the power (a role with `RoleProperties` that also edits powers,
   a manager with `ChangeIdentity` who also opens the group) gives that role the extra power. The website toolkit writes the same tables and is
-  not changed by this.
-- **A role change reaches the members in the same process at once (behaviour change, brief 38 stage 3).** `NotifyChange` was empty: only the
-  one who made a change saw it, and the others at their next relog or region crossing. Every online member in the region process now gets
+  not affected.
+- **A role change reaches the members in the same process at once.** Every online member in the region process now gets
   their group data again, at most once a second for a group (the first change at once, the rest as one push a second later, so the last state is
   always the one sent), and only when a change was stored: an unauthorised or empty packet announces nothing. Members in another simulator process
   learn at their next group data update (login, region crossing).
-- **What a demoted, role-removed or ejected member can still do in another process (a bound, brief 38 review).** A viewer's powers are cached by
+- **What a demoted, role-removed or ejected member can still do in another process (a bound).** A viewer's powers are cached by
   the region process it is logged in to (the client's own map of its groups and their powers, `IsGroupMember`/`GetGroupPowers`) and refreshed
   only by a group data update in that process: at login, at a region crossing, and when a role change is announced *in that process*. The
   announcement does not cross processes, so a member who loses a role, a power or the group (demoted, role deleted, ejected, the group's role edited)
@@ -368,16 +364,16 @@ an operator upgrading may meet.
   `FastConfirmGroupMember`, the object group handlers, group deeding) and the UDP handlers that check the client's cache first. It is longer than the
   30 seconds the scene's own membership cache (`UserMembershipInfo.EXPIRY`) allows the other kind of check, and longer than the group data push's
   bound for what a viewer displays. The group module's own actions (notices, role edits, invitations, ejection, the notice list and detail) read the
-  database at each call and do not have this lag. A push across processes is a later design (the shared store of ADR 0032 or the optional broker of
-  ADR 0029).
-- **A notice's attachment is taken once, by a member who is still allowed to (behaviour change, brief 38 review item 8).** Accepting an
+  database at each call and do not have this lag. A push across processes is not built (the shared store of ADR 0032 or the optional broker of
+  ADR 0029 would carry it).
+- **A notice's attachment is taken once, by a member who is still allowed to.** Accepting an
   attachment checks again, at the time of the accept, that the member is still in the group and their roles still have "Receive Notices and View
   Notice History"; a member who left, or lost the power, after the notice was sent is told "You can no longer take this notice's attachment." A
   member takes a given notice's attachment once: opening the notice again and accepting again says "You have already taken this attachment."
   The record of what was taken is kept by the region process (the last 24 hours, at most 10,000), so across processes the rule is **once per
   process** (a member who takes it, moves to a region on another process within the day, and opens the notice again can take a second copy).
   The pending offers are also limited to the newest twenty a member holds and a thousand in all in a process.
-- **Group checks added by the stage 3 review (behaviour changes, brief 38).** (1) A role is made, or its powers changed, only with powers the sender
+- **More group checks.** (1) A role is made, or its powers changed, only with powers the sender
   holds themselves: a power they lack stays as it was (none, for a new role) and the rest of the request applies; the Owners role's powers are the
   owners' to change; assigning a member to a role (and inviting into one) needs the sender to hold every power the role carries, so making an
   all-powers role and joining it gains nothing. (2) The group search lists only groups shown in the list, needs at least three characters, treats
@@ -386,8 +382,8 @@ an operator upgrading may meet.
   ("This invitation is no longer valid."), a failed join is reported as such and not as "You have been added to the group", deleting a role also
   deletes the pending invitations to it and members' selections of it, in one transaction, and a group that cannot have its founder added is not
   left behind. **The Owners role is not given by an invitation**: the invitation row does not record who sent it, so whether the sender is still an
-  owner cannot be checked at accept; the invitee joins as a member and an owner gives the role (a recorded inviter needs a new column, an upgrade
-  script, and is left for the owner). (5) Messages that arrive from the grid (no client behind them) send no notice and answer no invitation, and the
+  owner cannot be checked at accept; the invitee joins as a member and an owner gives the role (a recorded inviter would need a column and an upgrade
+  script, and is not built). (5) Messages that arrive from the grid (no client behind them) send no notice and answer no invitation, and the
   message of dialog 210 ("drop this group") is ignored. (6) A notice is stored under the sender's authenticated name, not the name in the message.
   (7) Group names, role names, titles and descriptions, notice subjects and the sender's name are written as one line without control, format
   (bidi override, zero width), unpaired surrogate, private-use or unassigned characters; a notice's body and a charter keep their newlines and lose
@@ -395,64 +391,59 @@ an operator upgrading may meet.
   pictograph (emoji, regional indicator, emoji modifier), a variation selector or a combining mark, so an emoji sequence (a family, a heart on fire)
   or an Indic conjunct survives whole; **between two letters or digits it is dropped** (it is invisible, so "Adm" + joiner + "ins" would read as "Admins"),
   as it is at an end, doubled, beside another format or control character, and past the tenth in one string. (8) Limits: 50 roles, 500 pending invitations and 200 notices for a group (the oldest notices are deleted when the 201st is added; a
-  refused role or invitation says why). **Making a group is not limited** by number or by rate (the owner's choice); a resident can found up to the
+  refused role or invitation says why). **Making a group is not limited** by number or by rate; a resident can found up to the
   100 groups anyone can be in.
-- **An instant message to an avatar who is logging out is stored offline, not dropped (bug fix, brief 38 review).** The region marks an agent
+- **An instant message to an avatar who is logging out is stored offline, not dropped.** The region marks an agent
   offline in the grid before it takes the presence out of its scene, and a message sent in that moment was handed to the closing client, which
   dropped it, and reported delivered. The message transfer module's two local lookups and the groups module skip a client whose `IsActive` is false,
-  so the message goes on to the grid and, there being nobody, to the offline store. A bot's client (`BotClient`) is active while the bot is open and not once it is closed, so an IM to a bot is handed to it (and dropped, as a bot has no inbox) and not stored offline. The same holds for a message that arrives from another region (`grid_instant_message`): for a root presence whose client is closing the handler now answers `FALSE` and hands nothing on, so the sending region looks the agent up again and the message ends in the offline store. A group notice's time stamp is the database's clock too
+  so the message goes on to the grid and, there being nobody, to the offline store. A bot's client (`BotClient`) is active while the bot is open and not once it is closed, so an IM to a bot is handed to it (and dropped, as a bot has no inbox) and not stored offline. The same holds for a message that arrives from another region (`grid_instant_message`): for a root presence whose client is closing the handler answers `FALSE` and hands nothing on, so the sending region looks the agent up again and the message ends in the offline store. A group notice's time stamp is the database's clock too
   (`UNIX_TIMESTAMP()` in the insert), the expiry settings are limited to 0 to 3650 days (anything else is the default), and the purge deletes 500 rows
   a statement so that it does not hold locks against the inserts.
-- **Group invitations expire (behaviour change, brief 38 stage 3).** `osgroupinvite.TMStamp` was never read, so an invitation stayed good for
-  ever. It is good for `[Groups] InviteTtlDays` (90) now; an older one cannot be accepted or used to join and is deleted. `[Groups]
-  NoticeTtlDays` (default 0, keep) can give notices a life as well (the default became 14 in 10.0: row 102). No column changes; the toolkit reads neither limit.
-- **The viewer is no longer sent an empty group list ahead of the real one (bug fix, brief 38).** The group data update sent an empty
-  `AgentGroupDataUpdate` over UDP, then the real one over the event queue; the two are not ordered, and a viewer that handled the empty one
-  last showed no groups until its next update (seen in the two-process viewer test). Only the real one is sent now.
+- **Group invitations expire.** An invitation is good for `[Groups] InviteTtlDays` (90); an older one cannot be accepted or used to join and is deleted. `[Groups]
+  NoticeTtlDays` gives notices a life as well (default 14, row 102). No column is added; the toolkit reads neither limit.
+- **The viewer is sent only the real group list.** The group data update sends the `AgentGroupDataUpdate` over the event queue only;
+  an empty one over UDP would not be ordered against it, and a viewer that handled the empty one last would show no groups until its
+  next update.
 - **The export bit in an item's everyone mask follows the in-world rule.** It is kept only while the item's current and
   base permissions have it and its next-owner mask allows modify, copy and transfer, and is cleared when the
-  next-owner mask is reduced (as `SceneObjectPart.UpdatePermissions` does); an item edit could set it with
-  anything, and the slam wrote it onto the parts at the next rez.
-- **A viewer can clear an item's everyone permissions.** The region's UDP `UpdateInventoryItem` read an everyone mask
-  of 0 as "no change", so the box could be unticked but stayed ticked; a mask of 0 now means none, as it already did
-  for group and next owner. The region and the inventory service apply the same item rules
+  next-owner mask is reduced (as `SceneObjectPart.UpdatePermissions` does).
+- **A viewer can clear an item's everyone permissions.** The region's UDP `UpdateInventoryItem` takes an everyone mask
+  of 0 as none, so the box can be unticked, as it does for group and next owner. The region and the inventory service apply the same item rules
   (`Halcyon.Data.InventoryItemRules`, ADR inventory/0002 point 3). Two consequences: a viewer's rename of a worn item
-  that carries an everyone mask of 0 while the stored one is not 0 is now refused with the worn-item message (it used to
-  go through, the 0 being read as "no change"); and a permission change on an object over UDP now stores the slam
-  flag (`ObjectSlamPerm`) with the slam bit, where the viewer's own flags used to overwrite the flag. Both the UDP
+  that carries an everyone mask of 0 while the stored one is not 0 is refused with the worn-item message; and a permission change on an object over UDP stores the slam
+  flag (`ObjectSlamPerm`) with the slam bit. Both the UDP
   senders and the inventory service (AISv3 and the fetch capabilities) send the slam bit and flag only for objects, so a
   viewer sees no difference.
 - **A viewer's UDP upload is stored when it completes**, under `UUID.Combine(transaction, secure session)`, whether or not
   the viewer asked for `StoreLocal`; the item update that follows uses that asset instead of storing a copy under a random
   ID. An upload no item ever names is now kept in the asset store. This is what lets a wearable saved through AISv3 find its
   asset (ADR inventory/0002 point 9).
-- **An item can no longer be created in another agent's folder.** `CheckedInventoryStorage.CreateItem` refuses a
+- **An item cannot be created in another agent's folder.** `CheckedInventoryStorage.CreateItem` refuses a
   destination folder the agent does not own (a viewer could name another agent's folder in `CopyInventoryItem` or
   `CreateInventoryItem`).
 - **Folder versions are raised by the database and returned.** A folder move raises the folder it left once
-  (it never did) and the folder it entered once (it raised it twice); an item move raises the folder it left too.
-  Versions are read as 32-bit numbers, as the column is. Viewers refetch less; the schema is unchanged (ADR
+  and the folder it entered once; an item move raises the folder it left too.
+  Versions are read as 32-bit numbers, as the column is. Viewers refetch only what changed; the schema is not affected (ADR
   inventory/0002 point 8).
 - **Scripts and notecards are stored with LF line endings only** (HalcyonGrid/halcyon#3, #5). Every save path ends in
-  `AssetStore.AddAsset`, which now turns a script's or notecard's `\r\n` into `\n` (and a notecard's `Text length` header to the
-  new byte count) before the asset is written. A lone `\r` (an old Mac line ending) becomes `\n` too; the escape `"\r"` written in a script is not a carriage return and is untouched. This is a stored-data
-  change by the owner's decision, for assets saved from now on, and it reaches every writer of those asset types, archive loads
+  `AssetStore.AddAsset`, which turns a script's or notecard's `\r\n` into `\n` (and a notecard's `Text length` header to the
+  new byte count) before the asset is written. A lone `\r` (an old Mac line ending) becomes `\n` too; the escape `"\r"` written in a script is not a carriage return and is untouched. This applies to
+  assets saved by this software, and it reaches every writer of those asset types, archive loads
   included. Assets already stored keep the CRLF they have: nothing converts on read, and the compiler and the notecard reader
   already ignore the carriage returns, so they still work. Software that reads these assets from the asset store must expect `\n`
   (`TextAssetLineEndingsTests`, `TextAssetSavePathTests`).
-- **`llList2ListStrided` with a negative stride reverses the list: a feature, kept on purpose** (owner, 2026-11-16, confirmed 2026-11-19 after the
-  Second Life measurement). In Second Life a negative stride is taken as its absolute value and the list is scanned forwards (Measured, 2026-11-19, Second Life
+- **`llList2ListStrided` with a negative stride reverses the list: a feature, kept on purpose.** In Second Life a negative stride is taken as its absolute value and the list is scanned forwards (measured on Second Life
   Server 2026-10-21.39669442371: `llList2ListStrided([1,2,3,4], 0, -1, -1)` is `[1,2,3,4]` and with -2 is `[1,3]`; the LSL wiki's "a stride below 1 is taken as 1"
   is wrong). Halcyon (as OpenSim before it) scans from the last element backwards, taking every `|stride|`th, so the same calls give `[4,3,2,1]` and `[4,2]`. A stride
-  of 0 is taken as 1, as in Second Life. The reversal stays as a deliberate Halcyon feature: scripts written against this grid may depend on it. It is pinned by
+  of 0 is taken as 1, as in Second Life. The reversal is a deliberate Halcyon feature: scripts written against this grid may depend on it. It is pinned by
   `LslParityTests` (the `str-neg-*` cases record both answers; the Second Life answer is an `Explicit` test) (HalcyonGrid/halcyon#113, `docs/issue-triage.md`).
-- **Resizer limits differ from Second Life and are kept** (owner, 2026-11-19, after the measurement in `LslScaleReplayTests`). `llScaleByFactor` and `llGetMaxScaleFactor`:
+- **Resizer limits differ from Second Life** (measured in `LslScaleReplayTests`). `llScaleByFactor` and `llGetMaxScaleFactor`:
   Second Life refuses a factor that would stretch a linkset past its link-distance limit (a maximum factor of 12.55143 for the measured linkset; the wiki's 54 m rule does
   not reproduce), where Halcyon allows factors up to 32; and Second Life's minimum prim size is 0.01 m (a minimum factor of 0.02 on that linkset) where Halcyon's is
   `MIN_PART_SCALE` (0.001 m, a factor of 0.002). Both are accepted as Halcyon's behaviour; the fixture `Fixtures/lsl-scale.txt` records both answers.
 - **A prim's content items report their own everyone mask to the viewer.** The Xfer file of `RequestTaskInventory` (and so the
-  contents list of every viewer) reported the everyone mask of every content item as 0, whatever it was, so a viewer showed
-  "Anyone" unticked and, because a viewer sends the whole item back with every change, cleared the stored mask on the next
-  edit or rename. The file and the `RequestTaskInventory` capability now carry the stored mask. The mask is no secret (it
-  is what anyone may do with the item). Scripts read it with `llGetInventoryPermMask` as before.
-- **`iwStringCodec` (`halStringCodec`) `"aes"` encrypts with AES-256-GCM** (HalcyonGrid/halcyon#105, ADR scripting/0002). Output now ends with the version marker `:HAL2` (a suffix, so that a combining mark at the start of a `base4096` body cannot disturb it) and is different every time; the `"vector"` is no longer used to encrypt, and text is encrypted as UTF-8, not UTF-16. The length changes: 40 bytes of nonce and tag are added and the padding goes, so short messages get longer and long ASCII text shorter (before encoding, 5 characters go from 16 to 45 bytes, 100 characters from 208 to 140). Ciphertext made by earlier versions still decrypts when the script passes its `"vector"`, for this major release; the script's owner is told, at most once an hour, when that happens. A call can still write the old, insecure CBC format with `"mode", "cbc"` (and a `"vector"`), for software outside Halcyon that has not changed yet. What breaks: scripts that compare ciphertexts or use them as keys or hashes (use a `sha256` hash with a nonce instead); web services and other software that decrypt the old AES-CBC output (they must implement version 2, described in `docs/lsl-string-codec.md`, or be given `"mode", "cbc"` meanwhile); regions on older builds, which cannot read version 2 (and, with the default `base4096` codec, stop the script that tries), so a grid upgrades all its regions before relying on it; fields sized for the old length. Errors in the parameters no longer stop the script; they report on the debug channel and return `""`. `"aes-key"` derives the same keys as before.
+  contents list of every viewer) and the `RequestTaskInventory` capability carry the stored everyone mask of every content item
+  (a viewer sends the whole item back with every change, so a mask reported as 0 would be cleared on the next
+  edit or rename). The mask is no secret (it
+  is what anyone may do with the item). Scripts read it with `llGetInventoryPermMask`.
+- **`iwStringCodec` (`halStringCodec`) `"aes"` encrypts with AES-256-GCM** (HalcyonGrid/halcyon#105, ADR scripting/0002). Output ends with the version marker `:HAL2` (a suffix, so that a combining mark at the start of a `base4096` body cannot disturb it) and is different every time; the `"vector"` is not used to encrypt, and text is encrypted as UTF-8, not UTF-16. The length differs from the CBC format's: 40 bytes of nonce and tag are added and the padding goes, so short messages are longer and long ASCII text shorter (before encoding, 5 characters give 45 bytes where the CBC format gave 16, and 100 characters 140 where it gave 208). Ciphertext made by earlier versions decrypts when the script passes its `"vector"`, for this major release; the script's owner is told, at most once an hour, when that happens. A call can still write the old, insecure CBC format with `"mode", "cbc"` (and a `"vector"`), for software outside Halcyon that has not changed yet. What breaks: scripts that compare ciphertexts or use them as keys or hashes (use a `sha256` hash with a nonce instead); web services and other software that decrypt the old AES-CBC output (they must implement version 2, described in `docs/lsl-string-codec.md`, or be given `"mode", "cbc"` meanwhile); regions on older builds, which cannot read version 2 (and, with the default `base4096` codec, stop the script that tries), so a grid upgrades all its regions before relying on it; fields sized for the old length. Errors in the parameters do not stop the script; they report on the debug channel and return `""`. `"aes-key"` derives the same keys as the CBC format's.
