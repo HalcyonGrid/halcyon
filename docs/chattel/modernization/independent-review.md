@@ -3,7 +3,7 @@
 Reviewer: GPT-6 Astra. Scope: the working-tree migration on
 `modernize/dotnet-latest`, including untracked source, tests, configuration and
 documentation, against HEAD `be76f87`. No production source, existing tests,
-fixtures, sibling repositories or prior phase edits were changed during review.
+fixtures, sibling repositories or earlier edits were changed during review.
 The pre-modernization stash is preserved. No commit, push or publication occurred.
 
 Original disposition: changes requested before release. The passing existing tests

@@ -1,7 +1,6 @@
 # Integration and delivery (2026-11-12)
 
-Phase 5 is complete locally on modernize/dotnet-latest. Earlier phases were already
-uncommitted; their work is preserved. No commits, pushes, tags, workflow dispatches
+The work is complete locally on modernize/dotnet-latest and uncommitted. No commits, pushes, tags, workflow dispatches
 or NuGet publication were performed. The pre-modernization stash remains untouched.
 
 ## Delivered
@@ -44,11 +43,13 @@ or NuGet publication were performed. The pre-modernization stash remains untouch
 ## Release and consumer follow-up
 
 The legacy InWorldz.Whip.Client 1.1.0.6 still requires separate modernization and
-replacement before 3.0.0 release, as recorded in phases 3–4. Live interoperability
-now passes, but does not make this dependency maintained or fully asynchronous.
+replacement before 3.0.0 release, as recorded in [project and package migration](project-package-migration.md)
+and [behavior and API](behavior-and-api.md). Live interoperability
+passes, but does not make this dependency maintained or fully asynchronous.
 NuGet/GitHub environment and trusted-publisher settings must be configured by the
 owner; account permissions and OIDC exchange have not been exercised. Exact
 validation, tagging, packing and manual-publication commands are in docs/releasing.md.
-Independent compatibility/concurrency review remains phase 6. This phase did not
+Independent compatibility/concurrency review is recorded in
+[independent review](independent-review.md). This work did not
 review old remote branches or GitHub issues, or edit Halcyon or the WHIP repository.
 Halcyon migration steps are in the release runbook.

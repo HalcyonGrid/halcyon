@@ -103,9 +103,9 @@ Coverage does not prove power-loss durability, corruption recovery, all historic
 asset compatibility, authentication/reconnect behavior, RemoteServer's full status
 mapping, or interoperability with a real WHIP server. Chunked loopback writes do
 not guarantee any particular TCP receive segmentation. Imaging is deferred to
-its own migration tests; this phase concerns persisted asset/cache and WHIP bytes.
+its own migration tests; this page concerns persisted asset/cache and WHIP bytes.
 
-No commit was made: the handoff requires a green full suite before each commit,
+No commit was made: the project rule requires a green full suite before each commit,
 and the pre-existing purge failure remains. No push, tag or publication occurred.
 
 ## Independent review
