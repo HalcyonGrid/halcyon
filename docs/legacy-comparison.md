@@ -1,6 +1,6 @@
 # Halcyon 10 against v0.9.45, measured
 
-On 2026-12-04 the last release of the old line, v0.9.45 (PhysX 3.2, the old Phlox, .NET Framework), was built, started and measured headless on the same machine as Halcyon 10's `master`, with the same harness, content and probes on both sides. Before this, every "last release" number in the physics ADRs was read from v0.9.45's constants, and the crossing baselines of [crossings.md](crossings.md) had never been taken on it. This page has the method, the results, how each difference is classed, and the limits. The harness, the raw results and the patch live on the branch `legacy-comparison`. Nothing there is merged.
+The last release of the old line, v0.9.45 (PhysX 3.2, the old Phlox, .NET Framework), was built, started and measured headless on the same machine as Halcyon 10's `master`, with the same harness, content and probes on both sides. This page has the method, the results, how each difference is classed, and the limits. The harness, the raw results and the patch live on the branch `legacy-comparison`. Nothing there is merged.
 
 > [!IMPORTANT]
 > **What was found.**
@@ -14,8 +14,8 @@ On 2026-12-04 the last release of the old line, v0.9.45 (PhysX 3.2, the old Phlo
 >   - a volume-detect pad that reports non-physical prims
 >   - an avatar push with no bound on speed
 > - **Every other physics difference comes from an ADR,** and most of the values the ADRs predicted were met.
-> - **The ADRs' readings of v0.9.45 from its constants were wrong in several places.** A box starts to slide at 38 to 45 degrees, not 31. A ball rolls without skidding. No speed limit applies. Corrected in the amendment to [ADR physics/0007](physics/adr/0007-realistic-physics.md).
-> - **No regression stands.** Of the three candidates, the later first update after an avatar's crossing was diagnosed on 2026-12-05 (see "Diagnosed"): most of it comes from how it is measured. The other two are known differences, subject to change in a later revision (see "Known differences").
+> - **The ADRs' readings of v0.9.45 from its constants were wrong in several places.** A box starts to slide at 38 to 45 degrees, not 31. A ball rolls without skidding. No speed limit applies. The amendment to [ADR physics/0007](physics/adr/0007-realistic-physics.md) has the corrected values.
+> - **No regression stands.** Of the three candidates, the later first update after an avatar's crossing was diagnosed (see "Diagnosed"): most of it comes from how it is measured. The other two are known differences, subject to change in a later revision (see "Known differences").
 
 ## Method
 
@@ -48,7 +48,7 @@ The v0.9.45 grid runs the tag's own binaries: MySQL 5.7, the user, grid and mess
 1. **Crossings** (`CrossingSmoothnessTests` OnFoot, Flight, SlowVehicle and FastVehicle; `CrossingBridgeTests`; `CrossingSmoothnessTargetsTests`; `CrossingPlatformTests`; `NeighbourTests`) through the same harness on both grids.
    - Ten crossings each way per scenario (three for the platform and the targets), with the guards reporting instead of asserting (`HALCYON_CROSSING_GUARDS=report`).
    - The crossing scripts time themselves in chat (`llGetTimestamp`), because v0.9.45 writes no `[CROSSING]` lines of today's form.
-   - A new fixture, `ScriptStateAcrossCrossingTests`, sends a scripted physical box across, alone and with its owner seated on it, ten times each.
+   - The fixture `ScriptStateAcrossCrossingTests` sends a scripted physical box across, alone and with its owner seated on it, ten times each.
 2. **In-process engine scenarios ("the rig").**
    - **v0.9.45:** `tools/LegacyPhysxRig` on the baseline branch builds the PhysX scene as the region does and drives it through `PhysicsActor`.
    - **Current:** the twin, `tests/Halcyon.Physics.Tests/Legacy/ComparisonScenarios.cs`, builds a `JoltScene` and runs the same `RigScenarios.cs` (byte-identical on both branches).
@@ -65,7 +65,7 @@ The v0.9.45 grid runs the tag's own binaries: MySQL 5.7, the user, grid and mess
 
 | Class | Meaning |
 | --- | --- |
-| intended | an ADR or brief decided it; the record is cited |
+| intended | an ADR decided it; the record is cited |
 | improvement | v0.9.45 did something wrong (against Second Life, the docs' checks or physics) and Halcyon 10 does not |
 | same | within the spread of repeats and profiles |
 | candidate regression | worse on Halcyon 10 with no decision behind it; listed, not fixed |
@@ -74,18 +74,18 @@ The v0.9.45 grid runs the tag's own binaries: MySQL 5.7, the user, grid and mess
 
 ## Crossings
 
-Cells are medians. "Pop" is the largest jump between an update and the one predicted from the update before it; "gap" is the longest time between updates in the window (see "The check" in [crossings.md](crossings.md)). The rows of vehicles turned in the targets fixture come from a second run of it on both versions, on 2026-12-05, after a fix to the test world (in 10.0.1); where the first run differs, it is given too.
+Cells are medians. "Pop" is the largest jump between an update and the one predicted from the update before it; "gap" is the longest time between updates in the window (see "The check" in [crossings.md](crossings.md)). The rows of vehicles turned in the targets fixture come from a second run of it on both versions after a fix to the test world; where the first run differs, it is given too.
 
 | Scenario | Outcomes v0.9.45 / current | Pop m | Speed before → change m/s | Border to first update s | Longest gap s | Class |
 | --- | --- | --- | --- | --- | --- | --- |
 | walk | 20 clean / 20 clean | 0.12–0.20 / 0.07–0.09 | 3.84 → 0 / 1.58 → 0 | 0.001–0.013 / 0.061–0.062 | 4.6–4.9 / 12.3 | intended (the gait, ADR physics/0007 item 8) |
-| run | 20 clean / 20 clean | 0.31–0.42 / 0.20 | 7.68 → **-3.84** / 3.16 → 0 | 0.007–0.027 / 0.064–0.074 | 3.4–3.6 / 8.7 | improvement: v0.9.45 drops a run to a walk at the border (fixed in stage 63a2) |
+| run | 20 clean / 20 clean | 0.31–0.42 / 0.20 | 7.68 → **-3.84** / 3.16 → 0 | 0.007–0.027 / 0.064–0.074 | 3.4–3.6 / 8.7 | improvement: v0.9.45 drops a run to a walk at the border |
 | jump | 20 clean / 20 clean | **1.71–1.84** / 0.15–0.17 | 7.68 → -3.84 / 3.15 → 0 | 0.016–0.035 / 0.064–0.068 | 1.2 / 3.2 | improvement and intended (the jump, ADR physics/0007 item 8) |
 | fly, fly boosted | 40 clean / 40 clean | 0.64–0.77 / 0.67–0.83 | 15.36 → 0 / 15.36 → 0 | 0.017–0.026 / 0.048–0.086 | the same | same; first update: how it is measured, see "Diagnosed" |
 | vehicle 5 and 10 m/s | 40 clean / 40 clean | 0.22–0.45 / 0.14–0.31 | → 0.01–0.06 / → 0.01–0.10 | 0–0.003 / 0.007–0.017 | **0.09 / 1.16–1.24** | gap: known difference 1 |
 | vehicle 20 and 40 m/s, 20 at 30° | 59 clean, 1 bounced back / 60 clean | 0.92–2.08 / 0.58–1.69 | → 0.06–0.28 / → 0.11–0.52 | 0–0.004 / 0–0.018 | **0.09–0.12 / 1.01–1.24** | pop improved; gap: known difference 1 |
 | platform alone, seated, seated at 100 ms | 18 clean / 18 clean | 0.06–0.13 / 0.06–0.10 | | 0–0.09 / 0–0.09 | 0.09–0.11 / 0.06–0.09 | same |
-| platform, standing rider | 6 left behind / 4 left behind, 1 no updates, 1 clean | 0.06–0.07 / 0.14–0.17 | | | | same (stage B of brief 63d is open) |
+| platform, standing rider | 6 left behind / 4 left behind, 1 no updates, 1 clean | 0.06–0.07 / 0.14–0.17 | | | | same (a rider standing on a platform is left behind on both) |
 | targets: stops (walk and fly, open air, at the border, timed; 0, 50, 100 ms) | as current, except the walk stop timed to the crossing at 50 and 100 ms: v0.9.45 crossed, current stopped before the border | v0.9.45 higher | | | | same; the timed walk differs because the walk is slower |
 | targets: vehicle turned by its driver, open air (20 m/s, 0 and 100 ms) | **7 clean, 4 stuck at the border, 1 bounced back** (first run: 3 clean, 8 stuck, 1 bounced back) / 12 clean in both runs | | | | | improvement |
 | targets: vehicle turned at 40 m/s in open air | 12 clean / 12 clean | 2.0–3.7 / 1.2–3.2 | | | | same |
@@ -158,7 +158,7 @@ The raw lines are on the branch, together with a paired table of every key (`eng
 | `llSetBuoyancy` 0, 0.5, 1, 1.5 in air: fall in 3 s | -51, -30, -8, +11 m | the same within 0.5 m | same |
 | a 1 m cube of density 1 at 500, 2000 and 3000 m above the water | falls at 34 m/s | rises at 500 m (lighter than the air there); sinks at most 1.1 m/s at 2000 and 3000 m, where the air is thinner | intended (item 3, air buoyancy) |
 | `llGetObjectMass` of the avatar | 9.81 (agent height 1.70) | 47.3 (agent height 1.77; the headless avatar's appearance gives a BMI under 15, held to 15) | intended (item 7) |
-| `llSetPos` / `llSetRot` / `llSetRegionPos` on a resting physical cube | `llGetPos` reads it moved 5 m; turned 90°; `llSetRegionPos` answers 1 | nothing; answers 0 | intended (ADR physics/0005, amendments 2026-11-23 and 2026-11-24) |
+| `llSetPos` / `llSetRot` / `llSetRegionPos` on a resting physical cube | `llGetPos` reads it moved 5 m; turned 90°; `llSetRegionPos` answers 1 | nothing; answers 0 | intended (ADR physics/0005 and its amendments) |
 | `llSetScale` and `PRIM_SIZE` on a falling physical cube | resized | not resized | intended (ADR physics/0005, units amendment) |
 | the same setters on a falling physical cube | nothing | nothing | same |
 | volume-detect pad: a falling physical box / a non-physical box moved through it | reported / **reported** | reported / not reported | improvement ([physics-validation.md](physics-validation.md) check 13: non-physical prims are ignored) |
@@ -191,26 +191,26 @@ The raw lines are on the branch, together with a paired table of every key (`eng
 
 ## Diagnosed
 
-The candidate regression in the first update after an avatar's crossing was looked into on 2026-12-05. The data and scripts are under `eng/legacy/results/diag/` on the branch `legacy-comparison` (commit `41e15634`); the region's diagnostic lines that it uses are on that branch only.
+The candidate regression in the first update after an avatar's crossing was looked into. The data and scripts are under `eng/legacy/results/diag/` on the branch `legacy-comparison` (commit `41e15634`); the region's diagnostic lines that it uses are on that branch only.
 
 ### The later first update after an avatar's crossing: mostly how it is measured
 
-**Class:** no longer a candidate regression: mostly the measurement, and causes common to both versions. About 10 to 20 ms is not apportioned. The candidate: the median time from the border to the region entered's first update was 1 to 35 ms on v0.9.45 and 48 to 86 ms on current.
+**Class:** not a candidate regression: mostly the measurement, and causes common to both versions. About 10 to 20 ms is not apportioned. The candidate: the median time from the border to the region entered's first update was 1 to 35 ms on v0.9.45 and 48 to 86 ms on current.
 
 The figure runs from the moment the viewer's own dead reckoning puts the avatar on the line to the first update from the region entered. The diagnostic runs put the regions' events and the viewer's updates on one clock. Each row below is one cause.
 
 | Cause | Same code in both | What it costs on current |
 | --- | --- | --- |
-| **The reference moved.** Since commit `0554a3470` (2026-11-18), an update the physics asks for carries the physics position. v0.9.45's carried the position the heartbeat had copied, up to a heartbeat old (`ScenePresence.SendTerseUpdateToAllClients`), so its viewer saw the line late, by about as much as the region's own check is late, and the figure hid that lag. | no: the change is Halcyon 10's, and it makes what the viewer sees more accurate | 24 to 44 ms of the figure, by run; not a delay |
-| **The border check is a heartbeat late.** `ScenePresence.CheckForBorderCrossing` reads the position the previous heartbeat copied from physics, because `Update` calls it before `CheckForSignificantMovement`, which makes the copy. At detection the copy was 48 to 78 ms behind the body, 0.10 m at a run. Fixed in 10.0.1: the check reads the physics position. | yes | one heartbeat |
-| **On Windows the heartbeat is slow.** The timing thread's `Thread.Sleep(31)` runs on Windows' default 15.6 ms tick, so the heartbeat runs at a median 45 ms (mean 39). The region reports 25 frames a second; v0.9.45 reports 24 on the same machine. With the region asking for a 1 ms timer (`timeBeginPeriod(1)`, in a diagnostic build) the heartbeat is 32 ms, the region reports 31 frames a second, and the figure falls from 65 to 82 ms to 41 ms. On Linux, where Halcyon 10's grids run, `Thread.Sleep` is not tied to that tick; this was not measured here. Fixed in 10.0.1: the simulator asks for the 1 ms timer at start. | yes | about 25 ms, on Windows |
+| **The reference moved.** On Halcyon 10 an update the physics asks for carries the physics position (commit `0554a3470`). v0.9.45's carried the position the heartbeat had copied, up to a heartbeat old (`ScenePresence.SendTerseUpdateToAllClients`), so its viewer saw the line late, by about as much as the region's own check is late, and the figure hid that lag. | no: the change is Halcyon 10's, and it makes what the viewer sees more accurate | 24 to 44 ms of the figure, by run; not a delay |
+| **The border check is a heartbeat late.** `ScenePresence.CheckForBorderCrossing` reads the position the previous heartbeat copied from physics, because `Update` calls it before `CheckForSignificantMovement`, which makes the copy. At detection the copy was 48 to 78 ms behind the body, 0.10 m at a run. See "The fixes" below. | yes | one heartbeat |
+| **On Windows the heartbeat is slow.** The timing thread's `Thread.Sleep(31)` runs on Windows' default 15.6 ms tick, so the heartbeat runs at a median 45 ms (mean 39). The region reports 25 frames a second; v0.9.45 reports 24 on the same machine. With the region asking for a 1 ms timer (`timeBeginPeriod(1)`, in a diagnostic build) the heartbeat is 32 ms, the region reports 31 frames a second, and the figure falls from 65 to 82 ms to 41 ms. On Linux, where Halcyon 10's grids run, `Thread.Sleep` is not tied to that tick; this was not measured here. See "The fixes" below. | yes | about 25 ms, on Windows |
 | **The handover after detection** is about the same on both. Current: 33 to 42 ms from detection to the full update going out. Of that, the flush is 16 to 31 ms: the wait for the client's next queue-empty callback, which comes at most every 30 ms. The child agent update, the wait for the viewer and the upgrade take about 7 ms together. v0.9.45: 23 to 44 ms from the start of its crossing call to the viewer's first update, from its own logs (to within 16 ms, as it times the call with `Environment.TickCount`). | yes, the same transit code | about the same as v0.9.45 |
 
-- **What is left.** Timed from the position the border check reads, as v0.9.45's figure in effect was, current takes 21 to 49 ms as built and 14 to 18 ms with the 1 ms timer (medians by scenario). The same-day run of v0.9.45 took 4 to 35 ms. The remaining 10 to 20 ms could not be apportioned without instrumenting v0.9.45, which the baseline's rules forbid.
-- **The fixes.** Each puts Halcyon 10 ahead of v0.9.45; the first two are in 10.0.1:
-  - **The border check on the physics position** saves about a heartbeat on every platform. In 10.0.1: it reads `PhysicsActor.Position`, as it already read the velocity, and leaves the order of the heartbeat's checks alone.
-  - **On Windows, a 1 ms timer for the region** gives 31 frames a second instead of 25 and takes about 25 ms off a crossing. In 10.0.1 (`TimerResolution`, called first in the simulator's `Main`).
-  - **Measured with both** (2026-12-05, on-foot crossings, three each way per scenario, one build after the other): from the border to the first update, medians of 7 to 31 ms with the two fixes against 55 to 95 ms without them. The same-day run of v0.9.45 took 4 to 35 ms.
+- **What is left.** Timed from the position the border check reads, as v0.9.45's figure in effect was, current takes 21 to 49 ms as built and 14 to 18 ms with the 1 ms timer (medians by scenario). The run of v0.9.45 alongside took 4 to 35 ms. The remaining 10 to 20 ms could not be apportioned without instrumenting v0.9.45, which the baseline's rules forbid.
+- **The fixes.** Each puts Halcyon 10 ahead of v0.9.45; the first two are built:
+  - **The border check on the physics position** saves about a heartbeat on every platform. It reads `PhysicsActor.Position`, as it already read the velocity, and leaves the order of the heartbeat's checks alone.
+  - **On Windows, a 1 ms timer for the region** gives 31 frames a second instead of 25 and takes about 25 ms off a crossing. `TimerResolution` is called first in the simulator's `Main`.
+  - **Measured with both** (on-foot crossings, three each way per scenario, one build after the other): from the border to the first update, medians of 7 to 31 ms with the two fixes against 55 to 95 ms without them. The run of v0.9.45 alongside took 4 to 35 ms.
   - **The flush could end once the task queue is empty**, instead of at the next paced callback: up to 30 ms.
 
 ## Known differences
@@ -232,14 +232,14 @@ Two of the candidate regressions are accepted for 10.0 as they are. Both are doc
 
 ## What the measurements say about the docs
 
-- **The "Halcyon last release" column of ADR physics/0007's table** was read from constants. The amendment of 2026-12-04 there replaces it with these measurements, marked Measured or Recalled as ADR physics/0005 does. The same column in [physics-validation.md](physics-validation.md) is a copy and points there. Three rows changed most:
-  - **Sliding:** a box started to slide at 38 to 45 degrees, not 31.
+- **The "Halcyon last release" column of ADR physics/0007's table** was read from constants. The amendment there replaces it with these measurements, marked Measured or Recalled as ADR physics/0005 does. The same column in [physics-validation.md](physics-validation.md) is a copy and points there. Three rows differ most from the constants:
+  - **Sliding:** a box starts to slide at 38 to 45 degrees, not 31.
   - **Rolling:** the rolling ball rolled without skidding (16.1 rad/s at 1.62 m/s on 0.1 m) and kept going for 38 m.
   - **Speed limit:** none applies; an impulse of 600 m/s is kept.
-- **ADR physics/0005, amendment 2026-11-23, says "against the last release (PhysX), `llSetPos` on a free physical object is unchanged".** That holds for the engine's body only.
-  - On v0.9.45 the region's idea of the object moves at once. A script's `llGetPos` reads it 5 m away after 0.5 s, and `llSetRegionPos` answers 1, while the body stays where it was (the rig: body 5.7 m from the target, still on the ground). This is what [upgrading.md](upgrading.md) describes ("the object seemed to move and then settled back").
+- **ADR physics/0005's amendment says "against the last release (PhysX), `llSetPos` on a free physical object is unchanged".** That holds for the engine's body only.
+  - On v0.9.45 the region's idea of the object moves at once. A script's `llGetPos` reads it 5 m away after 0.5 s, and `llSetRegionPos` answers 1, while the body stays where it was (the rig: body 5.7 m from the target, still on the ground).
   - For a falling object, nothing changed on v0.9.45 either.
-  - So for a script, `llSetPos` on a resting physical object did change. Not edited here; for the owner.
+  - So for a script, `llSetPos` on a resting physical object differs from v0.9.45.
 - **Crossings:** [crossings.md](crossings.md) "Against v0.9.45" summarises the crossing results and points here.
 
 ## Portable fixtures on v0.9.45
@@ -277,9 +277,9 @@ On the branch `legacy-comparison`:
 - `eng/legacy/results/`: the rig's JSON lines; the crossing tables and their index; the script-state CSVs; the probes' lines and summaries; the avatar lines; the inventory logs; and `COMPARISON.md`, the paired tables `eng/legacy/compare.py` writes from them.
 - `eng/legacy/scenarios.md`: the rig's spec.
 - `eng/legacy/legacy-clock.patch`
-- `eng/legacy/results/diag/`: the diagnosis of 2026-12-05, with its own README; the scripts `eng/legacy/align.py` and `eng/legacy/align_legacy.py`; the region's diagnostic lines (`CrossingDiagnosis`, on with `HALCYON_XDIAG_DIR`) and `Legacy/HeartbeatRateTests`
-- `eng/legacy/results/crossing/runs/20261206-024435` (v0.9.45) and `20261206-031105` (current): the vehicle turns run again on 2026-12-05
-- `eng/legacy/results/crossing/runs/20261206-040300` (with 10.0.1's two fixes) and `20261206-041054` (without): the on-foot crossings that measure them
+- `eng/legacy/results/diag/`: the diagnosis, with its own README; the scripts `eng/legacy/align.py` and `eng/legacy/align_legacy.py`; the region's diagnostic lines (`CrossingDiagnosis`, on with `HALCYON_XDIAG_DIR`) and `Legacy/HeartbeatRateTests`
+- `eng/legacy/results/crossing/runs/20261206-024435` (v0.9.45) and `20261206-031105` (current): the vehicle turns run again
+- `eng/legacy/results/crossing/runs/20261206-040300` (with the two fixes) and `20261206-041054` (without): the on-foot crossings that measure them
 - the harness: `tests/Halcyon.ViewerTests/Legacy/` and `tests/Halcyon.Physics.Tests/Legacy/`
 
 On the branch `legacy/v0.9.45-baseline`: `BASELINE.md` and `tools/LegacyPhysxRig`. To run again:
