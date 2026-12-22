@@ -76,7 +76,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
     /// <summary>
     /// The region's side of Aperture's control protocol (ADR 0027, docs/aperture/api.md) for one or several Aperture
-    /// instances. Aperture keeps a capability's registration, its bandwidth limit and its pause state in memory, so every
+    /// instances. Aperture keeps a capability's registration and its pause state in memory, so every
     /// control verb goes to every instance the region is configured with, and the region keeps what it has told them so that
     /// a restarted or newly added instance can be brought up to date (<see cref="ResyncAsync"/>).
     ///
@@ -84,9 +84,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
     /// <item><see cref="Register"/> (ADDCAP at login) blocks its caller for at most <see cref="ApertureTiming.RegisterBudget"/>,
     /// tries every instance at once, and succeeds when at least one answers 200. It is called on the login's thread, not the
     /// scene's frame loop.</item>
-    /// <item><see cref="Pause"/>, <see cref="Resume"/>, <see cref="SetLimit"/> and <see cref="Remove"/> only record the new
+    /// <item><see cref="Pause"/>, <see cref="Resume"/> and <see cref="Remove"/> only record the new
     /// state and queue the request: nothing is sent on the caller's thread, and no lock the caller holds is held across a
-    /// network call (the deregistration is raised inside CapabilitiesModule's lock, the bandwidth from a network thread).
+    /// network call (the deregistration is raised inside CapabilitiesModule's lock).
     /// The requests for one capability are sent one at a time in the order they were made, so a PAUSE never overtakes the
     /// RESUME after it and nothing is sent after the REMCAP.</item>
     /// <item><see cref="ResyncAsync"/> is one pass over the registered capabilities with
@@ -102,7 +102,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private enum Step { Pause, Resume, Limit, Remove, Resync }
+        private enum Step { Pause, Resume, Remove, Resync }
 
         private sealed class Item
         {
@@ -116,7 +116,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             public readonly string[] Instances;
 
             // Everything below is guarded by lock (this).
-            public int Limit;
             public bool Paused;
             public bool Removed;
             public bool ResumeOwed;   // the last RESUME did not reach every instance
@@ -189,7 +188,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     break;
 
                 TimeSpan timeout = remaining < m_timing.RegisterAttemptTimeout ? remaining : m_timing.RegisterAttemptTimeout;
-                int acknowledged = Task.Run(() => SendToAllAsync(registration.Instances, "ADDCAP", AddCapPath(capability, null), timeout, true)).GetAwaiter().GetResult();
+                int acknowledged = Task.Run(() => SendToAllAsync(registration.Instances, "ADDCAP", AddCapPath(capability), timeout, true)).GetAwaiter().GetResult();
                 if (acknowledged > 0)
                 {
                     m_registrations[capability] = registration;
@@ -245,22 +244,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             }
         }
 
-        /// <summary>Limits the capability to this many bytes per second (the viewer's slider); 0 lifts the limit.</summary>
-        public void SetLimit(UUID capability, int bytesPerSecond)
-        {
-            Registration registration;
-            if (!m_registrations.TryGetValue(capability, out registration))
-                return;
-
-            lock (registration)
-            {
-                if (registration.Removed)
-                    return;
-                registration.Limit = Math.Max(0, bytesPerSecond);
-                Enqueue(registration, Step.Limit, null);
-            }
-        }
-
         /// <summary>
         /// Removes the capability (REMCAP) from every instance, after anything still queued for it. From this call on
         /// nothing else is sent for it, and the re-sync skips it.
@@ -300,8 +283,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         }
 
         /// <summary>
-        /// One re-sync pass: for every registered capability, ADDCAP with the limit the region last set (and, if paused,
-        /// PAUSE) to every instance. A pass already running makes this one return at once. Never throws.
+        /// One re-sync pass: for every registered capability, ADDCAP (and, if paused, PAUSE) to every instance. A pass already running makes this one return at once. Never throws.
         /// </summary>
         public async Task ResyncAsync(CancellationToken cancellation = default)
         {
@@ -426,16 +408,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     break;
                 }
 
-                case Step.Limit:
-                {
-                    // The limit when this runs, not when it was asked for: a queue of slider moves sends the last one.
-                    int limit;
-                    lock (registration)
-                        limit = registration.Limit;
-                    await SendToAllAsync(instances, "LIMIT", LimitPath(registration.Capability, limit), timeout, false).ConfigureAwait(false);
-                    break;
-                }
-
                 case Step.Remove:
                     await SendToAllAsync(instances, "REMCAP", AssetCapsModule.REM_CAPS_TOKEN_URL + m_token + "/" + cap, timeout, false).ConfigureAwait(false);
                     break;
@@ -448,7 +420,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         private async Task ResyncOneAsync(Registration registration, TimeSpan timeout)
         {
-            int limit;
             bool paused;
             bool resumeOwed;
             lock (registration)
@@ -458,14 +429,13 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 // check and the sends below cannot interleave with the REMCAP.)
                 if (registration.Removed)
                     return;
-                limit = registration.Limit;
                 paused = registration.Paused;
                 resumeOwed = registration.ResumeOwed;
             }
 
             Task<bool>[] each = new Task<bool>[registration.Instances.Length];
             for (int i = 0; i < each.Length; i++)
-                each[i] = ResyncInstanceAsync(registration.Capability, registration.Instances[i], limit, paused, resumeOwed, timeout);
+                each[i] = ResyncInstanceAsync(registration.Capability, registration.Instances[i], paused, resumeOwed, timeout);
 
             bool[] results = await Task.WhenAll(each).ConfigureAwait(false);
             if (resumeOwed && !paused && results.All(r => r))
@@ -480,16 +450,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         /// <summary>
         /// What one instance is told: ADDCAP (idempotent; a restarted instance has nothing, a healthy one is unchanged),
-        /// the limit (ADDCAP with 0 lifts a limit, and LIMIT applies the slider maximum's raise that ADDCAP's limit does not),
         /// and PAUSE if the capability is paused. A RESUME the last time did not reach every instance is repeated.
         /// </summary>
-        private async Task<bool> ResyncInstanceAsync(UUID capability, string instance, int limit, bool paused, bool resumeOwed, TimeSpan timeout)
+        private async Task<bool> ResyncInstanceAsync(UUID capability, string instance, bool paused, bool resumeOwed, TimeSpan timeout)
         {
             string cap = capability.ToString();
-            if (!await SendAsync(instance, "ADDCAP", AddCapPath(capability, limit > 0 ? (int?)null : 0), timeout, false).ConfigureAwait(false))
-                return false;
-
-            if (limit > 0 && !await SendAsync(instance, "LIMIT", LimitPath(capability, limit), timeout, false).ConfigureAwait(false))
+            if (!await SendAsync(instance, "ADDCAP", AddCapPath(capability), timeout, false).ConfigureAwait(false))
                 return false;
 
             if (paused)
@@ -505,15 +471,10 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         #region The wire
 
-        private string AddCapPath(UUID capability, int? bandwidth)
+        /// <summary>ADDCAP with no bandwidth: nothing limits one capability's downloads (ADR aperture/0001).</summary>
+        private string AddCapPath(UUID capability)
         {
-            string path = AssetCapsModule.ADD_CAPS_TOKEN_URL + m_token + "/" + capability;
-            return bandwidth.HasValue ? path + "/" + bandwidth.Value : path;
-        }
-
-        private string LimitPath(UUID capability, int limit)
-        {
-            return AssetCapsModule.LIMIT_TOKEN_URL + m_token + "/" + capability + "/" + limit;
+            return AssetCapsModule.ADD_CAPS_TOKEN_URL + m_token + "/" + capability;
         }
 
         /// <summary>Sends one request to every instance at once; returns how many answered 200.</summary>

@@ -1,6 +1,6 @@
 # 0027. Aperture comes into this repository as C#, from f-stop; the C++ server is retired
 
-- Status: Accepted
+- Status: Accepted; point 4 replaced by [ADR aperture/0001](../aperture/adr/0001-downloads-share-one-limit-per-process-not-the-viewers-setting.md)
 - Date: 2026-11-13
 - Refines: 0018 (Aperture is no longer a separate project the upgrade guide only points at); replaces what 0017 point 6 said about Aperture
 

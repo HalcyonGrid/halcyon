@@ -66,14 +66,12 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID cap = UUID.Random();
 
             Assert.That(m_control.Register(cap, new[] { UrlA, UrlB }), Is.True);
-            m_control.SetLimit(cap, 100000);
             m_control.Pause(cap);
             Idle();
 
             foreach (FakeCluster.Instance instance in m_cluster.Instances.Values)
             {
                 Assert.That(instance.Has(cap), Is.True, instance.Authority);
-                Assert.That(instance.Get(cap).Limit, Is.EqualTo(100000), instance.Authority);
                 Assert.That(instance.Get(cap).Paused, Is.True, instance.Authority);
             }
 
@@ -181,7 +179,6 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Stopwatch watch = Stopwatch.StartNew();
             m_control.Pause(cap);
-            m_control.SetLimit(cap, 5000);
             m_control.Resume(cap);
             m_control.Remove(cap);
             watch.Stop();
@@ -207,20 +204,6 @@ namespace Halcyon.Region.Tests.CoreModules
             string[] seen = m_cluster[A].Requests.Where(r => r.StartsWith("PAUSE") || r.StartsWith("RESUME")).Select(r => r.Split(' ')[0]).ToArray();
             Assert.That(seen, Is.EqualTo(Enumerable.Repeat(new[] { "PAUSE", "RESUME" }, 10).SelectMany(x => x).Concat(new[] { "PAUSE" })));
             Assert.That(m_cluster[A].Get(cap).Paused, Is.True);
-        }
-
-        [Test]
-        public void AQueueOfSliderMovesSendsTheLastLimit()
-        {
-            UUID cap = UUID.Random();
-            Assert.That(m_control.Register(cap, new[] { UrlA }), Is.True);
-            m_cluster.Delay = TimeSpan.FromMilliseconds(5);
-
-            for (int limit = 1000; limit <= 20000; limit += 1000)
-                m_control.SetLimit(cap, limit);
-            Idle();
-
-            Assert.That(m_cluster[A].Get(cap).Limit, Is.EqualTo(20000));
         }
 
         /// <summary>A clock that moves only when the test moves it, so that a backoff window cannot end while a loaded machine is still inside the test.</summary>
@@ -303,14 +286,11 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public async Task TheResyncBringsARestartedInstanceUpToDate()
         {
-            UUID plain = UUID.Random(), limited = UUID.Random(), paused = UUID.Random(), both = UUID.Random();
+            UUID plain = UUID.Random(), paused = UUID.Random();
             string[] both2 = { UrlA, UrlB };
-            foreach (UUID cap in new[] { plain, limited, paused, both })
+            foreach (UUID cap in new[] { plain, paused })
                 Assert.That(m_control.Register(cap, both2), Is.True);
-            m_control.SetLimit(limited, 120000);
             m_control.Pause(paused);
-            m_control.SetLimit(both, 319000);
-            m_control.Pause(both);
             Idle();
 
             m_cluster[B].Restart();
@@ -320,14 +300,9 @@ namespace Halcyon.Region.Tests.CoreModules
 
             FakeCluster.Instance b = m_cluster[B];
             Assert.That(b.Has(plain), Is.True);
-            Assert.That(b.Get(plain).Limit, Is.EqualTo(0));
             Assert.That(b.Get(plain).Paused, Is.False);
-            Assert.That(b.Get(limited).Limit, Is.EqualTo(120000));
             Assert.That(b.Get(paused).Paused, Is.True);
-            Assert.That(b.Get(both).Limit, Is.EqualTo(319000));
-            Assert.That(b.Get(both).Paused, Is.True);
-            Assert.That(b.Requests.Any(r => r.StartsWith("LIMIT " + both.Guid)), Is.True,
-                "the limit goes with LIMIT, which Aperture raises the slider's maximum for; ADDCAP's does not");
+            Assert.That(b.Verbs("LIMIT"), Is.Empty, "nothing limits one capability's downloads");
         }
 
         [Test]
@@ -335,40 +310,34 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             UUID cap = UUID.Random();
             Assert.That(m_control.Register(cap, new[] { UrlA }), Is.True);
-            m_control.SetLimit(cap, 50000);
             m_control.Pause(cap);
             Idle();
 
             await m_control.ResyncAsync();
             await m_control.ResyncAsync();
 
-            Assert.That(m_cluster[A].Get(cap).Limit, Is.EqualTo(50000));
             Assert.That(m_cluster[A].Get(cap).Paused, Is.True);
             Assert.That(m_cluster[A].Caps.Count, Is.EqualTo(1));
         }
 
         [Test]
-        public async Task TheResyncLiftsALimitAnInstanceMissedLiftingAndRepeatsAResumeItMissed()
+        public async Task TheResyncRepeatsAResumeAnInstanceMissed()
         {
             UUID cap = UUID.Random();
             Assert.That(m_control.Register(cap, new[] { UrlA, UrlB }), Is.True);
-            m_control.SetLimit(cap, 50000);
             m_control.Pause(cap);
             Idle();
 
             m_cluster[B].Up = false;
-            m_control.SetLimit(cap, 0);
             m_control.Resume(cap);
             Idle();
             m_cluster[B].Up = true;
             await Task.Delay(300);   // the instance's backoff
 
-            Assert.That(m_cluster[B].Get(cap).Limit, Is.EqualTo(50000));
             Assert.That(m_cluster[B].Get(cap).Paused, Is.True);
 
             await m_control.ResyncAsync();
 
-            Assert.That(m_cluster[B].Get(cap).Limit, Is.EqualTo(0));
             Assert.That(m_cluster[B].Get(cap).Paused, Is.False);
         }
 
@@ -451,6 +420,24 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(m_cluster[A].Has(cap), Is.False);
             Assert.That(m_cluster[A].Verbs("ADDCAP").Length, Is.EqualTo(1), "only the registration's ADDCAP: the re-sync saw the capability removed");
+        }
+
+        [Test]
+        public async Task TheResyncSendsTheRegistrationAndThePauseAndNoBandwidth()
+        {
+            // Aperture's downloads are not limited per capability (ADR aperture/0001): a re-sync says what is registered and what is paused, nothing about bandwidth.
+            UUID cap = UUID.Random();
+            Assert.That(m_control.Register(cap, new[] { UrlA }), Is.True);
+            m_control.Pause(cap);
+            Idle();
+            m_cluster[A].Restart();
+            int before = m_cluster[A].Requests.Count;
+
+            await m_control.ResyncAsync();
+
+            string[] sent = m_cluster[A].Requests.Skip(before).ToArray();
+            Assert.That(sent, Is.EqualTo(new[] { "ADDCAP " + cap.Guid, "PAUSE " + cap.Guid }));
+            Assert.That(m_cluster[A].Get(cap).Paused, Is.True);
         }
 
         [Test]

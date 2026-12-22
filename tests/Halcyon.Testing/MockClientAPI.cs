@@ -166,7 +166,6 @@ namespace Halcyon.Testing
         public uint CircuitCode { get; set; }
 
 #pragma warning disable 0067 // disable "X is never used"
-        public event Action<int> OnSetThrottles;
 
 
         public event ImprovedInstantMessage OnInstantMessage;

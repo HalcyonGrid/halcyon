@@ -14,10 +14,11 @@ namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Several Aperture instances in memory, behind one HTTP handler that picks the instance by the request's host and
-    /// port. Each keeps what Aperture keeps for a capability (registered or not, the limit, paused or not) and answers the
-    /// control routes the way docs/aperture/api.md says: 400 for a wrong token, ADDCAP idempotent and a bandwidth replacing
-    /// the limit, LIMIT 400 for an unregistered capability, the rest 200. An instance can be down (connection refused),
-    /// hung (never answers), and restarted (up again with nothing registered).
+    /// port. Each keeps what Aperture keeps for a capability (registered or not, paused or not), and any bandwidth it is sent
+    /// with ADDCAP or LIMIT (Aperture ignores it; kept so that a test sees whether the region sent one), and answers the
+    /// control routes the way docs/aperture/api.md says: 400 for a wrong token, ADDCAP idempotent, LIMIT 400 for an
+    /// unregistered capability, the rest 200. An instance can be down (connection refused), hung (never answers), and
+    /// restarted (up again with nothing registered).
     /// </summary>
     internal sealed class FakeCluster : HttpMessageHandler
     {

@@ -68,7 +68,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
         internal const string REM_CAPS_TOKEN_URL = "/CAPS/HTT/REMCAP/";
         internal const string PAUSE_TOKEN_URL = "/CAPS/HTT/PAUSE/";
         internal const string RESUME_TOKEN_URL = "/CAPS/HTT/RESUME/";
-        internal const string LIMIT_TOKEN_URL = "/CAPS/HTT/LIMIT/";
 
         /// <summary>What follows the base address in the URL a viewer is given: <c>{base}/CAPS/HTT/{capability}</c>.</summary>
         internal const string CAPABILITY_PATH = "/CAPS/HTT/";
@@ -186,7 +185,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             // One Aperture capability serves GetTexture, GetMesh and ViewerAsset (ADR 0027 point 8): Aperture's asset
             // route reads which asset type a viewer wants from the query ("?animatn_id=", "?texture_id=", "?mesh_id="), so
-            // one capability, one pause queue and one bandwidth limit cover all three. The simulator serves none of it.
+            // one capability and one pause queue cover all three. The simulator serves none of it.
             // Aperture is mandatory (ADR 0027): when no instance acknowledges the registration the agent is refused a session
             // (Caps.RefusalReason, read by CapabilitiesModule.CreateCaps) instead of being left with an avatar that cannot load
             // anything, and nothing else is registered for it.
@@ -202,8 +201,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     //register this cap url with the server
                     caps.RegisterHandler("GetTexture", externalURL,
                         () => m_control.Pause(capID),
-                        () => m_control.Resume(capID),
-                        (int bwMax) => m_control.SetLimit(capID, bwMax));
+                        () => m_control.Resume(capID));
 
                     // Registered whether or not meshes are enabled, because a viewer with ViewerAsset fetches sounds,
                     // animations and the rest through it.
@@ -212,8 +210,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     ISimulatorFeaturesModule SimulatorFeatures = m_Scene.RequestModuleInterface<ISimulatorFeaturesModule>();
                     if ((SimulatorFeatures != null) && (SimulatorFeatures.MeshEnabled == true))
                     {
-                        // The same cap ID for mesh and textures: the token bucket in Aperture balances the available
-                        // bandwidth between them, and pausing the texture capability pauses meshes as well.
+                        // The same cap ID for mesh and textures: pausing the texture capability pauses meshes as well.
                         caps.RegisterHandler("GetMesh", externalURL);
                     }
 

@@ -36,10 +36,10 @@ namespace Halcyon.Aperture.Tests.Api {
 		}
 
 		/// <summary>
-		/// What was sent, once every reply that was answered with success has been counted. Aperture counts a reply's bytes after it has
-		/// written the last of them, so the viewer (here an HttpClient) can have its answer in full before the server has recorded it:
-		/// reading the measurement right after the response is a race that a loaded machine loses, and a late one lands in the next test.
-		/// The meter is process-wide, so this is how a test knows its own requests are all in, with nothing from it still to come.
+		/// What was sent, once every reply that was answered with success has been counted. Aperture counts a reply that sends an asset, and its
+		/// bytes, after it has written the last of them, so the viewer (here an HttpClient) can have its answer in full before the server has recorded
+		/// it: reading the measurement right after the response is a race that a loaded machine loses, and a late one lands in the next test. The
+		/// meter is process-wide, so this, after <see cref="Answered"/>, is how a test knows its own requests are all in, with nothing from it still to come.
 		/// </summary>
 		private async Task<IReadOnlyList<CollectedMeasurement<long>>> Sent() {
 			var deadline = DateTime.UtcNow.AddSeconds(30);
@@ -48,6 +48,16 @@ namespace Halcyon.Aperture.Tests.Api {
 			}
 
 			return _sent.GetMeasurementSnapshot();
+		}
+
+		/// <summary>The requests counted, once there are at least <paramref name="count"/> of them (a sent asset is counted after its last byte).</summary>
+		private async Task<List<(string Kind, string Outcome)>> Answered(int count) {
+			var deadline = DateTime.UtcNow.AddSeconds(30);
+			while (Requests().Count < count && DateTime.UtcNow < deadline) {
+				await Task.Delay(10);
+			}
+
+			return Requests();
 		}
 
 		private List<(string Kind, string Outcome)> Requests() =>
@@ -79,7 +89,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			var response = await ApiServer.GetAsset(_capId, texture.Id);
 			await response.Content.ReadAsByteArrayAsync();
 
-			Assert.That(Requests(), Is.EqualTo(new[] { ("texture", "success") }));
+			Assert.That(await Answered(1), Is.EqualTo(new[] { ("texture", "success") }));
 			var sent = (await Sent()).Single();
 			Assert.That(sent.Value, Is.EqualTo(J2K.Length));
 			Assert.That((string)sent.Tags["halcyon.aperture.kind"], Is.EqualTo("texture"));
@@ -93,7 +103,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			var response = await ApiServer.GetAsset(_capId, mesh.Id, "mesh_id", range: "bytes=2-4");
 			await response.Content.ReadAsByteArrayAsync();
 
-			Assert.That(Requests(), Is.EqualTo(new[] { ("mesh", "success") }));
+			Assert.That(await Answered(1), Is.EqualTo(new[] { ("mesh", "success") }));
 			var sent = (await Sent()).Single();
 			Assert.That(sent.Value, Is.EqualTo(3));
 			Assert.That((string)sent.Tags["halcyon.aperture.kind"], Is.EqualTo("mesh"));
@@ -106,7 +116,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			var response = await ApiServer.Http.GetAsync($"/CAPS/HTT/{_capId}/?sound_id={sound.Id}");
 			await response.Content.ReadAsByteArrayAsync();
 
-			Assert.That(Requests(), Is.EqualTo(new[] { ("other", "success") }));
+			Assert.That(await Answered(1), Is.EqualTo(new[] { ("other", "success") }));
 		}
 
 		[Test]
@@ -150,6 +160,71 @@ namespace Halcyon.Aperture.Tests.Api {
 			Assert.That(await Sent(), Is.Empty);
 		}
 
+		/// <summary>Asks for an asset, reads the headers and the first bytes of the body, and goes away.</summary>
+		private static async Task HangUpPartWay(System.Net.Http.HttpClient http, Guid cap, Guid meshId) {
+			var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, $"/CAPS/HTT/{cap}/?mesh_id={meshId}");
+			using (var response = await http.SendAsync(request, System.Net.Http.HttpCompletionOption.ResponseHeadersRead)) {
+				Assert.AreEqual(System.Net.HttpStatusCode.OK, response.StatusCode);
+				using var body = await response.Content.ReadAsStreamAsync();
+				Assert.That(await body.ReadAsync(new byte[4096]), Is.GreaterThan(0), "part of the body arrived");
+			}
+		}
+
+		[Test]
+		public async Task AReplyCutOffPartWayThroughItsBodyIsAborted() {
+			// A viewer whose socket takes 64 KiB, and a mesh larger than that, the server's socket buffer and what HttpClient reads to the end to keep a
+			// connection: the write is under way when the viewer goes.
+			var mesh = ApiServer.Store("huge mesh", 49, new byte[16 * 1024 * 1024]);
+			using var handler = new System.Net.Http.SocketsHttpHandler {
+				ConnectCallback = async (context, cancellationToken) => {
+					var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true, ReceiveBufferSize = 64 * 1024 };
+					try {
+						await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+						return new System.Net.Sockets.NetworkStream(socket, true);
+					}
+					catch {
+						socket.Dispose();
+						throw;
+					}
+				},
+			};
+			using var http = new System.Net.Http.HttpClient(handler) { BaseAddress = ApiServer.Http.BaseAddress };
+
+			await HangUpPartWay(http, _capId, mesh.Id);
+
+			Assert.That(await RequestsWhen(() => Requests().Count > 0), Is.EqualTo(new[] { ("mesh", "aborted") }));
+			Assert.That(await Sent(), Is.Empty);
+		}
+
+		[Test]
+		public async Task AReplyWaitingForItsTurnUnderTheServerLimitWhenTheViewerGoesIsAborted() {
+			var cachePath = System.IO.Path.Combine(TestContext.CurrentContext.WorkDirectory, "MetricsLimitCache-" + Guid.NewGuid().ToString("N"));
+			System.IO.Directory.CreateDirectory(cachePath);
+			try {
+				var config = new Chattel.ChattelConfiguration(cachePath);
+				var storage = new Chattel.AssetStorageSimpleFolderTree(config);
+				var meshId = Guid.NewGuid();
+				storage.StoreAsset(new Chattel.Stratus.StratusAsset { Id = meshId, Type = 49, Data = new byte[2 * 1024 * 1024], Name = "mesh", Description = string.Empty, CreateTime = DateTime.UtcNow, Local = true });
+				using var server = new ApertureServer(new ApertureOptions { AdminToken = "t", MaxSendBytesPerSecond = 64 * 1024 }, new Chattel.ChattelReader(config, storage), "127.0.0.1", 0);
+				server.Start();
+				using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri(server.Addresses.First()) };
+				var cap = Guid.NewGuid();
+				Assert.AreEqual(System.Net.HttpStatusCode.OK, (await http.GetAsync($"/CAPS/HTT/ADDCAP/t/{cap}")).StatusCode);
+
+				await HangUpPartWay(http, cap, meshId);
+
+				Assert.That(await RequestsWhen(() => Requests().Count > 0), Is.EqualTo(new[] { ("mesh", "aborted") }));
+				Assert.That(await Sent(), Is.Empty);
+			}
+			finally {
+				try {
+					System.IO.Directory.Delete(cachePath, true);
+				}
+				catch (System.IO.DirectoryNotFoundException) {
+				}
+			}
+		}
+
 		[Test]
 		public async Task AFullQueueOfAPausedCapabilityIsUnavailable() {
 			var texture = ApiServer.Store("texture", 0, J2K);
@@ -168,6 +243,7 @@ namespace Halcyon.Aperture.Tests.Api {
 
 			Assert.AreEqual(System.Net.HttpStatusCode.ServiceUnavailable, dropped.StatusCode);
 			Assert.That(requests.First(), Is.EqualTo(("texture", "unavailable")));
+			await Answered(51);
 			Assert.That(Requests().Count(r => r.Outcome == "unavailable"), Is.EqualTo(1));
 			Assert.That(Requests().Count(r => r.Outcome == "success"), Is.EqualTo(50), "the other fifty were served once resumed");
 		}
@@ -201,6 +277,7 @@ namespace Halcyon.Aperture.Tests.Api {
 			var response = await ApiServer.GetAsset(_capId, texture.Id);
 			await response.Content.ReadAsByteArrayAsync();
 			await ApiServer.GetAsset(_capId, Guid.NewGuid());
+			await Answered(2);
 			await Sent();
 
 			var catalog = MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument());

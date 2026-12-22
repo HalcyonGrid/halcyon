@@ -42,7 +42,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0024 | [Phlox moves into this repository after its ANTLR 4 upgrade; it stays its own assembly](0024-absorb-phlox-after-antlr4.md) | Implemented; point 2 superseded by 0025 | 2026-11-12 |
 | 0025 | [Import Phlox now, unfinished modernization included; port it to ANTLR 4 here](0025-import-phlox-now-port-antlr4-here.md) | Implemented | 2026-11-12 |
 | 0026 | [Chattel and the WHIP client move into this repository; they stay published packages](0026-chattel-and-whip-client-move-here.md) | Implemented | 2026-11-12 |
-| 0027 | [Aperture comes into this repository as C#, from f-stop; the C++ server is retired](0027-aperture-in-csharp-from-f-stop.md) | Accepted | 2026-11-13 |
+| 0027 | [Aperture comes into this repository as C#, from f-stop; the C++ server is retired](0027-aperture-in-csharp-from-f-stop.md) | Accepted; point 4 replaced by aperture/0001 | 2026-11-13 |
 | 0028 | [Container images, health endpoints and Kubernetes](0028-container-images-health-endpoints-and-kubernetes.md) | Accepted | 2026-11-14 |
 | 0029 | [What runs in the region process, and what may move out](0029-what-runs-in-the-region-process.md) | Accepted; point 8 (split of the client stack held for later) confirmed 2026-11-18 | 2026-11-15 |
 | 0030 | [Viewer-facing URLs are configured, and TLS terminates at a proxy](0030-viewer-facing-urls-are-configured-and-tls-terminates-at-a-proxy.md) | Accepted | 2026-11-18 |
@@ -84,6 +84,7 @@ Records from 0008 onward document the 2026 modernization.
 | [scripting](../scripting/adr/README.md) | The LSL API that scripts see (`InWorldz/InWorldz.Phlox.Engine`): behaviour of its functions. | 2 |
 | [messaging](../messaging/adr/README.md) | In-world instant messages on a resident's phone: a stock XMPP server and a Halcyon bridge (`Halcyon.ImBridge`). | 1 |
 | [offline-messages](../offline-messages/adr/README.md) | The offline message service (`Halcyon.OfflineMessages`): storage in the shared `offlines` table, claim then acknowledge, expiry and limits. | 1 |
+| [aperture](../aperture/adr/README.md) | Aperture (`src/Halcyon.Aperture/`): how it sends textures, meshes and the other assets viewers fetch by id. | 1 |
 
 ## Records that changed number
 

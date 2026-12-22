@@ -44,9 +44,16 @@ namespace Halcyon.Aperture {
 		private readonly ApertureOptions _options;
 		private readonly Chattel.ChattelReader _reader;
 
+		/// <summary>The server's send limit, shared by every capability's replies; null when there is none.</summary>
+		public SendLimit SendLimit { get; }
+
 		public CapAdministration(ApertureOptions options, Chattel.ChattelReader reader) {
 			_options = options ?? throw new ArgumentNullException(nameof(options));
 			_reader = reader;
+
+			if (_options.MaxSendBytesPerSecond > 0) {
+				SendLimit = new SendLimit(_options.MaxSendBytesPerSecond, _options.Clock);
+			}
 
 			if (_options.NegativeCacheItemLifetime.TotalSeconds > 0) {
 				_negativeCache = new MemoryCache(new MemoryCacheOptions());
@@ -65,16 +72,16 @@ namespace Halcyon.Aperture {
 			);
 		}
 
-		/// <summary>Registers a capability. Registering one that exists is not an error (as in the C++ server); a bandwidth, if given, replaces its limit.</summary>
+		/// <summary>
+		/// Registers a capability. Registering one that exists is not an error (as in the C++ server). A bandwidth is accepted and ignored: a region
+		/// of the previous minor sends one during a rolling upgrade (ADR 0047), and nothing limits one capability (ADR aperture/0001). Until 11.0.
+		/// </summary>
 		public bool AddCap(string adminToken, Guid id, uint? bandwidth = null) {
 			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
 			}
 
-			var cap = _caps.GetOrAdd(id, _ => new Capability(_reader, _options));
-			if (bandwidth != null) {
-				cap.BandwidthLimit = bandwidth.Value;
-			}
+			_caps.GetOrAdd(id, _ => new Capability(_reader, _options));
 
 			return true;
 		}
@@ -115,37 +122,16 @@ namespace Halcyon.Aperture {
 			return true;
 		}
 
-		/// <summary>The most the viewer's bandwidth slider can ask for (bytes per second).</summary>
-		public const uint VIEWER_BANDWIDTH_MAX = 319000;
-
-		/// <summary>What a request for the slider's maximum is raised to (at least): about 5 Mbit instead of 2.5.</summary>
-		public const uint VIEWER_BANDWIDTH_MAX_REPLACEMENT = 625000;
-
-		/// <summary>The bucket of a capability, or null if it is unknown or has no limit.</summary>
-		public TokenBucket GetBucket(Guid id) {
-			return _caps.TryGetValue(id, out Capability cap) ? cap.Bucket : null;
-		}
-
 		/// <summary>
-		/// Sets the bandwidth limit of a capability, with the C++ server's rule: a viewer asking for the slider's maximum
-		/// (319,000 bytes per second) is given at least 625,000. ADDCAP's limit is not adjusted, as in the C++ server.
+		/// Answers LIMIT and changes nothing: true for a registered capability, false (a bad request) for one that is not. A region of the
+		/// previous minor sends it during a rolling upgrade (ADR 0047); nothing limits one capability (ADR aperture/0001). Until 11.0.
 		/// </summary>
 		public bool LimitCap(string adminToken, Guid id, uint bandwidth = 0) {
 			if (!TokenMatches(adminToken)) {
 				throw new InvalidAdminTokenException();
 			}
 
-			if (bandwidth >= VIEWER_BANDWIDTH_MAX) {
-				bandwidth = Math.Max(VIEWER_BANDWIDTH_MAX_REPLACEMENT, bandwidth);
-			}
-
-			if (_caps.TryGetValue(id, out Capability cap)) {
-				cap.BandwidthLimit = bandwidth;
-
-				return true;
-			}
-
-			return false;
+			return _caps.ContainsKey(id);
 		}
 
 		public void RequestTextureAssetOnCap(Guid capId, Guid assetId, AssetRequest.AssetRequestHandler handler, AssetRequest.AssetErrorHandler errHandler) =>

@@ -35,6 +35,21 @@ namespace Halcyon.Aperture.Tests.Unit {
 			return timer;
 		}
 
+		/// <summary>Moves the clock to the moment the first waiting timer is due, and fires it; does nothing if none is waiting.</summary>
+		public void AdvanceToNextTimer() {
+			long due;
+
+			lock (_lock) {
+				if (_timers.Count == 0) {
+					return;
+				}
+
+				due = Math.Max(_timers.Min(timer => timer.DueTicks), _ticks);
+			}
+
+			Advance(TimeSpan.FromTicks(due - GetTimestamp()));
+		}
+
 		public void Advance(TimeSpan span) {
 			List<ManualTimer> due;
 

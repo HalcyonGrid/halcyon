@@ -47,10 +47,6 @@ namespace Halcyon.Testing
         {
         }
 
-        public void SetMaxBandwidth(int bwMax)
-        {
-        }
-
         public void Teardown()
         {
         }

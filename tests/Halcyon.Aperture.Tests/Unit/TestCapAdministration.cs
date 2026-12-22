@@ -412,7 +412,6 @@ namespace Halcyon.Aperture.Tests.Unit {
 			Assert.Throws<InvalidAdminTokenException>(() => _capAdmin.LimitCap("asdf", capId));
 		}
 
-		// TODO: tests to verify that the limit was actually changed...
 
 		#endregion
 

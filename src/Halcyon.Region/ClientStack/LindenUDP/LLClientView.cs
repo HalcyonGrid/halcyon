@@ -1117,7 +1117,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         # endregion
 
         // Previously ClientView.API partial class
-        public event Action<int> OnSetThrottles;
         public event BinaryGenericMessage OnBinaryGenericMessage;
         public event Action<IClientAPI> OnLogout;
         public event ObjectPermissions OnObjectPermissions;
@@ -5813,12 +5812,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             if (m_udpClient.SetThrottles(throttles)) //if throttle changed reset updates
             {
                 m_maxUpdates = m_udpServer.PrimUpdatesPerCallback;
-
-                var ost = OnSetThrottles;
-                if (ost != null)
-                {
-                    ost(this.GetThrottleTotal());
-                }
             }
         }
 
@@ -8640,13 +8633,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
             #endregion
 
+            // The viewer's bandwidth setting is this circuit's UDP throttle and nothing else: Aperture's downloads do not follow it (ADR aperture/0001).
             m_udpClient.SetThrottles(atpack.Throttle.Throttles);
-
-            var ost = OnSetThrottles;
-            if (ost != null)
-            {
-                ost(this.GetThrottleTotal());
-            }
 
             return true;
         }

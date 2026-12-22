@@ -56,6 +56,8 @@ namespace Halcyon.Aperture {
 				return Results.Text("OK");
 			});
 
+			// The bandwidth of ADDCAP, and LIMIT, are checked and answered (the token, the number) and change nothing (ADR aperture/0001): a region of the
+			// previous minor sends them during a rolling upgrade (ADR 0047). Until 11.0.
 			group.MapGet("/ADDCAP/{adminToken}/{capId:guid}/{bandwidth?}", (HttpContext context, CapAdministration caps, string adminToken, Guid capId, string bandwidth) => {
 				if (!TryParseBandwidth(context, capId, bandwidth, out var limit)) {
 					return Reply.BadRequest();
@@ -185,7 +187,8 @@ namespace Halcyon.Aperture {
 			var completion = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 			using var aborted = context.RequestAborted.Register(() => completion.TrySetCanceled());
 
-			// The request's outcome for the metrics: the one the answer that wins the race to complete it gives, counted once.
+			// The request's outcome for the metrics: the one the answer that wins the race to complete it gives, counted once (for an asset that is sent,
+			// by its reply: below).
 			var answered = new object();
 			string outcome = null;
 
@@ -249,7 +252,12 @@ namespace Halcyon.Aperture {
 
 			try {
 				var result = await completion.Task;
-				ApertureMetrics.Request(metricKind, outcome ?? ApertureMetrics.Error);
+
+				// An asset that is sent is counted by its reply, when the body has been written or the viewer has gone (AssetReply); any other answer now.
+				if (!(result is AssetReply)) {
+					ApertureMetrics.Request(metricKind, outcome ?? ApertureMetrics.Error);
+				}
+
 				return result;
 			}
 			catch (TaskCanceledException) {

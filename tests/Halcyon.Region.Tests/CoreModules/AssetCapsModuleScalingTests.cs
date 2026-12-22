@@ -218,13 +218,11 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID cap = CapabilityOf(caps);
             Assert.That(caps.CapsHandlers["GetTexture"].ExternalHandlerURL, Is.EqualTo("https://lb.example.com/CAPS/HTT/" + cap));
 
-            caps.SetMaxBandwidth(250000);
             caps.PauseTraffic();
             Idle();
             foreach (string authority in new[] { A, B })
             {
                 Assert.That(m_cluster[authority].Has(cap), Is.True, authority);
-                Assert.That(m_cluster[authority].Get(cap).Limit, Is.EqualTo(250000), authority);
                 Assert.That(m_cluster[authority].Get(cap).Paused, Is.True, authority);
             }
 
@@ -307,12 +305,12 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Caps caps = Login(module);
             UUID cap = CapabilityOf(caps);
-            caps.SetMaxBandwidth(90000);
+            caps.PauseTraffic();
             Idle();
 
             m_cluster[B].Restart();   // the instance is restarted: it has lost the capability
 
-            Assert.That(SpinWait.SpinUntil(() => m_cluster[B].Has(cap) && m_cluster[B].Get(cap).Limit == 90000, TimeSpan.FromSeconds(10)), Is.True,
+            Assert.That(SpinWait.SpinUntil(() => m_cluster[B].Has(cap) && m_cluster[B].Get(cap).Paused, TimeSpan.FromSeconds(10)), Is.True,
                 "the re-sync did not bring the restarted instance back");
         }
 

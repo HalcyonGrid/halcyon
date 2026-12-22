@@ -81,11 +81,6 @@ namespace Halcyon.Framework.Communications.Capabilities
         public Action ResumeTrafficHandler { get; set; }
 
         /// <summary>
-        /// Action to execute when the cap should resume traffic
-        /// </summary>
-        public Action<int> MaxBandwidthHandler { get; set; }
-
-        /// <summary>
         /// Ctor
         /// </summary>
         /// <param name="name"></param>
@@ -125,18 +120,6 @@ namespace Halcyon.Framework.Communications.Capabilities
             if (ResumeTrafficHandler != null)
             {
                 ResumeTrafficHandler();
-            }
-        }
-
-        /// <summary>
-        /// Called by caps when it wants us to set a maximum bandwidth for a user
-        /// </summary>
-        /// <param name="maxBw"></param>
-        public void SetMaxBandwidth(int maxBw)
-        {
-            if (MaxBandwidthHandler != null)
-            {
-                MaxBandwidthHandler(maxBw);
             }
         }
     }

@@ -189,7 +189,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
 #pragma warning disable 0067 // disable "X is never used"
-        public event Action<int> OnSetThrottles;
 
 
         public event ImprovedInstantMessage OnInstantMessage;

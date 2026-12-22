@@ -11,10 +11,17 @@
 	# What port to listen on?  The simulator's aperture_server_port (default 8000) must match.
 	#Port = 8000
 
-	# The token the simulator sends to register, pause, resume, limit and remove capabilities.
+	# The token the simulator sends to register, pause, resume and remove capabilities.
 	# It must be set, and must match aperture_server_caps_token in the simulator's Halcyon.toml.
 	# Anyone who knows it can change what aperture serves, so keep it secret and not guessable.
 	AdminToken = ""
+
+	# The most this process sends to all viewers together, in bytes per second, shared equally between
+	# the viewers sending at the moment, each viewer's oldest request first.  0 is no limit, and most
+	# grids want none.  On a home connection, or any with a small upload, set it below the upload speed
+	# and leave room for the live traffic of the regions on the same connection.  Each aperture process
+	# has its own limit.  The viewer's own bandwidth setting does not limit downloads.
+	#MaxSendBytesPerSecond = 0
 
 	# Comma-delimited set of asset type numbers that may be served.  The default is everything viewers
 	# fetch through the ViewerAsset capability: textures (0), meshes (49), sounds (1), landmarks (3),
