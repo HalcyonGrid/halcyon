@@ -698,7 +698,7 @@ The look-alike policy of names that are unique ([unicode.md](unicode.md#look-ali
 
 Published to viewers by the `get_grid_info` request. Every key in the section is sent, so any extra key you add (`login`, `welcome`, `economy`, `about`, `register`, `help`, `password`, ...) becomes part of the grid info.
 
-**Case of the keys.** A viewer reads the keys in lower case (`login`, `gridname`, ...). The configuration ignores case when it looks a key up, but an environment variable's name is upper case, so `HALCYON__GRIDINFO__LOGIN` used to make a key spelled `LOGIN`. The rule: **a key written entirely in upper case is published in lower case** (so `HALCYON__GRIDINFO__LOGIN` reaches a viewer as `login`, and every variable you set for a key in this table works); a key with any lower-case letter is published exactly as written. An environment value replaces the file's for the same key, whatever the case of either.
+**Case of the keys.** A viewer reads the keys in lower case (`login`, `gridname`, ...). The configuration ignores case when it looks a key up, but an environment variable's name is upper case, so `HALCYON__GRIDINFO__LOGIN` would make a key spelled `LOGIN`. The rule: **a key written entirely in upper case is published in lower case** (so `HALCYON__GRIDINFO__LOGIN` reaches a viewer as `login`, and every variable you set for a key in this table works); a key with any lower-case letter is published exactly as written. An environment value replaces the file's for the same key, whatever the case of either.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -710,11 +710,11 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 | `economy` | none | The economy helper URI. Also sent in the OpenSimExtras as `currency-base-uri`. |
 | `welcome`, `about`, `help`, `tos`, `gridstatus` | from `[GridPages] public_url` when that is set, else none | The address of the splash (the viewer's login-screen page), about, help, terms-of-service and grid-status pages. **Each one you do not set here is filled in from `[GridPages] public_url`** (`<public_url>/splash`, `/about`, `/help`, `/terms`, `/status`); **a key you set always wins**, even with an empty value, which is how a grid that keeps its pages on its own web site (the website toolkit's) says so. The user server logs one line for each key it kept. See [grid-pages.md](grid-pages.md). |
 | `register`, `password` | none | Sent as written. Halcyon has no such page and publishes none. |
-| `slurl_base` | (empty) | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. Unset, the link in an inventory offer is the location alone, with no host (HalcyonGrid/halcyon#139). |
+| `slurl_base` | (empty) | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. Unset, the link in an inventory offer is the location alone, with no host. |
 
 ## [GridPages]
 
-The grid pages process (`Halcyon.GridPages`, ADR 0033, handoff brief 39) serves the splash, terms of service, about, help and
+The grid pages process (`Halcyon.GridPages`, ADR 0033) serves the splash, terms of service, about, help and
 destination pages and the grid status to viewers and browsers with no token: [grid-pages.md](grid-pages.md). Two places read this section.
 
 **`public_url`, in the user server's and each simulator's `Halcyon.toml`** (or `HALCYON__GRIDPAGES__PUBLIC_URL`, which the user server reads too): the address viewers
@@ -724,8 +724,8 @@ reach the process at, or the balancer in front of it (ADR 0032), as `http` or `h
 - the user server's `get_grid_info` carries `welcome`, `about`, `help`, `tos` and `gridstatus` for each of those keys `[GridInfo]` does not set (the table above), and
 - each simulator's `SimulatorFeatures` carries `destination-guide-url` = `<public_url>/destinations` unless `[SimulatorFeatures] DestinationGuideURI` is set.
 
-Unset, nothing is published (as before), and a grid that set none of the five `[GridInfo]` keys gets one warning at start-up that names `[GridPages] public_url`.
-The REST `get_grid_info` reply now escapes `&`, `<` and `>` in its values; a value without them is byte for byte what it was.
+Unset, nothing is published, and a grid that set none of the five `[GridInfo]` keys gets one warning at start-up that names `[GridPages] public_url`.
+The REST `get_grid_info` reply escapes `&`, `<` and `>` in its values.
 
 **The process's own `gridpages.toml`** ([`bin/gridpages.sample.toml`](../bin/gridpages.sample.toml); `-config=PATH`, default `Util.configDir()`; then `HALCYON__GRIDPAGES__KEY`
 variables, then the command line; the layers and the common keys are the service host's, [service-host.md](service-host.md)). There is no `enabled` key: a grid turns the pages
@@ -829,7 +829,7 @@ Where `llHTTPRequest` may not go.
 
 ## [Phlox]
 
-The script engine. The section was renamed by ADR 0039 and the old name is not read (the simulator warns once about it; the list is in [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names)).
+The script engine (ADR 0039). The section's old name is not read (the simulator warns once about it; the list is in [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names)).
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -842,7 +842,7 @@ The script engine. The section was renamed by ADR 0039 and the old name is not r
 
 ## [Jolt]
 
-The physics engine (ADR physics/0002). The PhysX engine's old section is not read any more (ADR 0039); the simulator warns once if a file still has it.
+The physics engine (ADR physics/0002). The PhysX engine's old section is not read (ADR 0039); the simulator warns once if a file still has it.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -863,22 +863,22 @@ Ignored settings do no harm and are not an error, except where noted.
 | Setting | What happens |
 | --- | --- |
 | `[Startup] physics`, `meshing` | One warning at start-up; Jolt and Meshmerizer are the only choices (ADR physics/0003). |
-| `[Startup] use_aperture_server` | One warning at start-up, whatever the value. Aperture is always used now (ADR 0027, amendment of 2026-11-16); `false` no longer makes the simulator serve textures and meshes itself. Delete the line, and set `aperture_server_caps_token`. The key is ignored with this warning until 11.0 (through all of 10.x). |
-| `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; they used to name DLLs or caches and select nothing now. |
-| `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which are removed with the XML-RPC remote admin (ADR 0019, breaking, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and the typed routes for the operator's tasks ([there is no remote console](admin-api.md#there-is-no-remote-console)). `"rest"` gets the local console. The keys are not read at all in the release after this one. |
+| `[Startup] use_aperture_server` | One warning at start-up, whatever the value. Aperture is always used (ADR 0027); `false` does not make the simulator serve textures and meshes itself. Delete the line, and set `aperture_server_caps_token`. The key is ignored with this warning until 11.0 (through all of 10.x). |
+| `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; nothing reads them (they named DLLs or caches). |
+| `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which do not exist (the XML-RPC remote admin is gone: ADR 0019, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and the typed routes for the operator's tasks ([there is no remote console](admin-api.md#there-is-no-remote-console)). `"rest"` gets the local console. The keys are not read at all from 11.0. |
 | `ssl_public_certificate`, `ssl_private_certificate` in `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml` | One warning each when a grid server reads its file, naming the file. They were the JWT signing and verifying certificates. Delete them. |
-| `[Startup] Stats_URI` | Ignored with one warning until 11.0 (ADR 0038, brief 45). It named a path at which the simulator served its statistics as JSON; that JSON, the path made from the simulator's secret and the console's `show stats` are removed. Statistics are exported as metrics over OTLP (`[Metrics] otlp_endpoint`, [metrics.md](metrics.md)). |
-| `[Statistics.Binary]` (the whole section: `enabled`, `collect_packet_headers`, `packet_headers_period_seconds`, `region_stats_period_seconds`, `stats_dir`) | Ignored with one warning for the section, however many keys it holds (owner, 2026-11-22; no compatibility alias). It wrote each packet's time, circuit code, type and size to binary files that nothing read; the writer is deleted, with the console's `debug packet`. Delete the section; the rest of `[Statistics]` is unchanged. See [upgrading.md](upgrading.md#packet-logging-is-retired-debug-packet-and-statisticsbinary-handoff-brief-65-r7). |
-| `[Network] SSLCertFile` | Ignored with one warning until 11.0 (owner, 2026-11-16). It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019). |
-| `[Network] http_listener_ssl`, `http_listener_sslport`, `http_listener_cn`, `http_listener_ssl_cert`, `http_listener_ssl_passwd`, `https_ssl_protocol` | Ignored with one warning each (ADR 0030, breaking, no compatibility shim; no value is quoted: one is a password). They configured a second, HTTPS listener in the region, which the spike of 2026-11-15 showed cannot work on Linux (the handshake fails and nothing is logged: the managed `HttpListener` there cannot be given a certificate), and which on Windows needed a certificate bound with `netsh http add sslcert`. **The simulator does no TLS itself.** Put a TLS-terminating proxy in front of the region's `http_listener_port` and set `[Network] public_url` to the address viewers reach it at (`https://...`); Caddy does this, with certificates from an ACME authority, in the Compose grid. `--convert-config` leaves these six lines out of its output, commented, with a note. The keys are not read at all in the release after this one. |
-| `[Economy] ObjectCapacity` | One warning at start-up, whatever the value, and no error (handoff brief 65). It limited nothing and the economy data message reported it as a constant. **Removed**: the economy data message and the region statistics message now tell the viewer the region's own prim count limit (the region file's `prim_limit`, 45000 by default), so a 15000 region reports 15000. Delete the line. |
-| `[AdminApi] console_passthrough` | One warning when the simulator, the user server or the grid server starts, whatever the value, and no error. **Removed** (ADR 0037 decision 14, handoff brief 43 stage 5): the console routes it switched are gone, so it switches nothing; delete the line. See [upgrading.md](upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5). |
-| `[AdminApi] admin_min_god_level` | One warning when the API's process starts, whatever the value, and no error. **Removed** (ADR 0036): who may use the admin API follows the scopes an account was granted, and god level plays no part. The upgrade (core upgrade 7) granted every scope to every account of god level 250 or more; give an account in a lower band access with `hc-database --access-apply observer --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)). |
-| `[Network] inventory_server_url`, `secure_inventory_server`, `use_https` | Ignored: nothing reads them. `remoting_listener_port` is still read: its value goes to the grid server as the region's `remoting_port`. |
+| `[Startup] Stats_URI` | Ignored with one warning until 11.0 (ADR 0038). It named a path at which the simulator served its statistics as JSON; there is no such JSON, no path made from the simulator's secret and no console `show stats`. Statistics are exported as metrics over OTLP (`[Metrics] otlp_endpoint`, [metrics.md](metrics.md)). |
+| `[Statistics.Binary]` (the whole section: `enabled`, `collect_packet_headers`, `packet_headers_period_seconds`, `region_stats_period_seconds`, `stats_dir`) | Ignored with one warning for the section, however many keys it holds (no compatibility alias). It wrote each packet's time, circuit code, type and size to binary files that nothing read; there is no writer and no console `debug packet`. Delete the section; the rest of `[Statistics]` is read as usual. |
+| `[Network] SSLCertFile` | Ignored with one warning until 11.0. It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019). |
+| `[Network] http_listener_ssl`, `http_listener_sslport`, `http_listener_cn`, `http_listener_ssl_cert`, `http_listener_ssl_passwd`, `https_ssl_protocol` | Ignored with one warning each (ADR 0030, breaking, no compatibility shim; no value is quoted: one is a password). They configured a second, HTTPS listener in the region, which cannot work on Linux (the handshake fails and nothing is logged: the managed `HttpListener` there cannot be given a certificate), and which on Windows needed a certificate bound with `netsh http add sslcert`. **The simulator does no TLS itself.** Put a TLS-terminating proxy in front of the region's `http_listener_port` and set `[Network] public_url` to the address viewers reach it at (`https://...`); Caddy does this, with certificates from an ACME authority, in the Compose grid. `--convert-config` leaves these six lines out of its output, commented, with a note. The keys are not read at all from 11.0. |
+| `[Economy] ObjectCapacity` | One warning at start-up, whatever the value, and no error. It limited nothing and the economy data message reported it as a constant. The economy data message and the region statistics message tell the viewer the region's own prim count limit (the region file's `prim_limit`, 45000 by default), so a 15000 region reports 15000. Delete the line. |
+| `[AdminApi] console_passthrough` | One warning when the simulator, the user server or the grid server starts, whatever the value, and no error. **Ignored** (ADR 0037 decision 14): there are no console routes for it to switch, so it switches nothing; delete the line. |
+| `[AdminApi] admin_min_god_level` | One warning when the API's process starts, whatever the value, and no error. **Ignored** (ADR 0036): who may use the admin API follows the scopes an account was granted, and god level plays no part. Core upgrade 7 grants every scope to every account of god level 250 or more; give an account in a lower band access with `hc-database --access-apply observer --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)). |
+| `[Network] inventory_server_url`, `secure_inventory_server`, `use_https` | Ignored: nothing reads them. `remoting_listener_port` is read: its value goes to the grid server as the region's `remoting_port`. |
 | `[Startup] gridmode = true` | One warning at start-up (ADR 0040): the simulator always runs as a grid region. `gridmode = false`, or a value that is not true or false, is not ignored: it stops start-up with exit code 1 and the reason. |
-| `[StandAlone] accounts_authenticate`, `welcome_message`, `inventory_connection_string`, `user_source`, `asset_source`, `map_server_uri`, `profile_server_uri`, `dump_assets_to_file`; `[StandAlone] default_location_x`, `default_location_y` and `[Network] default_location_x`, `default_location_y`; `[Modules] UserServices` (any value: the module it chose is gone) | One warning each at start-up: standalone mode is removed (ADR 0040) and nothing reads them. The user server holds the accounts, their start region and the login message; a region reads the friend permissions from `[Startup] core_connection_string`; `dump_assets_to_file` is gone with its code. A configuration with any `[StandAlone]` key also gets one error-level line saying that standalone mode is removed and the process starts as a region of a grid. |
-| `[StandAlone] LibraryName`, `LibrariesXMLFile`, `AssetSetsXMLFile` | **Still read**, with one warning each that names `[Library]`, when `[Library]` lacks the key; ignored with a warning when it has it. Move them to `[Library]`. |
-| The sections and keys renamed by ADR 0039: the script engine's and the serialization engine's old sections, the PhysX engine's old section (it was a fallback for `[Jolt]`), the four `[Modules] Setup_` keys of modules whose names carried the old product's name, `[Startup] storage_plugin` (the region always stores in MySQL), `[SMTP] internal_object_host` (nothing read it), and `database_provider` and `region_comms_provider` in the grid servers' files | One warning each when the simulator or the grid server starts (one per section, whatever it holds). Nothing in them is read: the new section and key names, and the old ones, are in [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names). |
+| `[StandAlone] accounts_authenticate`, `welcome_message`, `inventory_connection_string`, `user_source`, `asset_source`, `map_server_uri`, `profile_server_uri`, `dump_assets_to_file`; `[StandAlone] default_location_x`, `default_location_y` and `[Network] default_location_x`, `default_location_y`; `[Modules] UserServices` (any value: the module it chose does not exist) | One warning each at start-up: there is no standalone mode (ADR 0040) and nothing reads them. The user server holds the accounts, their start region and the login message; a region reads the friend permissions from `[Startup] core_connection_string`; nothing implements `dump_assets_to_file`. A configuration with any `[StandAlone]` key also gets one error-level line saying that standalone mode does not exist and the process starts as a region of a grid. |
+| `[StandAlone] LibraryName`, `LibrariesXMLFile`, `AssetSetsXMLFile` | **Read**, with one warning each that names `[Library]`, when `[Library]` lacks the key; ignored with a warning when it has it. Move them to `[Library]`. |
+| The sections and keys renamed by ADR 0039: the script engine's and the serialization engine's old sections, the PhysX engine's old section (a fallback for `[Jolt]`), the four `[Modules] Setup_` keys of modules whose names carried the old product's name, `[Startup] storage_plugin` (the region always stores in MySQL), `[SMTP] internal_object_host` (nothing read it), and `database_provider` and `region_comms_provider` in the grid servers' files | One warning each when the simulator or the grid server starts (one per section, whatever it holds). Nothing in them is read: the new section and key names, and the old ones, are in [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names). |
 
 ## Region files
 
@@ -897,7 +897,7 @@ older XML form has the same names as attributes of `<Config>`. Defaults apply to
 | `outside_ip` | none | The address viewers send UDP to, when it differs from `external_host_name`: **an IPv4 address or a DNS name**. A name is resolved by the region, once each time it registers with the grid server (at start-up, and when the region is brought online inside its process), and the grid server, neighbours and viewers are only ever sent the address it gave: a viewer is told a region's address as four bytes, so only an IPv4 address can reach it. The name must resolve to **exactly one IPv4 address** (IPv6 records beside it are ignored; none, or two, and the region does not start or come online, with a message that names the key and not the value). Nothing resolves it again while the region runs: an address that changes ends every viewer's circuit anyway, and the region picks it up at its next registration. A name that resolves to a private, loopback, link-local or carrier-grade NAT address is a warning, once for each registration (split-horizon DNS in a container looks like that). The value is checked at start-up whichever form it takes: an IPv6 address, a port, a URL or a name with spaces stops the simulator. Never a viewer-facing URL: that is `[Network] public_url`. |
 | `master_avatar_uuid`, `master_avatar_first`, `master_avatar_last`, `master_avatar_pass` | none, `Test`, `User`, `test` | The region's master avatar; the password is used only when no `master_avatar_uuid` is given. |
 | `prim_limit` | absent (the default count, 45000) | **The region's prim COUNT limit**: the most prims the region holds, of which a parcel has its share of the region's area (`PrimLimit`). Absent or 0 falls back to `nonphysical_prim_max`, then to the default, 45000; a scenic region (`region_product` 3) is held to 5000. It is the same number the viewer is told as the region's maximum number of tasks (the statistics message's and the economy data message's object capacity). The loader writes nothing for it into a region file that lacks it, and `grid init` and the Compose test grid write none. |
-| `nonphysical_prim_max` | absent | **The old name of `prim_limit`, a prim COUNT and not a size in spite of the name.** Read as the count when `prim_limit` is absent or 0, silently, with no warning: existing region definitions, the website toolkit's included (`nonphysical_prim_max="15000"`), and the admin API's region XML write it, and an operator cannot change what the toolkit writes. A file or definition that has both uses `prim_limit`. Not written into a file that lacks it. |
+| `nonphysical_prim_max` | absent | **The legacy name of `prim_limit`, a prim COUNT and not a size in spite of the name.** Read as the count when `prim_limit` is absent or 0, silently, with no warning: existing region definitions, the website toolkit's included (`nonphysical_prim_max="15000"`), and the admin API's region XML write it, and an operator cannot change what the toolkit writes. A file or definition that has both uses `prim_limit`. Not written into a file that lacks it. |
 | `max_prim_size` | `0` | The largest **size** in metres on any axis of a non-physical prim in this region. 0 or absent: `[Startup] NonPhysicalPrimMax` (256). Announced to viewers as `MaxPrimScale`. It does not depend on `prim_limit`. |
 | `physical_prim_max` | `0` | The largest **size** in metres on any axis of a physical prim in this region. 0 or absent: `[Startup] PhysicalPrimMax` (10). Announced to viewers as `MaxPhysPrimScale`. It does not depend on `prim_limit`. |
 | `clamp_prim_size` | `false` | Clamp prims to the size maximums in this region. |
@@ -906,12 +906,12 @@ older XML form has the same names as attributes of `<Config>`. Defaults apply to
 
 A region that sets none of these has the defaults above, which is why the first start writes `Regions/default.toml`.
 When the definitions come from a web server, the document is `<Regions><Root><Config sim_UUID="..." .../></Root></Regions>`
-(see [compatibility.md](compatibility.md)); attributes the simulator does not know are ignored, so a definition that still says `object_capacity` (which limited nothing and is removed, handoff brief 65) loads as before.
+(see [compatibility.md](compatibility.md)); attributes the simulator does not know are ignored, so a definition that still says `object_capacity` (which limits nothing) loads.
 
 ## mysql_connection.toml
 
 The grid servers' and the simulator's database tools can read their connection from a `[MySql]` table in
-`mysql_connection.toml` (an old sectionless `mysql_connection.ini` is read when there is no `.toml`): `hostname`,
+`mysql_connection.toml` (a sectionless `mysql_connection.ini` is read when there is no `.toml`): `hostname`,
 `database`, `username`, `password`, `pooling` and `port`, all text, all absent by default. The connection string settings above
 are preferred.
 
@@ -955,7 +955,7 @@ regions' side is [`[InventoryService]`](#inventoryservice) above and the protoco
 
 ## The offline message service
 
-The offline message service (`Halcyon.OfflineMessages`, ADR 0033, handoff brief 37) is built on the
+The offline message service (`Halcyon.OfflineMessages`, ADR 0033) is built on the
 shared service host ([service-host.md](service-host.md)) and reads `offlinemessages.toml` (`-config=PATH`, default
 `Util.configDir()`; a missing file is one warning, since everything can come from the environment). The layers are the file, then
 `HALCYON__OFFLINEMESSAGES__KEY` variables, then the command line (`-port=`, `-listen_address=`, `-shutdown_drain_seconds=`; the token
@@ -989,9 +989,9 @@ setting and the exit code is 1. A number is read strictly and has a range: a mis
 
 ## The instant-message bridge
 
-> **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+> **Experimental, and potentially incomplete.** The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built; it has not been checked with ejabberd on MySQL, with TLS, on Kubernetes or with a real phone, and it is exclusive with the built-in offline message service.
 
-The instant-message bridge (`Halcyon.ImBridge`, [ADR messaging/0001](messaging/adr/0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md), handoff brief 41; the names are provisional)
+The instant-message bridge (`Halcyon.ImBridge`, [ADR messaging/0001](messaging/adr/0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md); the names are provisional)
 is **experimental, not in the release archives or the published images, and built from source** (`docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge`; [in-world-messaging.md](in-world-messaging.md)). It is built on the shared service host ([service-host.md](service-host.md)) and reads `imbridge.toml` (`-config=PATH`, default `Util.configDir()`), then `HALCYON__IMBRIDGE__KEY`
 variables, then the command line. The file is [`bin/imbridge.sample.toml`](../bin/imbridge.sample.toml). There is **no `enabled` key**: a grid turns the feature off by not
 starting the process. The host's keys (`listen_address`, `port`, `token`, `token_file`, `token_previous`, `allow_test_token`, `behind_tls_proxy`, `shutdown_drain_seconds`,
@@ -1003,11 +1003,11 @@ the limits) are as for the offline message service above. What the process does 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `port` | `8011` | The port the regions call (the offline URLs), the operator routes and the health endpoints answer on. Internal: never publish it. |
-| `public_url` | none | The bridge's own address as the grid names it. For the log; nothing hands it to a viewer in this version. |
+| `public_url` | none | The bridge's own address as the grid names it. For the log; nothing hands it to a viewer. |
 | `core_connection_string`, `core_connection_string_file` | none | The MySQL connection string of the core database (`im_links`, `mutelist`, the views `im_account_state` and `im_friend_presence`). Required. **A secret.** Give it its own account: `SELECT` on the views `im_account_state` (core upgrade 10) and `im_friend_presence` (core upgrade 12) and on `mutelist`, `SELECT, INSERT, UPDATE, DELETE` on `im_links`, **nothing on `users`** ([in-world-messaging.md](in-world-messaging.md)). |
 | `offline_secret`, `offline_secret_file` | none | The secret path segment of the regions' `OfflineMessageURL`, `http://<bridge>:8011/offline-hook/<secret>`: 32 or more characters of `A-Z a-z 0-9 - . _ ~`. Required. **A secret.** |
-| `grid_key`, `grid_key_file` | none | The grid key (the regions' `[Network] grid_send_key`): sent as `Authorization: Basic base64(key:key)` with every instant message the bridge hands a region (`grid_instant_message`), which a region refuses without it (handoff brief 64). Required: without it every region would answer the bridge `401` and no message from a phone would be delivered in-world, so the bridge does not start. **A secret** (`HALCYON__IMBRIDGE__GRID_KEY`). |
-| `offline_upstream`, `offline_upstream_url` | `none` | What happens to an offline message the bridge does not take. **The bridge and the built-in offline message service are exclusive on a grid** (a grid runs one or the other; ADR messaging/0001 Amendment 5): the bridge never calls the service, and what a grid with the bridge gets for offline IMs is only what this upstream gives it. `none`: the bridge answers for itself (`true` only for an IM it sent to a phone; an empty list for a retrieval; a phone's message to an avatar who is not online is answered "not online"), so **an IM for a resident who is not logged in and has no linked phone is not stored**. `legacy`: a store that speaks the legacy offline protocol at `offline_upstream_url` (the website toolkit's page, or one of your own: [in-world-messaging.md](in-world-messaging.md) 12.4, "Your own store"); the same bytes are passed on, its answer is the answer, and a phone's message to an avatar who is not online is stored through it, from the linked avatar. **`service` is not a value any more** (it was never in a release): a file that still says it stops the bridge at start-up with one error naming the key and the allowed values; there is no alias. `offline_upstream_token` was removed with it. |
+| `grid_key`, `grid_key_file` | none | The grid key (the regions' `[Network] grid_send_key`): sent as `Authorization: Basic base64(key:key)` with every instant message the bridge hands a region (`grid_instant_message`), which a region refuses without it. Required: without it every region would answer the bridge `401` and no message from a phone would be delivered in-world, so the bridge does not start. **A secret** (`HALCYON__IMBRIDGE__GRID_KEY`). |
+| `offline_upstream`, `offline_upstream_url` | `none` | What happens to an offline message the bridge does not take. **The bridge and the built-in offline message service are exclusive on a grid** (a grid runs one or the other; ADR messaging/0001 Amendment 5): the bridge never calls the service, and what a grid with the bridge gets for offline IMs is only what this upstream gives it. `none`: the bridge answers for itself (`true` only for an IM it sent to a phone; an empty list for a retrieval; a phone's message to an avatar who is not online is answered "not online"), so **an IM for a resident who is not logged in and has no linked phone is not stored**. `legacy`: a store that speaks the legacy offline protocol at `offline_upstream_url` (the website toolkit's page, or one of your own: [in-world-messaging.md](in-world-messaging.md) 12.4, "Your own store"); the same bytes are passed on, its answer is the answer, and a phone's message to an avatar who is not online is stored through it, from the linked avatar. **`service` is not a value**: a file that says it stops the bridge at start-up with one error naming the key and the allowed values; there is no alias, and no `offline_upstream_token`. |
 | `service_avatar_id` | none | The account of the service avatar, an ordinary account that never logs in. Required. |
 | `xmpp_domain`, `xmpp_component_domain` | none, `avatars.` and `xmpp_domain` | The phone accounts' domain, and the domain the component answers for (`first.last@avatars.<domain>` is an avatar). Required: `xmpp_domain`. |
 | `xmpp_server_host`, `xmpp_component_port` | none, `5275` | The XMPP server on the private network and its component listener (`ejabberd_service`, plain TCP with a shared secret: never reachable from outside). Required: the host. |
@@ -1040,11 +1040,11 @@ turns 503 on a stop, default 0): the user server as `[UserServer]` ([above](#use
 
 **`currency_symbol`** (user server only, default `hal$`) is the symbol the login response tells the viewer to show; the regions' `[Economy] CurrencySymbol` must say the same ([The currency symbol](#the-currency-symbol)).
 
-**The keys (handoff brief 64).** The three files hold the grid's root secret, and **a server whose key is empty, the literal `null` or a `$NAME` that no environment variable resolved does not start**: one fatal line names
+**The keys.** The three files hold the grid's root secret, and **a server whose key is empty, the literal `null` or a `$NAME` that no environment variable resolved does not start**: one fatal line names
 the file and each attribute at fault and says how to make a key. Each key is checked on its own. The user server checks `grid_send_key` and `grid_recv_key`; the grid server checks `asset_send_key`,
 `asset_recv_key`, `user_send_key`, `user_recv_key`, `sim_send_key` and `sim_recv_key` (`sim_recv_key` is the one a region registers with); the messaging server checks `user_send_key`, `user_recv_key`,
 `grid_send_key` and `grid_recv_key`. The attribute `allow_insecure_grid_key="true"` (default `false`) lets one start on the literal `null` after one warning, for a deliberately insecure setup; a key that is not
-set, or a `$NAME` that resolved to nothing, is refused even then. The defaults of the keys used to be the literal `null`. The Compose files and `grid init` write `$HALCYON_GRID_KEY`.
+set, or a `$NAME` that resolved to nothing, is refused even then. The Compose files and `grid init` write `$HALCYON_GRID_KEY`.
 
 ### What the interregion endpoints of a region take
 
@@ -1055,8 +1055,8 @@ attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual param
 
 | Endpoint | Methods | Bound | The largest body measured |
 | --- | --- | --- | --- |
-| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (`GET` and `/object/` are gone: handoff brief 64 stage b) | 64 MiB (32 MiB before linkset data) | 26.6 MB (a `PUT` with 38 attachments, each with a full linkset data store); a `POST` with a full appearance is 444 bytes |
-| `/agent2/{id}/{handle}/` | `PUT`, `GET` | 64 MiB (`PUT`; 32 MiB before linkset data) | 23.6 MB (protobuf, 38 attachments, each with a full linkset data store) |
+| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (there is no `GET` and no `/object/`) | 64 MiB | 26.6 MB (a `PUT` with 38 attachments, each with a full linkset data store); a `POST` with a full appearance is 444 bytes |
+| `/agent2/{id}/{handle}/` | `PUT`, `GET` | 64 MiB (`PUT`) | 23.6 MB (protobuf, 38 attachments, each with a full linkset data store) |
 | `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, counted on the wire format before anything is built; an attachment is `400`; `503` when 256 creates are already being handled | 14.2 MB (256 prims, 100 scripts, a full linkset data store, protobuf) |
 | `/region2/heartbeat`, `/region2/regionup`, `/region2/regiondown` | `POST` | 16 KiB | a few hundred bytes (a region info) |
 | `/plus/claim_parcel`, `/plus/abandon_parcel` | `POST` | 16 KiB | two ids |
@@ -1066,30 +1066,28 @@ attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual param
 
 A grid, user or messaging server, which has no interregion bounds of its own, reads at most 1 MiB for a body-dispatched XML-RPC call, an XML-RPC call at `/xmlrpc/<method>`, or an LLSD call (`BaseHttpServer.DefaultBodyBytes`); the biggest message those servers' own senders make is a few KiB (one avatar's or region's record).
 
-`expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check` (since removed: [security.md](security.md#loose-ends-of-the-grid-key-work-handoff-brief-64-follow-up)) and `gridwide_host_ban` **had no key of their own** (`expect_user` had its key in its second parameter, which is still
-checked, in constant time) and are now reachable **only** at `/xmlrpc/<method>`, not as a method named in the body of a POST to `/`, which cannot be checked before the body is read. `logoff_user` is checked by the agent's
-secure session id or the region secret as before, and bounded; it is also reachable as a method named in the body of a POST to `/`, by design (it has its own check and takes no grid key, so the user server's call needs no header). A call that makes a handler throw is answered with the fixed fault `Internal error` (XML-RPC) or `Error`; the exception goes to the log with the caller's
+`expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data` and `gridwide_host_ban` **have no key of their own** (`expect_user` has its key in its second parameter, which is
+checked, in constant time) and are reachable **only** at `/xmlrpc/<method>`, not as a method named in the body of a POST to `/`, which cannot be checked before the body is read. `logoff_user` is checked by the agent's
+secure session id or the region secret, and bounded; it is also reachable as a method named in the body of a POST to `/`, by design (it has its own check and takes no grid key, so the user server's call needs no header). A call that makes a handler throw is answered with the fixed fault `Internal error` (XML-RPC) or `Error`; the exception goes to the log with the caller's
 address, never to the caller. A bound is a ceiling for a sound sender and not a quota: raise one only with a measurement (`InterregionBounds` in `src/Halcyon.Region/CoreModules/ServiceConnectors/Interregion/`).
 
-Since handoff brief 64 stage b the receiving region also **believes less of a body that passes**: the arriving avatar's session is verified with the user server, a neighbour message is believed for its region handle only (the grid server's record of the neighbour is what is kept), a remote object is refused over 256 parts or without an owner the user service knows, and the compiled scripts, group powers and callback address in a message are never used ([security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)). No new setting: none of these can be switched off.
+The receiving region also **believes less of a body that passes**: the arriving avatar's session is verified with the user server, a neighbour message is believed for its region handle only (the grid server's record of the neighbour is what is kept), a remote object is refused over 256 parts or without an owner the user service knows, and the compiled scripts, group powers and callback address in a message are never used ([security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)). None of these can be switched off.
 
 ## The sample and the code
 
-Compared on 2026-11-15.
-
 **In the sample and read by no code**
 
-- **Removed from `bin/Halcyon.sample.toml` before the 10.0 freeze** (nothing reads them, so an older file that still carries them loads as it always did, with no warning):
+- **Not in `bin/Halcyon.sample.toml`** (nothing reads them, so a file that carries them loads with no warning):
   the whole `[WorldMap]` section (`WorldMapModule`, `RegionMapTileExportFilename`, `DrawPrimOnMapTile`, `TextureOnMapTile`,
   `MinimumTaintedMapTileWaitTime`, `MaximumTaintedMapTileWaitTime`: the world map module reads no configuration); `[Startup] DrawPrimOnMapTile`, `TextureOnMapTile`;
   `[Messaging] MuteListURL`; `[Economy] CurrencyServer`, `LandServer`, `EconomyBaseAccount`.
-- The keys under "Settings that are read and ignored" above (the sample no longer carries the `[StandAlone]` ones).
+- The keys under "Settings that are read and ignored" above (the sample carries none of the `[StandAlone]` ones).
 
 **Read by the code and absent from the sample**
 
 - Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`,
   `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[MediaOnAPrim]`, `[RenderMaterials]`,
-  `[AvatarFactory]`, `[BotSettings]` (a commented block now), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
+  `[AvatarFactory]`, `[BotSettings]` (a commented block), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
 - Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,
   `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `XmlRpcHubURI`,
