@@ -4,7 +4,7 @@
 - Date: 2026-11-29
 - Decided by: the owner (handoff brief 105, batch S1-4; the design is the worker's)
 - Builds on: thoosa/0001 (a new member, never a reused number), 0047 (a minor's schema script may add a nullable column last with `ALGORITHM=INSTANT`), scripting/0003 (the same place and the same rules: the root's row, a group-level element, a Thoosa group member)
-- Read with: [lsl-coverage.md](../../lsl-coverage.md#added-in-batch-s1-4-rez-and-derez-function-table-622-to-625) (every rule and the permission table)
+- Read with: [lsl-coverage.md](../../lsl-coverage.md#rez-and-derez-function-table-622-to-625) (every rule and the permission table)
 
 ## Context
 
