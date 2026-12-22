@@ -1,8 +1,8 @@
 # Region crossings
 
 How an avatar, or an object with an avatar on it, crosses from one region to the next in Halcyon, what the region measures of it, how a crossing is checked for smoothness
-from a viewer's side, and the limits found. Handoff brief 63 stage 63a wrote the measurement; stage 63a2 fixed or explained what it found and added a latency mode; stage 63b's design is [ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) (Proposed: authority moves with the crossing message, the controls follow the avatar, no shadow simulation), revised 2026-11-22 to use the existing grid-key channel between regions (the owner runs every region on a grid, so a region is trusted; ADR 0046's signed requests are shelved and 63c does not wait for them); stage 63c, the build, has begun: stage 63c-0 (the harness measures what the ADR targets) is done and its numbers are in "What ADR 0045 targets, measured" below; 63c-1 to 63c-4 are not.
-The sequence of avatar transit is also in [transit/avatar_transit_sequence.txt](transit/avatar_transit_sequence.txt), the developer notes of the InWorldz period; this page is read from the code as it is now.
+from a viewer's side, and the limits found. The design target is [ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) (Proposed: authority moves with the crossing message, the controls follow the avatar, no shadow simulation), which uses the existing grid-key channel between regions (the owner runs every region on a grid, so a region is trusted; ADR 0046's signed requests are shelved). What the harness measures of what the ADR targets is in "What ADR 0045 targets, measured" below.
+The sequence of avatar transit is also in [transit/avatar_transit_sequence.txt](transit/avatar_transit_sequence.txt), the developer notes of the InWorldz period; this page is read from the code.
 
 ## What a crossing is, step by step
 
@@ -18,7 +18,7 @@ An avatar on foot or flying (the avatar crossing; file names are under `src/Halc
    (`Suspend()`), the capability traffic paused, and the UDP updates paused and flushed** (`Connection/AvatarConnection.TransitStateChange`). From here nobody simulates the avatar until the neighbour has made it a root agent.
 4. **Child presence** (`SendStates/SendAvatarState`). If the avatar has no presence in the neighbour yet it is made (`EstablishPresenceOnRegionLocked`); normally it has one already.
 5. **Child agent update** (`SendChildAgentUpdate2`). The avatar's state (`AgentData`: position in the neighbour, velocity, controls, appearance, animations, the seat), its **attachments serialized with their scripts stopped**
-   (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes, since handoff brief 64 stage b), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
+   (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
    a PUT). The neighbour (`Scene.IncomingChildAgentDataUpdate2`) authorizes the avatar (region and parcel access), applies the state to the child agent (`ChildAgentDataUpdate2`) and **answers at once**; it then, on another thread,
    **releases the avatar** with a call to the departing region (`ScenePresence.ConfirmHandoff(false)`; the address is the one the neighbour resolves for the region, not the callback address in the message), which is what the source waits for.
 6. **Hand off.** The source makes its presence a child (`MakeChildAgent`), queues **`CrossedRegion`** on the viewer's event queue (`EventQueueHelper.CrossRegion`: the neighbour's address, seed capability, the position in it),
@@ -63,10 +63,10 @@ The crossing's total (`halcyon.region.crossing.duration`, outcome `completed`) i
 `object` (the object's own crossing, which contains its avatars' waits). Outcomes: `completed`; `failed` (refused before anything changed: `precheck`); `rolled_back` (it began and went wrong: `presence`, `denied`, `unavailable`,
 `update_failed`, `queue`, `timeout`, `object_failed`, `error`); `returned_home` (an object returned after 100 failures). Teleports are not measured.
 
-## What the region checks on arrival (handoff brief 64 stage b)
+## What the region checks on arrival
 
-The neighbour that receives a crossing no longer believes everything the departing region sends (the reasoning is in [security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)).
-What that costs a crossing, measured on 2026-11-22 against the baseline below:
+The neighbour that receives a crossing does not believe everything the departing region sends (the reasoning is in [security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)).
+What that costs a crossing, measured against the baseline below:
 
 - **The session check is not on a crossing's path.** A crossing updates a child agent the neighbour already holds, so there is no arrival to verify (the check is made when the child agent is created, at a login, a teleport
   or when the avatar first comes near a region; a confirmed session is kept 10 s, so the child agents of one move cost one question). The question to the user server, measured with a real user server and a logged-in avatar on the
@@ -74,45 +74,45 @@ What that costs a crossing, measured on 2026-11-22 against the baseline below:
   agent, once per avatar and 10 s, and never more than the 3 s bound.
 - **The phases of a crossing are the baseline's.** A run of the whole fixture (4 crossings each way per scenario) on a machine that was not quiet (the load was 1.9 to 10 during it, and another run of the fixture overlapped its first
   minutes) gave medians of `child_update` 1.2 to 1.4 ms, `handoff` 0.5 to 0.6 ms, `finish` 0.1 ms, and in the region entered `receive` 0.0 to 1.0 ms, `viewer_arrival` 1.2 to 1.4 ms, `upgrade` 0.3 ms and `complete_movement` 0.4 ms:
-  the baseline's 1.1 to 1.4, 0.5 to 0.8, 0.1, 0, 1.2, 0.2 to 0.3 (`prepare` was 7 to 22 ms against 14 to 20, which is the machine's load: it is the source's stop of the avatar's traffic and physics, which stage b does not touch).
+  the baseline's 1.1 to 1.4, 0.5 to 0.8, 0.1, 0, 1.2, 0.2 to 0.3 (`prepare` was 7 to 22 ms against 14 to 20, which is the machine's load: it is the source's stop of the avatar's traffic and physics, which the arrival checks do not touch).
   The guard held for the walk, run, jump, boosted fly and every vehicle scenario. **One crossing of `Flying` failed its limit once** (fly west, a speed change of 3.14 m/s against the limit 2.65; the baseline's largest was 1.54; the west
   fly speed is the unexplained 30 m/s of "Known limits", item 2, and the run overlapped another); the same fixture passed when run again alone (4 crossings each way), so it is recorded as a flake of that known limit and not as a
   change.
-- **What does add time is elsewhere.** A script-holding object or attachment is compiled again on the receiving region (the compiled bytes are no longer sent): the object arrives as before and its scripts start after the
+- **What does add time is elsewhere.** A script-holding object or attachment is compiled again on the receiving region (the compiled bytes are not sent): the object arrives as before and its scripts start after the
   compile, the first time the script runs in that region process. The vehicle scenarios, whose script holds the sled's motor, were clean at the baseline's limits. A crossing checks an object's owner against the user service,
   which caches a profile for five minutes: the first crossing of an owner's object in a region costs one profile read, the rest none.
 
-### What the review of stage b added to the arrival (not measured on a grid)
+### What else the arrival reads (not measured on a grid)
 
-These were added after the measurements above, and the machine they were written on could not run the grid (no containers), so **none of the figures below is a measurement of a crossing**; the 63a numbers above are the
-baseline to compare against when the viewer tests are next run.
+These costs have not been measured on a grid, so **none of the figures below is a measurement of a crossing**; the baseline above is
+what to compare against when the viewer tests are next run.
 
 - **Each attachment of an arriving avatar costs one read of the inventory store** (its item must be the avatar's own object, [security.md](security.md#found-in-review-of-stage-b-and-fixed)): an indexed read by id, a few
   tenths of a millisecond to a millisecond against a database on the grid's network, so some 1 to 15 ms for an avatar with 5 to 15 attachments. It is part of the `attachments` phase (which contains the rezzing, itself
   several writes per attachment), which runs **before** the release call, so it lengthens the arrival by that much. There is no cheaper source: no inventory is kept in memory (ADR inventory/0002 point 8), and an
   inventory read that fails drops that attachment and does not wait. If `attachments` grows in the next run of the fixture, the reads are the first thing to batch (the MySQL storage has no multi-item read yet).
-- **The release call no longer waits on the grid server when the departing region is a known neighbour** (it was already free then), and when it is not, the record resolved at arrival (in the background) is used; the
+- **The release call does not wait on the grid server when the departing region is a known neighbour**, and when it is not, the record resolved at arrival (in the background) is used; the
   retry that follows a failed resolution runs on a background thread.
 - **A teleport's circuit carries no group table** (the region sets it to null on arrival, so that the sender's word about powers is never applied), so `LLClientView.Start()` reads the avatar's group memberships from the
-  groups database once per teleport arrival (before stage b a teleport arrival used the table the sender put in the circuit and made no read), and a child agent update that names an active group the avatar is not in
+  groups database once per teleport arrival, and a child agent update that names an active group the avatar is not in
   costs at most one more per 10 s. Neither read is measured.
 
-## Chat across a border (handoff brief 110)
+## Chat across a border
 
 **What a resident sees.** Two avatars a few metres apart on either side of a region border hear each other's whisper, say and shout, and a script's `llWhisper`, `llSay` and `llShout`; a script's `llListen` in one region hears chat
-spoken in the next, on channel 0 and on any other channel, with the usual filters. Second Life does the same for avatars and objects (measured by the owner on 2026-11-29). Whether its listens hear across a border has **not** been measured: it is
+spoken in the next, on channel 0 and on any other channel, with the usual filters. Second Life does the same for avatars and objects (measured). Whether its listens hear across a border has **not** been measured: it is
 built as the common pattern of relays on a private channel (*Recalled*), and a measurement may turn it off. It stays in its own region, as in Second Life: `llRegionSay`, `llRegionSayTo`, `llOwnerSay`, the debug channel, typing and sensors (a sensor does not
 see an avatar across a border; `llRegionSay` on channel 0 is refused).
 
 **How far.** A line goes to each neighbouring region whose square is within the distance of its kind of the speaker, measured in the plane: a speaker near a corner reaches up to three neighbours. **A distance larger than a
 region's width still reaches only the eight regions around the speaker's**, never a region two away (with `[Chat] say_distance = 600` a say reaches the regions around the speaker's, and not a region two away). The receiving region applies its own
-distances to its own avatars and listens. The obsolete chat type 3 is a say (it used to have no range at all). Distances: [configuration.md](configuration.md#chat).
+distances to its own avatars and listens. The obsolete chat type 3 is a say. Distances: [configuration.md](configuration.md#chat).
 
-**How.** In the same process the regions already heard each other's avatars (nothing is sent; a neighbouring region's listens now hear it as well, directly). To a neighbour in another process the sending region puts the line on an
+**How.** In the same process the regions already heard each other's avatars (nothing is sent; a neighbouring region's listens hear it as well, directly). To a neighbour in another process the sending region puts the line on an
 ordered queue for that neighbour (256 lines; when it is full the oldest is dropped and counted) and sends one `POST /chat/` per line, in order ([security.md](security.md#chat-relayed-between-regions-handoff-brief-110) has the
 endpoint and every check). A neighbour of the previous minor has no endpoint: its `404` is "not there", the line is dropped as it always was, and it is not asked again for 60 s (ADR 0047). `[Chat] relay_across_borders = false` switches the whole thing off.
 
-**The rate.** A queue sends one request at a time, so a queue's rate is one over the time of a round trip. **Measured (2026-11-29, one queue to one neighbour over the loopback, an endpoint with no limit, 2,000 lines three times):
+**The rate.** A queue sends one request at a time, so a queue's rate is one over the time of a round trip. **Measured (one queue to one neighbour over the loopback, an endpoint with no limit, 2,000 lines three times):
 2,982, 3,270 and 3,059 messages a second, about 0.3 ms a line** (`ChatRelayRateMeasurement`, an explicit test); across a network it is one over the round trip, 1,000 a second at 1 ms, 100 a second at 10 ms. **The receiving region takes
 200 a second from one neighbour** (400 from all together). Before a line is queued it must pass **its speaker's own bucket**: an object (by its key) may say 20 lines at once and then 10 a second, an avatar 40 at once and then 20 a second,
 counted once however many neighbours the line reaches; a script that shouts in a loop beside a border is held to that and costs the sender one small request per line it lets through, never more, and cannot fill the lane that
@@ -120,7 +120,7 @@ an avatar's lines share with it (all channels use one queue to a neighbour). **W
 by a bucket, a full queue, a refusal or a neighbour that is not there, is counted (`halcyon.region.chat.dropped`, [metrics.md](metrics.md)). Ordinary chat is a handful of lines a minute. The rate was measured on a busy machine at
 2,300 to 3,300 a second.
 
-**What it does not do (yet).** A parcel's "Avatars on other parcels can see and chat with avatars on this parcel" is not offered or obeyed: until the per-parcel control (a later 10.x), **a land holder cannot stop chat leaving a parcel at a
+**What it does not do (yet).** A parcel's "Avatars on other parcels can see and chat with avatars on this parcel" is not offered or obeyed: **a land holder cannot stop chat leaving a parcel at a
 region border**, which is Second Life's default. The same applies to chat between parcels inside one region.
 
 ## The check
@@ -160,11 +160,11 @@ Read in the source of the three target viewers (Documented, not run; nothing cop
 
 ## The scenarios and the baseline
 
-(The numbers in this section are the measured baseline of handoff brief 63 stage 63a; the thresholds of the guard are in the constants block `Guard` of `CrossingMeasurement.cs`.)
+(The numbers in this section are the measured baseline; the thresholds of the guard are in the constants block `Guard` of `CrossingMeasurement.cs`.)
 
 Each scenario crosses the border east (A to B) and west (B to A), once per session, 10 times each way in the full fixture:
 
-**Since brief 79b the walk, the run and a jump's speed come from the avatar's legs (1.57 m/s walking and 3.14 running at the middle sliders: [physics-validation.md](physics-validation.md#realistic-physics-the-avatar-brief-79b-adr-physics0007)); the speeds in the scenarios and measurements below, 3.84 and 7.68 m/s, are those before it and the viewer run has to re-baseline them. Flying is still 15.36 m/s.**
+**The walk, the run and a jump's speed come from the avatar's legs (1.57 m/s walking and 3.14 running at the middle sliders: [physics-validation.md](physics-validation.md#realistic-physics-the-avatar-adr-physics0007)); the speeds in the scenarios and measurements below, 3.84 and 7.68 m/s, were measured before that and the viewer run has to re-baseline them. Flying is 15.36 m/s.**
 
 | Scenario | What it does | Starts |
 | --- | --- | --- |
@@ -195,10 +195,10 @@ read into the table next to it. Written, by each fixture on its own (there is no
 
 ### The baseline
 
-Stage 63a measured 360 crossings (three runs on 2026-11-22: two of 4 each way on a quiet machine, loads 2.11 and 2.19, which set the limits of the guard, and one of 10 each way that started at a load of 22, inside every limit): **all clean**, with the limits below.
-Stage 63a2 fixed the run state and the flight towards -x (see "What the first measurement found") and measured again, so **this is the corrected baseline**: one run of the whole fixture, **4 crossings each way per scenario**, 8 per scenario, with a
+The limits of the guard come from 360 crossings (three runs: two of 4 each way on a quiet machine, loads 2.11 and 2.19, which set the limits, and one of 10 each way that started at a load of 22, inside every limit): **all clean**.
+**The baseline below** is one run of the whole fixture with the run state and the flight towards -x as described in "What the first measurement found": **4 crossings each way per scenario**, 8 per scenario, with a
 harness that sends what a viewer sends (every forward key with `FAST_AT`, the boost as Always Run). It started at `/proc/loadavg` 3.06 after a wait of 120 s for a quiet machine; **another worktree's viewer tests ran during it**, and the load at the vehicle
-10, 20 and 40 m/s crossings was 3 to 37 (the last column; every crossing's load is in `runs.csv`), so the vehicle rows are a witness of the spread and not a quiet baseline: they are inside the 63a limits all the same. (min / median / max)
+10, 20 and 40 m/s crossings was 3 to 37 (the last column; every crossing's load is in `runs.csv`), so the vehicle rows are a witness of the spread and not a quiet baseline: they are inside the limits all the same. (min / median / max)
 
 | scenario | crossings | outcomes | pop m | dip m | speed at the border m/s | speed change m/s | border to first update s | longest gap in window s | viewer_arrival ms | load at the crossing |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -213,7 +213,7 @@ harness that sends what a viewer sends (every forward key with `FAST_AT`, the bo
 | vehicle 40 m/s | 8 | 8 clean | 0.56 / 0.71 / 0.98 | 0.00 / 0.00 / 0.00 | 38.23 / 38.63 / 39.00 | +0.59 / +0.93 / +1.36 | 0.005 / 0.015 / 0.047 | 0.96 / 0.96 / 0.97 | 1.1 / 1.2 / 1.5 | 5.8 to 36.6 |
 | vehicle 20 m/s at 30 degrees | 8 | 8 clean | 0.11 / 0.20 / 0.29 | 0.00 / 0.00 / 0.00 | 19.58 / 19.74 / 19.79 | +0.10 / +0.16 / +0.32 | 0.007 / 0.027 / 0.043 | 0.94 / 0.96 / 0.99 | 1.1 / 1.4 / 5.5 | 1.6 to 4.0 |
 
-What changed from 63a: **running and jumping keep their speed** (7.68 m/s before and after, in all 16; it was 7.68 to 3.84), **a flier goes at 15.36 m/s in both directions, boosted or not** (it was 15.36 east and 30.72 west), so the flying pops are smaller than 63a's. The
+**Running and jumping keep their speed** (7.68 m/s before and after, in all 16), **a flier goes at 15.36 m/s in both directions, boosted or not**. The
 regions' side of these 80 crossings (the debug lines, the median of each phase, in milliseconds; an avatar and a seated avatar alike): `prepare` 16 to 18 (the checks, `Suspend()` of the physics, `PauseUpdatesAndFlush` of the circuit; 0.4 to 124 over the runs), `child_update` 1.3,
 `handoff` 0.5, `finish` 0.1, and in the region entered `receive` 0, `viewer_arrival` 1.2, `upgrade` 0.2 to 0.3: **a crossing takes the leaving region about 18 ms in all (2 to 32; a seated one, 5 to 142)**. **That is on loopback, with one
 viewer, in two regions on one machine: the best case of the regions' own work.** Where the time goes is `prepare`, the stop of the avatar's traffic and physics, not any wait on the neighbour or the viewer. What a network does is in "Latency".
@@ -247,15 +247,14 @@ public static readonly Limits VehicleAngled = new Limits(0.95, 0.35, 0.85, 0.18,
 public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN);
 ```
 
-A 400 ms delay put into the source's handoff, as a test of the guard, made a walk fail with a pop of 1.6 m (limit 0.65) and 0.48 s from the border to the first update (limit 0.22); it was taken out again. The pop of an avatar or a
-vehicle in flight carries the harness's own scheduling noise (60 ms of the viewer's clock is 1.8 m at 30 m/s), which is why the flying limits are wide. **Speed change** was not guarded for running and jumping in 63a, because a runner dropped to walking
-speed at the border; since the fix of 63a2 both are guarded at the floor, 0.3 m/s, over a baseline of 0.00 (their two `[Explicit]` characterisations are gone). A guard also holds **the speed at the border to a range of about 5 per cent
+A 400 ms delay put into the source's handoff, as a test of the guard, made a walk fail with a pop of 1.6 m (limit 0.65) and 0.48 s from the border to the first update (limit 0.22). The pop of an avatar or a
+vehicle in flight carries the harness's own scheduling noise (60 ms of the viewer's clock is 1.8 m at 30 m/s), which is why the flying limits are wide. **Speed change** is guarded for running and jumping at the floor, 0.3 m/s, over a baseline of 0.00. A guard also holds **the speed at the border to a range of about 5 per cent
 either side of the speed the region gives**: 3.4 to 4.3 m/s for walking, 7.1 to 8.3 for running and jumping, 14.4 to 16.4 for flying with or without the boost. It is what would have caught a flier going at twice its speed in one direction.
-The 63a limits of the flying scenarios (pop, speed change) come from runs in which a flier going west went at 30.7 m/s and had larger pops; they were not tightened when the speed came back to 15.36 m/s.
+The limits of the flying scenarios (pop, speed change) come from runs in which a flier going west went at 30.7 m/s and had larger pops, so they are wider than a flier at 15.36 m/s needs.
 
-## What the first measurement found, and what became of it (stage 63a2)
+## What the first measurement found, and what became of it
 
-Stage 63a listed two oddities; the owner asked for both to be fixed or explained. Both are now understood.
+The first measurement found two oddities, both understood.
 
 ### A running avatar dropped to walking speed at the border (fixed)
 
@@ -268,7 +267,7 @@ A test of the presence checks it (`AvatarPhysicsStateTests`). The state a new ch
 | flying | yes: `AddToPhysicalScene(isFlying)` |
 | velocity | yes: the character starts at the presence's velocity |
 | rotation, height, constant forces | yes |
-| always run | **was not; now it is** |
+| always run | **yes: the presence's run state** |
 | the air brakes (the stop control), the flying flag from the controls, force fly and no fly | no, and need not be: `HandleAgentUpdate` sets them from the controls on the avatar's first update after the crossing (`m_newPhysActorNeedsUpdate` forces that update) |
 | the sit state | not a character's state: a seated avatar has no character |
 | a speed modifier (`SpeedModifier`) | set only for a bot, which never crosses |
@@ -278,14 +277,14 @@ resident who ran across a border walked for about one round trip and then ran ag
 
 ### An avatar flying west went at twice its speed (fixed; a server bug)
 
-The 63a baseline had a flier at 15.4 m/s going east and 30.7 m/s going west, boosted or not. The cause was in the physics, not in the harness and not in the viewer's controls: a trace of the region showed the control code asking for 15.36 m/s in
+The first baseline had a flier at 15.4 m/s going east and 30.7 m/s going west, boosted or not. The cause was in the physics, not in the harness and not in the viewer's controls: a trace of the region showed the control code asking for 15.36 m/s in
 both directions (`AddNewMovement`: the 3.84 m/s of walking times 4 for a flier), and `JoltCharacter` moving the avatar by twice what it asked for towards -x. `AddAvatarsTouched` takes the contacts the Jolt controller has at the end of a
 move and, for each that is another avatar, records a hit so that the touch lasts; `ProcessHits` pushes an avatar that was walked into by the mover's move. It never asked whether the contact was **the avatar's own inner body**: that body sits where the
 controller is, so the contact is a deep overlap whose direction Jolt picks arbitrarily, and this one points towards -x. The avatar was therefore "walking into itself" whenever it moved towards -x: it was pushed by its own move
-once more on the next step (`_pushedBy`, which brief 79d replaced by the mass-based shove of `ShovedBy`), twice the distance and the speed (`vColl` was exactly one more step in the trace). Why the contact is kept only towards -x was not taken further than that the direction of such a deep overlap is arbitrary (the contact normal was (-0.999, 0.048, 0) in the region and (-0.79, -0.61, 0) in the physics test);
-a walker and a runner on the ground were not seen to be affected, in the harness or in a physics test. The avatar now skips its own body. A physics test flies an avatar east and west from the same place and compares the first second (it was 12.68 m west against 12.05 m east before the fix, and the extra is one step). The guards of the flying scenarios now include the speed at the border (15.36 m/s, in both directions).
+once more on the next step twice the distance and the speed (`vColl` was exactly one more step in the trace). Why the contact is kept only towards -x was not taken further than that the direction of such a deep overlap is arbitrary (the contact normal was (-0.999, 0.048, 0) in the region and (-0.79, -0.61, 0) in the physics test);
+a walker and a runner on the ground were not seen to be affected, in the harness or in a physics test. The avatar skips its own body. A physics test flies an avatar east and west from the same place and compares the first second (without the skip it was 12.68 m west against 12.05 m east, and the extra is one step). The guards of the flying scenarios include the speed at the border (15.36 m/s, in both directions).
 
-### The fly boost (the region does not apply one; the harness asked the wrong way; the question for the owner is below)
+### The fly boost (the region does not apply one)
 
 How a viewer asks (read in `llagent.cpp` of Firestorm, Cool VL Viewer and Kokua, the same in all three): **every forward key sets `AGENT_CONTROL_AT_POS | AGENT_CONTROL_FAST_AT`** (`LLAgent::moveAt`; `moveUp` sets `FAST_UP` the same way), whatever
 the speed; **running, and a boost, is not a control flag at all but the `SetAlwaysRun` message** (`LLAgent::sendWalkRun`: the Always Run setting, or the temporary run of the Shift key and of a double tap), sent when it changes and again at each
@@ -294,13 +293,12 @@ region change. The viewer scales nothing itself. So a boost in flight is "Always
 What the region does with it: `ScenePresence.AddNewMovement` multiplies the 3.84 m/s of walking by 4 for a flier, with or without a run state; `JoltCharacter.VTargetWithRunAndRamp` doubles the target only for an avatar that is running **and not flying**.
 The `FAST_*` flags are not read anywhere. So **the region gives a flier 15.36 m/s however it is asked: a boost is not applied**, as designed in the code Halcyon took over (a walker 3.84, a runner 7.68, a flier 15.36).
 
-The harness (63a) sent only `FAST_AT` and left Always Run off, so its "boost" asked for nothing a viewer ever sends. It now sends what the viewer sends (Always Run on while flying, and `FAST_AT`/`FAST_UP` with every key); the result is the
-same 15.36 m/s, in both directions, which is what the code says. Whether **Second Life** gives a flier more with run on is not something the viewers' source tells (the viewer only sends the state); what Second Life gives a flier with run on is not known here (Recalled at best, not verified), and the owner's own check settles it (the question in [viewer-validation.md](viewer-validation.md)). If SL does boost, the change is one line in `VTargetWithRunAndRamp` and
-`AddNewMovement` plus a guard; the target speed is the thing to learn from SL, so nothing was changed without it.
+The harness sends what the viewer sends (Always Run on while flying, and `FAST_AT`/`FAST_UP` with every key); the result is 15.36 m/s, in both directions, which is what the code says. Whether **Second Life** gives a flier more with run on is not something the viewers' source tells (the viewer only sends the state); what Second Life gives a flier with run on is not known here (Recalled at best, not verified), and the owner's own check settles it (the question in [viewer-validation.md](viewer-validation.md)). If SL does boost, the change is one line in `VTargetWithRunAndRamp` and
+`AddNewMovement` plus a guard; the target speed is the thing to learn from SL, so nothing is changed without it.
 
 ## Latency
 
-The 63a harness is on loopback, so the window in which nobody simulates the avatar (steps 3 to 9 above) is as short as it can be. Stage 63a2 gave the harness a network. **How it is done: a delay hook in the test client**
+The harness is on loopback, so the window in which nobody simulates the avatar (steps 3 to 9 above) is as short as it can be. It has a network model. **How it is done: a delay hook in the test client**
 (`CrossingLatency`, in `tests/Halcyon.ViewerTests/`), not a proxy: LibreMetaverse 3.3.0 connects to the addresses the regions announce (login response, event queue), so a relay would have to rewrite them and the regions' own HTTP traffic would pass it too.
 With a one-way delay of *L* (and optional jitter, uniform, plus or minus):
 
@@ -312,7 +310,7 @@ With a one-way delay of *L* (and optional jitter, uniform, plus or minus):
 Not modelled: the acknowledgements and resends of the UDP circuits, the capability requests, a delay that differs between the regions, and loss. Run it with `HALCYON_CROSSING_LATENCY_MS` (default `0,50,100`), `HALCYON_CROSSING_JITTER_MS`, `HALCYON_CROSSING_LATENCY_REPETITIONS` (3 each way)
 and `HALCYON_CROSSING_LATENCY_SCENARIOS` (for example `walk,fly`); it is `[Explicit]` and asserts only that the harness ran. The guards stay at 0 ms.
 
-**The result** (2026-11-22; 3 crossings each way per cell; min / median / max; the load at each crossing is in the last column; **the 50 ms rows of walking, running and flying were measured again on a quiet machine because the first run of them was at a load of 12 to 32**, the table has the second):
+**The result** (3 crossings each way per cell; min / median / max; the load at each crossing is in the last column; **the 50 ms rows of walking, running and flying were measured again on a quiet machine because the first run of them was at a load of 12 to 32**, the table has the second):
 
 | scenario | one-way ms | crossings | outcomes | pop m | dip m | speed change m/s | border to first update s | longest gap in window s | viewer_arrival ms | not simulated (est.) ms | load |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -335,7 +333,7 @@ and `HALCYON_CROSSING_LATENCY_SCENARIOS` (for example `walk,fly`); it is `[Expli
 | vehicle 40 m/s | 50 | 6 | 6 clean | 0.52 / 0.78 / 0.91 | 0.00 / 0.00 / 0.00 | +0.63 / +0.89 / +1.78 | 0.000 / 0.030 / 0.043 | 0.94 / 0.96 / 0.99 | 101 / 101 / 107 | 102 / 103 / 108 | 0.4 to 1.8 |
 | vehicle 40 m/s | 100 | 6 | 6 clean | 0.33 / 0.53 / 0.65 | 0.00 / 0.00 / 0.00 | +0.43 / +0.77 / +1.25 | 0.000 / 0.010 / 0.042 | 0.91 / 0.97 / 1.00 | 201 / 201 / 202 | 202 / 203 / 203 | 2.0 to 4.0 |
 
-**What changes, and what does not** (all 108 crossings of the table, and the 18 they replace, were clean):
+**What changes, and what does not** (all 108 crossings of the table were clean):
 
 - **`viewer_arrival` is two one-way delays plus a millisecond or two**: 1 to 2 ms at 0, 101 to 104 at 50, 201 to 202 at 100 (the event queue carries `CrossedRegion` to the viewer, the viewer's `CompleteAgentMovement` carries it back; on a real network add the long poll's own wait).
   `upgrade` is unchanged (0.2 to 0.3 ms): **the time nobody simulates the avatar is `viewer_arrival` and nothing else grows**. The estimate in the last-but-one column (`child_update + viewer_arrival + upgrade`) is 103 ms at 50 and 203 ms at 100.
@@ -350,13 +348,13 @@ and `HALCYON_CROSSING_LATENCY_SCENARIOS` (for example `walk,fly`); it is `[Expli
   the cause of the flight doubling is fixed and the physics test of a runner passes, so this is another contact (another avatar's body or the avatar's own through a path other than `AddAvatarsTouched`); it is the first thing to look for if a runner's speed is seen to jump after a crossing.
 - The pop of a flier at 0 ms has a **dip of -55.9 m** in one crossing and -2.8 m at 50 and 100: negative means the avatar rose in the window (the harness's climb, which ends when the avatar's height is reported, ended later), not a fall.
 
-For stage 63b: what a better crossing would shorten is **`viewer_arrival`**, which is the network and cannot be shortened from the servers, and what it would improve is **the window's blindness**: the old region could keep simulating the avatar (and use the controls it receives) until the new region has it, or the viewer's controls could
+What a better crossing would shorten is **`viewer_arrival`**, which is the network and cannot be shortened from the servers, and what it would improve is **the window's blindness**: the old region could keep simulating the avatar (and use the controls it receives) until the new region has it, or the viewer's controls could
 be sent to the new region as soon as it is told of it. The viewers' behaviour (`process_crossed_region` sends `CompleteAgentMovement` at once; the controls keep going to the old region until `AgentMovementComplete`) is in "What the viewers do at a border".
 
-## What ADR 0045 targets, measured (handoff brief 63c-0)
+## What ADR 0045 targets, measured
 
 [ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) targets what the guards above do not drive: a control change inside the crossing window, where `prepare`'s time goes, a vehicle's transit time and how the viewer's one-second cap is approached.
-Stage 63c-0 measured them, with **no change to what a crossing does**: the regions gained debug lines and the harness gained scenarios. Everything below was run on 2026-11-22 and 23 on the harness's two regions of one machine, a headless viewer, one session per
+The harness's scenarios and the regions' debug lines measure them, and change nothing a crossing does. Everything below was run on the harness's two regions of one machine, a headless viewer, one session per
 crossing, **3 crossings each way per cell** (min / median / max where there are several), through the latency hook of "Latency" for the delays. The load is the one-minute average read at the start of each crossing (the owner's desktop session and
 idle processes were running; no other test run, but a compile server of another worktree ran for part of the first run, which is where the highest loads below come from). **Measured** means a number read from a crossing's regions or the viewer; **inferred** means worked out from measured ones.
 
@@ -374,17 +372,17 @@ mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~
 HALCYON_CROSSING_LATENCY_MS=250 HALCYON_CROSSING_LATENCY_SCENARIOS="walk,fly,vehicle 40 m/s" mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~TheScenariosWithLatency" ...
 ```
 
-The regions' new debug lines (the agent's or object's id and numbers only, [AGENTS.md](../AGENTS.md) rule 14 and the never-log rules): `[CROSSING]: <agent> controls <flags in hex> applied at <Unix ms>` when `ScenePresence.HandleAgentUpdate` applies a change of control
+The regions' debug lines (the agent's or object's id and numbers only, [AGENTS.md](../AGENTS.md) rule 14 and the never-log rules): `[CROSSING]: <agent> controls <flags in hex> applied at <Unix ms>` when `ScenePresence.HandleAgentUpdate` applies a change of control
 flags (the time is the machine's clock, which the harness shares); `[CROSSING]: <object> object transit: <ms> from the suspend to the send, <ms> from the receipt to the add` in the region an object enters, and `[CROSSING]: object interpolated for <ms> from its receipt` from
-the physics (no id: the physics actor has none yet when it runs); `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` when a script started from a crossing is running (the time was added in brief 63d). The object's message gained one optional protobuf field (5, the milliseconds the sender had
-the object suspended before it wrote the message: a duration, so that no clock has to agree; it is not read for the interpolation until 63c-4), and the avatar's `prepare` is recorded in two halves, `suspend` and `flush` (the catalog row in [metrics.md](metrics.md)).
+the physics (no id: the physics actor has none yet when it runs); `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` when a script started from a crossing is running. The object's message has one optional protobuf field (5, the milliseconds the sender had
+the object suspended before it wrote the message: a duration, so that no clock has to agree; it is not read for the interpolation), and the avatar's `prepare` is recorded in two halves, `suspend` and `flush` (the catalog row in [metrics.md](metrics.md)).
 
 ### Where `prepare` goes: the flush is the callback's wait (hypothesis confirmed)
 
 ADR 0045 point 4 read `LLUDPClient.FireQueueEmpty` (`MIN_CALLBACK_MS` 30) and inferred that `PauseUpdatesAndFlush` waits 0 to 30 ms for the circuit's next queue-empty callback whatever the queue holds. **Measured**: of the 30 avatar crossings on foot and in flight of the guards' run (loads 1.0 to 28.8,
 median 2.7; the run's other 30 are seated avatars and a vehicle's), `suspend` (the checks and the physics suspend, queued to the physics thread and not waited for, and the pause of the capability traffic) took 0.0 to 0.7 ms (median 0.0) and `flush` 0.4 to 29.7 ms (median 19.4, mean 16.9),
 spread over the whole 0 to 30 ms (4, 2, 5, 4, 9 and 6 crossings in the 5 ms steps from 0), with nothing above 30; `prepare` is the sum, 0.4 to 29.8 ms (median 19.4). The stop of the leaving region is **the wait for a timer, not work**: the 14 to 20 ms median of 63a is the middle of a uniform wait of up to 30 ms. A seated avatar's `suspend` is
-2 to 3 ms (the wait for the object to exist in the neighbour is in it) and its `flush` the same 0 to 30 ms. This is the input of stage 63c-1 (signal the flush as soon as the queue is empty: the target is `prepare` at most 3 ms).
+2 to 3 ms (the wait for the object to exist in the neighbour is in it) and its `flush` the same 0 to 30 ms. The target of ADR 0045 is `prepare` at most 3 ms, by signalling the flush as soon as the queue is empty.
 
 ### The object's transit time is not the 40 m/s pop's excess (hypothesis refuted for a warm process)
 
@@ -398,9 +396,9 @@ and the turn run's vehicle crossings (0 ms; the sender's and the receiver's part
 | vehicle 20 m/s, 10, 5 (guards) | 0.5 / 0.8 / 25.0 (20); 0.6 / 1.1 / 25.2 (10) | 1.0 / 2.0 / 62.0 (20); 1.0 / 2.0 / 64.0 (10) | 1.0 / 1.5 / 61.0 (20) | |
 | the first crossing of a fresh region process (the cold ones above) | 10 to 25 | 22 to 68 | 20 to 67 | 0.4 to 1.0 m at 40 m/s |
 
-**The sender's part, the one the dead reckoning does not count today, is 0.5 ms warm**: 0.02 m at 40 m/s. The pop's excess of 0.1 to 0.2 m is not the object's transit time: 63c-4's carrying of it would move the object by 0.02 m. The region entered's own part is already counted
+**The sender's part, the one the dead reckoning does not count today, is 0.5 ms warm**: 0.02 m at 40 m/s. The pop's excess of 0.1 to 0.2 m is not the object's transit time: carrying it would move the object by 0.02 m. The region entered's own part is already counted
 (the interpolation runs from the receipt, 1 ms). **What is large is the first object crossing in a region process**: 25 ms to the send and 62 to 68 ms from the receipt (the serializer and the physics are warming up), and an avatar's first `child_update` of the same kind of process is up to 100 ms (the guards'
-`max` of `child_update` 95 to 105 ms for the vehicle 20 and 10 m/s runs is that first crossing). That is a cost of the first crossing of a region process, not of the design; if ADR 0045's row for the vehicle's pop (target: at most its steady pop plus 0.2 m) is not met after 63c-4, **this row is re-opened, not relaxed** (the ADR's own rule), and
+`max` of `child_update` 95 to 105 ms for the vehicle 20 and 10 m/s runs is that first crossing). That is a cost of the first crossing of a region process, not of the design; if ADR 0045's row for the vehicle's pop (target: at most its steady pop plus 0.2 m) is not met once the design is built, **this row is re-opened, not relaxed** (the ADR's own rule), and
 the cold start is the next suspect.
 
 
@@ -429,12 +427,12 @@ retried is counted in the outcomes of the artifact (**none was**: all 108 comple
   of which only the 2L (plus the work) is beyond the control's own delay: 3L in the harness's accounting (a control that arrives at the old region at the border was sent L before it; "from the viewer's change to the region applying it, minus L" is then 3L + the work). It is a refinement of the inferred figure, not a refutation of its size.
 - **The extra overshoot at the worst timing is the ADR's number**: flier **+2.46 m at 50 ms and +4.69 m at 100 ms** (inferred 2.6 and 4.9), walker **+0.53 and +1.20 m** (inferred 0.6 and 1.2). **A stop decided when the viewer sees the body 1 m past the border (b) loses less: +0.36 and +1.08 m (flier), +0.02 and +0.14 m (walker)**, because by then the viewer's own region is about to change.
   The extra overshoot is, to a good approximation, the speed times the blackout (15.36 m/s x 0.30 s = 4.6 m).
-- **The target** (ADR 0045: extra overshoot at most 0.3 m + speed x 0.05 s: 1.1 m for the flier, 0.3 m for the walker; controls blackout at most 50 ms) **is not met today at the worst timing at 50 ms and 100 ms** (fliers +2.46 and +4.69 m, walkers +0.53 and +1.20 m, blackouts 152 and 300 ms) **and is met at 0 ms**. Stages 63c-2 and 63c-3 are the ones to close it.
+- **The target** (ADR 0045: extra overshoot at most 0.3 m + speed x 0.05 s: 1.1 m for the flier, 0.3 m for the walker; controls blackout at most 50 ms) **is not met today at the worst timing at 50 ms and 100 ms** (fliers +2.46 and +4.69 m, walkers +0.53 and +1.20 m, blackouts 152 and 300 ms) **and is met at 0 ms**.
 
 ### A vehicle turned at the border: the script takes the driver's controls through a crossing, and at a delay the turn is late by about 1.5 delays
 
-`crossing-vehicle.lsl` gained a `STEERABLE` variant (the guards' script runs the same lines as before): the sled asks its driver for `PERMISSION_TAKE_CONTROLS` (granted at once for a seated avatar), takes `CONTROL_ROT_LEFT` with `pass_on` true, and when the key goes down it turns left with the angular motor for 0.6 s, once.
-The harness holds the key down for a second (an update every 50 ms) (a) in open air, early enough for the one-second window to end before the border (1.6 x the speed plus the round trip plus 8 m before it) and (b) when the vehicle passes the border by the viewer's own view. **The finding the brief asked for: the vehicle script does
+`crossing-vehicle.lsl` has a `STEERABLE` variant (the guards' script does not use it): the sled asks its driver for `PERMISSION_TAKE_CONTROLS` (granted at once for a seated avatar), takes `CONTROL_ROT_LEFT` with `pass_on` true, and when the key goes down it turns left with the angular motor for 0.6 s, once.
+The harness holds the key down for a second (an update every 50 ms) (a) in open air, early enough for the one-second window to end before the border (1.6 x the speed plus the round trip plus 8 m before it) and (b) when the vehicle passes the border by the viewer's own view. **The finding: the vehicle script does
 receive the driver's controls through a crossing today**: the rider's controls are registered again at its root in the region entered (`ContinueSitAsRootAgent`, `OnCrossedAvatarReady`) and a turn command at the border is taken and turned on in all 12 crossings at 0 ms and all 12 at 100 ms (**the question is not whether, but when**). The heading change and the sideways offset are read **1 s plus two one-way delays after the command**
 (the same time in open air and at the border; the viewer's own clock), 3 crossings each way per cell, 48 crossings, all clean (load 0.6 to 3.9):
 
@@ -467,7 +465,7 @@ The latency characterisation at 250 ms one way for walking, flying and the 40 m/
 
 ### An avatar wearing 10 attachments, 5 with scripts, arrives
 
-(Walking across, 3 each way, 6 crossings; each in a session of its own that first wears the attachments, because **a login restored only one of the attachments a session wore** (found while building this: 10 attached, 1 came back after a log-out and in: the other nine were not in the avatar's stored appearance). Cause, found and fixed by brief 65 R8 (issue 62): the harness attaches objects from the world (`ObjectAttach`), and the region saved the worn list only for an attachment worn from the inventory, so what a login restored was whatever an unrelated appearance save happened to write (`WornAttachmentsLoginTests`: 0 of 5 before, 5 of 5 after); the harness still wears them in each session, which it does not need to any more. Every script is a new asset, so each is compiled for the first time in the
+(Walking across, 3 each way, 6 crossings; each in a session of its own that first wears the attachments (the harness attaches objects from the world with `ObjectAttach`, and the region saves the worn list for such an attachment, so a login restores all of them: `WornAttachmentsLoginTests`). Every script is a new asset, so each is compiled for the first time in the
 region it arrives in; the first crossing east is also the first object crossing into that region process. Load 0.8 to 1.6.)
 
 | crossing | direction | attachments that came | `attachments` phase ms | scripts started | each script's start after its request ms (min / median / max) | the phase plus the longest start ms |
@@ -479,9 +477,9 @@ region it arrives in; the first crossing east is also the first object crossing 
 | 5 | A to B | 10 | 12.2 | 5 | 2 / 8 / 43 | 55 |
 | 6 | B to A | 10 | 8.4 | 5 | 2 / 4 / 43 | 52 |
 
-- **The `attachments` phase of the arrival is 8 to 43 ms for ten attachments** (median 10.6 ms), against the 0.4 ms of 63a's avatar with none and the brief's estimate of 1 to 15 ms (inventory reads are inside it): the first crossing into a fresh region process is 43 ms, the others 7.6 to 29. It runs inside `upgrade`, which runs before the release: it lengthens the time nobody simulates the avatar by that much (up to 43 ms here).
-- **A script is running 2 to 55 ms after its start was asked for** (a crossed script is loaded from its asset and compiled in the region entered since 63b; no bytecode crosses): the first into a region 22 to 32 ms, then 2 to 55 ms, **the whole set 52 to 76 ms after the root began to rez the attachments**. **This does not justify a script pre-warm** (ADR 0045's Alternatives) **or a question about bytecode on the wire** (ADR 0046): a resident whose scripts
-  start 50 to 80 ms after the avatar arrives would not notice it, and a region that has not run a script before does it in 22 to 32 ms each. What it does say is that the last two of the five scripts started 43 to 55 ms after their request in five of the six crossings, which looks like the loader working through them in turn (not checked); with 20 scripted attachments that could be some hundred ms, the number to look at again if a viewer test with many scripted attachments is ever added.
+- **The `attachments` phase of the arrival is 8 to 43 ms for ten attachments** (median 10.6 ms), against the 0.4 ms of an avatar with none and the estimate of 1 to 15 ms (inventory reads are inside it): the first crossing into a fresh region process is 43 ms, the others 7.6 to 29. It runs inside `upgrade`, which runs before the release: it lengthens the time nobody simulates the avatar by that much (up to 43 ms here).
+- **A script is running 2 to 55 ms after its start was asked for** (a crossed script is loaded from its asset and compiled in the region entered; no bytecode crosses): the first into a region 22 to 32 ms, then 2 to 55 ms, **the whole set 52 to 76 ms after the root began to rez the attachments**. **This does not justify a script pre-warm** (ADR 0045's Alternatives) **or a question about bytecode on the wire** (ADR 0046): a resident whose scripts
+  start 50 to 80 ms after the avatar arrives would not notice it, and a region that has not run a script before does it in 22 to 32 ms each. What it does say is that the last two of the five scripts started 43 to 55 ms after their request in five of the six crossings, which looks like the loader working through them in turn (not checked); with 20 scripted attachments that could be some hundred ms, the number to look at with many scripted attachments.
 
 
 ### The spike's bounce, and a harness that stays honest on a loaded machine
@@ -492,19 +490,19 @@ ADR 0045's spike ended with the first stop at the border bouncing 8.5 m back ins
 - **The 8.5 m was a refused crossing's bounce-back.** A crossing that fails after it began puts the avatar back inside the edge by **twice its velocity** (`TransitBeginState`: `pos + (-velocity x 2)`), 7.7 m for a walker at 3.84 m/s, plus the 0.8 m it had gone past the line: 8.5 m. That the spike's walk at the border was refused or rolled back and bounced is the reading that fits the number (the spike's own logs are gone): the bounce of a crossing that did not happen, not a stop.
 - **What stops a crossing, and then the harness, is the machine.** The first attempt at the 250 ms row met loads of 13 to 17 at its third crossing (another process of the owner's machine: the run's own load is about 2 to 4): that crossing "stuck at the border" (the leaving region logged `suspend` and nothing after), a login took **21 s** (`[BASE HTTP SERVER]: Slow handling of 100 POST /xmlrpc/expect_user ... took 21453ms`), and from then on **every login failed with "The requested region is not available and
   no alternative login region could be found. (Grid down?)" for the remaining 15 crossings and 13 minutes, although the load had fallen back to 1.5 to 4**: the same signature as the spike. **Not explained**: CPU load alone does not do it (40 busy loops, a load of 27 to 44 for 2.7 minutes: all 6 stops at the border crossed, in 6 to 62 ms each, nothing refused), so something else that ran on the machine then stalled the regions' HTTP server and left the world broken; the
-  user server's answer says the region was not available, and I did not find why it stayed so.
+  user server's answer says the region was not available; why it stayed so was not found.
 - **What the committed scenarios do about it**: every characterisation starts each crossing only when the one-minute load is under 4 (`WaitForQuietMachine`, at most 20 minutes, `HALCYON_CROSSING_QUIET_WAIT_MINUTES`; the load at each crossing is a column of every table), retries a crossing the harness could not make or a region refused once (and says so in the run's note), counts a refused crossing as refused and not as a stop (the outcome `refused: rolled_back (reason)`), and **stops with a clear failure after three crossings in a row that could not be made** instead of running the
   rest of the cell against a broken world. The guards are unchanged (they assert; a crossing that fails fails them).
 
 ### The cost of the harness additions
 
-The guards' ten tests run in 19.8 minutes (one fixture of four tests each at most 6 minutes; the world starts in about a minute per fixture; **unchanged**: the additions do not touch the guards' path but for a recorder field and the quiet wait, which a guard does not call). The characterisations, on a quiet machine, 3 crossings each way per cell: the stop 25.7 minutes for the open-air and
+The guards' ten tests run in 19.8 minutes (one fixture of four tests each at most 6 minutes; the world starts in about a minute per fixture; the characterisations' additions do not touch the guards' path but for a recorder field and the quiet wait, which a guard does not call). The characterisations, on a quiet machine, 3 crossings each way per cell: the stop 25.7 minutes for the open-air and
 border placements (72 crossings at three delays) and 11.1 for the timed one (36), the turn 24.8 minutes (48 crossings), the attachments 4.1 (6 crossings, each wearing 10 attachments first), the 250 ms row 9.0 (18). About 20 to 25 seconds a crossing on foot, 35 to 50 for a vehicle, 25 more to wear the attachments. None of them is in the viewer run (`[Explicit]`: `CrossingSmoothnessTargetsTests` is listed in the runner's `EXPLICIT_TESTS` with its three tests).
 
-**The guards were run twice on 2026-11-23.** First, all ten, **10 of 10 passed** (19.8 minutes; the load at the 60 crossings 0.98 to 28.8, median 2.7; the one at 28.8 was a stray burst of the owner's machine). Then again on the final harness, with the owner's viewer and another worktree's build running on the machine (the load was 5 to 52 for the whole run, which the brief's "quiet machine" excludes; it was waited for for 20 minutes and did not come): **7 passed and 3 failed**, the
+**The guards were run twice.** First, all ten, **10 of 10 passed** (19.8 minutes; the load at the 60 crossings 0.98 to 28.8, median 2.7; the one at 28.8 was a stray burst of the owner's machine). Then again on the final harness, with the owner's viewer and another worktree's build running on the machine (the load was 5 to 52 for the whole run, which a "quiet machine" excludes; it was waited for for 20 minutes and did not come): **7 passed and 3 failed**, the
 vehicle guards that came after the load rose, **each with the harness's world-broken signature** ("the viewer did not connect", "The requested region is not available ... (Grid down?)"), not with a crossing outside its limits; the three were run again at a load of 3.9 to 19 and **passed**. That is the failure described in "The spike's bounce": a guard does not wait for a quiet machine or retry (it asserts), so on a loaded machine it can fail for the world and not for the crossing; read its failure message before its numbers.
 
-### What this fills in ADR 0045's acceptance table (the "Today" cells; the ADR's own text is not edited, see its "Notes after stage 63c-0")
+### What this fills in ADR 0045's acceptance table (the "Today" cells)
 
 | Measure | Today 0 ms | Today 50 ms | Today 100 ms | |
 | --- | --- | --- | --- | --- |
@@ -518,22 +516,22 @@ vehicle guards that came after the load rose, **each with the harness's world-br
 | Attachments (10, 5 scripted) | `attachments` 7.6 to 43.4 ms; scripts running 52 to 76 ms after the root began to rez | | | **measured**; no pre-warm needed |
 
 
-## Riding a platform across a border (handoff brief 63d, stage A)
+## Riding a platform across a border
 
-The owner's test of 2026-11-27 (a 2 m physical box moved by `llMoveToTarget` over the A/B border) showed three things in Firestorm 7.2.5: alone the platform crossed smoothly; with the owner **standing** on it the avatar "hit a wall at the region boundary and was left behind standing directly on the boundary"; **seated** on it
-there was "a short jerk of the platform motion, like it stopped moving then caught up". Stage A of brief 63d gave the project that platform as test content, a harness that records a ride, and the first read of the code. Stages B (a design: what of a ride survives a crossing, and how a standing rider
-crosses) and C (the build) follow it.
+The owner's test (a 2 m physical box moved by `llMoveToTarget` over the A/B border) showed three things in Firestorm 7.2.5: alone the platform crossed smoothly; with the owner **standing** on it the avatar "hit a wall at the region boundary and was left behind standing directly on the boundary"; **seated** on it
+there was "a short jerk of the platform motion, like it stopped moving then caught up". The project has that platform as test content, a harness that records a ride, and the reading of the code below. What of a ride survives a crossing, and how a standing rider
+crosses, is not designed or built.
 
 ### The platform
 
 The seed world has it in region A (`tools/Halcyon.SeedBuilder/RidePlatform.cs`, the script `deploy/compose/seed/scripts/ride-platform.lsl`, [the test world](../deploy/compose/README.md#the-test-world)): a 2 m by 2 m by 0.4 m box on the lane y = 104, whose centre is at A x 226 (30 m west of the border), with a sign beside it at A 221, 107. It waits at home **non-physical**, and when it is started
 turns physical (rotation locked, buoyancy 1), runs 60 m east (30 m into region B) and back at 2 m/s by a move target held in global coordinates and set every 0.1 s with tau 0.3, which is the owner's script, then turns non-physical again at its home and stops. Its speed, travel and round trips are its description, `<2.0, 60.0, 1.0>`, read each time it starts. It is
 started by a **sit** (click it, "Ride": it leaves 2 s later), by the pie menu's **Touch** or by **`/7062 go`** (it leaves 5 s later: step onto it, a 0.4 m step, and stand still in the middle); `/7062 home` sends it home early. Its home is global, so a restart or a run that ends in the other region cannot creep it. The lane is
-clear of the harness's lanes (y 110 to 130), the trench (rim y 115 to 141) and the build area, and the land under all of it is level 25 m. The owner's checks are the block "Brief 63d" in [viewer-validation.md](viewer-validation.md) and check 62 in [physics-validation.md](physics-validation.md#riding-a-platform-across-a-border-brief-63d).
+clear of the harness's lanes (y 110 to 130), the trench (rim y 115 to 141) and the build area, and the land under all of it is level 25 m. The owner's checks are the block "Riding a platform across a border" in [viewer-validation.md](viewer-validation.md) and check 62 in [physics-validation.md](physics-validation.md#riding-a-platform-across-a-border).
 
 ### What the harness records
 
-`CrossingPlatformTests` (`[Explicit]`, `[NonParallelizable]`, on `CrossingMeasurement`'s world start; characterisations until stage C turns them into guards) logs a viewer in to region A, **rezzes its own platform** (the seed platform's script and description, on the lane y = 80 at A 226; see below for why it is not the seed world's) and records a session: the platform started, 60 m out and back, so each session is an **east and then a west crossing** (the west one is the second crossing of
+`CrossingPlatformTests` (`[Explicit]`, `[NonParallelizable]`, on `CrossingMeasurement`'s world start; characterisations, not guards) logs a viewer in to region A, **rezzes its own platform** (the seed platform's script and description, on the lane y = 80 at A 226; see below for why it is not the seed world's) and records a session: the platform started, 60 m out and back, so each session is an **east and then a west crossing** (the west one is the second crossing of
 the session, which the harness's client does not always complete: [Known limits](#known-limits)). Three fixtures, `HALCYON_CROSSING_LATENCY_REPETITIONS` (3) sessions each, `HALCYON_CROSSING_LATENCY_MS` for the one-way delay:
 
 ```sh
@@ -548,23 +546,23 @@ Each crossing is a row of the table with the platform's series (pop, dip, speed,
 cruise, how long it was under three quarters of it, and the script's times. Beside the tables, `artifacts/crossing/<time>/CrossingPlatformTests/messages/<scenario>-<east|west>-<n>.txt` has **every message the rider's viewer got about the platform and about itself** from a second before the platform passed the border to three after it, in order, with the region
 that sent each: the full, compressed and terse object updates (local id, parent id, position, velocity), the kills, the avatar's animations, the sit response, `CrossedRegion` and `AgentMovementComplete`.
 
-The regions' new debug lines (the object's or item's id and a time only) give the script's side of a crossing: `[CROSSING]: <object> object scripts stopped for the crossing at <Unix ms>` in the region left, `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` (the line of 63c-0, now with its time) and `[CROSSING]: <item> first timer event after the crossing at <Unix ms>` and
+The regions' debug lines (the object's or item's id and a time only) give the script's side of a crossing: `[CROSSING]: <object> object scripts stopped for the crossing at <Unix ms>` in the region left, `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)`  and `[CROSSING]: <item> first timer event after the crossing at <Unix ms>` and
 `[CROSSING]: <object> first llMoveToTarget after the crossing at <Unix ms>` in the region entered. The harness reads them for the platform's table.
 
-### What the code said, and what the messages showed (stages A and A2)
+### What the code said, and what the messages showed
 
-Stage A wrote the fixtures; stage A2 ran them (below). The table says what the code predicted and what the messages showed:
+The table says what the code predicts and what the messages show (the measurements are below):
 
 | | the code | what the messages and the table would show |
 | --- | --- | --- |
 | **h1, the move target freezes** | `JoltPrim.SuspendPhysicsSync` wraps the PID's target into the neighbour's coordinates and **nothing else moves it**; the target is then fixed until the script runs `llMoveToTarget` again. The script is stopped when the transit begins and started after the object is added to the region entered, and it advances its target one step (v x 0.1 s) for each timer event, not for the time that passed, so the dead time (the time since its last tick, the restart, and the first timer event after it) is never made up: the platform decelerates towards a target v x tau (0.6 m) ahead of where it was, then recovers over about tau. The interpolation on arrival moves the object on by the time since the receipt, not by the dead time | the platform's terse updates after the border carry a speed under cruise for a few tenths of a second (the "lowest speed" and "seconds below 3/4" columns), and the script's lines say how long the move target was not updated (stopped to first `llMoveToTarget`). The alone run is the reference: the same dip there makes h1 the platform's own and not the rider's |
 | **h2, B's first update carries a wrong velocity** | the immediate full update to the rider is sent in `Scene.IncomingCreateObject` after the object is added and its scripts are asked for, before the interpolation resumes the physics | the first `ObjectUpdate` from B has a velocity of zero (or far from the last of A) |
 | **h3, a kill or a late update from A after B's** | `Scene.SendKillObject` sends nothing to an avatar in transit (`client.IsInTransit`) and nothing to one for whom the destination is still within its draw distance, so by the code a rider is not sent a kill by this path | a `KillObject` for the platform's local id in A's region after B's first update, or an A terse update after B's |
-| **h4, the rider's own updates change the seat** | not read in stage A | an `ObjectUpdate` of the avatar with parent id 0 or a different parent, or an `AvatarAnimation` that stands the rider, between A's last update and B's first |
+| **h4, the rider's own updates change the seat** | not read | an `ObjectUpdate` of the avatar with parent id 0 or a different parent, or an `AvatarAnimation` that stands the rider, between A's last update and B's first |
 
-### Measured (stage A2, 2026-11-29)
+### What the platform fixtures measured
 
-**What was wrong with the first run of the fixtures.** All three failed before measuring, in two ways, one after the other. (1) The platform was looked up in the visitor's table of objects, which starts listening after the login returns, after the region's first burst of full updates had come: it was never in view. It is now read from the viewer's own table of the region's objects. (2) The seed world's platform **cannot cross in the harness's grid**: its owner is the seed's test account, which the harness's grid does not have, and a region refuses an object whose owner it does not know
+**Why the fixtures read the platform from the viewer's table and rez their own.** (1) The platform is read from the viewer's own table of the region's objects, not from the visitor's table of objects, which starts listening after the login returns, after the region's first burst of full updates has come: a platform looked up there is never in view. (2) The seed world's platform **cannot cross in the harness's grid**: its owner is the seed's test account, which the harness's grid does not have, and a region refuses an object whose owner it does not know
 (`[SCENE]: Object denied entry at ...: the object's owner is not an account the grid knows`): every crossing failed in 2 ms, rolled back, and was tried again each tick. (In the Compose grid the test account exists, so the seed platform crosses there.) The fixture therefore rezzes its own platform as the visitor, with the script of the seed platform and its description, on the lane y = 80 (24 m south of the seed platform, which stays inert). A standing rider is
 logged in 5 m west of it and walks onto its middle before the start. Runs: one machine, other workers' tests active, the load average in each row's `load` column (0.7 to 4.0; the platform's own numbers did not move with it). Region logs at DEBUG (the harness's default), so the `[CROSSING]` lines show.
 
@@ -606,55 +604,54 @@ Other numbers of the seated runs (the guards' columns, platform series): pop 0.0
 - **h3, a kill or a late update from A after B's: no.** No `KillObject` for the platform in any crossing; no update from A after B's first.
 - **h4, the rider's own updates change the seat: no.** The rider's one full update has the platform as its parent and the sit animation is sent once after it; no stand, no other parent.
 
-Not fixed in stage A2: the dip's size is the dead time's, which the owner's grid shows at 90 to 120 ms and a warm harness at 2 to 30 ms, and only one run in twelve of the seated ones shows it; a change to the PID (carry the target on at its last rate of change until the script's first move) is small but its effect was not measured, so it is not made here. The standing case is stage B's.
+Not changed: the dip's size is the dead time's, which the owner's grid shows at 90 to 120 ms and a warm harness at 2 to 30 ms, and only one run in twelve of the seated ones shows it; a change to the PID (carry the target on at its last rate of change until the script's first move) is small but its effect was not measured, so it is not made. The standing case is not built (below).
 
 **Two anomalies for the next reading.** Standing, east, session 3: the platform's first updates from B carry velocities of 497 and 128 m/s (clamped) and positions 15 to 45 m into B within 0.1 s: the platform was thrown, with the avatar still standing in A at 253.8 m, walking at 3 to 4 m/s on it (it was still moving on the platform). Standing, west, session 3: the avatar crossed on its own ahead of the platform at 7.8 m/s (its `CrossedRegion` 59 ms before the platform's arrival) and 23 updates came out of order.
 
-### The latent bug, fixed in stage A: a sitter who could not leave forced the object back twice
+### A sitter who cannot leave refuses the crossing once
 
-`SceneObjectGroup.TestForAndBeginCrossing` checked each sitter in a `ForEachSittingAvatar` lambda, and its `return` left only the lambda: a sitter who could not leave yet (`!CanExitRegion`, or its connections still being established) got the object forced back into the region (`JoltPrim.CrossingFailure`: to 255 minus its half-size), and the crossing started anyway,
-failed `PrecheckCrossing` and forced it back a second time. A ridden object was snapped back 1 to 2 m at the border, again and again, for as long as the check failed. The check is now read out of the lambda: one sitter who cannot leave refuses the crossing once, no transit starts and the object is put back once (`SeatedCrossingRefusalTests`).
+`SceneObjectGroup.TestForAndBeginCrossing` checks each sitter outside the `ForEachSittingAvatar` lambda, so that a `return` leaves the method: one sitter who cannot leave yet (`!CanExitRegion`, or its connections still being established) refuses the crossing once, no transit starts and the object is put back once (`JoltPrim.CrossingFailure`: to 255 minus its half-size; `SeatedCrossingRefusalTests`).
 
-### What is left for stage B
+### What is not built: a standing rider
 
-Stage A changed no behaviour of a crossing but the refusal above, and stage A2 none at all. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is stage B's design and stage C's build.
+The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is not designed or built.
 
-## What a script loses at a crossing, and what it keeps (handoff brief 109)
+## What a script loses at a crossing, and what it keeps
 
-A crossing costs a script little in bytes or compile time (a crossed script ran 2 to 31 ms after its start was requested in a warm region process, 162 ms in the first crossing of a script into one: [Measured (stage A2)](#measured-stage-a2-2026-11-29)). The harm is in the time the script is stopped, between the snapshot of its state in the region left and its first slice in the region entered: what is addressed to the script in that time, and the time itself. `ScriptsAtACrossingTests` (`tests/Halcyon.Scripting.Tests`) lists them with **two real regions of one process, each with its own script engine, loader, scheduler and master thread**: an object with one script is started in the first, stopped as its transit begins (`StartTransit`), its state taken as the object's message takes it, the script unloaded there, and loaded in the second from the state the object carries, with the compiled program taken out of the shared disk cache so that the second region compiles it. A script reports by `llRegionSay` on channel 7; the tests read what it said and when. Nothing here needs Docker or a viewer.
+A crossing costs a script little in bytes or compile time (a crossed script ran 2 to 31 ms after its start was requested in a warm region process, 162 ms in the first crossing of a script into one: [What the platform fixtures measured](#what-the-platform-fixtures-measured)). The harm is in the time the script is stopped, between the snapshot of its state in the region left and its first slice in the region entered: what is addressed to the script in that time, and the time itself. `ScriptsAtACrossingTests` (`tests/Halcyon.Scripting.Tests`) lists them with **two real regions of one process, each with its own script engine, loader, scheduler and master thread**: an object with one script is started in the first, stopped as its transit begins (`StartTransit`), its state taken as the object's message takes it, the script unloaded there, and loaded in the second from the state the object carries, with the compiled program taken out of the shared disk cache so that the second region compiles it. A script reports by `llRegionSay` on channel 7; the tests read what it said and when. Nothing here needs Docker or a viewer.
 
-### What is lost today (Part 1, the 10.x fix is brief 109 Part 2.2)
+### What is lost
 
-The tests of the losses are `[Explicit]` (the repository's convention for a known defect it lists on request: `LslParityTests`): they assert what the fix will deliver and fail today. Run them with `mise exec -- dotnet test tests/Halcyon.Scripting.Tests --filter "Name=<the test's name>"`.
+The tests of the losses are `[Explicit]` (the repository's convention for a known defect it lists on request: `LslParityTests`): they assert what a fix would deliver and fail. Run them with `mise exec -- dotnet test tests/Halcyon.Scripting.Tests --filter "Name=<the test's name>"`.
 
-| What is addressed to the script after its state was taken | Test | Result today |
+| What is addressed to the script after its state was taken | Test | Result |
 | --- | --- | --- |
 | An event posted to it (a `touch_start`) | `AnEventPostedToTheScriptAfterTheSnapshotReachesItInTheRegionEntered` | **Lost**: the script in the region entered never runs the handler. The event is queued in the interpreter of the region left, which is discarded with the object. |
 | The reply to an `llHTTPRequest` it made | `AnHttpResponseThatComesAfterTheSnapshotReachesTheScriptInTheRegionEntered` | **Cancelled and lost**: unloading the script in the region left tells that region's HTTP module to stop the request (once), and a reply that came would reach nobody (no `http_response` in the region entered). |
 | A `dataserver` answer to a request outstanding at the snapshot | `ADataserverReplyOutstandingAtTheSnapshotReachesTheScriptInTheRegionEntered` | **Lost**: the unload removed the request from the region left's dataserver table, and the region entered never knew of it. |
 
-By the owner's rule of 2026-11-23 a lost reply is a bug whatever Second Life does (Second Life's behaviour is Recalled only; a check request is written for the beta grid and does not hold the build). The fix (10.x) keeps a forwarding entry in the region left for the HTTP timeout, forwards each event with a sequence number over the grid-key channel of ADR 0045 point 8, and does not cancel the requests of a script unloaded for a crossing. **The snapshot does not move**: the script still stops when its state is captured, because the object's message is the hand-over of authority (ADR 0045); running on in the region left would lose that work.
+A lost reply is a bug whatever Second Life does (Second Life's behaviour is Recalled only; a check request is written for the beta grid and does not hold the build). A fix would keep a forwarding entry in the region left for the HTTP timeout, forwards each event with a sequence number over the grid-key channel of ADR 0045 point 8, and does not cancel the requests of a script unloaded for a crossing. **The snapshot does not move**: the script still stops when its state is captured, because the object's message is the hand-over of authority (ADR 0045); running on in the region left would lose that work.
 
 **What a crossing keeps** (guards, which run in `mise run test`): the script's listens (`ListensAndTheSensorRepeatAreBackAfterACrossing`: the region entered listens on the channel again and the sensor repeat is set again), and the controls it took (`TheControlsAScriptTookAreInTheStateTheObjectCarries`: the state carries them through the protobuf of the object's message, as `OnScriptInjected` reads them).
 
 ### Timers keep their time
 
-A script's timer is the third thing a crossing used to cost, and the only one that every timer script pays. The region entered counted the timer's remaining wait from the load (the interval less what the state said had passed at its capture), so the time from the capture to the load was added to every timer, and a timer that had fallen due while the script was away waited a whole interval more. Measured in the test (`ATimerKeepsItsTimeWhileTheScriptIsStopped`: interval 1.5 s, the script stopped 0.4 s after the timer was set, the region entered takes 0.6 s from the receipt to the load):
+A script's timer is the third thing a crossing costs, and the only one that every timer script pays. Without the stopped time, the region entered counts the timer's remaining wait from the load (the interval less what the state said had passed at its capture), so the time from the capture to the load is added to every timer, and a timer that had fallen due while the script was away waits a whole interval more. With it the timer keeps its time. Measured in the test (`ATimerKeepsItsTimeWhileTheScriptIsStopped`: interval 1.5 s, the script stopped 0.4 s after the timer was set, the region entered takes 0.6 s from the receipt to the load):
 
 | | the first `timer()` after the crossing | |
 | --- | --- | --- |
-| before (a message that carries no stopped time, which is how a neighbour of the previous minor sends one) | 2.12 s after the timer was set | late by 0.62 s: the stopped time after the capture |
-| now | **1.50 s** after the timer was set | on time |
-| a timer that fell due while the script was away (interval 1.0 s, stopped from 0.3 s, 2.5 s from the receipt to the load) | before: 0.70 s after the load; now: **at the load**, then every 1.0 s | fires once, never once for each interval that passed |
+| a message that carries no stopped time (how a neighbour of the previous minor sends one) | 2.12 s after the timer was set | late by 0.62 s: the stopped time after the capture |
+| a message that carries it | **1.50 s** after the timer was set | on time |
+| a timer that fell due while the script was away (interval 1.0 s, stopped from 0.3 s, 2.5 s from the receipt to the load) | without the stopped time: 0.70 s after the load; with it: **at the load**, then every 1.0 s | fires once, never once for each interval that passed |
 | stopped 0.8 s before the state was taken (interval 2.0 s) | 2.00 s | the part of the stopped time that the state's own wait already counts is not counted twice |
 
-**What is carried.** The time the script was stopped is a **duration**, never a clock (no clock agrees between regions). The region left records it at the send: for an object, the object's message field 5 (`SuspendedMilliseconds`, from the suspend of its physics, which is the stop of its scripts within the scheduler's pickup of the stop); for an attachment, a new optional field 40 of the agent message, one entry for each attachment, taken as the message is written. The region entered adds its own time from the receipt of the message to the load of the script (`CrossingStop`), and takes off what the state's own wait had already counted: the script's state gained an optional field 23, the milliseconds the script had been stopped when its state was captured (0, and not written, for any other state). The timer's remaining wait is the interval less the state's wait, less that sum; a result at or below zero is "due now", and the event is queued once, as an overdue timer's is. Only the time the message is on the wire is not counted (a LAN's sub-millisecond; a timer is late by that much). The fields are optional and added in place (AGENTS.md rules 5 and 16): a message without them leaves the timer as it was. A script that sets its timer again in `on_rez` or `changed(CHANGED_REGION)` replaces its timer and still has one (`ATimerTheScriptSetsAgainAfterTheCrossingIsOneTimerNotTwo`, both events). The regions say, at debug level, `[CROSSING]: <item> timer of <ms> ms kept <ms> ms of the stop: <ms> ms to its first event`. A crossing inside one process (`LocalInterregionComms`) sends no message and leaves the timers as they were (a copy of a group carries no stop, and the stop is cleared once an arrived object's scripts are queued: `ACopyOfACrossedObjectForACrossingInsideTheProcessCarriesNoStoppedTime`); so does a failed crossing (the script is re-enabled where it was, and its timer is scheduled from there).
+**What is carried.** The time the script was stopped is a **duration**, never a clock (no clock agrees between regions). The region left records it at the send: for an object, the object's message field 5 (`SuspendedMilliseconds`, from the suspend of its physics, which is the stop of its scripts within the scheduler's pickup of the stop); for an attachment, an optional field 40 of the agent message, one entry for each attachment, taken as the message is written. The region entered adds its own time from the receipt of the message to the load of the script (`CrossingStop`), and takes off what the state's own wait had already counted: the script's state has an optional field 23, the milliseconds the script had been stopped when its state was captured (0, and not written, for any other state). The timer's remaining wait is the interval less the state's wait, less that sum; a result at or below zero is "due now", and the event is queued once, as an overdue timer's is. Only the time the message is on the wire is not counted (a LAN's sub-millisecond; a timer is late by that much). The fields are optional and added in place (AGENTS.md rules 5 and 16): a message without them leaves the timer as it was. A script that sets its timer again in `on_rez` or `changed(CHANGED_REGION)` replaces its timer and still has one (`ATimerTheScriptSetsAgainAfterTheCrossingIsOneTimerNotTwo`, both events). The regions say, at debug level, `[CROSSING]: <item> timer of <ms> ms kept <ms> ms of the stop: <ms> ms to its first event`. A crossing inside one process (`LocalInterregionComms`) sends no message and leaves the timers as they were (a copy of a group carries no stop, and the stop is cleared once an arrived object's scripts are queued: `ACopyOfACrossedObjectForACrossingInsideTheProcessCarriesNoStoppedTime`); so does a failed crossing (the script is re-enabled where it was, and its timer is scheduled from there).
 
-**Two biases, accepted.** (1) The sender's time starts at `StartTransit`, and the scheduler stops the script, and captures its state, a moment later (the scheduler's pickup of the stop: usually well under a millisecond, as long as a compile when the script thread is busy). That gap is counted twice, once in the state's own wait and once in the sender's time, so a timer can fire **early** by it. (2) The region entered decodes the message before it stamps the receipt (`RESTInterregionComms`), and that time is counted nowhere, so a timer is **late** by it. **Still late by the stopped time, and not changed here**: the wake-up of an `llSleep` and the period of a sensor repeat. **What the tests prove and what they do not**: the harness sets the stop on the object by hand and raises the prepare event through the region's own arrival code only in some tests, so the wiring (field 5 into the object, `SendAvatarState` into field 40 and `ScenePresence.CopyFrom` into the attachment of that index, and the real order of the stop and the state request in the scheduler) is proven by the run of the 63d seated fixture on a grid, not by a unit test; the field's round trip and the per-index reading are unit tests (`AgentPutMessageAttachmentTimeTests`, `CrossingStopTests`).
+**Two biases, accepted.** (1) The sender's time starts at `StartTransit`, and the scheduler stops the script, and captures its state, a moment later (the scheduler's pickup of the stop: usually well under a millisecond, as long as a compile when the script thread is busy). That gap is counted twice, once in the state's own wait and once in the sender's time, so a timer can fire **early** by it. (2) The region entered decodes the message before it stamps the receipt (`RESTInterregionComms`), and that time is counted nowhere, so a timer is **late** by it. **Late by the stopped time**: the wake-up of an `llSleep` and the period of a sensor repeat. **What the tests prove and what they do not**: the harness sets the stop on the object by hand and raises the prepare event through the region's own arrival code only in some tests, so the wiring (field 5 into the object, `SendAvatarState` into field 40 and `ScenePresence.CopyFrom` into the attachment of that index, and the real order of the stop and the state request in the scheduler) is proven by the run of the seated platform fixture on a grid, not by a unit test; the field's round trip and the per-index reading are unit tests (`AgentPutMessageAttachmentTimeTests`, `CrossingStopTests`).
 
 ### The program is got ready as the object arrives
 
-A script's first load in a region process fetches its asset and compiles it on the region's script thread after the object has been built into the region, in series. The region now raises `OnPrepareScriptPrograms` when a crossed object has been received and **accepted** (`Scene.IncomingCreateObject`: its owner is known, not banned, the region lets it in, it was not too long coming), before the object is added; an object the region turns away at these checks prepares nothing (one refusal still comes after it: the parcel's object-entry setting can only be asked once the object is in the scene, so an object it refuses has had its programs prepared: at most 32 assets, once each), and the loader reads the programs of its scripts from its disk cache, or fetches and compiles them, at once, with no script waiting for them: the program ends in the cache of unloaded programs, which a load looks in before it looks anywhere else. A load that comes while the asset is being read, or after it was read and before its compile starts, joins that work (one read and one compile, not two: a load used to join only the read). Nothing is done for a program already loaded or recently unloaded, none for a region whose scripts are off, and at most 32 programs for one object. The object's own message is read first: the program is not guessed before the object arrives (ADR 0045 rejected a pre-warm on measurement, and this is not one).
+A script's first load in a region process fetches its asset and compiles it on the region's script thread after the object has been built into the region, in series. The region raises `OnPrepareScriptPrograms` when a crossed object has been received and **accepted** (`Scene.IncomingCreateObject`: its owner is known, not banned, the region lets it in, it was not too long coming), before the object is added; an object the region turns away at these checks prepares nothing (one refusal still comes after it: the parcel's object-entry setting can only be asked once the object is in the scene, so an object it refuses has had its programs prepared: at most 32 assets, once each), and the loader reads the programs of its scripts from its disk cache, or fetches and compiles them, at once, with no script waiting for them: the program ends in the cache of unloaded programs, which a load looks in before it looks anywhere else. A load that comes while the asset is being read, or after it was read and before its compile starts, joins that work (one read and one compile, not two). Nothing is done for a program already loaded or recently unloaded, none for a region whose scripts are off, and at most 32 programs for one object. The object's own message is read first: the program is not guessed before the object arrives (ADR 0045 rejected a pre-warm on measurement, and this is not one).
 
 Measured with `TheFirstLoadOfACrossedScriptInARegionWithAndWithoutItsProgramGotReady` (`[Explicit]`; two regions of one process, a script of 300 functions that takes about 300 ms to compile in a warm process, the asset in the local store; five runs each, the time the region itself reports as "script running ... ms after its start was requested"):
 
@@ -667,44 +664,44 @@ Measured with `TheFirstLoadOfACrossedScriptInARegionWithAndWithoutItsProgramGotR
 | program on the region's disk, not prepared | 0.6 ms | 0.6, 0.6, 0.6, 0.8, 2.0 |
 | program on the region's disk, prepared | 0.4 ms | 0.4 in all five |
 
-The gain is the time between the receipt and the load, as far as the program's work goes: the 22 to 68 ms from the receipt to the add measured for the first object crossing into a region process ([above](#the-objects-transit-time-is-not-the-40-ms-pops-excess-hypothesis-refuted-for-a-warm-process)), when the program is cold; it is nothing when the program is already on the disk (a read of a few hundred microseconds). In the dev grid's log the first crossing of the 63d platform's script compiled in 23 ms: preparing it overlaps that compile (and the read of the asset) with the building of the object, and how much of the 162 ms goes is for a run of the fixture to say. An **attachment** gets no such head start (it is built into the region when the avatar's viewer completes the arrival, not when the update is received). Not measured on a grid: the first seated crossing of the 63d fixture, which shows it as `[CROSSING]: <item> script running <ms> after its start was requested`.
+The gain is the time between the receipt and the load, as far as the program's work goes: the 22 to 68 ms from the receipt to the add measured for the first object crossing into a region process ([above](#the-objects-transit-time-is-not-the-40-ms-pops-excess-hypothesis-refuted-for-a-warm-process)), when the program is cold; it is nothing when the program is already on the disk (a read of a few hundred microseconds). In the dev grid's log the first crossing of the ride platform's script compiled in 23 ms: preparing it overlaps that compile (and the read of the asset) with the building of the object, and how much of the 162 ms goes is for a run of the fixture to say. An **attachment** gets no such head start (it is built into the region when the avatar's viewer completes the arrival, not when the update is received). Not measured on a grid: the first seated crossing of the seated platform fixture, which shows it as `[CROSSING]: <item> script running <ms> after its start was requested`.
 
 ### The cost of a script is the region's it is in
 
 `halcyon.script.execution.time` (seconds; an observable counter over one `Interlocked` total per region's engine, published by the Scripting meter; the only attribute is the region, [metrics.md](metrics.md)) counts the time slices the region's scripts ran. `TheTimeAScriptRunsCountsInTheRegionItsObjectIsInFromItsFirstSliceThereAndNoLongerInTheRegionLeft` crosses a busy script and checks that the region entered's total starts to grow with the script's first slice there and the region left's stays where it was when the script left. An operator reads from its rate how much of its scripts' time a region carries.
 
-### A process configured with two region files does not run both (the finding for Part 3)
+### A process configured with two region files does not run both
 
-It does not start. `RegionLoaderFileSystem` reads every `*.toml` (and the older `*.xml` with no `.toml` of the same name) in the regions folder, and `LoadRegionsStartup.PostInitialize` runs `CheckRegionsForSanity` on them: for more than one region it logs `Loading more than one region per simulator is not supported`, then `Halting startup due to conflicts in region configurations`, and the process exits with code 1 (the duplicate-ID, location and port checks after it are unreachable and untested). The loop that creates the regions, and the online route's `409 too_many_regions`, are written for one region and would run several once the check goes. What a process with several regions would need that the script engine does not have today (found by reading, for Part 3 and for lifting the limit): `AsyncCommandManager` is static, and polls the HTTP and XML-RPC replies of **the first engine only** (`m_ScriptEngines[0]`), so a second region's `http_response` events would never be posted; and it offers an `http_response` to each engine in turn by local ID, which two regions can share. The code's own comment gives the physics library's thread safety as the reason for the limit, which the physics engine of 10.0 (Jolt) may no longer share. Part 3 (handing a running script over inside one process) is therefore held, as brief 109 says; and it does nothing for the dev grid or the Compose grid, which run one region to a process.
+It does not start. `RegionLoaderFileSystem` reads every `*.toml` (and the older `*.xml` with no `.toml` of the same name) in the regions folder, and `LoadRegionsStartup.PostInitialize` runs `CheckRegionsForSanity` on them: for more than one region it logs `Loading more than one region per simulator is not supported`, then `Halting startup due to conflicts in region configurations`, and the process exits with code 1 (the duplicate-ID, location and port checks after it are unreachable and untested). The loop that creates the regions, and the online route's `409 too_many_regions`, are written for one region and would run several once the check goes. What a process with several regions would need that the script engine does not have today (found by reading, for lifting the limit): `AsyncCommandManager` is static, and polls the HTTP and XML-RPC replies of **the first engine only** (`m_ScriptEngines[0]`), so a second region's `http_response` events would never be posted; and it offers an `http_response` to each engine in turn by local ID, which two regions can share. The code's own comment gives the physics library's thread safety as the reason for the limit, which the physics engine of 10.0 (Jolt) may not share. Handing a running script over inside one process is therefore not built; and it would do nothing for the dev grid or the Compose grid, which run one region to a process.
 
 ## Against v0.9.45
 
-On 2026-12-04 every crossing fixture above was run on the last release of the old line, v0.9.45, and on `master` on the same machine, interleaved fixture by fixture, through the same harness: ten crossings each way per smoothness scenario, three for the platform and the targets, with the guards reporting instead of asserting (`HALCYON_CROSSING_GUARDS=report`). The crossing scripts timed themselves in chat, because v0.9.45 writes no `[CROSSING]` lines of today's form. The method, the full table and the limits are in [legacy-comparison.md](legacy-comparison.md); the harness and the raw tables are on the branch `legacy-comparison`.
+Every crossing fixture above was run on the last release of the old line, v0.9.45, and on `master` on the same machine, interleaved fixture by fixture, through the same harness: ten crossings each way per smoothness scenario, three for the platform and the targets, with the guards reporting instead of asserting (`HALCYON_CROSSING_GUARDS=report`). The crossing scripts timed themselves in chat, because v0.9.45 writes no `[CROSSING]` lines of today's form. The method, the full table and the limits are in [legacy-comparison.md](legacy-comparison.md); the harness and the raw tables are on the branch `legacy-comparison`.
 
 | What | v0.9.45 | Halcyon 10 |
 | --- | --- | --- |
 | walk, run, jump, fly, vehicles 5 to 40 m/s, a vehicle at 30 degrees, 10 attachments, the bridge, neighbours | all clean, except one 40 m/s vehicle that bounced back | all clean |
-| a running avatar at the border | **drops from 7.68 to 3.84 m/s** (the run-state bug stage 63a2 fixed) | keeps its run |
+| a running avatar at the border | **drops from 7.68 to 3.84 m/s** (the run-state bug) | keeps its run |
 | pop of a jump at the border (median) | 1.71 to 1.84 m | 0.15 to 0.17 m |
 | pop of a vehicle at 20 and 40 m/s (median) | 0.92 to 2.08 m | 0.58 to 1.69 m |
 | a vehicle turned by its driver in open air at 20 m/s (0 and 100 ms one way) | of 12: 3 clean, 1 bounced back, 8 stuck at the border; run again, 7 clean, 1 bounced back, 4 stuck | 12 clean, both runs |
 | a vehicle turned in open air at 40 m/s | 12 clean | 12 clean |
 | a vehicle turned at the border, 20 and 40 m/s | 24 clean; run again, 21 clean, 3 bounced back (40 m/s) | 24 clean, both runs |
 | the ride platform, alone and seated | 18 clean | 18 clean |
-| the ride platform, standing rider | 6 left behind | 4 left behind, 1 no updates, 1 clean (stage B is open) |
+| the ride platform, standing rider | 6 left behind | 4 left behind, 1 no updates, 1 clean (a standing rider is not handled) |
 | a script crossing alone or seated: globals, timer, listen, state | kept in 10 of 10 each | kept in 10 of 10 each |
 | the script's silence across the border | 0.49 to 0.57 s | 0.50 to 0.61 s |
 | a moving vehicle's longest gap between updates | 0.09 to 0.12 s (about ten updates a second) | 1.01 to 1.24 s (a known difference against the "one a second" of "The check", subject to change; inside the guard) |
 
-The time from the border to the first update of the region entered (from the viewer's updates on both, as "The check" defines it) is longer on Halcyon 10 at no added latency: an avatar walking, running, jumping or flying 1 to 35 ms on v0.9.45 against 48 to 86 ms, a vehicle 0 to 4 ms against 0 to 18 ms (medians; the platform 0 to 92 ms on both), inside the guard. Diagnosed on 2026-12-05 ([legacy-comparison.md](legacy-comparison.md), "Diagnosed"), it is mostly how it is measured:
-- **The reference moved.** Since an update the physics asks for carries the physics position (commit `0554a3470`), the viewer sees the line where it is. v0.9.45's updates carried the position the heartbeat had copied, so the viewer saw the line late, by about as much as the border check is late.
+The time from the border to the first update of the region entered (from the viewer's updates on both, as "The check" defines it) is longer on Halcyon 10 at no added latency: an avatar walking, running, jumping or flying 1 to 35 ms on v0.9.45 against 48 to 86 ms, a vehicle 0 to 4 ms against 0 to 18 ms (medians; the platform 0 to 92 ms on both), inside the guard. Diagnosed ([legacy-comparison.md](legacy-comparison.md), "Diagnosed"), it is mostly how it is measured:
+- **The reference differs.** An update the physics asks for carries the physics position, so the viewer sees the line where it is. v0.9.45's updates carried the position the heartbeat had copied, so the viewer saw the line late, by about as much as the border check is late.
 - **The border check is a heartbeat late on both versions.** `CheckForBorderCrossing` reads the position the previous heartbeat copied from physics. It reads the physics position from 10.0.1.
 - **On Windows the heartbeat is slow on both versions.** It runs on the default 15.6 ms timer tick, a median 45 ms instead of 31. With a 1 ms timer the figure falls to 41 ms. The simulator asks for that timer from 10.0.1.
 - **The handover after detection takes about as long as v0.9.45's.**
 
 ## Known limits
 
-Found by stage 63a and still open (the run state and the fly boost, the other two findings, are in "What the first measurement found"):
+The run state and the fly boost are in "What the first measurement found"; the limits are:
 
 1. **A vehicle that moves steadily is sent to the viewer once a second** (the gap column: 0.96 to 1.02 s). Between updates the viewer extrapolates, and at 40 m/s the vehicle's own pop is 0.5 m (largest 1.0 m at the crossing). This
    is the region's normal update rule, not the crossing's; it is why a crossing's own error cannot be told from a steady one below about 0.5 m at that speed.
@@ -712,14 +709,13 @@ Found by stage 63a and still open (the run state and the fly boost, the other tw
    round trip, tens to hundreds of milliseconds during which the avatar's physics is stopped in the region it left and not yet running in the one it enters (steps 3 to 9 above), and the viewer's own controls still go to the region it left.
    The viewers extrapolate for at most one second, so a stall under that is hidden and a longer one stops the avatar. The latency mode shows the shape of it; `viewer_arrival` in the metrics, on a real grid, gives the number.
 3. **One crossing per session**, because LibreMetaverse 3.3.0 does not always complete the second or third crossing of a session: two crossings in a row (a vehicle crossing a corner, a long ride) are not measured by the guards. The ride platform's characterisations ("Riding a platform across a border") make a west crossing as the second of a session on purpose, and say so on its row.
-4. **What the eye sees is not measured**: the animation, the camera, a physical vehicle against the other side's collision. `docs/viewer-validation.md`, "Brief 63" and "Brief 63a2", is the owner's check.
+4. **What the eye sees is not measured**: the animation, the camera, a physical vehicle against the other side's collision. `docs/viewer-validation.md`, "Region crossings" and "Crossing: run state, flight speed, the fly boost", is the owner's check.
 
-### Candidate causes to test in stage 63b
+### Candidate causes to test
 
 - The avatar's physics is suspended in the leaving region from `prepare` (`Suspend()`) until the viewer's `CompleteAgentMovement` makes it a root agent in the next (`AddToPhysicalScene`): nothing simulates it for
   `child_update + handoff + viewer_arrival + upgrade`. The measure is `viewer_arrival`; "Latency" has it at 0, 50 and 100 ms one way (about two delays), and the neighbour's dead reckoning in `MakeRootAgent` that hides it for steady motion.
 - `prepare` is the largest server-side phase (14 to 20 ms: `PauseUpdatesAndFlush`, awaited). A pre-warmed neighbour would not shorten it; ending the pause earlier might.
-- (Done in 63a2: the run state, and the check of what else a new `JoltCharacter` is not given; the table is in "What the first measurement found".)
 - The one-second update rhythm of a steady vehicle (item 1): the first update of the new region is a full update, and a viewer's extrapolated position is replaced by it (the pop).
 - Controls sent to the old region while the avatar is already in the new one (the viewer's `LLAgent::sendMessage` goes to the region it was in until `AgentMovementComplete`): the new region has the last controls from the child
   agent update, the old one has none to use.

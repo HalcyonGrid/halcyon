@@ -504,7 +504,7 @@ a region still cannot tell that a message came from the neighbour it names (a si
    ("This region could not verify your session. Please log in again.": no name, id or cause; the log has the cause). **A child agent is checked the same way** (it carries the avatar's session; a teleport and a
    neighbour's child agent arrive through the same `POST /agent/`). **An arrival from another region of the same process is not asked about again** (the process is the trust boundary). The user server's
    `check_auth_session` now needs the grid key in the `Authorization` header (checked before its body is read) and is no longer reachable as a method named in a POST to `/`; no sender other than a region's
-   session check exists, and the old release line never called it. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival-handoff-brief-64-stage-b).*
+   session check exists, and the old release line never called it. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival).*
 2. **A child agent update's group powers, god level and attachments are not taken on the sender's word.** The group table in an update (`Groups`) is never applied, and neither is the group table in a circuit: the
    region's client has the table its own groups service gave it; the update's **active group** is taken only when the avatar is a member of it there (one re-read of the membership when it is not, for an avatar
    who joined a moment ago), **with the powers the groups service gave** (before, the active group's powers after a crossing were 0 until the viewer selected the group again, a defect this removes). The update's
@@ -568,7 +568,7 @@ A reviewer with no part in the work read the change and found the following; eac
    delete, and `Scene.IncomingCreateObject` refuses one too (the in-process path). In a child agent update each attachment's item must be **in the avatar's own inventory, an object (not a link or a notecard), and not
    already worn** (nor named twice in the update), or **that attachment is dropped and the avatar is not**; a temporary attachment (a script's `llAttachToAvatarTemp`) has no item and is not looked up; an inventory
    that cannot be read is a no. Halcyon keeps no inventory in memory (ADR inventory/0002 point 8), so this is one indexed read of the inventory store per attachment, on the `attachments` phase of the arrival
-   ([crossings.md](crossings.md#what-the-review-of-stage-b-added-to-the-arrival-not-measured-on-a-grid)). The seam `Scene.IncomingAttachmentValidator`, which nothing set, is gone (an abstraction needs two implementations).
+   ([crossings.md](crossings.md#what-else-the-arrival-reads-not-measured-on-a-grid)). The seam `Scene.IncomingAttachmentValidator`, which nothing set, is gone (an abstraction needs two implementations).
 2. **The part count did not bound memory.** The count was taken after the deserialiser had built a snapshot for every repeated child entry, so a body of empty entries (two bytes each) allocated about 550 bytes an entry
    (measured: 300,000 entries, 165 MB; a 32 MiB body is some 9 GB). **Now** the count is taken on the wire format before anything is built (stated in item 5 above).
 3. **The remote presences of an update were an unbounded amplifier.** Each region of the list that was not a known neighbour was one synchronous question to the grid server (3 s when it does not answer) on the handler's
@@ -642,7 +642,7 @@ The reviews of stages a and b left small things, each confirmed by a test before
 
 ## Chat relayed between regions (handoff brief 110)
 
-A region sends the chat of a speaker near a border to the region next door, and takes the chat a neighbour sends it ([crossings.md](crossings.md#chat-across-a-border-handoff-brief-110)). The sender is a region of this grid and
+A region sends the chat of a speaker near a border to the region next door, and takes the chat a neighbour sends it ([crossings.md](crossings.md#chat-across-a-border)). The sender is a region of this grid and
 the channel is the existing grid-key channel (ADR 0045 point 8: the trust model is that a region on the grid is trusted and the key says "one of ours"; ADR 0046 stays shelved, so a request is not signed). No new kind of
 secret is added. The reason for the limits below is a region that is **wrong** (a bug, a runaway script that shouts in a loop beside a border) and anything else that can reach a region's port, not a hostile region.
 
