@@ -11,8 +11,8 @@ What is left at the local console is the developer's tool at a terminal, listed 
 not relevant, and the dead ones, are **deleted**, each with a test that it is not there (`RemovedConsoleCommandsTests`); their rows keep the verdict and say
 "Deleted".
 
-The routes in the "Route and scope" column are built; their scopes are in [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) (Accepted by the
-owner). Every row was checked against the code; where a row rests on reading and was not run, or is a guess, it says so ("hypothesis").
+The routes in the "Route and scope" column are built; their scopes are in
+[ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) (Accepted by the owner). Every row was checked against the code; where a row rests on reading and was not run, or is a guess, it says so ("hypothesis").
 
 ## How the commands were counted
 
