@@ -2,16 +2,15 @@
 
 `src/Halcyon.ServiceHost/` (`Halcyon.ServiceHost`, a library, not a process) carries what every grid-side service built after ADR 0033
 repeats, so that a new service is its routes, its settings and its data and nothing else. It is the template for every one of them. The
-first service built on it is `Halcyon.OfflineMessages` (`src/Halcyon.OfflineMessages/`, brief 37; its pages are in [offline-messages/](offline-messages/api.md));
+first service built on it is `Halcyon.OfflineMessages` (`src/Halcyon.OfflineMessages/`; its pages are in [offline-messages/](offline-messages/api.md));
 read its `Program.cs` and `OfflineService.cs` beside this page. The grid pages (`Halcyon.GridPages`) and the instant-message bridge (`Halcyon.ImBridge`) are built on it too.
 
 "Halcyon.ServiceHost" is the library's final name; it is concrete code with no interface (AGENTS.md rule 2: it has one
 implementation, and the second user is the next service). It references `Halcyon.Framework` (configuration, the health classes) and
 `Halcyon.AdminApi` (the hook below), and nothing else. **It opens no database**: a service opens its own MySQL connection from its own
-connection-string setting (and, for the same reason as the offline service, not through `ISimpleDB`: a service has its own connection string and its own store; MySqlConnector always connects as `utf8mb4`, so no `CharSet` is set, and `ISimpleDB` itself says `utf8mb4` since brief 42).
+connection-string setting (and, for the same reason as the offline service, not through `ISimpleDB`: a service has its own connection string and its own store; MySqlConnector always connects as `utf8mb4`, so no `CharSet` is set, and `ISimpleDB` itself says `utf8mb4` too).
 
-The inventory service (`Halcyon.InventoryServer`) predates the library and has its own copy of most of this. It is **not** migrated yet
-(briefs 34 and 36, which were editing it, have merged); moving it onto the library is an open follow-up.
+The inventory service (`Halcyon.InventoryServer`) predates the library and has its own copy of most of this. It is **not** built on the library, and moving it onto it is not done.
 
 ## What the host does for every service
 
@@ -277,14 +276,14 @@ public static readonly ServiceDefinition<MySettings> Definition = new ServiceDef
   a parameter.
 - `AdminApi(groups)`: below.
 
-### The shared store (brief 34)
+### The shared store
 
-`Halcyon.SharedStore` (`src/Halcyon.SharedStore/`, a Valkey or Garnet connection, ADR 0032 and 0034) exists, and the host still does not reference it: a service that wants it references the library and
+`Halcyon.SharedStore` (`src/Halcyon.SharedStore/`, a Valkey or Garnet connection, ADR 0032 and 0034) exists, and the host does not reference it: a service that wants it references the library and
 opens the connection itself at its composition root, as the instant-message bridge does (`SharedStoreConnection.Open(settings.SharedStore, SharedStoreFeatures.Counters, ...)` when its own `[SharedStore]` section is
 configured, otherwise nothing). There is no `AddSharedStore` extension and the host adds none; anything a service registers goes through the same seam, `builder.ConfigureServices(...)`.
 
 A service that works without it (the offline message service does: its state is MySQL, and it does not reference the library) never opens a connection, and a grid with no store configured starts it as it
-does today. Anything the store needs at start-up that is not a probe (see rule 10) goes in an `AddStartupCheck` flag the service sets
+does with none. Anything the store needs at start-up that is not a probe (see rule 10) goes in an `AddStartupCheck` flag the service sets
 itself.
 
 **The store connects in a hosted service, and the host maps its failure.** What the store opens when the process starts is an
@@ -299,19 +298,19 @@ background after `StartAsync` returns (and sets its `AddStartupCheck` flag when 
 
 **Stop order.** On a stop the host runs, in this order: readiness `503`; the drain (`shutdown_drain_seconds`); the admin API's listener; the
 service's listeners, which stop accepting and let the requests in flight finish for up to `shutdown_timeout_seconds` and then cut them off;
-**then the hosted services the service added, in the reverse order they started** (a store added first stops last), each with its own `hosted_service_stop_timeout_seconds` and not what is left of the listeners' (the two used to be one budget, which a request that never ends spent before the store began); then the container is
+**then the hosted services the service added, in the reverse order they started** (a store added first stops last), each with its own `hosted_service_stop_timeout_seconds` and not what is left of the listeners' (the two are separate budgets, so a request that never ends cannot spend the store's); then the container is
 disposed. So a request that is being answered when the stop begins still has its store connection (`StopOrderTests` runs exactly that), and
 the connection is released only after the last request has ended or been cut off. A hosted service that throws from `StopAsync` makes the exit
 code `1`.
 
-### The admin API hook (brief 10)
+### The admin API hook
 
 `builder.AdminApi(IEnumerable<AdminApiRouteGroup> groups)` does what the grid servers do (`src/Halcyon.UserServer/Main.cs`): the
 `[AdminApi]` settings are read from the **environment only** (one installation sharing a file between processes must not start a
 second listener on one address), it is off unless `HALCYON__ADMINAPI__ENABLED=true`, it starts with the host, reports `503` on
 `/v1/health` while the host drains (`isUp = () => !health.IsShuttingDown`) and stops when the host does. The group names are the fixed list
 of `AdminApiRouteGroup.Names`; a service with none passes none (the listener still serves `/v1/health` and `/v1/capabilities`). The offline
-service hosts none: its operator route would need a group and scopes, which are brief 10's. The instant-message bridge hosts one, `im` (`builder.AdminApi(new[] { ImRoutes.Group(store) })`, with `im:read` and `im:write`: [admin-api.md](admin-api.md)); its route group lives in the bridge, not in the shared `AdminApiHosting` access groups.
+service hosts none: its operator route would need a group and scopes it does not have. The instant-message bridge hosts one, `im` (`builder.AdminApi(new[] { ImRoutes.Group(store) })`, with `im:read` and `im:write`: [admin-api.md](admin-api.md)); its route group lives in the bridge, not in the shared `AdminApiHosting` access groups.
 
 ## Testing a service
 
@@ -404,7 +403,7 @@ message, the container tests that list services, `docs/containers.md`, `docs/arc
 the scaling position in one line (`scaling: stateless`, `shared-state` or `per-instance with fan-out`): any copy answers any call, state
 in MySQL or the shared store, a job that runs once says how, a cache has a bound that holds across copies, SIGTERM drains.
 
-**Exempting a route from the token** (only a public page or a route that cannot send a header; "Routes that need no token"): say so in the brief and in the
+**Exempting a route from the token** (only a public page or a route that cannot send a header; "Routes that need no token"): say so in the
 pull request, because it is the one change that opens a path; declare it in code with `ExemptFromToken`, as an exact path where you can; give each route an
 `ExemptProbe` in the derived `ServiceContractTests` (the contract then proves every near-miss is refused); a public route does its own rate limiting, serves
 from an allow-list, puts no secret in a response and sets its caching headers; a self-authenticated route compares its credential in constant time, refuses
