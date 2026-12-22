@@ -453,8 +453,8 @@ A legacy message is not answered only where every target viewer's source shows i
 
 `[Startup] serverside_object_permissions` **defaults to `true`**. The permissions module is the one gate between a resident and the things only some residents may do: copy, modify and transfer an object, change a
 parcel, issue an estate command, and (for `llSetEnvironment` and the `ExtEnvironment` capability) change the region's or a parcel's environment. With the key `false` the module answers yes to every one of them for
-every user: **anyone may change the environment, the estate settings, parcels and inventory**. That is the operator's explicit choice and the region logs one warning at start; it is not a default. Releases before 10.0 default to `false`,
-so a hand-written configuration that left the key out had no permissions at all (`bin/Halcyon.sample.toml` sets it `true`, and the Compose grid and `grid init` use it).
+every user: **anyone may change the environment, the estate settings, parcels and inventory**. That is the operator's explicit choice and the region logs one warning at start; it is not a default. In 0.9.45 the default is `false`, so a 0.9.45 configuration that leaves the key out grants every permission to everyone.
+`bin/Halcyon.sample.toml` sets it `true`, and the Compose grid and `grid init` use it.
 
 ## The grid key is the grid's root secret, and there is no default
 
