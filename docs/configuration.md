@@ -77,7 +77,7 @@ How the process starts and the settings that belong to no one module.
 | `physical_prim` | `true` | Allow prims to be physical. |
 | `see_into_this_sim_from_neighbor` | `true` | Let avatars in neighbouring regions see into this one. |
 | `MaxRootAgents` | `100` | The most avatars a region admits at once. |
-| `NonPhysicalPrimMax` | `256` | Maximum **size** in metres on any axis of a non-physical prim, for every region of the process. A region file's own `max_prim_size` replaces it where above 0; a value of 0 or less here means 256. It is not the number of prims a region holds (that is the region file's `prim_limit`). Announced to viewers per region as `OpenSimExtras.MaxPrimScale`: [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53). |
+| `NonPhysicalPrimMax` | `256` | Maximum **size** in metres on any axis of a non-physical prim, for every region of the process. A region file's own `max_prim_size` replaces it where above 0; a value of 0 or less here means 256. It is not the number of prims a region holds (that is the region file's `prim_limit`). Announced to viewers per region as `OpenSimExtras.MaxPrimScale`: [Prim limits](viewer-support.md#prim-limits-per-region). |
 | `PhysicalPrimMax` | `10` | Maximum **size** in metres on any axis of a physical prim. A region file's own `physical_prim_max` replaces it where above 0; a value of 0 or less here means 10. Announced per region as `OpenSimExtras.MaxPhysPrimScale` (a viewer's edit tool does not read it). |
 | `ClampPrimSize` | `false` | Clamp prims to the size maximums (also on for a region whose file sets `clamp_prim_size`). The sample notes this is not applied consistently. |
 | `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
@@ -521,7 +521,7 @@ Commented out in the sample under `#[Sun]`.
 
 ## [SimulatorFeatures]
 
-What the simulator tells viewers it supports (the `SimulatorFeatures` capability). Besides the keys below, each region announces its own prim size limits (`MinPrimScale`, `MaxPrimScale`, `MaxPhysPrimScale`) and its currency symbol (`currency`), read from the region when a viewer asks: see [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) and [The currency symbol](#the-currency-symbol).
+What the simulator tells viewers it supports (the `SimulatorFeatures` capability). Besides the keys below, each region announces its own prim size limits (`MinPrimScale`, `MaxPrimScale`, `MaxPhysPrimScale`) and its currency symbol (`currency`), read from the region when a viewer asks: see [Prim limits](viewer-support.md#prim-limits-per-region) and [The currency symbol](#the-currency-symbol).
 
 | Key | Default | What it does |
 | --- | --- | --- |
