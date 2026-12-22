@@ -1,13 +1,13 @@
 # Animated mesh (animesh)
 
-Halcyon serves Second Life's animated mesh to the target viewers ([ADR 0022](adr/0022-viewer-support-target.md), handoff brief 15, session 2): a linkset of rigged mesh that a resident marks as an
+Halcyon serves Second Life's animated mesh to the target viewers ([ADR 0022](adr/0022-viewer-support-target.md)): a linkset of rigged mesh that a resident marks as an
 animated object, a script in it that starts animations (`llStartObjectAnimation`), and every viewer that sees it draws it moving. A pet, a creature, a rigged vehicle part: the object is not an
 avatar and has no avatar's cost, but it has a skeleton that animations drive.
 
 This page is the protocol as read from the viewers' source, what Halcyon stores, the rules it applies and why, and what it leaves open. Every claim about Second Life or a viewer carries a level:
 **Documented** (read in the viewer's source with the file and function, or on the LSL wiki), **Recalled** (not read; nothing here rests on one for a behaviour) or **Measured** (run in Second Life).
-**None is Measured yet**: the check request for the functions is written and waits for the owner's visit to Second Life (request `15-animesh`); the viewer read is
-Firestorm's `master` (the OpenSim build), on 2026-11-20.
+**Only the lines that say so are Measured**; the check request for the functions is `15-animesh`; the viewer read is
+Firestorm's `master` (the OpenSim build).
 
 ## What a viewer does
 
@@ -32,11 +32,11 @@ Firestorm's `master` (the OpenSim build), on 2026-11-20.
 - **SimulatorFeatures.** `AnimatedObjects` is a map: `AnimatedObjectMaxTris` (the triangle budget, read by the checkbox) and `MaxAgentAnimatedObjectAttachments` (how many an avatar may wear). In the OpenSim build
   they are read only from this map (Second Life's own regions use the agent's benefits).
 - **The `ObjectAnimation` capability is asked for and never used.** The viewer lists the name among the capabilities it requests from a region (`llviewerregion.cpp`), and nothing in Firestorm's source gets or calls it. Halcyon
-  registers no such capability; `capability-names.txt` is unchanged.
+  registers no such capability and `capability-names.txt` does not list it.
 
 ## What Halcyon does
 
-**Lean towards Second Life.** The protocol is the viewers', so on the wire there is no choice. Where the wiki leaves a case open (below) Halcyon takes the plain reading and says so; the check request will say whether Second Life
+**Lean towards Second Life.** The protocol is the viewers', so on the wire there is no choice. Where the wiki leaves a case open (below) Halcyon takes the plain reading and says so; the check request (`15-animesh`) asks whether Second Life
 agrees.
 
 - **Marking an object animated.** The region takes `ObjectExtraParams` of type `0x70` only from someone who may edit the object (`CanEditObject` with the modify right, as every extra parameter), only for the **root** prim of a
@@ -45,13 +45,13 @@ agrees.
   refused request costs the region one update to itself, and nobody else in view is sent anything). Un-ticking, and ticking an object that is already on, need no check. A child prim's request, and a malformed one, change
   nothing. Un-ticking an object **stops every animation it runs** and tells the viewers; so does a root that stops being a mesh (the build tool turning it into a plain shape).
 - **Only a mesh can be marked.** The root prim must be a mesh (`SculptType` mesh with the sculpt parameter in use) **whose vertex count is known** (the region keeps it from the mesh's data at upload and when it reads the mesh
-  asset on a rez; a mesh object stored before it was kept, or one whose mesh data could not be read, has none). **Documented** (Firestorm: `llvovolume.cpp`, `LLVOVolume::canBeAnimatedObject` and `getEstTrianglesMax`; `llpanelvolume.cpp`, `LLPanelVolume::refresh`): the
+  asset on a rez; a mesh object stored by an earlier region, or one whose mesh data could not be read, has none). **Documented** (Firestorm: `llvovolume.cpp`, `LLVOVolume::canBeAnimatedObject` and `getEstTrianglesMax`; `llpanelvolume.cpp`, `LLPanelVolume::refresh`): the
   viewer's checkbox counts triangles only for a mesh (a plain prim estimates as 0) and does not otherwise ask for one, so it would be enabled for a plain prim, which would be an animated object that gets round the triangle budget
   for free. The region refuses it (the checkbox is put back, as for any refusal). That a Second Life region refuses a non-mesh is **Recalled**, not read or measured; the rule is Halcyon's, taking the plain reading of "animated *mesh*".
   A mesh whose vertex count is not known cannot be checked against the budget, so it is refused too, until the region has read its data.
 - **Running animations.** Each prim keeps its own list of running animations (animation id and a sequence number that rises with each start), as Second Life does ("started, stopped and tracked independently in each
   prim", the wiki) and as the viewer reads it. Starting one that is already running changes nothing: it is not a restart, and its sequence number does not change (the wiki: a non-looping animation stays in the list until
-  stopped, and cannot be started again before). The list is not stored: it starts empty after a region restart, for a copy of the object, and for an object taken into inventory and rezzed (see "Owner decisions").
+  stopped, and cannot be started again before). The list is not stored: it starts empty after a region restart, for a copy of the object, and for an object taken into inventory and rezzed (see "Known limits").
 - **Telling the viewers.** A change marks its prim. At most once every **250 ms** (`UpdateIntervalMs`, from the region's frame loop) each marked prim is put in the queue of every viewer that has been sent that prim, and each
   viewer is sent the prims at the head of its queue, **no more than `MaxMessagesPerViewerPerInterval` (32) in one interval**: each prim's whole current list, as one `ObjectAnimation`, **as it is when its turn comes**. Changes
   inside the interval are merged, so what a viewer is told is the state at the end of the interval, and a prim that changes again while it waits keeps its place and is sent once, with its newest state. The queue is first in,
@@ -96,19 +96,19 @@ slower and cheaper, raise it and it is quicker and dearer. An animated object is
 
 The mark is **one flag word on the root prim's shape**, `PrimitiveBaseShape.ExtendedMeshFlags` (only the animated bit is ever set):
 
-- **The region database and the Thoosa snapshot** store the shape's extra parameters as a byte blob (`ExtraParams`) as they always did; the extended mesh parameter is written into that blob (type `0x70`, four bytes,
-  the same layout the viewers use) **only when the word is not zero**, after the parameters that were always there. The snapshot has **no new field**, so an object that is not animated is stored byte for byte as before
-  and the Thoosa byte-compatibility fixtures are unchanged; an object that is animated reads back animated. (The reader of the blob is now bounds-checked and moves past **every** parameter by the length it declares, whatever its type, instead of by the size
+- **The region database and the Thoosa snapshot** store the shape's extra parameters as a byte blob (`ExtraParams`) as for every parameter; the extended mesh parameter is written into that blob (type `0x70`, four bytes,
+  the same layout the viewers use) **only when the word is not zero**, after the other parameters. The snapshot has **no field of its own**, so an object that is not animated is stored byte for byte as without the mark
+  and the Thoosa byte-compatibility fixtures hold; an object that is animated reads back animated. (The reader of the blob is bounds-checked and moves past **every** parameter by the length it declares, whatever its type, not by the size
   its type is expected to have: a parameter of a type it does not keep is skipped, one of the extended mesh type whose size is not four is ignored without losing the ones after it, one of a known type shorter than that type needs
   is ignored, and one that claims more bytes than are left, or a blob that is cut short, ignores that parameter and everything after it and keeps what was read before it. A stored blob, hostile or damaged, never throws and
-  never makes an object unloadable.) A region of an earlier version reads an animated object's blob without harm, since the new parameter is the last and it ignores a type it does not
+  never makes an object unloadable.) A region of an earlier version reads an animated object's blob without harm, since the parameter is the last and it ignores a type it does not
   know: the object is simply not animated there, and is saved without the mark.
-- **Object XML** (region archives, the viewers' export, inventory copies) gets an `<ExtendedMeshFlags>` element **only when the word is not zero**, so an object that is not animated has the same XML it always had; an
+- **Object XML** (region archives, the viewers' export, inventory copies) gets an `<ExtendedMeshFlags>` element **only when the word is not zero**, so an object that is not animated has no such element; an
   archive that carries the element reads on a Halcyon that knows it, and on an older one the element is an unknown element and is ignored (the object is then not animated). **Only bit 0 is read**, whatever the
   element holds (`4294967294` reads as no mark, `4294967295` as the mark), and **a prim that is not a root loses the word** when its group is assembled from XML, Thoosa, the region database or a mesh upload (and when it is linked
   into another object), so a junk bit or a stray mark on a child never reaches a viewer or the next save.
-- **No table, no column, no upgrade script.** `docs/compatibility.md` row 23 and `docs/upgrading.md` say so for operators.
-- **The running animations are not stored** (see "Owner decisions").
+- **No table, no column, no upgrade script.** `docs/compatibility.md` row 23 says so for operators.
+- **The running animations are not stored** (see "Known limits").
 
 ## Security
 
@@ -126,35 +126,25 @@ The mark is **one flag word on the root prim's shape**, `PrimitiveBaseShape.Exte
 
 ## Known limits
 
-- **The running animations are lost** on a region restart, for a copy and for a take-and-rez (see below).
+- **The running animations are lost** on a region restart, for a copy and for a take-and-rez. A pet whose script started its animation in `state_entry` is animated again only if the script runs `state_entry` again (script state persists, so it does not). Whether Second Life keeps them across a restart, a take and a rez is not known (the check request asks it), so Halcyon does not store them; a script that must have an animation running starts it in `on_rez` and `changed(CHANGED_REGION_START)`.
 - **The triangle budget is checked only as a floor** (see the table).
 - **Attaching an already animated object is not refused** when the wearer is at the limit: the limit is checked when the mark is set, and when an animation starts (an object attached after the limit was reached is told so on
   the debug channel and does not animate; one that was already running animations when it was attached keeps running them until they are stopped).
 - **Linking and unlinking stop what no longer belongs to an animated object.** A prim that stops being part of an animated linkset (a child unlinked, an animated object linked under a root that is not animated, the mark taken
-  off, the root no longer a mesh) has its animations stopped and its viewers are told its list is empty; it no longer counts against `MaxRunningObjects`. A child carries no mark (a root linked under another loses its own), so
+  off, the root no longer a mesh) has its animations stopped and its viewers are told its list is empty; it does not count against `MaxRunningObjects`. A child carries no mark (a root linked under another loses its own), so
   unlinking it later gives a plain object, not an animated one. A deleted object stops counting at once. (`AChildUnlinkedFromAnAnimatedLinksetNoLongerCountsAgainstTheLimit` unlinks a hundred and the limit is not
   filled; `TheCountOfRunningObjectsFollowsWhateverHappensToThem` checks the count against a count by looking, after a random mix of starts, stops, links, unlinks, unmarks and deletes.)
 - **A mesh with no known vertex count cannot be marked** (see above).
 - **The built-in animation names** come from `data/avataranimations.xml`, the same list `llStartAnimation` uses.
 - **Physical avatar events** (the other block of the message) are not sent.
-- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "Animated mesh"). The harness cannot draw, and it has no rigged mesh.
+- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md)). The harness cannot draw, and it has no rigged mesh.
 
 ## Tests
 
 `AnimatedMeshParameterTests` (region tests: the blob's layout, short, truncated, over-long and hostile blobs for each parameter type, an unknown parameter before ours, the flag bit and its junk bits, a child that carries the
-word, object XML with and without the element, the Thoosa round trip and its unchanged size), `AnimatedObjectServiceTests` (region: who may mark (with a permission lambda), what is refused, a mesh and only a mesh, the
+word, object XML with and without the element, the Thoosa round trip and its size), `AnimatedObjectServiceTests` (region: who may mark (with a permission lambda), what is refused, a mesh and only a mesh, the
 animations and their limits, link and unlink, the attachment limit, what viewers are sent, the coalescing, the per-viewer budget, the 250 ms gate, the arriving viewer, a deleted object), `AnimatedObjectPermissionTests`
 (region: the real permissions module: owner, owner without modify, stranger, an attachment, a god, a friend with and without edit),
 `AnimatedObjectFunctionTests` (scripting: the three functions through the compiler and VM), `SimulatorFeaturesModuleTests` and the harness's `SimulatorFeaturesTests` (the keys), and `AnimatedMeshTests` in the headless viewer
 harness (`tests/Halcyon.ViewerTests`: the checkbox's packet as the viewer sends it and what a second viewer's updates carry, the owner against someone else, a script's animation to a second viewer and to one that arrives
 later, a stop, and the loop that must not flood). A harness viewer cannot make a mesh (the region will not turn a prim into one, and the mesh upload needs a money module the harness does not have), so the tests write a mesh object with the region's serializer as the object asset a take stores, point an inventory item at it, and rez it.
-
-## Owner decisions
-
-1. **Running animations are not stored.** A pet whose script started its animation in `state_entry` is animated again after a restart only if the script runs `state_entry` again (script state persists, so it does not). Storing
-   them is possible (a list on the prim, in the blob or a new field), but whether Second Life keeps them across a restart, a take and a rez is not known (procedure step 7 asks it), so Halcyon does not guess.
-   Recommended: wait for the check; scripts that must have an animation running should start it in `on_rez` and `changed(CHANGED_REGION_START)`.
-2. **The defaults of the limits** (100000 triangles, 2 worn, 100 running objects, 16 animations a prim, 250 ms) are Recalled (the first two) or mine (the others); they are settings, not decisions of the code.
-3. **The key for start.** `llStartObjectAnimation` refuses a key, as `llStartAnimation` does. The wiki says a name only; the check asks what Second Life does.
-4. **Only a mesh can be marked.** The viewer would let a plain prim through its checkbox for free (see above); Halcyon refuses it. Whether Second Life does is **Recalled**. Recommended: keep it; it costs a real animesh
-   object nothing.
