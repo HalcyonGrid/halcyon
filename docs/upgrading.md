@@ -5,6 +5,9 @@ operator runs, can see adds an item here in the same commit as the change ([comp
 release notes name each item). The page starts with the guide from 0.9.45 to 10.0.0 and the changes a script sees, then the items of each release, newest first inside it. This page started with the notecard item below; changes made before it are in
 [compatibility.md](compatibility.md) and [configuration-migration.md](configuration-migration.md) until they are moved here.
 
+> [!TIP]
+> Upgrading a 0.9.45 grid? Start with the guide, [Upgrading a grid from 0.9.45 to 10.0](guides/upgrade-from-0.9.45.md), which puts the work in order in plain steps and links back here for the detail.
+
 ## What a version number promises
 
 A Halcyon version is `major.minor.patch` and nothing else (no revision, no date). It is what a script reads with `llGetEnv("sim_version")`, what a viewer is told, and what a process reports.

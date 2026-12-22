@@ -5,6 +5,9 @@ the configuration of every process, the secrets they share (generated, never pri
 [ADR 0020](adr/0020-first-party-grid-setup.md) (point 5), [ADR 0033](adr/0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) (the processes of a grid) and
 [ADR 0034](adr/0034-grid-shared-state-store.md) (the shared store); [admin-cli.md](admin-cli.md) is the client's reference.
 
+> [!TIP]
+> For a walk-through, with each way of running a grid and each option on a page of its own, start with the guides: [Setting up a new grid](guides/new-grid/README.md). This page is the reference they link to.
+
 ## What you bring
 
 - **A MySQL 8.4 server** that `grid init` can reach, and an account on it that may create databases, create accounts and grant (`root`, for a new server). MariaDB is refused

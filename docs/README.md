@@ -6,11 +6,12 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 
 | Document | What it is |
 | --- | --- |
+| [guides/](guides/README.md) | **Start here.** Step-by-step guides: upgrading from 0.9.45 (with moving MySQL 5.6 to 8.4), and setting up a new grid with each supported option |
 | [release-notes/10.0.2.md](release-notes/10.0.2.md) | The current release, a patch of 10.0: what it fixes |
 | [release-notes/10.0.1.md](release-notes/10.0.1.md) | A patch of 10.0: what it fixed |
 | [release-notes/10.0.0.md](release-notes/10.0.0.md) | What is in 10.0, what changed from 0.9.45, and what is known not to work |
-| [setting-up-a-grid.md](setting-up-a-grid.md) | From a MySQL server to a running grid with `halcyon-admin grid init` |
-| [upgrading.md](upgrading.md) | The step-by-step guide from 0.9.45, with every item |
+| [setting-up-a-grid.md](setting-up-a-grid.md) | The reference of `halcyon-admin grid init`: every answer, what it writes and why |
+| [upgrading.md](upgrading.md) | Every change of each release, item by item, and the detailed steps from 0.9.45 behind the upgrade guide |
 | [configuration.md](configuration.md) | Every setting |
 | [configuration-migration.md](configuration-migration.md) | Moving from `.ini` files to TOML |
 | [database.md](database.md) | Creating and upgrading the databases with `hc-database` |
