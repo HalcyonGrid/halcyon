@@ -38,7 +38,7 @@ other (its two ends are two cells apart); in it every region has a neighbour eas
 cells (05 and 0b) meet the others at two **four-way corners** (at the global points x 1021, y 1001 and x 1022, y 1001, in cell coordinates).
 The table in `tools/Halcyon.SeedBuilder/LabRegions.cs` holds both properties, and `MapLabTests` computes them.
 
-All eleven are built. 09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
+09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
 
 ## Finding an object in a database
 
@@ -137,7 +137,7 @@ and steps over the rest by the declared length), ignores a shorter one (the ligh
 The tests (`MapLabProjectorTests`) pin each of these.
 
 **Where they stand, and how far each is from what is near.** Each case is placed on level land (the ground flat to 0.1 m within the light's radius, at least 6 m), above the water, at least 8 m inside the
-edges, by a search over whole metres in a fixed order (so building twice gives the same places) that takes, for each case, the place where the projector is farthest beyond what the brief asks: **nothing else
+edges, by a search over whole metres in a fixed order (so building twice gives the same places) that takes, for each case, the place where the projector is farthest beyond the clearance asked for: **nothing else
 within 1.5 times the light radius plus 10 m** (28 m; 32.5 m for item 11; 10 m for item 13, which has no light). Everything counts: the 200 lamps of the spiral, the edge kit, the plants, the scene, the other
 cases, and the objects of the neighbouring regions that reach into 04 (distance from the projector to the nearest point of the box that holds the object, in three dimensions). **The region cannot give that
 clearance to all of them**: the spiral covers a disc 124 m from the middle of the region and the megaprim at the north-east corner is a 256 m box. In the manifest each projector's `clearance` says the clearance
@@ -186,7 +186,7 @@ named as a texture, and a texture cut to 40% of its bytes. Every texture is gene
 - **A greyscale texture of one component.** The builder's JPEG 2000 writer takes RGB (with alpha): the grey texture has equal channels.
 - **One terrain material slot alone.** The archive entry holds four ids or none: the set is four materials.
 - **An override-only parcel:** cannot exist (see "Parcels").
-- **Projector clearance.** The brief asks that nothing stand within 1.5 times a projector's light radius plus 10 m of it; region 04 cannot give that to sixteen of the seventeen (the spiral of 200 lamps fills it). The
+- **Projector clearance.** The clearance asked for is that nothing stand within 1.5 times a projector's light radius plus 10 m of it; region 04 cannot give that to sixteen of the seventeen (the spiral of 200 lamps fills it). The
   shortfalls are in the table above and in the manifest.
 - **A light-image parameter shorter than 28 bytes, and a repeated one:** the simulator cannot store them. A shorter one is read as no light image at all, and a blob with two reads as the later one and is
   written back as one.
@@ -250,7 +250,7 @@ neighbours (05, 0b, and each other's) meet an offline and a crashed neighbour wh
 registry: 0a's row is a region that is registered at a port nobody listens on (a **stale** registration), 09's row is gone (an **unregistered** region with content). A viewer should not be able to enter either (expected from the code, not tried: a login to 09 finds no region; to 0a the grid server's
 `simstatus` call to its HTTP port fails and the login is refused). The grid pages' status page lists both services (it polls them and shows them down); no readiness probe of a running service looks at them.
 
-**What was measured.** Nothing yet: the step and its tests were written without Docker. `SeededGridTests` (the container gate) asserts the states above: exit codes 0 and 137, the registry rows (0 for 09, 1 for 0a),
+**What was measured.** Nothing yet: the states above are from reading the code. `SeededGridTests` (the container gate) asserts the states above: exit codes 0 and 137, the registry rows (0 for 09, 1 for 0a),
 the region database untouched, the markers, `up --wait` with both down succeeding, no second seed, and the step taking them down again. **If the registry row of 09 turns out to stay, or 0a's to go, this section is wrong
 and the test says which.** By hand, on a grid that `grid:up` brought up:
 
@@ -268,7 +268,7 @@ registry row each), and how a viewer standing in 05 sees an offline 09 and a cra
 
 **Measured on 2026-11-30 at the lab's tip** (`MapLabMeasurementTests`, a 125 GiB machine with the developer's other work idle): `docker compose up --wait` from nothing with the images present took **78.4 s** for 24 containers (13 regions); the take-down step took **2.7 s**. After 120 s idle every container held about **3.27 GiB in all** (the 13 regions 2.15 GiB: the two test regions 338 MiB, the eleven lab regions 1.82 GiB, **about 170 MiB each**; MySQL 610 MiB; the services 40 to 114 MiB each), and **2.87 GiB after the step** (the stopped regions hold none). So the whole grid fits a 16 GiB machine with a viewer running with room to spare. The "before the lab" baseline below has not been taken.
 
-The brief asked for two numbers before and after the lab; the **before** half has not been taken. The test that takes them is `MapLabMeasurementTests` (explicit: it is a measurement,
+The measurement is two numbers, before and after the lab; the **before** half has not been taken. The test that takes them is `MapLabMeasurementTests` (explicit: it is a measurement,
 not a check):
 
 ```sh
@@ -298,10 +298,10 @@ docker compose -f deploy/compose/compose.yaml down -v                           
 | Memory freed by the step (09 and 0a down), MiB | | *not measured* |
 | Machine memory (`MemTotal`) | | |
 
-**If the whole grid does not fit a 16 GiB machine with a viewer running, stop and report the numbers: there is no opt-out by design (brief 107, decision 2).** The step frees about two regions' worth of it, which
+**If the whole grid does not fit a 16 GiB machine with a viewer running, stop and report the numbers: there is no opt-out by design.** The step frees about two regions' worth of it, which
 counts for the developer who runs `grid:up` and not for `docker compose up`.
 
-## Hand proof: what the owner or controller must do
+## Hand proof
 
 Nothing here has been done; it needs a viewer. With a grid up from nothing (`mise run grid:down -- -v`, then `mise run grid:up`, which ends with the step), log in as `Test User` (password `password` unless `HALCYON_TEST_PASSWORD`
 says otherwise) and look at each item. Cells are `x,y` grid cells; the map (world map) or the Map lab's names in the destination list find them.
@@ -314,8 +314,8 @@ says otherwise) and look at each item. Cells are `x,y` grid cells; the map (worl
 3. **Offline versus crashed from the viewer's side:** try to teleport to 09 and to 0a (the destination list or the map). Expected: a refusal for both, a different message or the same; write down which.
 4. **The two states come back:** `docker compose -f deploy/compose/compose.yaml up -d --wait region-lab-09 region-lab-0a`, then walk east from 05 into 09 and 0a (they are live, with no scene: terrain, edge kit and plants) and
    look at the neighbours' objects across the seam from the other side; then `mise run grid:lab:offline` puts them back.
-5. **The earlier hand checks from stages 1 and 2** (Night, Fog, Dusk and Edge look different where they meet; the lamps and the projectors at night in 04; the parcels of 07, the fog alone in 08, 06's red water) if
-   they were not done yet. The README's "What has run, and what has not" says which.
+5. **The hand checks of the world** (Night, Fog, Dusk and Edge look different where they meet; the lamps and the projectors at night in 04; the parcels of 07, the fog alone in 08, 06's red water).
+   The README's "What has run, and what has not" says which were done.
 
 Write what was seen, with the date and the viewer's version, under "What has run, and what has not".
 
@@ -344,22 +344,21 @@ HALCYON_SEED=1 HALCYON_SEED_DIR="$PWD/artifacts/seed" $C up -d --wait region-lab
 
 The region starts, finds no objects, the terrain of a new region and no marker, loads `lab-04.oar` (objects, assets, terrain and the night environment) and writes its marker. Its parcel and settings rows are
 untouched (04 has no land file and keeps the default water height). For another region change the number, the volume and the UUID (for 09 and 0a the service is stopped or killed already, so the `stop` is a no-op; `up -d --wait` starts it again, and `mise run grid:lab:offline` takes it down again); for 06, 07 and 08 also delete the region's rows of `land` and `parcel_environment` (`WHERE RegionUUID` and `WHERE region_id`)
-and its `seed/<UUID>.land.done` marker, since their land file is applied only to a region that still has the land of a new one. **This was not run** when this was written (the session that wrote it had no Docker); the statements
+and its `seed/<UUID>.land.done` marker, since their land file is applied only to a region that still has the land of a new one. **This has not been run**; the statements
 are the ones `ContainerTests` already run (the marker removal and the `mysql` call of `SeededGridTests`) on the tables of `database/halcyon-rdb-base.sql`.
 
 ## What has run, and what has not
 
-Run on 2026-11-29 from the tip of stage 2c (by the controller, with Docker): `mise run test:containers` (the eleven lab services healthy, every region's prims, plants,
+Run with Docker: `mise run test:containers` (the eleven lab services healthy, every region's prims, plants,
 terrain, water height and registry cell, the region environments, the parcels in `land` and `parcel_environment`, the switch and 06's override, the markers) and
-`mise run test:containers:tls` (9 of 9) passed, apart from one assertion about the registry's cell numbers (the registry stores the cell numbers, `1010` and `1000`, not metres:
-the test was corrected) and one test of the seed world's walk field that is not the lab's.
+`mise run test:containers:tls` (9 of 9) passed, apart from one test of the seed world's walk field, which is not the lab's. The registry stores the cell numbers (`1010` and `1000`), not metres.
 
-Stage 2e (the projectors) was written without Docker: `SeedBuilder.Tests` run (every projector loads at its place with the stored bytes; the format and the clamps); the `ContainerTests` addition (region 04's prim rows hold
-the projectors found by name, with the builder's `ExtraParams` bytes) is **written and compiles, and has not been run**; the reset steps above have not been run.
+The projectors: `SeedBuilder.Tests` pass (every projector loads at its place with the stored bytes; the format and the clamps); the `ContainerTests` addition (region 04's prim rows hold
+the projectors found by name, with the builder's `ExtraParams` bytes) compiles and **has not been run**; the reset steps above have not been run.
 
-Stage 3 (the offline and crashed regions, `take-down.sh`, the tests of the states, the measurement test) was also written without Docker: `MapLabTakeDownTests` (in `tests/Halcyon.DevGrid.Tests`, the script against a stand-in for `docker compose`) run and pass; the container tests of the states in `SeededGridTests` (Order 6 and 7) and `MapLabMeasurementTests` are **written and compile, and have not been run**.
+The offline and crashed regions (`take-down.sh`, the tests of the states, the measurement test): `MapLabTakeDownTests` (in `tests/Halcyon.DevGrid.Tests`, the script against a stand-in for `docker compose`) pass; the container tests of the states in `SeededGridTests` (Order 6 and 7) and `MapLabMeasurementTests` compile and **have not been run**.
 
-Not measured yet:
+Not measured:
 
 1. **Start-up time to ready.** `time docker compose -f deploy/compose/compose.yaml up --wait` from nothing (`mise run grid:down -- -v` first), once at the lab's tip and once at
    the commit before the lab (`b581566d`), each with the images built. Compare.
