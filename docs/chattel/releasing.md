@@ -76,5 +76,5 @@ mise exec -- dotnet nuget push 'artifacts/packages/Chattel*.3.0.0.nupkg' --api-k
 Halcyon builds Chattel and the WHIP client from source through project references, so it
 does not wait for a release. `src/Halcyon.Framework/AssetStore.cs` already runs on Chattel 3
 through its callback API; moving it to the task API (`GetAssetAsync` returning a task,
-`PutAssetAsync`) is a separate change (handoff brief 06's report lists what to handle:
-null reads, cancellation without rollback, disposing `SKBitmap`).
+`PutAssetAsync`) is a separate change (what to handle: null reads, cancellation
+without rollback, disposing `SKBitmap`).

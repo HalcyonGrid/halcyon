@@ -42,10 +42,10 @@ is needed for image/package downloads. It does not use the working copy's DLLs.
 Machine-readable evidence is in `baseline-results.json`. Original full logs and
 XML are under `/tmp/chattel-baseline-20261112` on this machine (temporary).
 
-The brief's claim that `bin/` and `packages/` are tracked is incorrect:
+The claim that `bin/` and `packages/` are tracked is incorrect:
 `git ls-files bin packages` returns nothing. They are already ignored; leave the
 owner's existing local artifacts alone. The visible history contains 158 commits
-across local refs, not eight; all commit subjects were inspected.
+across local refs; all commit subjects were inspected.
 
 The format compatibility policy is recorded in accepted
 [ADR 0007](../adr/0007-preserve-persisted-formats.md). It formalizes the fixture
@@ -81,7 +81,7 @@ gates. Versions are an audit snapshot and must be rechecked when implemented.
 | Area | Candidate / disposition | Gate |
 | --- | --- | --- |
 | protobuf-net 2.3.13 | 3.4.40, released 2026-10-21; upstream active | Legacy golden bytes and old/new read compatibility |
-| NUnit 3.10.1 | 5.0.0, released 2026-09-27; active | Assert API migration and identical discovery; brief's NUnit 4 is stale |
+| NUnit 3.10.1 | 5.0.0, released 2026-09-27; active | Assert API migration and identical discovery; NUnit 4 is stale |
 | NSubstitute 3.1.0 | 6.2.0, released 2026-08-11; active | Preserve mock behavior; no Moq migration is needed |
 | Castle.Core 4.2/4.3 | Latest 5.2.1, active repository | Prefer NSubstitute's transitive dependency unless directly needed |
 | log4net 2.0.8 | 3.6.0, released 2026-11-12; active | Test logging and LibLog compatibility; no new production logging dependency |
@@ -101,7 +101,7 @@ SKBitmap-returning API and caller ownership/disposal documented. Preserve format
 support and null/unsupported-type behavior intentionally; record replacement of
 generic System.Drawing image returns as a breaking change. Test known JPEG 2000
 and JPEG fixtures for dimensions, pixels, alpha and malformed data on Linux.
-SkiaSharp and its Linux native assets now have 4.156.0 releases (2026-11-11), while
+SkiaSharp and its Linux native assets have 4.156.0 releases (2026-11-11), while
 Halcyon pins 3.119.4 for CoreJ2K compatibility. **Do not blindly upgrade to 4.x**:
 first test CoreJ2K.Skia's dependency/API/native ABI compatibility and a Halcyon
 consumer. If incompatible, document the supported 3.x pairing and defer 4.x.
@@ -168,7 +168,7 @@ alone is insufficient because Chattel's current callback method itself performs
 synchronous local and upstream I/O. Test reentrancy, duplicate IDs, missing IDs,
 errors, cancellation, disposal, partial upstream success and recovery.
 
-Source confirms the three brief defects: missing return after Guid.Empty callback;
+Source confirms the three known defects: missing return after Guid.Empty callback;
 writer passes the nullable constructor parameter instead of `_localStorage` to
 WriteCache; optional `_writeCache` dereferenced whenever HasUpstream is true.
 Additional high-priority hypothesis: recovery calls PutAssetSync on an asset
@@ -217,16 +217,16 @@ will need a Chattel central-version update, an awaited task API integration in
 AssetStore, and removal of obsolete compatibility suppressions when no remaining
 dependencies require them. Do not edit Halcyon as part of this phase.
 
-No commit is made while the baseline is red: the handoff explicitly requires
+No commit is made while the baseline is red: the project rule requires
 build and tests green before every commit. This document and evidence remain
 reviewable working-tree additions. Baseline/design is complete; a green baseline,
 format characterization and actual modernization are subsequent work.
 
 ## Characterization follow-up (2026-11-12)
 
-The separate characterization phase is now complete; see
+The separate characterization phase is complete; see
 [the characterization report](characterization.md) for 38 frozen legacy fixtures,
 49 passing format tests, reproducible capture/verification, and Astra review.
 The full suite still has the original purge failure (468 pass / 1 fail). The
-replay-without-delivery hypothesis above is now confirmed by a real-disk test.
+replay-without-delivery hypothesis above is confirmed by a real-disk test.
 No runtime fix or dependency update has been made.
