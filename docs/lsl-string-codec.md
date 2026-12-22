@@ -1,6 +1,6 @@
 # `iwStringCodec` encryption: what script authors and web services need to know
 
-For people who write LSL, and for people who write software that talks to LSL. `iwStringCodec(string str, string codec, integer operation, list extraParams)` (also called `halStringCodec`: same function) is an InWorldz-era extension; Second Life has no such function. This page covers the two codecs about encryption, `"aes"` and `"aes-key"`. `operation` is `0` to decode (decrypt), `1` to encode (encrypt) and `2` to validate. The reasoning behind the design is [ADR scripting/0002](scripting/adr/0002-authenticated-encryption-for-iwstringcodec-aes.md); what changed for existing scripts is in [compatibility.md](compatibility.md).
+For people who write LSL, and for people who write software that talks to LSL. `iwStringCodec(string str, string codec, integer operation, list extraParams)` (also called `halStringCodec`: same function) is an InWorldz-era extension; Second Life has no such function. This page covers the two codecs about encryption, `"aes"` and `"aes-key"`. `operation` is `0` to decode (decrypt), `1` to encode (encrypt) and `2` to validate. The reasoning behind the design is [ADR scripting/0002](scripting/adr/0002-authenticated-encryption-for-iwstringcodec-aes.md); the compatibility rules for existing scripts are in [compatibility.md](compatibility.md).
 
 ## In short
 
@@ -49,7 +49,7 @@ The ciphertext is the 24-byte random value, the text as UTF-8 and a 16-byte tag,
 ## Errors: what is silent and what is not
 
 - **Data that fails returns `""` and says nothing**: a ciphertext that was changed, cut or extended, the wrong key, the wrong `"context"`, the wrong codec, characters that are not in the codec, an unknown version, text that is not a ciphertext, and an `"input codec"` that does not match `str`. The input is often somebody else's, so a message would be noise and a signal.
-- **A mistake in the call returns `""` and shows an error on the debug channel to the owner of the object**: no key, a key of the wrong length or not in its key codec, an unknown codec, a vector that is not 32 hexadecimal characters, an unknown `"mode"`, in `"aes-key"` no salt, rounds that are not a number, a password with an unpaired surrogate. **None of them stops the script any more.** (Before, several did.)
+- **A mistake in the call returns `""` and shows an error on the debug channel to the owner of the object**: no key, a key of the wrong length or not in its key codec, an unknown codec, a vector that is not 32 hexadecimal characters, an unknown `"mode"`, in `"aes-key"` no salt, rounds that are not a number, a password with an unpaired surrogate. **None of them stops the script.**
 - An empty `str` is returned as it is, before anything else is checked.
 
 ## What authentication does and does not give you
@@ -127,12 +127,12 @@ PHP has `hash_hkdf` and `openssl_encrypt('aes-256-gcm')`; Node has `crypto.hkdfS
 
 ## Old ciphertext, and moving to version 2
 
-Earlier versions wrote **AES-CBC with PKCS7 padding**, with the caller's `"vector"` as the IV, the text as UTF-16LE, and nothing to detect changes. That format is not safe (the same key and vector give the same ciphertext, a bit flipped in a block flips the same bit in the next, and a script that behaves differently on a bad padding can be used as a padding oracle). It stays readable for this major release and then goes, in a later release.
+The old format is **AES-CBC with PKCS7 padding**, with the caller's `"vector"` as the IV, the text as UTF-16LE, and nothing to detect changes. That format is not safe (the same key and vector give the same ciphertext, a bit flipped in a block flips the same bit in the next, and a script that behaves differently on a bad padding can be used as a padding oracle). It stays readable through this major release and is removed in a later one.
 
-- **Reading.** Text that does not end with `:HAL2` is read as the old format **only if the call passes `"vector"`**, and the whole message is decrypted with the padding checked. (The first build on .NET 11 lost the end of the message in some lengths; that is fixed.) Without a `"vector"`, text that does not end with `:HAL2` gives `""`. So a script that drops `"vector"` from its parameters turns the old reading, and its padding oracle, off for itself.
+- **Reading.** Text that does not end with `:HAL2` is read as the old format **only if the call passes `"vector"`**, and the whole message is decrypted with the padding checked. Without a `"vector"`, text that does not end with `:HAL2` gives `""`. So a script that drops `"vector"` from its parameters turns the old reading, and its padding oracle, off for itself.
 - **A notice.** When a script reads old-format text, its owner (only the owner, not the region log) is told once an hour per script, on the debug channel: *Script '...' decrypted old-format AES-CBC text with iwStringCodec* and what to do. It never shows the key, vector or text.
-- **Writing.** Every encrypting call now writes the `:HAL2` form, including a call that still passes `"vector"` (it is validated and not used).
-- **Opt-in to the old output.** `"mode", "cbc"` (with a `"vector"`) writes the old format again, byte for byte. **It is insecure.** It exists so that software outside Halcyon that only reads CBC can keep working until it is changed; nothing else should use it, there is no region setting for it, and it will go with the old reading.
+- **Writing.** Every encrypting call writes the `:HAL2` form, including a call that still passes `"vector"` (it is validated and not used).
+- **Opt-in to the old output.** `"mode", "cbc"` (with a `"vector"`) writes the old format, byte for byte. **It is insecure.** It exists so that software outside Halcyon that only reads CBC can keep working until it is changed; nothing else should use it, there is no region setting for it, and it will go with the old reading.
 
 To migrate a script: decrypt each stored value once with `"vector"`, encrypt it again without `"mode"` (you get a text ending in `:HAL2`), store that, and then remove `"vector"` from the script's calls.
 
@@ -145,11 +145,11 @@ if (plain != "") llSetObjectDesc(iwStringCodec(plain, "aes", 1, ["key", KEY]));
 
 ## `"aes-key"`: a key from a password
 
-`iwStringCodec(password, "aes-key", 1, ["salt", salt, "rounds", 8, "output codec", "base16"])` returns a key: PBKDF2-HMAC-SHA1 over the password (UTF-8) with the salt (UTF-8), `"rounds"` iterations (default 8, from 1 to 1024) and 32 bytes of output, in `"output codec"` (default `base16`). The call then makes the script sleep `max(100, rounds)` ms. **Its output did not change**, so keys made earlier still come out the same.
+`iwStringCodec(password, "aes-key", 1, ["salt", salt, "rounds", 8, "output codec", "base16"])` returns a key: PBKDF2-HMAC-SHA1 over the password (UTF-8) with the salt (UTF-8), `"rounds"` iterations (default 8, from 1 to 1024) and 32 bytes of output, in `"output codec"` (default `base16`). The call then makes the script sleep `max(100, rounds)` ms. Its output is the same in every build, so a key made earlier comes out the same.
 
 A salt is required (a missing or empty one is an error message, not a stopped script).
 
-**A key from `aes-key` is only as strong as the password.** At most 1024 rounds of SHA-1 is a few microseconds per guess for someone who has a ciphertext and is trying passwords. Use a long random passphrase, or better skip the password and use 32 random bytes as the key. A stronger derivation is a separate change that has not been made.
+**A key from `aes-key` is only as strong as the password.** At most 1024 rounds of SHA-1 is a few microseconds per guess for someone who has a ciphertext and is trying passwords. Use a long random passphrase, or better skip the password and use 32 random bytes as the key. A stronger derivation is not built.
 
 ## Updating a grid
 
