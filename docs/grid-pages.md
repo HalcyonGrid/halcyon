@@ -13,7 +13,7 @@ give the answers one copy would, within those two bounds.
 
 ## What a viewer is told, and by whom
 
-A viewer learns the grid's pages from two places, and **nothing in either was built in** before this process:
+A viewer learns the grid's pages from two places, and **neither has a built-in page** without this process:
 
 - **`get_grid_info`**, answered by the user server from `[GridInfo]` (it reports `mode: grid`; a region's own port does not answer it). The keys a viewer reads are `welcome` (the
   login-screen splash), `about`, `help`, `tos` and `gridstatus`. With `[GridPages] public_url` set each of those the grid did not set itself is filled in with
@@ -24,7 +24,7 @@ A viewer learns the grid's pages from two places, and **nothing in either was bu
 
 How the keys and `public_url` are read is in [configuration.md](configuration.md) (`[GridInfo]` and `[GridPages]`). The user server logs one line for each key it
 kept ("`[GridInfo] welcome is set, so the grid pages' splash is not published.`"), and with no `public_url` and some page key unset, one warning that names the
-setting. **What a viewer does with each address has not been checked in a viewer** (see "Owner viewer checks" in [viewer-validation.md](viewer-validation.md)).
+setting. **What a viewer does with each address has not been checked in a viewer** (the viewer checks are in [viewer-validation.md](viewer-validation.md)).
 
 ## The routes
 
