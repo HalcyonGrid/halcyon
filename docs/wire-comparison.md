@@ -44,7 +44,7 @@ A signature is for the owner's machine. Before one leaves it (a person, a chat, 
 
 1. **Reduce it with `--share-safe`.** It drops the packet `size` and the byte lengths of the terrain, parcel overlay and handshake messages, the block counts, fields and object-list entries (other than the owner's own) of `CoarseLocationUpdate`,
    `OnlineNotification`, `OfflineNotification`, `AgentGroupDataUpdate`, `ObjectUpdate`, `ImprovedTerseObjectUpdate`, `ObjectUpdateCompressed`, `ObjectUpdateCached` and `KillObject`, and writes `"share_safe":true` in the header. What a share-safe
-   signature still holds is stated above: the lengths and timings of chat lines and instant messages, the names and timings of messages, and the owner's movement relative to the first position of each stay. **The comparer (stage B) compares only what both signatures hold**
+   signature still holds is stated above: the lengths and timings of chat lines and instant messages, the names and timings of messages, and the owner's movement relative to the first position of each stay. **The comparer compares only what both signatures hold**
    (so a share-safe signature is compared against another only on those parts; keep the full signature on your own machine for the rest).
 2. **Consider `--no-date`.** The header's `date` says which day the owner was online. It is written as the capture's start date, UTC, unless `--no-date` is given (it then reads `unknown`).
 3. **Use generic labels.** `--scenario`, `--grid`, `--viewer-build` and the marker names are what the owner types, and they are copied into the file. A personal build name, an avatar's or an object's name, or anything else that says who or where has no place in them: write `viewer-a`, not
@@ -610,7 +610,7 @@ A scenario's steps are a closed set: the ones the viewer patch's contract (below
 | `drop` | name | yes | after a hand confirmation, send a Card 36 or fall ladder marker, wait for the worn probe to confirm the floor and the settled hover, and turn flight off |
 | `run` | on | yes | turn always-run on or off |
 | `jump` | none | yes | one jump, the way the jump key does it |
-| `record` | on | yes | start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C) |
+| `record` | on | yes | start or stop the viewer's per-update record of the own avatar (merged into the signature) |
 | `notify` | text (at most 200 characters) | no | one local line to the owner in nearby chat, prefixed wire:, never sent to the region |
 | `hand` | text (at most 200 characters), timeout_seconds (1 to 600) | no | the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it |
 | `world` | timeout_seconds (1 to 600) | no | wait until the avatar is in the world (the viewer's start-up reached its last state), at once when it already is; the login of a run that starts before the viewer does |
@@ -635,7 +635,7 @@ inside that box; a scenario that leaves it on purpose (a teleport, a crossing) d
 take the avatar further from the start than `radius_m` (a walk out and back is judged by how far it went, not how far it walked; after a move that turns, only the length of the path is known and that is the bound), or whose flight up passes `up_m`. A jump is not modelled, and an extent the file declares larger than it needs is not an error: the check is that the file never declares less than its steps can reach.
 
 The **course** is a few plain pieces **rezzed for the run and deleted after it**, so that nothing is left in the world: the wall (10 m wide, 0.5 m thick, 3 m high, 6 m in front of the start), the seat (a 0.5 m cube with a sit target, 2 m in front), a ramp (20 degrees, 8 m long) and a step (0.4 m), each at a fixed offset in the avatar's frame at the start. This
-chapter **describes** the course and does not build it. **Stage C did not build the rezzer either**: the driver's scenarios need no step that places a piece (the kit has no course step), the rezzer is two LSL scripts that must be tested on a grid with a viewer, and a first run does not need it. Without it the owner places the pieces by hand, 6 m (the wall) and 2 m (the seat) in
+chapter **describes** the course and does not build it. **The rezzer is not built either**: the driver's scenarios need no step that places a piece (the kit has no course step), the rezzer is two LSL scripts that must be tested on a grid with a viewer, and a first run does not need it. Without it the owner places the pieces by hand, 6 m (the wall) and 2 m (the seat) in
 front of the avatar's start, and takes them down after. The rezzer would be a worn box that rezzes the pieces and deletes them again, heard only from its owner, with `course` steps for the driver.
 
 ### The contract with the viewer patch, as the driver speaks it

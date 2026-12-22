@@ -70,7 +70,7 @@ namespace Halcyon.WireCompare.Tests
             string guide = Guide();
             foreach (string said in new[]
             {
-                "nobody has built or run the patched viewer", "Neither has met the viewer's own parser", "Not verified", "Not built", "Stage C did not build the rezzer either", "no stock `hold`", "a teleport is a `hand` step on purpose",
+                "nobody has built or run the patched viewer", "Neither has met the viewer's own parser", "Not verified", "Not built", "The rezzer is not built either", "no stock `hold`", "a teleport is a `hand` step on purpose",
             })
                 Assert.That(guide, Does.Contain(said).IgnoreCase, said);
         }

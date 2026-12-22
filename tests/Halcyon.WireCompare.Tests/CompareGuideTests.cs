@@ -161,17 +161,17 @@ namespace Halcyon.WireCompare.Tests
             string guide = Guide();
             foreach (string said in new[]
             {
-                "The test space", "10 m", "wall", "seat", "ramp", "rezzed for the run and deleted after", "describe", "stage C", "teleport", "no chat", "FSTest", "version 1", "region_seq", "record",
+                "The test space", "10 m", "wall", "seat", "ramp", "rezzed for the run and deleted after", "describe", "teleport", "no chat", "FSTest", "version 1", "region_seq", "record",
                 "viewer patch", "listen", "notify", "stop", "jump", "fly",
             })
                 Assert.That(guide, Does.Contain(said), said);
         }
 
         [Test]
-        public void The_guide_and_the_agents_row_name_stage_b_and_still_say_what_is_not_built()
+        public void The_guide_and_the_agents_row_name_the_comparer_and_still_say_what_is_not_built()
         {
             string guide = Guide();
-            Assert.That(guide, Does.Contain("stage B"));
+            Assert.That(guide, Does.Contain("The comparer compares only what both signatures hold"));
             Assert.That(guide, Does.Contain("viewer"));
             Assert.That(guide, Does.Not.Contain("The comparer (`compare`: per-scenario"), "the old 'not built yet' paragraph is replaced");
             string agents = Repo("AGENTS.md");
