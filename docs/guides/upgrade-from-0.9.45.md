@@ -1,6 +1,6 @@
 # Upgrading a grid from Halcyon 0.9.45 to 10.0
 
-This guide takes a running Halcyon 0.9.45 grid to the latest 10.0 release, step by step, in the order you do the work. It is written for the person who runs the grid. Every step says what to do; the detail behind it, and every change in 10.0, is in the reference page [upgrading.md](../upgrading.md), which this guide links where you need it.
+This guide takes a running Halcyon 0.9.45 grid to the latest 10.0 release, step by step, in the order you do the work. It is written for the person who runs the grid. Every step says what to do, and links the reference page that holds the detail; what 10.0 brings is in the [10.0.0 release notes](../release-notes/10.0.0.md).
 
 > [!IMPORTANT]
 > 10.0 is a major release. **Nothing from 0.9.x runs beside it**: a 0.9.45 region and a 10.0 grid server refuse each other, and so do a 0.9.45 user server and a 10.0 region. You stop the whole grid, upgrade every program and every database, and start it again. Plan for an evening, not a few minutes, and read this whole page before you stop anything.
@@ -228,7 +228,7 @@ A process that cannot start says why in **one line at the top of its log** and e
 
 ## 12. Finish up
 
-- **Old sky and water textures.** If your grid stored 0.9.45's `TexturesAssetSet` in WHIP, delete these five assets from WHIP with its own tools (Halcyon cannot delete an asset), restart a region so it stores the new ones, and ask residents to clear their viewers' texture caches: `3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef`, `822ded49-9a6c-f61c-cb89-6df54f42cdf4`, `dc4b9f0b-d008-45c6-96a4-01dd947ac621`, `ec4b9f0b-d008-45c6-96a4-01dd947ac621` and `1578a2b1-5179-4b53-b618-fe00ca5a5594`. Why: [upgrading.md, step 7](../upgrading.md#7-regions).
+- **Old sky and water textures.** If your grid stored 0.9.45's `TexturesAssetSet` in WHIP, delete these five assets from WHIP with its own tools (Halcyon cannot delete an asset), restart a region so it stores the new ones, and ask residents to clear their viewers' texture caches: `3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef`, `822ded49-9a6c-f61c-cb89-6df54f42cdf4`, `dc4b9f0b-d008-45c6-96a4-01dd947ac621`, `ec4b9f0b-d008-45c6-96a4-01dd947ac621` and `1578a2b1-5179-4b53-b618-fe00ca5a5594`. Two of them are ids that viewers have built in, which a grid must not serve; the other three are ids under which Halcyon stores different pictures, and a stored asset is never replaced.
 - **If you override `AssetSets.xml`**, add the new set `EnvironmentPresetsAssetSet` to it, or the default sky, water and day cycle are missing.
 - **Work through the warnings** in each process's start-up log: removed settings, old file formats, and old names.
 - **Add an administrator** who was not among the accounts of god level 250 or more with `hc-database --access-apply administrator --account "First Last"`, or once you are logged in, `halcyon-admin access apply <account id> --template administrator`.
@@ -251,11 +251,11 @@ So check the grid thoroughly in step 11, before you open it to residents.
 
 Residents will notice better viewer support (PBR materials, Bakes on Mesh, animated mesh, extended environments), full Unicode and emoji in names and text, display names, chat that crosses region borders, and physics with real masses and materials. Scripters will notice that many functions now answer as they do in Second Life, that strings count characters instead of bytes, and that objects and avatars have realistic mass. A script that pushes with a fixed number instead of one scaled by `llGetMass()` will behave differently, and prim stairs with tall steps can no longer be walked up.
 
-Point scripters at [What 10.0.0 changes for a script](../upgrading.md#what-1000-changes-for-a-script). The [10.0.0 release notes](../release-notes/10.0.0.md) are the summary to share.
+Point scripters at the LSL and physics sections of the [10.0.0 release notes](../release-notes/10.0.0.md#lsl), and at [lsl-coverage.md](../lsl-coverage.md) for the state of every function.
 
 ## Reference
 
-- [upgrading.md](../upgrading.md): every change in 10.0, one item each, with the reasons; its "Upgrading from 0.9.45 to 10.0.0" section is the detailed version of this guide.
+- [upgrading.md](../upgrading.md): what each kind of release promises, and the steps between releases.
 - [database.md](../database.md): `hc-database`, each database upgrade, character sets.
 - [configuration.md](../configuration.md) and [configuration-migration.md](../configuration-migration.md): every setting, and the move from INI to TOML.
 - [compatibility.md](../compatibility.md): what a website toolkit and other tools depend on.

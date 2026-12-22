@@ -11,7 +11,7 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [release-notes/10.0.1.md](release-notes/10.0.1.md) | A patch of 10.0: what it fixed |
 | [release-notes/10.0.0.md](release-notes/10.0.0.md) | What is in 10.0, what changed from 0.9.45, and what is known not to work |
 | [setting-up-a-grid.md](setting-up-a-grid.md) | The reference of `halcyon-admin grid init`: every answer, what it writes and why |
-| [upgrading.md](upgrading.md) | Every change of each release, item by item, and the detailed steps from 0.9.45 behind the upgrade guide |
+| [upgrading.md](upgrading.md) | What a version number promises, and the steps from each release to the next |
 | [configuration.md](configuration.md) | Every setting |
 | [configuration-migration.md](configuration-migration.md) | Moving from `.ini` files to TOML |
 | [database.md](database.md) | Creating and upgrading the databases with `hc-database` |
@@ -44,7 +44,7 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | Document | What it is |
 | --- | --- |
 | [lsl-coverage.md](lsl-coverage.md) | Every Second Life LSL name and its state in Halcyon |
-| [upgrading.md](upgrading.md#what-1000-changes-for-a-script) | What 10.0 changes for a script |
+| [release-notes/10.0.0.md](release-notes/10.0.0.md#lsl) | What 10.0 brings for scripts |
 | [lsl-json.md](lsl-json.md), [lsl-string-codec.md](lsl-string-codec.md) | The JSON functions and the string codec |
 | [bot-lsl-functions/](bot-lsl-functions/) | The bot functions, with examples |
 | [script-editor-syntax.md](script-editor-syntax.md) | The syntax file a script editor uses |

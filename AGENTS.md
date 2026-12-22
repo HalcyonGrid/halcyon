@@ -172,12 +172,14 @@ The website toolkit most grids use reads and writes the database, serves region
 XML and launches regions with `--inimaster`/`--inifile` (kept as the old names of `config_master` and `-config`). Canary tests pin each of those
 (`tests/Halcyon.IntegrationTests/OperatorTooling/`, `tests/Halcyon.Framework.Tests/RegionLoaderWebServerTests.cs`,
 `tests/Halcyon.Simulator.Tests/`); [docs/compatibility.md](docs/compatibility.md) lists them. When
-one fails on purpose, update the test, `docs/upgrading.md` and the release notes in the same commit;
+one fails on purpose, update the test, `docs/compatibility.md` and the release notes in the same commit;
 if it fails by accident, fix the code, not the test.
 
 ## Markdown
 
 Every Markdown file is GitHub Flavored Markdown (the owner's rule, 2026-12-02), read on GitHub. Use alerts (`> [!NOTE]`, `> [!WARNING]`, `> [!IMPORTANT]`) for notes and cautions, fenced code blocks with a language tag, pipe tables and relative links that resolve on GitHub, and no HTML where Markdown does the job. **No hard wraps**: a paragraph, list item or alert is one line, and the editor soft-wraps (the owner's rule, 2026-12-02), so a diff shows the words that changed and nothing reflows. Do not rewrap an existing file you are not otherwise changing (rule 9 below).
+
+**Documentation says what is, not how it got there.** A page under `docs/` (and the README) describes the current behaviour in the present tense: no handoff brief, stage or review numbers, no "used to", "no longer" or "was X, now Y", no dated owner decisions. The history of a change lives in its commit message and in the release notes of the release that carries it; the reason for a decision lives in its ADR, which a page may cite. A guide that takes an operator from one version to the next says what to do, not what changed (the owner's rule, 2026-12-21).
 
 ## Where decisions live
 
