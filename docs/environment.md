@@ -1,8 +1,8 @@
 # Environments (EEP)
 
-Halcyon serves Second Life's extended environment protocol (EEP) to the target viewers ([ADR 0022](adr/0022-viewer-support-target.md), handoff brief 16): a region
+Halcyon serves Second Life's extended environment protocol (EEP) to the target viewers ([ADR 0022](adr/0022-viewer-support-target.md)): a region
 and each of its parcels can have a sky, a water and a day cycle of their own, a viewer saves them as settings assets in its inventory, and everyone in the region
-sees the change. The legacy Windlight capability (`EnvironmentSettings`) is retired (brief 19, [legacy-viewer-paths.md](legacy-viewer-paths.md)): every target viewer asks it only when a region offers no `ExtEnvironment`. A region's old Windlight row is still converted once.
+sees the change. Halcyon does not offer the legacy Windlight capability (`EnvironmentSettings`; [legacy-viewer-paths.md](legacy-viewer-paths.md)): every target viewer asks it only when a region offers no `ExtEnvironment`. A region's old Windlight row is converted once.
 
 This page is the protocol as read from the viewers' source, what Halcyon stores, and the rules it applies. Every claim about Second Life or a viewer is labelled
 **Documented** (read in the viewer's source, with the file and function) or **Recalled** (not read; nothing here rests on one for a behaviour). None is Measured.
@@ -18,7 +18,7 @@ The viewers read are Firestorm 7.3.0 and 7.2.5; where a name is a function of th
 
 **Documented** (`indra/newview/llviewerregion.cpp`, the capability list; `llenvironment.cpp`, `LLEnvironment::isExtendedEnvironmentEnabled` and `isInventoryEnabled`): the viewer
 takes a region as EEP-capable when it offers `ExtEnvironment`, and as able to hold settings in inventory only when it offers **both** `UpdateSettingsAgentInventory` and
-`UpdateSettingsTaskInventory`. Without `ExtEnvironment` it falls back to `EnvironmentSettings` (which Halcyon no longer offers), and, in Firestorm's OpenSim build, to the Windlight presets in the viewer.
+`UpdateSettingsTaskInventory`. Without `ExtEnvironment` it falls back to `EnvironmentSettings` (which Halcyon does not offer), and, in Firestorm's OpenSim build, to the Windlight presets in the viewer.
 
 ### ExtEnvironment
 
@@ -91,7 +91,7 @@ So Halcyon: after a **region** change it re-sends `RegionInfo` to every agent (t
 - The **region**'s environment is changed by a god or an estate manager (the estate owner included).
 - A **parcel**'s is changed by a god (always: `canAgentUpdateParcelEnvironment` returns true for a god before it looks at the flag), or, **while the region's override flag is on**, by anyone who is allowed to
   change the parcel: its owner, or a member of the owning group with the land-environment power. With the flag **off** the viewer offers it to nobody but a god.
-- **An estate manager has no right on a parcel as such** (**Measured** in Second Life, 2026-11-27, on group-owned land, by an estate manager who was a plain member of the owning group with a role that lacks "Modify
+- **An estate manager has no right on a parcel as such** (**Measured** in Second Life, on group-owned land, by an estate manager who was a plain member of the owning group with a role that lacks "Modify
   environment settings and day cycle"): with the estate's parcel switch off, About Land > Environment showed only the viewer's line "The estate manager does not allow changing parcel environments in this region"; with it
   on, the values were shown and **every control was disabled**, and an estate manager's script was refused (`-9`). So Halcyon has **no estate-manager clause for a parcel's environment** (below). A parcel owned by a
   resident rather than a group has **not been measured**; it follows the same rule.
@@ -130,7 +130,7 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon re
   `RegionAllowEnvironmentOverride` too).
 - **It is stored per region**, in the region's `region_environment` row (`allow_parcel_override`, true until someone clears it; a region with no row yet gets one with no day cycle of its own, so the version does not
   rise, and that row does **not** stop the one-time conversion of the region's legacy Windlight row at the next start: only a row that holds a day cycle or has been changed does). Viewers show the checkbox as an estate setting; in Halcyon each region of an estate has its own, set from whichever region the manager is standing in. No schema change.
-- **While it is off** (the reviewer's recommendation, adopted as the owner's decision): a parcel's environment is **refused for everybody but a god** (an estate manager included, as the viewer's own rule has it, and an owner too) and **hidden**: a
+- **While it is off**: a parcel's environment is **refused for everybody but a god** (an estate manager included, as the viewer's own rule has it, and an owner too) and **hidden**: a
   read of a parcel answers as if it had none of its own (no day cycle, the unset version) and its `ParcelProperties` carries the unset version, so a viewer shows the region's. The parcel's row is kept; switching the
   switch back on shows it again. The region's own environment is the estate manager's whatever the switch says.
 - An older viewer that rebuilds the flags word from the bits it knows would clear the bit with any other estate change; the viewers read here send back what they were given.
@@ -141,7 +141,7 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon re
   (at most 512 KiB) and its nesting depth (at most 16) are measured on the bytes, before any parser runs; it must be a sky, a water or a day cycle with the required keys of the right
   types; numbers outside the viewer's ranges are clamped as the viewer clamps them, and a number that is not finite refuses the whole document; a day cycle is limited to the 5 and 56
   above and 300 frames; what is stored is Halcyon's own serialisation of the checked document, never the bytes the viewer sent.
-- **A sky asset applied with no track becomes the whole sky and a water becomes the water track** (Halcyon's rule, the owner's decision: the viewers' panels always send a track for a sky or a water, so a request with none
+- **A sky asset applied with no track becomes the whole sky and a water becomes the water track** (Halcyon's rule: the viewers' panels always send a track for a sky or a water, so a request with none
   is only a day cycle's; **Recalled** for Second Life, not measured): the ground-level sky track takes the sky, the three above it are emptied, and the frames nothing uses any more go. A day cycle needs keys on its
   **water track (0) and its ground-level sky track (1)**, as the viewer's `LLEnvironment::recordEnvironment` requires; a day with an empty one is refused.
 - **A parcel with no day cycle of its own starts from the region's day**, not the default one: a parcel owner who sets only one sky track keeps the region's water and its other tracks.
@@ -161,7 +161,7 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon re
 - A refusal is `403` (not allowed; the body says nothing about any other parcel) or `400` (not valid), with `{ success: false, message }`. Capability URLs are secrets and are never logged.
 - The defaults are Halcyon's own: a clear daytime sky, a calm water and a 24-hour day cycle, written from the structure above and shipped as library assets with fixed ids
   (`bin/assets/EnvironmentPresetsAssetSet`); they are generated by code and a test fails when the files differ from it.
-  There is one sky, one water and one day cycle: no release holds an earlier one, so none is kept.
+  There is one sky, one water and one day cycle.
 - **The cloud texture is a seamless noise.** **Documented** (`cloudsF.glsl`; `LLVOSky::setCloudNoiseTextures`): the viewer's cloud shader reads the **red channel** of `cloud_id` as a height field around one half,
   wraps it (the address mode is repeat) and scrolls it along the sky. It takes **two samples of the one texture**: one over the cloud dome at about one tile across it at the default `cloud_scale`, and a second at **sixteen
   times that frequency**, so about fifteen tiles across the dome; it adds the two (each minus a half), multiplies the sum by ten (by `cloud_pos_density1` z, and by `cloud_pos_density2` z for the second sample's weight), and
@@ -169,10 +169,10 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon re
   **repeated fifteen times over the sky** by the second sample, so a strong large feature or one dominant size of feature shows as the same blobs again and again; and its contrast sets how gradual the edges are
   (a wide spread is a hard edge between solid and clear). Halcyon's own is drawn by code (`SkyTextures.CloudNoise`: 512 by 512, no random generator, no input file): **seven octaves of periodic gradient noise** with 2, 4, 8,
   16, 32, 64 and 128 cells across the tile (the lowest has a wavelength of half the tile), weighted 0.4, 0.6, 0.85, 1, 0.65, 0.3 and 0.12 (the largest features faint, the weight at the middle scales), each octave's lookup moved by two
-  periodic fields of the octave below (domain warping, 0.5 cell) so that no lattice row lines up, a well mixed integer hash (the first generator's weak one left a cross of bright spots recurring across the tile),
-  the tails eased in, and a **standard deviation of 0.10** around one half (the first generator's was 0.17), so about a quarter of the sky is in the gradual part of the shader's ramp instead of a seventh.
-  The first generator's images were 256 by 256, five octaves of value noise of 8 to 128 cells. The repeat, measured as the root mean square of the autocorrelation at shifts of a half, a quarter and an eighth of the tile, is 0.060, 0.062 and 0.055 now
-  against 0.194, 0.123 and 0.094 (`SkyTexturesTests` holds a copy of the first generator as the yardstick and fails if the repeat comes back). The red, green and blue channels are the same (grey; the shader reads
+  periodic fields of the octave below (domain warping, 0.5 cell) so that no lattice row lines up, a well mixed integer hash,
+  the tails eased in, and a **standard deviation of 0.10** around one half, so about a quarter of the sky is in the gradual part of the shader's ramp.
+  The repeat, measured as the root mean square of the autocorrelation at shifts of a half, a quarter and an eighth of the tile, is 0.060, 0.062 and 0.055
+  (`SkyTexturesTests` holds a plain value-noise generator, 256 by 256 with five octaves of 8 to 128 cells, as the yardstick: its repeat is 0.194, 0.123 and 0.094, and the test fails if Halcyon's is back at that level). The red, green and blue channels are the same (grey; the shader reads
   only the first) and the alpha is opaque. It is stored under its own id, `bfe42f67-c0de-5b06-8798-fc4860a6d3b2` (a version 5 name, `texture:cloud-noise`), which every sky names. It is **not** stored under the id a viewer's built-in sky, a converted legacy
   sky and a sky saved from Second Life name (below).
 - **The moon, the halo, the rainbow and the star bloom.** **Documented** (`moonF.glsl`; `skyF.glsl`, `halo22` and `rainbow`; `LLDrawPoolWLSky::renderStarsDeferred`): a sky names a moon, a halo and a rainbow by `moon_id`, `halo_id` and `rainbow_id`, and the star program draws the `bloom_id` texture for every star. The moon shader discards a pixel of alpha 2/255 or less and blends the rest by its alpha, so the moon is a picture on a clear background. The halo is read down one column at the sine of the angle to the sun (a ring at 22 degrees is at 0.375 of the height, the top being 1), the rainbow down its height with the bow between 0.175 (red, the outer edge) and 0.25 (violet) and black below, and the bloom is added to the sky by its alpha. The halo, the rainbow and the bloom are drawn by `SkyTextures` from nothing but the pixel's position (the tests `SkyTexturesTests` check the geometry the shaders read, the shipped files and a hash of each), and the moon is one 512 by 512 image of two discs, the Moon's near side large and its far side small, projected by `SkyTextures.TwoMoons` from the NASA Scientific Visualization Studio's public-domain CGI Moon Kit colour map. The map, its terms, its credit and how the image is made again are in [asset-provenance.md](asset-provenance.md); the halo, rainbow and bloom are in `EnvironmentPresetsAssetSet`, the moon in `TexturesAssetSet`, each under Halcyon's own id ([the ids](#the-texture-ids-a-sky-names)).
@@ -187,13 +187,13 @@ The cloud values of every sky Halcyon makes were measured in Second Life (the nu
 `cloud_scale` 0.4199, `cloud_shadow` (the coverage) 0.2699, `cloud_variance` 0, `cloud_pos_density1` (1, 0.526, 1) and `cloud_pos_density2` (1, 0.526, **0.12**). Apart from the last they are the viewer's own code defaults
 (`llsettingssky.cpp`). The last is the one that matters: `cloud_pos_density2` z, the sky editor's **Detail D**, is the weight of the shader's second read, the cloud texture at **sixteen times the frequency** (about fifteen tiles
 across the dome), so it is where any repeat of the texture shows. The viewer's code default is 1 (the fine layer as strong as the coarse one) and the measured value is **0.12**: the fine layer is a tenth of the sum, and the repeat is
-not seen. Halcyon's skies carried 1 until brief 103. The night keyframe's `cloud_pos_density1` z (Density D) is 0.88 as measured and every other hour's is 1.
+not seen. The night keyframe's `cloud_pos_density1` z (Density D) is 0.88 as measured and every other hour's is 1.
 
-**The scroll is (0.2, 0.01)**, the viewer's own default, in every sky. The cycle that was measured reads (0, 0), but the owner sees Second Life's lower clouds constantly reform, and the viewer explains it: it scrolls only
+**The scroll is (0.2, 0.01)**, the viewer's own default, in every sky. The cycle that was measured reads (0, 0), but Second Life's lower clouds constantly reform, and the viewer explains it: it scrolls only
 the `cloud_pos_density1` layer (`llsettingsvo.cpp`: the scroll delta is added to that layer's x and y) and keeps the detail layer (`cloud_pos_density2`) fixed, so a non-zero scroll slides the large layer through the fixed
 detail layer, and with the detail at 0.12 that is the whole motion of the clouds. `DefaultEnvironments.CloudScrollRate` is the one constant to change to choose another. A
 script or an edited sky may set any scroll (`SKY_CLOUDS`, -50 to 50), and the default sky and day cycle, the five presets and every frame of a day cycle carry the same values (`DefaultEnvironmentsTests`
-holds them in one table). At night the moon's brightness is 0.5 and the star brightness 500, as measured; the other hours' moon and star values are unchanged (a moon below the horizon in daylight is invisible).
+holds them in one table). At night the moon's brightness is 0.5 and the star brightness 500, as measured (a moon below the horizon in daylight is invisible).
 
 ### The texture ids a sky names
 
@@ -208,24 +208,23 @@ Every sky Halcyon ships (the default sky and day cycle, the five presets) names 
 | `moon_id` | `ec4b9f0b-d008-45c6-96a4-01dd947ac621` | the two-disc moon image, `SkyTextures.TwoMoons` | `TexturesAssetSet/moon.jp2` |
 | `sun_id` | the null id | no sun texture exists; the sky leaves the id null | none |
 
-**The water.** The default water (and the water frame of the day cycle) names Halcyon's own normal map in `normal_map`: `44452053-e1d5-5a13-baab-68776261dd79`, stored in `EnvironmentPresetsAssetSet/water-normal.j2c` and drawn by `WaterTextures.NormalMap`. It is a tangent-space normal map of 256 by 256 pixels (three components, red green blue, the normal's x, y and z each from 0..255 to -1..1; no alpha), of soft overlapping waves: four octaves of periodic value noise with 4, 8, 16 and 32 cells across the picture (wavelengths of about 64, 32, 16 and 8 pixels) and weights that halve, so the long swell dominates and the ripples ride on it, interpolated with the quintic curve so the slope is smooth, differenced across the wrap and scaled so that the typical lean is 0.15 rise over run (about 8.5 degrees): calm, and since every octave wraps the picture **tiles without a seam** as the viewer repeats and scrolls it. `transparent_texture` stays `5748decc-f629-461c-9a36-a35a221fe21f`, the blank texture, which is LSL's documented `TEXTURE_BLANK` constant and is served on purpose. The id a viewer has built in for its default water normal map is no longer stored or named: a viewer that shows its own default water, or a water converted from a Second Life file, asks for its own id and gets a `404`; **that is expected, not an error**, and its normal-map slot is missing (what the viewer shows then is the viewer's choice), and a legacy Windlight row that names the viewer's id converts to Halcyon's own (any other id the row names is kept). `WATER_TEXTURE_DEFAULTS` of `llGetEnvironment` answers 1 for Halcyon's own normal map.
+**The water.** The default water (and the water frame of the day cycle) names Halcyon's own normal map in `normal_map`: `44452053-e1d5-5a13-baab-68776261dd79`, stored in `EnvironmentPresetsAssetSet/water-normal.j2c` and drawn by `WaterTextures.NormalMap`. It is a tangent-space normal map of 256 by 256 pixels (three components, red green blue, the normal's x, y and z each from 0..255 to -1..1; no alpha), of soft overlapping waves: four octaves of periodic value noise with 4, 8, 16 and 32 cells across the picture (wavelengths of about 64, 32, 16 and 8 pixels) and weights that halve, so the long swell dominates and the ripples ride on it, interpolated with the quintic curve so the slope is smooth, differenced across the wrap and scaled so that the typical lean is 0.15 rise over run (about 8.5 degrees): calm, and since every octave wraps the picture **tiles without a seam** as the viewer repeats and scrolls it. `transparent_texture` stays `5748decc-f629-461c-9a36-a35a221fe21f`, the blank texture, which is LSL's documented `TEXTURE_BLANK` constant and is served on purpose. The id a viewer has built in for its default water normal map is neither stored nor named: a viewer that shows its own default water, or a water converted from a Second Life file, asks for its own id and gets a `404`; **that is expected, not an error**, and its normal-map slot is missing (what the viewer shows then is the viewer's choice), and a legacy Windlight row that names the viewer's id converts to Halcyon's own (any other id the row names is kept). `WATER_TEXTURE_DEFAULTS` of `llGetEnvironment` answers 1 for Halcyon's own normal map.
 
-The new three are version 5 UUIDs of a name inside Halcyon's namespace (`DefaultEnvironments`), the same scheme as the cloud noise. `halo_id` and `rainbow_id` used to be left out of a sky, and a viewer then fell back to the ids it has built in; they are named now, and `SKY_TEXTURE_DEFAULTS` of `llGetEnvironment` answers 1 for Halcyon's own halo and rainbow.
+The bloom, halo and rainbow ids are version 5 UUIDs of a name inside Halcyon's namespace (`DefaultEnvironments`), the same scheme as the cloud noise. Every sky names its halo and rainbow (a sky that left them out would have a viewer fall back to the ids it has built in), and `SKY_TEXTURE_DEFAULTS` of `llGetEnvironment` answers 1 for Halcyon's own halo and rainbow.
 
-**Why none is a viewer's id.** A viewer has the ids of its default sky textures built in, and its texture cache is one directory keyed by the id alone, shared by every grid it visits. A picture served under such an id sits in a resident's cache and is drawn in another grid's default sky, and the ids are not Halcyon's to use. The consequence is a `404`: **a viewer that shows its own built-in default sky, a sky it converts from a legacy file or a sky saved from Second Life asks for its own ids and gets nothing**, so those slots show its missing-texture placeholder or nothing. That is expected and not an error; the fix, when a grid wants one of those skies to show Halcyon's textures, is to give the sky Halcyon's ids. `ViewerBuiltInTextureIdsTests` lists the viewer's seven ids (the six of the sky and the water's) once and fails if an asset set entry, a settings asset, a library file or an asset file name holds one. (The viewer's five *settings* ids for its World, Environment presets are different: they name a sky asset, which Halcyon stores under them, and the textures inside name Halcyon's ids.) What an operator who stored the old entries must delete is in [the upgrade item](upgrading.md#the-sky-names-halcyons-own-five-textures-and-nothing-is-stored-under-an-id-a-viewer-has-built-in-handoff-brief-100) and [the one for the water](upgrading.md#the-water-normal-map-is-halcyons-own-and-nothing-is-stored-under-the-id-a-viewer-has-built-in-for-its-water-handoff-brief-100-item-6).
+**Why none is a viewer's id.** A viewer has the ids of its default sky textures built in, and its texture cache is one directory keyed by the id alone, shared by every grid it visits. A picture served under such an id sits in a resident's cache and is drawn in another grid's default sky, and the ids are not Halcyon's to use. The consequence is a `404`: **a viewer that shows its own built-in default sky, a sky it converts from a legacy file or a sky saved from Second Life asks for its own ids and gets nothing**, so those slots show its missing-texture placeholder or nothing. That is expected and not an error; the fix, when a grid wants one of those skies to show Halcyon's textures, is to give the sky Halcyon's ids. `ViewerBuiltInTextureIdsTests` lists the viewer's seven ids (the six of the sky and the water's) once and fails if an asset set entry, a settings asset, a library file or an asset file name holds one. (The viewer's five *settings* ids for its World, Environment presets are different: they name a sky asset, which Halcyon stores under them, and the textures inside name Halcyon's ids.) An operator who stored an entry under one of those ids (an asset set entry, a settings asset, a library file or an asset file) deletes it.
 
-## The legacy capability is retired
+## The legacy capability
 
-`EnvironmentSettings` is no longer offered (handoff brief 19, [legacy-viewer-paths.md](legacy-viewer-paths.md) item 4): Firestorm's OpenSim build, Cool VL Viewer and Kokua ask for it only when the region has no `ExtEnvironment`, which Halcyon always has. The GET (a lossy reverse of the conversion below, from the region's extended day) and the POST (a Windlight save converted into the extended day) are gone, with the reverse conversion. **Kept on purpose:** the one-time conversion of a region's legacy Windlight row to an extended environment at its first start (`WindlightConverter.Convert`, region database upgrade 2) and the old `regionenvironment` row it reads, untouched, so that a restored old backup still converts. The setting `[Environment] Enabled` has nothing left to switch and is ignored (whatever its value: the extended environment is always on; a configuration that still sets it starts with one warning).
+`EnvironmentSettings` is not offered ([legacy-viewer-paths.md](legacy-viewer-paths.md)): Firestorm's OpenSim build, Cool VL Viewer and Kokua ask for it only when the region has no `ExtEnvironment`, which Halcyon always has. Halcyon has neither the GET (a lossy reverse of the conversion below, from the region's extended day) nor the POST (a Windlight save converted into the extended day), and no reverse conversion. **Kept:** the one-time conversion of a region's legacy Windlight row to an extended environment at its first start (`WindlightConverter.Convert`, region database upgrade 2) and the old `regionenvironment` row it reads, untouched, so that a restored old backup still converts. The setting `[Environment] Enabled` has nothing left to switch and is ignored (whatever its value: the extended environment is always on; a configuration that still sets it starts with one warning).
 
 ## Region archives
 
-A region archive (OAR) written by this release has the region's environment in its own entry, `environment/<region>.xml`: LLSD XML `{ environment: ... }`, the shape the capability answers with (day cycle inline, day
+A region archive (OAR) has the region's environment in its own entry, `environment/<region>.xml`: LLSD XML `{ environment: ... }`, the shape the capability answers with (day cycle inline, day
 length, offset, altitudes, flags). A load applies it as a viewer's request is applied (checked whole; **a bad entry is logged and left out, and does not fail the load**; a leading UTF-8 byte order mark is not part of the document;
 **only the first** of several `environment/` entries is applied and a warning names how many were left out, so the agents are told once); an entry that says `is_default` (the region had no day cycle of its own) is **not stored as an explicit
-row**: a region that has a day of its own is reset to the default, only the numbers the entry carries that differ from the region's are applied, and a region that is already as the entry says stores nothing and tells nobody; an archive made by an earlier build has no such entry and loads
-as it always did, leaving the region's environment as it was; a merge load does not touch it. The estate's parcel-environment switch is not in an archive (it is an estate setting). **Parcels are not in an archive at all**
-(it holds no land data), so their environments are not either. A settings asset in an object's contents has an archive file extension now (`_settings.llsd`), so an archive of an object that holds one saves whole.
+row**: a region that has a day of its own is reset to the default, only the numbers the entry carries that differ from the region's are applied, and a region that is already as the entry says stores nothing and tells nobody; an archive with no such entry leaves the region's environment as it was; a merge load does not touch it. The estate's parcel-environment switch is not in an archive (it is an estate setting). **Parcels are not in an archive at all**
+(it holds no land data), so their environments are not either. A settings asset in an object's contents has an archive file extension (`_settings.llsd`), so an archive of an object that holds one saves whole.
 An older simulator reading a new archive ignores the entry.
 
 ## A region's land from a file
@@ -256,13 +255,13 @@ subdividing has a new global id and starts with no environment of its own** (the
 ## The library and a new item through AIS
 
 The three defaults are the library's **Settings** folder (`bin/inventory/SettingsLibrary`; folder type 56, three items of asset type 56 and inventory type 25 with the sub type in the flags), with the fixed ids of the
-assets. A viewer fetches the library again once (the root's version changed with its new folder). A settings item is also created through **AISv3** (`POST /category/{id}` with an `items` array whose entry has
-type 56, inventory type 25 and the sub type in its flags): it is given the default asset of its kind, whatever asset the request names, as the UDP `CreateInventoryItem` gives it; any other kind of item is still refused
+assets. A settings item is also created through **AISv3** (`POST /category/{id}` with an `items` array whose entry has
+type 56, inventory type 25 and the sub type in its flags): it is given the default asset of its kind, whatever asset the request names, as the UDP `CreateInventoryItem` gives it; any other kind of item is refused
 (the target viewers create those over UDP; Firestorm's own comment says its AIS creation of notecards is not enabled).
 
 ## LSL
 
-**`llGetEnvironment(vector position, list rules)`** is done (**Documented**: the Second Life LSL wiki's `llGetEnvironment`, read 2026-11-20; the check request `environment` asks Second Life for the shape of every rule's
+**`llGetEnvironment(vector position, list rules)`** is built (**Documented**: the Second Life LSL wiki's `llGetEnvironment`; the check request `environment` asks Second Life for the shape of every rule's
 answer). `<-1,-1,z>` is the region's environment, any other x and y the parcel there (its own where the region allows parcel environments, else the region's), `z` picks the sky track (1 on the ground, 2 to 4 from the
 altitudes up; an empty track gives way to the one below). It lists, for each rule in order, the values the wiki gives: `SKY_AMBIENT`, `SKY_TEXTURE_DEFAULTS`, `SKY_CLOUDS`, `SKY_DOME`, `SKY_GAMMA`, `SKY_GLOW`, `SKY_LIGHT`,
 `SKY_MOON`, `SKY_PLANET`, `SKY_REFRACTION`, `SKY_STAR_BRIGHTNESS`, `SKY_SUN`, `SKY_TRACKS`, `SKY_REFLECTION_PROBE_AMBIANCE`, `WATER_BLUR_MULTIPLIER`, `WATER_FOG`, `WATER_FRESNEL`, `WATER_TEXTURE_DEFAULTS`,
@@ -275,10 +274,10 @@ outside the range a script can set), and a glow's size and focus (its first and 
 
 ### llSetEnvironment
 
-**`integer llSetEnvironment(vector position, list params)`** (function table 548; the owner's general approval of 2026-11-20 to add Second Life's LSL functions that Halcyon can cleanly support). Levels: **Documented**
-is the Second Life LSL wiki's `llSetEnvironment` and `llGetEnvironment` pages (read 2026-11-21) and the viewer's keyword file (names, numbers, sleep and energy only); **Recalled** is not read; **Halcyon's choice**
+**`integer llSetEnvironment(vector position, list params)`** (function table 548). Levels: **Documented**
+is the Second Life LSL wiki's `llSetEnvironment` and `llGetEnvironment` pages and the viewer's keyword file (names, numbers, sleep and energy only); **Recalled** is not read; **Halcyon's choice**
 is a rule the wiki leaves open and Halcyon took the plain reading of. **None is Measured**: the check request `16-llsetenvironment` (suite `environment-set`, about 190 cases) asks Second Life for every row that is not
-Documented, and is written and waiting for the owner's visit. No text of the wiki is copied here.
+Documented. No text of the wiki is copied here.
 
 **What it does to the environment: a layer, not an edit.** A script's changes are kept as a small document of **overrides**, the sky and water keys scripts set, **layered on the day cycle when it is shown**; they never
 rewrite the day cycle the row holds (a person's work, checked and up to 512 KiB). Why a layer: the empty list must be able to take every earlier change off again ("passing an empty list removes any modifications
@@ -300,7 +299,7 @@ the override and the others keep it.
   entry (the parse and check of the day, the layering, the serialising and the hash) and writes the store, all with no reader waiting**, and only then publishes under the readers' lock, **with a check that what it was
   made from is still what is published** (loading the state again from the database, which a running region does not do, is the one thing that replaces it): if not, the change is refused with a 409 and nothing is
   shown. A slow database therefore slows the scripts and people that change the environment, one at a time, and no reader. The day a scope shows, its layered day and its hash are made when it changes and handed out as they are by
-  every read. A change is still visible only after it is stored, and changes still take a version each (a script's set racing a person's edit loses neither, and the person's edit, if it is the later, clears the layer).
+  every read. A change is visible only after it is stored, and changes take a version each (a script's set racing a person's edit loses neither, and the person's edit, if it is the later, clears the layer).
 - **A person's change removes them** (**Halcyon's choice**): a viewer's set or reset of that scope through the capability, and a legacy viewer's save, replace what a script layered (the layered day is what the person
   saw and edited, so saving it must not leave a second copy of those values underneath). The estate's parcel switch keeps them. An environment a viewer sets **locally** overrides any a script set (**Documented**:
   the wiki's caveat), which is the viewer's own business.
@@ -335,10 +334,10 @@ the override and the others keep it.
 | `WATER_WAVE_DIRECTION` | vector, vector (x and y) | -20 to 20 each | `wave1_direction`, `wave2_direction` |
 
 **Read-only** (**Documented**: the wiki lists them for `llGetEnvironment` and not for the setter): `SKY_LIGHT`, `SKY_TRACKS`, `SKY_TEXTURE_DEFAULTS`, `WATER_TEXTURE_DEFAULTS`, `ENVIRONMENT_DAYINFO`: `ENV_INVALID_RULE`. (The
-keyword file and the wiki have no `DAYINFO_*` constants: `ENVIRONMENT_DAYINFO` is the one.) The new constants are `SKY_CLOUD_TEXTURE` 19, `SKY_MOON_TEXTURE` 20, `SKY_SUN_TEXTURE` 21, `SKY_BLUE` 22, `SKY_HAZE` 23,
-`WATER_NORMAL_TEXTURE` 107, `ENV_OK` 1, `ENV_NO_ENVIRONMENT` -3, `ENV_INVALID_RULE` -5, `ENV_VALIDATION_FAIL` -6, `ENV_THROTTLE` -8 and `ENV_NO_PERMISSIONS` -9; `llGetEnvironment` still answers none of the first five.
+keyword file and the wiki have no `DAYINFO_*` constants: `ENVIRONMENT_DAYINFO` is the one.) The constants it adds are `SKY_CLOUD_TEXTURE` 19, `SKY_MOON_TEXTURE` 20, `SKY_SUN_TEXTURE` 21, `SKY_BLUE` 22, `SKY_HAZE` 23,
+`WATER_NORMAL_TEXTURE` 107, `ENV_OK` 1, `ENV_NO_ENVIRONMENT` -3, `ENV_INVALID_RULE` -5, `ENV_VALIDATION_FAIL` -6, `ENV_THROTTLE` -8 and `ENV_NO_PERMISSIONS` -9; `llGetEnvironment` answers none of the first five.
 
-**Known differences from Second Life** (**Measured** in Second Life on 2026-11-26 with a script owned by an estate manager, replayed against Halcyon; the owner chose to keep Halcyon's behaviour in both):
+**Known differences from Second Life** (**Measured** in Second Life with a script owned by an estate manager, replayed against Halcyon; Halcyon's behaviour is kept in both):
 - `SKY_DOME`: Halcyon stores all three values. Second Life took only the third (max altitude): set to `[0.5, 1500, 5000]` it read back `[0.96, 15000, 5000]`, the first two as the sky already had them. A script that reads `SKY_DOME` back after setting it sees its own offset and radius on Halcyon, and not on Second Life.
 - `SKY_GLOW`: Halcyon takes the wiki's range (size 0.2 to 40) and refuses a value outside it with `ENV_VALIDATION_FAIL`. Second Life answered `ENV_OK` and clamped the size to 1.99 (set `[10, -2]`, read back `[1.99, -2]`), at least for the glow; other rules were not measured for refuse against clamp. A size between 1.99 and 40 is stored as set on Halcyon and reads back as 1.99 on Second Life.
 
@@ -380,8 +379,7 @@ parcel-owner action and `llSetEnvironment` does not change it. Whether Second Li
 deed objects (or runs no script in group-deeded objects).
 
 **With `serverside_object_permissions = false` anyone may change the environment: by the operator's choice.** That setting turns the permissions module's every check into "yes" for every user, the two this function and
-the capability ask included: any resident's script could set the region's environment (the region logs one warning at start). **The default is `true`** ([configuration.md](configuration.md)); until this release a
-configuration that never set the key had it `false`.
+the capability ask included: any resident's script could set the region's environment (the region logs one warning at start). **The default is `true`** ([configuration.md](configuration.md)).
 
 An **attachment** acts for its wearer, who is its owner. The function takes **no `PERMISSION_*`** (the wiki lists none), and an experience is not involved. The check is the first thing after the position is found, before
 anything is parsed, throttled or written: a script that may not change this costs the region only the check. **The order of the checks is: where, who, throttle, rules (including the limit of 512 items), store, tell.** The
@@ -394,12 +392,12 @@ refused calls is no chat flood.
 number and looks for them). `ENV_NO_ENVIRONMENT`, `ENV_NO_PERMISSIONS` and `ENV_THROTTLE` are return values only. A failure on the region side is `ENV_NO_ENVIRONMENT` and a debug line with the exception's type only. **No
 delay** (the wiki lists none and the keyword file says sleep 0; energy 10 is not charged: Halcyon has no energy).
 
-**Flood rules.** A script that loops `llSetEnvironment` could write a row and tell every agent at the speed it runs; three limits stop it (all Halcyon's own numbers, not Second Life's, not configurable until someone asks):
+**Flood rules.** A script that loops `llSetEnvironment` could write a row and tell every agent at the speed it runs; three limits stop it (all Halcyon's own numbers, not Second Life's, not configurable):
 
 1. **The throttle** (`ENV_THROTTLE`, **Documented** as a return value, its size not): a token bucket **per script** (10 calls at once, then two a second), one **per owner** (20 at once, then four a second; the owner
    is the avatar the scripts belong to, or the group they are deeded to, so every script of one owner shares it, and a fresh copy of a script, which is a fresh item id, does not get a fresh share) and one **for the region**
    (40 at once, then ten a second), taken after the permission check and before the rules are read. The owner's is asked first: **a refused call takes nothing from any of the three**, so an owner who has used its
-   share costs the region's bucket and every other owner nothing (a parcel owner running five scripts used to be able to hold the shared bucket at zero for the estate's own scripts). The three limits stay Halcyon's own
+   share costs the region's bucket and every other owner nothing. The three limits are Halcyon's own
    numbers and the state of the owners' buckets is forgotten as the scripts' is, once they are full again.
 2. **A change that changes nothing** stores nothing, raises no version and tells nobody (a script that repeats itself costs a comparison).
 3. **The agents are told once an interval** (`EnvironmentBroadcastGate`, `ExtEnvironmentModule.ScriptBroadcastIntervalMs`: 1 s per scope): the first change after a quiet spell at once, then at most one `RegionInfo` for the region, or `ParcelProperties` (the new
@@ -422,12 +420,12 @@ environment of its own gets; a person's change removes the overrides; the thrott
   parcel environment while the switch is off (negligible).
 - A script's override on a **sky track whose day cycle has no keyframes** (the default day's tracks 2 to 4, which the viewers fill from the ground-level track) changes nothing a viewer or `llGetEnvironment` sees: the
   layer is on the frames a track plays, and an empty track plays none. `llGetEnvironment` at that altitude reads the track below, which has no override.
-- Region database **upgrade 3 must be run** (`hc-database --upgrade --type rdb`) before a region of this release starts: the stores read and write the new column, and a region on an older schema logs the same
+- Region database **upgrade 3 must be run** (`hc-database --upgrade --type rdb`) before a region starts: the stores read and write the new column, and a region on an older schema logs the same
   error as for upgrade 2 and answers the capability with an error.
-- The UDP asset upload and archive asset loads can store arbitrary bytes as asset type 56 without validation; this predates EEP. The region validates a settings asset when it uses one (every path above), but another
-  resident's viewer may parse a hostile settings item that was given to them. A follow-up, not done.
+- The UDP asset upload and archive asset loads can store arbitrary bytes as asset type 56 without validation; The region validates a settings asset when it uses one (every path above), but another
+  resident's viewer may parse a hostile settings item that was given to them. Not built.
 
-## What is not done yet
+## Not built
 
 `llReplaceAgentEnvironment` (above: it is for experiences). The Second Life answers the check request `16-llsetenvironment` asks for (every row of `llSetEnvironment` that is not Documented). The real-viewer checks in
 [viewer-validation.md](viewer-validation.md), the one for `llSetEnvironment` included. What Second Life's simulator does with a sky or water asset applied with no
