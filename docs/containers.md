@@ -1,9 +1,8 @@
 # Container images
 
-Halcyon publishes one container image per service, so a grid can be run with Docker Compose (or, from the next
-stage of the work, Kubernetes) instead of from an archive or a package. The decisions are in
+Halcyon publishes one container image per service, so a grid can be run with Docker Compose (or Kubernetes; no Helm chart is built) instead of from an archive or a package. The decisions are in
 [ADR 0028](adr/0028-container-images-health-endpoints-and-kubernetes.md). **Grid mode only**: the simulator runs only as a region of a grid
-(standalone mode is removed, ADR 0040), so there is no all-in-one image, and no `.deb`, PPA or installer.
+(there is no standalone mode, ADR 0040), so there is no all-in-one image, and no `.deb`, PPA or installer.
 
 To try them, start with the Compose test grid: [deploy/compose/README.md](../deploy/compose/README.md). To work on the
 code with a grid running, the developer grid runs the same grid from your build output:
@@ -78,9 +77,9 @@ and shutdown commands mean depends on the supervisor:
 | systemd, with the keys `halcyon-admin grid init` writes (`Restart=on-failure`, `SuccessExitStatus=64`) | started again | stays stopped | `systemctl stop`, or the shutdown command |
 | By hand, or a supervisor with no restart policy | stays stopped | stays stopped | nothing to do |
 
-Under Compose and Kubernetes, then, **the only way to stop a region today is the supervisor's**, never a command sent to
-Halcyon. (Handoff brief 43 adds admin API routes that take one region offline and bring it back inside its running process,
-deleting nothing; that becomes the way to stop a region, and the supervisor's stop the way to stop the whole process.)
+Under Compose and Kubernetes, then, **the way to stop a whole process is the supervisor's**, never a command sent to
+Halcyon. To stop one region and leave its process running, take it offline through the admin API (`DELETE /v1/running-regions/{id}`,
+which deletes nothing; [admin-api.md](admin-api.md#a-region-offline-and-online)) and bring it back the same way.
 Compose's `restart: on-failure` is no way out: 64 is a non-zero exit, so it restarts that too, and `on-failure` does not
 start a container again after Docker itself restarts (Docker's documentation, "Start containers automatically"), so a host
 reboot would leave every region down. The files here keep `unless-stopped` on purpose.
@@ -92,8 +91,8 @@ enough for an empty region and may not be for a full one.
 
 **A drain window for the grid servers.** A balancer in front of a grid server polls `/health/ready` every few seconds, so for that long after readiness turns 503 it can still
 send a request to a process that has already closed its listeners. The user, grid and messaging servers therefore take `shutdown_drain_seconds` (default 0, at most 3600):
-after SIGTERM readiness turns 503 **and the process keeps answering** for that many seconds, then stops with exit 0 (the inventory service and the service-host processes have
-had the same setting). It is `HALCYON__USERSERVER__SHUTDOWN_DRAIN_SECONDS`, `HALCYON__GRIDSERVER__SHUTDOWN_DRAIN_SECONDS` and `HALCYON__MESSAGINGSERVER__SHUTDOWN_DRAIN_SECONDS`
+after SIGTERM readiness turns 503 **and the process keeps answering** for that many seconds, then stops with exit 0 (the inventory service and the service-host processes
+have the same setting). It is `HALCYON__USERSERVER__SHUTDOWN_DRAIN_SECONDS`, `HALCYON__GRIDSERVER__SHUTDOWN_DRAIN_SECONDS` and `HALCYON__MESSAGINGSERVER__SHUTDOWN_DRAIN_SECONDS`
 (the user server also reads `[UserServer] shutdown_drain_seconds` from `Halcyon.toml`). **`stop_grace_period` (Kubernetes: `terminationGracePeriodSeconds`) must be longer than
 the drain plus the time the process needs to stop**, or the runtime kills the process in the middle of the drain: the Compose files give these services 30 s, so a drain of a few
 seconds above the balancer's poll period fits. The Compose test grid sets none (one copy, no balancer); a grid behind a balancer sets it. The simulator has none: a region is not
@@ -152,7 +151,7 @@ is in the log, as one warning per change of state. During shutdown readiness is 
 process exits. **No probe looks at the database, another Halcyon service or WHIP**, so an outage restarts nothing;
 start-up order is the job of Compose's `depends_on` and Kubernetes' init containers. The messaging server and Aperture
 open their HTTP listener only after what they wait for (the user server; a WHIP server), so until then a probe gets
-"connection refused", not 503. The simulator's `/simstatus/` (the grid server calls it) is unchanged.
+"connection refused", not 503. The simulator also answers `/simstatus/`, which the grid server calls.
 
 Every image's `HEALTHCHECK` runs the executable's own probe, because the image has no shell or curl:
 
@@ -186,7 +185,7 @@ internal port on `127.0.0.1:8005`, and the `net` container publishes 8004 on the
 
 ### Several copies behind a balancer
 
-The service is made to run as several copies (ADR 0032, ADR inventory/0003; what an operator configures, the bounds and what was changed are in
+The service is made to run as several copies (ADR 0032, ADR inventory/0003; what an operator configures and the bounds are in
 [inventory/scaling.md](inventory/scaling.md)). `deploy/compose/compose.inventory-scale.yaml` is an optional overlay that shows how:
 
 ```sh
@@ -210,19 +209,18 @@ control front, checks that both copies answer it, restarts and empties the Valke
 
 ## The offline message service in a grid
 
-`halcyon-offlinemessages` (ADR 0033, handoff brief 37) is the first process built on
+`halcyon-offlinemessages` (ADR 0033) is the first process built on
 `Halcyon.ServiceHost` ([service-host.md](service-host.md)), and the template for the ones after it. It has **one port, 8008**, which
 the regions call and the health endpoints answer on; **never publish it** (the Compose file does not). It reads
 `/config/offlinemessages.toml` and `HALCYON__OFFLINEMESSAGES__*` variables over it; the token (`HALCYON_OFFLINE_TOKEN`, the same
 secret the regions get as `HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`; the service takes it from the environment or a mounted file named by `token_file`, never from `offlinemessages.toml`) and the core database's connection string are the two settings
 it cannot default, and it will not start without them (exit code 1, one fatal log line each). It starts after the schema step and
 **no region waits for it**: a region starts without it and its offline message module copes with it being away. A grid that does not want
-the feature leaves the service out. So far (stage 1 of the brief) the service is empty: it answers the health endpoints and
-`GET /offline/v1/status` behind the token, and stores nothing yet.
+the feature leaves the service out. It stores the messages for agents who are not logged in and hands them over when they log in (`/offline/v1/`, [offline-messages/api.md](offline-messages/api.md)).
 
 ## The grid pages in a grid
 
-`halcyon-gridpages` (ADR 0033, handoff brief 39) serves the grid's splash, terms of service, about, help and destination
+`halcyon-gridpages` (ADR 0033) serves the grid's splash, terms of service, about, help and destination
 pages and its status on **one port, 8009** ([grid-pages.md](grid-pages.md)). Unlike the other services of ADR 0033 its port **is published**: a viewer's embedded
 browser fetches the pages, with no token. On a grid anyone can reach, put a TLS-terminating proxy that rate limits in front of it (the host's own connection cap is
 not a rate limit), and set `behind_tls_proxy = true` once you have. It is **stateless**: run as many copies as you like behind a balancer, each with the same settings and the same
@@ -235,13 +233,12 @@ and does not set `public_url`; a grid whose pages live elsewhere sets the `[Grid
 
 ## The instant-message bridge and its XMPP server in a grid
 
-> **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+> **Experimental, and potentially incomplete.** The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built; it has not been checked with ejabberd on MySQL, with TLS, on Kubernetes or with a real phone, and it is exclusive with the built-in offline message service.
 
-`halcyon-imbridge` (ADR messaging/0001, handoff brief 41; "Halcyon.ImBridge" is a working name) is **experimental and not a release artifact**: the published images and the release archives do not include it, and you build it from source with `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (`mise run images:build:imbridge`) before the overlay or a `grid init --im-bridge` project can start it. It is built on `Halcyon.ServiceHost` and has **one port, 8011**, which the regions call (their two
+`halcyon-imbridge` (ADR messaging/0001; "Halcyon.ImBridge" is a working name) is **experimental and not a release artifact**: the published images and the release archives do not include it, and you build it from source with `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (`mise run images:build:imbridge`) before the overlay or a `grid init --im-bridge` project can start it. It is built on `Halcyon.ServiceHost` and has **one port, 8011**, which the regions call (their two
 offline URLs, behind a secret in the path) and the health endpoints answer on; **never publish it**. It is **not part of the default grid**: it is the overlay `deploy/compose/compose.phone.yaml`
 (`docker compose -f compose.yaml -f compose.phone.yaml up --wait`), because **the bridge and the built-in offline message service are exclusive on a grid** (ADR messaging/0001 Amendment 5: a region cannot use both the service and `OfflineMessageURL`, and the bridge does not chain to the service). The overlay points the regions at the
-bridge (`OfflineMessageService` and its token emptied, `OfflineMessageURL` the bridge's) and **does not run the `offlinemessages` service**: it puts that service in a profile nothing enables, so `docker compose -f compose.yaml -f compose.phone.yaml config` has no `offlinemessages` and a project started from both files starts none (`ImBridgeExclusiveComposeTests` checks, with no images). The bridge's upstream is `none`: **an IM for a resident who is not logged in and has no linked phone is not stored** (the sender sees "Message not saved"; one for a linked avatar goes to the phone). A grid that wants offline IMs kept runs its own store that speaks the legacy offline protocol and sets `offline_upstream = "legacy"` and `offline_upstream_url` ([in-world-messaging.md](in-world-messaging.md) 12.4, "Your own store"). The overlay also publishes, **TEST GRID ONLY**, the listener of a stand-in push service on loopback port 5276 (`HALCYON_XMPP_PUSH_TEST_PORT`) for the push test, sets `HALCYON_IMBRIDGE_PRESENCE_POLL_SECONDS` (30) and leaves the ping off (`HALCYON_IMBRIDGE_PING_SECONDS`, 0: only for one copy). It needs a stock XMPP server, which the overlay runs as `ejabberd` (ejabberd 26.09, pinned by digest, released 2026-09-30, GPL-2.0 with the OpenSSL exception; no newer release existed on
-2026-11-17): `config/ejabberd/ejabberd.yml` is the configuration (its first lines say what each setting is for), mounted read-only; the container runs with `net.ipv4.tcp_retries2=5`; **no `cap_drop`**
+bridge (`OfflineMessageService` and its token emptied, `OfflineMessageURL` the bridge's) and **does not run the `offlinemessages` service**: it puts that service in a profile nothing enables, so `docker compose -f compose.yaml -f compose.phone.yaml config` has no `offlinemessages` and a project started from both files starts none (`ImBridgeExclusiveComposeTests` checks, with no images). The bridge's upstream is `none`: **an IM for a resident who is not logged in and has no linked phone is not stored** (the sender sees "Message not saved"; one for a linked avatar goes to the phone). A grid that wants offline IMs kept runs its own store that speaks the legacy offline protocol and sets `offline_upstream = "legacy"` and `offline_upstream_url` ([in-world-messaging.md](in-world-messaging.md) 12.4, "Your own store"). The overlay also publishes, **TEST GRID ONLY**, the listener of a stand-in push service on loopback port 5276 (`HALCYON_XMPP_PUSH_TEST_PORT`) for the push test, sets `HALCYON_IMBRIDGE_PRESENCE_POLL_SECONDS` (30) and leaves the ping off (`HALCYON_IMBRIDGE_PING_SECONDS`, 0: only for one copy). It needs a stock XMPP server, which the overlay runs as `ejabberd` (ejabberd 26.09, pinned by digest, released 2026-09-30, GPL-2.0 with the OpenSSL exception): `config/ejabberd/ejabberd.yml` is the configuration (its first lines say what each setting is for), mounted read-only; the container runs with `net.ipv4.tcp_retries2=5`; **no `cap_drop`**
 (the Erlang VM of the image does not start without its default capabilities); its client port 5222 and its invite landing page 5280 are published on the loopback address (**TEST GRID ONLY**: the client
 listener allows PLAIN without TLS), and its component listener (5275) and HTTP API (5281) are not published. `ejabberd-cleanup` (the same image) calls `delete_old_messages 14` once a day over the
 private API with an account that may call only that command. The server's database is Mnesia on the `ejabberd-data` volume; the server on MySQL was **not tried**. The server's log
@@ -279,7 +276,7 @@ have a host of their own because a script can serve HTML from a region's address
   network (default `172.30.91.0/28`, `net` at `.2`, the proxy at `.3`: `HALCYON_EDGE_*` move them). The user server's `[UserServer] trusted_proxies` is that one proxy address and nothing
   else: **never `127.0.0.1`**, which is every local caller (a trusted proxy that sent no `X-Forwarded-For` is an unknown address), and never a range.
 - **What the layout costs.** Every request a region receives from a viewer comes from the proxy's edge address, so a script that gates on the `x-remote-ip` header of an inbound HTTP request
-  sees the proxy for every caller; `trusted_proxies` exists only in the user server, and a region-side trusted-proxy option is a later brief's. And a compromised proxy container can reach every
+  sees the proxy for every caller; `trusted_proxies` exists only in the user server, and a region has no trusted-proxy option. And a compromised proxy container can reach every
   plain port in the `net` network over the edge network (the admin API and the grid servers listen on all interfaces of that namespace, not only the routes of the table): a consequence of
   the proxy being a container of its own. Both are explained in [security.md](security.md#do-put-tls-on-the-login-url).
 - **The hairpin.** Every server-to-server call to a region is `http://<the region's host name>:<port>`. With a public DNS name that call would leave for the public address, which publishes
@@ -309,13 +306,12 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
   `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml`. A value that starts with `$` in
   them is read from the environment variable of that name, so the connection string and the grid keys can be in a
   Secret (or the container's environment) and not in the file. **A file that holds a secret itself is a secret**: mount
-  it as a Compose secret or a Kubernetes Secret, not a plain bind mount or ConfigMap. This goes away when the grid
-  servers move to TOML (there is no brief for that yet).
+  it as a Compose secret or a Kubernetes Secret, not a plain bind mount or ConfigMap.
 - **The test account.** The Compose grids' user server runs a command file at start-up (`[UserServer]
   startup_console_commands_file`, [configuration](configuration.md)): `ensure user Test User ${HALCYON_TEST_PASSWORD} ...`
   at the fixed UUID `5d8a2c10-0000-4000-8000-000000ac0001`, so a grid comes up with one account to log in as and nothing
   has to attach to a console. `ensure user` leaves an existing account alone, so a restart changes nothing. The file makes a second account, **Test Friend**
-  (same password, fixed UUID `5d8a2c10-0000-4000-8000-000000ac0002`), and then runs `ensure test-data Test User Test Friend` (handoff brief 59), which makes the two friends with every right, puts both in the
+  (same password, fixed UUID `5d8a2c10-0000-4000-8000-000000ac0002`), and then runs `ensure test-data Test User Test Friend`, which makes the two friends with every right, puts both in the
   group "Halcyon Testers" (Test User founds it; its extra role Tester holds the Invite and Send Notices powers and Test Friend holds it) and gives each account a "Test Kit" inventory folder
   (one item of each kind the library has an asset for, a no-copy, a no-modify and a no-transfer item, a folder three deep and a folder of 200 small items): each part only when it is not there, nothing an
   account owns is changed, and `grid init` renders none of it. The account is dressed in the default
@@ -328,7 +324,7 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
   host folder as root) and sets `HALCYON__STARTUP__SEED_OAR` to the region's archive only when `HALCYON_SEED` is set and not empty (`${HALCYON_SEED:+/config/seed/region-a.oar}`; the mise tasks set it unless
   `HALCYON_SEED=0`). The region, which is the one component that may keep a state of its own (ADR 0032), writes the marker `seed/<region UUID>.done` under **`/data`**, in its own volume: a region that has
   the marker, or has content, is not seeded, and `grid:down -- -v` deletes the marker with the volume ([configuration.md](configuration.md), `seed_oar`). The seed is a Compose test-grid convenience:
-  `halcyon-admin grid init --emit compose` renders no seed, no `HALCYON_SEED` and no fixed test account, and the Helm chart (when there is one) does not seed either.
+  `halcyon-admin grid init --emit compose` renders no seed, no `HALCYON_SEED` and no fixed test account, and a Helm chart would not seed either.
 - **The map lab's offline and crashed regions, and the step after readiness.** Two of the lab's regions, `region-lab-09` and `region-lab-0a` ([deploy/compose/maplab/README.md](../deploy/compose/maplab/README.md)), are
   ordinary services that start, seed and report ready like every other, so `docker compose up --wait` is satisfied; **after it**, `mise run grid:up`, `grid:up:metrics` and `grid:dev` run
   `deploy/compose/maplab/take-down.sh`, which stops `region-lab-09` cleanly (SIGTERM: the region closes, deregisters from the grid, exit 0) and kills `region-lab-0a` (SIGKILL: exit 137, its registry row stays), so that
@@ -347,11 +343,10 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
 
 ## What a process writes (the read-only survey)
 
-The images run with a read-only root filesystem and a read-only `/config`. Everything below was found by running the grid
-that way (each of the first four crashed or failed the first time) and was moved under `/data`, made configurable, or
-made harmless:
+The images run with a read-only root filesystem and a read-only `/config`. Everything a process writes is under `/data`,
+configurable, or harmless:
 
-| What | Where it went |
+| What | Where it goes |
 | --- | --- |
 | The PID/status file, `<executable>.pid`, which every process writes even without `-pidfile` | `/data` (`HALCYON_DATA_DIR`); `-pidfile=PATH` still names it |
 | `trustednetworks.txt`, written with defaults when missing | read from `/config`; when it cannot be written the defaults apply in memory |
@@ -381,7 +376,7 @@ docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
 
 `VERSION=10.0.0 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me docker buildx bake -f deploy/docker/docker-bake.hcl`
 tags the images `ghcr.io/me/halcyon-<name>:10.0.0` and `:sha-<commit>`, and builds the programs in them as version 10.0.0 (a `VERSION` such as `10.0.0-rc.1` is a release candidate: the part after the first hyphen is the prerelease; with no `VERSION` the programs are `10.0.0-dev`). The build stage restores NuGet packages into a
-BuildKit cache mount, so a second build restores nothing. A cold build of the first six images (the others did not exist yet) took about a minute on the machine this
+BuildKit cache mount, so a second build restores nothing. A cold build of the first six images took about a minute on the machine this
 was measured on. The release workflow (`cd.yaml`) builds and pushes them on a version tag.
 
 **Publishing the images.** The "Publish container images" job of `cd.yaml` logs in to `ghcr.io` as `github.actor` with the run's `GITHUB_TOKEN` and has `packages: write`; the Dockerfile's `org.opencontainers.image.source` label names the repository, which is what links a package that the workflow creates to the repository with write access. Each push is tried up to three times. If a push fails with `403 Forbidden` on all three, the package's own access setting is the cause (it happens to a package that was created before by someone else, for example by a push from a developer's machine, and is not linked to the repository). The owner fixes it once on GitHub, per package (`halcyon-simulator`, `halcyon-userserver`, `halcyon-gridserver`, `halcyon-messagingserver`, `halcyon-aperture`, `halcyon-inventoryserver`, `halcyon-offlinemessages`, `halcyon-gridpages`, `halcyon-tools`):
@@ -392,7 +387,7 @@ was measured on. The release workflow (`cd.yaml`) builds and pushes them on a ve
 4. Re-run the failed job (a tag push publishes the version tag and `sha-<commit>`, and a re-run replaces both: the tags are not "latest", so nothing else moves).
 
 **The release also carries the seed world** (ADR 0047 point 6): the Linux job of `cd.yaml` runs `mise run seed:build` and attaches `halcyon-seed-<version>.tar.gz` to the draft release (and so to `SHA256SUMS`), a folder
-`seed/` holding `region-a.oar`, `region-b.oar`, `manifest.json` and, since the map lab (handoff brief 107), its `lab-NN.oar` and `maplab-manifest.json`, the files the Compose test grid's regions load ([the test world](../deploy/compose/README.md#the-test-world)). The test of a rolling upgrade
+`seed/` holding `region-a.oar`, `region-b.oar`, `manifest.json` and the map lab's `lab-NN.oar` and `maplab-manifest.json`, the files the Compose test grid's regions load ([the test world](../deploy/compose/README.md#the-test-world)). The test of a rolling upgrade
 seeds the *previous* release's grid with the previous release's own archives (an archive made by a newer build is not promised to load in an older region), so it downloads this file for the version it starts from:
 `gh release download v10.0.0 --pattern 'halcyon-seed-*'`, `tar xzf` it, and point `HALCYON_SEED_DIR` at the `seed` folder it makes. It is an input for tests and for trying a release on a Compose grid, not something a
 production grid runs.
