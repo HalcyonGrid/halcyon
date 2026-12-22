@@ -65,7 +65,7 @@ The crossing's total (`halcyon.region.crossing.duration`, outcome `completed`) i
 
 ## What the region checks on arrival
 
-The neighbour that receives a crossing does not believe everything the departing region sends (the reasoning is in [security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)).
+The neighbour that receives a crossing does not believe everything the departing region sends (the reasoning is in [security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-checks-itself)).
 What that costs a crossing, measured against the baseline below:
 
 - **The session check is not on a crossing's path.** A crossing updates a child agent the neighbour already holds, so there is no arrival to verify (the check is made when the child agent is created, at a login, a teleport
@@ -87,7 +87,7 @@ What that costs a crossing, measured against the baseline below:
 These costs have not been measured on a grid, so **none of the figures below is a measurement of a crossing**; the baseline above is
 what to compare against when the viewer tests are next run.
 
-- **Each attachment of an arriving avatar costs one read of the inventory store** (its item must be the avatar's own object, [security.md](security.md#found-in-review-of-stage-b-and-fixed)): an indexed read by id, a few
+- **Each attachment of an arriving avatar costs one read of the inventory store** (its item must be the avatar's own object, [security.md](security.md#further-bounds-on-the-arrival-checks)): an indexed read by id, a few
   tenths of a millisecond to a millisecond against a database on the grid's network, so some 1 to 15 ms for an avatar with 5 to 15 attachments. It is part of the `attachments` phase (which contains the rezzing, itself
   several writes per attachment), which runs **before** the release call, so it lengthens the arrival by that much. There is no cheaper source: no inventory is kept in memory (ADR inventory/0002 point 8), and an
   inventory read that fails drops that attachment and does not wait. If `attachments` grows in the next run of the fixture, the reads are the first thing to batch (the MySQL storage has no multi-item read yet).
@@ -109,7 +109,7 @@ region's width still reaches only the eight regions around the speaker's**, neve
 distances to its own avatars and listens. The obsolete chat type 3 is a say. Distances: [configuration.md](configuration.md#chat).
 
 **How.** In the same process the regions already heard each other's avatars (nothing is sent; a neighbouring region's listens hear it as well, directly). To a neighbour in another process the sending region puts the line on an
-ordered queue for that neighbour (256 lines; when it is full the oldest is dropped and counted) and sends one `POST /chat/` per line, in order ([security.md](security.md#chat-relayed-between-regions-handoff-brief-110) has the
+ordered queue for that neighbour (256 lines; when it is full the oldest is dropped and counted) and sends one `POST /chat/` per line, in order ([security.md](security.md#chat-relayed-between-regions) has the
 endpoint and every check). A neighbour of the previous minor has no endpoint: its `404` is "not there", the line is dropped as it always was, and it is not asked again for 60 s (ADR 0047). `[Chat] relay_across_borders = false` switches the whole thing off.
 
 **The rate.** A queue sends one request at a time, so a queue's rate is one over the time of a round trip. **Measured (one queue to one neighbour over the loopback, an endpoint with no limit, 2,000 lines three times):
