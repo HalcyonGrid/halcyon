@@ -162,29 +162,28 @@ Where they live: the database, account and economy canaries are integration test
 `tests/Halcyon.Framework.Tests/`; the launch line's are in `tests/Halcyon.Simulator.Tests/`. Run them with
 `mise run test:integration` and `mise run test`.
 
-Brief 07 (TOML) must keep `LaunchLineTests` passing on the TOML loader, or update it with the guide.
-Brief 13 (Argon2id) kept `WebsiteAccountTests` passing unchanged: the website's registration,
-reset and login were its safety net. The behaviour it added is in `PasswordStorageTests`.
+`LaunchLineTests` must keep passing on the TOML loader. `WebsiteAccountTests` is the safety net
+for the website's registration, reset and login; the Argon2id behaviour is in `PasswordStorageTests`.
 
 ## What the canaries found
 
 Reading the toolkit's source to build them showed the following; none of it is a promise, it is what
-`docs/upgrading.md` has to account for.
+an operator upgrading may meet.
 
-- **Behaviour change: embedded notecard items, notecard saves in objects and the removal of one permission hook (2026-11-17, handoff brief 48, [inventory/notecards.md](inventory/notecards.md)).** See row 17 for what an operator sees. For contributors: `UpdateNotecardTaskInventory` is a new capability (its own handler; the names are pinned in `tests/Halcyon.ViewerTests/capability-names.txt`, changed deliberately), `UpdateScriptTask` refuses an item that is not a script, a new notecard made with no transaction is an empty notecard and no longer one byte (old one-byte notecards are stored data and stay), and the `CanCopyObjectInventory` permission hook, which answered true for everyone and had no caller left, is gone. **A save the region refuses through `UpdateNotecardAgentInventory` or `UpdateScriptAgent` is now answered `state: "error"`** (it was `complete` with a zero asset, which a viewer takes for a saved notecard), as `UpdateNotecardTaskInventory` answers it (brief 48 review fix 3).
-- **Canary change: `WebsiteAccountTests` logs in through the grid's login code only (2026-11-17, handoff brief 47 stage A, ADR 0040).** Each case used to run through the grid login and through the standalone simulator's own login (`LLStandaloneLoginService`); standalone mode is removed, so the second run goes. The cases, the SQL the website writes and every assertion are unchanged, and the account format the canary pins is the same.
-- **Behaviour change: a failed inventory write now fails the operation (2026-11-17, handoff brief 36; [inventory/write-failures.md](inventory/write-failures.md)).** The inventory storage used to log a write that did not commit and report success; every caller now sees the failure. A viewer sees an alert, "Your inventory could not be updated. Please try again later.", once per request, and its own copy is put back where the store says (an item that was being moved or edited); an AISv3 request that fails is `503` with "The inventory store did not complete the change." (a request of several calls keeps the calls that completed). A script sees what it sees for any failed give (a null, or the reason `user` for `llGiveInventoryList`) and is never stopped. A **take or return** that cannot store its copy leaves the object in the region, visible, and deletes only the objects whose copy was stored (a script the take stopped stays stopped on an object that was put back: reset it). A **give** of a no-copy item whose delete of the original fails is not given (the recipient's copy is taken back; if that also fails one error line says "possible duplicate of a no-copy item"). A **buy** the store cannot write is refused before any charge, and a caps upload is now charged only after its asset and its item are stored. **A login can be refused** when one of the system folders it must add cannot be created (the viewer's login-failed page; the next login adds what is missing), and an account whose starting inventory cannot be created is created all the same (the admin API answers `201` with `"inventory": "pending"`; the first login builds it). A group notice whose text has no `|` is refused ("Notice could not be read."). **A limit:** a write that throws may still have committed (a connection that drops while the commit is on its way), so no caller loses a no-copy item on a failure: it prefers a duplicate. No schema change, no toolkit-visible data change: no canary changes.
-- **Release note: `show stats`, `Stats_URI` and the statistics JSON are removed (2026-11-17, ADR 0038).** The console's `show stats` and `show assets`, the hourly statistics line in the log, and the statistics JSON the simulator served at `[Startup] Stats_URI` and at a path made from its secret are gone, with no replacement route in any process: set `[Metrics] otlp_endpoint` and read the numbers from a metrics backend (see [metrics.md](metrics.md); the Compose grids have a `metrics` profile with Prometheus and a starter Grafana dashboard). `Stats_URI` is ignored with one warning until 11.0. The viewer's statistics bar is unchanged except for two corrections written up in [metrics.md](metrics.md). The `/simstatus/` status path, which the website toolkit polls, is unchanged. (`docs/upgrading.md` does not exist yet; this line is what it should carry.)
-- **Region definitions through the admin API (additive, 2026-11-17, handoff brief 11 stage 2, core upgrade 8).** A new table, `region_definitions`, holds the attributes of the region XML (canary row 3) and `/v1/regions` creates, reads, changes
+- **Embedded notecard items, notecard saves in objects and one permission hook ([inventory/notecards.md](inventory/notecards.md)).** See row 17 for what an operator sees. For contributors: `UpdateNotecardTaskInventory` is a capability (its own handler; the names are pinned in `tests/Halcyon.ViewerTests/capability-names.txt`), `UpdateScriptTask` refuses an item that is not a script, a new notecard made with no transaction is an empty notecard (old one-byte notecards are stored data and stay), and there is no `CanCopyObjectInventory` permission hook. **A save the region refuses through `UpdateNotecardAgentInventory` or `UpdateScriptAgent` is answered `state: "error"`**, as `UpdateNotecardTaskInventory` answers it.
+- **`WebsiteAccountTests` logs in through the grid's login code only (ADR 0040).** Standalone mode does not exist, so each case runs through the grid login alone. The SQL the website writes and every assertion pin the account format.
+- **A failed inventory write fails the operation ([inventory/write-failures.md](inventory/write-failures.md)).** Every caller sees a write that did not commit. A viewer sees an alert, "Your inventory could not be updated. Please try again later.", once per request, and its own copy is put back where the store says (an item that was being moved or edited); an AISv3 request that fails is `503` with "The inventory store did not complete the change." (a request of several calls keeps the calls that completed). A script sees what it sees for any failed give (a null, or the reason `user` for `llGiveInventoryList`) and is never stopped. A **take or return** that cannot store its copy leaves the object in the region, visible, and deletes only the objects whose copy was stored (a script the take stopped stays stopped on an object that was put back: reset it). A **give** of a no-copy item whose delete of the original fails is not given (the recipient's copy is taken back; if that also fails one error line says "possible duplicate of a no-copy item"). A **buy** the store cannot write is refused before any charge, and a caps upload is charged only after its asset and its item are stored. **A login can be refused** when one of the system folders it must add cannot be created (the viewer's login-failed page; the next login adds what is missing), and an account whose starting inventory cannot be created is created all the same (the admin API answers `201` with `"inventory": "pending"`; the first login builds it). A group notice whose text has no `|` is refused ("Notice could not be read."). **A limit:** a write that throws may still have committed (a connection that drops while the commit is on its way), so no caller loses a no-copy item on a failure: it prefers a duplicate. No schema change, no toolkit-visible data change: no canary is affected.
+- **`show stats`, `Stats_URI` and the statistics JSON do not exist (ADR 0038).** The console has no `show stats` or `show assets`, the log has no hourly statistics line, and the simulator serves no statistics JSON at `[Startup] Stats_URI` or at a path made from its secret, and no process has a replacement route: set `[Metrics] otlp_endpoint` and read the numbers from a metrics backend (see [metrics.md](metrics.md); the Compose grids have a `metrics` profile with Prometheus and a starter Grafana dashboard). `Stats_URI` is ignored with one warning until 11.0. Two corrections to the viewer's statistics bar are written up in [metrics.md](metrics.md). The `/simstatus/` status path, which the website toolkit polls, is served as the toolkit expects.
+- **Region definitions through the admin API (additive, core upgrade 8).** A table, `region_definitions`, holds the attributes of the region XML (canary row 3) and `/v1/regions` creates, reads, changes
   and deletes them; `GET /v1/regions/by-port/{port}?format=regionxml` serves the **same document** as the toolkit's `RegXML.aspx` for the enabled definitions (tested against the toolkit's document byte for byte), so a toolkit grid can point
-  `regionload_webserver_url` at the API instead of at the website and give the token in the new `regionload_webserver_header` (`Authorization: Bearer <token>`; the setting is optional and absent by default, and a loader without it sends exactly
-  what it always sent). `region_info_source = "adminapi"` is the first-party way (a list of definitions for a process, one `RegionInfo` each). Nothing the toolkit reads or writes changes: no existing table, column or row. Lines for `docs/upgrading.md`: run
+  `regionload_webserver_url` at the API instead of at the website and give the token in `regionload_webserver_header` (`Authorization: Bearer <token>`; the setting is optional and absent by default, and a loader without it sends exactly
+  what it always sent). `region_info_source = "adminapi"` is the first-party way (a list of definitions for a process, one `RegionInfo` each). Nothing the toolkit reads or writes is affected: no existing table, column or row. To use it, run
   `hc-database --upgrade --type core` (the upgrade creates one table and writes nothing); a grid that wants the API's definitions makes them with `POST /v1/regions` (**give an existing region its own `id` and its owner's account id**: without the id the definition gets a random one and the region that starts is a new, empty one, with none of its stored objects; deleting a definition and creating it again with the same id re-attaches what is stored under it)
   and a token per region process with `POST /v1/regions/{id}/tokens`; the toolkit's `regionxml` table is not read by Halcyon and is not migrated by the upgrade.
 
-- **Release note: resident text is now `utf8mb4` (2026-11-16, core upgrade 5, rdb upgrade 1; MySQL 8.4 only: MariaDB is not supported).** Group names and charters, role titles, notices, inventory item and folder names and descriptions, profile text, notes, picks, classifieds, events, mute names, bot outfit names, offline messages, payment descriptions, estate and telehub names, and in each region database prim, parcel and task-item text are stored with four bytes a character, so an emoji or any character outside the Basic Multilingual Plane is kept whole; until now it was cut at the first one. 49 columns change character set; their types, lengths and defaults do not, and names of accounts and regions, UUIDs, hashes, URLs and keys do not change at all, so the website toolkit's schema canary is unchanged (an emoji in an account or region name is still not stored). Run `hc-database --upgrade --type core` on the core database and `--type rdb --schema <name>` on **every** region database, with the grid stopped and a backup taken. **Software and database must match, for every process that reaches the database through the shared data layer (regions, the user, inventory, messaging and grid servers, and the offline message service): that software of this version against a database not yet upgraded stores `?` in place of an emoji (or, in strict `sql_mode`, refuses the write); that software of an older version against an upgraded database reads an emoji as `?` and writes the `?` back over it if it saves that row, and stores an emoji it is sent as four question marks, silently in a loose `sql_mode` (the grids' mode) and with error 1366 in a strict one. Upgrade the database first and run no older process afterwards.** The toolkit's own connection says nothing about a character set: a session that says `utf8` reads an emoji as `?` and **stores one it sends as four question marks**; text that fits three bytes is read and written as before in `utf8`, `latin1` and `utf8mb4` sessions (all three tested). Cost: a few columns need a table copy (six in a database Halcyon made, all converted tables in one that descends from the toolkit's own `latin1` schema, whose text is re-encoded); see [database.md](database.md), "Character sets". The collation also makes some more characters equal (kana of either type, full-width forms, `ø` and `o`, `ł` and `l`, `ß` and `ss`): two bot outfits that differ only so stop the upgrade, and the tool says how to find them.
-- **Release note: a region of this version against a database that `hc-database --upgrade` has not brought to core upgrade 3
-  sees every saved bot outfit as missing (2026-11-16, bot outfits from a prim's inventory).** The region now reads
+- **Resident text is `utf8mb4` (core upgrade 5, rdb upgrade 1; MySQL 8.4 only: MariaDB is not supported).** Group names and charters, role titles, notices, inventory item and folder names and descriptions, profile text, notes, picks, classifieds, events, mute names, bot outfit names, offline messages, payment descriptions, estate and telehub names, and in each region database prim, parcel and task-item text are stored with four bytes a character, so an emoji or any character outside the Basic Multilingual Plane is kept whole. The upgrade converts 49 columns to `utf8mb4`; their types, lengths and defaults do not, and names of accounts and regions, UUIDs, hashes, URLs and keys do not change at all, so the website toolkit's schema canary passes (an emoji in an account or region name is still not stored). Run `hc-database --upgrade --type core` on the core database and `--type rdb --schema <name>` on **every** region database, with the grid stopped and a backup taken. **Software and database must match, for every process that reaches the database through the shared data layer (regions, the user, inventory, messaging and grid servers, and the offline message service): that software of this version against a database not yet upgraded stores `?` in place of an emoji (or, in strict `sql_mode`, refuses the write); that software of an older version against an upgraded database reads an emoji as `?` and writes the `?` back over it if it saves that row, and stores an emoji it is sent as four question marks, silently in a loose `sql_mode` (the grids' mode) and with error 1366 in a strict one. Upgrade the database first and run no older process afterwards.** The toolkit's own connection says nothing about a character set: a session that says `utf8` reads an emoji as `?` and **stores one it sends as four question marks**; text that fits three bytes is read and written the same in `utf8`, `latin1` and `utf8mb4` sessions (all three tested). Cost: a few columns need a table copy (six in a database Halcyon made, all converted tables in one that descends from the toolkit's own `latin1` schema, whose text is re-encoded); see [database.md](database.md), "Character sets". The collation also makes some more characters equal (kana of either type, full-width forms, `ø` and `o`, `ł` and `l`, `ß` and `ss`): two bot outfits that differ only so stop the upgrade, and the tool says how to find them.
+- **A region against a database that `hc-database --upgrade` has not brought to core upgrade 3
+  sees every saved bot outfit as missing (bot outfits from a prim's inventory).** The region reads
   `botattachments.source` and `name`; without them the read of an outfit's attachments fails, `botCreateBot` and
   `botChangeOutfit` with an outfit name answer that no such outfit could be found, and `botGetBotOutfits` lists what is
   there while every one of them fails to load (the region's log says which column is missing), and saving an outfit answers an error. Nothing is lost: run
@@ -194,23 +193,22 @@ Reading the toolkit's source to build them showed the following; none of it is a
   The user server answers a region's `add_bot_outfit` with `returnString` `FALSE` and an `error_type` (`store_failed`,
   `outfit_limit`) when it stored nothing, and a region sends `maxOutfits` with it; an older region ignores the answer's
   detail and sends none, so its saves are not limited by the user server.
-- **`offlines` gains a primary key and five columns, and `fromAgentName` is wider (a deliberate change, 2026-11-16, brief 37, core upgrade 6).**
-  The built-in offline message service shares the table with the toolkit's offline page, so the table gets `id` (the primary key, after the
-  fifteen columns the page names), `expiresAt` (with an index), `claimId`, `claimUntil` and `attempts`, and `fromAgentName` widens from
-  `varchar(36)` to `varchar(64)` (the one line that changes in `SchemaContract.tsv`; still `utf8mb4`). The page's four statements, the cap's count, the
+- **`offlines` has a primary key and five added columns, and `fromAgentName` is `varchar(64)` (core upgrade 6).**
+  The built-in offline message service shares the table with the toolkit's offline page, so the table has `id` (the primary key, after the
+  fifteen columns the page names), `expiresAt` (with an index), `claimId`, `claimUntil` and `attempts`, and `fromAgentName` is
+  `varchar(64)`, not `varchar(36)` (the one changed line in `SchemaContract.tsv`; `utf8mb4`). The page's four statements, the cap's count, the
   insert, the select and the delete, all name their columns and run unchanged against it (`OfflineMessagesTests` runs them verbatim over rows both
   writers made). What the guarantees of the service do **not** extend to: the page ignores a claim and an expiry, returns every row of an agent
   whatever its age and deletes them all, so a message the service has claimed and not yet had acknowledged is returned and deleted by the page, and
-  never run both against one table at once (the coexistence guide, brief 37 stage 4, says so). **A row the service wrote is not safe for the page's reply** (review of stage 2, 2026-11-16): the service stores `<` and `&` raw, the page's reply is
+  never run both against one table at once (the coexistence guide says so). **A row the service wrote is not safe for the page's reply**: the service stores `<` and `&` raw, the page's reply is
   built by joining strings, so a service row that contains a `<` (or `&`) makes the page's reply not well-formed, the region drops the agent's whole queue and the page deletes it. **Drain before moving back to the page** (let every waiting
   message be delivered or expire), and see `docs/offline-messages/api.md` for the one-off conversion. Rows the page wrote have a null `expiresAt` (the service expires
-  them at their timestamp plus its system time to live) and get their ids in an unspecified order at the upgrade. Line for `docs/upgrading.md`: run
+  them at their timestamp plus its system time to live) and get their ids in an unspecified order at the upgrade. Run
   `hc-database --upgrade --type core` with the grid stopped; the upgrade rebuilds `offlines` once and removes nothing.
-- **A grid that keeps the toolkit's offline page must empty the service key the sample now sets (2026-11-16, brief 37 stage 3).** `bin/Halcyon.sample.toml` sets `[Messaging] OfflineMessageService = "http://127.0.0.1:8008"` so the packaged grid has offline
+- **A grid that keeps the toolkit's offline page must empty the service key the sample sets.** `bin/Halcyon.sample.toml` sets `[Messaging] OfflineMessageService = "http://127.0.0.1:8008"` so the packaged grid has offline
   messages with no URL typed (ADR 0033 point 6). A grid whose own `Halcyon.toml` sets `OfflineMessageURL` for the page, layered over that sample, then has **both** keys: the module does not run and one error names the two keys. The fix is one line in the
-  grid's own file, `OfflineMessageService = ""`. Line for `docs/upgrading.md`. The legacy protocol itself is unchanged on the wire; the region now sets a 15-second timeout on its calls, waits for the root agent before it fetches (closing the
-  twelve-second path in which the region dropped what the page had already deleted), and logs that the page may have deleted the queue when it cannot read a reply. `OfflineMessageURLCompat = "toolkit"` is the opt-in for the bare-`&` hazard below.
-- **Lines for `docs/upgrading.md`: the offline message service as a whole (2026-11-17, brief 37).** (1) A new process, `halcyon-offlinemessages` (`Halcyon.OfflineMessages`, port 8008, **internal: never publish it**),
+  grid's own file, `OfflineMessageService = ""`. The legacy protocol itself is not changed on the wire; the region sets a 15-second timeout on its calls, waits for the root agent before it fetches, and logs that the page may have deleted the queue when it cannot read a reply. `OfflineMessageURLCompat = "toolkit"` is the opt-in for the bare-`&` hazard below.
+- **The offline message service as a whole.** (1) A process, `halcyon-offlinemessages` (`Halcyon.OfflineMessages`, port 8008, **internal: never publish it**),
   stores offline messages in the core database; a grid that wants the built-in feature runs it (one copy, or several behind a balancer) with a token of 24 to 512 characters (`HALCYON__OFFLINEMESSAGES__TOKEN` or `token_file`) and the core connection string
   (`HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING` or `core_connection_string_file`), neither of which the settings file may hold. `grid init` writes both and the Compose files and units start it. (2) Run `hc-database --upgrade --type core` first (core upgrade 6;
   the grid stopped: it rebuilds `offlines` once) and, in the same pass, every other upgrade of this release. (3) `bin/Halcyon.sample.toml` sets `[Messaging] OfflineMessageService = "http://127.0.0.1:8008"`; each region needs `OfflineMessageToken`
@@ -218,29 +216,28 @@ Reading the toolkit's source to build them showed the following; none of it is a
   call and tells the sender "Message not saved" (or "may not have been saved" for a timeout). (4) **A grid on the website toolkit's page**: `OfflineMessageService = ""` next to your `OfflineMessageURL`, or the module does not run
   (both keys set). Consider `OfflineMessageURLCompat = "toolkit"`. (5) A grid moving to the service keeps its queue (rows older than `ttl_days_system`, 90 days from their own timestamp, expire at the first purge); moving back needs a drain. The steps, the risks and the
   guarantees are in [offline-messages/toolkit-coexistence.md](offline-messages/toolkit-coexistence.md). (6) What a resident sees: messages arrive in order, are deleted only after delivery, an emoji is kept, limits apply (200 waiting, 20 from one sender, 60 an hour), a message
-  waits 30 days (90 for an offer or notice, 7 from an object) and **a teleport lure to an offline avatar is no longer stored** (the page's path still stores it). The email of offline messages is not done by the service. (7) The legacy calls now time out after 15 seconds and
-  wait for the root agent; nothing on the wire changed.
-- **WARNING for the upgrade guide: on a toolkit grid, one offline message with a bare `&` destroys every offline
-  message of the agent it was for (found in the review of brief 33, 2026-11-16).** The toolkit's offline page
+  waits 30 days (90 for an offer or notice, 7 from an object) and **a teleport lure to an offline avatar is not stored** (the page's path stores it). The email of offline messages is not done by the service. (7) The legacy calls time out after 15 seconds and
+  wait for the root agent; the wire protocol is not changed.
+- **WARNING: on a toolkit grid, one offline message with a bare `&` destroys every offline
+  message of the agent it was for.** The toolkit's offline page
   (`offline.aspx.vb`) stores a message in `offlines.offlineMessage` replacing only `<` by `&lt;`, and writes the stored text
   into its reply to `RetrieveMessages` as it is. A `&lt;` in the reply reads back as `<`, so that direction is right; a bare
   `&` makes the reply malformed XML. The region's reader then throws, `RetrieveMessages` gives up on the whole reply, and the
   toolkit deletes that agent's `offlines` rows after writing it: every offline message of the agent is lost for good, not
-  only the one with the `&`. This is the toolkit's behaviour for any ordinary IM that contains `&`. It matters more since
-  core upgrade 2: a **group notice** whose text has a `&` (any URL with a query string) failed to be stored for an offline
-  member on the 45-character column, and is now stored, so it now reaches this path (the replay rebuilds the notice from
-  `osgroupnotice`, but only after the reply was read). **Mitigated since brief 37 (2026-11-17), in both ways the review named:**
+  only the one with the `&`. This is the toolkit's behaviour for any ordinary IM that contains `&`. It matters more with
+  core upgrade 2: a **group notice** whose text has a `&` (any URL with a query string) is stored for an offline
+  member (the column is `text`), so it reaches this path (the replay rebuilds the notice from
+  `osgroupnotice`, but only after the reply was read). **Mitigated in two ways:**
   (a) `[Messaging] OfflineMessageURLCompat = "toolkit"` is an opt-in that writes `&` as `&amp;` in the message the region posts to
   `OfflineMessageURL` (the toolkit then stores and returns `&amp;`, which reads back as `&`; it shows a visible `&amp;` in any other
   service behind that URL that stores text correctly), and (b) the built-in offline message service, which builds no XML and
   keeps text as sent. A grid that stays on the page and does not set the opt-in still has the hazard: a `&` in an offline message
-  can wipe the agent's offline queue, and group notices with `&` are the likeliest way to cause it. The region now also logs, when a
+  can wipe the agent's offline queue, and group notices with `&` are the likeliest way to cause it. The region also logs, when a
   page's reply cannot be read, that the page may have deleted the queue. The guide is
   [offline-messages/toolkit-coexistence.md](offline-messages/toolkit-coexistence.md).
-- **The IM bucket of a group notice now ends with one NUL (a deliberate wire change, 2026-11-16, brief 33).** The bucket a
-  viewer receives with a group notice is the flag, the type, the group id, then a space, the item's name and a NUL. The old
-  writer stored a NUL after the name and then added a second when it built the IM, so viewers got `" name\0\0"`; the one
-  terminator is the canonical form. A notice without an attachment is the 20-byte bucket (`" \0"`) viewers always got. The
+- **The IM bucket of a group notice ends with one NUL.** The bucket a
+  viewer receives with a group notice is the flag, the type, the group id, then a space, the item's name and a NUL. The one
+  terminator is the canonical form (`" name\0"`). A notice without an attachment is the 20-byte bucket (`" \0"`). The
   stored bucket of a notice (`osgroupnotice.BinaryBucket`) is read in both its old and its current layout.
 - **The table list in ADR 0017 was incomplete and miscounted.** Re-deriving it from the website's SQL
   (every `from`, `join`, `into`, `update`, `delete from` target, intersected with the tables in its
@@ -248,8 +245,8 @@ Reading the toolkit's source to build them showed the following; none of it is a
   The website also writes `agents`, `osagent`, `osgroupmembership`, `osgrouprolemembership` and
   `offlines`, not only the four tables ADR 0017 names.
 - **Three columns are not identical to a toolkit's schema dump**, although ADR 0017 says they are:
-  `land.LandFlags` is `int unsigned` here and `int` there; `offlines.binaryBucket` was `varchar(45)`
-  here and `varchar(80)` there (it is now `text` here, since core upgrade 2, and a database made from a toolkit's own
+  `land.LandFlags` is `int unsigned` here and `int` there; `offlines.binaryBucket` is `text`
+  here (core upgrade 2) and `varchar(80)` there (a database made from a toolkit's own
   schema dump keeps `varchar(80)` until `hc-database --upgrade --type core` runs on it; the toolkit's offline page
   stores the bucket as base64 text and reads it back as text, so it needs no change); `prims.PassTouches` is
   `tinyint(1) NOT NULL DEFAULT 0` here and `tinyint(4) DEFAULT NULL` there. `SchemaContract.tsv` records this
@@ -260,45 +257,42 @@ Reading the toolkit's source to build them showed the following; none of it is a
   runs it needs both schemas in the one database.
 - **The simulator has no "blocked" account of its own.** The website blocks by setting `passwordSalt` to the email;
   the stored hash then no longer matched whatever the user typed, so login failed. Unblocking (salt back
-  to empty) restores it. The marker's meaning is the website's own. Since the Argon2id work the login
+  to empty) restores it. The marker's meaning is the website's own. The login
   checks the marker explicitly (a non-empty salt equal to the email refuses the login, as `NoPass` does),
-  because an upgraded account is no longer checked against its salt.
-- **`NoPass` could be used as a credential.** The login code also accepts a password whose `$1$` form
-  equals the stored hash, so a hand-built client sending `$1$NoPass` entered a disabled account. Fixed
-  in both login services, and the wider clause (the stored hash accepted as a credential for any account) is gone
-  with the Argon2id work (ADR 0021, amended). That includes the oldest accounts' bare `md5(password)` form, which cannot be told
+  because an upgraded account is not checked against its salt.
+- **`NoPass` is not a credential, and the stored hash is not accepted as one.** A hand-built client sending
+  `$1$NoPass` does not enter a disabled account, and no account accepts its stored hash as a credential
+  (ADR 0021, amended). That includes the oldest accounts' bare `md5(password)` form, which cannot be told
   from the website's empty-salt hash; such an account needs a reset ([security.md](security.md)).
-- **A password reset by the website could take minutes to reach the login.** The user manager kept the
-  account in a cache for five minutes and `forceRefresh` did not bypass it for the profile, so the password
-  columns the login saw could be five minutes old. The login now reads the password columns from the
-  database on every attempt.
-- **Saving a profile wrote the password columns back.** `UpdateUserProfile` wrote `passwordHash` and `passwordSalt`
-  from the profile in memory, undoing a reset (or an upgrade) made after the profile was read. It no longer writes them;
-  `SetUserPassword` does, for the operator's commands.
-- **`AvatarCurrency` was broken on this branch**: every balance check and transfer threw, because
-  `SimpleDB` read numeric columns with `GetString`, which MySqlConnector rejects. Fixed.
-- **A failed region download threw** (server down, error status, bad XML) and an XML declaration in
-  front of the document made the loader return nothing without saying why. Both now log a clear error;
+- **A password reset by the website reaches the login at once.** The login reads the password columns from the
+  database on every attempt, not from the user manager's cache.
+- **Saving a profile does not write the password columns.** `UpdateUserProfile` leaves `passwordHash` and `passwordSalt`
+  alone, so it cannot undo a reset (or an upgrade) made after the profile was read; `SetUserPassword` writes them,
+  for the operator's commands.
+- **`AvatarCurrency` works with MySqlConnector**: `SimpleDB` does not read numeric columns with
+  `GetString`, which MySqlConnector rejects.
+- **A failed region download (server down, error status, bad XML) and an XML declaration in
+  front of the document are logged as clear errors**:
   the loader returns no regions for each, and start-up stops with "no region configuration could be
   loaded" instead of a null-reference stack trace.
 - **The setup guide's backslash launch line (`--inimaster=..\Halcyon.ini`) works only on Windows.**
   On Linux write `../Halcyon.ini`.
-- **A login may now add folders to an account, and repairs a damaged root.** Before it reads the inventory
+- **A login may add folders to an account, and repairs a damaged root.** Before it reads the inventory
   skeleton, the login creates any of Favorites, Current Outfit, My Outfits, Received Items, Settings and
   Materials that the account lacks directly under its root, and an account with no root (no folder with a zero
   parent) or two gets one chosen and the stray folders moved under it. Nothing is renamed or deleted, and every
-  change is logged at warning level with the agent (brief 27). New rows in `inventoryfolders` only, so the
+  change is logged at warning level with the agent. New rows in `inventoryfolders` only, so the
   website toolkit still reads the account.
 - **A recipient's object gets the base and owner permissions their inventory shows, at its first rez.** When an
   object given, sold or delivered is rezzed for the first time, its parts' base and owner masks are cut to the
   item's base and current permissions, not to its next-owner mask, so a recipient who set next-owner permissions
   before rezzing keeps their own. The restrictions an object's contents put on it when it was taken (a no-copy
-  notecard inside makes it no-copy) are now written into its parts at that rez, with or without a slam, and the
+  notecard inside makes it no-copy) are written into its parts at that rez, with or without a slam, and the
   base is cut by the item's current mask too (a copy bought or taken from another's object has no copy in its
-  current mask and no longer keeps it in its base). The everyone and group masks are not the item's: without a
+  current mask and does not keep it in its base). The everyone and group masks are not the item's: without a
   slam the parts keep the asset's everyone mask (cut by the item's current mask) and group mask, although the
-  item shows both as 0 (as before). The region no longer refuses a permission change on an object it has not yet
-  rezzed ("until it has been rezzed in-world by you at least once"). Nothing stored changes format (ADR
+  item shows both as 0. The region does not refuse a permission change on an object it has not yet
+  rezzed ("until it has been rezzed in-world by you at least once"). No stored format is affected (ADR
   inventory/0002 point 12).
 - **A recipient's edit of a coalesced item reaches its objects, and only narrows them.** The slam bit a viewer's
   edit sets is on the item, and the rez used to read it only from each object's own stored block, so the edit was
