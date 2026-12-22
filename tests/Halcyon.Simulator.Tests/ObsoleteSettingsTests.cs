@@ -372,7 +372,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(settings, Is.Not.Null, "the simulator starts: the section only warns");
             string[] warnings = Warnings(" is ignored: ");
             Assert.That(warnings, Has.Length.EqualTo(1), string.Join("\n", warnings));
-            Assert.That(warnings[0], Does.Contain("[Statistics.Binary] is ignored").And.Contain("docs/upgrading.md"));
+            Assert.That(warnings[0], Does.Contain("[Statistics.Binary] is ignored").And.Contain("docs/configuration.md"));
         }
 
         /// <summary>The section's removal does not touch the rest of <c>[Statistics]</c>.</summary>

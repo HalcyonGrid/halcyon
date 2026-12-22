@@ -1,8 +1,8 @@
 # The script editor's syntax file: `LSLSyntax` and `ScriptDefinitions`
 
-Handoff brief 20 session C item 7 ([ADR 0022](adr/0022-viewer-support-target.md)). The viewer's script editor colours keywords, shows a tooltip for each function, constant and event, and flags the
+The viewer's script editor colours keywords, shows a tooltip for each function, constant and event, and flags the
 functions only a god may use, from a keyword file. Halcyon **generates that file from Phlox's own tables**, so the editor knows exactly what Halcyon compiles: every function (the `ll*` functions and Halcyon's own
-`iw*` and `bot*` families), every constant, every event, and the `hal*` and `HAL_*` spellings of the Halcyon names ([ADR phlox/0010](phlox/adr/)), and nothing the compiler would reject.
+`iw*` and `bot*` families), every constant, every event, and the `hal*` and `HAL_*` spellings of the Halcyon names ([ADR phlox/0010](phlox/adr/)), and nothing the compiler would reject. The viewer target is [ADR 0022](adr/0022-viewer-support-target.md).
 
 Levels as elsewhere: **Documented** (the viewer's source, file and function), **Recalled**, **Measured**. The viewer read is Firestorm's `master`, 2026-11-20. Nothing here is Recalled or Measured.
 

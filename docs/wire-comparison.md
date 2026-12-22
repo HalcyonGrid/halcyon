@@ -7,7 +7,7 @@ the Halcyon code, not a verdict: it may be a defect, a design choice, the viewer
 
 The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `mise run wire -- <command>`. It runs on the owner's machine against capture files, and changes no Halcyon process.
 
-> **What exists today (brief 51, stages A, B and C):** the capture helper (`capture`), the reader and reducer (`reduce`), a terminal summary of one run (`show`), the **comparer** (`compare`), the **scenario kit** (`scenario`, with a manual procedure for each scenario)
+> **What exists:** the capture helper (`capture`), the reader and reducer (`reduce`), a terminal summary of one run (`show`), the **comparer** (`compare`), the **scenario kit** (`scenario`, with a manual procedure for each scenario)
 > and the **LEAP driver** (`viewer`, `run`, `trigger` and `drive`: "Driving the viewer", below), with the viewer's own record of what it did with each update merged into the signature, and **`lsl-check`**, which runs the Second Life LSL checks with the patched viewer
 > ("Running the Second Life LSL checks", below). **The driver has been tested against a fake viewer and nothing else:
 > the patched viewer has not been built or run by anyone yet.** "What is verified, and what is not" says exactly what that leaves open.
@@ -16,7 +16,7 @@ The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `
 
 1. **A raw capture is a live credential.** Almost every message a viewer sends to a region carries the agent id and the session id in the clear, and `UseCircuitCode` carries the circuit code. With a capture,
    someone can act as the owner's avatar for as long as the session lasts, on Second Life as on Halcyon. It is handled like a password: it stays on the owner's machine, it is **deleted as soon as it
-   has been reduced**, and it never goes into a repository, an issue, a brief or a session. `capture` refuses a directory inside a git work tree and makes the file readable by the owner only.
+   has been reduced**, and it never goes into a repository, an issue or a chat. `capture` refuses a directory inside a git work tree and makes the file readable by the owner only.
 2. **What a signature holds, and what it does not.** It is a closed schema (below), and the guarantees are exactly these:
    - **No credential and no identity:** no agent, session or circuit id, no address or port, no name, no chat or instant-message text, no capability or URL, no id of any kind (every id is an alias made in the run), no byte
      of any binary or text field (only its length). The writer checks every string against the pattern of its slot and refuses one that does not fit, so a fault stops the run.
@@ -40,11 +40,11 @@ The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `
 
 ## Before you share a signature
 
-A signature is for the owner's machine. Before one leaves it (a person, a chat, an issue, a brief):
+A signature is for the owner's machine. Before one leaves it (a person, a chat, an issue):
 
 1. **Reduce it with `--share-safe`.** It drops the packet `size` and the byte lengths of the terrain, parcel overlay and handshake messages, the block counts, fields and object-list entries (other than the owner's own) of `CoarseLocationUpdate`,
    `OnlineNotification`, `OfflineNotification`, `AgentGroupDataUpdate`, `ObjectUpdate`, `ImprovedTerseObjectUpdate`, `ObjectUpdateCompressed`, `ObjectUpdateCached` and `KillObject`, and writes `"share_safe":true` in the header. What a share-safe
-   signature still holds is stated above: the lengths and timings of chat lines and instant messages, the names and timings of messages, and the owner's movement relative to the first position of each stay. **The comparer (stage B) compares only what both signatures hold**
+   signature still holds is stated above: the lengths and timings of chat lines and instant messages, the names and timings of messages, and the owner's movement relative to the first position of each stay. **The comparer compares only what both signatures hold**
    (so a share-safe signature is compared against another only on those parts; keep the full signature on your own machine for the rest).
 2. **Consider `--no-date`.** The header's `date` says which day the owner was online. It is written as the capture's start date, UTC, unless `--no-date` is given (it then reads `unknown`).
 3. **Use generic labels.** `--scenario`, `--grid`, `--viewer-build` and the marker names are what the owner types, and they are copied into the file. A personal build name, an avatar's or an object's name, or anything else that says who or where has no place in them: write `viewer-a`, not
@@ -104,13 +104,13 @@ which writes classic pcap). `reduce` reads either format. Scenario and grid labe
 ## The marker convention
 
 A marker is a line of chat on **channel 7041** (ADR 0041's number plus 7000) that matches `mark <name>` with `<name>` made of `a-z`, `0-9` and `-`, up to 32 characters. The owner types
-`/7041 mark walk-start` on a manual run; the driver of the later stages sends them. The reducer keeps exactly such a line, from the viewer, and writes it as a marker record after its packet. **Every other chat, on any
+`/7041 mark walk-start` on a manual run; the driver sends them. The reducer keeps exactly such a line, from the viewer, and writes it as a marker record after its packet. **Every other chat, on any
 channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phases are the spans between markers; the span before the first marker is `(start)` (in brackets, so that no marker, which is lower-case letters, digits and hyphens, can be called that: a marker named `start` is a phase of its own). **The marker line is public chat**: `/7041 mark NAME` is said on channel 7041 in the owner's own region like any line typed there, so a script within chat range that listens on 7041 hears it. Use a generic marker name (no name of a person, an object or a place), and run a scenario where nobody else's scripts are listening on that channel, or accept that they may hear the names.
 
 ## What a signature is
 
 JSON lines. The first line is a header; every other line is a packet or a marker. The schema is closed: the writer checks every string against the pattern of its slot and refuses to write one that does not fit, so a
-fault in the reducer stops the run instead of leaking. The records are written as they are produced and the signature is never held in memory (below, "Memory"). Schema 4 (this one) added the viewer's own update record (`vrec`) and the header's `incomplete`; schema 3 had changed what positions and sequence numbers mean (below). A signature of another schema is refused by the reader and by `show`, never half read.
+fault in the reducer stops the run instead of leaking. The records are written as they are produced and the signature is never held in memory (below, "Memory"). Schema 4 (this one) holds the viewer's own update record (`vrec`) and the header's `incomplete`; its positions and sequence numbers are relative (below). A signature of another schema is refused by the reader and by `show`, never half read.
 
 | Line | Fields |
 | --- | --- |
@@ -166,7 +166,7 @@ A capture cannot see what the viewer *did* with a packet. The patched viewer can
 
 It is the viewer's UDP traffic, and only that. What reaches the viewer over HTTP (capabilities, the event queue, the inventory and texture services) is not in it. Which replies Second Life sends on UDP and which on the event queue
 is **inferred from LibreMetaverse's message definitions and from what the viewer reads, not observed by this tool**: a message that exists as a class may never be seen on UDP at all, and one that is missing from a Second Life run
-may have arrived on the event queue. A difference between the two grids in what arrives over UDP is a lead, as every difference is, and the HTTP side is a later stage.
+may have arrived on the event queue. A difference between the two grids in what arrives over UDP is a lead, as every difference is, and the HTTP side is not covered.
 
 ### Aliases
 
@@ -188,15 +188,15 @@ Roles are fixed when the whole capture has been read, so a role learned late sti
 - the viewer's **built-in animations** (135), by name (`anim:WALK`, `anim:STAND`, ...). The table is the region's own, `bin/data/avataranimations.xml`, and a test holds the tool's copy equal to that file;
 - the **default textures**: `tex:plywood` (89556747-24cb-43ed-920b-47caed15465f, the region's `Constants.DefaultTexture` and the script constants `TEXTURE_PLYWOOD` and `TEXTURE_DEFAULT`), `tex:blank`
   (5748decc-f629-461c-9a36-a35a221fe21f), `tex:transparent` (8dcd4a48-2d37-4909-9f78-f7a9eb4ef903) and `tex:media` (8b5fec65-8d8d-9dc5-cda8-8fdf2716e361);
-- the **marker lines** (above). Capability and feature names arrive over HTTP, which is a later stage.
+- the **marker lines** (above). Capability and feature names arrive over HTTP, which this tool does not read.
 
 An id that is not in the allowlist is an alias, never a value. A byte field is never a value, whatever it holds.
 
 ### Numbers: the allowlist, and the denylist behind it
 
 **Numbers are default-deny.** Whatever a number's name or type, its value is written only when its (message, block, field) is on the allowlist of numbers below. Every other number, of every type (a 64-bit `ID`, `Flags` or
-`Size` as much as any other: generic names cannot be caught by a name rule, so the rule is not by name), is written as `set` and `d` and nothing else. The first review reproduced leaks with the old design (a name denylist over an
-open set of numbers): grid coordinates in `MapBlockRequest`, the time of day, prices, estate ids, checksums, group powers, land and prim counts, window size, session totals; each of those is now closed, with a test that seeds a
+`Size` as much as any other: generic names cannot be caught by a name rule, so the rule is not by name), is written as `set` and `d` and nothing else. A name denylist over an
+open set of numbers would leak grid coordinates in `MapBlockRequest`, the time of day, prices, estate ids, checksums, group powers, land and prim counts, window size and session totals; each of those is closed, with a test that seeds a
 distinctive value in it and fails if the value shows up.
 
 The denylist stays as a second lock: **a field whose name is below is never written, in any message class, even if it were put on the allowlist** (it is `set` and nothing more, not even `d`). Three rules cover the rest:
@@ -287,7 +287,7 @@ does not know is treated the same way. A test fails when a new LibreMetaverse re
 ### The allowlist of numbers
 
 The list below is the only place the **value of a message field** is written (with the object-entry table after it, and the owner's own decoded update, `own`). It is the code's `FieldPolicy.Allowlist` (37 entries, and the seven object-entry numbers after it), held equal to this table by a test. An entry is added
-only with the owner's say, with its reason written here and in the code. Two things are not on it that the comparer (stage B) did not need, and are left to the owner: the throttles (a byte field, so a length only) and the economy values. Entries whose value is a counter of the session are written **relative** (the reason says so).
+only with the owner's say, with its reason written here and in the code. Two things are not on it that the comparer does not need, and are left to the owner: the throttles (a byte field, so a length only) and the economy values. Entries whose value is a counter of the session are written **relative** (the reason says so).
 A golden file next to the tests (`Golden/numbers-written.txt`) lists the result by message, block, field and type, with the LibreMetaverse assembly version on its third line, so that **a text diff of it, line by line,** shows an allowlisted field that a release removed or renamed, a field whose type changed, an entry added here, and a new library version.
 It does not show a field a release adds (see above), and it is not a count: it is compared as text.
 
@@ -335,7 +335,7 @@ It does not show a field a release adds (see above), and it is not a count: it i
 | `ImageData.ImageID.Codec` | the image codec byte of a texture's first packet (the size and packet count, which identify a texture, are never written) |
 
 **The viewer's own update record is a class of written number of its own.** A `vrec` line (the second record kind, "The viewer's own record" below) writes `rseq` (the circuit-change count), `pid` (the packet number, relative to the first of its `rseq`), `dil` (the time dilation the viewer received, 0 to 2), `vel`, `acc` and `rot` (the own avatar's velocity, acceleration and orientation as the update gave them: `rot` is an **absolute orientation**, as `own` already writes one, and not a position), and, only inside a stay and only below the 5 m bound, `pos` and `pred` (the applied and the predicted position minus the stay's first position) and `corr` (the length of their difference).
-None of them is an absolute position, a time of day or an id; `pos`, `pred` and `corr` are never written after a frame change (a snap carries none). **This class exists by the owner's approval of the viewer's own update record (ADR 0041, option E; their words on 2026-11-22: "reduce the human labor as much as possible"), and is marked for the owner's explicit confirmation of the list above.**
+None of them is an absolute position, a time of day or an id; `pos`, `pred` and `corr` are never written after a frame change (a snap carries none). **This class belongs to the viewer's own update record (ADR 0041, option E), and is marked for the owner's explicit confirmation of the list above.**
 
 The per-object entries of the object messages (`o`: kind and flags) are the one other place a number of a message is written. The three `Data[n]` rows are one byte read out of a byte field (the field itself is only a length everywhere else): the state byte and the agent flag of a terse block (the
 agent flag is written only as kind 47, the avatar, or nothing) and the PCode of a compressed block:
@@ -541,7 +541,7 @@ kept in **66 MB** (the process peaked near 240 MB while reading it, about nine s
 - **The Halcyon commit** of a Halcyon run is in the header; the report warns when the two Halcyon runs were taken against different commits. It does not look at the repository, so whether a run is of the *current* commit is for you to check against the commit in the header.
 - **HTTP.** A signature holds UDP only (see "What a signature cannot see"): a difference in what arrives over the event queue or a capability is not here.
 - **A file that was cut** is detected when the header counts more packets than the file holds, and not otherwise: a cut at a line boundary that removes only marker or origin lines (which the header does not count) reads as complete, and a signature carries no trailer that would say so. A record that comes before the header is counted and left out, with a warning.
-- **Records of a kind this comparer does not read** (a later schema's) are counted and left out; everything else is compared. A schema other than 4 is refused, because positions and sequence numbers changed meaning between schemas.
+- **Records of a kind this comparer does not read** (a later schema's) are counted and left out; everything else is compared. A schema other than 4 is refused, because positions and sequence numbers mean something else in another schema.
 
 ## Privacy of a report
 
@@ -610,7 +610,7 @@ A scenario's steps are a closed set: the ones the viewer patch's contract (below
 | `drop` | name | yes | after a hand confirmation, send a Card 36 or fall ladder marker, wait for the worn probe to confirm the floor and the settled hover, and turn flight off |
 | `run` | on | yes | turn always-run on or off |
 | `jump` | none | yes | one jump, the way the jump key does it |
-| `record` | on | yes | start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C) |
+| `record` | on | yes | start or stop the viewer's per-update record of the own avatar (merged into the signature) |
 | `notify` | text (at most 200 characters) | no | one local line to the owner in nearby chat, prefixed wire:, never sent to the region |
 | `hand` | text (at most 200 characters), timeout_seconds (1 to 600) | no | the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it |
 | `world` | timeout_seconds (1 to 600) | no | wait until the avatar is in the world (the viewer's start-up reached its last state), at once when it already is; the login of a run that starts before the viewer does |
@@ -635,8 +635,8 @@ inside that box; a scenario that leaves it on purpose (a teleport, a crossing) d
 take the avatar further from the start than `radius_m` (a walk out and back is judged by how far it went, not how far it walked; after a move that turns, only the length of the path is known and that is the bound), or whose flight up passes `up_m`. A jump is not modelled, and an extent the file declares larger than it needs is not an error: the check is that the file never declares less than its steps can reach.
 
 The **course** is a few plain pieces **rezzed for the run and deleted after it**, so that nothing is left in the world: the wall (10 m wide, 0.5 m thick, 3 m high, 6 m in front of the start), the seat (a 0.5 m cube with a sit target, 2 m in front), a ramp (20 degrees, 8 m long) and a step (0.4 m), each at a fixed offset in the avatar's frame at the start. This
-chapter **describes** the course and does not build it. **Stage C did not build the rezzer either**: the driver's scenarios need no step that places a piece (the kit has no course step), the rezzer is two LSL scripts that must be tested on a grid with a viewer, and a first run does not need it. Until it is built the owner places the pieces by hand, 6 m (the wall) and 2 m (the seat) in
-front of the avatar's start, and takes them down after. A later stage may add the rezzer (a worn box that rezzes the pieces and deletes them again, heard only from its owner) and `course` steps for the driver.
+chapter **describes** the course and does not build it. **The rezzer is not built either**: the driver's scenarios need no step that places a piece (the kit has no course step), the rezzer is two LSL scripts that must be tested on a grid with a viewer, and a first run does not need it. Without it the owner places the pieces by hand, 6 m (the wall) and 2 m (the seat) in
+front of the avatar's start, and takes them down after. The rezzer would be a worn box that rezzes the pieces and deletes them again, heard only from its owner, with `course` steps for the driver.
 
 ### The contract with the viewer patch, as the driver speaks it
 
@@ -743,7 +743,7 @@ and a name or an id it mentions are ignored and cannot make it do anything. A sc
 
 ### Unattended runs: Halcyon test accounts only
 
-**This tool never starts a login of any kind** (the owner's decision of 2026-11-22, absolute): no `--autologin`, no `--login`, no password, no URL, no login setting is on any viewer command line, in any mode, and a scenario may set no viewer setting but `AlwaysRun` (an allow-list; the viewer's `AutoLogin`, `UserLoginInfo`, `RememberPassword`, `LastRunVersion` and the rest are refused by the validator and again by the launcher). The viewer is either started to its **login screen**, where you log in (by hand, or by pressing Log In with the account the viewer keeps: that click is yours), or is **already logged in** when the tool attaches to its LEAP child. Tests pin every way the tool starts a viewer (`viewer`, `viewer --run`, `run --start-viewer`, `run --start-viewer --unattended`) to a closed set of arguments and the source to an allow-list of options.
+**This tool never starts a login of any kind** (absolute): no `--autologin`, no `--login`, no password, no URL, no login setting is on any viewer command line, in any mode, and a scenario may set no viewer setting but `AlwaysRun` (an allow-list; the viewer's `AutoLogin`, `UserLoginInfo`, `RememberPassword`, `LastRunVersion` and the rest are refused by the validator and again by the launcher). The viewer is either started to its **login screen**, where you log in (by hand, or by pressing Log In with the account the viewer keeps: that click is yours), or is **already logged in** when the tool attaches to its LEAP child. Tests pin every way the tool starts a viewer (`viewer`, `viewer --run`, `run --start-viewer`, `run --start-viewer --unattended`) to a closed set of arguments and the source to an allow-list of options.
 `--unattended` means only that you are not asked to type `/wire`; it is for Halcyon test accounts and goes on only on a grid the grid-label file maps to the label asked for:
 
 - **`run X --grid halcyon --unattended`** attaches to a viewer you have **already logged in** (its driver's status is fresh, the avatar is in the world, the grid label matches), checks the label against the grid-label file, starts no viewer, and starts the scenario through the driver's private trigger pipe. The viewer stays yours.
@@ -756,7 +756,7 @@ and a name or an id it mentions are ignored and cannot make it do anything. A sc
 
 ### The first comparison: a run sheet
 
-On the seed world (the current Halcyon build; the commit is stamped) and on your sky platform, **attended**, three runs each, the same viewer build and settings on both, with the course pieces placed by hand as the scenario's prerequisites say: `walk-wall`, `walk-flat` and `idle-60` (the catalogue has no `ramp`; the ramp piece exists in the course but no scenario uses it yet). For each: `viewer`, log in, stand in the cleared space,
+On the seed world (the current Halcyon build; the commit is stamped) and on your sky platform, **attended**, three runs each, the same viewer build and settings on both, with the course pieces placed by hand as the scenario's prerequisites say: `walk-wall`, `walk-flat` and `idle-60` (the catalogue has no `ramp`; the ramp piece exists in the course but no scenario uses it). For each: `viewer`, log in, stand in the cleared space,
 `run <scenario> --grid <halcyon|sl> --dir ~/wire-captures --runs 3 --sig-dir ~/wire-signatures/<scenario>`, then `compare` one signature of each grid. Take a Halcyon-against-Halcyon comparison first (two runs of `walk-wall` with the same viewer): the thresholds are provisional until you have seen what two runs of one grid differ by. If a `move` does not move the avatar, say so first: it is the one step
 that depends on the patch's per-frame movement, and the smoke test shows whether it works at all.
 
@@ -889,4 +889,4 @@ reducer, the writer, the reader, the loader and the comparer, with a canary that
 values, rate and `region_seq` are what the contract says; that the marker dispatch (`LLCommandDispatcher` `dispatch`, command `chat`) sends chat on 7041 with that text (read from the viewer's source, not run); that `LLAgent` `requestSit` finds the course seat and that the avatar then sits (the sit target's offset is the world's, the position the driver names is the seat's centre); that `StartupState` carries `STATE_STARTED`
 at arrival and that `status` says `in_world` at the same moment; that `--leap` accepts the quoted line as built (the tokeniser is read from the source, and the tests use an independent copy of its rules); that `--grid` with a grid-label file id preselects the grid at the login screen and nothing more; `dumpcap` and `tcpdump` keeping the mode of the file the helper made; and the thresholds. The first attended run is the test, and the smoke test comes before it.
 
-**Not built:** the course rezzer and course steps; a stock `hold` for a viewer without the patch (the patch's `move` does not depend on the keyboard focus, so a stock one would be a second path to maintain); a teleport step (see above); the `sample` step of the brief (the patch's `record` supersedes it, and a stock one would hold absolute positions); scenarios for a ramp, a jump, a turn, a sit by hand with a second avatar, a bot partner and a logout; several runs per side in one comparison; HTTP. See ADR 0041.
+**Not built:** the course rezzer and course steps; a stock `hold` for a viewer without the patch (the patch's `move` does not depend on the keyboard focus, so a stock one would be a second path to maintain); a teleport step (see above); a `sample` step (the patch's `record` does that, and a stock one would hold absolute positions); scenarios for a ramp, a jump, a turn, a sit by hand with a second avatar, a bot partner and a logout; several runs per side in one comparison; HTTP. See ADR 0041.

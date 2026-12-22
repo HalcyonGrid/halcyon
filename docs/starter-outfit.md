@@ -1,7 +1,7 @@
 # The starter outfit
 
 The outfit a new account is dressed in ([inventory/new-accounts.md](inventory/new-accounts.md)) is **made by this repository, from one parameter file**: a shape, a skin, hair, eyes, a shirt and trousers, with
-two textures drawn by code. Nothing in it is downloaded or taken from anyone else's assets. It is meant to look like an ordinary person rather than a cloud or the old default: about **1.72 m tall** with an
+two textures drawn by code. Nothing in it is downloaded or taken from anyone else's assets. It is meant to look like an ordinary person rather than a cloud: about **1.72 m tall** with an
 average build, **androgynous** (neither a male nor a female look), a neutral skin tone, short dark-brown hair, brown eyes, and a plain, actually textured blue shirt and slate trousers with cream collar and cuffs and
 khaki stitching.
 
@@ -23,7 +23,7 @@ A unit test (`tests/Halcyon.StarterOutfit.Tests`, `TheCheckedInFilesAreWhatARege
 | `bin/assets/StarterOutfitAssetSet/StarterOutfitAssetSet.xml` | The asset set listing: id, name, type and file of each. `bin/assets/AssetSets.xml` names it, so the first region to start against an empty asset store loads it |
 | `bin/inventory/InitialOutfitsLibrary/InitialOutfitsLibraryItems.xml` | The library items of `Initial Outfits/Default`: one per wearable, the wearable type in `flags`. The folders file next to it is written by hand and does not change |
 
-The old starter assets (`BodyPartsAssetSet`, `ClothingAssetSet`, the stage 1 placeholder) stay in the tree for other uses and nothing wears them any more.
+The placeholder starter assets (`BodyPartsAssetSet`, `ClothingAssetSet`) are in the tree for other uses and nothing wears them.
 
 ## The parameter file
 
@@ -74,18 +74,17 @@ where `x.z` is the bone's height in its parent and `x.scale.z` its scale (the sq
 0.726 m, **1.719 m**.
 
 **Where it comes from, and how far to trust it.** The skeleton numbers, the parameter ranges, the deltas and the drivers are read from the files above, and the tests pin them (the default avatar
-comes out at 1.6885 m; one unit of height is 0.1202 m, which can be derived by hand from the skeleton: `0.491*0.1 + 0.468*0.1 + 0.076*0.02 + 0.251*0.05 + 0.205*0.05`). **The formula itself was
-written from memory and has since been checked against the viewer's source: *Documented for Firestorm 7.2.5* (`LLAvatarAppearance::computeBodySize`, `llappearance/llavatarappearance.cpp`; the pelvis-to-foot
-term, the sqrt(2) on the skull and the four scaled terms are as above), unchanged on master 26.4.0.** The structure is also confirmed by the pelvis-to-foot number coming out at about a metre, the default avatar
+comes out at 1.6885 m; one unit of height is 0.1202 m, which can be derived by hand from the skeleton: `0.491*0.1 + 0.468*0.1 + 0.076*0.02 + 0.251*0.05 + 0.205*0.05`). **The formula itself is *Documented for Firestorm 7.2.5* (`LLAvatarAppearance::computeBodySize`, `llappearance/llavatarappearance.cpp`; the pelvis-to-foot
+term, the sqrt(2) on the skull and the four scaled terms are as above), the same on master 26.4.0.** The structure is also confirmed by the pelvis-to-foot number coming out at about a metre, the default avatar
 at about 1.7 m and a full male 85 mm above a full female, which are the right sizes. What the source does not tell is the skeleton and parameter data the sum is fed, which come from the files above; if the
 viewer's shape editor shows a height that differs from this tool's by a few centimetres, trust the viewer and move `height_33` (120 mm a unit). The viewer's hover adjustment is added separately and is zero here. The design target is 1.70 to 1.75 m; the test bound is 1.65 to 1.80 m.
 
 **Androgynous** is defined by the tests (`ShapeTests`), so that tuning cannot quietly leave it: the male parameter between 0.4 and 0.6; breast size at most 0.35 (range 0 to 1, default 0.5), breast
 buoyancy and cleavage near zero; no male package or pectoral parameters; body fat 0.1 to 0.35; muscles 0.3 to 0.55; shoulders between -0.8 and 0 (the default is -0.5), hip width within 0.5 of
-neutral. Proportions stay near the defaults (head size, leg, arm, neck and torso length). **The viewer calls an avatar male when the male parameter is above 0.5** (*Documented for Firestorm 7.2.5*: `getVisualParamWeight("male") > 0.5f` in `llvoavatar.cpp`, unchanged on master), so at 0.5 it uses the female-only
+neutral. Proportions stay near the defaults (head size, leg, arm, neck and torso length). **The viewer calls an avatar male when the male parameter is above 0.5** (*Documented for Firestorm 7.2.5*: `getVisualParamWeight("male") > 0.5f` in `llvoavatar.cpp`, the same on master), so at 0.5 it uses the female-only
 parameters (breast size and so on) at their set values, which is why they are set low; the male-only ones (pectorals, package) are inactive and kept at zero anyway.
 
-The face is the definition's default face. The old placeholder skin painted "female body" textures over the body; this one paints nothing.
+The face is the definition's default face. The skin paints no body texture.
 
 ## The skin, hair and eyes
 
@@ -121,7 +120,7 @@ platform's floating-point library. So the "checked in equals a regeneration" che
 4 levels of 255 apart, mean difference at most 0.25: rounding noise of the coder passes, any change of a colour, a cut position or a weave number does not) and the text files byte for byte. A test that two
 regenerations in one process write the same bytes keeps the generator deterministic. The text files must be checked out with LF line endings (a regeneration writes LF): `.gitattributes` pins the generated files
 (`bin/assets/StarterOutfitAssetSet/`, `bin/inventory/InitialOutfitsLibrary/`, `deploy/starter-outfit/`) to `eol=lf` and the textures to binary, and a test fails with a message pointing there when a generated text file
-holds a carriage return. If a clone made before that rule has CRLF files, run `git add --renormalize .` and check them out again.
+holds a carriage return. If a clone has CRLF files, run `git add --renormalize .` and check them out again.
 The encoder prints a harmless `Specified bit-rate applies only on the codestream` warning.
 
 ## Identifiers and existing grids
@@ -131,19 +130,17 @@ Every identifier is a name-based UUID (RFC 4122 version 5, SHA-1) of a name in t
 - a **library item** id is `item:<slot>` (`item:shape`, ...);
 - an **asset** id is `asset:<slot>` (`asset:shape`, `asset:shirt_texture`, ...).
 
-There is one generation of the outfit and no revision in a name: no release holds it (the last release, `0.9.45`, has no starter outfit), so a change to a wearable or a texture is made in place, regenerated with
-`mise run starter-outfit:build`, and the library ids fixture (`tests/Halcyon.Framework.Tests/Fixtures/library-and-asset-set-ids.txt`) is rewritten when an id changes
-(`HALCYON_UPDATE_LIBRARY_IDS=1 mise exec -- dotnet test tests/Halcyon.Framework.Tests --filter LibraryAndAssetSetIdsTests`). A grid or asset store that an earlier build of the branch filled is reset, not migrated
-([developing.md](developing.md), AGENTS.md rule 16): an asset store never replaces an asset it holds. Once a release holds the outfit, content that changes needs new asset ids (a name that carries a revision again), because
-a grid that stored the old content would keep serving it.
+Ids carry no revision. The outfit is in released versions and an asset store never replaces an asset it holds, so a change to a wearable or a texture needs new asset ids (a name that carries a revision), because
+a grid that stored the old content would keep serving it. A regeneration with `mise run starter-outfit:build` reproduces the current content, and the library ids fixture (`tests/Halcyon.Framework.Tests/Fixtures/library-and-asset-set-ids.txt`) is rewritten when an id changes
+(`HALCYON_UPDATE_LIBRARY_IDS=1 mise exec -- dotnet test tests/Halcyon.Framework.Tests --filter LibraryAndAssetSetIdsTests`).
 
 The default asset sets are stored by the first region to start against an asset store, and a marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set) names the sets stored, one per line. A start stores
 the sets in `AssetSets.xml` that the marker does not name, so **a grid that has run before loads this set by itself at its first region start** (the marker an older version wrote is empty: every set is tried once and the
 assets already held are kept, never replaced or deleted); a set that could not be stored in full is tried again at the next start. A new grid, and the Compose grids, start with an empty store and need nothing.
 
-**The old default ids are not the outfit.** `AvatarWearable.DEFAULT_*` (`src/Halcyon.Framework/AvatarWearable.cs`) still name the old starter. Their item ids are not items in any inventory or library: they are
+**The default ids are not the outfit.** `AvatarWearable.DEFAULT_*` (`src/Halcyon.Framework/AvatarWearable.cs`) name the placeholder starter. Their item ids are not items in any inventory or library: they are
 markers the region and the inventory server recognise by id ("Ruth's assets": no link is made to them, no asset is looked up for them), and only an avatar with no stored appearance carries them (an account on a grid
-with `default_outfit = ""`, or one the outfit does not reach). They were left alone: a stored appearance holds them and must keep being recognised, and an id that names a real library item would be refused as a link target by
+with `default_outfit = ""`, or one the outfit does not reach). A stored appearance holds them and must keep being recognised, and an id that names a real library item would be refused as a link target by
 the same checks.
 
 ## What the tests prove, and what needs a viewer
@@ -160,6 +157,6 @@ regeneration writes. `DefaultOutfitDatabaseTests` and the viewer harness's `Defa
 2. **That the clothes sit on the layouts**: the cuffs at the wrists, the hem at the hip, the collar round the neck and the waistband at the waist, rather than somewhere else on the body. If a cut is wrong,
    the tables in `ClothingTextures.cs` (measured positions of the parameters' cuts) are what to correct.
 3. **The colours**: that the skin tone, hair, eyes and the clothes' colours look as intended (colour is shown differently by every display, and the skin's tone is a blend of the pigment ramp, the baked skin layers and the viewer's lighting).
-4. **That the bake works at all**: that a viewer, given the six wearables and the Current Outfit folder, builds the avatar and sends its appearance (stage 1 could not check this either). What the Firestorm 7.2.5 source does at login, and why the login's `cof_version` cannot make a cloud, is in [inventory/new-accounts.md](inventory/new-accounts.md#what-the-viewer-does-with-cof_version-documented-for-firestorm-725); what is left to see is that the run matches it.
+4. **That the bake works at all**: that a viewer, given the six wearables and the Current Outfit folder, builds the avatar and sends its appearance. What the Firestorm 7.2.5 source does at login, and why the login's `cof_version` cannot make a cloud, is in [inventory/new-accounts.md](inventory/new-accounts.md#what-the-viewer-does-with-cof_version-documented-for-firestorm-725); what is left to see is that the run matches it.
 5. **The body paint slots**: that naming the invisible texture in the skin really paints nothing. If a viewer shows a plain white or odd-coloured body, that is the first thing to look at.
 6. **The weave**: whether the thread scale (`weave_period`) looks right at normal viewing distance, and whether the cloth looks too noisy or too flat (`weave_contrast`, `slub`).

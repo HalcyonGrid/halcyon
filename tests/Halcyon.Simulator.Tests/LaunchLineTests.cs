@@ -40,7 +40,7 @@ namespace Halcyon.Simulator.Tests
     /// started in the region's own folder (C:\Grid\9500): a shared master file, then a per-region file
     /// that overrides it. These tests pin that: every spelling of the two switches, master read first,
     /// the region file winning. A canary, not a guard (ADR 0018): a deliberate change to the switches
-    /// or the layering edits these tests, docs/upgrading.md and the release notes together.
+    /// or the layering edits these tests, docs/compatibility.md and the release notes together.
     /// </summary>
     [TestFixture]
     [NonParallelizable]

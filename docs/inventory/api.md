@@ -37,7 +37,7 @@ naming another agent or session replaces it. With no `[SharedStore]` configured 
 repairs what was missed.
 
 The answers carry no header that names the process: the region neither probes the service nor re-sends registrations when a copy
-restarts (ADR 0034; ADR inventory/0003's `X-Halcyon-Instance` is removed). `TEST` is kept for operators.
+restarts (ADR 0034). `TEST` is kept for operators.
 
 An incompatible change adds a route and keeps this one until 11.0; `TEST` says which version a service speaks.
 
@@ -48,12 +48,12 @@ An incompatible change adds a route and keeps this one until 11.0; `TEST` says w
 | Key | Meaning |
 | --- | --- |
 | `public_url` | The service's viewer port as viewers reach it, for example `http://inventory.example.org:8004`. Capability URLs are built on it. |
-| `control_url` | **One** URL: a copy's internal port, or a balancer's internal address, for example `http://10.0.0.5:8005`. The registrations are in the shared store, so any copy takes any call. `control_urls` (a list of every copy) is removed; a region that still sets it logs one warning and offers no inventory capabilities. |
+| `control_url` | **One** URL: a copy's internal port, or a balancer's internal address, for example `http://10.0.0.5:8005`. The registrations are in the shared store, so any copy takes any call. There is no `control_urls` (a list of every copy); a region that sets it logs one warning and offers no inventory capabilities. |
 | `token` | The shared token. |
 
 The region queues the calls and sends them from one background thread, each with a 5-second timeout and never while it holds a
 lock. A service that failed is skipped for 30 seconds, and every call that arrives meanwhile (a login's `ADDCAP` too) is dropped but remembered: when the skip ends (checked every second), or at the next renewal if that comes first, every live registration is sent again, so a registration made during an outage works within about 31 seconds of the service answering. A dropped or failed `REMCAP` is not re-sent; the 180-second lease ends it. A queued renewal for a capability removed in the meantime is dropped, so a renewal cannot bring a removed capability
-back. A region without the section, or with any key empty, offers no inventory capabilities and logs an error at start-up; since the UDP inventory fetch was retired (brief 19, [legacy-viewer-paths.md](../legacy-viewer-paths.md)) no viewer can then read its inventory, and since the five UDP writers (`UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder`, `PurgeInventoryDescendents`) were retired none can update or delete it either: `PATCH`, `DELETE` and `DELETE .../children` below are the only way ([udp-writers-migration.md](udp-writers-migration.md)).
+back. A region without the section, or with any key empty, offers no inventory capabilities and logs an error at start-up; the UDP inventory fetch is retired ([legacy-viewer-paths.md](../legacy-viewer-paths.md)), so no viewer can then read its inventory, and the five UDP writers (`UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder`, `PurgeInventoryDescendents`) are retired, so none can update or delete it either: `PATCH`, `DELETE` and `DELETE .../children` below are the only way ([udp-writers-migration.md](udp-writers-migration.md)).
 
 ## Capability URLs (viewer port)
 
@@ -62,7 +62,7 @@ is `404`.
 
 | Name | Method | Body and answer |
 | --- | --- | --- |
-| `FetchInventoryDescendents2`, `FetchLibDescendents2` | POST | LLSD, as the region served them before the move (`folders`: `folder_id`, `owner_id`, `fetch_folders`, `fetch_items`); a zero `folder_id` is the agent's root; library folders are answered from the library, with their items, their subfolders (`categories`) and a `descendents` that counts both. A library folder's `version` (here, in the login skeleton and in AISv3) is made from the folder's own items and subfolders (and, for the root, the library's name, so the user server and the inventory service must be configured with the same `LibraryName`), never 1, so a viewer's cache of the library is refreshed when the library changes: a hardening for viewers that fetch the library by these capabilities, not the cause of an empty Library in Firestorm (see AISv3 below) |
+| `FetchInventoryDescendents2`, `FetchLibDescendents2` | POST | LLSD, in the shape the region served them (`folders`: `folder_id`, `owner_id`, `fetch_folders`, `fetch_items`); a zero `folder_id` is the agent's root; library folders are answered from the library, with their items, their subfolders (`categories`) and a `descendents` that counts both. A library folder's `version` (here, in the login skeleton and in AISv3) is made from the folder's own items and subfolders (and, for the root, the library's name, so the user server and the inventory service must be configured with the same `LibraryName`), never 1, so a viewer's cache of the library is refreshed when the library changes: a hardening for viewers that fetch the library by these capabilities, not the cause of an empty Library in Firestorm (see AISv3 below) |
 | `FetchInventory2` | POST | LLSD `items`: `item_id`; the reply's `agent_id` is the capability's agent |
 | `FetchLib2` | POST | LLSD `items`: `item_id`, answered from the library |
 | `InventoryAPIv3`, `LibraryAPIv3` | see below | AISv3 |
@@ -80,8 +80,8 @@ is then answered as an empty folder named `[unable to load folder]`; 5 minutes f
 `COPY`. **The agent's own capability also reads the library**: a `GET` of `/category/{id}`, `/category/{id}/children` or `/item/{id}` whose id is a library
 folder or item is answered from the library, exactly as `LibraryAPIv3` answers it (the library's owner in `agent_id` and the items' permissions); any other method against a library id
 (`POST`, `PUT`, `PATCH`, `DELETE`, `COPY`, `MOVE`) is `403`, and an id that is neither the agent's nor the library's (another agent's included) is `404` as before. Firestorm needs this: its AIS
-fetch (`bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`) names the library capability only for a folder owned by Second Life's library owner, so before the library's owner was Second Life's (ADR inventory/0005) it
-asked `InventoryAPIv3` for Halcyon's library, and a `404` there left the viewer with library folders and no items. It stays as the fallback. The aliases (`root` and the others) are always the agent's own folders. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
+fetch (`bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`) names the library capability only for a folder owned by Second Life's library owner, so, the library's owner being Second Life's (ADR inventory/0005), it
+asks `LibraryAPIv3`. The agent's capability reading the library stays as the fallback. The aliases (`root` and the others) are always the agent's own folders. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
 (`docs/inventory/inventory-service-survey.md` section 1). Bodies are LLSD XML both ways, `application/llsd+xml`, no
 byte-order mark. A folder may be named by its ID or by `root`, `current` (the current outfit), `trash` or `lost_and_found`.
 
@@ -103,7 +103,7 @@ byte-order mark. A folder may be named by its ID or by `root`, `current` (the cu
 Not served, because no target viewer sends them: `/category/{id}/categories`, `COPY` within the inventory, `PUT` or `COPY`
 of a folder's children, and creating items. A request for them is `404` or `405`.
 
-**The library's owner id** is Second Life's, `ba2a564a-f0f1-4b82-9c61-b7520bfcd09f` (ADR inventory/0005, the owner's decision of 2026-11-19; it was `11111111-1111-0000-0000-000100bba000`). The viewers compare an owner with that id in several places besides the AIS capability choice above (`from_library` in the select manager and the face panel, which let a library PBR material be applied to a face without the usual permissions, the inventory gallery's drag source and menu, the item side panel's thumbnail button), and Firestorm now asks `LibraryAPIv3` for the library by itself. The id is the `agent_id` of the login's `inventory-lib-owner`, the owner of every library folder and item every capability and the region return, and the creator of every library item. A library item copied into an inventory is the agent's, keeps the library's creator, and has the item's next-owner permissions never beyond the item's own base. Rows stored under the old id (the creator of an item an account copied before) are left as they are: the name service, the notecard bridge and the OAR loader read the old id as the library's too. There is no setting for the id and `Libraries.xml` carries no owner. The agent's capability still reading the library (above) stays, as a fallback for a viewer that asks it. A viewer that has logged in before refetches the library once (its cache file is named by the owner id).
+**The library's owner id** is Second Life's, `ba2a564a-f0f1-4b82-9c61-b7520bfcd09f` (ADR inventory/0005). The viewers compare an owner with that id in several places besides the AIS capability choice above (`from_library` in the select manager and the face panel, which let a library PBR material be applied to a face without the usual permissions, the inventory gallery's drag source and menu, the item side panel's thumbnail button), and Firestorm asks `LibraryAPIv3` for the library by itself. The id is the `agent_id` of the login's `inventory-lib-owner`, the owner of every library folder and item every capability and the region return, and the creator of every library item. A library item copied into an inventory is the agent's, keeps the library's creator, and has the item's next-owner permissions never beyond the item's own base. Rows stored under the former id `11111111-1111-0000-0000-000100bba000` (the creator of an item an account copied) are left as they are: the name service, the notecard bridge and the OAR loader read that id as the library's too. There is no setting for the id and `Libraries.xml` carries no owner. The agent's capability reading the library (above) stays, as a fallback for a viewer that asks it. A viewer's library cache file is named by the owner id.
 
 **Versions.** `_updated_category_versions` maps each folder the request raised to the version the database's own increment
 returned (ADR inventory/0002 point 8), so they only go up; a fetch reads them from the store. Region writes (UDP moves, copies,

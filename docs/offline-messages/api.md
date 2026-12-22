@@ -1,7 +1,7 @@
 # The offline message service's HTTP interface
 
-The offline message service (`Halcyon.OfflineMessages`, `src/Halcyon.OfflineMessages/`, ADR 0033, handoff
-brief 37) keeps the instant messages that could not be delivered because the recipient was not logged in, and hands them over, **claimed and then
+The offline message service (`Halcyon.OfflineMessages`, `src/Halcyon.OfflineMessages/`, ADR 0033)
+keeps the instant messages that could not be delivered because the recipient was not logged in, and hands them over, **claimed and then
 acknowledged**, when the recipient next logs in. It is a grid process on the service host library ([docs/service-host.md](../service-host.md)): one port
 (8008 by default, internal, **never published**), the regions as its only callers, MySQL as its only state. This page is the contract (ADR 0029 point 5):
 every call, body, reply and status, what is kept and for how long, and how it behaves with several copies. The tests that pin it are
@@ -158,7 +158,7 @@ a table, not a count of rows, because rows are deleted on delivery and a count w
 
 The service speaks JSON and builds no XML. **Text is stored as it was sent**; escaping is the serialiser's job on the way out. A bare `&`, `<`, `>`, quotes, a literal `&amp;`
 or `&lt;`, newlines, CR LF, tabs and an emoji go in and come out unchanged (`EveryCharacterClassRoundTripsAndOnlyTheControlCharacterGoes`). On the way in, the control
-characters U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F and U+007F, **and the Unicode non-characters U+FDD0 to U+FDEF, U+FFFE and U+FFFF** (the last two end an XML writer: one such message made a whole `ReadOfflineMsgs` answer invalid), are removed from `message` and `fromAgentName` (tab, line feed and carriage return stay), **at the claim as well as at the store** (a row stored before the rule is cleaned as it is handed out), and a surrogate
+characters U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F and U+007F, **and the Unicode non-characters U+FDD0 to U+FDEF, U+FFFE and U+FFFF** (the last two end an XML writer, so one such message would make a whole `ReadOfflineMsgs` answer invalid), are removed from `message` and `fromAgentName` (tab, line feed and carriage return stay), **at the claim as well as at the store** (a row stored before the rule is cleaned as it is handed out), and a surrogate
 with no partner (an unpaired escape such as `\ud800`) is replaced by U+FFFD, so one resident's odd message is stored, not refused. One message that cannot be written
 out never fails the others in a claim (see `claim`). The tables are `utf8mb4` and the connection is MySqlConnector's (`utf8mb4`), so an emoji is kept whole.
 
@@ -238,19 +238,19 @@ Run as many copies as the load needs, behind a balancer that keeps no affinity (
 - **The caps are a bound, not a lock.** A store counts what is waiting for the recipient (and how much of it is this sender's; reads that take no locks) and then inserts. So a cap can be
   **exceeded by at most the number of stores for that recipient that are in flight at the same moment** (the cap plus the others in flight, less the one that saw it full): with a cap of 200 and
   ten stores colliding, a mailbox can reach 209. *Measured* (`TwoCopiesStoringAtOnceAgainstACapOfTenKeepToTheBoundTheDocsState`, two real copies): 100 stores in ten waves of ten for a cap of 10 left
-  between 10 and 19 rows, every store answered 200. The strict form, one `INSERT ... SELECT ... WHERE` the counts are under the caps, was tried first: InnoDB's shared locks on the rows its subqueries read make
-  concurrent stores for one recipient deadlock (error 1213), and a burst of 100 at once ran the bounded retry out and answered `503` to the senders who lost, so the service stores with a plain `INSERT` (a lock
+  between 10 and 19 rows, every store answered 200. The strict form, one `INSERT ... SELECT ... WHERE` the counts are under the caps, is not used: InnoDB's shared locks on the rows its subqueries read make
+  concurrent stores for one recipient deadlock (error 1213), and a burst of 100 at once runs the bounded retry out and answers `503` to the senders who lose, so the service stores with a plain `INSERT` (a lock
   on the new row only) and accepts the small overshoot. No lock of the service's own (a named lock, a `SELECT ... FOR UPDATE` on the user's row) is added. The sender's hourly counter is exact (one upsert).
 - **The purge is idempotent and runs on every copy.** Each batch (`DELETE ... ORDER BY expiresAt, id LIMIT 500`) walks `IDX_expiresAt` in order, so copies lock the same rows in the same
   order: the second takes the next rows or finds them gone, never an error. Every read already ignores an expired row, so correctness never depends on the purge having run.
-- **The purge of the toolkit's own rows has a cost to know.** A row the toolkit wrote has no `expiresAt`, and there is no index on `messageTimestamp`, so each batch of its purge scans every such row (and locks what it scans). Measured
-  by the review: 100,000 expired toolkit rows are purged in 200 batches, **22.7 seconds in total, about 110 ms a batch**, and claims for those agents wait that long; a few thousand rows is a few milliseconds. It is a once-only
+- **The purge of the toolkit's own rows has a cost to know.** A row the toolkit wrote has no `expiresAt`, and there is no index on `messageTimestamp`, so each batch of its purge scans every such row (and locks what it scans). Measured:
+  100,000 expired toolkit rows are purged in 200 batches, **22.7 seconds in total, about 110 ms a batch**, and claims for those agents wait that long; a few thousand rows is a few milliseconds. It is a once-only
   cost for a grid that migrates a large backlog. The batches stay small (500) so the locks stay short; no index is added for it.
 - **Every comparison of time is the database's** (`UNIX_TIMESTAMP()`): copies need no synchronised clocks.
 - **The per-sender rate counter is a MySQL row**, upserted in one statement, not memory.
 - **No cache and no per-agent state in memory.** The service is reached only by regions through a configured base URL (a balancer is fine); no viewer URL is involved.
 - **SIGTERM turns readiness to 503 first**, then the drain window (`shutdown_drain_seconds`) the balancer needs to notice, then the stop (ADR 0028, ADR 0032 point 6).
-- The shared store of brief 34 is **not** needed.
+- The grid's shared store is **not** needed.
 
 ## The website toolkit's offline page
 

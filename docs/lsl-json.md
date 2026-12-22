@@ -1,6 +1,6 @@
 # The LSL JSON functions: what scripts see
 
-For people who write LSL. Halcyon's `llJson2List`, `llList2Json`, `llJsonGetValue`, `llJsonSetValue` and `llJsonValueType` were rebuilt on a reader and a writer of our own (ADR scripting/0001 and its amendment of 2026-11-23). The rule is **forgiving of input, strict in output**: a script that works in Second Life gets the answers it gets there wherever those answers are sound, and everything Halcyon writes is well-formed JSON, whatever was given. This is a breaking release, so some results changed from the old (LitJson) ones; most of them were bugs. The cases that changed against the old behaviour, with the old and new answer, are `tests/Halcyon.Scripting.Tests/Fixtures/lsl-json-differences.txt`; what Second Life answers (measured on its beta grid, 915 cases) is in `lsl-json-secondlife.txt` (the cases Halcyon answers the same way) and `lsl-json-on-purpose.txt` (the ones it does not, each with the reason below).
+For people who write LSL. Halcyon's `llJson2List`, `llList2Json`, `llJsonGetValue`, `llJsonSetValue` and `llJsonValueType` are built on a reader and a writer of our own (ADR scripting/0001). The rule is **forgiving of input, strict in output**: a script that works in Second Life gets the answers it gets there wherever those answers are sound, and everything Halcyon writes is well-formed JSON, whatever was given. Some results differ from 0.9.x's (LitJson); the cases, with the old and new answer, are `tests/Halcyon.Scripting.Tests/Fixtures/lsl-json-differences.txt`; what Second Life answers (measured on its beta grid, 915 cases) is in `lsl-json-secondlife.txt` (the cases Halcyon answers the same way) and `lsl-json-on-purpose.txt` (the ones it does not, each with the reason below).
 
 ## What the functions read
 
@@ -18,7 +18,7 @@ Everything RFC 8259 allows, and, because Second Life reads it and the meaning is
 | a blank text given to `llJson2List` | the empty list |
 | text with spaces around a bracketed string in an `llList2Json` list | the bracketed string |
 
-Still not JSON, because the reading would be a guess; each is `JSON_INVALID` (and `llJson2List` hands back the text itself, as it always did for text that is not JSON):
+Still not JSON, because the reading would be a guess; each is `JSON_INVALID` (and `llJson2List` hands back the text itself, as for any text that is not JSON):
 
 - comments (`/* */`, `//`), and any text after the document (`[1]]`, `{} x`, `[1][2]`);
 - a comma too many or too few (`[1,]`, `[,1]`, `[1,,2]`), a missing value or colon (`{"a":}`, `{"a" 1}`), an unquoted key (`{a:1}`), an unclosed bracket or string;
@@ -34,7 +34,7 @@ Still not JSON, because the reading would be a guess; each is `JSON_INVALID` (an
 - `llJsonGetValue` and `llJson2List`:
   - A number comes back **as it was written**: `llJsonGetValue("[1.50,1e5,-0]", [1])` is `1e5`, and `llJsonGetValue("{\"a\":1.50}", ["a"])` is `1.50`, not `1.5`. A number written `.5` comes back `0.5`, because `.5` is not JSON (see below).
   - With no specifiers the document comes back **as written**, spaces and all: `llJsonGetValue("{ \"a\": [ 1, 2 ] }", [])` is the same text. A container inside a document comes back as written too. Text that was read forgivingly (single quotes, a raw newline, a vertical tab) comes back as strict JSON instead, so what you pass on to another script or a web service is always valid JSON.
-  - `true`, `false` and `null` come back as `JSON_TRUE`, `JSON_FALSE` and `JSON_NULL`, in a list too; a bare `true` or `false` given to `llJson2List` is that constant (it used to be the text `true`). A string comes back unescaped.
+  - `true`, `false` and `null` come back as `JSON_TRUE`, `JSON_FALSE` and `JSON_NULL`, in a list too; a bare `true` or `false` given to `llJson2List` is that constant. A string comes back unescaped.
   - `llJson2List("{\"a\":1,\"a\":2}")` lists both pairs, in order; `llJsonGetValue` of that key finds the last, 2.
 - `llList2Json`:
   - A float is written with six decimals, the way LSL prints it: `llList2Json(JSON_ARRAY, [1.5, 0.1])` is `[1.500000,0.100000]`, `0.0000001` is `0.000000` and `1e20` is `100000002004087734272.000000` (the float's own exact value, rounded half to even). NaN and infinities are `null`.
@@ -85,4 +85,4 @@ Measured on Second Life's beta grid on 2026-11-23 (region server channel Luau): 
 | `literal-text-stays-string` | The strings `"true"` and `"null"` in an `llList2Json` list are written as `true` and `null`. | They stay strings; use `JSON_TRUE` and `JSON_NULL`. (A heuristic conversion of text is not wanted.) | 1 |
 | `key-order` | `llJsonSetValue` writes the keys sorted: `{"b":1,"a":2}` plus `c` is `{"a":2,"b":1,"c":3}`. | Keeps the order written: JSON objects are unordered, and nothing is gained by re-ordering a script's text. | 1 |
 
-Not measured, so not copied or claimed: Second Life's main grid (region server code may differ between the beta grid and the main grid); a real U+FEFF at the start of a document (Halcyon strips the Latin-1 text `ÿþ`, `þÿ`, `ï»¿` where it means a byte order mark, as before); and Unicode white space other than the six characters above (a non-breaking space before a document is not white space in either).
+Not measured, so not copied or claimed: Second Life's main grid (region server code may differ between the beta grid and the main grid); a real U+FEFF at the start of a document (Halcyon strips the Latin-1 text `ÿþ`, `þÿ`, `ï»¿` where it means a byte order mark); and Unicode white space other than the six characters above (a non-breaking space before a document is not white space in either).

@@ -5,6 +5,9 @@ the configuration of every process, the secrets they share (generated, never pri
 [ADR 0020](adr/0020-first-party-grid-setup.md) (point 5), [ADR 0033](adr/0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) (the processes of a grid) and
 [ADR 0034](adr/0034-grid-shared-state-store.md) (the shared store); [admin-cli.md](admin-cli.md) is the client's reference.
 
+> [!TIP]
+> For a walk-through, with each way of running a grid and each option on a page of its own, start with the guides: [Setting up a new grid](guides/new-grid/README.md). This page is the reference they link to.
+
 ## What you bring
 
 - **A MySQL 8.4 server** that `grid init` can reach, and an account on it that may create databases, create accounts and grant (`root`, for a new server). MariaDB is refused
@@ -45,7 +48,7 @@ At a terminal it asks for what is missing (the passwords without echo; the admin
 | Regions | `--regions`, `--region-base-port` (each region takes the next port, for HTTP and UDP), `--region-location-x`, `--region-location-y`, `--region-name-prefix` | `1`, `9000`, `1000`, `1000`, `<nick> Region` |
 | First administrator | `--admin-name "First Last"`, `--admin-email` | required |
 | Output directory | `--output` (letters, digits and `. _ - /` only, because the path is written into units installed as root and into commands you paste; absolute for `--emit systemd`; every printed path and name is shell-quoted anyway) | `halcyon-grid` |
-| Deployment | `--emit compose`, `--emit systemd`, or both (`--emit helm` waits for the Helm chart, handoff brief 26 stage 4, and is refused with that reason) | none: configuration and secrets only |
+| Deployment | `--emit compose`, `--emit systemd`, or both (`--emit helm` needs a Helm chart, which is not built, and is refused with that reason) | none: configuration and secrets only |
 | Shared store | `--shared-store none`, `compose` (a Valkey service in the Compose project), or `HOST:PORT` of one you run | `none` |
 | Metrics | `--metrics none`, `compose` (Prometheus and Grafana, the Compose profile `metrics`), or the URL of an OTLP receiver | `none` |
 | Instant-message bridge | `--im-bridge` with `--xmpp-domain`, `--xmpp-server-host`, `--xmpp-admin-api-url`, `--xmpp-admin-user` | off |
@@ -73,14 +76,14 @@ Each step is skipped when it is already done, so the command is safe to repeat. 
 ### The limited account, exactly
 
 `SELECT, INSERT, UPDATE, DELETE` on the core schema, on the region schema and, with `--website-schema`, on that one, and **nothing else**: no `CREATE`, `ALTER`, `DROP`, `INDEX`, `TRIGGER`, `EXECUTE`, `FILE`, no `GRANT OPTION`, no global privilege. The
-grid runs as it and as no other account (`SHOW GRANTS` shows `USAGE` and the schemas' four). That is what the Compose test grid has run on since brief 26 and what [database.md](database.md) states. The account's host part is `127.0.0.1` when the database and the grid's processes are all on this machine and `%` otherwise (a Compose project's containers connect from the Docker network); `--limited-user-host` says it, and the summary prints it as a warning every run. An account that exists keeps its password: a run never changes one. If it exists and its password is not in `secrets/secrets.env`, the run stops before writing anything and says so (give the password,
+grid runs as it and as no other account (`SHOW GRANTS` shows `USAGE` and the schemas' four). That is what the Compose test grid runs on and what [database.md](database.md) states. The account's host part is `127.0.0.1` when the database and the grid's processes are all on this machine and `%` otherwise (a Compose project's containers connect from the Docker network); `--limited-user-host` says it, and the summary prints it as a warning every run. An account that exists keeps its password: a run never changes one. If it exists and its password is not in `secrets/secrets.env`, the run stops before writing anything and says so (give the password,
 or drop the account).
 
 ### The first administrator
 
 An account of that name is made through the framework's own user data layer (the same hashing, Argon2id, and fields as the console's `create user` and the API's `POST /v1/users`, and its starting inventory and the default outfit those routes give every new account: [inventory/new-accounts.md](inventory/new-accounts.md); run grid init where the library is, a directory with `inventory/Libraries.xml`, or the account is made undressed and the step says so), and the **`administrator` role
 template** is applied to it with the code behind `hc-database --access-apply` ([admin-api.md](admin-api.md#what-a-login-gets)): every scope an account may hold except the console's. Nothing else is needed: no process of the grid runs yet, no
-token is made, **no bootstrap token file exists** (the owner's decision of 2026-11-17). An account that already has the name is kept (its password is not changed). **If it does not already hold the whole template, giving it the template is refused (exit 2, nothing done) unless you pass `--promote-existing`**, and then
+token is made, **no bootstrap token file exists**. An account that already has the name is kept (its password is not changed). **If it does not already hold the whole template, giving it the template is refused (exit 2, nothing done) unless you pass `--promote-existing`**, and then
 the step is a warning and the summary lists the grants made (the audit lines of `--access-apply`). A core schema that already has accounts, with no `secrets/secrets.env` in the output directory, is also refused (a grid key generated now would
 not match the running grid's) unless you pass `--allow-existing-grid`. God level plays no part in the API (ADR 0036) and
 grid init leaves it alone. Then you log in:
@@ -93,7 +96,7 @@ halcyon-admin --url http://127.0.0.1:9701 --token-file /srv/halcyon/admin.token 
 (The user server's admin API is on `127.0.0.1:9701` in both deployments, published on that address only by the Compose project.) The regions' own files are the source of their definitions; to move them into the API
 (`region_info_source = "adminapi"`) grid init prints the exact `region create` and `region token` commands, because a `region:self` token needs a running user server.
 
-**TLS: the proxy tier** ([containers.md](containers.md#running-with-a-public-hostname-the-proxy-tier-tls), ADR 0030). Without `--tls` every address a viewer is handed is `http://<public address>:<port>`, as before. With `--tls caddy` or `--tls external`
+**TLS: the proxy tier** ([containers.md](containers.md#running-with-a-public-hostname-the-proxy-tier-tls), ADR 0030). Without `--tls` every address a viewer is handed is `http://<public address>:<port>`. With `--tls caddy` or `--tls external`
 grid init asks for **both names**: `--public-address` (the grid's: the login at `https://<name>/login`, `/aperture`, `/inventory`, the grid pages on the root) and `--region-address` (the regions': one route per region *process*,
 `https://<region name>/region-9000`, never one per region, so moving a region between processes changes no route), and for `--region-ip`, because nothing in the grid ever connects to either name: the regions' own host for server-to-server calls
 stays the services' address (the hairpin: a public name's plain port is not published) and viewers' UDP goes to `--region-ip` (the regions' `outside_ip`: an IPv4 address, or a DNS name each region looks up when it registers with the grid server and which must have exactly one IPv4 address; never an IPv6 address). Both names must be DNS names, not addresses, and different (a script can serve HTML from a region's
@@ -131,8 +134,8 @@ hold no secret: an XML value that starts with `$` is read from the process's env
 `HALCYON_INIT_SHARED_STORE_PASSWORD`, each also `--NAME-file` (one line; a group-readable file is warned about), or the prompt.
 
 **Where a secret is visible anyway.** `env_file:` values are in the container's environment and so in `docker inspect` of anyone who can reach the Docker socket (that is root on the machine): the Compose project is for a host whose
-Docker administrators you trust, and Kubernetes' Secrets (the Helm chart, when it exists) are the alternative. A process's environment is also readable by the same user and by root through `/proc`. **The shared store:** every process that uses it
-but the bridge connects as the store's default user, which can read and write the admin API's tokens; per-service Valkey users are a follow-up (the bridge already has its own).
+Docker administrators you trust, and Kubernetes' Secrets are the alternative. A process's environment is also readable by the same user and by root through `/proc`. **The shared store:** every process that uses it
+but the bridge connects as the store's default user, which can read and write the admin API's tokens; only the bridge has a user of its own.
 
 **The database connection is encrypted** when the database is not on this machine: the connection strings the processes are given carry `SslMode=Required`, and so does grid init's own connection (`--database-tls required|preferred|disabled` overrides, and
 `hc-database --ssl-mode` is the same option for the schema tool). For a database on `127.0.0.1` the library's default (`Preferred`) applies. A whip:// URL carries the asset server's password, so the password may not contain `@`, `/`, `:`, `?`, `#` or `%`
@@ -188,7 +191,7 @@ Every unit is sandboxed: `ProtectSystem=strict` (the whole file system is read-o
 `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX` and `UMask=0077`. **Not** `MemoryDenyWriteExecute`: the .NET JIT needs memory that is writable and then executable. `systemd-analyze security` rates a unit 3.9 (OK) with these and 9.3 (UNSAFE) without
 (measured on systemd 259). A grid-server process started under them with the real executable read its configuration, wrote its pid file to its data directory only (mode 0600) and ran as far as connecting to the database; three of the
 directives (`PrivateDevices`, `ProtectKernelModules`, `CapabilityBoundingSet=`) need the system manager and could not be run under `systemd-run --user`, where the same process was run without them. Because the release archive's
-`.NET` application is not a single-file bundle, nothing is extracted to a home directory and no `DOTNET_BUNDLE_EXTRACT_BASE_DIR` is needed. **The file log** (`UserServer.log` and the like, which the old `app.config` writes beside the executable) is not written
+`.NET` application is not a single-file bundle, nothing is extracted to a home directory and no `DOTNET_BUNDLE_EXTRACT_BASE_DIR` is needed. **The file log** (`UserServer.log` and the like, which the `app.config` writes beside the executable) is not written
 under `ProtectSystem=strict`: the console appender goes to the journal (`journalctl -u halcyon-userserver`), which is the log to read.
 
 ### Exit codes and the units
@@ -204,7 +207,7 @@ A Halcyon process exits **0** after SIGTERM (`systemctl stop`), **63** on the re
 | `TimeoutStopSec` | `60` for a region, `30` for the others | the grace period the Compose grid uses (a region persists its objects) |
 | `StartLimitIntervalSec`, `StartLimitBurst` | `600`, `20` | a start-up problem that repeats ends in "failed" with the log saying why; after you have fixed it, `systemctl reset-failed halcyon-<process>.service` clears the count and `systemctl start` goes on |
 
-**`RestartPreventExitStatus=1` is not used**, although the brief wanted it. It stays down on a start-up problem only if no process exits 1 for anything else, and that is not so: the user, grid and messaging servers and the simulator set the exit
+**`RestartPreventExitStatus=1` is not used**. It stays down on a start-up problem only if no process exits 1 for anything else, and that is not so: the user, grid and messaging servers and the simulator set the exit
 code to 1 "under any circumstance other than an explicit exit" in `Main` and exit 1 when their shutdown throws, and the service host exits 1 for "a stop that fails" as well as for start-up problems. A unit with that line would stay down after a
 fault that a restart cures. The start limit does the other job. (A test runs a stub under the generated keys: 63 restarts, 0 and 64 stay stopped, 1 and a kill restart.)
 
@@ -216,7 +219,7 @@ container after any exit ([containers.md](containers.md)).
 - **Run or install MySQL or WHIP.** They are the operator's; the Compose project does not start them.
 - **Run an XMPP server** (ejabberd) for the bridge, or terminate TLS: put a TLS-terminating proxy in front of the published ports on a grid anyone can reach (every process speaks plain HTTP: [service-host.md](service-host.md)).
 - **Spread a grid over several machines.** The files assume the processes of the grid meet on `--services-address`; on several machines you edit the addresses and the units by hand.
-- **`--emit helm`:** it needs the Helm chart, which does not exist until brief 26 stage 4. It is refused with that reason.
+- **`--emit helm`:** it needs a Helm chart, which is not built. It is refused with that reason.
 - **Make the regions' definitions in the API or their `region:self` tokens** (a running user server is needed): it prints the commands.
 - **Mint any token:** the first administrator logs in.
 

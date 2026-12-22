@@ -3,15 +3,15 @@
 The survey behind [ADR inventory/0002](adr/0002-inventory-service-aisv3.md). It has three parts: the AISv3 requests the
 target viewers make (ADR 0022), every inventory read and write the region makes, and every cache of inventory in the
 region and every place that assumes the region is the only writer of a folder's version. Halcyon line numbers are at
-commit `8e014421` (branch `modernize/dotnet11`, 2026-11-15).
+commit `8e014421` (branch `modernize/dotnet11`).
 
-Viewer source was read on 2026-11-15, one file at a time, from Firestorm's `FirestormViewer/phoenix-firestorm` `master`
+Viewer source was read one file at a time, from Firestorm's `FirestormViewer/phoenix-firestorm` `master`
 at `50b54c51d0be` (the primary target) and Linden Lab's `secondlife/viewer` `develop` at `bff117789e74` (the protocol
 reference). File names are under `indra/newview/` unless they say otherwise; "FS" and "LL" give the line in each.
-Nothing here copies viewer code. Cool VL Viewer's source is a tarball on its maintainer's site, not a git repository; the 2026-11-15 read could not get at it, so this
-survey did not check it. It was read on 2026-11-21 (stable 1.32.4.57): it uses AISv3 and requests `InventoryAPIv3`, `LibraryAPIv3` and the four `Fetch*2` capabilities (the
+Nothing here copies viewer code. Cool VL Viewer's source is a tarball on its maintainer's site, not a git repository; the main read could not get at it, so this
+survey did not check it. It was read separately (stable 1.32.4.57): it uses AISv3 and requests `InventoryAPIv3`, `LibraryAPIv3` and the four `Fetch*2` capabilities (the
 findings, with lines, are in `docs/viewer-support.md#cool-vl-viewer-as-read`); the numbered sections below are Firestorm's and Linden Lab's and were not re-read against it.
-The line numbers are those of that `master`. The owner's release is Firestorm 7.2.5; the parts of this section re-checked against it on 2026-11-18 (the category-version rules of FIRE-33455 and
+The line numbers are those of that `master`. The target release is Firestorm 7.2.5; the parts of this section re-checked against it (the category-version rules of FIRE-33455 and
 FIRE-33337 in `AISUpdate`, and `FetchCOF`) read the same there, a few tens of lines earlier; the rest was not re-read against 7.2.5.
 
 ## 1. The AISv3 protocol, as the viewers use it
@@ -32,7 +32,7 @@ refuse what is too big.
 **Which capability a library folder is asked of.** In Firestorm's AIS background fetch (`LLInventoryModelBackgroundFetch::bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`, the
 calls to `AISAPI::FetchCategoryChildren` and `FetchCategorySubset`) the library capability is chosen only when the folder's owner is `ALEXANDRIA_LINDEN_ID` (`indra_constants.cpp`), which is Second Life's library
 owner; only the legacy `bulkFetch` was changed to use the owner the login gave (`getLibraryOwnerID`). A library whose owner is any other id is therefore asked of the **inventory** capability, so that
-capability has to answer for it. Halcyon's library has had that owner since ADR inventory/0005 (it was `11111111-1111-0000-0000-000100bba000`), so Firestorm asks `LibraryAPIv3`; the answer on the inventory capability stays as the fallback. When it does not (a `404`), `onAISFolderCalback` retries and then gives the folder the version 0, and `LLInventoryModel::cache` saves a folder only if its version is known
+capability has to answer for it. Halcyon's library has that owner (ADR inventory/0005), so Firestorm asks `LibraryAPIv3`; the answer on the inventory capability stays as the fallback. When it does not (a `404`), `onAISFolderCalback` retries and then gives the folder the version 0, and `LLInventoryModel::cache` saves a folder only if its version is known
 and it holds what it says, so the folder is empty in the viewer and fetched again at every login. Halcyon answers library ids on `InventoryAPIv3` (read-only), see [api.md](api.md#aisv3-viewer-port).
 
 ### Requests the target viewers make
@@ -131,12 +131,12 @@ inventory write from one viewer runs on that viewer's single "Inventory Writes" 
 | UDP `UpdateInventoryFolder` | `HandleUpdateInventoryFolder` → `UpdateFolder` | checked `SaveFolder`: stores the **name only** (`MysqlStorageImpl.updateInventoryFolder`, 801) | folder +1 | no one |
 | UDP `MoveInventoryFolder` (sent even with AIS) | `HandleMoveInventoryFolder` → `MoveFolder` | checked `MoveFolder` | **new parent +2, old parent +0** (defect) | no one |
 | UDP `RemoveInventoryFolder`, `PurgeInventoryDescendents` | `HandlePurgeInventoryFolder`, `HandlePurgeInventoryDescendents` | checked `PurgeFolder` / `PurgeFolderContents`, in a transaction | parent +1 / folder +1 | no one |
-| UDP `CreateInventoryItem` (sent even with AIS); `LinkInventoryItem` (**retired**, brief 19: the message is dropped and made nothing since, so only the first applies) | `Scene.CreateNewInventoryItem` | `AddItem` → checked `CreateItem`, `REPLACE`; in the current outfit folder, first deletes every folder link there and calls `UpdateFolder` | parent +1; COF +1 per link deleted, +1 for the update | no one |
+| UDP `CreateInventoryItem` (sent even with AIS); `LinkInventoryItem` (**retired**: the message is dropped and makes nothing, so only the first applies) | `Scene.CreateNewInventoryItem` | `AddItem` → checked `CreateItem`, `REPLACE`; in the current outfit folder, first deletes every folder link there and calls `UpdateFolder` | parent +1; COF +1 per link deleted, +1 for the update | no one |
 | UDP `UpdateInventoryItem` | `Scene.UpdateInventoryItemAsset` (`Scene.Inventory.cs:461`) | unchecked `SaveItem`; with a transaction, `AgentAssetTransactions` stores the asset and then saves | parent +1 | no one |
 | UDP `CopyInventoryItem` (sent even with AIS), library included | `Scene.CopyInventoryItem` (1003) | `AddItem` | destination +1 | no one |
 | UDP `MoveInventoryItem` (sent even with AIS) | `Scene.MoveInventoryItem` (1112, 1121) | checked `MoveItem` / `ModifyAndMoveItem` → `updateInventoryItem` | **new parent +1, old parent +0** (defect) | no one |
-| UDP `RemoveInventoryItem`; `RemoveInventoryObjects` (**retired**, brief 19: the message is dropped) | `Scene.RemoveInventoryItem` (1579) | unchecked `PurgeItem` | parent +1 | no one |
-| UDP `FetchInventoryDescendents`, `FetchInventory` (**retired**, brief 19: dropped, one Debug line per type and one alert per circuit) | `HandleFetchInventoryDescendents`, `HandleFetchInventory` (deleted) | `GetFolder`, `GetItem`; the version is read from the store | none | the viewer |
+| UDP `RemoveInventoryItem`; `RemoveInventoryObjects` (**retired**: the message is dropped) | `Scene.RemoveInventoryItem` (1579) | unchecked `PurgeItem` | parent +1 | no one |
+| UDP `FetchInventoryDescendents`, `FetchInventory` (**retired**: dropped, one Debug line per type and one alert per circuit) | `HandleFetchInventoryDescendents`, `HandleFetchInventory` (deleted) | `GetFolder`, `GetItem`; the version is read from the store | none | the viewer |
 | UDP `ActivateGestures`, `DeactivateGestures` | `GesturesModule` | `ActivateGestures` → `updateInventoryItem` per gesture | parent +1 per gesture; **the viewer does not count it** | no one |
 | Rez from inventory | `Scene.RezObject` (UDP `RezObject`) | `FindItem`; a no-copy item `DeleteItem` (3858) | parent +1 (no-copy) | the avatar, for the object |
 | Take, take copy, return, delete to Trash | `DeRezObjects` → `CopyItemsToFolder` (2756, 2811), `PerformSaveToExistingUserInventoryItem` (2970) | `AddItem`, or `UpdateItem` for a take back into the same item | destination +1 | the avatar, for the item |
@@ -152,7 +152,7 @@ inventory write from one viewer runs on that viewer's single "Inventory Writes" 
 | Notecard and script saves | `UpdateNotecardAgentInventory`, `UpdateScriptAgent` → `CapsUpdateInventoryItemAsset` (200) | `UpdateItem` | parent +1 | the editor |
 | `CopyInventoryFromNotecard` | `InventoryCapsModule` | `AddItem` | destination +1 | the viewer |
 | The four read capabilities | `InventoryCapsModule`: `FetchInventoryDescendents2`, `FetchLibDescendents2` (one handler, two worker threads per agent), `FetchInventory2`, `FetchLib2` | `GetFolder`, `GetItem`, the in-memory library | none | the viewer |
-| Current outfit sync (**removed**, brief 19, with the two messages that fed it; `[AvatarFactory] EnableCOFSync` is ignored) | `AvatarFactoryModule.BuildCOF` (`OnLinkInventoryItem`, `OnPreRemoveInventoryItem`) | `UpdateFolder`, `AddItem`, `DeleteItem` | COF +1 per write | no one |
+| Current outfit sync (**removed**, with the two messages that fed it; `[AvatarFactory] EnableCOFSync` is ignored) | `AvatarFactoryModule.BuildCOF` (`OnLinkInventoryItem`, `OnPreRemoveInventoryItem`) | `UpdateFolder`, `AddItem`, `DeleteItem` | COF +1 per write | no one |
 | Groups: notice attachments | `FlexiGroupsModule` → `GetGroupsProvider` (no folder rules) | `CreateFolder`, `CreateItem` in a root owned by the group | the group's folders | the sender |
 | Inventory archive load and save | `InventoryArchiveReadRequest` (its `Execute` throws `NotImplementedException` before writing), `InventoryArchiveWriteRequest` | `CreateFolder`, `AddItem`; reads | as create | the operator |
 | Reads only | permissions checks (`PermissionsModule`), asset requests for inventory items (`LLClientView.cs:12047`), bots (`BotManager.cs:334`, 374), OAR save (`ArchiveWriteRequestPreparation.cs:287`), calling-card checks | `GetItem`, `GetFolder` | none | varies |
@@ -173,7 +173,7 @@ the viewer's requested folder ID while creating a folder under a different, rand
 - `MySqlInventoryStorage.MoveItem` (246) sets the item's folder and calls `updateInventoryItem`, which increments only the
   item's (new) folder; the folder it left is not incremented.
 - `addInventoryFolder` writes the folder with `REPLACE` and the version the caller set (1 for a new folder). The folder rules
-  (`InventoryFolderRules`) now refuse a create with an existing ID; that check is all that keeps `REPLACE` from overwriting a row.
+  (`InventoryFolderRules`) refuse a create with an existing ID; that check is all that keeps `REPLACE` from overwriting a row.
 - The column is `version int(11)` (`database/halcyon-core-base.sql:520`), but `InventoryFolderBase.Version` is a `ushort`
   (`src/Halcyon.Framework/InventoryFolderBase.cs:90`) and the reader casts (`MysqlStorageImpl.cs:540`), so a folder bumped past
   65,535 times reads back lower. Firestorm then ignores or refetches (section 1). `InventoryFolderBase` is an XML-serialized type
@@ -192,8 +192,8 @@ the viewer's requested folder ID while creating a folder under a different, rand
 | Folder-by-type cache | `CachedUserInfo._folderTypeCache` (91), filled by `FindFolderForType` (633-685), never cleared (`DropInventory` has no caller) | the whole `InventoryFolderBase` of the folder for each type, **or the root when no folder of that type exists** | The ID is safe for system folders: the folder rules forbid moving, re-typing or removing them, for every writer. The cached version, name and contents are not. The root fallback goes stale when another writer later creates a folder of that type. |
 | Calling-card names | `CachedUserInfo._namesOfCallingCardsInCallingCardsFriendsAllFolder` (82-300) | names of the calling cards in Calling Cards/Friends/All, read once | Already stale with one writer: nothing refreshes it after a delete. It only stops a duplicate calling card being created. Not a version cache. |
 | Fetch failure lists | `InventoryCapsModule.m_blackListedFolders`, `m_BlacklistedItems` (919, 1138) | failure counts per folder and item, per agent | Soft state; it moves with the read capabilities. |
-| Library | `LibraryRootFolder` (`CommunicationsStartup.cs:96`, and the user server's `Main.cs:283`) | the whole library, from `bin/inventory/Libraries.xml`; every version was 1 when this survey was made (now a hash of what the folder holds) | Read-only, so yes. Each process loads its own copy from the same files. |
-| Current outfit build | `AvatarFactoryModule._currentlyWaitingCOFBuilds` | pending link changes, with a copy of the COF and a guessed version | **Removed** (brief 19): it ran only with `EnableCOFSync`, which nothing reads now. |
+| Library | `LibraryRootFolder` (`CommunicationsStartup.cs:96`, and the user server's `Main.cs:283`) | the whole library, from `bin/inventory/Libraries.xml`; every version is a hash of what the folder holds | Read-only, so yes. Each process loads its own copy from the same files. |
+| Current outfit build | `AvatarFactoryModule._currentlyWaitingCOFBuilds` | pending link changes, with a copy of the COF and a guessed version | **Removed**: it ran only with `EnableCOFSync`, which nothing reads. |
 
 Not caches but relevant:
 
@@ -207,7 +207,7 @@ Not caches but relevant:
   object change: whether the item is worn as an attachment (`InventoryItemIsAttached`, 375, the avatar's appearance in the
   scene) and whether the object asset still names the item's owner (`MatchInventoryRootPartStoredOwner`, 385, which deserializes
   the asset with the region's serializers; it stops a next-owner permission change on an item given and not yet rezzed).
-  *Added 2026-11-15:* the asset check guards no permission. It covers a defect in the first rez after a transfer, which treats the
+  The asset check guards no permission. It covers a defect in the first rez after a transfer, which treats the
   item's current next-owner mask as the transfer's, so an edit made before the rez cuts the recipient's own object. A copyable
   item never passes the check, because rezzing it leaves the item and its asset unchanged. The fix, and the removal of the check,
   are ADR inventory/0002 point 12.

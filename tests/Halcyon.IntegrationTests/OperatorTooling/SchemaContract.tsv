@@ -3,7 +3,7 @@
 # The tables are the ones ADR 0017 lists plus estate_map and estate_settings, which the same
 # re-derivation from the website source found (see docs/compatibility.md).
 # Additive changes (new columns, new tables) pass; a missing column or a changed type fails.
-# A deliberate change edits this file in the same commit as docs/upgrading.md and the release notes.
+# A deliberate change edits this file in the same commit as docs/compatibility.md and the release notes.
 # Changed on purpose 2026-11-16 (brief 33, core upgrade 2): core offlines binaryBucket was varchar(45), now text (a widening;
 # the toolkit writes it as base64 text, which text holds). The toolkit's own schema has varchar(80); hc-database --upgrade widens it.
 # Changed on purpose 2026-11-16 (brief 42, core upgrade 5 and region upgrade 1): the text columns below that hold a resident's text changed

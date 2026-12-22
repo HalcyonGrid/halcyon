@@ -6,9 +6,9 @@ crossing and applies the viewer's bandwidth slider; Aperture reads the assets th
 from your WHIP server and sends them, with HTTP ranges, at the speed the slider allows.
 
 It is part of Halcyon: `src/Halcyon.Aperture`, producing an executable called `aperture`, versioned and shipped with
-Halcyon, one process per region server host. It replaces the C++ Aperture (`HalcyonGrid/aperture`), which is retired
-([ADR 0027](../adr/0027-aperture-in-csharp-from-f-stop.md)); it was imported from the C# re-implementation
-[f-stop](https://github.com/kf6kjg/f-stop), with its history. The wire protocol is unchanged, so an unmodified simulator
+Halcyon, one process per region server host. The C++ Aperture (`HalcyonGrid/aperture`) is retired
+([ADR 0027](../adr/0027-aperture-in-csharp-from-f-stop.md)); this one comes from the C# re-implementation
+[f-stop](https://github.com/kf6kjg/f-stop), with its history. The wire protocol is the C++ server's, so an unmodified simulator
 works with it. [api.md](api.md) is the protocol, and lists the few places it differs from the C++ server.
 
 ## Where it runs
@@ -32,7 +32,7 @@ The files are beside `Halcyon.dll` in a release (and in `artifacts/bin/Halcyon/d
 
 | Switch | Meaning |
 | --- | --- |
-| `-config=PATH` | The configuration file. Default: `aperture.toml` beside the executable (the old name, `-inifile`, still works, and an `aperture.ini` is read when there is no `aperture.toml`; convert it with `Halcyon --convert-config aperture.ini`). |
+| `-config=PATH` | The configuration file. Default: `aperture.toml` beside the executable (the old name, `-inifile`, is accepted, and an `aperture.ini` is read when there is no `aperture.toml`; convert it with `Halcyon --convert-config aperture.ini`). |
 | `-logconfig=PATH` | A log4net configuration file in place of the built-in one (log to the console and to `aperture.log` beside the executable). |
 | `-pidfile=PATH` | Where to write the process ID and state, as the simulator's switch does. |
 
@@ -69,7 +69,7 @@ Each server is a section of its own, named in `Servers`:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `Type` | | `WHIP`. (`CF`, Cloud Files, is no longer supported: such a section is skipped with a warning.) |
+| `Type` | | `WHIP`. (`CF`, Cloud Files, is not supported: such a section is skipped with a warning.) |
 | `Host` | | The WHIP server's host name or IP address. |
 | `Port` | `32700` | Its port. |
 | `Password` | `changeme` | Its password. |
@@ -87,7 +87,7 @@ that tells you to move to the new one. Do the move; 11.0 will not read `aperture
 | `whip_url = whip://PASSWORD@HOST:32700` | `[AssetsRead] Servers = "AssetWHIP1"`, and a section `[AssetWHIP1]` with `Type = "WHIP"`, `Host = "HOST"`, `Port = 32700`, `Password = "PASSWORD"` |
 | `cache_size = N` (bytes, in memory) | no equivalent: Aperture has no memory cache. `[AssetsRead] CachePath` keeps what it reads in a folder on disk, which is not limited in size. The old setting is read and ignored, with a warning. |
 | `debug = true` | the log level: edit `app.config`'s log4net `root` level to `DEBUG`, or pass `-logconfig`. (The old file's `debug` still works while the old file is read.) |
-| `enable_whip`, `enable_cloudfiles`, `cf_*` | Cloud Files is gone. Assets must be on WHIP. These keys are ignored, with one warning that lists them. |
+| `enable_whip`, `enable_cloudfiles`, `cf_*` | Cloud Files is not supported. Assets must be on WHIP. These keys are ignored, with one warning that lists them. |
 
 A grid that kept its assets in Rackspace Cloud Files and served them through Aperture has to move them to WHIP first.
 No known grid does.
@@ -102,11 +102,10 @@ aperture_server_port = 8000                  # the Port in aperture.toml; 8000 w
 aperture_server_caps_token = "2960079"       # the AdminToken in aperture.toml; required
 ```
 
-Aperture is mandatory (ADR 0027, amendment of 2026-11-16): the simulator serves no textures or meshes itself, and does
-not start when `aperture_server_caps_token` is not set. The old `use_aperture_server` switch is gone; a file that still
-has it starts, with a warning that the key is ignored. If no Aperture answers when an avatar arrives, the simulator tries
+Aperture is mandatory (ADR 0027): the simulator serves no textures or meshes itself, and does
+not start when `aperture_server_caps_token` is not set. A `use_aperture_server` setting is ignored, with a warning. If no Aperture answers when an avatar arrives, the simulator tries
 for about two seconds (a few tries with a short pause between them), then logs an error and **refuses the login** with the
-message "This grid's asset service is unavailable. Please try again later." (ADR 0027, note of 2026-11-22: there is no
+message "This grid's asset service is unavailable. Please try again later." (ADR 0027: there is no
 degraded login and no UDP asset fallback; start Aperture and the next login works).
 
 The simulator also re-sends what it has told Aperture (every registered avatar's capability, bandwidth limit and pause

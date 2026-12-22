@@ -12,13 +12,9 @@ and protobuf-net, and on nothing in Halcyon (ADR 0024).
 
 Phlox began as `InWorldz.Phlox` inside InWorldz, was published at
 <https://github.com/HalcyonGrid/phlox>, and was maintained in the fork
-`kf6kjg/phlox-1`. On 2026-11-12 that repository was imported here with its full history,
-together with the owner's uncommitted modernization work (SDK-style projects, mise, central
-packages, decision records), which is one commit titled "Phlox modernization work in
-progress, imported as found". Paths were rewritten, so `git log --follow` works across the
-import. ADR 0024 and 0025 are the decisions; the merge commit's message lists the path
-mapping. Old branches and stashes of the Phlox repository were reviewed on import; what was
-taken and what was left is in the handoff status log.
+`kf6kjg/phlox-1`. That repository's full history is part of this one; paths were rewritten, so
+`git log --follow` works across the import. ADR 0024 and 0025 are the decisions; the import's
+merge commit message lists the path mapping.
 
 Licensed under the Apache License 2.0; see [LICENSE](LICENSE) here and
 `ThirdPartyLicenses/Phlox.txt`. The rest of Halcyon is BSD 3-Clause.

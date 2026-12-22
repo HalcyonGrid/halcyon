@@ -1,8 +1,5 @@
 # Architecture
 
-(Imported from the Phlox repository; paths are adapted to this repository. See
-`src/Halcyon.Phlox/README.md`.)
-
 Phlox compiles Linden Scripting Language (LSL) source into its own bytecode and
 executes that bytecode in an interpreter. The repository also includes an
 assembler front end, host integration interfaces, a command-line runner, and
@@ -60,7 +57,7 @@ A script's saved state is a position in the code the compiler emitted (an instru
   versions stay where they are, and **so does the flat cache of a build before the stamp** (`cache/<prefix>/<asset>.plx` directly under `cache/`, a version-1 program in the same file format): they hold the programs that
   saved states run on, and are not to be cleared (below).
 - **A saved script state** (`SerializedRuntimeState`, protobuf field 22, an additive optional field) carries the version of the compiled program the script was running (not of the compiler that is current at the time of the
-  save). A state with no version (field absent, read as 0) was saved by a build before the stamp, by the compiler that is version 1. **A state keeps running on the program it was saved on** (ADR 0047, amendment 2026-11-24):
+  save). A state with no version (field absent, read as 0) was saved by a build before the stamp, by the compiler that is version 1. **A state keeps running on the program it was saved on** (ADR 0047):
   for a state of an older version the loader (`ScriptLoader.TryStartOnProgramOfSavedState`) looks for the program of that version, loaded, recently unloaded, in `cache/v<N>/`, and for version 1 in the flat directory too, checks the
   state against it (`RuntimeStateValidator`) and restores it onto it. Loaded programs, their reference counts and the cache of unloaded ones are keyed by (asset, version), so an old and a current instance of one asset run together.
   When there is no such program, or it does not read or fit, or the state is newer than this build, or older than `PhloxConstants.OldestSupportedCompilerOutputVersion`, the state is dropped, one Info line names the item and the
@@ -71,31 +68,29 @@ A script's saved state is a position in the code the compiler emitted (an instru
   `ScriptLoaderOlderProgramTests`).
 - **The test that keeps the number honest** is `PhloxCompilerOutputGoldenTests` (`tests/Halcyon.Scripting.Tests`): it compiles every `*.lsl` of the golden corpus below with the real compiler, hashes the protobuf form
   of each result and compares one hash over all of them with the committed one for the current version. A compiler change that alters any output fails it ("the compiler's output changed: bump
-  `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones. **A version is raised only for a release** (the owner's rule, 2026-11-29): while a version is unreleased, a change to what the compiler emits updates the golden hash of the current version in place and does not bump it (a developer's local state is reset), so a release holds one step from the last release, not one per change made on the way. The bump is also the commit that adds fixtures of the version it left (the
+  `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones. **A version is raised only for a release**: while a version is unreleased, a change to what the compiler emits updates the golden hash of the current version in place and does not bump it (a developer's local state is reset), so a release holds one step from the last release, not one per change made on the way. The bump is also the commit that adds fixtures of the version it left (the
   programs, runs and states of `CompiledV1`'s kind) if that version is to stay supported: the guard above only covers the versions that have fixtures.
 
 ## Which entries of a list are keys
 
 A `key` and a `string` are both a .NET `string` at run time (`VarType.Key` exists in the compiler, not in the VM), so an entry of a list is a key only because the list says so: `LSLList` keeps, beside its entries, a mark for each one
-that is a key (`IsKey`, null when none is: almost every list). `llGetListEntryType` answers `TYPE_KEY` for a marked entry and `TYPE_STRING` for every other string, **whatever its text looks like** (the earlier code answered `TYPE_KEY` for any string
-that parsed as a UUID; handoff brief 69). Where the marks come from:
+that is a key (`IsKey`, null when none is: almost every list). `llGetListEntryType` answers `TYPE_KEY` for a marked entry and `TYPE_STRING` for every other string, **whatever its text looks like**. Where the marks come from:
 
 - **The compiler** emits `list.key n` (an opcode added at the end of the table, one int operand, a negative `n` counting from the end) after it builds a list literal (`buildlist`), appends or prepends to a list (`list.append`, `list.prepend`, `+=`) or casts to a
-  list (`lcast`), for each entry whose type in the script is `key`: a key variable or parameter, a `(key)` cast, a key constant (`NULL_KEY`, `TEXTURE_BLANK`), a function that returns a key. An entry of any other type is never marked. A script with no key in a list compiles to the same code as before.
+  list (`lcast`), for each entry whose type in the script is `key`: a key variable or parameter, a `(key)` cast, a key constant (`NULL_KEY`, `TEXTURE_BLANK`), a function that returns a key. An entry of any other type is never marked. A script with no key in a list compiles to the same code as under version 1.
 - **A host function** that builds a list puts an `LSLKeyValue` where it means a key (`llGetObjectDetails`' owner, group, creator, root and last owner, `llGetAgentList`, `llGetParcelDetails`' owner, group and id, `llGetParcelPrimOwners`, `llGetAnimationList`, `llGetAttachedList`, `llCastRay`'s hit, the bot lists,
   a PBR override's texture, `iwParseString2List`'s auto-cast); the `LSLList` constructors turn it into its text with the mark. Everything else a function puts in a list is a string.
 - **Every operation that moves entries** carries the marks (`Append`, `Prepend`, `+`, `GetSublist`, `DeleteSublist`, `Sort`, `Select`, and so the list functions built on them).
-- **A saved list** keeps them: `SerializedLSLList` has an optional field 2, the positions of the key entries; a list with none writes nothing new and a list saved without it (by an earlier build) has none.
+- **A saved list** keeps them: `SerializedLSLList` has an optional field 2, the positions of the key entries; a list with none writes nothing new and a list saved without it has none.
 - **A program of the earlier compiler** (version 1) has no `list.key` instruction and the VM runs it unchanged, so a key literal or a `(key)` value that it puts in a list carries no mark: `llGetListEntryType` answers
   `TYPE_STRING` for it, and for the keys already in the lists of a restored state, until the script is recompiled (its asset changes, or a new copy is rezzed). This is the no-heuristics rule applied to old code.
 
-Adding the `list.key` instruction changed what the compiler emits, so `CompilerOutputVersion` is 2.
+The `list.key` instruction is part of what the compiler emits at `CompilerOutputVersion` 2.
 
-## Current modernization boundary
+## Toolchain and compatibility
 
 The projects are SDK-style `net11.0` projects built with the repository's
-mise-managed toolchain. The compiler moved from ANTLR 3 (tree grammars and
-StringTemplate output) to an ANTLR 4 parser and C# passes in 2026-11 (ADR 0025,
-handoff brief 22), with byte-identical bytecode for a corpus of 472 scripts.
-Status and remaining work are in [migration.md](migration.md).
+mise-managed toolchain. The compiler is an ANTLR 4 parser and C# passes (ADR 0025);
+its bytecode is byte-identical to the legacy ANTLR 3 compiler's for a corpus of 472 scripts.
+The state of the import and the open items are in [migration.md](migration.md).
 

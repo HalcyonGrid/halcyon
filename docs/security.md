@@ -1,6 +1,6 @@
 # Account passwords and the login
 
-For grid operators. How Halcyon stores the passwords of accounts, what changed from earlier versions, what to set,
+For grid operators. How Halcyon stores the passwords of accounts, what to set,
 and what a website that works with the grid's database has to know. The decision and its reasons are
 [ADR 0021](adr/0021-argon2id-password-storage.md).
 
@@ -12,13 +12,13 @@ the server then takes its MD5 in the same form. That value, `md5(password)`, is 
 server ever has to work with, and the viewer knows nothing about how the server keeps it.
 
 So the server stores a slow hash **of the login secret**. Anyone who steals a copy of the `users` table has to guess a
-password (cheap to try against MD5, as it always was) and then pay for the slow hash on every guess, which is where
+password (cheap to try against MD5) and then pay for the slow hash on every guess, which is where
 the protection is. Plain-text and `$1$` logins are checked the same way, against the same stored hash.
 
 ## How it is stored
 
-Three nullable columns were added to the `users` table (`hc-database --upgrade`, [database.md](database.md)); nothing that
-was there changed.
+Three nullable columns of the `users` table, created by `hc-database --upgrade` ([database.md](database.md)), hold it; the columns that
+were there keep their meaning.
 
 | Column | Holds |
 | --- | --- |
@@ -26,7 +26,7 @@ was there changed.
 | `passwordScheme` | `1` = Argon2id over `md5(password)`. Room for a later scheme. |
 | `passwordMarker` | A random 32-character hex placeholder, the same one that is written to `passwordHash` (below). |
 
-`passwordHash` and `passwordSalt` stay as they were, and keep meaning what a website expects, for accounts that have
+`passwordHash` and `passwordSalt` keep meaning what a website expects, for accounts that have
 not logged in since the upgrade: `passwordHash = md5(md5(password) + ":" + passwordSalt)`.
 
 **On the first successful login with the old hash**, the server stores the Argon2id hash and overwrites `passwordHash`
@@ -49,7 +49,7 @@ Every login is checked in this order:
    on every login, never from a cache.
 
 Accounts created with `create user`, and passwords set with `reset user password`, get Argon2id from the start, with a
-placeholder in `passwordHash` and an empty `passwordSalt`. **Nothing in Halcyon writes the old formula any more.**
+placeholder in `passwordHash` and an empty `passwordSalt`. **Nothing in Halcyon writes the old formula.**
 
 **Migration is by login and never in bulk**, because only someone who logs in reveals the secret. An account that never logs in
 stays on MD5 until you decide otherwise (`legacy_password_hashes`, below).
@@ -133,7 +133,7 @@ table is reachable that way, but a process may rely on its prefix having been re
 
 - **The regions see the proxy's address for every caller.** Under TLS every request a region receives from a viewer or from the internet comes from the proxy's edge address, so a script that gates
   on the `x-remote-ip` header of an inbound HTTP request (`llRequestURL`, `llRequestSecureURL`) sees the proxy for everyone and cannot tell callers apart or refuse one. `trusted_proxies` exists only for the user server's logins and admin API ([The caller's address and a load balancer](#the-callers-address-and-a-load-balancer)); a region does
-  not read `X-Forwarded-For`. A region-side trusted-proxy option (the region taking the caller from the proxy's header when the connection is from a listed proxy) is a later brief's, not part of
+  not read `X-Forwarded-For`. There is no region-side trusted-proxy option (the region taking the caller from the proxy's header when the connection is from a listed proxy) in
   this layout.
 - **A compromised proxy container can reach every plain port in the `net` network.** The proxy is on the `edge` network with the `net` container, and the Halcyon processes share that container's
   network namespace and listen on all its interfaces: the admin API, the grid servers and every region's plain port are reachable from the proxy's address, not only the routes of its table.
@@ -187,7 +187,7 @@ owner of "Grid Owner" logging in by failing a few logins for that name.** The de
   second more for each, up to three seconds. The correct password is never refused or held back by this (it is applied
   to failures, and a success forgets nothing of it).
 - **"The account" is what the user table says it is.** The table compares names by its collation, which ignores case and
-  accents (MySQL's `utf8_general_ci`), so "Grid Owner", "grid  owner" and "Gr\u00edd \u00d6wner" are one account and one count (the user table's name columns keep `utf8_general_ci` on purpose, when resident text became `utf8mb4_unicode_520_ci`: the login lookup and this rule depend on it, brief 42); a
+  accents (MySQL's `utf8_general_ci`), so "Grid Owner", "grid  owner" and "Gr\u00edd \u00d6wner" are one account and one count (the user table's name columns keep `utf8_general_ci` on purpose, though resident text is `utf8mb4_unicode_520_ci`: the login lookup and this rule depend on it); a
   name that is no account is counted by its trimmed, case-folded spelling. Only a hash of the account (or spelling), and the
   address, is kept in the counters.
 - Over a limit, the viewer is told "Too many login attempts. Please wait N minutes", whatever the password, so the answer says
@@ -272,7 +272,7 @@ involved and they do different jobs: **`trustednetworks.txt` still decides who i
    **unknown address** `255.255.255.255`, which no TCP peer has, no header entry can name and `TrustManager` never trusts, **even with a
    `*` line**. The 31 handlers refuse it. The log warns once a minute. The login (which has no trust check) goes ahead; its ban check,
    throttle and stored address see the unknown address, not the proxy's, so every such login shares one throttle bucket (as every login
-   behind a proxy did before) and a ban on the proxy's own address no longer applies to it.
+   behind a proxy does) and a ban on the proxy's own address does not apply to it.
 
 The effective address has port 0 when it came from the header; the stored `agents.agentIP` is its text (core upgrade 11 widened the
 column to 45 characters for IPv6).
@@ -288,8 +288,8 @@ proxy):
 | `MessageServersConnector.cs` (7) | `region_startup`, `region_shutdown`, `agent_location`, `agent_leaving`, `register_messageserver`, `agent_change_region`, `deregister_messageserver` |
 | `UserServerFriendsModule.cs` (5) | `add_new_user_friend`, `remove_user_friend`, `update_user_friend_perms`, `get_user_friend_list`; REST `POST` `/get_user_friend_list2/` |
 
-`login_to_simulator` has no trust check (it is the viewer's public method; `check_auth_session`, the region's question about an arriving avatar's session, needs the grid key since handoff brief 64 stage b); the first uses the
-address for the ban list, the throttle and the stored address. `set_login_params` asked for a password and a god level, not an address (it was outside the admin API and ADR 0036); **it is removed** (brief 43 stage 2, ADR 0037): `PUT /v1/grid/login` replaces it, with the scope `grid:write`, and writes the grid's login level and message of the day into MySQL, `gridsettings`, so every copy of the user server obeys them ([scaling.md](scaling.md)).
+`login_to_simulator` has no trust check (it is the viewer's public method; `check_auth_session`, the region's question about an arriving avatar's session, needs the grid key); the first uses the
+address for the ban list, the throttle and the stored address. There is no `set_login_params` method (ADR 0036, ADR 0037): `PUT /v1/grid/login`, with the scope `grid:write`, writes the grid's login level and message of the day into MySQL, `gridsettings`, so every copy of the user server obeys them ([scaling.md](scaling.md)).
 
 **What the header cannot do.** It cannot make a peer that is not a listed proxy anyone but itself. It cannot name a client that the
 proxy did not put on the right of the header, unless the proxy passes a client's header through unchanged. It cannot reach a
@@ -313,7 +313,7 @@ through the balancer: it is a peer that is not a proxy, and `trustednetworks.txt
 this and no setting. **The PROXY protocol is not supported** (the user server does not read it); use `X-Forwarded-For` on a layer-7
 balancer or a layer-4 one that preserves the address.
 
-**The trust list is unchanged** apart from reading (review F5): it compares the address's text with an ordinal `StartsWith` (not culture-sensitive) against `trustednetworks.txt`, and `bans.txt` is read the same way; in both a line starting with `#` is a comment and a blank line is ignored with one warning (a blank line used to ban everybody). The prefix semantics are unchanged, so `10.0.` also matches
+**The trust list** compares the address's text with an ordinal `StartsWith` (not culture-sensitive) against `trustednetworks.txt`, and `bans.txt` is read the same way; in both a line starting with `#` is a comment and a blank line is ignored with one warning (a blank line does not ban everybody). The match is by prefix, so `10.0.` also matches
 `10.0.100.1`, and an IPv6 peer matches only a line that is a prefix of its text (`::1`, `fe80:`). A list of ranges would be a separate
 decision. `trusted_proxies` itself is matched on bits (`10.1.0.0/16` does not match `10.2.0.1`).
 
@@ -433,112 +433,108 @@ should keep those lines: they are the only record of who changed what.
 
 ## A viewer's link request makes links and nothing else
 
-Fixed, and since retired altogether (brief 19, [the section below](#legacy-viewer-paths-retired-fewer-ways-to-write-inventory): the handler is gone, so the rule below describes what it did before): the region's UDP `LinkInventoryItem` handler (the message a viewer sends to make a link when it cannot use the inventory service's link request) used to
-copy the message's asset type, inventory type and old item id into a new inventory item with **full permissions** (modify, copy, transfer, export), and the id it
-copied went into the item's asset id, not into a pointer to another item. So a modified viewer could make itself an item **of any type naming any asset id it knew**
+The only way to make a link is the inventory service's link request (`AisService`), which refuses every type but 24 (`AT_LINK`) and 25 (`AT_LINK_FOLDER`) before it does anything else, with one
+Debug log line (the agent id and the type). A stock viewer sends only link types 24 and 25 (`link_inventory_array`). The region's UDP `LinkInventoryItem` handler is not answered
+([the section below](#legacy-viewer-paths-retired-fewer-ways-to-write-inventory)), because a handler that copies the message's asset type, inventory type and old item id into a new inventory item with **full permissions** (modify, copy, transfer, export),
+and puts the id it copied into the item's asset id instead of a pointer to another item, would let a modified viewer make itself an item **of any type naming any asset id it knew**
 (a material, an environment settings asset, a texture, a sound, an animation, a notecard, a script, an object, a wearable) and hold it with full permissions, whatever
 the real item's owner had marked no-copy, no-modify or no-transfer, and the permission rules that look for "an item of mine that names this asset" (PBR materials,
-extended environments, rezzing, dropping an item into an object) then held for it. The limit was knowing the asset id: ids of textures, sounds, animations, materials
+extended environments, rezzing, dropping an item into an object) would then hold for it. The limit would be knowing the asset id: ids of textures, sounds, animations, materials
 and settings are shown to every viewer that sees the thing that uses them; an id of an object, notecard, script or wearable is known only to someone who had, or was
-shown, an item that names it. A stock viewer never did this: it sends only link types 24 and 25 (`link_inventory_array`), and the inventory service's link request
-(`AisService`) already refused every other type. The handler now refuses any type but 24 (`AT_LINK`) and 25 (`AT_LINK_FOLDER`) before it does anything else, with one
-Debug log line (the agent id and the type). **Items made before the fix are not found or removed**: a forged item is an ordinary item of that agent. An operator who
+shown, an item that names it. **An item made that way by an earlier release is not found or removed**: a forged item is an ordinary item of that agent. An operator who
 suspects one finds it by an item whose asset type is not 24 or 25 but whose asset id is that of a thing the agent never made or was given; there is no automatic scan.
 The sweep of the other inventory messages that make or copy an item is in [pbr-materials.md](pbr-materials.md#security).
 
 ## Legacy viewer paths retired: fewer ways to write inventory
 
-Brief 19 ([legacy-viewer-paths.md](legacy-viewer-paths.md)) removed legacy messages only where every target viewer's source shows it prefers the modern path. For the attack surface that matters: **each UDP inventory writer retired is one fewer path by which the region writes inventory beside the inventory service**, and a path that had its own rule to get right. The region no longer answers `LinkInventoryItem` (the message the fix above constrained: nothing can reach that handler now, and the inventory service's link request, which makes links only, is the one way to make a link), `RemoveInventoryObjects`, `FetchInventoryDescendents` and `FetchInventory`; and an asset is no longer read **by its ID** over UDP (`TransferRequest` of source type 2), which was a way to read any asset type but a notecard, a script or an object without an inventory check, **for any agent**: every request is answered with the missing-asset error (Aperture is mandatory and a login without it is refused, so there is no session that needs the path; the narrow exception that existed for a few hours, `UdpAssetFallback`, is deleted). A forged `LinkInventoryItem` now makes nothing (`PbrMaterialInventoryTests`, a canary). **The five writers `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder` and `PurgeInventoryDescendents` are retired too** (owner decision, 2026-11-22; every target viewer's source shows they are sent only when AIS is unavailable): five more ways to write inventory beside the inventory service are gone, with their handlers, the asset-transaction update that served the UDP item update (`AgentAssetTransactions.RequestUpdateInventoryItem`), and the scene methods only they called; the folder rules, the item rules and the write-failure handling they reached live on in the inventory service (`CheckedInventoryStorage`, `InventoryItemRules`, `AisService`), where their tests were moved first and each was shown to fail when its rule is broken ([inventory/udp-writers-migration.md](inventory/udp-writers-migration.md)). One rule was a limit of the legacy path and is not carried: the UDP purge refused a folder outside the trash and lost and found, and the viewers that use AIS delete folders outside the trash on purpose; what protects an inventory (the owner, the root, the system folders) is the service's. A forged one of the five now changes nothing and is answered with one Debug line per type and one alert per circuit (`RetiredInventoryUdpTests`, a canary). **Open on purpose** (the viewers still use them, with the rules unchanged): `CreateInventoryItem`, `CreateInventoryFolder`, `MoveInventoryItem`, `MoveInventoryFolder`, `CopyInventoryItem`, the item and covenant transfers, the task inventory messages, and `RequestImage` for baked textures only (brief 19a: a texture that is no one's bake is answered `ImageNotInDatabase` with no read of the asset store, so the UDP path no longer reads a texture by its ID; `ServableBakeTests`, `UdpTextureBakesOnlyTests`).
+A legacy message is not answered only where every target viewer's source shows it prefers the modern path ([legacy-viewer-paths.md](legacy-viewer-paths.md)). For the attack surface that matters: **each UDP inventory writer retired is one fewer path by which the region writes inventory beside the inventory service**, and a path that had its own rule to get right. The region does not answer `LinkInventoryItem` (the message the section above describes: nothing can reach that handler, and the inventory service's link request, which makes links only, is the one way to make a link), `RemoveInventoryObjects`, `FetchInventoryDescendents` and `FetchInventory`; and an asset is not read **by its ID** over UDP (`TransferRequest` of source type 2), which was a way to read any asset type but a notecard, a script or an object without an inventory check, **for any agent**: every request is answered with the missing-asset error (Aperture is mandatory and a login without it is refused, so there is no session that needs the path). A forged `LinkInventoryItem` makes nothing (`PbrMaterialInventoryTests`, a canary). **The five writers `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder` and `PurgeInventoryDescendents` are not answered either** (every target viewer's source shows they are sent only when AIS is unavailable): five more ways to write inventory beside the inventory service are gone, with their handlers, the asset-transaction update that served the UDP item update (`AgentAssetTransactions.RequestUpdateInventoryItem`), and the scene methods only they called; the folder rules, the item rules and the write-failure handling they reached live on in the inventory service (`CheckedInventoryStorage`, `InventoryItemRules`, `AisService`), where their tests are, each shown to fail when its rule is broken ([inventory/udp-writers-migration.md](inventory/udp-writers-migration.md)). One rule of the legacy path is not carried: the UDP purge refused a folder outside the trash and lost and found, and the viewers that use AIS delete folders outside the trash on purpose; what protects an inventory (the owner, the root, the system folders) is the service's. A forged one of the five changes nothing and is answered with one Debug line per type and one alert per circuit (`RetiredInventoryUdpTests`, a canary). **Open on purpose** (the viewers still use them, with the rules unchanged): `CreateInventoryItem`, `CreateInventoryFolder`, `MoveInventoryItem`, `MoveInventoryFolder`, `CopyInventoryItem`, the item and covenant transfers, the task inventory messages, and `RequestImage` for baked textures only (a texture that is no one's bake is answered `ImageNotInDatabase` with no read of the asset store, so the UDP path does not read a texture by its ID; `ServableBakeTests`, `UdpTextureBakesOnlyTests`).
 
 ## The server-side permission checks are on unless you turn them off
 
 `[Startup] serverside_object_permissions` **defaults to `true`**. The permissions module is the one gate between a resident and the things only some residents may do: copy, modify and transfer an object, change a
 parcel, issue an estate command, and (for `llSetEnvironment` and the `ExtEnvironment` capability) change the region's or a parcel's environment. With the key `false` the module answers yes to every one of them for
-every user: **anyone may change the environment, the estate settings, parcels and inventory**. That is the operator's explicit choice and the region logs one warning at start; it is not a default. Before this release the
-default was `false`, so a hand-written configuration that left the key out had no permissions at all (`bin/Halcyon.sample.toml` has always set it `true`, and the Compose grid and `grid init` use it). See
-[upgrading.md](upgrading.md#security-serverside_object_permissions-now-defaults-to-true-review-of-llsetenvironment).
+every user: **anyone may change the environment, the estate settings, parcels and inventory**. That is the operator's explicit choice and the region logs one warning at start; it is not a default. In 0.9.45 the default is `false`, so a 0.9.45 configuration that leaves the key out grants every permission to everyone.
+`bin/Halcyon.sample.toml` sets it `true`, and the Compose grid and `grid init` use it.
 
-## The grid key is the grid's root secret, and there is no default (handoff brief 64)
+## The grid key is the grid's root secret, and there is no default
 
 **The trust model these sections assume.** One grid owner runs every region on a grid. A grid does not accept connections from a third party's grid or from a third party's regions, so **a region on the grid is trusted** and the grid key is the secret that says "this caller is one of ours". The defences below are against anything else that can reach a region's or a server's port: an outside host, a leaked or sniffed key, a misconfigured default. They are not a defence against a region run by someone the owner does not trust. If that ever changes (regions run by other operators), the design in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) is the place to start, and a region's word about its own objects, permissions and attachments would then need confirming; until then those stay trusted.
 
-Fixed: **a region whose configuration never set `[Network] grid_send_key` accepted the header `Authorization: Basic bnVsbDpudWxs` from anyone who could reach its HTTP port**, and the same default was in the user,
+The flaw: **a region whose configuration never set `[Network] grid_send_key` accepted the header `Authorization: Basic bnVsbDpudWxs` from anyone who could reach its HTTP port**, and the same default was in the user,
 grid and messaging servers' files. The key was the literal text `null`, and nothing refused it. Every call another region, the user server or the messaging server makes to a region carries that header
 (`Basic base64(key:key)`), so **with the default key anyone who could reach a region's HTTP port could log in as any avatar and rez any object**: `/agent/` (pre-register any avatar's circuit under any session
 and kick the avatar who is there, change a neighbour's copy of an agent's position, groups, appearance and attachments), `/object/` and `/object2/` (rez any object with any owner, creator, permissions and scripts, and
 **delete any object in the region by id**), `expect_user`, and the neighbour messages (a forged neighbour made the region send **its grid key** to an address the caller chose). **Every earlier release has it, the old
 release line included**; it needed a region (or a grid) configured by hand without the key, since the shipped sample set `null` explicitly and the Compose grids and `grid init` set a real key. Five XML-RPC methods
 had no key at all: **`grid_instant_message`** (a forged IM from any sender, in any dialog: an offer, a lure, a group notice; dialog 39 made a calling card from the forged sender), **`presence_update_bulk`** and
-**`terminate_friend`** (a forged presence, a forged end of a friendship), **`land_data`** (a parcel's metadata by region handle) and `check` (removed since: see the loose ends below). Bodies were read in full before the key was looked at, so a caller without it
+**`terminate_friend`** (a forged presence, a forged end of a friendship), **`land_data`** (a parcel's metadata by region handle) and `check` (not a method: see the loose ends below). Bodies were read in full before the key was looked at, so a caller without it
 could also make a region buffer any amount of memory; a failing XML-RPC call returned the exception's text and stack to the caller; and the key was compared with `==`.
 
-Now: a process whose key is unset, empty or `null` **does not start** (`[Network] allow_insecure_grid_key = true` is the explicit, warned way to run an insecure throwaway grid); the send and the receive key are each
+The rule: a process whose key is unset, empty or `null` **does not start** (`[Network] allow_insecure_grid_key = true` is the explicit, warned way to run an insecure throwaway grid); the send and the receive key are each
 checked; the key is compared in constant time (`CryptographicOperations.FixedTimeEquals`); **every interregion endpoint checks the key from the headers before it reads the body, and bounds the body** (table in
 [configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take)); the five XML-RPC methods that had no key, and `expect_user`, need the key in the `Authorization` header and are reachable only at
 `/xmlrpc/<method>`; and no remote caller is ever sent an exception's text or a stack trace (the log has it, with the caller's address). XML-RPC with a `DOCTYPE` was checked: it is refused as invalid XML before it is parsed.
-**What this does not do** (handoff brief 64 stages b and c): the key is still a bearer secret that works for every request, travels in clear text over plain HTTP unless a proxy or TLS is in front, and a holder of the
-real key can still do everything above. **Rotate the key if a region ran on the default**; if one did, treat what the key could do as done (look for objects rezzed by an owner who was not in the region).
+**What the key check alone does not do**: the key is a bearer secret that works for every request, travels in clear text over plain HTTP unless a proxy or TLS is in front, and a holder of the
+real key can do everything above unless the region's own checks (next section) refuse it. **Rotate the key if a region ran on the default**; if one did, treat what the key could do as done (look for objects rezzed by an owner who was not in the region).
 
-**Found in review of that fix, and fixed.** (1) A POST of **any path** with an LLSD content type (`application/llsd+xml`, `application/xml+llsd`, `application/llsd+json`) went to the LLSD route, which read the whole body
-with no bound and no key check (a 40 MB body to `/agent/x` was read, parsed and answered `200` after about 250 ms, where the same body as `text/html` got `401` at once). An LLSD content type now takes the LLSD route
+**Further bounds.** (1) A POST of **any path** with an LLSD content type (`application/llsd+xml`, `application/xml+llsd`, `application/llsd+json`) went to the LLSD route, which read the whole body
+with no bound and no key check (a 40 MB body to `/agent/x` was read, parsed and answered `200` after about 250 ms, where the same body as `text/html` got `401` at once). An LLSD content type takes the LLSD route
 **only for a path an LLSD handler is registered for** (a region has one, `/MAP/MapItems/<handle>`); any other path is handled as if it had no LLSD type (a guarded `/agent/` answers `401` from the headers, an unknown path
 the XML-RPC entry's `404`), and the LLSD read is bounded (`BaseHttpServer.MaxLlsdRequestBytes`, 16 KiB on a region). (2) The grid, user and messaging servers read an XML-RPC body of any size, both as a method named
-in the body of a POST to `/` and at `/xmlrpc/<method>`; both now stop at 1 MiB (`BaseHttpServer.DefaultBodyBytes`) and answer `413` unread. (3) At debug level 5 and above the server read and logged a request's body
-before the guard looked at the key (an `expect_user` body carries a key); the dump now skips a guarded handler's body, reads at most 64 KiB, and no longer throws on a stream that cannot be read twice (debug level 5
+in the body of a POST to `/` and at `/xmlrpc/<method>`; both stop at 1 MiB (`BaseHttpServer.DefaultBodyBytes`) and answer `413` unread. (3) At debug level 5 and above the server read and logged a request's body
+before the guard looked at the key (an `expect_user` body carries a key); the dump skips a guarded handler's body, reads at most 64 KiB, and does not throw on a stream that cannot be read twice (debug level 5
 answered `500` to every request). (4) A grid key under 16 characters starts the process with a warning (never quoting the key). (5) A region key that begins with `$` is refused: the region expands no `$NAME` in its
 configuration, so it would have been sent as that text. (6) The XML-RPC call (`XmlRpcWire.Send`) never follows a redirect, so the key in its `Authorization` header cannot be carried to another host. (7) The grid
-server compared a region's registration keys with `==` (now constant time) and **wrote the received and the expected keys into its log** when a region failed to register; the line now names the region and no key.
+server compared a region's registration keys with `==` (constant time) and **wrote the received and the expected keys into its log** when a region failed to register; the line names the region and no key.
 A start-up gate that exits on a failed key check cannot be driven from a test, so a source guard (`GridKeyStartupGateGuardTests`) holds each process's start-up to that call.
 
-## What the grid key can still do, and what a region now checks itself (handoff brief 64 stage b)
+## What the grid key can still do, and what a region checks itself
 
-Stage a made the key mandatory and checked it before any body was read. A holder of the real key could still log in as any avatar, rez any object, delete any object and point a region at an address of
-its choosing. Stage b makes the receiving region check **what it can know for itself** instead of believing a message, so that the key is no longer a licence for those things. **It does not replace the key**:
-a region still cannot tell that a message came from the neighbour it names (a signature, stage c, would tell it; stage c is shelved, see the trust model above and the note after the questions below); what changed is how much a message is believed once it is accepted.
+The key is mandatory and checked before any body is read, but a holder of the real key could still log in as any avatar, rez any object, delete any object and point a region at an address of
+its choosing. The receiving region therefore checks **what it can know for itself** instead of believing a message, so that the key is no licence for those things. **It does not replace the key**:
+a region still cannot tell that a message came from the neighbour it names (a signature, ADR 0046, would tell it; that design is shelved, see the trust model above and the note after the questions below); what the checks limit is how much a message is believed once it is accepted.
 
-**Fixed, by item.**
+**The checks, by item.**
 
-1. **An avatar that arrives over the wire must hold the session the user server minted.** Before, `expect_user` and `POST /agent/` registered whatever circuit the caller gave (the region had a session check,
-   `Scene.AuthenticateUser`, and never called it). Now both ask the user server (`check_auth_session`, carrying the grid key, a 3 s bound) before anything is registered; a confirmed answer is kept for **10 s** keyed by
+1. **An avatar that arrives over the wire must hold the session the user server minted.** `expect_user` and `POST /agent/` ask the user server (`check_auth_session`, carrying the grid key, a 3 s bound) before anything is registered; a confirmed answer is kept for **10 s** keyed by
    avatar and session (`ArrivalSessionCheck`; at most 1024 kept), a refusal is never kept, and an avatar the user server does not confirm, or cannot be asked about, is refused with one fixed text for the viewer
    ("This region could not verify your session. Please log in again.": no name, id or cause; the log has the cause). **A child agent is checked the same way** (it carries the avatar's session; a teleport and a
    neighbour's child agent arrive through the same `POST /agent/`). **An arrival from another region of the same process is not asked about again** (the process is the trust boundary). The user server's
-   `check_auth_session` now needs the grid key in the `Authorization` header (checked before its body is read) and is no longer reachable as a method named in a POST to `/`; no sender other than a region's
-   session check exists, and the old release line never called it. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival-handoff-brief-64-stage-b).*
+   `check_auth_session` needs the grid key in the `Authorization` header (checked before its body is read) and is not reachable as a method named in a POST to `/`; no sender other than a region's
+   session check exists. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival).*
 2. **A child agent update's group powers, god level and attachments are not taken on the sender's word.** The group table in an update (`Groups`) is never applied, and neither is the group table in a circuit: the
    region's client has the table its own groups service gave it; the update's **active group** is taken only when the avatar is a member of it there (one re-read of the membership when it is not, for an avatar
-   who joined a moment ago), **with the powers the groups service gave** (before, the active group's powers after a crossing were 0 until the viewer selected the group again, a defect this removes). The update's
+   who joined a moment ago), **with the powers the groups service gave**. The update's
    **god level** is kept only for an account the permissions module calls a god, and **at most the level the user server has for the account** (an account it cannot produce gets 0). The **attachments** an update
    carries are built with their part count bounded first (below), their compiled scripts dropped, and each must be an attachment **owned, in every part, by the arriving avatar**; at most 255 are considered.
    **The remote presences** in an update (the regions the avatar already has a child agent in) keep **the grid's** host and ports for each, and one the grid does not know is dropped; and **the release call**
    (the one that tells the departing region the viewer has arrived, and so carries the grid key) goes to the address **this region resolves** for the departing region, never the callback address the departing
-   region wrote in its message (a forged address was a way to make a region send its key to any host). `GET /agent/<id>/<handle>/` is gone: it returned a root agent's full data and the caps path of each
+   region wrote in its message (a forged address was a way to make a region send its key to any host). There is no `GET /agent/<id>/<handle>/`: it would return a root agent's full data and the caps path of each
    region it was in (a bearer secret) and turned the root agent into a child, and nothing in this repository called it.
 3. **`DELETE /object2/<id>/<handle>/` acts only on an object that came in through a create with that nonce.** The receiving region records each create (`PendingCrossingStore`: the region, the nonce, the object id) and
    a delete is honoured for that object and nonce only, once; a delete that names an object the region already had is refused (`403`) and records nothing; a delete for a create that has not arrived records a
    cancel for exactly that object and nonce, and the late create is then refused (`204`), as the sender intends. The store holds **256** records at most (the oldest goes first), **60 s** each, and nothing is added
-   for a call that failed its checks (a region of this process, a non-zero nonce and object id). A create whose body is another object than the one in its path is refused. Before, a holder of the key could remove any
-   object of a region by its id, and the store of "nonces to cancel" took any number of any nonce for five minutes.
+   for a call that failed its checks (a region of this process, a non-zero nonce and object id). A create whose body is another object than the one in its path is refused.
 4. **A neighbour message (heartbeat, up, down) is believed for its region handle only.** The region the message names must be one **the grid server has registered** near this one (one grid query for the draw-distance
    neighbourhood, serialised, answered for every message that arrived before it began; a neighbour that registers and announces itself moments after another lookup is still found), and what the region keeps and
    later POSTs its grid key to is **the grid's record** of it, never the host and ports in the message. A heartbeat from a neighbour already known needs no query; an up message always re-reads the grid (a
    restarted neighbour may have moved); a down message is believed only for a neighbour the region knows (for any other handle there is nothing to forget and it is answered `200`); **a message from a key holder about another region also drops what the region's lookup cache holds for that handle** (the address a call to it would use), so that a region that moved to another process or port is called at its new address from its announcement on, not when the cache's 15 minutes end: a down message drops it for any handle; an up message drops it only after the grid confirmed the region and the message was not a quick repeat of one just handled (a forged up for a handle the grid does not know drops nothing, and costs no question to the grid server); a heartbeat drops it only when the cached address is not the one the neighbour is known at (a steady-state heartbeat leaves the cache alone). A drop costs the next call one question to the grid server, and a heartbeat comes every five minutes. The loss of both the down and the up message leaves the old address until the next heartbeat that finds it different, or the 15 minutes; **a message about the region itself (up, heartbeat or down), and an up
-   message or heartbeat about a handle the grid does not know or when the grid cannot be asked, is `403`**. Before, a forged message made the region POST its grid key to an address the caller chose.
-5. **A remote object is bounded, stripped and owner-checked.** `/object2/` counts the parts in a pass over the serialised form that **builds nothing** (it reads each field's tag and skips its bytes, and stops as soon as the count passes the bound) and refuses more than **256** (`400`) before the body is deserialised; an attachment the same. What this bounds: the number of parts, and so the memory a body of many small entries could make the region allocate (measured: 300,000 empty child entries, a 600 KB body, allocated 165 MB when the count came after the deserialise, which is some 9 GB for a 32 MiB body, and allocate almost nothing now). What it does not bound: the size of each part, which is the body's own limit (32 MiB for `/object2/`, the child agent update's for an attachment).
+   message or heartbeat about a handle the grid does not know or when the grid cannot be asked, is `403`**. Otherwise a forged message could make the region POST its grid key to an address the caller chose.
+5. **A remote object is bounded, stripped and owner-checked.** `/object2/` counts the parts in a pass over the serialised form that **builds nothing** (it reads each field's tag and skips its bytes, and stops as soon as the count passes the bound) and refuses more than **256** (`400`) before the body is deserialised; an attachment the same. What this bounds: the number of parts, and so the memory a body of many small entries could make the region allocate (measured: 300,000 empty child entries, a 600 KB body, allocated 165 MB when the count came after the deserialise, which is some 9 GB for a 32 MiB body, and allocates almost nothing). What it does not bound: the size of each part, which is the body's own limit (32 MiB for `/object2/`, the child agent update's for an attachment).
    **The compiled scripts it carries are dropped**: Phlox has no bytecode verifier (nothing checks that a bytecode is the compilation of its asset, or safe to run), so the receiving region loads each script from its
-   asset and compiles it itself, and the senders no longer attach bytecode. **The owner must be an account the user service knows, or the group the object is deeded to**, with strict access control on or off
-   (`AuthorizeUserObject` used to return at once when `[Startup] StrictAccessControl` was off, which is the operator's choice for region and parcel rules and not a reason to take an unknown owner); an object with no
-   owner is refused. **`/object/` (an XML object, and "rez this inventory item as an attachment") is removed**: no sender in this repository used it, and with the key it rezzed any owner, permissions and scripts.
+   asset and compiles it itself, and the senders do not attach bytecode. **The owner must be an account the user service knows, or the group the object is deeded to**, with strict access control on or off
+   (`AuthorizeUserObject` does not return early when `[Startup] StrictAccessControl` is off, which is the operator's choice for region and parcel rules and not a reason to take an unknown owner); an object with no
+   owner is refused. **`/object/` (an XML object, and "rez this inventory item as an attachment") does not exist**: no sender in this repository uses it, and with the key it would rez any owner, permissions and scripts.
 
 **What stays trusted, honestly.**
 
 - **The key is still a bearer secret** that works for every request, in clear text on plain HTTP, and a holder can still send anything the receiving region cannot check for itself. In particular: **who a message
   is from** (a holder of the key can announce itself as any registered neighbour, make a registered neighbour look down for up to a heartbeat (5 minutes) with a down message, and send an update for any avatar
   who has a child agent here); the **owner, creator and permissions** of an object that crosses are the sender's claim (the region checks that the owner exists, not that the object had those permissions when it
-  left; a check against the sender needs a confirmation from the sender, which only stage c's authenticated channel would give, and stage c is shelved: a region on the grid is trusted); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
-  own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` closed
-  any agent's connection in a region for a holder of the key (a kick); it now closes child agents only (see the loose ends below).
-- **That an attachment is one the avatar is wearing is still the sender's claim.** The region now checks that the item an attachment names is an object in the avatar's own inventory and is not worn already (below), but
+  left; a check against the sender needs a confirmation from the sender, which only an authenticated channel (ADR 0046) would give, and that design is shelved: a region on the grid is trusted); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
+  own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` closes
+  child agents only (a holder of the key cannot kick a root agent: see the loose ends below).
+- **That an attachment is one the avatar is wearing is the sender's claim.** The region checks that the item an attachment names is an object in the avatar's own inventory and is not worn already (below), but
   not that the avatar had put that item on: a holder of the key can name any object item of the avatar's (it must be owned in every part by the avatar). Saving that attachment (when the avatar detaches it or logs
   out) writes the object into that item. See the questions below.
 - **A script's saved state is checked against the script it runs on, not trusted** (below), but the script is whichever asset the object's inventory item names (the sender's claim, as for the object's owner and permissions).
@@ -550,50 +546,48 @@ a region still cannot tell that a message came from the neighbour it names (a si
 
 - *Attachments, "worn".* The inventory check that was asked about here is made (the item is the avatar's own, an object, not worn already: below). Checking that the avatar *wears* the item needs the avatar's stored
   appearance, and a teleport saves the appearance before the attachments have all been written to it (the code says so where it saves it again after the crossing), so the check would drop legitimate attachments.
-  **Recommendation: leave it, as a region on the grid is trusted** (stage c's signed message is shelved); the remaining forgery is bounded to an object item the avatar owns being overwritten with an object the avatar owns.
-- *Permissions of a crossing object.* Making an object carry only the owner and permissions it left with needs the sender's confirmation (a callback or a signed body). **Recommendation: leave it, as a region on the grid is trusted** (stage c's
-  signature is shelved, and would cover it if regions were run by other operators): the owner must exist and everything else is the sender's claim.
+  **Recommendation: leave it, as a region on the grid is trusted** (the signed message of ADR 0046 is shelved); the remaining forgery is bounded to an object item the avatar owns being overwritten with an object the avatar owns.
+- *Permissions of a crossing object.* Making an object carry only the owner and permissions it left with needs the sender's confirmation (a callback or a signed body). **Recommendation: leave it, as a region on the grid is trusted** (the signature of ADR 0046 is shelved, and would cover it if regions were run by other operators): the owner must exist and everything else is the sender's claim.
 - *Compiled scripts on the wire.* They are dropped, so a script is compiled on the receiving region the first time it runs there (the compiled cache is shared by asset id afterwards). If that proves too slow for a
-  vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only if the trust model changes and stage c's signature (shelved) says it came from a region of the grid**, not to add a verifier; on a grid whose regions are all the owner's, the cost is the compile time and nothing more.
+  vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only if the trust model changes and the signature of ADR 0046 (shelved) says it came from a region of the grid**, not to add a verifier; on a grid whose regions are all the owner's, the cost is the compile time and nothing more.
 - *The `/object/` route.* Removed. If an older release in your grid still sends to it (none of this repository's senders does), restore it only behind the same checks as `/object2/`.
 
-Stage c, the signed requests that answer "who a message is from", is designed in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) (Proposed and **shelved 2026-11-22**: the owner runs every region on a grid and accepts no third-party regions, so the grid key is enough; the design is the one to start from if the trust model changes, and is not to be built unless the owner reopens it): a secret per region from the grid server, a key per pair of regions, a time and a nonce on every request, and a release in which both the signature and the grid key are accepted.
+The signed requests that answer "who a message is from" are designed in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) (Proposed and **shelved**: a grid runs only its own regions and accepts no third-party regions, so the grid key is enough; the design is the one to start from if the trust model changes): a secret per region from the grid server, a key per pair of regions, a time and a nonce on every request, and a release in which both the signature and the grid key are accepted.
 
-### Found in review of stage b, and fixed
+### Further bounds on the arrival checks
 
-A reviewer with no part in the work read the change and found the following; each was confirmed by a test (red first where a test could fail before the change, else by a mutant: the commit says which) before it was fixed.
+Each bound below is confirmed by a test (red first where a test could fail without the bound, else by a mutant: the commit says which).
 
 1. **`/object2/` accepted an attachment** (an object whose root part is attached), wore it for its owner when the owner was in the region, and wrote it into that avatar's stored appearance; the item an attachment named
-   was never checked, and saving or dropping that attachment writes to, or deletes, that inventory item. **Now:** an attachment on `/object2/` is `400` before it is built into the scene or recorded for a later
+   was never checked, and saving or dropping that attachment writes to, or deletes, that inventory item. **Rule:** an attachment on `/object2/` is `400` before it is built into the scene or recorded for a later
    delete, and `Scene.IncomingCreateObject` refuses one too (the in-process path). In a child agent update each attachment's item must be **in the avatar's own inventory, an object (not a link or a notecard), and not
    already worn** (nor named twice in the update), or **that attachment is dropped and the avatar is not**; a temporary attachment (a script's `llAttachToAvatarTemp`) has no item and is not looked up; an inventory
    that cannot be read is a no. Halcyon keeps no inventory in memory (ADR inventory/0002 point 8), so this is one indexed read of the inventory store per attachment, on the `attachments` phase of the arrival
-   ([crossings.md](crossings.md#what-the-review-of-stage-b-added-to-the-arrival-not-measured-on-a-grid)). The seam `Scene.IncomingAttachmentValidator`, which nothing set, is gone (an abstraction needs two implementations).
+   ([crossings.md](crossings.md#what-else-the-arrival-reads-not-measured-on-a-grid)).
 2. **The part count did not bound memory.** The count was taken after the deserialiser had built a snapshot for every repeated child entry, so a body of empty entries (two bytes each) allocated about 550 bytes an entry
-   (measured: 300,000 entries, 165 MB; a 32 MiB body is some 9 GB). **Now** the count is taken on the wire format before anything is built (stated in item 5 above).
+   (measured: 300,000 entries, 165 MB; a 32 MiB body is some 9 GB). **Rule:** the count is taken on the wire format before anything is built (stated in item 5 above).
 3. **The remote presences of an update were an unbounded amplifier.** Each region of the list that was not a known neighbour was one synchronous question to the grid server (3 s when it does not answer) on the handler's
-   thread, and an error reply left a negative entry in the lookup cache for 15 minutes that was never pruned. **Now** the list is deduplicated, cut to **32** regions (a 512 m draw distance is 24 around), and one update
+   thread, and an error reply left a negative entry in the lookup cache for 15 minutes that was never pruned. **Rule:** the list is deduplicated, cut to **32** regions (a 512 m draw distance is 24 around), and one update
    may ask the grid server about at most **12** regions it does not already know, in at most **5 s**; the lookup cache holds **512** answers at most (expired ones go first, then the oldest), a found region 15 minutes and a
    real "no such region" answer **60 s** (a found region's answer ends sooner when the region says it is up, alive or down, and when a call to its address is refused at the connection, the cache still holds the address that was refused and the grid gave it more than 5 s ago: the region
-   then asks the grid server again (also when nothing was dropped, because a call that was refused at the same moment may already have moved the cache), and the refusal only helps when the old process is gone: in the usual move (`DELETE /v1/running-regions/{id}`) the old process keeps serving its other regions on the same port, so a call there is answered, not refused, and the down and up messages and the five-minute heartbeat do the work), and repeats a call that is safe to repeat once at a different address if the grid gives one; a crossing is never repeated); a grid server that could not be asked is never remembered (it was not, and a test pins it). *Not done as asked:* preferring the registered-regions snapshot, which covers 512 m of
+   then asks the grid server again (also when nothing was dropped, because a call that was refused at the same moment may already have moved the cache), and the refusal only helps when the old process is gone: in the usual move (`DELETE /v1/running-regions/{id}`) the old process keeps serving its other regions on the same port, so a call there is answered, not refused, and the down and up messages and the five-minute heartbeat do the work), and repeats a call that is safe to repeat once at a different address if the grid gives one; a crossing is never repeated); a grid server that could not be asked is never remembered (a test pins it). *Not done as asked:* preferring the registered-regions snapshot, which covers 512 m of
    this region, where an avatar's presences reach farther, and costs a query to the grid server per update where the lookup cache is free.
 4. **The release call depended on the grid at the moment of release.** With the grid server unreachable and the departing region not a known neighbour it was never sent and the departing region rolled the crossing
-   back after 10 s with the viewer already here. **Now** the departing region is resolved when the avatar arrives (free for a known neighbour, in the background otherwise), the release goes to that record, and if
+   back after 10 s with the viewer already here. **Rule:** the departing region is resolved when the avatar arrives (free for a known neighbour, in the background otherwise), the release goes to that record, and if
    nothing could be resolved it is tried again every 2.5 s for 7 s; a region that never resolves is never called.
-5. **The session check had no concurrency limit** (every question holds a thread for up to 3 s when the user server is slow). **Now** at most **16** run at once and the rest are refused at once. Found on the way and
-   **fixed in the follow-up:** the user server's `check_auth_session` flushed the avatar's cached profile and checked again on every mismatch, so questions naming a real avatar id with invented sessions were a profile reload
-   each; the flush is now limited per avatar (see the loose ends below).
+5. **The session check had no concurrency limit** (every question holds a thread for up to 3 s when the user server is slow). **Rule:** at most **16** run at once and the rest are refused at once. The user server's `check_auth_session` limits its flush of the avatar's cached profile per avatar, so that questions naming a real avatar id with invented sessions are not a profile reload
+   each (see the loose ends below).
 6. **A failed grid query was repeated by every waiter** (eight waiters: eight queries, each held under the lock for the full timeout), **an up message about a registered neighbour was a grid query and an up event each
-   time** (21 messages: 21 queries), and **the region's own handle was tested after the grid was asked**. **Now** a failed query answers its waiters and the lookups of the next 2 s "no such region"; an up message about
-   a neighbour that announced itself within 5 s is answered as a heartbeat; the own-handle test comes first and a message about the region itself is `403` for up, heartbeat **and down** (a down about itself used to be `200`).
-7. **A child agent update naming an active group the avatar is not in re-read the groups database every time, and a failed read failed the whole update.** **Now** at most one re-read per avatar per 10 s, and a failure
-   keeps the table the client has and does not fail the update. *The reviewer's third point was wrong:* the re-read reads before it clears and readers take the same lock, so a failed read leaves the old table and no
+   time** (21 messages: 21 queries), and **the region's own handle was tested after the grid was asked**. **Rule:** a failed query answers its waiters and the lookups of the next 2 s "no such region"; an up message about
+   a neighbour that announced itself within 5 s is answered as a heartbeat; the own-handle test comes first and a message about the region itself is `403` for up, heartbeat **and down**.
+7. **A child agent update naming an active group the avatar is not in re-read the groups database every time, and a failed read failed the whole update.** **Rule:** at most one re-read per avatar per 10 s, and a failure
+   keeps the table the client has and does not fail the update. The re-read reads before it clears and readers take the same lock, so a failed read leaves the old table and no
    reader sees an empty one.
-8. **An unknown owner was looked up (up to three tries) every time one of their objects arrived.** **Now** an owner the user service did not produce is remembered 60 s (1,024 at most); a lookup that throws, or an owner who
+8. **An unknown owner was looked up (up to three tries) every time one of their objects arrived.** **Rule:** an owner the user service did not produce is remembered 60 s (1,024 at most); a lookup that throws, or an owner who
    is found, is never remembered. **The outage case:** with the user server down and the owner not in the region's profile cache, a crossing of that owner's object is refused (the object goes back) and, once the answer was
    "not found", for up to 60 s after the user server is back. **Objects of a bot's owner (a profile that exists only in the region the bot lives in) and of an owner loaded from an archive who is not an account of this
-   grid cannot cross** (the rule of item 5 above, which the review only made explicit).
-9. **A flood of creates or cancels with invented nonces could push an honest crossing's record out of the 256**, so its later cancel was refused and the object duplicated at the destination. **Now** a full store drops
+   grid cannot cross** (the rule of item 5 above).
+9. **A flood of creates or cancels with invented nonces could push an honest crossing's record out of the 256**, so its later cancel was refused and the object duplicated at the destination. **Rule:** a full store drops
    recorded cancels first (a cancel record never drops a rezzed one) and, for a new create only, the oldest rezzed create; **a create being handled is never dropped**, and when nothing can be dropped the new record is
    refused (a create gets `503`, a cancel `403`: a bounded failure of that request, not of a crossing under way). What remains: a flood of *successful* creates of real objects (an owner the grid knows) can age out the
    rezzed records of honest crossings once every recorded cancel is gone.
@@ -601,8 +595,8 @@ A reviewer with no part in the work read the change and found the following; eac
     function of the script, a queued event with the wrong number of arguments, or a lying memory count. Outside a tick the execution scheduler catches only `VMException`, and the master scheduler **disables the
     script engine of the whole region on any other exception**, so such a state could stop every script in a region (found by reading the scheduler; `FindEvent` with a state number the script does not have throws
     an `IndexOutOfRangeException`, pinned by a test; the scheduler has no test harness of its own); a negative memory count lets a script allocate far past its 128 KiB limit (pinned: `MemoryInfo` takes any count it
-    is given); and a call frame allocated an array of the size its function names (a number from the wire) before the locals it carried replaced it (measured: three frames of 5,000,000 locals, 120 MB; now none).
-    **Now** `RuntimeStateValidator` checks a loaded state against the compiled script before it is used: the instruction pointer and every return address inside the code, the script state and a queued event's
+    is given); and a call frame allocated an array of the size its function names (a number from the wire) before the locals it carried replaced it (measured: three frames of 5,000,000 locals, 120 MB).
+    **Rule:** `RuntimeStateValidator` checks a loaded state against the compiled script before it is used: the instruction pointer and every return address inside the code, the script state and a queued event's
     transition among the script's states, the globals the number the script has, every call frame naming a function of the script (a constant of its pool or one of its events) with its own number of locals, the top
     frame being the top of the call stack, every queued event having as many arguments as its handler takes (in any state that has one), the sizes of the stacks, queue and listens, the run state being one, and the
     memory count being at least what the state holds (recounted from the script, its globals, operands and frames) and at most the script's limit; a state that holds more than a script may is refused. **A state that
@@ -610,39 +604,37 @@ A reviewer with no part in the work read the change and found the following; eac
     calls and one with queued events). What this does not check: the *types* of values (a wrong type throws inside a tick, where the scheduler stops that one script), and that the state is the one the script would
     have reached (it is the script's own data; the script is whichever asset the object's item names, which is the sender's claim).
 
-## Loose ends of the grid key work (handoff brief 64 follow-up)
+## Loose ends of the grid key
 
-The reviews of stages a and b left small things, each confirmed by a test before it was fixed (red first, except where the entry says it is a mutant or the build).
+Smaller items, each confirmed by a test (red first, except where the entry says it is a mutant or the build).
 
 1. **A request that carries the grid key never follows a redirect.** `HttpWebRequest` follows up to 50 redirects by default; the ten requests of `RegionClient`, the region's heartbeat and neighbour messages
    (`SurroundingRegionManager`) and its wait for a presence (`AvatarRemotePresences`) used it, so a peer or a proxy that answered `302` made the sender call the address named. **What was measured:** on this runtime
    .NET drops the `Authorization` header when the redirect leaves the host and port and keeps it for a redirect to another path of the same host, so the key itself did not reach a second host in the test; the
-   *call* did (the second listener was asked), with the other headers (the crossing nonce) and, for the same host, the key. All of them are now made by `GridKeyRequest.Create` (framework), which sets the header
+   *call* did (the second listener was asked), with the other headers (the crossing nonce) and, for the same host, the key. All of them are made by `GridKeyRequest.Create` (framework), which sets the header
    and turns redirects off; the XML-RPC call and the bridge's clients already did. `InterregionSendersGuardTests` reads the source and **fails a file that builds a request that can carry the key or a token and does
-   not turn redirects off** (the rule itself is tested against offending and sound snippets, and was shown red by a mutant that put the three old files back).
-2. **The grid server's old REST registration route decided the key the wrong way round.** `POST /sims/<uuid>` and `POST /regions/<uuid>` are registered on the grid server with no key on the request and nothing in
-   this repository sends to them. `GridDBService.CheckReservations` stored a region with no reservation when the supplied key was **not** the grid's, never looked at the supplied key for a reserved point, and answered
+   not turn redirects off** (the rule itself is tested against offending and sound snippets, and was shown red by a mutant that put the three offending files back).
+2. **The grid server's REST registration route decided the key the wrong way round.** `POST /sims/<uuid>` and `POST /regions/<uuid>` were registered on the grid server with no key on the request and nothing in
+   this repository sent to them. `GridDBService.CheckReservations` stored a region with no reservation when the supplied key was **not** the grid's, never looked at the supplied key for a reserved point, and answered
    `OK` when the data layer threw; and `GET /sims/<uuid>` answered with the region's stored send key, which is the grid's own `sim_*` key (the one a region registers with through `simulator_login`).
-   **Now** a region is stored only when the supplied key is the grid's sim receive key (fixed-time compare, `Util.FixedTimeEquals`) and a covering reservation carries that key too; any failure is a refusal; the
-   log and the answer name no key; the GET carries none. **Every earlier release has it**; it needed only the grid server's HTTP port.
-   **Then removed before the 10.0 freeze** (owner's decision, 2026-11-23): `GridRestModule`, `GridDBService.CheckReservations` and the reservation lookup are deleted, and the routes answer `404` ([upgrading.md](upgrading.md#dead-code-removed-before-the-100-freeze-handoff-brief-65)).
-3. **The XML-RPC method `check` is removed.** A region answered it, with the grid key, with the handles and ids of every region of its process; stage a found no sender in `src/`, and none exists in `tools/`, `tests/`,
-   `deploy/` or the docs. The handler, its registration and its guard-table entry are gone.
+   **Every earlier release has the flaw**; it needed only the grid server's HTTP port. **The routes do not exist**: `GridRestModule`, `GridDBService.CheckReservations` and the reservation lookup are deleted, and the routes answer `404`.
+3. **The XML-RPC method `check` does not exist.** A region would answer it, with the grid key, with the handles and ids of every region of its process; no sender exists in `src/`, `tools/`, `tests/`,
+   `deploy/` or the docs, and there is no handler, registration or guard-table entry.
 4. **`DELETE /agent/<id>/<handle>/` closed any agent, so a holder of the key could kick any avatar.** It is how a region tells a neighbour to drop the child agent it holds for an avatar (`TerminateAllNeighbors` when
-   the avatar logs out, and the close when the neighbour leaves the avatar's view). **Now** the receiving region closes a *child* agent and answers `403` with the fixed text `false` and changes nothing for a root
-   agent (`Scene.IncomingCloseAgentFromRemote`; regions of one process still call `IncomingCloseAgent`, which the process trusts). **The brief allowed a root agent "in transit"; no flow needs it**, because a teleport or a
+   the avatar logs out, and the close when the neighbour leaves the avatar's view). **Rule:** the receiving region closes a *child* agent and answers `403` with the fixed text `false` and changes nothing for a root
+   agent (`Scene.IncomingCloseAgentFromRemote`; regions of one process still call `IncomingCloseAgent`, which the process trusts). **A root agent "in transit" is not closed either; no flow needs it**, because a teleport or a
    crossing ends with the *release* call (`DELETE /agent/<id>/<handle>/release/`), a separate action that acts only on an avatar in the region's transit record and closes nothing, and that is unchanged. What still
-   holds: a holder of the key can **release** an avatar in transit early (it ends the transit as a destination would), and send a close for a child agent. See "What stays trusted" above, whose kick is now closed.
-5. **Dead code:** `SendCreateObject(handle, userID, itemID)` and `Scene.IncomingCreateObject(userID, itemID)`, the rez-this-item-as-an-attachment path of the removed `/object/` endpoint (unreachable: not
-   implemented over REST, never called), are deleted (verified by the build; no test named them).
+   holds: a holder of the key can **release** an avatar in transit early (it ends the transit as a destination would), and send a close for a child agent. The kick named in "What stays trusted" above is closed.
+5. **No dead code for the removed `/object/` endpoint:** `SendCreateObject(handle, userID, itemID)` and `Scene.IncomingCreateObject(userID, itemID)`, the rez-this-item-as-an-attachment path of the removed `/object/` endpoint (unreachable: not
+   implemented over REST, never called), do not exist (verified by the build).
 6. **The user server's `check_auth_session` flushed the avatar's cached profile on every mismatch.** A caller with the key naming a real avatar id with invented sessions made a profile reload each (check, flush,
-   check again). The flush is now taken **once per avatar per 3 s** (`SessionFlushLimiter`: at most 4096 avatars; a full table with no expired entry refuses the flush rather than grow); inside the window a mismatch
-   is refused on the first check, with the same answer. Red first: 20 wrong sessions made 40 checks. Not measured: the flush matters only for a session minted by another copy, which
-   [scaling.md](scaling.md) found was the agent cache's fault (off now), so a loss from the window is not expected.
+   check again). The flush is taken **once per avatar per 3 s** (`SessionFlushLimiter`: at most 4096 avatars; a full table with no expired entry refuses the flush rather than grow); inside the window a mismatch
+   is refused on the first check, with the same answer. Not measured: the flush matters only for a session minted by another copy, which
+   [scaling.md](scaling.md) found was the agent cache's fault (the agent cache is off), so a loss from the window is not expected.
 
-## Chat relayed between regions (handoff brief 110)
+## Chat relayed between regions
 
-A region sends the chat of a speaker near a border to the region next door, and takes the chat a neighbour sends it ([crossings.md](crossings.md#chat-across-a-border-handoff-brief-110)). The sender is a region of this grid and
+A region sends the chat of a speaker near a border to the region next door, and takes the chat a neighbour sends it ([crossings.md](crossings.md#chat-across-a-border)). The sender is a region of this grid and
 the channel is the existing grid-key channel (ADR 0045 point 8: the trust model is that a region on the grid is trusted and the key says "one of ours"; ADR 0046 stays shelved, so a request is not signed). No new kind of
 secret is added. The reason for the limits below is a region that is **wrong** (a bug, a runaway script that shouts in a loop beside a border) and anything else that can reach a region's port, not a hostile region.
 
@@ -686,15 +678,15 @@ on the far side, which is Second Life's default. An operator who does not want i
 
 ## A user who is not in a group is not a member of it
 
-Fixed: the permissions module's "is this user in the group?" question used to be answered **yes** for any user the region had no presence for (no avatar in the region: the offline owner of a script, a user
+The permissions module's "is this user in the group?" question was answered **yes** for any user the region had no presence for (no avatar in the region: the offline owner of a script, a user
 known only by id), whether or not the groups service had that user in the group. It asked the groups service, and when the answer was "not a member", "no answer" or "no groups module" it reported a member with no
 powers, and every check that asks only for membership passed. So a **non-member could act as a group member through anything that runs as an owner who is not in the region**, which is a script owned by an avatar
 who is offline or elsewhere: on an object whose group mask allows it, **modify** it, **copy** it (duplicate) and **edit its task inventory** (add, change or remove items and scripts), read and use a **notecard in its
 task inventory**, and have the group's share of its permission flags; and on land, a **parcel set to a group** answered the group-member test for the script's owner (llSetPos-style moves onto the land and the
 parcel permission test with no power asked). A group member's powers were never granted this way (a check that asks for a power was not affected: no power is held at 0). A second copy of the flaw was in the parcel's
 scripted-return rule: for a script deeded to a group on group-owned land, `PERMISSION_RETURN_OBJECTS` was accepted from **any granter with no presence in the region**, because the check looked at the group's list of
-roles (the Owners role is always in it), not at who is in the Owners role. Both now ask the groups service about that user and fail closed: not in the group, no answer, or no groups module is "not a member", and the "no
-group" id is a group nobody is in. A user the region does have is answered from the viewer's own group list as before, and a member who has not made the group active is handled as before. **Every earlier release has
+roles (the Owners role is always in it), not at who is in the Owners role. Both ask the groups service about that user and fail closed: not in the group, no answer, or no groups module is "not a member", and the "no
+group" id is a group nobody is in. A user the region does have is answered from the viewer's own group list, and a member who has not made the group active is handled as any member. **Every earlier release has
 the flaw.** It needed a group-shared object (a group set on the object and a group mask that allows the action) or group-set land, and a script run as an owner the region had no avatar for; it gave no power a
 group role grants (return, eject, land edit). An operator who suspects abuse looks for objects whose group is set and whose content changed while the owner of the changing script was not in the group; the region keeps
 no record of that.
@@ -702,5 +694,4 @@ no record of that.
 ## What this does not do
 
 No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the
-HTML web-login form or of the (unused) LLSD login. The JWT login of the old remote console and remote admin is
-removed with the rest of that code (ADR 0019); the admin API's login uses the same verifier.
+HTML web-login form or of the (unused) LLSD login. There is no JWT login for a remote console or remote admin (ADR 0019); the admin API's login uses the same verifier.

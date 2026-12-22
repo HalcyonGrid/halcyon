@@ -87,7 +87,7 @@ namespace Halcyon.Configuration
         {
             ("InWorldz.Phlox", Renamed + ": the script engine's section is [Phlox], with the same keys"),
             ("InWorldz.Thoosa", Renamed + ": the serialization engine's section is [Thoosa], with the same keys"),
-            ("Statistics.Binary", "the packet header files are retired: nothing read them, and no packet logging is left (docs/upgrading.md); delete the section, the other [Statistics] keys are unchanged"),
+            ("Statistics.Binary", "the packet header files are retired: nothing read them, and no packet logging is left (docs/configuration.md); delete the section, the other [Statistics] keys are unchanged"),
             ("InWorldz.PhysxPhysics", "the PhysX engine's section was a fallback for [Jolt]; the fallback is removed (ADR 0039), so move its keys to [Jolt]"),
         };
 

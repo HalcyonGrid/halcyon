@@ -69,9 +69,9 @@ Detach with **Ctrl-P Ctrl-Q**. (Ctrl-C would stop the server; Ctrl-D closes its 
 In the viewer (Firestorm, OpenSim version), add a grid with the login URI **`http://127.0.0.1:8002/`**, then log in as
 Test User or the account you made. A viewer on the same machine reaches the regions at `127.0.0.1`.
 
-### An account from before the system folders (brief 27)
+### An account without the system folders
 
-A grid whose accounts were made before brief 27 has accounts without the six system folders (Favorites, Current Outfit, My
+An account can lack the six system folders (Favorites, Current Outfit, My
 Outfits, Received Items, Settings, Materials); the login adds them. To get such an account on this grid, make one on the
 console as above (say `Old Account`), then delete its six folders in the database before it ever logs in:
 
@@ -84,8 +84,8 @@ The first login then logs one warning per folder it created ("Created the missin
 
 ## The test world
 
-The release checklist ([docs/viewer-validation.md](../../docs/viewer-validation.md)) needs a world before most of its lines can be tried, and every pass used to start by building one by hand. The grid
-now comes with one: each region loads a region archive into itself the first time it starts, so a pass starts at the welcome sign and every pass runs against the same scene. Everything in it is made in this
+The release checklist ([docs/viewer-validation.md](../../docs/viewer-validation.md)) needs a world before most of its lines can be tried. The grid
+comes with one: each region loads a region archive into itself the first time it starts, so a pass starts at the welcome sign and every pass runs against the same scene. Everything in it is made in this
 repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.SeedBuilder), the scripts and the notecard are files in [seed/](seed/)), with the grid's own default textures; it is owned by Test User.
 
 **Where things are** (region A is at 1000,1000 and its east edge is region B's west edge; x is east, y is north, in metres; a new avatar arrives at 128, 128 in region A):
@@ -96,12 +96,12 @@ repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.
 | Chair, six linked prims with a sit target | A 120, 122 | Sit; link and unlink |
 | Hello box (a script that says "Hello" on touch and every 60 seconds); another in B at 40, 122 | A 136, 122 | Scripts run and chat |
 | Giver box (a notecard and a full-permission cube; touch gives both) | A 146, 122 | Give; the contents of an object |
-| **Contents test box** `Contents test: 100 items`: a purple box holding 100 items, `Item 001 notecard` to `Item 100 notecard`, of seven kinds (85 notecards, five scripts that do nothing, and two each of textures, sounds, animations, gestures and objects; every tenth from the fifth is no-copy, no-mod or no-transfer, and its name says so; one name is 63 characters, one has accents). Hover text says what to do: open Contents (Edit, Content tab) and count: all 100 should list, the list used to stop at 26 ([issue 71](../../docs/issue-triage.md)). The manifest has its item count | A 120, 136 (8 m west of the welcome sign) | Prim contents with many items |
+| **Contents test box** `Contents test: 100 items`: a purple box holding 100 items, `Item 001 notecard` to `Item 100 notecard`, of seven kinds (85 notecards, five scripts that do nothing, and two each of textures, sounds, animations, gestures and objects; every tenth from the fifth is no-copy, no-mod or no-transfer, and its name says so; one name is 63 characters, one has accents). Hover text says what to do: open Contents (Edit, Content tab) and count: all 100 should list, not only the first 26 ([issue 71](../../docs/issue-triage.md)). The manifest has its item count | A 120, 136 (8 m west of the welcome sign) | Prim contents with many items |
 | Teleporter pads (touch shows the map at the other region's landing point: B at 24, 128; A at 128, 128) | A 156, 122 and B 32, 122 | Teleport |
-| No-copy cube (hover text says so) | A 110, 122 | Take and rez permissions (brief 28) |
+| No-copy cube (hover text says so) | A 110, 122 | Take and rez permissions |
 | Border path (flat prims along y = 128, from A's middle over the seam to 96 m into B), a marker post on each side, and **a trench under the crossing** (below) | A 128 to 256 and B 0 to 96; posts at A 248, 146 and B 8, 146 | Cross regions |
 | **Crossing bridge**: two identical planks (56 m by 3 m by 0.2 m), one in each region, lying on top of each other across the border, over the same trench; **Region B's is invisible**; a sign and hover text (below) | A plank centred at A 255.99, 122; B plank centred at B 0, 122 (global x 228 to 284 in both); sign at A 244, 110 | Cross regions (the classic region-crossing bridge, to compare with the path) |
-| **Ride platform**: a 2 m by 2 m by 0.4 m box that waits non-physical at its home, turns physical when started (a sit, the pie menu's Touch, or `/7062 go`) and runs 60 m east over the border and back at 2 m/s with the owner's `llMoveToTarget` script (`ride-platform`; the description `<speed, travel, round trips>` sets it); a sign beside it says what a good ride looks like | A 226, 104 (30 m west of the border; the far end is B 30); sign at A 221, 107 | A rider, seated or standing, across the border ([docs/crossings.md](../../docs/crossings.md#riding-a-platform-across-a-border-handoff-brief-63d-stage-a), check 62 of [docs/physics-validation.md](../../docs/physics-validation.md)) |
+| **Ride platform**: a 2 m by 2 m by 0.4 m box that waits non-physical at its home, turns physical when started (a sit, the pie menu's Touch, or `/7062 go`) and runs 60 m east over the border and back at 2 m/s with the owner's `llMoveToTarget` script (`ride-platform`; the description `<speed, travel, round trips>` sets it); a sign beside it says what a good ride looks like | A 226, 104 (30 m west of the border; the far end is B 30); sign at A 221, 107 | A rider, seated or standing, across the border ([docs/crossings.md](../../docs/crossings.md#riding-a-platform-across-a-border), check 62 of [docs/physics-validation.md](../../docs/physics-validation.md)) |
 | Shape gallery: one of each primitive type (box, cylinder, prism, sphere, torus, tube, ring) and eight variants with cut, hollow, twist and taper | A 92 to 120, y = 150 and 156 | Rez and edit prims; the mesher and physics shapes |
 | Texture wall: ten panels (repeats, offset, rotation, colour, glow, transparency, full bright, mirrored, shiny) | A 150 to 177, y = 164 | Textures |
 | Physical objects: a stack of eight boxes of 0.3 m (16 kg each: a walk topples them) and a ball near the build area, a ball 6 m from the border | A 140, 106 and 144, 108; A 250, 144 | Physics; crossing a border |
@@ -256,12 +256,12 @@ The regions have a host of their own because a script can serve HTML from a regi
   private network.
 - **Firestorm** needs nothing for a real certificate. `HALCYON_TLS=internal` (Caddy's own authority; the automated tests use it) gives a certificate no viewer trusts: Firestorm refuses it unless
   you turn on its `NoVerifySSLCert` debug setting, which turns every certificate check off.
-- Variables and the limits (it does not combine with the other overlays yet): the header of `compose.tls.yaml`. `mise run test:containers:tls` runs `TlsComposeTests` against it
+- Variables and the limits (it does not combine with the other overlays): the header of `compose.tls.yaml`. `mise run test:containers:tls` runs `TlsComposeTests` against it
   ([docs/containers.md](../../docs/containers.md#running-with-a-public-hostname-the-proxy-tier-tls) has the rest, [docs/scaling.md](../../docs/scaling.md#the-proxy-tier) the shapes that keep the tier redundant).
 
 ## Instant messages on a resident's phone (optional)
 
-> **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+> **Experimental, and potentially incomplete.** The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
 
 The bridge image is not part of `mise run images:build` (it is experimental and not a release image): build it first with `mise run images:build:imbridge` (`docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge`).
 

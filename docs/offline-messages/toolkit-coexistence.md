@@ -1,6 +1,6 @@
 # The built-in offline message service and the website toolkit's offline page
 
-A grid that runs the website toolkit has had offline messages from the toolkit's offline page (`offline.aspx`) since before Halcyon had a service of its own. Both keep their messages in
+A grid that runs the website toolkit has offline messages from the toolkit's offline page (`offline.aspx`). Both it and the built-in service keep their messages in
 the same table, `offlines`, so a grid can **move from the page to the built-in service, and back**, by changing settings and running one upgrade. This guide says how, what the upgrade does to the table, and what
 the two do and do not promise. The protocol of the built-in service is [api.md](api.md); the reasons are [ADR offline-messages/0001](adr/0001-offline-messages-service-and-storage.md) and ADR 0033.
 
@@ -16,7 +16,7 @@ A region (`Halcyon.toml`, `[Messaging]`) uses exactly one of two settings, and t
 | Setting | Means |
 | --- | --- |
 | `OfflineMessageService` (with `OfflineMessageToken`) | the built-in service: JSON `store`, `claim` and `ack`, delivery acknowledged |
-| `OfflineMessageURL` | the toolkit's page and its XML protocol (`<url>/SaveMessage/`, `<url>/RetrieveMessages/`), kept as it was |
+| `OfflineMessageURL` | the toolkit's page and its XML protocol (`<url>/SaveMessage/`, `<url>/RetrieveMessages/`) |
 
 `bin/Halcyon.sample.toml` sets `OfflineMessageService = "http://127.0.0.1:8008"`, so a grid built from the sample and the Compose files has offline messages with nobody typing a URL. **A grid that keeps the page and
 layers its own `Halcyon.toml` over the sample therefore has both keys**: the module does not run and the log says, once, that the two keys conflict. Put `OfflineMessageService = ""` in your own file next to your
@@ -38,7 +38,7 @@ Nothing is lost on this direction. The page's rows are served as they are.
 **What happens to the rows the page left.** Each is served at the agent's next login, claimed and then acknowledged, in the order of the ids the upgrade gave them (**an unspecified order** among the page's own rows: the page
 had no order, so there is none to keep). The page had no time to live, so a row it wrote **expires at its own `messageTimestamp` plus `ttl_days_system`** (90 days): a queued message older than that is not delivered and is
 removed by the service's purge (the first pass is one `purge_interval_seconds` after start-up). If you want old rows delivered, raise `ttl_days_system` before the first start; if you want them gone, nothing more is needed.
-A page row with an id that is not a UUID or a bucket that is not base64 is skipped, logged by its row id and left to expire; a row of a dialog the service never hands out (a teleport lure the old region stored, typing) is never claimed and is left to expire. Neither ever holds back the others.
+A page row with an id that is not a UUID or a bucket that is not base64 is skipped, logged by its row id and left to expire; a row of a dialog the service never hands out (a teleport lure, typing) is never claimed and is left to expire. Neither ever holds back the others.
 The page wrote `<` as `&lt;`; the service turns that back for the rows the page wrote (and only those), so they read as typed. A bare `&` in a row the page stored is just text to the service: **it is delivered**, not a hazard.
 
 What changes for a resident: the sender is told the message was saved, full ("their mailbox is full"), rate limited or not saved; messages arrive in order; each is deleted only after the region says it handed it over; an emoji is kept
@@ -62,7 +62,7 @@ Core upgrade 6 only adds and widens. The fifteen columns the page names keep the
 
 The page's four statements, **the count behind its cap, the insert naming fifteen columns, the select naming the same fifteen, and the delete of an agent's rows**, run unchanged against the upgraded table. That is a canary
 (`OfflineMessagesTests` in `tests/Halcyon.IntegrationTests/OperatorTooling/`, which runs them verbatim over rows both writers made, and `SchemaContractTests`: the one deliberate change to the schema contract is the wider
-`fromAgentName`). The page's own connection says `utf8`, three bytes a character: it reads a row with an emoji as `?` and its own insert of an emoji is refused or cut, exactly as before; neither is new.
+`fromAgentName`). The page's own connection says `utf8`, three bytes a character: it reads a row with an emoji as `?` and its own insert of an emoji is refused or cut.
 
 ## Moving back from the service to the page: drain first
 
@@ -96,7 +96,7 @@ These belong to **the built-in service**, not to the page, and a grid on the pag
 | | The service | The page |
 | --- | --- | --- |
 | Delivery acknowledged | claimed, then deleted only when the region says it handed the message over; a region that dies loses nothing, a repeat at worst | everything it returns is deleted whether or not it was delivered |
-| The region's twelve-second path | the region claims nothing until the avatar is a root agent | closed on the region side for both (the region now waits for the root agent before it fetches from the page too); the page still deletes what it returned if the region then fails to read it |
+| The region's twelve-second path | the region claims nothing until the avatar is a root agent | closed on the region side for both (the region waits for the root agent before it fetches from the page too); the page still deletes what it returned if the region then fails to read it |
 | Order | `id` order in a claim; one sender's messages in the order sent | none: the select has no `ORDER BY` |
 | Expiry | per message, by the database's clock (30, 90, 7 days) | none: rows stay for ever |
 | Limits | 200 a mailbox, 20 from one sender, 60 stores an hour from one sender, size limits, an allow-list of dialogs, a token | a cap of 51 rows an agent with **no reply at all** over it; no limit on anything else; **any caller who can reach it** |
@@ -114,7 +114,7 @@ inside its XML, where `&amp;` is an escaped ampersand: the reply stays well-form
 What it costs: a service of your own behind `OfflineMessageURL` that stores text correctly would show a visible `&amp;`. It changes nothing for `<` (the page already handles that) or for any other character, and it is not needed
 with the built-in service. The instant-message bridge does the same for its own `legacy` upstream without the setting.
 
-Whatever the setting, the region's legacy calls have a 15-second timeout (they had none), and it waits for the avatar to be a root agent before it asks the page for anything.
+Whatever the setting, the region's legacy calls have a 15-second timeout, and it waits for the avatar to be a root agent before it asks the page for anything.
 
 ## What the toolkit must not do
 
@@ -135,8 +135,8 @@ The bridge ([in-world-messaging.md](../in-world-messaging.md)) is itself a legac
 and the bridge decides what happens to an offline message it does not take for a phone. **The bridge and the built-in offline message service are exclusive on a grid** (ADR messaging/0001 Amendment 5): a grid runs one
 or the other, never both, and the bridge never calls the service. With the bridge, `offline_upstream = "legacy"` is the page or a store of your own that speaks the legacy protocol (the bridge writes `&` as `&amp;` itself), `"none"`
 stores nothing (an IM for a resident who is not logged in and has no linked phone is lost). The regions keep an empty `OfflineMessageService` (a region cannot use both). **To move from the bridge to the built-in service**, stop the bridge, set the regions'
-`OfflineMessageURL` empty and `OfflineMessageService` to the service, and start the service; messages that were in the toolkit's page behind the bridge are moved as described under "Moving from the page to the service" above (a store of your own is yours to move). The bridge was never able to use the
-service as its upstream in a release (a `service` mode existed on the development branch and was removed), and the rest of this guide does not apply to a grid with the bridge.
+`OfflineMessageURL` empty and `OfflineMessageService` to the service, and start the service; messages that were in the toolkit's page behind the bridge are moved as described under "Moving from the page to the service" above (a store of your own is yours to move). The bridge cannot use the
+service as its upstream, and the rest of this guide does not apply to a grid with the bridge.
 
 ## At a glance
 

@@ -1,11 +1,10 @@
 # Retiring the five UDP inventory writers: what their tests pinned, and where it is pinned now
 
-Owner decision, 2026-11-22: `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder` and `PurgeInventoryDescendents` are retired from the
-region ([legacy-viewer-paths.md](../legacy-viewer-paths.md) item 3: Firestorm and Cool VL Viewer send them only when AISv3 is not available, Kokua never). They were held back for
-one reason: their handlers were the only entry points of a body of tests, so removing them first would have dropped coverage. This page is the inventory of that coverage and
-the proof it moved: **step 1** lists what each test pinned and whether the behaviour still exists through the service; **step 2** moves each test onto the service (unit
+`UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder` and `PurgeInventoryDescendents` are retired from the
+region ([legacy-viewer-paths.md](../legacy-viewer-paths.md) item 3: Firestorm and Cool VL Viewer send them only when AISv3 is not available, Kokua never). Their handlers were the only entry points of a body of tests. This page is the inventory of that coverage and
+the proof it moved: the first part lists what each test pinned and whether the behaviour still exists through the service; each test is moved onto the service (unit
 tests on `AisService` over `CheckedInventoryStorage` in `tests/Halcyon.InventoryServer.Tests/AisTests.cs`, the shared rules where they live, and the headless viewer through the
-real AIS capability in `tests/Halcyon.ViewerTests`) and shows each one fail when its rule is broken (a mutant); **step 3** deletes the handlers.
+real AIS capability in `tests/Halcyon.ViewerTests`) and shows each one fail when its rule is broken (a mutant).
 
 The five handlers, and what each did, before they went:
 
@@ -17,7 +16,7 @@ The five handlers, and what each did, before they went:
 | `RemoveInventoryItem` | `LLClientView.HandleRemoveInventoryItem` (with the unused `OnPreRemoveInventoryItem`), `Scene.RemoveInventoryItem` | the agent's own item, `DeleteItem`; a failed write alerted the viewer |
 | `UpdateInventoryItem` | `LLClientView.HandleUpdateInventoryItem`, `Scene.UpdateInventoryItemAsset` | `InventoryItemRules.CheckUpdate` (name, description, masks limited by base, group only to a group the agent is in, sale, flags, the slam bit and flag, no permission change on a worn item: an alert), then, with a transaction ID, `AgentAssetTransactions.RequestUpdateInventoryItem` (the asset a UDP upload stored becomes the item's asset), else `UpdateItem`; the stored item is sent back after a write the store did not complete |
 
-## Step 1: every test that reached one of them
+## Every test that reached one of them
 
 "Through" a handler means the test called the `Scene` method the message ends in, or sent the packet. The folder tests also use `HandleMoveInventoryFolder` and
 `HandleCreateInventoryFolder`; those are **kept** messages (`MoveInventoryFolder`, `CreateInventoryFolder`), so those lines stay and only the lines that call a retired handler move.
@@ -100,7 +99,7 @@ sends one (the greps in the report), and `RetiredInventoryUdpTests` gets the new
 4. **Retired with the handlers**: the alert wording of a failed write on these five paths (the `503` body replaces it), the echo of the stored item after a refused or failed update (the
    AIS answer carries the item), and the transaction update (`hash_id`).
 
-## Step 2: parity, shown by mutants
+## Parity, shown by mutants
 
 Every migrated test passed on its first run, because it pins behaviour the service already had; so none is trusted until it fails when its rule is broken. Each mutant below
 was applied to the service (the framework rules, `CheckedInventoryStorage`, `AisService`), `AisTests` run (82 tests before the mutant, 11 of them new), and the file restored

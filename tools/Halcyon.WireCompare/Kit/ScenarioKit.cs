@@ -149,7 +149,7 @@ namespace Halcyon.WireCompare.Kit
             new StepInfo("drop", "name", "after a hand confirmation, send a Card 36 or fall ladder marker, wait for the worn probe to confirm the floor and the settled hover, and turn flight off", true),
             new StepInfo("run", "on", "turn always-run on or off", true),
             new StepInfo("jump", "none", "one jump, the way the jump key does it", true),
-            new StepInfo("record", "on", "start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C)", true),
+            new StepInfo("record", "on", "start or stop the viewer's per-update record of the own avatar (merged into the signature)", true),
             new StepInfo("notify", "text (at most 200 characters)", "one local line to the owner in nearby chat, prefixed wire:, never sent to the region", false),
             new StepInfo("hand", "text (at most 200 characters), timeout_seconds (1 to 600)", "the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it", false),
             new StepInfo("world", "timeout_seconds (1 to 600)", "wait until the avatar is in the world (the viewer's start-up reached its last state), at once when it already is; the login of a run that starts before the viewer does", false),

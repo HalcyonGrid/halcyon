@@ -76,7 +76,6 @@ namespace Halcyon.AdminApi.Tests
                 ["AGENTS.md"] = "the operating brief's admin API entry says what was removed",
                 ["docs/admin-api.md"] = "\"There is no remote console\" names the routes and commands that are gone",
                 ["docs/admin-operations.md"] = "the audit of every console command and the record of what stage 5 removed",
-                ["docs/upgrading.md"] = "the operator's upgrade note for the removal",
                 ["docs/compatibility.md"] = "the list of breaking changes",
                 ["docs/issue-triage.md"] = "the triage verdicts (restoring IAR is a won't do)",
             };

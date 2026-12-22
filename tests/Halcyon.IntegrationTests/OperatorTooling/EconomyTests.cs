@@ -49,7 +49,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
     /// Changed on purpose with core upgrade 21 (handoff brief 117 stage 4, the owner's decision that the safety of money matters more than this canary): <c>economy_transaction.id</c> and
     /// <c>timeOccurred</c> are BIGINT (a driver hands them back as 64-bit numbers, which the reads below now take), and the trigger that keeps <c>economy_totals</c> is an upsert. The canary is KEPT, not removed:
     /// everything the website does here still works, a single INSERT that credits an account most of all, and now it works for the first two credits of a new account at the same moment too. What a toolkit
-    /// has to change is in docs/upgrading.md.
+    /// has to change is in the 10.0.0 release notes ("For a website toolkit").
     /// </para>
     /// </summary>
     [TestFixture]

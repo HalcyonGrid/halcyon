@@ -1,7 +1,7 @@
 # Estate and region capabilities
 
-Handoff brief 20 session C item 6 ([ADR 0022](adr/0022-viewer-support-target.md)). The viewer's estate tools, the land's "Script Limits" floater, "My Scripts" and the "Wearing" panel ask a region for
-six capabilities. Halcyon answers five of them, on the same logic and with the same permission test as the `EstateOwnerMessage` messages and the other UDP messages they replace, and **says plainly where it has no
+The viewer's estate tools, the land's "Script Limits" floater, "My Scripts" and the "Wearing" panel ask a region for
+six capabilities ([ADR 0022](adr/0022-viewer-support-target.md)). Halcyon answers five of them, on the same logic and with the same permission test as the `EstateOwnerMessage` messages and the other UDP messages they replace, and **says plainly where it has no
 number to give**:
 
 | Capability | Verdict | What it is |
@@ -13,8 +13,8 @@ number to give**:
 | `LandResources` | **Answered, with no numbers** | `POST` then two `GET`s: the scripted objects over a parcel, for the "Script Limits" floater. |
 | `RegionObjects` | **Not applicable** | The viewer uses it for pathfinding linksets only (below). |
 
-Levels as elsewhere: **Documented** (the viewer's source, with the file and function), **Recalled**, **Measured**. The viewer read is Firestorm's `master` (the OpenSim build), 2026-11-20. **Nothing here is Recalled or
-Measured**: every shape below was read in the viewer, and the answers' contents are Halcyon's own. No Second Life check request is needed.
+Levels as elsewhere: **Documented** (the viewer's source, with the file and function), **Recalled**, **Measured**. The viewer read is Firestorm's `master` (the OpenSim build). **Nothing here is Recalled or
+Measured**: every shape below was read in the viewer, and the answers' contents are Halcyon's own.
 
 ## What the viewer does
 
@@ -48,7 +48,7 @@ Offered to every agent, always (there is no setting: with no estate module the t
 ### The estate capabilities: one logic with the messages
 
 `EstateCapsModule` (`src/Halcyon.Region/CoreModules/World/Estate/`) holds the capabilities; `EstateManagementModule` holds the logic, and **both the message and the capability call the same two methods**:
-`ChangeEstateInfo` (the `estatechangeinfo` message, `handleEstateChangeInfo`, now delegates to it) and `SetRegionInfo` (the `setregioninfo` message). `EstateCapsTests` holds the two ways to each other with the same
+`ChangeEstateInfo` (the `estatechangeinfo` message, `handleEstateChangeInfo`, delegates to it) and `SetRegionInfo` (the `setregioninfo` message). `EstateCapsTests` holds the two ways to each other with the same
 settings.
 
 - **Permission is the messages' own**: `Scene.Permissions.CanIssueEstateCommand(agent, false)` (the estate owner, a manager, a god; the test every `EstateOwnerMessage` method uses in `LLClientView`). Anyone else is
@@ -62,19 +62,19 @@ settings.
   `allow_direct_teleport` 0x100000, `deny_anonymous` 0x800000, `allow_voice_chat` 0x10000000, `deny_age_unverified` 0x40000000, `override_environment` bit 9: "Allow parcel environment", [environment.md](environment.md)),
   and the sun is `sun_hour` times 1024. **`sun_hour` is the viewer's own encoding and nothing else** (**Documented**: `llestateinfomodel.cpp`, `LLEstateInfoModel::getSunHour`, `sendEstateInfo`, `commitEstateInfoCapsCoro`; the
   viewer sends the value it was given, which the region built as the sun's position plus six hours, `GetEstateSunParameter`): **0 is "use the global time"** (exactly as the message's 0, and what a viewer that does
-  not fix the sun sends: Firestorm never does), **otherwise 6 to 30** (position 0 to 24 plus six). A number strictly between 0 and 6, or outside 0 to 30, is `400`: it used to be accepted and the message's
-  `(parameter - 0x1800)` underflowed to a sun position of about 4.19 million hours. **The same hardening is in the shared logic, so the message cannot do it either**: a sun parameter that is neither 0 nor 0x1800 to
+  not fix the sun sends: Firestorm never does), **otherwise 6 to 30** (position 0 to 24 plus six). A number strictly between 0 and 6, or outside 0 to 30, is `400` (the message's
+  `(parameter - 0x1800)` would underflow to a sun position of about 4.19 million hours). **The same hardening is in the shared logic, so the message cannot do it either**: a sun parameter that is neither 0 nor 0x1800 to
   0x7800 is **ignored** (the sun keeps its setting; the message's other flags are still applied). **A field the request leaves out keeps its setting**, so does one the capability has no field for (deny
   identified, deny transacted). **The estate's name is not changed** (the message does not change it either). `override_public_access` and `block_bots` are accepted and **not stored**: Halcyon has no such settings.
-  The agent is sent the estate's info afterwards, as the message sends it, and the region sends `RegionInfo` to everyone as before.
+  The agent is sent the estate's info afterwards, as the message sends it, and the region sends `RegionInfo` to everyone.
   **`override_environment` ("Allow parcel environment") is switched first, and only when the request would change it.** When it cannot be switched (the region has no environment state, or the store refused:
   `IExtEnvironment.SetAllowParcelEnvironment` is false) **the capability answers `500` (a text with no more than the reason class) and applies nothing: no other field of the request was applied**, and one Warn
-  line is written (the region's name, no more). It used to answer `success: true`. The message cannot answer, so it **applies its other flags, writes the same one Warn line, and the info the estate tools
+  line is written (the region's name, no more). The message cannot answer, so it **applies its other flags, writes the same one Warn line, and the info the estate tools
   are sent afterwards shows the switch as it is**, not as asked.
 - **`DispatchRegionInfo`**: `sim_access` 13, 21 and 42 are PG, Mature and Adult (the message's own mapping: 13 or less, 21 or less, else Adult); `allow_land_resell` is the message's "block land resell" turned round;
-  **`block_parcel_search` is stored and enforced** (the region's "show in search" switch, which the old message could not set; see "Block Land Show in Search" below); `block_fly_over` is accepted and **not stored** (no such
+  **`block_parcel_search` is stored and enforced** (the region's "show in search" switch, which the message cannot set; see "Block Land Show in Search" below); `block_fly_over` is accepted and **not stored** (no such
   setting). A field left out keeps its setting.
-  **Two bounds apply to both ways** (a change to the message's path, made on purpose): the agent limit is brought into 0 to 255 (it was cast to a byte, so 300 became 44), and an object bonus that is not a finite number
+  **Two bounds apply to both ways**: the agent limit is brought into 0 to 255 (a cast to a byte would turn 300 into 44), and an object bonus that is not a finite number
   from 0 to 100 leaves the setting as it was.
 - **Bounds**: a body of more than 4 KiB is refused with `413` unread; the LLSD is read with the document guard (`LlsdGuard`: depth and node counts); a field of the wrong type, a sun hour that is neither 0 nor 6 to 30, or a body that is
   not a map is `400` and **nothing is applied** (the request is checked whole before any setting changes); an agent may make 30 reads and 20 changes (both changing capabilities share the budget) a minute, then `429`,
@@ -84,13 +84,13 @@ settings.
 
 **Documented** (Firestorm: `skins/default/xui/en/panel_region_general.xml`, the check box `block_parcel_search_check`, label "Block Land Show in Search" with a tool tip that reads the other way round, "Let people see this
 region and its parcels in search results"; `llfloaterland.cpp`, `LLPanelLandGeneral::refresh`: **a parcel's own "Show in search" box is disabled in a region that has the flag**). The region flag is
-`REGION_FLAGS_BLOCK_PARCEL_SEARCH` (bit 29), which `GetRegionFlags` announced and nothing enforced. **It means what its label says: the region's parcels are not listed in search.** Halcyon now enforces exactly that
+`REGION_FLAGS_BLOCK_PARCEL_SEARCH` (bit 29), which `GetRegionFlags` announces. **It means what its label says: the region's parcels are not listed in search.** Halcyon enforces exactly that
 in the two searches that list parcels, and nothing else:
 
 - **Places** (`DirPlacesQuery`, the Search floater's Places tab) and **Land for sale** (`DirLandQuery`) leave out every parcel of a region whose `regionsettings.block_show_in_search` is set, on top of the parcel's own
-  "Show in search" flag. A region with no settings row blocks nothing. **The flag is read from the database at each query, not remembered**: the search runs over the grid's region databases (as it always did), so a
+  "Show in search" flag. A region with no settings row blocks nothing. **The flag is read from the database at each query, not remembered**: the search runs over the grid's region databases, so a
   switch set by any region is seen at once by the searches made in every region, and unsetting it lists the parcels again at once. The capability saves the setting when it stores it (`RegionSettings.Save`).
-- **Not affected, because the flag does not say so**: Events and Classifieds (listings residents make, not parcels), the People search, and Popular Places (which this release does not offer at all: the viewer is told
+- **Not affected, because the flag does not say so**: Events and Classifieds (listings residents make, not parcels), the People search, and Popular Places (which is not offered: the viewer is told
   "not in place yet").
 
 ### `AttachmentResources` and `LandResources`: what Halcyon knows and no number it does not
@@ -98,7 +98,7 @@ in the two searches that list parcels, and nothing else:
 `ResourceCapsModule` (`src/Halcyon.Region/CoreModules/Capabilities/`). **Halcyon sends no memory, URL or summary number, and leaves the field out** (the viewer reads a missing `resources.memory` as zero and logs a missing
 `summary`). Why: the script engine can report a script's memory only through a scheduler request that waits up to ten seconds (`EngineInterface.GetScriptInformation`), one script at a time, which a list of objects on
 an HTTP thread cannot afford under an attacker's control; the URL module counts only the region's free URLs; and Halcyon has no per-parcel or per-avatar script budget to show as the maximum. A zero would look like
-a measurement. **What the viewer shows therefore is the list** (names, owners, positions, which attachment point) **with a size of 0 KB beside each**; the totals line is blank. If the owner wants numbers, the first step is a
+a measurement. **What the viewer shows therefore is the list** (names, owners, positions, which attachment point) **with a size of 0 KB beside each**; the totals line is blank. If numbers were wanted, the first step would be a
 cheap per-region read of the scripts' memory from the scheduler's own bookkeeping, not an HTTP-thread request per script.
 
 - **`AttachmentResources`** lists the capability's agent's attachments (a root agent in this region; otherwise an empty list) grouped by attachment point, with the viewer's own name for the point as `location` (a HUD
@@ -107,8 +107,7 @@ cheap per-region read of the scripts' memory from the scheduler's own bookkeepin
   id is the parcel's global id, or the "fake" id a viewer is given for a place it was told about by location, which names this region and a point: **a point is two sixteen bit numbers, so one outside the region (256 or
   more) is refused before the land is asked**, with no warning in the log). **The permission is the one the `ParcelObjectOwnersRequest` message uses**
   (`CanEditParcel` with the land-options power: the parcel's owner, a member of its group with the power, a manager, a god), **checked again at each `GET`**, so a URL passed on is of no use to another agent. **A parcel that
-  is not in this region, a point outside it and a parcel the agent may not list are all the same `404`**, so the answer says nothing about a parcel the agent may not see (the last used to be `403`, and a crafted point answered
-  `500` and wrote a warning). The summary is an empty map (`200`, so that "Refresh" is enabled); the details are the parcel's scripted objects (the set its land impact is counted from, at
+  is not in this region, a point outside it and a parcel the agent may not list are all the same `404`**, so the answer says nothing about a parcel the agent may not see. The summary is an empty map (`200`, so that "Refresh" is enabled); the details are the parcel's scripted objects (the set its land impact is counted from, at
   most 2000) with `id`, `name`, `owner_id`, `is_group_owned`, `location` and an empty `resources`, and the parcel's `id`, `local_id`, `name`, `owner_id` and `is_group_owned`. No `owner_name`: the viewer looks the
   owners up itself, as it does for a server that does not send it. A body of more than 1 KiB is `413`; 30 requests a minute in all, shared by the three steps and by `AttachmentResources`.
 
@@ -122,7 +121,7 @@ pathfinding floaters ask for data that cannot exist. The viewer has no other "re
 **Per estate**: the estate's flags and the sun (`EstateSettings`, the estate tables, shared by every region of the estate: a save by one region is announced to the others, `SaveEstateDataAndUpdateRegions`), and the
 four access lists. **Per region**: the region tab (`RegionSettings`: terraform, fly, damage, land resale, agent limit, object bonus, maturity, push, parcel changes, search), and **"Allow parcel environment", which the
 viewer shows as an estate setting but Halcyon keeps per region** ([environment.md](environment.md): it is set from whichever region the manager is standing in). `EstateChangeInfo` therefore writes the estate's part for the whole
-estate and the one bit for this region only, as the message always did. **No stored data changes** in this item.
+estate and the one bit for this region only, as the message does.
 
 ## Security
 
@@ -136,8 +135,8 @@ estate and the one bit for this region only, as the message always did. **No sto
 ## Known limits
 
 - **The limiters are per region instance** (as [display-names.md](display-names.md#known-limits)): an agent that visits another region has a fresh budget there; and a fixed window.
-- **An estate list is cut at 20000 entries, and the four together at 1 MiB, in the capability, and not in the message** (it was 5000, and silent: now one Info line of counts per request that was cut). The viewer's own
-  limits are 500 to 750; a grid with more has had to change them in the viewer too. Of 20000 entries of one kind about 14000 fit the size bound, so the entry bound is reached only by a list of managers or the like.
+- **An estate list is cut at 20000 entries, and the four together at 1 MiB, in the capability, and not in the message** (one Info line of counts per request that was cut). The viewer's own
+  limits are 500 to 750; a grid with more must change them in the viewer too. Of 20000 entries of one kind about 14000 fit the size bound, so the entry bound is reached only by a list of managers or the like.
 - **"Block Land Show in Search" is read from the region's saved settings**, which the region tab saves at once; a region with no settings row (a very old region database) is not blocked.
 - **A scripted object over a parcel is listed once per object, not once per script**, and only once the region has counted it over the parcel (the set the land impact is made from); a new object may take a moment to appear.
 
@@ -150,6 +149,6 @@ bad requests, the rates, the follow-up URLs gone with the capabilities); `BlockP
 settings row, read at each query); `RemoteParcelRequestTests` (the "About Landmark" capability: reals and integers, a short or mistyped location, a body that is no map); `EstateCapabilityTests` (`tests/Halcyon.ViewerTests/`: a headless viewer on a real region, a real manager and a god: the capabilities offered, a stranger refused and nothing changed, the lists the messages
 set, a change seen through `getinfo` and `RegionInfo` to another agent, a body too large or not LLSD, a flood, and the three steps of `LandResources` on a scripted box); the names are in `capability-names.txt`.
 
-## The terrain tab's texturedetail message (handoff brief 61)
+## The terrain tab's texturedetail message
 
-The Terrain tab sends `texturedetail`, `textureheights` and `texturecommit` as `EstateOwnerMessage`s. `texturedetail` is now **decided as one message** ([ADR 0043](adr/0043-terrain-pbr.md) point 3, [pbr-materials.md](pbr-materials.md#terrain)): it is parsed without exceptions (a slot is an integer 0 to 3, a null id is ignored, more than four entries refuse the message), a manager may send **ten a minute** (the eleventh is ignored and the manager is told "Too many terrain changes."; the limit is taken before anything is read), each id is classified as a material or a texture, and then four textures are saved as they always were, four materials the manager may name are stored as the region's terrain materials, and anything else (a mixture, fewer than four slots, a material the manager has no copy of, an asset read that failed) is refused whole with the alert "The terrain materials could not be set.". A textures message that changes an id clears the material set and its overrides ("The terrain materials were cleared."). The permission is unchanged: the estate owner, an estate manager or a god. `textureheights` and `texturecommit` are unchanged.
+The Terrain tab sends `texturedetail`, `textureheights` and `texturecommit` as `EstateOwnerMessage`s. `texturedetail` is **handled as one message** ([ADR 0043](adr/0043-terrain-pbr.md) point 3, [pbr-materials.md](pbr-materials.md#terrain)): it is parsed without exceptions (a slot is an integer 0 to 3, a null id is ignored, more than four entries refuse the message), a manager may send **ten a minute** (the eleventh is ignored and the manager is told "Too many terrain changes."; the limit is taken before anything is read), each id is classified as a material or a texture, and then four textures are saved, four materials the manager may name are stored as the region's terrain materials, and anything else (a mixture, fewer than four slots, a material the manager has no copy of, an asset read that failed) is refused whole with the alert "The terrain materials could not be set.". A textures message that changes an id clears the material set and its overrides ("The terrain materials were cleared."). The permission is the estate owner, an estate manager or a god.

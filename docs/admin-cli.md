@@ -10,7 +10,7 @@ Setting up a grid from nothing is `halcyon-admin grid init` ([setting-up-a-grid.
 administrator, which is the one thing the API cannot do for itself; after that everything below works through the API. (From a running server the first administrator can also get access with
 `hc-database --access-apply administrator --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)).)
 
-**There is no bootstrap token file** (the owner's decision, 2026-11-17: the one-time token the API would consume at first start is dropped). `grid init` creates the first administrator's account and applies the `administrator` role template to it through the access data layer (the library behind `hc-database`'s access commands, in direct database mode), and the operator then runs `halcyon-admin login`; a region process's `region:self` token is made afterwards with `region token`, which is why `grid init` prints those two commands and does not run them (a token needs a running user server).
+**There is no bootstrap token file**: the API consumes no one-time token at first start. `grid init` creates the first administrator's account and applies the `administrator` role template to it through the access data layer (the library behind `hc-database`'s access commands, in direct database mode), and the operator then runs `halcyon-admin login`; a region process's `region:self` token is made afterwards with `region token`, which is why `grid init` prints those two commands and does not run them (a token needs a running user server).
 
 ## Where it connects, and who it is
 
@@ -61,7 +61,7 @@ halcyon-admin grid init ... --dry-run   # every step and file, changing nothing 
 It checks everything, writes the secrets, creates the schemas and the limited account, makes the first administrator, writes every process's configuration and, with `--emit`, a Compose project or systemd units, then prints the exact commands to go on with.
 Safe to repeat; never overwrites a file that differs without `--force` (the old one is kept as `NAME.bak`) and never rewrites a secret. **No option takes a secret as its value**: the database administrator's password, the first administrator's, the asset server's,
 the limited account's, the XMPP administrator's and the shared store's are environment variables (`HALCYON_INIT_*_PASSWORD`), `--NAME-file FILE` (one line) or a prompt without echo. Exit codes: 0 done, 1 a step failed (what was done is kept), 2 the answers
-are wrong (nothing was done), 130 interrupted at a prompt. `--emit helm` is refused until the Helm chart exists (brief 26 stage 4). The guide, what each step does, the limited account's privileges and the units' restart rules are in
+are wrong (nothing was done), 130 interrupted at a prompt. `--emit helm` is refused (the Helm chart is not built). The guide, what each step does, the limited account's privileges and the units' restart rules are in
 [setting-up-a-grid.md](setting-up-a-grid.md).
 
 ## Output and exit codes
@@ -85,7 +85,7 @@ applied within seconds, and until then the old tokens still work: exit 0, with a
 work: exit 1, with the command that revokes them), `no_store` (this process has no token store) or `not_needed` (nothing was removed). `revoked` is true only for `applied`.
 
 **Destructive commands** (`user delete`, `region delete`, `role-template delete`, `access remove-all`, `token revoke-all`, `im revoke`, and `process shutdown` and `process restart`, which stop a whole process) ask `Type yes to go on` at a terminal; in a
-script they need `--yes`, and without it exit with 2. (The typed operations of brief 43 add the server-side `confirm` field, `--idempotency-key`, `--wait` and `--all`: [below](#typed-operations). A stop has **both** guards: the `--yes` question here and the server's `confirm`. A `--dry-run` arrives with the routes that can count what they would do: none of the first set can.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
+script they need `--yes`, and without it exit with 2. (The typed operations add the server-side `confirm` field, `--idempotency-key`, `--wait` and `--all`: [below](#typed-operations). A stop has **both** guards: the `--yes` question here and the server's `confirm`. `--dry-run` exists on the commands whose routes can count what they would do; the commands here have none.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
 
 **Retries.** A read (`GET`) and `login` are tried again, at most twice, when the server answers `503` with a `Retry-After` of at most ten seconds (`429` for a read as
 well); nothing else is ever repeated, so a write is never sent twice.
@@ -185,25 +185,25 @@ halcyon-admin process info                                    # the name, the ru
 halcyon-admin alert process --message "Restart in 5 minutes"
 halcyon-admin process restart --confirm simulator-pod-1-9000 --delay-seconds 300 --message "Restart" --wait
 halcyon-admin process cancel-restart                          # changed your mind
-halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key maint-2026-11-17
+halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key maint-window-1
 halcyon-admin events tail --max-events 50
 ```
 
-What has no command, on purpose: a console (there is none: the owner wanted no remote console and no need for one, ADR 0019 Amendment 3, and every operator task has a typed command), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
-(there is no such route yet). A test (`CommandTableTests`) compares this table with the API's OpenAPI document and the route table of [admin-api.md](admin-api.md), so a route
+What has no command, on purpose: a console (there is none, ADR 0019 Amendment 3: every operator task has a typed command), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
+(there is no such route). A test (`CommandTableTests`) compares this table with the API's OpenAPI document and the route table of [admin-api.md](admin-api.md), so a route
 cannot be added without a command.
 
-**Stage 2 commands** (sessions, moderation, region lifecycle, the grid's settings):
+**Sessions, moderation, region lifecycle and the grid's settings:**
 
 - **A destructive command asks** (`--yes`, or a typed yes at a terminal) **and the server wants `--confirm`**: a region's name for `running-region stop`, the owner's UUID (or `all`) for `nuke`, `purge` for `blacklist purge` and `clear` for `blacklist clear`.
-  Left out, the server says what it must be. **`nuke`, `blacklist purge` and (stage 3) `archive load` are the commands that delete or replace content, one region at a time**; `--dry-run` counts what they would delete or replace and does nothing.
+  Left out, the server says what it must be. **`nuke`, `blacklist purge` and `archive load` are the commands that delete or replace content, one region at a time**; `--dry-run` counts what they would delete or replace and does nothing.
 - **`running-region stop` deletes nothing**: the region goes offline inside its process (the process stays up), its objects stay in the database, and `running-region start --region-id ID` brings it back (here or in another process: that
   is how a region is moved). **`--keep-stopped --definitions-url URL`** also sets the region's definition to `enabled: false` at the other address once the stop is accepted (the definitions are the user server's), so the region stays offline across a
   restart; a refused stop leaves the definition alone, and a definition that cannot be disabled after an accepted stop is said and exits non-zero. There is no per-region restart command (docs/admin-api.md says why).
 - **`grid ...` writes the shared data**: point `--url` at the user server (login, default regions and logins) or the grid server (registration). `--location ""` makes a list empty.
 - `--dry-run` is a switch (no value).
 
-**Stage 3 commands** (archives, terrain, estates):
+**Archives, terrain and estates:**
 
 - **A file is a name in the process's content folder, never a path** (`--file plaza.oar`): `archive list` shows what the administrator has put there, and the tool refuses anything with a separator, a drive letter, a leading or trailing dot, `..` or a space before it
   sends a request (the server's rules are the authority; [admin-api.md](admin-api.md#content-archives-and-terrain)). The administrator puts a file there and collects one by their own means: there is no upload or download command. Point `--url` at the
@@ -279,10 +279,10 @@ halcyon-admin access apply "$id" --template observer --json
 ## For whoever changes it
 
 The tool is `tools/Halcyon.Admin` (assembly `halcyon-admin`, no package and no reference to any other Halcyon project; a hand-written parser, because System.CommandLine 3.0.0
-(stable since 2026-11-10, maintained) exits 1 on a parse error where this tool's contract is 2 and its table of commands is simpler as data than as builder calls). **A route
+(stable, maintained) exits 1 on a parse error where this tool's contract is 2 and its table of commands is simpler as data than as builder calls). **A route
 family is one more block of `CommandTable.All`** (`CommandTable.cs`): the route, the scope it needs as `docs/admin-api.md` writes it, its arguments (a path value, a query
 parameter or a body property, each with the type it is checked as) and the fields a table shows. `CommandTableTests` then holds the block to `/v1/openapi.json` (route,
 parameters, body properties and their types, answer fields) and to the docs' route table; a route that should have no command goes in `CommandTable.NoCommand` with its reason.
-Brief 43 adds its families this way (a `CommandSpec` may say `Idempotent`, `StartsJob`, `Fanout` or `Streams`, which add `--idempotency-key`, `--wait`, `--all` and the stream options; the work is in `AdminCli.Operations.cs`), and its scopes appear in `token create --scope` with no change (a scope is any name the server accepts). `RealApi.Everything()` (in the tests) lists the route groups of every process, the simulator's included, and `CommandTableTests` fails for a group in the code that is not in it. Tests: `tests/Halcyon.Admin.Tests`
+The typed operations' families are added this way (a `CommandSpec` may say `Idempotent`, `StartsJob`, `Fanout` or `Streams`, which add `--idempotency-key`, `--wait`, `--all` and the stream options; the work is in `AdminCli.Operations.cs`), and its scopes appear in `token create --scope` with no change (a scope is any name the server accepts). `RealApi.Everything()` (in the tests) lists the route groups of every process, the simulator's included, and `CommandTableTests` fails for a group in the code that is not in it. Tests: `tests/Halcyon.Admin.Tests`
 (the parser, the help, exit codes, what is sent and printed, the table against the API, the tool against an in-process API and a RESP token store in a container, the built
 executable) and `AdminCliTests` in the integration tests (the commands against MySQL).
