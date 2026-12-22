@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Account names that are Unicode, and the names that look like each other (handoff brief 62, part B), through a real grid and the headless viewer: a viewer logs in with a first and last name in another
+    /// Account names that are Unicode, and the names that look like each other (part B), through a real grid and the headless viewer: a viewer logs in with a first and last name in another
     /// script (the XML-RPC login carries them as UTF-8), is known to the region, to chat, to instant messages and to LSL by that name, a decomposed spelling logs in to the account stored composed and a
     /// look-alike spelling does not, the console refuses a look-alike of an account's name, and a viewer's attempt to make a group named like another is refused with one neutral message. Firestorm's login field
     /// only types ASCII (<c>docs/unicode.md</c>), which is the viewer's limit: the protocol and the server carry any name.

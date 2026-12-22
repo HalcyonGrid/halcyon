@@ -12,7 +12,7 @@ using Halcyon.Framework.Communications;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// What a user data manager remembers (brief 35 stage 1): two managers over one MySQL stand for two copies of the user server, or
+    /// What a user data manager remembers: two managers over one MySQL stand for two copies of the user server, or
     /// for two regions. The user server's mode keeps no session and, by default, no profile; a region's mode keeps both for five
     /// minutes as it always has. The slower, whole-process version of the user server cases is UserServerTwoCopyTests.
     /// </summary>

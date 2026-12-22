@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The four movement states the region never entered until 10.1 (handoff brief 123 item B9b): Turning Left, Turning Right, Striding and Taking Off. A real presence and the real character run at the physics' own
+    /// The four movement states: Turning Left, Turning Right, Striding and Taking Off. A real presence and the real character run at the physics' own
     /// step on clocks the test keeps, and the avatar does what a person does: stands, turns in place (the viewer's own turn controls), walks into a wall, walks in the open, switches flight on from the ground and
     /// from the air. What it plays and what a script's llGetAnimation answers (<see cref="AnimationSet.StateName"/>) are the state's, with the state's default animation or the script's override of it.
     /// The rules, with their sources, are in docs/lsl-coverage.md (animation states).
@@ -101,7 +101,7 @@ namespace Halcyon.Region.Tests
                 }
 
                 // What the frame loop does for a presence in a frame (Update) and what the physics thread does through its collision events; the animation is never re-evaluated here by hand, as the first version of this
-                // harness did every step, which hid a Taking Off that stuck (review of item B9b). The harness's limits: its frame is the physics step (the real loop runs at its own rate), and its collision events are
+                // harness did every step, which hid a Taking Off that stuck. The harness's limits: its frame is the physics step (the real loop runs at its own rate), and its collision events are
                 // the ones the Jolt character raises in the step; a state that ends with no frame and no collision event (and no key) would still end here only through Update.
                 m_presence.UpdateMovement();
                 m_presence.Update();
@@ -500,7 +500,7 @@ namespace Halcyon.Region.Tests
             Assert.That(ScenePresence.IsAWalkingAnimation(m_presence.GetMovementAnimation()), Is.False, "striding is not in the viewer's table: AGENT_WALKING is not set");
         }
 
-        // ---- the holds end without a key change (the review of item B9b)
+        // ---- the holds end without a key change
 
         [Test]
         public void TakingOffEndsWithTheFlightStillOnAndNoKeyChange()

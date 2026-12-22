@@ -81,7 +81,7 @@ namespace Halcyon.UserServer.Tests
     }
 
     /// <summary>
-    /// What the tests of the account service's resident calls stand on (ADR 0051 decision 11, brief 123 item C4 stage 3): residents who are logged in (an agent row that is online), a real browser session service over
+    /// What the tests of the account service's resident calls stand on (ADR 0051 decision 11): residents who are logged in (an agent row that is online), a real browser session service over
     /// the in-memory store, the <see cref="AccountCaller"/> that takes the resident from a session value and asks the password again, and a password check that says yes to one word and counts what it was asked.
     /// </summary>
     internal sealed class ResidentRig

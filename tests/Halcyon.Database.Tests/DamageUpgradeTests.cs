@@ -6,9 +6,9 @@ using NUnit.Framework;
 namespace Halcyon.Database.Tests
 {
     /// <summary>
-    /// Region upgrade 8, <c>damage-and-health</c> (handoff brief 123 item B6 stages 1 and 2, ADR scripting/0010 point 4): three new columns, <c>prims.Damage</c> (<c>double</c>, what the prim does to what it hits),
+    /// Region upgrade 8, <c>damage-and-health</c> (ADR scripting/0010 point 4): three new columns, <c>prims.Damage</c> (<c>double</c>, what the prim does to what it hits),
     /// <c>prims.DamageType</c> (<c>int</c>) and <c>prims.Health</c> (<c>double</c>), nullable, last in the table, NULL meaning 0, added the way ADR 0047 point 2 allows a minor's script to (looked up first,
-    /// <c>ALGORITHM=INSTANT</c>), and one new table, <c>regioncombat</c>, the region's combat settings (stage 2). A region of 10.0.x writes the table by naming its columns and leaves the new ones NULL. The script is above the line of 10 in <c>majors.toml</c> (4), so the
+    /// <c>ALGORITHM=INSTANT</c>), and one new table, <c>regioncombat</c>, the region's combat settings. A region of 10.0.x writes the table by naming its columns and leaves the new ones NULL. The script is above the line of 10 in <c>majors.toml</c> (4), so the
     /// rules of what a minor's script may do apply to it (<see cref="AdditiveScriptRules"/>); the base dump says the same columns and records the step. The upgrade against a real MySQL is
     /// <c>HalcyonDatabaseToolTests</c>.
     /// </summary>

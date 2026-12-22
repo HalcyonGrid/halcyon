@@ -16,7 +16,7 @@ using SkiaSharp;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Profiles through a real simulator, as the current viewers use them (handoff brief 20 item 2, docs/profiles.md): the capability <c>AgentProfile</c> reads and writes a profile, the UDP messages
+    /// Profiles through a real simulator, as the current viewers use them (docs/profiles.md): the capability <c>AgentProfile</c> reads and writes a profile, the UDP messages
     /// (kept) agree with it, only the agent's own profile can be changed (a note about someone else can), texts are cleaned and bounded, a profile picture goes up through the one-shot uploader and is
     /// checked and stored as a new asset the agent created, and a region with the setting off offers neither capability.
     /// </summary>

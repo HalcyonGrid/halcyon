@@ -23,7 +23,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11, brief 123 item C1 stage 3): what the account page (C4 stage 3) calls to let a resident make, list, revoke and clear the codes it made.
+    /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11): what the account page calls to let a resident make, list, revoke and clear the codes it made.
     /// Off unless <c>[SignUp] resident_invites</c> says how many unused codes a resident may hold; the account must be old enough; a resident's code is single-use (nothing a caller sends changes that) and takes a lifetime
     /// from one hour to none; a resident reaches only the codes it made; a code is in the answer to <c>make</c> once and in no list. The resident is the account the call's <b>session value</b> belongs to (never a
     /// <c>user_id</c> the body names: review M2), and a change asks the password again.
@@ -246,7 +246,7 @@ namespace Halcyon.UserServer.Tests
             Assert.That(m_rig.PasswordChecks, Is.Empty, "no session, no password check: a stranger spends none of the throttle");
         }
 
-        // Review M2: the account is the session's, never the body's
+        // The account is the session's, never the body's
 
         [Test]
         public async Task ACallThatNamesAnotherAccountActsOnTheSessionsAccount()
@@ -409,7 +409,7 @@ namespace Halcyon.UserServer.Tests
             Assert.That(all, Does.Not.Contain(code).And.Not.Contain(code.Replace("-", String.Empty)).And.Not.Contain("typed-marker"));
         }
 
-        // Making is one conditional statement (review L7)
+        // Making is one conditional statement
 
         [Test]
         public async Task ACallThatFallsBetweenTheCountAndTheIssueCannotPassTheLimit()
@@ -445,7 +445,7 @@ namespace Halcyon.UserServer.Tests
     }
 
     /// <summary>
-    /// <c>account/invites</c> is registered with the browser session (review M2 of item C1, brief 123 item C4 stage 3): the route takes the resident from the session value in the call, asks the password again for a
+    /// <c>account/invites</c> is registered with the browser session: the route takes the resident from the session value in the call, asks the password again for a
     /// change, and never reads who the resident is from anything else. Without the browser session's services the path is the server's own <c>404</c>, as any path that is not there; without the channel's token it is
     /// that <c>404</c> too.
     /// </summary>

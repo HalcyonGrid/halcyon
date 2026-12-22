@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79c stage 2 (ADR physics/0007 item 6): the air model's air velocity is the region's wind field as the vehicles read it (the three zones, bilinear in 16 m cells, no height profile),
+    /// ADR physics/0007 item 6: the air model's air velocity is the region's wind field as the vehicles read it (the three zones, bilinear in 16 m cells, no height profile),
     /// and what a still body, a light one and a balloon do in it.
     /// </summary>
     public partial class JoltPrimTests

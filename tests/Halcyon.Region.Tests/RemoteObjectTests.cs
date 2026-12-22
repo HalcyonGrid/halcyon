@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage b, item 5: what arrives in an <c>/object2/</c> create is not believed. Its size in parts is bounded before it is built, the bytecode it carries is dropped (the script is
+    /// What arrives in an <c>/object2/</c> create is not believed. Its size in parts is bounded before it is built, the bytecode it carries is dropped (the script is
     /// compiled again from its asset: Phlox has no verifier, and a bytecode that runs is code), and the owner must be an account the grid knows (or the group the object is deeded to), whether or not the
     /// region runs strict access control.
     /// </summary>
@@ -183,7 +183,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.GetSceneObjectPart(group.UUID).SerializedScriptByteCode, Is.Null, "the script is loaded from its asset and compiled here, never run from the sender's bytes");
         }
 
-        // ---- an attachment is never created by /object2/ (review of brief 64b, item 1) -------------------------------------------------
+        // ---- an attachment is never created by /object2/ -------------------------------------------------
 
         private ScenePresence Present(UUID agent)
         {
@@ -224,7 +224,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
         }
 
-        // ---- owners the grid does not know are remembered for a moment (review of brief 64b, item 8) ------------------------------------
+        // ---- owners the grid does not know are remembered for a moment ------------------------------------
 
         [Test]
         public void AnOwnerTheGridDoesNotKnowIsLookedUpOnceAndNotOncePerObject()

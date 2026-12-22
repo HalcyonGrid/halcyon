@@ -131,7 +131,7 @@ namespace Halcyon.IntegrationTests
             InventoryFolderBase impostor = new InventoryFolderBase(m_root.ID, "impostor", m_agent, -1, Objects.ID, 1);
 
             int objectsBefore = VersionOf(Objects.ID);
-            // The duplicate key fails the INSERT: the write throws (brief 36; it used to be logged and answer an empty set).
+            // The duplicate key fails the INSERT: the write throws.
             Assert.That(() => m_storage.CreateFolder(impostor), Throws.TypeOf<InventoryWriteFailedException>());
 
             InventoryFolderBase stored = m_storage.GetFolderAttributes(m_root.ID);

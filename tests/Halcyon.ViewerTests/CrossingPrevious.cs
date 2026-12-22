@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace Halcyon.IntegrationTests.Viewer
 {
-    /// <summary>The side of region A a neighbour is on (handoff brief 123 item A9).</summary>
+    /// <summary>The side of region A a neighbour is on.</summary>
     public enum CrossingSide { East, West, North, South }
 
     /// <summary>
@@ -19,7 +19,7 @@ namespace Halcyon.IntegrationTests.Viewer
     }
 
     /// <summary>
-    /// What <c>HALCYON_CROSSING_PREVIOUS</c> says (handoff brief 123 item A9, docs/crossings.md "Crossings with an older neighbour"): the releases whose regions stand beside region A while the harness crosses, at most three, newest first. Region A has the build's
+    /// What <c>HALCYON_CROSSING_PREVIOUS</c> says (docs/crossings.md "Crossings with an older neighbour"): the releases whose regions stand beside region A while the harness crosses, at most three, newest first. Region A has the build's
     /// own region B to its east; the earlier releases take the open sides in a fixed order: the first <b>west</b>, the second <b>north</b>, the third <b>south</b>. A side with no tag has no region. Unset, the setting is <see cref="DefaultTag"/>; set to nothing, it
     /// is no earlier release at all (the fixtures that need one are ignored).
     /// </summary>

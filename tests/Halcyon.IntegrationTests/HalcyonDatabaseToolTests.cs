@@ -234,7 +234,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void UpgradeCreatesThePendingRevocationsTableAndTouchesNothingElse()
         {
-            // Core upgrade 4 (review F4 of brief 10 stage 3): one additive table; a second run, and a run over a table that is
+            // Core upgrade 4: one additive table; a second run, and a run over a table that is
             // already there with a row in it, keep the row.
             MakeAnOldDatabase("tool_old_pending");
             Assert.That(PendingRevocationColumns("tool_old_pending"), Is.Empty);
@@ -294,7 +294,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AnUpgradeThatCannotFindTheOfflinesTableFailsAndDoesNotRecordItself()
         {
-            // Review of brief 33, finding 7: the script took a missing table for "nothing to do" and was recorded as applied.
+            // The script took a missing table for "nothing to do" and was recorded as applied.
             // Like script 1 on a missing users table, it now fails, so the operator sees the database is not a core one.
             MakeAnOldDatabase("tool_old_no_offlines");
             Execute("DROP TABLE offlines", "tool_old_no_offlines");
@@ -393,7 +393,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Applied core upgrade 2: offline-bucket-text"));
             Assert.That(ColumnType(schema, "offlines", "binaryBucket"), Is.EqualTo("text"));
-            Assert.That(OfflineRows(schema), Is.EqualTo(before), "every row, with its bucket exactly as it was: the script repairs nothing (brief 33, hypothesis 4 is false)");
+            Assert.That(OfflineRows(schema), Is.EqualTo(before), "every row, with its bucket exactly as it was: the script repairs nothing (hypothesis 4 is false)");
 
             InsertOffline(schema, "00000000-0000-0000-0000-00000000000f", 32, longBucket);
             Assert.That(Query("SELECT binaryBucket FROM " + schema + ".offlines WHERE fromAgentId = '00000000-0000-0000-0000-00000000000f'").Single(), Is.EqualTo(longBucket));
@@ -441,7 +441,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AnOldDatabaseKeepsItsSavedBotAttachmentsAsTheOwnersInventoryItemsWhenUpgraded()
         {
-            // Brief 23 item 6: botattachments gains source and name, both with defaults, so the rows a grid already has are
+            // Botattachments gains source and name, both with defaults, so the rows a grid already has are
             // read as what they always were (an item of the owner's inventory, no name).
             string schema = "tool_old_bot_attachments";
             MakeAnOldDatabase(schema);
@@ -477,7 +477,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheGroupNoticeTableAlreadyHoldsTheBucketAsText()
         {
-            // Brief 33: osgroupnotice.BinaryBucket is not narrow (the issues' "BinaryBitbucket"); nothing to widen, and it is pinned.
+            // Osgroupnotice.BinaryBucket is not narrow (the issues' "BinaryBitbucket"); nothing to widen, and it is pinned.
             Assert.That(RunTool(InitArguments("core", "tool_notice_column")).ExitCode, Is.EqualTo(0));
 
             Assert.That(ColumnType("tool_notice_column", "osgroupnotice", "BinaryBucket"), Is.EqualTo("text"));

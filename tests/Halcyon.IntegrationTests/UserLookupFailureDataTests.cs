@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The user table's lookups against the real MySQL (handoff brief 123 item L3): a lookup of an account that is not there answers null, a lookup that could not be made is not taken for it, and a name can be in the
+    /// The user table's lookups against the real MySQL: a lookup of an account that is not there answers null, a lookup that could not be made is not taken for it, and a name can be in the
     /// table once whatever the code above it does, because the table's unique key is on the same collation as the lookup.
     /// </summary>
     [TestFixture]

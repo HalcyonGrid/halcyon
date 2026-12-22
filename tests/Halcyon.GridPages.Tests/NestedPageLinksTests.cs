@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The links and redirects of the pages below the top level (<c>/account/sign-in</c>, <c>/signup/status</c>, <c>/account/password</c>, the account page's forms) and of every page asked for with a trailing slash (brief 123 item C7).
+    /// The links and redirects of the pages below the top level (<c>/account/sign-in</c>, <c>/signup/status</c>, <c>/account/password</c>, the account page's forms) and of every page asked for with a trailing slash.
     /// The pages write their links relative, so that they work wherever a proxy serves the process, and each is resolved here as a browser resolves it, against the address that was asked for: it must land on a real page of the
     /// pages, whatever the page's depth and with or without the slash. <c>PageLayout.Up</c> and <c>PageLayout.Document</c> are the one rule.
     /// </summary>

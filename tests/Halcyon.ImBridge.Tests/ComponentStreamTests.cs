@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The contract test of the component stream (brief 41 stage 1 item 2): the traps of docs/in-world-messaging.md section 12.1, each one pinned against a fake server that
+    /// The contract test of the component stream: the traps of docs/in-world-messaging.md section 12.1, each one pinned against a fake server that
     /// speaks what ejabberd speaks. It is the first line of defence for a future server upgrade, so every test names the trap it guards. The stream is hand-written on
     /// <c>System.Xml</c> (ADR messaging/0001 point 11); the server is <see cref="FakeXmppServer"/>.
     /// </summary>

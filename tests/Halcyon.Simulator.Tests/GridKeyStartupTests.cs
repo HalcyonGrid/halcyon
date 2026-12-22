@@ -11,7 +11,7 @@ using Halcyon;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, item 1, at the simulator's start-up: a region whose <c>[Network] grid_send_key</c> or <c>grid_recv_key</c> is unset, empty or the literal <c>null</c> does not start
+    /// At the simulator's start-up: a region whose <c>[Network] grid_send_key</c> or <c>grid_recv_key</c> is unset, empty or the literal <c>null</c> does not start
     /// (one fatal line that names the setting), unless <c>allow_insecure_grid_key</c> is true (one warning); real keys say nothing. The check is the start-up step <c>HalcyonBase</c> runs right after
     /// the configuration is read, so a region cannot get as far as publishing an HTTP port with the default.
     /// </summary>

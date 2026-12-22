@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The authority epoch of a crossing (ADR 0045 point 1, handoff brief 63c-2) and its fallbacks to a region of the previous minor (ADR 0047 point 7): what a region records, what it refuses, and the four cases
+    /// The authority epoch of a crossing (ADR 0045 point 1) and its fallbacks to a region of the previous minor (ADR 0047 point 7): what a region records, what it refuses, and the four cases
     /// of a mixed window: the region entered of this minor with a region left of the previous one (the epoch is 0), the region left of this minor with a region entered of the previous one (no acknowledgement),
     /// a neighbour that lacks the forwarding endpoint (a 404 is not "epoch unknown": <c>ControlsForwardingWindowTests</c>), and a crossing that touches an older region ends the chain.
     /// </summary>

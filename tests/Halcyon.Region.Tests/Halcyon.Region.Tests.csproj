@@ -15,13 +15,13 @@
     <!-- The catalog parser of the metrics guard (docs/metrics.md): every attribute a test records is checked against the catalog. -->
     <Compile Include="../Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
     <Compile Include="../Halcyon.ViewerTests/CrossingAnalysis.cs" Link="Shared/CrossingAnalysis.cs" />
-    <!-- The setting of the crossing harness's earlier neighbours and the frame it measures them in (brief 123 item A9). -->
+    <!-- The setting of the crossing harness's earlier neighbours and the frame it measures them in. -->
     <Compile Include="../Halcyon.ViewerTests/CrossingPrevious.cs" Link="Shared/CrossingPrevious.cs" />
-    <!-- The text of a whole-row writer taken apart, for the check that land and regionsettings name every column (brief 123 item G4). -->
+    <!-- The text of a whole-row writer taken apart, for the check that land and regionsettings name every column. -->
     <Compile Include="../Halcyon.Framework.Tests/WholeRowStatementText.cs" Link="Shared/WholeRowStatementText.cs" />
   </ItemGroup>
 
-  <!-- Bytes and XML written by the code before the namespace rename (brief 46 C4): StoredFormsAreNamespaceFreeTests reads them. -->
+  <!-- Bytes and XML written by the code before the namespace rename: StoredFormsAreNamespaceFreeTests reads them. -->
   <ItemGroup>
     <EmbeddedResource Include="Fixtures/StoredForms/*" LogicalName="Halcyon.Region.Tests.Fixtures.StoredForms.%(Filename)%(Extension)" />
   </ItemGroup>

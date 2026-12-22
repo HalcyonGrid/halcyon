@@ -236,7 +236,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_engine.Posts.Select(p => p.Item), Is.EqualTo(new[] { item.Item }));
         }
 
-        /// <summary>Review of brief 123 item B8, finding S4: an object that is in no scene for a moment (a group that arrives from a crossing, a take that is undone) comes back with its scripts and no load, so it must not be forgotten at the first event that finds it away.</summary>
+        /// <summary>An object that is in no scene for a moment (a group that arrives from a crossing, a take that is undone) comes back with its scripts and no load, so it must not be forgotten at the first event that finds it away.</summary>
         [Test]
         public void AnObjectThatIsBrieflyOutOfTheSceneKeepsItsRegistrationAndGetsEventsWhenItIsBack()
         {

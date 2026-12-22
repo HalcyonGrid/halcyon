@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// Brief 79 part 1, spike S6: can wind be on everywhere at low cost? The S4 air model with the wind as the air's velocity (Zephyr's ground
+    /// Can wind be on everywhere at low cost? The S4 air model with the wind as the air's velocity (Zephyr's ground
     /// zone over flat terrain is the aloft value turned by the terrain, the same speed: one uniform field here), a sleep rule (a resting body
     /// stays asleep while the wind's largest possible push on it, 1/2 rho Cp A_max |w|^2, is under what holds it, mu m g, or C_rr m g for a ball;
     /// checked again after 2 s or when the wind there changes by 0.25 m/s), and the air forces updated every 1, 2, 4 or 8 steps. Bare world.

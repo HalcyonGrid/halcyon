@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79a stage 5 (ADR physics/0007 item 4, spike S5): the sea. A region's water is salt water of 1025 kg/m^3 to its water height; a body that touches it floats by Jolt's buoyancy fed with
+    /// ADR physics/0007 item 4, spike S5: the sea. A region's water is salt water of 1025 kg/m^3 to its water height; a body that touches it floats by Jolt's buoyancy fed with
     /// rho_sea V_displacing / m (the volume that has mass), with Jolt's drag and the face model's both, drifts with the current, and does not sleep while it settles. Nothing but the current moves the water.
     /// The sea's surface here is 10 m above the 20 m ground.
     /// </summary>
@@ -71,7 +71,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>
         /// Wood (600) floats about 59% under the sea (600 / 1025); plastic (1200), stone and a stone box hollowed to 0.5 sink: the displaced volume is the volume that has mass, so a hollow prim is a tube
-        /// that floats or sinks by its material alone. A wooden box hollowed to 0.95 (one solid hull; its mass is the walls', stage 2) floats as the solid one does, and so does a stone box hollowed to 0.95 not:
+        /// that floats or sinks by its material alone. A wooden box hollowed to 0.95 (one solid hull, its mass is the walls') floats as the solid one does, and so does a stone box hollowed to 0.95 not:
         /// it sinks (spike S5, with the walls' mass).
         /// </summary>
         [TestCase(600f, 0f, true)]
@@ -240,7 +240,7 @@ namespace Halcyon.Physics.Tests
         /// A weight trim of 0 in the sea: the displaced water's weight against none of its own pushes the body up, whatever the trim (buoyancy does not scale with it, ADR item 2), and it rises. ADR
         /// physics/0007 item 2 says it then "rests on the surface with no draft (the buoyancy goes to nothing as it surfaces, so it is not thrown out)"; **it is not so**: it has the speed the water's drag
         /// allows when it reaches the surface and no weight to stop it, so it leaves the water and goes on up (about 4 m/s for a 0.5 m block of wood: 66 m above the surface after 25 s). Pinned as it
-        /// is, finite and risen; reported to the owner (brief 79a, the progress file) rather than tuned.
+        /// is, finite and risen; reported to the owner (the progress file) rather than tuned.
         /// </summary>
         [Test]
         public void AWeightlessBodyRisesToTheSurface()

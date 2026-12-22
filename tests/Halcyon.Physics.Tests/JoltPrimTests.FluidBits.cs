@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 81 item 1 (ADR physics/0007 item 6 as amended): the bits of the fluid model, each against the physics. Each bit switches only its own effect; a body is given one bit (or a few) by switching
+    /// ADR physics/0007 item 6 as amended: the bits of the fluid model, each against the physics. Each bit switches only its own effect; a body is given one bit (or a few) by switching
     /// every other defined bit off. The wind and the current act through the faces' drag (the flow's velocity is an input of the drag), so on their own they push and carry nothing; the tests say so.
     /// </summary>
     public partial class JoltPrimTests

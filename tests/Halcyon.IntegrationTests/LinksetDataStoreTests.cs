@@ -15,9 +15,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Linkset data in the region database (handoff brief 105 batch S2-1, ADR scripting/0003 point 10), against MySQL: the store survives a store and a load on the root's row only, children's rows are
-    /// NULL, a stale value on a child's row is ignored, a damaged value loads as an empty store, the rows go with the object, and a batch of full stores is split at 8 MiB. Written without a MySQL
-    /// to run it on in the build that added it: the controller's gate runs it.
+    /// Linkset data in the region database (ADR scripting/0003 point 10), against MySQL: the store survives a store and a load on the root's row only, children's rows are
+    /// NULL, a stale value on a child's row is ignored, a damaged value loads as an empty store, the rows go with the object, and a batch of full stores is split at 8 MiB. Needs a MySQL; run it with
+    /// <c>mise run test:integration</c>.
     /// </summary>
     [TestFixture]
     public class LinksetDataStoreTests

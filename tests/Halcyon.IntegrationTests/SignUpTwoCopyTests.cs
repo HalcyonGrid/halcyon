@@ -88,7 +88,7 @@ namespace Halcyon.IntegrationTests
     }
 
     /// <summary>
-    /// Sign-up through two copies of the user server over one MySQL and one shared store (ADR 0051 decisions 7 and 17, brief 123 item C1 stage 2): the throttles are counted in the store, so the limit of an address and the limit of the whole
+    /// Sign-up through two copies of the user server over one MySQL and one shared store (ADR 0051 decisions 7 and 17): the throttles are counted in the store, so the limit of an address and the limit of the whole
     /// grid hold however the calls are spread across the copies; an account made through either copy is a whole account, with its inventory and its outfit, the look of one made by an operator.
     /// </summary>
     [TestFixture]

@@ -1,4 +1,4 @@
-// The camera functions (brief 105 batch S1-3), each used once: the table indexes llGetCameraAspect, llGetCameraFOV and llWorldPosToHUD (619 to 621) are part of the compiled script.
+// The camera functions, each used once: the table indexes llGetCameraAspect, llGetCameraFOV and llWorldPosToHUD (619 to 621) are part of the compiled script.
 float gAspect;
 float gFov;
 vector gHud;

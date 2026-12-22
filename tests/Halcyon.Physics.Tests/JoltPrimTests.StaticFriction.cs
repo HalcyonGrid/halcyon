@@ -8,7 +8,7 @@ using Halcyon.Physics.Manager.Vehicle;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79a stage 1: static and dynamic friction per contact (ADR physics/0007 item 2, spike S3). The contact callback uses the pair's static coefficient while the contact's slip is
+    /// Static and dynamic friction per contact (ADR physics/0007 item 2, spike S3). The contact callback uses the pair's static coefficient while the contact's slip is
     /// under 0.03 m/s and the dynamic one above it, so a box on a slope holds until atan(mu_s) and a slide decelerates at mu_k g.
     /// </summary>
     public partial class JoltPrimTests
@@ -57,7 +57,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// Brief 82 item 1 (review finding F1): the static band belongs to every body on the old vertical rule too, which compensates the weight with a force each step (a scripted buoyancy, a vehicle's
+        /// The static band belongs to every body on the old vertical rule too, which compensates the weight with a force each step (a scripted buoyancy, a vehicle's
         /// buoyancy, a gravity multiplier other than 1, the air's buoyancy switched off). A wood box on a wood ramp at 24 degrees, past atan(0.4) and under atan(0.5), holds with every one of them
         /// as it does without; the compensating impulse used to read as slip.
         /// </summary>

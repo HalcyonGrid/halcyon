@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// Handoff brief 123 item M1, failures never touch the region: 429 is retried after its <c>Retry-After</c> and then backs off within a bound; 403 and 400 are logged once for each cause and the
+    /// Failures never touch the region: 429 is retried after its <c>Retry-After</c> and then backs off within a bound; 403 and 400 are logged once for each cause and the
     /// region goes on (the key is never in the log); 413 is split or dropped and logged; 500, 502 and 503 back off and retry later within a bound; an unreachable service is a line at debug and the next
     /// change sends again. A service whose certificate the system does not trust is unreachable.
     /// </summary>

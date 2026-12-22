@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c> (handoff brief 123 item B1): the vehicle an avatar sits on is not pushed (<c>llPushObject</c>) by an attachment that avatar wears. The wiki says no more than that, so the flag
+    /// <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c>: the vehicle an avatar sits on is not pushed (<c>llPushObject</c>) by an attachment that avatar wears. The wiki says no more than that, so the flag
     /// blocks exactly that and nothing else: another avatar's attachment, a pusher that is not worn, and a vehicle the wearer is not on still push as they did. The flag is the vehicle's own (<c>llSetVehicleFlags</c>,
     /// <c>llRemoveVehicleFlags</c>, and a vehicle type call puts it back) and is runtime state, as <c>VEHICLE_FLAG_CAMERA_DECOUPLED</c> is.
     /// </summary>

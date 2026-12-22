@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Decision 12 of brief 42: convert the database first, with the grid stopped, then start the new software. These tests assert
+    /// Convert the database first, with the grid stopped, then start the new software. These tests assert
     /// what an OLD region (its connection says utf8; a raw session with SET NAMES utf8 stands for it) does against a CONVERTED
     /// database, including the one path that loses data, so the documentation (docs/database.md, "Upgrading, and what happens
     /// when software and database do not match") says what is true. They document the failure; they do not hide it. The new

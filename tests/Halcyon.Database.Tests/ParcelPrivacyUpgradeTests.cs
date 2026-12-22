@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Database.Tests
 {
     /// <summary>
-    /// Region upgrade 6, <c>parcel-privacy</c> (handoff brief 123 item P1): one new table, <c>parcel_privacy</c>, keyed by the parcel's id, which keeps the settings a parcel's holder chooses for who may see,
+    /// Region upgrade 6, <c>parcel-privacy</c>: one new table, <c>parcel_privacy</c>, keyed by the parcel's id, which keeps the settings a parcel's holder chooses for who may see,
     /// hear and chat with the avatars on it. <c>land</c> is written a whole row at a time (<c>replace into land</c>), so it gains no column (ADR 0047). The script is above the line of 10 in
     /// <c>majors.toml</c> (4), so the rules of what a minor's script may do apply to it (<see cref="AdditiveScriptRules"/>); the base dump says the same table and records the step. The upgrade
     /// against a real MySQL is <c>HalcyonDatabaseToolTests</c>.

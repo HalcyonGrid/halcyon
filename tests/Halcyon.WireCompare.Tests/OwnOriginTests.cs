@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// Own positions have one origin per stay on a circuit, never one for the run (the second review's E1, E3): a run that crosses a border shows no jump of about the region width, nothing from which the
+    /// Own positions have one origin per stay on a circuit, never one for the run: a run that crosses a border shows no jump of about the region width, nothing from which the
     /// login spot or the region's size can be read, and a teleport shows no landing point minus the first sample. A stream that changes circuit says so with an origin record.
     /// </summary>
     [TestFixture]

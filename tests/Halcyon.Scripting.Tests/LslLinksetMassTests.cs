@@ -13,10 +13,10 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Replays tests/Fixtures/sl-linkset-mass.txt: Second Life's answers for the mass of a linkset (brief 75: probe linkset-mass-probe, one script in the root prim of a three-cube linkset, run on
+    /// Replays tests/Fixtures/sl-linkset-mass.txt: Second Life's answers for the mass of a linkset (probe linkset-mass-probe, one script in the root prim of a three-cube linkset, run on
     /// the beta grid, 2026-11-24): llGetMass from the root is the whole linkset, llGetObjectMass of the root's key is the whole object and of a child's key that child's own mass, an unknown key
     /// is 0, a density set from the root script is the root's alone, a material changes no mass. Every expectation is a ratio to Second Life's own number (Halcyon's llGetMass is kilograms, a
-    /// hundred times Second Life's, a decision that is the owner's: ADR physics/0005, Amendment 2026-11-24 (units)) or Second Life's llGetMassMKS, which Halcyon's llGetMassMKS answers too,
+    /// hundred times Second Life's, ADR physics/0005, Amendment 2026-11-24 (units)) or Second Life's llGetMassMKS, which Halcyon's llGetMassMKS answers too,
     /// so none of these tests changes with the unit. A child script's own mass is Documented, not Measured (the tool cannot put a script in a child prim).
     /// </summary>
     [TestFixture]

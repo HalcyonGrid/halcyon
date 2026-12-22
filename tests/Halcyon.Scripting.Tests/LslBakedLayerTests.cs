@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The eleven baked layer texture ids, <c>IMG_USE_BAKED_*</c> (handoff brief 123 item B5, parity batch S1-9). A viewer reads one of them on a face as "draw the bake of the avatar wearing this here" and
+    /// The eleven baked layer texture ids, <c>IMG_USE_BAKED_*</c>. A viewer reads one of them on a face as "draw the bake of the avatar wearing this here" and
     /// resolves it itself: the region only has to carry the id, as it carries any texture id. These tests pin the constants' values (the ids every viewer knows), that a face given one keeps it through the
     /// calls that set and read a face's texture, and that the one rule that hides a texture id from a script (a prim the owner cannot copy, modify and transfer, and a texture not in its inventory) does not hide these.
     /// </summary>

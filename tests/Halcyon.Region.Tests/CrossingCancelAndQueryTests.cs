@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The cancel and the query of a crossing (ADR 0045 points 6 and 7, handoff brief 63c-3 items 3 and 4): the two routes on a real region's HTTP server, the client that calls them, and the region left's commit rule,
+    /// The cancel and the query of a crossing (ADR 0045 points 6 and 7): the two routes on a real region's HTTP server, the client that calls them, and the region left's commit rule,
     /// each branch with a fake region client and a region of the previous minor modelled as 63c-2's tests do (a <c>400</c>, a <c>404</c>).
     /// </summary>
     [TestFixture]
@@ -522,7 +522,7 @@ namespace Halcyon.Region.Tests
             Assert.That((calls.Sent[0].Chain, calls.Sent[0].Epoch), Is.EqualTo((Chain, 7u)));
         }
 
-        /// <summary>What the region left did, in order: the messages it sent and its location stated again (ADR 0048, the review of A8 stage 1).</summary>
+        /// <summary>What the region left did, in order: the messages it sent and its location stated again (ADR 0048).</summary>
         private List<string> Steps((SendAvatarState State, InTransitAvatar Avatar, ScenePresence Left, Calls Calls) left)
         {
             List<string> steps = new List<string>();
@@ -759,7 +759,7 @@ namespace Halcyon.Region.Tests
             Assert.That(left.IsChildAgent, Is.False, "as in 10.0.x: the rollback makes the avatar a root again");
         }
 
-        // ---- a crossing the region entered took and the avatar has moved on from (review of 63c-3, round 2, item 1) --------------------------
+        // ---- a crossing the region entered took and the avatar has moved on from (round 2) --------------------------
 
         [Test]
         public async Task ASupersededAnswerIsACrossingThatIsDoneAndIsNeverRolledBack()

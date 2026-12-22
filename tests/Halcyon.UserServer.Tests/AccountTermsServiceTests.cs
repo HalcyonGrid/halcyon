@@ -21,9 +21,9 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The terms calls of the account service (ADR 0051 decision 8, brief 123 item C2). <c>terms/current</c> tells the grid pages whether sign-up asks, and which version, so the sign-up box is shown only when it
+    /// The terms calls of the account service (ADR 0051 decision 8). <c>terms/current</c> tells the grid pages whether sign-up asks, and which version, so the sign-up box is shown only when it
     /// is asked; it takes no user and answers every caller alike. <c>account/terms</c> is the account page's (<c>list</c> the history, <c>accept</c> the current version, <c>via</c> 3): like <c>account/invites</c> it
-    /// is registered with the browser session (C4 stage 3): the resident is the account the call's <b>session value</b> belongs to, never a <c>user_id</c> in the body, and accepting asks the password again.
+    /// is registered with the browser session: the resident is the account the call's <b>session value</b> belongs to, never a <c>user_id</c> in the body, and accepting asks the password again.
     /// </summary>
     [TestFixture]
     public sealed class AccountTermsServiceTests
@@ -154,7 +154,7 @@ namespace Halcyon.UserServer.Tests
             Assert.That(Call(new { action = "list", session = WebSessionRules.NewValue(), user_id = m_alice.ToString() }).Outcome, Is.EqualTo("no_session"));
         }
 
-        // Review M2: the account is the session's, never the body's
+        // The account is the session's, never the body's
 
         [Test]
         public void AnAcceptThatNamesAnotherAccountRecordsForTheSessionsAccountAndForNoOneElse()

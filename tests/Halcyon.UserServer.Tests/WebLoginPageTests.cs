@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The user server's old <c>/login</c> page on the real HTTP server (brief 123 item C3 stage 0, ADR 0051): it is throttled from the address the server resolved, and it is deprecated, which the
+    /// The user server's old <c>/login</c> page on the real HTTP server (ADR 0051): it is throttled from the address the server resolved, and it is deprecated, which the
     /// log says once at start-up when the page is served (10.1; removed in 11.0).
     /// </summary>
     [TestFixture]

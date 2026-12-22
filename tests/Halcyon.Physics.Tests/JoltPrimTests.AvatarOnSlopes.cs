@@ -8,7 +8,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Friction holds a standing avatar on a slope, and an avatar sitting on the ground is held (brief 79d stage 3, ADR physics/0008 items 5 and 6; the spike D3's numbers). A still avatar with no
+    /// Friction holds a standing avatar on a slope, and an avatar sitting on the ground is held (ADR physics/0008 items 5 and 6, the spike D3's numbers). A still avatar with no
     /// key down holds on ground or a prim tilted less than atan(mu_s) of its pair (the shoes with what it stands on: the terrain 32.9 degrees, wood 30.6) and slides above it at g (sin theta - mu_k cos
     /// theta). A ground sit does not slide on any slope and is not moved by an avatar, a prim or llPushObject. A standing avatar on a prim that moves rides it from the first touch (the one-second rule
     /// of the ride-on behaviour is gone).
@@ -112,7 +112,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(Vector3.Distance(Where(avatar), start), Is.LessThan(0.1f));
         }
 
-        /// <summary>A ground sit is not moved by a hit of a prim or by llPushObject (the owner's decision: held against everything), and the velocity it reports stays zero.</summary>
+        /// <summary>A ground sit is not moved by a hit of a prim or by llPushObject (held against everything), and the velocity it reports stays zero.</summary>
         [Test]
         public void AnAvatarSittingOnTheGroundIsNotMovedByAPrimOrAPush()
         {
@@ -204,7 +204,7 @@ namespace Halcyon.Physics.Tests
 
         // ---- riding from the first touch ----
 
-        /// <summary>A platform of 1000, 50 or 2 kg moved level at 1 m/s carries a standing avatar from the first touch, within a few centimetres of the settling (the old rule carried it only after a second: it lagged 1.07 m).</summary>
+        /// <summary>A platform of 1000, 50 or 2 kg moved level at 1 m/s carries a standing avatar from the first touch, within a few centimetres of the settling.</summary>
         [TestCase(1000f)]
         [TestCase(50f)]
         [TestCase(2f)]

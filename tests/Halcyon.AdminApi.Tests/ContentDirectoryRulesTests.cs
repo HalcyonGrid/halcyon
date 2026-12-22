@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review of brief 43 stage 3 (F8): the content folder is where an administrator puts archives and where saves are written, so it is refused at start-up when it is, or holds, something a process owns:
+    /// The content folder is where an administrator puts archives and where saves are written, so it is refused at start-up when it is, or holds, something a process owns:
     /// the configuration directory, the data directory, a configuration file or the blacklist. The message names the setting and the reason and never a file's content.
     /// </summary>
     [TestFixture]

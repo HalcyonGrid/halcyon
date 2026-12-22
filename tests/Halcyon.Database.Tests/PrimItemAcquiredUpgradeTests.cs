@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Database.Tests
 {
     /// <summary>
-    /// Region upgrade 5, <c>primitem-acquired</c> (handoff brief 123 item B1b, ADR scripting/0005): the first script of a minor. One new column, <c>primitems.acquiredDate</c> (the time an item came to its prim,
+    /// Region upgrade 5, <c>primitem-acquired</c> (ADR scripting/0005): the first script of a minor. One new column, <c>primitems.acquiredDate</c> (the time an item came to its prim,
     /// <c>bigint</c> like <c>creationDate</c>, nullable, last in the table, NULL meaning no time was recorded), added the way ADR 0047 point 2 allows a minor's script to (looked up first,
     /// <c>ALGORITHM=INSTANT</c>), and nothing else: no table. A region of 10.0.x writes <c>primitems</c> by a named column list and leaves the column as it was. The script is above the line of 10 in
     /// <c>majors.toml</c> (4), so the rules of what a minor's script may do apply to it (<see cref="AdditiveScriptRules"/>); the base dump says the same column and records the step. The upgrade against a real

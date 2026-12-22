@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>The catalogue of automatic checks (brief 66 stage 3): every <c>check.json</c> is read in a closed schema and one bad file refuses the whole catalogue. The folder is a fake in a temporary folder; the real one is never read.</summary>
+    /// <summary>The catalogue of automatic checks: every <c>check.json</c> is read in a closed schema and one bad file refuses the whole catalogue. The folder is a fake in a temporary folder; the real one is never read.</summary>
     [TestFixture]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public class LslCatalogueTests

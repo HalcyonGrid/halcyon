@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// Handoff brief 123 item M1, how the notices are sent: one pending set of categories for each region, coalesced and debounced, sent from a background sender and never from the thread that made the
+    /// How the notices are sent: one pending set of categories for each region, coalesced and debounced, sent from a background sender and never from the thread that made the
     /// change; a quiet region sends nothing; several regions in one process each keep their own set; a stop at shutdown never holds the shutdown.
     /// </summary>
     [TestFixture]

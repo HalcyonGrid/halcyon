@@ -16,7 +16,7 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A face's PBR override reaches the other viewers (handoff brief 17 stage e, ADR 0042 point 4, docs/pbr-materials.md "Telling the viewers"). The owner's viewer sets it through
+    /// A face's PBR override reaches the other viewers (ADR 0042 point 4, docs/pbr-materials.md "Telling the viewers"). The owner's viewer sets it through
     /// <c>ModifyMaterialParams</c> as <c>ObjectManager.SetMaterialOverrideAsync</c> does; every viewer that has the prim is sent a <c>GenericStreamingMessage</c> of method 0x4175 (the
     /// data is LLSD notation, read here from the packet as well as through LibreMetaverse's own <c>GLTFMaterialOverrideReceived</c>, which parses it as the viewer does), the object
     /// update does not carry it, and a viewer that arrives later is sent it with the object (the message may reach it before the object update, which a viewer copes with, measured here through LibreMetaverse's own cache).

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What the engine of a region entered does with an event another region sends for a script that crossed (handoff brief 109 Part 2, 10.1 A6, docs/security.md): the bytes are the other region's, so they are read
+    /// What the engine of a region entered does with an event another region sends for a script that crossed (10.1 A6, docs/security.md): the bytes are the other region's, so they are read
     /// and checked as what they are before anything is posted to a script. The region that sends is a region of the grid, but a bug or a hostile build there must not make a script's VM see what no event of it has.
     /// </summary>
     [TestFixture]

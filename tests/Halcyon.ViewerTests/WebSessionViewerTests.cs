@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The signed-in built-in browser, from a headless viewer's side (ADR 0051 decision 10, brief 123 item C4 stage 2). A second copy of the user server has <c>[WebSession] enabled</c>; the grid pages run as a process of
+    /// The signed-in built-in browser, from a headless viewer's side (ADR 0051 decision 10). A second copy of the user server has <c>[WebSession] enabled</c>; the grid pages run as a process of
     /// their own and ask it. The viewer logs in; the login answer carries <c>openid_url</c> and <c>openid_token</c>; the test posts the token as the viewer does (the raw string as the whole body, the form content type,
     /// from an HTTP stack that has no browser's headers), reads the cookie the way the viewer's own parser does (the name up to the first <c>=</c>, the value up to the first <c>;</c>) and fetches <c>/account</c> with
     /// it; after the viewer logs out the same cookie gets the plain page. The pages' address is <c>localhost</c> on plain http (the grid's region is on <c>127.0.0.1</c>, so no region is on the pages' host).

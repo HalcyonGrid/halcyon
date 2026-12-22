@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The copy moves (ADR 0050 point 4, handoff brief 63d-c stage C3): two regions of one process, each a real region on its own socket, the east one holding a copy of the west one's edge. A neighbour coming up gets
+    /// The copy moves (ADR 0050 point 4): two regions of one process, each a real region on its own socket, the east one holding a copy of the west one's edge. A neighbour coming up gets
     /// the snapshot; a change of anything it holds is pushed within the gathering second and no more than once a second; the holder asks for the version every ten seconds and takes the answer; a copy not confirmed
     /// for thirty seconds, or whose region goes down, is dropped; a neighbour of the previous minor answers 404 and is left alone until it comes up again; and none of it is stored or logged. The clock is driven: no sleeps.
     /// </summary>

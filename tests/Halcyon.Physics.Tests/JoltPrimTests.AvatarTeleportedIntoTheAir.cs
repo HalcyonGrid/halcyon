@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// A known limit, ADR physics/0008 note of 2026-12-18 (brief 123 item A9; present since 10.0.0, left for the avatar rebuild of 10.2): an avatar that stood on a slope and is put in the air by a position set (here 5 m away
+    /// A known limit, ADR physics/0008 note of 2026-12-18: an avatar that stood on a slope and is put in the air by a position set (here 5 m away
     /// and 2.75 m up), or whose tilted prim is removed from under it, stays where it is, for as long as it is watched, with no update sent. The slope's hold takes gravity's step away, and an avatar with nothing to move makes no move,
     /// so the ground state of its last move is never refreshed. These tests pin what happens now; the flat control falls. When the avatar is rebuilt they are the cases to turn into guards (the avatar falls and lands).
     /// </summary>

@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Terrain
 {
     /// <summary>
-    /// The stored form of a region's terrain overrides and the null store (handoff brief 61 stage T1, ADR 0043 point 1): the blob is a list of the same override record ADR 0042 stores for a
+    /// The stored form of a region's terrain overrides and the null store (ADR 0043 point 1): the blob is a list of the same override record ADR 0042 stores for a
     /// face, read through <see cref="GltfOverride.Normalise"/>, a slot of 4 or more dropped, a corrupt blob read as none.
     /// </summary>
     [TestFixture]

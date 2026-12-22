@@ -22,7 +22,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The map lab, stage 2e (handoff brief 107): the projectors of region 04. Each cited projector loads from the archive at its position with the parameters the manifest gives, its stored <c>ExtraParams</c> round-trips through
+    /// The map lab: the projectors of region 04. Each cited projector loads from the archive at its position with the parameters the manifest gives, its stored <c>ExtraParams</c> round-trips through
     /// <c>PrimitiveBaseShape</c> to the same bytes, the two edge cases (no texture, no light) store what they say, the missing texture is not in the archive and every other projector texture is, and the facts about
     /// the ground and the nearest other object are what the objects say.
     /// </summary>

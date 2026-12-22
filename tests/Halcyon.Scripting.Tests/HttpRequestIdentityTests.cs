@@ -3,8 +3,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script's HTTP request says about itself, and how an incoming request tells the viewer's embedded browser (ADR 0039, brief 46
-    /// stage B). LSL behaviour is a contract (AGENTS.md rule 6): the old default user agent is gone, <c>[Network] user_agent</c> still
+    /// What a script's HTTP request says about itself, and how an incoming request tells the viewer's embedded browser (ADR 0039).
+    /// LSL behaviour is a contract (AGENTS.md rule 6): the default user agent is Halcyon's, <c>[Network] user_agent</c>
     /// overrides the default, and <c>llSetContentType</c> is honoured only for the viewer's own browser.
     /// </summary>
     [TestFixture]
@@ -15,7 +15,7 @@ namespace Halcyon.Scripting.Tests
         {
             string agent = Halcyon.Scripting.LSLSystemAPI.DefaultHttpUserAgent();
 
-            Assert.That(agent, Does.Match(@"^Halcyon LSL/\d+\.\d+\.\d+ \(Mozilla Compatible\)$"), "major.minor.patch: the fourth, date field of the old scheme is gone (brief 65 R1)");
+            Assert.That(agent, Does.Match(@"^Halcyon LSL/\d+\.\d+\.\d+ \(Mozilla Compatible\)$"), "major.minor.patch: the fourth, date field of the old scheme is gone");
             Assert.That(agent, Is.EqualTo("Halcyon LSL/" + Halcyon.VersionInfo.Version + " (Mozilla Compatible)"));
         }
 
@@ -44,7 +44,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Halcyon.Scripting.LSLSystemAPI.IsEmbeddedBrowser(userAgent), Is.EqualTo(expected));
         }
 
-        /// <summary>The dead InWorldz viewer's agent is no longer special: it was the one arm that named the old product.</summary>
+        /// <summary>The dead InWorldz viewer's agent is not special.</summary>
         [Test]
         public void TheDeadInWorldzViewersAgentIsNotTheEmbeddedBrowserAnyMore()
         {

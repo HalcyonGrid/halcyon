@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review fix 5 of brief 43 stage 1: when the operation has run and only the record of its answer cannot be stored (the shared store went away after the work), the answer is the
+    /// When the operation has run and only the record of its answer cannot be stored (the shared store went away after the work), the answer is the
     /// operation's own, with a header that says the record was not kept. It is not a 503 "nothing was done": the process was stopped.
     /// </summary>
     [TestFixture]

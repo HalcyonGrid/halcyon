@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Animation overrides follow the avatar across a region crossing or a teleport (handoff brief 123 item B9): Second Life keeps them over a region change, so the child agent update carries them, as an optional
+    /// Animation overrides follow the avatar across a region crossing or a teleport: Second Life keeps them over a region change, so the child agent update carries them, as an optional
     /// protobuf field at the end of the message (ADR 0047 point 3: a region of the previous minor neither writes nor reads it, and the avatar then has none in the region it enters).
     /// </summary>
     [TestFixture]

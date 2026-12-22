@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGiveAgentInventory</c> (brief 123 item B3, batch S1-6; SECURITY: it puts items into another resident's inventory). Each test is a row of the permission table in docs/lsl-coverage.md: who may be the
+    /// <c>llGiveAgentInventory</c> (SECURITY: it puts items into another resident's inventory). Each test is a row of the permission table in docs/lsl-coverage.md: who may be the
     /// target, which items go, in what folder, with whose permissions, and what every refusal answers.
     /// </summary>
     [TestFixture]

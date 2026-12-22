@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Metrics
 {
     /// <summary>
-    /// The rates behind <c>llGetSimStats</c> (handoff brief 123 item B2): the region's metrics are totals, and a rate is the change over a window of at least two seconds, the first window being "since the region
+    /// The rates behind <c>llGetSimStats</c>: the region's metrics are totals, and a rate is the change over a window of at least two seconds, the first window being "since the region
     /// started"; the frame lengths are smoothed over about a second of frames. Nothing here reads a database or walks the scene.
     /// </summary>
     [TestFixture]

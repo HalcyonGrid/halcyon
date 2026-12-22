@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>AttachmentResources</c> and <c>LandResources</c> as the viewer's panels use them (handoff brief 20 session C item 6, <c>docs/estate-capabilities.md</c>; Firestorm <c>llfloatermyscripts.cpp</c>,
+    /// <c>AttachmentResources</c> and <c>LandResources</c> as the viewer's panels use them (<c>docs/estate-capabilities.md</c>; Firestorm <c>llfloatermyscripts.cpp</c>,
     /// <c>llpanelwearing.cpp</c> and <c>llfloaterscriptlimits.cpp</c>): the agent's attachments by point, and the scripted objects over a parcel for those who may list them. Halcyon sends what it
     /// knows and no number it does not have (memory, URLs, summary).
     /// </summary>

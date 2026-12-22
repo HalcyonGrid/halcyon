@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The provisional root (ADR 0045 points 2, 6 and 7, handoff brief 63c-3 items 2, 3 and 5): the region entered simulates the avatar from the acceptance of the crossing's update with a character of its own, tells
+    /// The provisional root (ADR 0045 points 2, 6 and 7, 3 and 5): the region entered simulates the avatar from the acceptance of the crossing's update with a character of its own, tells
     /// nobody, hands the character to the root when the viewer arrives, and removes it on a cancel or a time-out.
     /// </summary>
     [TestFixture]
@@ -576,7 +576,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.IncomingCrossingQuery(_client.AgentId, _sender, Chain, 5), Is.EqualTo(CrossingAnswer.Root));
         }
 
-        // ---- a crossing this region took and the avatar has gone on from: never "unknown" (review of 63c-3, round 2, item 1) ------------------
+        // ---- a crossing this region took and the avatar has gone on from: never "unknown" (round 2) ------------------
 
         /// <summary>The avatar crossed in from the sender with epoch 5, the viewer arrived (a root), and the release was lost.</summary>
         private void TakeTheCrossingAndBecomeRoot()
@@ -649,7 +649,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.TakenCrossings.Count, Is.EqualTo(ProvisionalRules.MaxTakenCrossings), "bounded: the oldest are dropped");
         }
 
-        // ---- the arrival and the time-out (review of 63c-3, round 2, item 2) -----------------------------------------------------------------
+        // ---- the arrival and the time-out (round 2) -----------------------------------------------------------------
 
         [Test]
         public void ATimeOutThatFiresBetweenTheArrivalsCheckAndTheTakeOfTheCharacterStillRefusesTheArrival()
@@ -677,7 +677,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_presence.IsChildAgent, Is.False);
         }
 
-        // ---- a crossing taken with no character (seated, a bot) times out like the others (review of 63c-3, round 2, item 3) -----------------
+        // ---- a crossing taken with no character (seated, a bot) times out like the others (round 2) -----------------
 
         private ChildAgentUpdate2Response CrossSeated(uint epoch)
         {

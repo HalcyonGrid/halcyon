@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>[Terms]</c> as the user server reads it (ADR 0051 decisions 2 and 8, brief 123 item C2): off unless <c>require</c> is set; an unknown word stops the start-up and names the key, never the word; the version is
+    /// <c>[Terms]</c> as the user server reads it (ADR 0051 decisions 2 and 8): off unless <c>require</c> is set; an unknown word stops the start-up and names the key, never the word; the version is
     /// 1 to 32 letters, digits, dot, dash and underscore; and the row <c>terms_version</c> of <c>gridsettings</c> is the second of the two settings that change while the grid runs (no row: the configuration).
     /// </summary>
     [TestFixture]

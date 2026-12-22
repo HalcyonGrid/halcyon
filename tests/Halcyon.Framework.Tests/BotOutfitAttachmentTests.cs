@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// What a saved bot outfit remembers about each attachment beyond its point, item and asset (brief 23 item 6): where the
+    /// What a saved bot outfit remembers about each attachment beyond its point, item and asset: where the
     /// object comes from (the owner's inventory, as before, or the asset of an item in a prim's inventory) and the item's
     /// name, which is what botOutfitRemove matches. Both travel in the OSD form and in the XML-RPC form the regions use to
     /// reach the user server, and an appearance with neither looks exactly as it did before.

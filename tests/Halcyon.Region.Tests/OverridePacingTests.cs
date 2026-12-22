@@ -22,7 +22,7 @@ using TokenBucket = Halcyon.Region.ClientStack.LindenUDP.TokenBucket;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A neighbouring region's content arriving minutes late after a teleport (handoff brief 123): a region of PBR prims put one reliable <c>GenericStreamingMessage</c> a prim in the circuit's Task
+    /// A neighbouring region's content arriving minutes late after a teleport: a region of PBR prims put one reliable <c>GenericStreamingMessage</c> a prim in the circuit's Task
     /// queue at the moment the viewer was first sent the prim, the circuit's 6 MiB limit (1.5 times <c>MAX_TOTAL_QUEUE_SIZE</c>) was crossed and the rest dropped for good, and the region's prim updates, made
     /// only when that queue has run empty, waited behind all of it (7 to 10 minutes at a child agent's throttle). The messages now wait in the circuit's own list and leave a few at a time after the prim updates of
     /// each pull. The circuit here is the real <c>LLClientView</c> over a real <c>LLUDPClient</c>; the pull is run by hand and the queue emptied by hand (there is no socket), as the outgoing loop does.

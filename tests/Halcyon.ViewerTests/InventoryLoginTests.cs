@@ -35,7 +35,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The inventory skeleton a viewer is given at login (handoff brief 27): the system folders Firestorm 6.6.16
+    /// The inventory skeleton a viewer is given at login: the system folders Firestorm 6.6.16
     /// and later can no longer create are the server's to create.
     /// </summary>
     [TestFixture]

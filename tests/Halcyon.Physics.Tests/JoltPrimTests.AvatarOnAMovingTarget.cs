@@ -6,7 +6,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// A standing avatar on a platform that a script drives with llMoveToTarget (brief 123 item A5, the crossing harness's rider that stayed where it stood). The platform is the harness's: 2 m by 2 m by 0.4 m, wood,
+    /// A standing avatar on a platform that a script drives with llMoveToTarget (the crossing harness's rider that stayed where it stood). The platform is the harness's: 2 m by 2 m by 0.4 m, wood,
     /// rotation locked, buoyancy 1, set physical when the script starts (or physical all along), and given a target every 0.1 s (tau 0.3) that moves along x at the platform's speed (2, 10 and 20 m/s). The scene is
     /// stepped with its driven clock; nothing here needs a viewer. They show that the avatar's ride model carries a standing avatar on such a deck from the first move, however the avatar got on it
     /// (put there, or walked on over the 0.4 m step), so that a rider that stays behind in the viewer harness is not the model's doing (docs/crossings.md, "Why the standing rider was left behind").
@@ -149,7 +149,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// The arrival of a rider (ADR 0050 points 6 and 10, brief 123 item A5): a character made on its ride, in contact with the deck's top as a standing character is (the place it was at is the resting place of a character that
+        /// The arrival of a rider (ADR 0050 points 6 and 10): a character made on its ride, in contact with the deck's top as a standing character is (the place it was at is the resting place of a character that
         /// stood on that deck: nothing is added for clearance), with the ride given (<c>rideOn</c>). The deck is held still, as the region entered holds it for the tenth of a second after its object arrives, and then sets off at the
         /// speed at once: a rider made above it, as it was before, was left behind at 10 and 20 m/s. Asserted: it is on the deck within 0.5 m of its place two seconds on, its dip is at most 0.35 m, and it was never on the ground.
         /// </summary>
@@ -210,7 +210,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(rider.RideRootUuid, Is.EqualTo(deck.Uuid), "and it rides it");
         }
 
-        /// <summary>A rider made on its ride is carried from its first move, and not from its second (ADR 0050 point 6, stage C4's requirement): the ride is given and the deck moves at about 8 m/s already.</summary>
+        /// <summary>A rider made on its ride is carried from its first move, and not from its second (ADR 0050 point 6): the ride is given and the deck moves at about 8 m/s already.</summary>
         [Test]
         public void AnAvatarMadeOnAMovingDeckIsCarriedFromItsFirstStep()
         {
@@ -254,7 +254,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// An avatar made on its ride rides it from the start (ADR 0050 point 5, brief 123 item A5): the character reports the ride before its first move has found the ground, and through the first moves that start where
+        /// An avatar made on its ride rides it from the start (ADR 0050 point 5): the character reports the ride before its first move has found the ground, and through the first moves that start where
         /// the move before found none, until the controller reports the ground. A rider put up to the reach outside the region edge was brought inside by the region when, for a move, it rode nothing with its ground flag held.
         /// </summary>
         [TestCase(0f)]

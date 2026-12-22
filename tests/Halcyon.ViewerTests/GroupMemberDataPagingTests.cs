@@ -12,7 +12,7 @@ using static Halcyon.IntegrationTests.Viewer.GroupTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The member list of a group through <c>GroupMemberData</c> (handoff brief 20 session B item 5): the viewer's paging (<c>page_size</c>, <c>page_start</c>) answers a page in a fixed order, a request with no
+    /// The member list of a group through <c>GroupMemberData</c>: the viewer's paging (<c>page_size</c>, <c>page_start</c>) answers a page in a fixed order, a request with no
     /// page size answers the whole list of a small group, a request is bounded, and who may see the list is unchanged (a member; anyone else sees the owners).
     /// </summary>
     [TestFixture]

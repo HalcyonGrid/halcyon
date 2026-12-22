@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The list of <c>llRezObjectWithParams</c> (handoff brief 105 batch S1-4), read by a pure parser before anything is rezzed. SECURITY: the list is a script's, so every entry is checked: an
+    /// The list of <c>llRezObjectWithParams</c>, read by a pure parser before anything is rezzed. SECURITY: the list is a script's, so every entry is checked: an
     /// identifier this build does not know, a missing or mistyped argument and a number that is not finite refuse the whole list (nothing is rezzed, no no-copy item is used up), an unknown flag bit is
     /// ignored, the start string is cut at 1024 bytes, and a later entry for the same identifier replaces an earlier one.
     /// </summary>

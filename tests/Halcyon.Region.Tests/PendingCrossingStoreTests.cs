@@ -5,7 +5,7 @@ using static Halcyon.Region.CoreModules.ServiceConnectors.Interregion.PendingCro
 
 namespace Halcyon.Region.Tests
 {
-    /// <summary>Handoff brief 64 stage b, item 3: the record of object crossings a sender may cancel (bounded, short-lived, single use, exact object and nonce).</summary>
+    /// <summary>The record of object crossings a sender may cancel (bounded, short-lived, single use, exact object and nonce).</summary>
     [TestFixture]
     public class PendingCrossingStoreTests
     {
@@ -112,7 +112,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_store.Count, Is.EqualTo(Capacity));
         }
 
-        // ---- what is dropped when the store is full (review of brief 64b, item 9) ----------------------------------------------------------
+        // ---- what is dropped when the store is full ----------------------------------------------------------
 
         [Test]
         public void AFloodOfCancelsNeverPushesOutAnHonestCrossingRecord()

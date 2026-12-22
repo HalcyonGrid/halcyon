@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The user data layer's name search against the real MySQL (brief 20 session C review): a text with no letter or digit in it is the pattern <c>LIKE '%'</c> in the statement the layer used to build, and
+    /// The user data layer's name search against the real MySQL: a text with no letter or digit in it is the pattern <c>LIKE '%'</c> in the statement the layer used to build, and
     /// the user server answers whatever the region sends it. Now it finds nothing, and a name still finds its account.
     /// </summary>
     [TestFixture]

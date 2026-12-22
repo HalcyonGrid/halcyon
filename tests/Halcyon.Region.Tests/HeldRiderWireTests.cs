@@ -23,7 +23,7 @@ using ProtoBuf;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A held rider on the wire (ADR 0048 point 3, ADR 0047 point 3; A8 stage 2): the vehicle's <c>ObjectPostMessage</c> field 6 and the <c>X-Halcyon-Held-Riders</c> header. A region of the previous minor ignores the field and sends
+    /// A held rider on the wire (ADR 0048 point 3, ADR 0047 point 3): the vehicle's <c>ObjectPostMessage</c> field 6 and the <c>X-Halcyon-Held-Riders</c> header. A region of the previous minor ignores the field and sends
     /// no header, which reads as "none taken"; the sender never takes more than it sent.
     /// </summary>
     [TestFixture]

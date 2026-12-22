@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// <c>GET</c> and <c>PUT /v1/running-regions/{id}/combat</c> (handoff brief 123 item B6 stage 5, ADR scripting/0010 point 13 and Amendments A5 to A7): the region's combat settings, against a real scene: what is
+    /// <c>GET</c> and <c>PUT /v1/running-regions/{id}/combat</c> (ADR scripting/0010 point 13 and Amendments A5 to A7): the region's combat settings, against a real scene: what is
     /// read, what is set (and nothing else), what is refused, the scopes, that a change is stored in <c>regioncombat</c> and is live at once.
     /// </summary>
     public sealed partial class SimulatorOperationRoutesTests

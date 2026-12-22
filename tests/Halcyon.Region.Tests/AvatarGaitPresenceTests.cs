@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 79b stage 4 (ADR physics/0007 item 8): what the simulator asks of the physics character for a movement: a walk of sqrt(0.25 g L) for the avatar's hip height, flying 15.36 m/s, a jump
+    /// ADR physics/0007 item 8: what the simulator asks of the physics character for a movement: a walk of sqrt(0.25 g L) for the avatar's hip height, flying 15.36 m/s, a jump
     /// as a take-off speed of its own (never a target held up), and a bot's speed modifier multiplying the gait as it multiplied the old walk.
     /// </summary>
     [TestFixture]

@@ -7,7 +7,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79 part 1: "Halcyon before" readings on today's branch, for ADR physics/0007's comparison table: a roll, a slide, a bounce, a fall,
+    /// "Halcyon before" readings on today's branch, for ADR physics/0007's comparison table: a roll, a slide, a bounce, a fall,
     /// a walk, a jump and a step-up, with the production scene and presets. (The push is ADR physics/0005's own measurement and tests.)
     /// Prints; asserts nothing.
     /// </summary>

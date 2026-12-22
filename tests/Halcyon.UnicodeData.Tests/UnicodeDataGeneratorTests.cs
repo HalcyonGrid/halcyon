@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.UnicodeData.Tests
 {
     /// <summary>
-    /// The look-alike data generator (handoff brief 62, part B): the files are parsed as text and nothing in them runs; a line it cannot read stops it with the line's number; the output
+    /// The look-alike data generator (part B): the files are parsed as text and nothing in them runs; a line it cannot read stops it with the line's number; the output
     /// names the Unicode version and the files' dates, is the same for the same input and is refused when the three files are not of one Unicode version.
     /// </summary>
     [TestFixture]

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The table <c>account_terms</c> (core upgrade 24, ADR 0051 decisions 8.2 and 15, brief 123 item C2) against the real MySQL the integration tests share: one row per account and version, the time the database's own
+    /// The table <c>account_terms</c> (core upgrade 24, ADR 0051 decisions 8.2 and 15) against the real MySQL the integration tests share: one row per account and version, the time the database's own
     /// clock gave and how it was accepted; accepting twice keeps the first time and the first way, however many callers race; an earlier version's row stays as the account's history, newest first.
     /// </summary>
     [TestFixture]

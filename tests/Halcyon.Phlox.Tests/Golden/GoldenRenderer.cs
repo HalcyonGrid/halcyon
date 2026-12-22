@@ -20,7 +20,7 @@ namespace PhloxGolden
     /// <summary>
     /// Turns one compilation into the text of a golden file: the listener calls in order, the
     /// intermediate assembly and the compiled script. Kept free of NUnit so the same code can be
-    /// pointed at another build of the compiler (brief 22 compared the 2018-generated parsers).
+    /// pointed at another build of the compiler.
     /// </summary>
     public static class GoldenRenderer
     {

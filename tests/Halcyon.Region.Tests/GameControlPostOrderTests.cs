@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The order of the module's posts (brief 123 item B8 review, finding S3): a state is read under the module's lock and delivered outside it, so a post that another thread overtakes in between must not leave the script
+    /// The order of the module's posts: a state is read under the module's lock and delivered outside it, so a post that another thread overtakes in between must not leave the script
     /// with the older state. The scripts' last event is always the newest state the region took, whichever thread got to the engine first.
     /// </summary>
     [TestFixture]

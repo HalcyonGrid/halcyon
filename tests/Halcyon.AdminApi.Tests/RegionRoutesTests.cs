@@ -18,7 +18,7 @@ using Halcyon.Framework.Communications;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The region definition routes of <c>/v1/regions</c> (handoff brief 11 stage 2) that need no database: what each route needs to be reached, what is refused before anything
+    /// The region definition routes of <c>/v1/regions</c> that need no database: what each route needs to be reached, what is refused before anything
     /// is read (a body or id that is not valid, a caller without the scope, a region token on another port), the OpenAPI document and the docs, the region XML against the website
     /// toolkit's document, and the rules as plain functions. The routes against MySQL are <c>AdminApiRegionRoutesTests</c> in the integration tests.
     /// </summary>
@@ -400,7 +400,7 @@ namespace Halcyon.AdminApi.Tests
         public void TheRegionXmlCarriesTheCountUnderTheOldNameOnlyBecauseItIsTheToolkitsDocument()
         {
             // The document is the toolkit's, pinned byte for byte below; the toolkit and every reader of it know the count as nonphysical_prim_max, and a simulator reads that name
-            // as the count when prim_limit is absent (brief 65), so the new name is not added to it. object_capacity is written as the toolkit writes it, a constant: nothing stores it.
+            // as the count when prim_limit is absent, so the new name is not added to it. object_capacity is written as the toolkit writes it, a constant: nothing stores it.
             string xml = RegionXml.Build(new[] { Welcome() });
             Assert.That(xml, Does.Contain("nonphysical_prim_max=\"15000\""));
             Assert.That(xml, Does.Not.Contain("prim_limit"));
@@ -518,7 +518,7 @@ namespace Halcyon.AdminApi.Tests
         [TestCase("Trailing ", false)]
         [TestCase("Tab\there", false)]
         [TestCase("New\nline", false)]
-        [TestCase("Emoji \U0001F600", true, TestName = "a character outside the BMP is a character (core upgrade 19, brief 62)")]
+        [TestCase("Emoji \U0001F600", true, TestName = "a character outside the BMP is a character (core upgrade 19)")]
         [TestCase("\U0001F600", false, TestName = "one emoji is one character: too short")]
         [TestCase("Bad\uFFFFName", false, TestName = "a non-character U+FFFF")]
         [TestCase("Bad\uFFFENName", false, TestName = "a non-character U+FFFE")]

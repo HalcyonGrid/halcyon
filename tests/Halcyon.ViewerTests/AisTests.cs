@@ -43,7 +43,7 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// AISv3 end to end (ADR inventory/0002; handoff brief 18 item 8): a LibreMetaverse client logged in to a region that
+    /// AISv3 end to end (ADR inventory/0002): a LibreMetaverse client logged in to a region that
     /// hands out the inventory service's URLs, against MySQL. Requests go through LibreMetaverse's AIS client where it has
     /// one, and as raw LLSD where the test needs the response. The region keeps writing over UDP (moves, creates), so
     /// several tests check that what AIS reports and what the region does agree on folder versions.
@@ -513,7 +513,7 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(status, Is.EqualTo(HttpStatusCode.NotFound), "the capability still works after logout\n" + World.Logs());
         }
 
-        // ---- sharing an item to a group (brief 38 stage 4: the service reads osgroupmembership) ----
+        // ---- sharing an item to a group (the service reads osgroupmembership) ----
 
         private static async Task<UUID> MakeGroup(ViewerSession founder)
         {

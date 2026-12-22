@@ -22,7 +22,7 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The access routes of the admin API (ADR 0036 point 9, handoff brief 44 stage B): the role templates, an account's scopes and the holders of a
+    /// The access routes of the admin API (ADR 0036 point 9): the role templates, an account's scopes and the holders of a
     /// scope, over the real core database and an in-process listener. The centrepiece is <see cref="NoRequestGrantsOrRemovesAScopeTheCallerLacks"/>:
     /// for every write route, a caller holding every scope but one that the request would grant or remove is refused with 403 and nothing changes.
     /// The host that serves these routes (the user server; a region serves no accounts, ADR 0040) is in <c>AdminApiUserServerAccessTests</c>.
@@ -89,7 +89,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// Each case of <see cref="NoRequestGrantsOrRemovesAScopeTheCallerLacks"/> makes a template of every scope, and the grantable list is longer with every brief that adds a scope (five routes times
+        /// Each case of <see cref="NoRequestGrantsOrRemovesAScopeTheCallerLacks"/> makes a template of every scope, and the grantable list is longer with every scope that is added (five routes times
         /// each scope: 120 cases now): the database holds at most 100 custom templates, so the ones a test made are removed when it ends.
         /// </summary>
         [TearDown]
@@ -281,7 +281,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AStrayRowOfARemovedConsoleScopeIsRemovedByNameOrByRemoveAllAndIsStillNeverGranted()
         {
-            // Brief 43 stage 5, review 4: a copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and the
+            // A copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and the
             // routes can clear it: no scope beyond access:write is needed (removing a name no one can hold escalates nothing), the name is matched exactly, and granting it stays unknown_scope.
             Guid account = NewAccount();
             m_access.Grant(account, new[] { AdminScopes.AuthLogin, AdminScopes.RegionsRead }, Guid.Empty, null);
@@ -460,7 +460,7 @@ namespace Halcyon.IntegrationTests
             (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Post, "/v1/users/" + account + "/scopes:apply", token, new { template = "observer" });
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
-            // observer: since brief 43 stage 1 it also holds diagnostics:read and jobs:read.
+            // observer: it also holds diagnostics:read and jobs:read.
             Assert.That(Strings(body.GetProperty("granted")), Is.EqualTo(new[] { "access:read", "auth:login", "content:read", "diagnostics:read", "estates:read", "jobs:read", "signup:read", "users:read" }));
             Assert.That(Strings(body.GetProperty("alreadyHeld")), Is.EqualTo(new[] { "regions:read" }));
             Assert.That(Strings(body.GetProperty("skipped")), Is.Empty);
@@ -959,7 +959,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// The centrepiece of the review (brief 44): for each write route and each scope its request would grant or remove, a caller holding every
+        /// The central check: for each write route and each scope its request would grant or remove, a caller holding every
         /// scope the request needs but that one (and <c>access:write</c>, to be let in at all) is refused with 403 and <b>nothing changed</b>: the
         /// account's grants are as they were, and its token still works. A login holds <c>auth:login</c> without carrying it, so the case "lacking
         /// auth:login" is a service token (which cannot hold it). Lacking <c>access:write</c> is refused by the route's own scope check before the

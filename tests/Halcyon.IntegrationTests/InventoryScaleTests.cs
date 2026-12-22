@@ -467,7 +467,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AWriteTheStoreFailsToCommitThroughARealServiceIs503WithTheFixedBodyAndChangesNothing()
         {
-            // Brief 36 stage 3: the real storage throws, the service answers 503 and not the 500 of a bug, and the body carries
+            // The real storage throws, the service answers 503 and not the 500 of a bug, and the body carries
             // nothing of the database.
             UUID cap = UUID.Random();
             await Register(cap, m_a);

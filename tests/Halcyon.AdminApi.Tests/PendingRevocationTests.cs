@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// A permission change made while the token store is away must still revoke the account's tokens (review F4): the hook
+    /// A permission change made while the token store is away must still revoke the account's tokens: the hook
     /// records the revocation with the time of the change, applies it once the store answers, and does so after a restart too.
     /// </summary>
     [TestFixture]
@@ -207,7 +207,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task AStoreThatDoesNotAnswerIsGivenUpOnAfterTheTimeoutAndTheRevocationIsRecorded()
         {
-            // Review F12: the hook runs on the thread that changed the permission; a hung store must not hold it.
+            // The hook runs on the thread that changed the permission; a hung store must not hold it.
             using SteeredTokenStore store = new SteeredTokenStore(new MemoryTokenStore());
             MemoryPendingRevocations durable = new MemoryPendingRevocations();
             using TokenStorePrincipalInvalidator hook = new TokenStorePrincipalInvalidator(store, durable,

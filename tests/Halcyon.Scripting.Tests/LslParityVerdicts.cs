@@ -3,7 +3,7 @@
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The verdict lists of the parity guard (<see cref="LslNameParityGuardTests"/>, handoff brief 105 stage 0): the Second Life names Halcyon does not implement. Each name is in exactly one list.
+    /// The verdict lists of the parity guard (<see cref="LslNameParityGuardTests"/>): the Second Life names Halcyon does not implement. Each name is in exactly one list.
     /// A name that is neither implemented, nor in <see cref="Delayed"/>, nor deprecated in Second Life (Excluded: no work) fails the guard.
     /// </summary>
     internal static class LslParityVerdicts
@@ -16,7 +16,7 @@ namespace Halcyon.Scripting.Tests
             new ParityGroup(
                 "Experiences",
                 "An experience service: experience keys, the experience key-value database, permission grants, and the experience-gated results of other functions.",
-                "A Halcyon experience service (see \"What an experience service would need\" in docs/lsl-coverage.md); a subsystem brief of its own if the owner wants experiences.",
+                "A Halcyon experience service (see \"What an experience service would need\" in docs/lsl-coverage.md); a subsystem of its own if experiences are wanted.",
                 "llAgentInExperience llCreateKeyValue llDataSizeKeyValue llDeleteKeyValue llGetExperienceDetails llGetExperienceErrorMessage llKeyCountKeyValue " +
                 "llKeysKeyValue llReadKeyValue llRequestExperiencePermissions llUpdateKeyValue",
                 "ENV_NOT_EXPERIENCE ENV_NO_EXPERIENCE_LAND ENV_NO_EXPERIENCE_PERMISSION SIT_NOT_EXPERIENCE SIT_NO_EXPERIENCE_PERMISSION XP_ERROR_EXPERIENCES_DISABLED " +
@@ -28,7 +28,7 @@ namespace Halcyon.Scripting.Tests
             new ParityGroup(
                 "Agent environment",
                 "llSetAgentEnvironment and llReplaceAgentEnvironment are experience functions: the script must run in an experience the avatar has granted, and the viewers take one avatar's environment only as an experience's push (GenericMessage PushExpEnvironment, keyed by the experience id).",
-                "Delayed with experiences (owner decision 2026-12-07): built with the experience service, which supplies the consent and the experience id.",
+                "Delayed with experiences: built with the experience service, which supplies the consent and the experience id.",
                 "llReplaceAgentEnvironment llSetAgentEnvironment",
                 "ENV_INVALID_AGENT",
                 ""),
@@ -42,7 +42,7 @@ namespace Halcyon.Scripting.Tests
             new ParityGroup(
                 "Pathfinding",
                 "A navigation mesh builder and a path follower (no navmesh, no character controller driven by paths).",
-                "A navmesh builder for a region (and a pathfinding character in the physics engine); a subsystem brief of its own.",
+                "A navmesh builder for a region (and a pathfinding character in the physics engine); a subsystem of its own.",
                 "llCreateCharacter llDeleteCharacter llEvade llExecCharacterCmd llFleeFrom llGetClosestNavPoint llGetStaticPath llNavigateTo llPatrolPoints llPursue " +
                 "llUpdateCharacter llWanderWithin",
                 "AVOID_CHARACTERS AVOID_DYNAMIC_OBSTACLES AVOID_NONE CHARACTER_ACCOUNT_FOR_SKIPPED_FRAMES CHARACTER_AVOIDANCE_MODE CHARACTER_CMD_JUMP " +
@@ -98,7 +98,7 @@ namespace Halcyon.Scripting.Tests
                 ""),
             new ParityGroup(
                 "Mail to an owner",
-                "llTargetedEmail sends a mail to the address of the object's owner. The grid has no mail service by design: llEmail does nothing unless an operator turns on an SMTP relay (off by default), and the owner's rule is that the instant-message bridge, not mail, is the way to reach a resident outside the world. A function that took the call and sent nothing would drop mail without a word, and one that mailed through an operator's relay would send to an address no script may see on the strength of a rule the wiki leaves open (it does not say whether the address must be verified).",
+                "llTargetedEmail sends a mail to the address of the object's owner. The grid has no mail service by design: llEmail does nothing unless an operator turns on an SMTP relay (off by default), and the instant-message bridge, not mail, is the way to reach a resident outside the world. A function that took the call and sent nothing would drop mail without a word, and one that mailed through an operator's relay would send to an address no script may see on the strength of a rule the wiki leaves open (it does not say whether the address must be verified).",
                 "A grid mail service that mails only addresses their owners confirmed (or the instant-message bridge taking a script's message for its owner), with the wiki's limits: 20 seconds' delay, 500 messages an hour per owner, 4096 bytes in all; then llTargetedEmail and its two constants are added.",
                 "llTargetedEmail",
                 "TARGETED_EMAIL_OBJECT_OWNER TARGETED_EMAIL_ROOT_CREATOR",

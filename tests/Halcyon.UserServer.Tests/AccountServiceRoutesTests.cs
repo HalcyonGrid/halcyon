@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The account service routes (ADR 0051 decision 1.3, brief 123 item C1 stage 1): <c>POST /account-service/v1/&lt;name&gt;</c> on the user server's own port, JSON, behind a secret of its own that is checked from
+    /// The account service routes (ADR 0051 decision 1.3): <c>POST /account-service/v1/&lt;name&gt;</c> on the user server's own port, JSON, behind a secret of its own that is checked from
     /// the headers before the body is read. With no token configured the paths are not there. <c>signup/options</c> says which sign-up modes are in force; the answer is pinned by a golden file.
     /// </summary>
     [TestFixture]
@@ -112,7 +112,7 @@ namespace Halcyon.UserServer.Tests
             Assert.That(new AccountServiceRoutes(new AccountServiceSettings(), modes).Register(http), Is.False);
             Assert.That(http.GetStreamHandlerKeys().Any(k => k.Contains("account-service")), Is.False);
             Assert.That(new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modes).Register(http), Is.True);
-            Assert.That(http.GetStreamHandlerKeys().Count(k => k.Contains("account-service")), Is.EqualTo(1), "one route in stage 1: signup/options");
+            Assert.That(http.GetStreamHandlerKeys().Count(k => k.Contains("account-service")), Is.EqualTo(1), "one route: signup/options");
         }
 
         [Test]
@@ -142,7 +142,7 @@ namespace Halcyon.UserServer.Tests
             Answer unknown = await Post("/no-such-path/at-all", "");
             foreach ((string way, Answer empty, Answer malformed, Answer big) in answers)
             {
-                // Review L5: a refusal is the server's own 404, so a stranger cannot tell that the service is on.
+                // A refusal is the server's own 404, so a stranger cannot tell that the service is on.
                 Assert.That(empty.Status, Is.EqualTo(404), way);
                 Assert.That(malformed.Status, Is.EqualTo(404), way);
                 Assert.That(big.Status, Is.EqualTo(404), "an oversized body is not the answer to a stranger: " + way);
@@ -254,7 +254,7 @@ namespace Halcyon.UserServer.Tests
             Start(configured: new[] { "approval" });
             JsonElement approval = JsonDocument.Parse((await Post(OptionsPath, "{}", Bearer(Token))).Body).RootElement;
 
-            Assert.That(invite.TryGetProperty("ask_note", out _), Is.False, "the answer for the modes of stage 3 is what it was");
+            Assert.That(invite.TryGetProperty("ask_note", out _), Is.False, "the answer for the modes is what it was");
             Assert.That(approval.GetProperty("ask_note").GetBoolean(), Is.True);
         }
 

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// ADR 0037 decision 1: a typed route calls the service or module method directly, never a console command. There is no passthrough any more (brief 43 stage 5: the remote console is removed), so no
+    /// ADR 0037 decision 1: a typed route calls the service or module method directly, never a console command. There is no passthrough (the remote console does not exist), so no
     /// file that serves a route (found by a rule, see <c>RouteFiles</c>) may run a command line: no exception is made. A route file that does not also own console commands may not name the console at all.
     /// </summary>
     [TestFixture]
@@ -40,7 +40,7 @@ namespace Halcyon.AdminApi.Tests
         };
 
         /// <summary>
-        /// Every file that registers or serves an admin API route, found by a rule and not by a list (review 4 of brief 43 stage 5: a hand-kept list had missed
+        /// Every file that registers or serves an admin API route, found by a rule and not by a list (a hand-kept list would miss
         /// <c>SimulatorDiagnosticsRoutes</c>, <c>AdminApiStartup</c> and the route lambdas of the user server and the grid server): all of <c>src/Halcyon.AdminApi</c>, and any other file under
         /// <c>src</c> that names the library (<c>Halcyon.AdminApi</c>) or its route vocabulary (<c>RequireScope</c>, <c>RequireAnyScope</c>, <c>AdminApiRouteGroup</c>).
         /// </summary>

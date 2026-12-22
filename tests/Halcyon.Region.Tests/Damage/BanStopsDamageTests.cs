@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// A ban stops damage, both ways (handoff brief 123 item B6 stage 2, ADR scripting/0010 Amendment A4, a deliberate difference from Second Life): an avatar banned from the parcel it stands on takes no damage there, and
+    /// A ban stops damage, both ways (ADR scripting/0010 Amendment A4, a deliberate difference from Second Life): an avatar banned from the parcel it stands on takes no damage there, and
     /// damage from an avatar banned from the target's parcel (its own collision, or an object it owns) is not delivered. One function answers it, <see cref="DamageRules.BansStopDamage"/>, so that every source of the later
     /// stages asks the same thing.
     /// </summary>

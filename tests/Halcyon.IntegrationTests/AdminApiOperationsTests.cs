@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The typed operations of handoff brief 43 stage 1, end to end and modelled on <see cref="AdminApiConsoleTests"/>: the real grid region (the user, grid and messaging servers beside it), the
+    /// The typed operations, end to end and modelled on <see cref="AdminApiConsoleTests"/>: the real grid region (the user, grid and messaging servers beside it), the
     /// admin API on in the user server and in the region with their tokens in one Valkey container, and an account made as the website toolkit makes one with the <c>administrator</c> template
     /// applied (it gets the new scopes by being applied again, as an upgraded grid's operator would; nothing relies on an upgrade). <c>process/restart</c> ends the process with exit code 63,
     /// <c>process/shutdown</c> with 64, a countdown is a job that can be cancelled, a repeated key does not run twice, a token without the scope gets the same 403 and a revoked token the same 401.

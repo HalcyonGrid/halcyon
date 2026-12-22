@@ -10,7 +10,7 @@ using Halcyon.Physics.Tests.Spike79;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79 part 1, spike S5: does Jolt's ApplyBuoyancyImpulse float the region's prims cleanly in a sea of 1025 kg/m^3? The binding has only the
+    /// Does Jolt's ApplyBuoyancyImpulse float the region's prims cleanly in a sea of 1025 kg/m^3? The binding has only the
     /// surface-plane form, so reading j (the volume that displaces is the volume that has mass) is fed through its buoyancy ratio:
     /// buoyancy = rho_sea x V_displacing / m, Jolt taking the fluid's density as buoyancy x m / V_shape. Two drags in the water are compared:
     /// (A) Jolt's own terms (linear 0.5, angular 0.01, its documented "approx." values), (B) Jolt's drag off and S4's face model with seawater for

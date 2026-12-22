@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The admin API login must count the spellings of a name that is no account's as it counts those of an account (a review of 2026-12-16): the user table reads accents and case as one name, so a caller must not tell
+    /// The admin API login must count the spellings of a name that is no account's as it counts those of an account: the user table reads accents and case as one name, so a caller must not tell
     /// the accounts from the other names by whether a variant of a name it failed at shares the counter. The same script runs against a real name and an unknown one and the two observations are held equal.
     /// </summary>
     [TestFixture]

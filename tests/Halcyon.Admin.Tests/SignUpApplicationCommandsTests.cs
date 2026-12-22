@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// The <c>sign-up</c> commands of the approval queue (ADR 0051 decisions 6 and 14, brief 123 item C1 stage 4): list the applications, read one, approve and reject, each the request the API's route takes, and a note
+    /// The <c>sign-up</c> commands of the approval queue (ADR 0051 decisions 6 and 14): list the applications, read one, approve and reject, each the request the API's route takes, and a note
     /// that an applicant typed is cleaned before it is printed (it is a stranger's text: it may carry a terminal escape). <c>CommandTableTests</c> holds every command to the API's document and the docs' route table.
     /// </summary>
     [TestFixture]
@@ -117,7 +117,7 @@ namespace Halcyon.Admin.Tests
             Assert.That(handler.Sent, Is.Empty);
         }
 
-        // The whole note (review N3)
+        // The whole note
 
         [Test]
         public async Task ApplicationShowsTheWholeNoteUpTo500CharactersAsItsHelpSaysAndAListStillCutsIt()
@@ -148,7 +148,7 @@ namespace Halcyon.Admin.Tests
             Assert.That(read.Out, Does.Contain(new string('x', 300)).And.Contain("done"));
         }
 
-        // Rejecting in bulk (review M1)
+        // Rejecting in bulk
 
         [Test]
         public async Task RejectApplicationsIsDestructiveNeedsAStateAndPostsTheFilterToTheBulkRoute()

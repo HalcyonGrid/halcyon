@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// A user server with <c>[TwoFactor] enabled</c> off and any <b>confirmed</b> two-factor row does not start (the owner's decision of 2026-12-11, ADR 0051 decision 12, brief 123 item C5 stage 2): ignoring the rows
+    /// A user server with <c>[TwoFactor] enabled</c> off and any <b>confirmed</b> two-factor row does not start (ADR 0051 decision 12): ignoring the rows
     /// would let a password alone into those accounts. It says how many accounts have one, never which, and the way out: switch it on again and reset those accounts. A begun (unconfirmed) key does not count, a switch that is
     /// on asks nothing, and a store that cannot be read stops the start as well (nothing can be said of the accounts).
     /// </summary>

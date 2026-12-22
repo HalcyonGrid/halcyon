@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// Handoff brief 123 item M1, where the hooks sit. The scene says when something that shows on the map was changed and stored (<c>EventManager.OnMapTileTainted</c>, <c>OnObjectsStored</c>); the
+    /// Where the hooks sit. The scene says when something that shows on the map was changed and stored (<c>EventManager.OnMapTileTainted</c>, <c>OnObjectsStored</c>); the
     /// environment state says when it has stored or removed a row. None of them does more than note the change: the work of sending is another thread's.
     /// </summary>
     [TestFixture]

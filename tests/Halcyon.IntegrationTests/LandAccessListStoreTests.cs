@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A parcel's pass and ban lists in the region database (handoff brief 123 item L1, region upgrade 7, ADR 0047), against MySQL: an entry keeps the time it expires across a store and a load
+    /// A parcel's pass and ban lists in the region database (region upgrade 7, ADR 0047), against MySQL: an entry keeps the time it expires across a store and a load
     /// (<c>landaccesslist.Expires</c>, seconds since 1970 UTC, NULL for an entry that does not expire), an entry that has expired is neither written nor loaded, and an entry a region of 10.0.x wrote (the three old
     /// columns, no time) loads as one that does not expire. Run by <c>mise run test:integration</c>, filter <c>LandAccessListStoreTests</c>.
     /// </summary>

@@ -8,7 +8,7 @@ using Halcyon.Framework.Metrics;
 namespace Halcyon.Simulator.Tests.Metrics
 {
     /// <summary>
-    /// The guard on the metrics catalog (ADR 0038 point 4; brief 45 stage A item 3). docs/metrics.md is a contract with operators, whose
+    /// The guard on the metrics catalog (ADR 0038 point 4). docs/metrics.md is a contract with operators, whose
     /// dashboards and alerts are written against the names, kinds, units and attributes in it. This fails when an instrument in a
     /// metrics class is not in the catalog, when the catalog names one that does not exist, when a name, kind or unit differs, and when
     /// <c>MetricsExport</c> listens to a meter no class owns or a class's meter is not listened to.

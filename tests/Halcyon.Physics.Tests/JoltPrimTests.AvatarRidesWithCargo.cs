@@ -6,7 +6,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Review of brief 79d: an avatar riding a moving platform is not thrown by what moves with the platform (a rail, a wall, cargo): its speed in the exchange of a prim's hit is its own and the floor's.
+    /// An avatar riding a moving platform is not thrown by what moves with the platform (a rail, a wall, cargo): its speed in the exchange of a prim's hit is its own and the floor's.
     /// A wall that moves into it relative to the deck still pushes it.
     /// </summary>
     public partial class JoltPrimTests

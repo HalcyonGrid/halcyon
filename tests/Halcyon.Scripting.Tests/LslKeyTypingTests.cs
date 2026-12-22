@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// UUID-looking strings stay strings (handoff brief 69, the owner's decision of 2026-11-23: no automatic heuristic conversion). <c>llGetListEntryType</c> says <c>TYPE_KEY</c> for an entry that is a key by
+    /// UUID-looking strings stay strings (no automatic heuristic conversion). <c>llGetListEntryType</c> says <c>TYPE_KEY</c> for an entry that is a key by
     /// its type in the script (a key variable, a <c>(key)</c> cast, a key constant, a function that returns a key) or that a function of the host answers as a key, and <c>TYPE_STRING</c> for every string,
     /// whatever its text looks like: through every list operation, and for what the list functions of the host build. The Second Life answers come from the beta-grid checks <c>17-gltf</c> (a UUID-looking
     /// <c>llGetRenderMaterial</c> answer is a string in a list; an override's texture is a key; what is not overridden is the empty string) and <c>08-lsl-json</c> (a UUID-looking JSON string is a string).

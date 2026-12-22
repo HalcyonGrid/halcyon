@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests.WebSession
 {
     /// <summary>
-    /// <c>[WebSession]</c> as the user server reads it (ADR 0051 decisions 2 and 10, brief 123 item C4 stage 1): the switch is off, plain http is not allowed, a sign-in token lives 120 seconds and a session 12 hours; a value
+    /// <c>[WebSession]</c> as the user server reads it (ADR 0051 decisions 2 and 10): the switch is off, plain http is not allowed, a sign-in token lives 120 seconds and a session 12 hours; a value
     /// that is not a switch or is out of range stops the start-up and names the key, never what was typed.
     /// </summary>
     [TestFixture]

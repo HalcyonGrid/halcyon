@@ -17,8 +17,8 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests.WebSession
 {
     /// <summary>
-    /// <c>session/sign-in</c> and <c>session/sign-in-code</c> (ADR 0051 decision 10, the note of 2026-12-15, brief 123 item C6): the password is the viewer login's (same gate and counters), every failure is one answer, the second step is
-    /// reachable only through the first and asks the viewer login's own second-factor check, and the session that comes of it is of kind Page and ends by every rule the brief lists.
+    /// <c>session/sign-in</c> and <c>session/sign-in-code</c> (ADR 0051 decision 10, the note of 2026-12-15): the password is the viewer login's (same gate and counters), every failure is one answer, the second step is
+    /// reachable only through the first and asks the viewer login's own second-factor check, and the session that comes of it is of kind Page and ends by every rule.
     /// </summary>
     [TestFixture]
     public sealed class WebSignInServiceTests
@@ -250,7 +250,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         [Test]
         public void TheNamesSlowingDoesNotHoldBackASignInSoAKnownNameAndAnUnknownOneAnswerAlike()
         {
-            // The throttle holds a failed answer back by 200 ms for every failure past the first, up to 5 s, by the account when the name is one and by its spelling when it is not (review M2 of item C6).
+            // The throttle holds a failed answer back by 200 ms for every failure past the first, up to 5 s, by the account when the name is one and by its spelling when it is not.
             m_login.Throttle = new LoginThrottle(m_counters, new ThrottleLimits(12, 1000, TimeSpan.FromMinutes(15)) { DelayAfterNameFailures = 1, DelayStep = TimeSpan.FromMilliseconds(200), DelayMax = TimeSpan.FromSeconds(5) }, "viewer");
             System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
@@ -279,7 +279,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         [Test]
         public void TheVariantsOfAnUnknownNameAreThrottledAsThoseOfARealNameAre()
         {
-            // A visitor must not tell the accounts from the other names by how the throttle counts a spelling (a review of 2026-12-16): the same script, three wrong tries at one spelling and then an accent variant and a case variant
+            // A visitor must not tell the accounts from the other names by how the throttle counts a spelling: the same script, three wrong tries at one spelling and then an accent variant and a case variant
             // of it, gives the same answers and the same counting for a real name and for an unknown one. (This page never holds an answer back, so its slowing is not in the answer; the counting is.)
             m_login.ByCollation = true;
             List<((int, string), bool)> Run(string first, string last, string[] variants)
@@ -378,7 +378,7 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(SignIn("Alice", "Jones").Outcome, Is.EqualTo("refused"));
             int right = m_users.StorageReads.Count;
 
-            Assert.That((wrong, right), Is.EqualTo((1, 1)), "one read of a row either way (review L8 of item C6)");
+            Assert.That((wrong, right), Is.EqualTo((1, 1)), "one read of a row either way");
         }
 
         [Test]

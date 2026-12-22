@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The classified advertisement's minimum price is told in the grid's own currency symbol (brief 53 D1): the alert used to carry the old
+    /// The classified advertisement's minimum price is told in the grid's own currency symbol: the alert used to carry the old
     /// InWorldz symbol as a literal, whatever the grid set.
     /// </summary>
     [TestFixture]

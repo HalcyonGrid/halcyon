@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What <c>llGetPrimitiveParams([PRIM_TYPE])</c> answers for a sculpt or a mesh is what <c>llSetPrimitiveParams</c> takes back (handoff brief 123 item B1b): the type, mesh (5) included, and the read-only
+    /// What <c>llGetPrimitiveParams([PRIM_TYPE])</c> answers for a sculpt or a mesh is what <c>llSetPrimitiveParams</c> takes back: the type, mesh (5) included, and the read-only
     /// animated mesh flag (<c>PRIM_SCULPT_FLAG_ANIMESH</c>, 32) that a read adds and a write must neither store in the sculpt type nor turn on or off. Found by the check of what <c>docs/lsl-coverage.md</c> said of
     /// "letting a mesh type through", which the code did not do: a mesh read as 5 (37 when animated) was stored as a sphere sculpt.
     /// </summary>

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A user server with <c>[TwoFactor] enabled</c> off over a core database that holds a confirmed two-factor row does not start (the owner's decision of 2026-12-11, ADR 0051 decision 12, brief 123 item C5 stage 2):
+    /// A user server with <c>[TwoFactor] enabled</c> off over a core database that holds a confirmed two-factor row does not start (ADR 0051 decision 12):
     /// the process exits with the configuration code (1) and one sentence that says how many accounts have a second factor and the way out, never which account. The decision is a unit test (TwoFactorSwitchOffTests);
     /// this is that the real process asks, in the real database, and what the operator sees. Each test has a core database of its own, so no other test is affected by the row.
     /// </summary>

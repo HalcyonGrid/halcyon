@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Once a transfer has committed, nothing after it may turn the payment into an exception (handoff brief 117, review finding F1). The balance notification reads the balance on a new connection and
+    /// Once a transfer has committed, nothing after it may turn the payment into an exception. The balance notification reads the balance on a new connection and
     /// the viewer's send can fail: with the charge made first, an exception there left the buyer charged and the thing not delivered (a parcel, a classified, a mesh upload) or told a script that money
     /// that moved had not. Each test below is one payer, run against a stand-in database whose plain reads fail after the first commit.
     /// </summary>

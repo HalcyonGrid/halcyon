@@ -14,10 +14,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Money moves once or not at all, against MySQL (handoff brief 117). Every "process" below is an <c>AvatarCurrency</c> of its own on connections of its own, as region processes are, and the claims are
+    /// Money moves once or not at all, against MySQL. Every "process" below is an <c>AvatarCurrency</c> of its own on connections of its own, as region processes are, and the claims are
     /// the ones that only the database's row locks can keep: no balance goes below zero however many payers race, a crossing pair of payments does not lose one, a failure between the two rows of a transfer leaves
-    /// nothing, a balance above 2^31 reads correctly, and the cached total of an account is what its rows sum to afterwards. Needs Docker (the grid's MySQL): <b>written for the controller to run, not run by the
-    /// worker</b>.
+    /// nothing, a balance above 2^31 reads correctly, and the cached total of an account is what its rows sum to afterwards. Needs Docker (the grid's MySQL): <b>needs a run by hand</b>.
     /// </summary>
     [TestFixture]
     public class AvatarCurrencyMoneyMovesOnceIntegrationTests
@@ -208,7 +207,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(currency.CurrentBalance(rich), Is.EqualTo(4500000000L - int.MaxValue));
         }
 
-        // ---- core upgrade 21's economy part (brief 117 stage 4): a missing balance row is an empty one, and rows are 64-bit
+        // ---- core upgrade 21's economy part: a missing balance row is an empty one, and rows are 64-bit
 
         [Test]
         public void AnAccountThatNeverTookPartInAPaymentHasNoRowAndPaysAsAnEmptyOneAndReadsZero()
@@ -226,7 +225,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TwentyPaymentsToTheSameNewPayeeFromSeparateProcessesAreAllMadeAndAllCounted()
         {
-            // D5 and review F6 at the level of the module: the payee has no row. The transfer makes it (an autocommit INSERT IGNORE before its transaction) and only then locks, so no locking read touches a
+            // At the level of the module: the payee has no row. The transfer makes it (an autocommit INSERT IGNORE before its transaction) and only then locks, so no locking read touches a
             // missing key (a gap lock under REPEATABLE READ), and the upsert trigger adds to the row. No payment is a deadlock victim and none is lost from the cached total. No retry is allowed here.
             UUID payee = NewAccount();
             UUID[] payers = Enumerable.Range(0, 20).Select(_ => NewAccount()).ToArray();
@@ -245,7 +244,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void FirstPaymentsBetweenManyDifferentNewAccountsAtTheSameMomentAreAllMade()
         {
-            // Review F6: first touches of different new accounts used to lock the same gap and deadlock each other.
+            // First touches of different new accounts do not lock the same gap and deadlock each other.
             UUID[] payers = Enumerable.Range(0, 20).Select(_ => NewAccount()).ToArray();
             UUID[] payees = Enumerable.Range(0, 20).Select(_ => NewAccount()).ToArray();
             foreach (UUID payer in payers)

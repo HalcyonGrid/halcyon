@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGetSimStats</c> and the <c>SIM_STAT_*</c> (handoff brief 123 item B2, batch S1-5, function table 627): the region answers what it measures under its own metric names (docs/metrics.md) and 0.0 for the
+    /// <c>llGetSimStats</c> and the <c>SIM_STAT_*</c> (function table 627): the region answers what it measures under its own metric names (docs/metrics.md) and 0.0 for the
     /// rest. Measured: agents (root and child), active scripts, unacknowledged bytes, packets in and out a second, the frame's and the <c>other</c> phase's length, the script time a frame. Not measured, so 0:
     /// everything about physics, the network and image segments, agent updates and script events a second, asset transfers, the spare, sleep, pump and AI times, the share of scripts and characters stepped.
     /// </summary>

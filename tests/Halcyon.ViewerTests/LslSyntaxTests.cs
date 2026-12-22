@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The script editor's syntax file through a real simulator, as the viewer fetches it (handoff brief 20 session C item 7, docs/script-editor-syntax.md; Firestorm <c>llsyntaxid.cpp</c>): the simulator
+    /// The script editor's syntax file through a real simulator, as the viewer fetches it (docs/script-editor-syntax.md, Firestorm <c>llsyntaxid.cpp</c>): the simulator
     /// features carry <c>LSLSyntaxId</c>, the two capabilities answer the file generated from Phlox's tables, the id is a hash of the file (so a viewer's cached copy is keyed by content), and a flood is cut.
     /// </summary>
     [TestFixture]

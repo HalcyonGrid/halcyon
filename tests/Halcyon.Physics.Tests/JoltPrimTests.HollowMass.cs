@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79a stage 2: the mass of a hollow prim is its hollowed volume times its density (ADR physics/0007, reading j), also where the collision shape is one solid hull
+    /// The mass of a hollow prim is its hollowed volume times its density (ADR physics/0007, reading j), also where the collision shape is one solid hull
     /// (a box or cylinder hollowed to 0.94 or more, ADR physics/0006: its mass was a solid's).
     /// </summary>
     public partial class JoltPrimTests

@@ -18,9 +18,9 @@ using TokenBucket = Halcyon.Region.ClientStack.LindenUDP.TokenBucket;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A circuit's outbound queue (handoff brief 123, a neighbouring region's content arriving minutes late): the limits it keeps, how each kind of drop is reported, and how long the Task queue takes to run
+    /// A circuit's outbound queue (a neighbouring region's content arriving minutes late): the limits it keeps, how each kind of drop is reported, and how long the Task queue takes to run
     /// empty at the throttles a viewer gives a root agent and a child agent. The queue holds reliable packets to 1.5 times <c>MAX_TOTAL_QUEUE_SIZE</c> (4 MiB) and drops every packet after that, an
-    /// acknowledgement as much as an update, and a dropped reliable packet is never resent (it has no sequence number yet). <see cref="OverridePacingTests"/> is why a region's PBR messages no longer get there.
+    /// acknowledgement as much as an update, and a dropped reliable packet is never resent (it has no sequence number yet). <see cref="OverridePacingTests"/> is why a region's PBR messages do not get there.
     /// </summary>
     [TestFixture]
     public class OutboundQueueTests

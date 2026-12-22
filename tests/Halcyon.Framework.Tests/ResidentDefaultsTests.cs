@@ -7,9 +7,9 @@ using Halcyon.Framework.Communications.Services;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The defaults a resident sees on a grid that set nothing say Halcyon (ADR 0039, brief 46 stage B): the grid's name, one welcome
+    /// The defaults a resident sees on a grid that set nothing say Halcyon (ADR 0039): the grid's name, one welcome
     /// text for every login path (the user server's own default is the same constant in code), the login page's title and the
-    /// library's name (it is "Library": a viewer translates that exact name, so the brief's "Halcyon Library" was not used). An operator's setting still wins everywhere it did.
+    /// library's name (it is "Library": a viewer translates that exact name, so "Halcyon Library" is not used). An operator's setting still wins everywhere it did.
     /// </summary>
     [TestFixture]
     [NonParallelizable] // LoginService reads files from the working directory
@@ -113,7 +113,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheUserServersCurrencySymbolIsHalUnlessTheFileSaysOtherwise()
         {
-            // Brief 53 D1: the login response tells the viewer the grid's symbol (it showed OS$ when none was sent), and the default is the same text the region's messages use.
+            // The login response tells the viewer the grid's symbol (it showed OS$ when none was sent), and the default is the same text the region's messages use.
             Assert.That(ConfigSettings.DefaultCurrencySymbol, Is.EqualTo("hal$"));
             Assert.That(UserServerFile("Library", string.Empty).CurrencySymbol, Is.EqualTo("hal$"), "a file with no currency_symbol");
             Assert.That(UserServerFile("Library", "    currency_symbol=\"Elsewhere$\"\n").CurrencySymbol, Is.EqualTo("Elsewhere$"), "an operator's symbol wins");

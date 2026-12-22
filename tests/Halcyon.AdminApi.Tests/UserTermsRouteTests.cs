@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// <c>GET /v1/users/{id}/terms</c> (ADR 0051 decisions 8 and 14, brief 123 item C2; <c>users:read</c>): the version the grid asks for now, whether the account accepted it, and every version it accepted with the time and how
+    /// <c>GET /v1/users/{id}/terms</c> (ADR 0051 decisions 8 and 14, <c>users:read</c>): the version the grid asks for now, whether the account accepted it, and every version it accepted with the time and how
     /// (sign-up, login or the account page), newest first. Nothing else of the account: an operator reads this to answer "did this resident agree, and to what".
     /// </summary>
     [TestFixture]

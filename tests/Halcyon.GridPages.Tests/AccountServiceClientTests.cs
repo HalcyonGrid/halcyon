@@ -142,7 +142,7 @@ namespace Halcyon.GridPages.Tests
             }
         }
 
-        // The approval queue (ADR 0051 decision 6, brief 123 item C1 stage 4)
+        // The approval queue (ADR 0051 decision 6)
 
         [Test]
         public async Task OptionsSayWhetherANoteIsAskedForAndAskIfTheServiceSaysNothing()

@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Terrain
 {
     /// <summary>
-    /// The region's terrain materials in memory and the one writer of their row (handoff brief 61 stage T2, ADR 0043 points 1 and 3, <see cref="TerrainMaterialService"/>): loaded when the region starts,
+    /// The region's terrain materials in memory and the one writer of their row (ADR 0043 points 1 and 3, <see cref="TerrainMaterialService"/>): loaded when the region starts,
     /// store first and then memory, a change that changes nothing writes nothing, a store failure leaves memory as it was and is reported, and a table that cannot be read says so once and turns the
     /// feature off. It holds no permission and no asset rule: those are its callers'.
     /// </summary>
@@ -314,7 +314,7 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(m_store.RegionSettingsStores, Is.EqualTo(settingsStores), "regionsettings is not written");
         }
 
-        // ---- the write is outside the lock readers take (review of brief 61 stage b; EnvironmentState was restructured the same way)
+        // ---- the write is outside the lock readers take (EnvironmentState was restructured the same way)
 
         private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 

@@ -11,10 +11,10 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Animated mesh (handoff brief 15, session 2; docs/animated-mesh.md). What the viewer's source says it sends and reads, done by the harness's client: the Animated Mesh checkbox
+    /// Animated mesh (docs/animated-mesh.md). What the viewer's source says it sends and reads, done by the harness's client: the Animated Mesh checkbox
     /// is an <c>ObjectExtraParams</c> with type 0x70 and a four-byte flag word (<c>LLVOVolume::setExtendedMeshFlags</c>, <c>LLExtendedMeshParams</c>); the region sends it back in the
     /// extra parameters of the object's updates to everyone; and a script's animation reaches each viewer as an <c>ObjectAnimation</c> (<c>process_object_animation</c>). What a viewer
-    /// draws, an animesh pet walking, is the owner's check in a viewer; a mesh rigged to a skeleton is not something the harness has.
+    /// draws, an animesh pet walking, is a manual check in a viewer; a mesh rigged to a skeleton is not something the harness has.
     /// </summary>
     [TestFixture]
     public class AnimatedMeshTests
@@ -292,7 +292,7 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(started.Sequences[0], Is.GreaterThan(0));
 
             await pet.Command("names");
-            // A built-in animation is listed by its key as a string, as Second Life does (brief 67 item 3, the beta grid's 15-animesh cases), not by its name.
+            // A built-in animation is listed by its key as a string, as Second Life does (the beta grid's 15-animesh cases), not by its name.
             await LoginTests.WaitFor(() => pet.Owner.HasHeard("names:" + Walk), "the script to list what it runs (the built-in WALK, by its key)");
 
             // A viewer that arrives later is told what runs as it is sent the object.

@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The material document checker (handoff brief 17 stage b, ADR 0042 point 3): what a material asset or a <c>gltf_json</c> override may hold, what is kept, clamped and dropped, the override rule, and the
+    /// The material document checker (ADR 0042 point 3): what a material asset or a <c>gltf_json</c> override may hold, what is kept, clamped and dropped, the override rule, and the
     /// canonical form Halcyon writes. The viewer-shaped assets below are written by hand from the viewer's own functions (<c>LLGLTFMaterial::setFromModel</c>, <c>writeToModel</c>,
     /// <c>setFromTexture</c>, <c>writeToTexture</c>, <c>getOverrideLLSD</c>), not made by the code under test. Every reason is a fixed phrase: a test holds that none carries the input.
     /// </summary>
@@ -633,7 +633,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(GltfMaterialDocument.TryReadAsset(bad, out _, out _), Is.False, "invalid UTF-8");
         }
 
-        // ---- the bytes a stock 7.2.5 viewer sends (brief 91) ----
+        // ---- the bytes a stock 7.2.5 viewer sends ----
         // LLBufferedAssetUploadInfo::prepareUpload in Firestorm_Release_7.2.5.81788 writes `mContents.length() + 1` bytes, the std::string's terminating NUL included, so a buffered upload (a material's
         // asset among them) ends in one 0x00 after the map's closing brace; 7.3.0 (Linden's "Stop appending NUL bytes to buffered asset uploads", 2026-11-02) writes `length()`. Second Life accepts both, so
         // Halcyon must. The map is a std::map, so the keys come sorted: data, type, version. Both bodies below are the whole file the viewer posts, written out byte for byte from

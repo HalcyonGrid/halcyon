@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The admin API's login with two-factor login on (ADR 0051 decisions 12.9 and 14, brief 123 item C5 stage 2): after the password has passed, <c>POST /v1/auth/login</c> asks for <c>code</c>; missing or wrong it is <c>401</c>
+    /// The admin API's login with two-factor login on (ADR 0051 decisions 12.9 and 14): after the password has passed, <c>POST /v1/auth/login</c> asks for <c>code</c>; missing or wrong it is <c>401</c>
     /// <c>second_factor_required</c> and no token is made; a recovery code works; a remembered computer's <c>mfa_hash</c> does not count here; an account without a second factor is unchanged and a <c>code</c> it sends is ignored.
     /// A code is checked only for a login that would otherwise succeed (a wrong password, or an account without <c>auth:login</c>, answers as before and spends nothing), through the same limits as the viewer's login: a locked second
     /// factor is <c>429</c> with <c>Retry-After</c>, one that cannot be read is <c>503</c>.

@@ -25,7 +25,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Argon2id password storage (ADR 0021, handoff brief 13) against MySQL: the real user data layer, the real user manager and the real
+    /// Argon2id password storage (ADR 0021) against MySQL: the real user data layer, the real user manager and the real
     /// login service's check, with accounts written the way a website toolkit writes them (WebsiteAccountTests' helpers). The canaries in
     /// WebsiteAccountTests still pass unchanged; these are the new behaviour.
     /// </summary>
@@ -220,7 +220,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheLoginThrottleCountsAnAccountWhateverAccentAndCaseTheNameIsWrittenIn()
         {
-            // Review F3: the users table's collation reads "Eve" and "Éve" as one name, so the throttle must not count them apart.
+            // The users table's collation reads "Eve" and "Éve" as one name, so the throttle must not count them apart.
             string last = WebsiteAccountTests.UniqueSurname();
             UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Eve", last, Password, "eve-" + last + "@example.org");
             TestLoginService login = Login();
@@ -315,7 +315,7 @@ namespace Halcyon.IntegrationTests
         public void ABlockedAccountCannotUseAWebLoginKeyEither()
         {
             Account account = Register();
-            // The key is the stored one: the login checks the column, not the copy of the profile it was handed (brief 123 item C3 stage 0).
+            // The key is the stored one: the login checks the column, not the copy of the profile it was handed.
             UUID key = UUID.Random();
             Sql("UPDATE users SET webLoginKey = @key WHERE UUID = @id", account, ("@key", key.ToString()));
             UserProfileData profile = s_users.GetUserByUUID(account.Id);
@@ -557,7 +557,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("after the upgrade")), Is.True);
         }
 
-        // ---- the permission-change hook (ADR 0019 point 3; review F5): its call sites must call it ----
+        // ---- the permission-change hook (ADR 0019 point 3): its call sites must call it ----
 
         private sealed class Recorder : IPrincipalInvalidator
         {
@@ -602,7 +602,7 @@ namespace Halcyon.IntegrationTests
         public void AGodLevelChangeRevokesNothingBecauseAnAdminApiTokenDoesNotDependOnIt()
         {
             // ADR 0036: a token's scopes are the account's granted scopes, so a god-level change (an in-world power) changes nothing about a
-            // token, and UpdateUserProfile no longer reads the stored level before every update.
+            // token, and UpdateUserProfile does not read the stored level before every update.
             Account account = Register();
             TestUserManager manager = new TestUserManager(s_users, Cheap());
             Recorder recorder = Record(out IPrincipalInvalidator before);
@@ -656,7 +656,7 @@ namespace Halcyon.IntegrationTests
             }
         }
 
-        // ---- the viewer login's throttle, as LoginService uses it (review F5) ----
+        // ---- the viewer login's throttle, as LoginService uses it ----
 
         private sealed class SpyCounters : IThrottleCounters
         {
@@ -665,7 +665,7 @@ namespace Halcyon.IntegrationTests
             /// <summary>The counters are away: every call throws.</summary>
             public bool Throw { get; set; }
 
-            /// <summary>The counters are reachable but do not answer: every call hangs (review F12).</summary>
+            /// <summary>The counters are reachable but do not answer: every call hangs.</summary>
             public bool Hang { get; set; }
 
             private void Check()
@@ -739,13 +739,13 @@ namespace Halcyon.IntegrationTests
             Assert.That(TryLogin(login, account, "wrong 2", s_homeAddress), Is.EqualTo(FailedMessage()));
 
             Assert.That(IsTooMany(TryLogin(login, account, Password, s_homeAddress)), Is.True, "the right password, from the address that has used up its tries");
-            Assert.That(IsTooMany(TryLogin(login, account, Password, s_otherAddress)), Is.False, "the owner's own address is not touched (review F1)");
+            Assert.That(IsTooMany(TryLogin(login, account, Password, s_otherAddress)), Is.False, "the owner's own address is not touched");
         }
 
         [Test]
         public void AnUnknownNamesAccentAndCaseVariantsShareACounterAsARealNamesDoAgainstTheRealTable()
         {
-            // A visitor must not tell the accounts from the other names by how the throttle counts a spelling (a review of 2026-12-16). With the real user table the database gives the key of a name that is no account's.
+            // A visitor must not tell the accounts from the other names by how the throttle counts a spelling. With the real user table the database gives the key of a name that is no account's.
             string last = WebsiteAccountTests.UniqueSurname();
             UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Eve", last, Password, "eve-" + last + "@example.org");
             Account real = new Account { Id = id, First = "Eve", Last = last };
@@ -787,7 +787,7 @@ namespace Halcyon.IntegrationTests
         public void AWarmNameCacheAnswersAnOddSpellingAsAColdOneDoesAndItsLoginIsCountedAsAColdOnesIsAgainstTheRealTable()
         {
             // A by-name lookup used the cache for spellings the database does not match (the whole name in the first name, a leading space, letters the invariant upper-casing joins), so such a login was counted by the account
-            // while the cache was warm and as an unknown name while it was cold (a review of 2026-12-16). Storage decides now: every spelling gets the answer, and the count, a cold cache gives.
+            // while the cache was warm and as an unknown name while it was cold. Storage decides now: every spelling gets the answer, and the count, a cold cache gives.
             string last = WebsiteAccountTests.UniqueSurname();
             UUID id = WebsiteAccountTests.RegisterLikeTheWebsite("Iris", last, Password, "iris-" + last + "@example.org");
             Account exact = new Account { Id = id, First = "Iris", Last = last };
@@ -859,7 +859,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AViewerLoginPastTheBoundOnLoginsBeingCheckedIsToldTheServerIsBusyAndIsNotCountedAsAFailure()
         {
-            // Review F10: every slot taken; the login is refused at once, whatever its password, and costs its address nothing.
+            // Every slot taken; the login is refused at once, whatever its password, and costs its address nothing.
             Account account = Register();
             TestLoginService login = Login();
             login.Throttle = ViewerThrottle(new SpyCounters(), 1);
@@ -885,7 +885,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AViewerLoginDoesNotWaitOnCountersThatAreReachableButDoNotAnswer()
         {
-            // Review F12: "viewer logins never depend on the store" holds for a store that is down; for one that hangs, each throttle
+            // "viewer logins never depend on the store" holds for a store that is down; for one that hangs, each throttle
             // call is now bounded, then the login goes ahead unthrottled.
             Account account = Register();
             TestLoginService login = Login();

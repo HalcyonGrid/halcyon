@@ -16,8 +16,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Brief 79a stage 6 (brief 79, "Stored data"): an object restored from any store behaves as it did when the same version stored it. Eight objects (a boat held by llSetBuoyancy(1.0), a block of a custom
-    /// density, a sheet of a custom density, a vehicle, a prim whose friction, density and gravity were set from the viewer's panel, an object hovering by llSetForce, and, from brief 79c, a sheet that does
+    /// Stored data: an object restored from any store behaves as it did when the same version stored it. Eight objects (a boat held by llSetBuoyancy(1.0), a block of a custom
+    /// density, a sheet of a custom density, a vehicle, a prim whose friction, density and gravity were set from the viewer's panel, an object hovering by llSetForce, and, a sheet that does
     /// not feel the wind and a sheet whose six air and sea controls are all set) are stored and restored through every path
     /// (the database column's bytes, the object XML an archive, the assets in it and the inventory fallback write, the Thoosa snapshot of the inventory and of a crossing, a duplicate, a phantom toggle,
     /// physics turned off and on) and, ten seconds of simulated time later, each is where a copy that was never stored is. The last two stand in a gale of 12 m/s (the others are in still air), so that a

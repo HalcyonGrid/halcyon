@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Framework.Tests.Security
 {
-    /// <summary>The bound on logins checked at once (review F10).</summary>
+    /// <summary>The bound on logins checked at once.</summary>
     [TestFixture]
     public class LoginGateTests
     {

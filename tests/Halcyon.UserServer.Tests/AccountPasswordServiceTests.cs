@@ -21,9 +21,9 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>account/password</c> of the account service (ADR 0051 decision 11, brief 123 item C4 stage 3): a resident changes its own password on the account page. The resident is the account the session value belongs to
+    /// <c>account/password</c> of the account service (ADR 0051 decision 11): a resident changes its own password on the account page. The resident is the account the session value belongs to
     /// (never one the body names); the current password is asked again, through the login's gate and throttle; the new password follows the rules of an account; and the change is <b>the one password path</b> of
-    /// the user data layer, so the web login key is cleared with the password and every browser session of the account ends. Two-factor login (item C5) has not merged: no code is asked.
+    /// the user data layer, so the web login key is cleared with the password and every browser session of the account ends. No code is asked.
     /// </summary>
     [TestFixture]
     public sealed class AccountPasswordServiceTests

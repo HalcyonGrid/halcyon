@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// <see cref="UserProfileManager.LookUpUserProfile"/> (brief 123 item A5, fix 2): a null that is an answer ("there is no such account") is told from one that is not (the store or the user server could not
+    /// <see cref="UserProfileManager.LookUpUserProfile"/> (fix 2): a null that is an answer ("there is no such account") is told from one that is not (the store or the user server could not
     /// be asked). A region remembers an owner as unknown only on the first.
     /// </summary>
     [TestFixture]

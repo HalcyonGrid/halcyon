@@ -10,7 +10,7 @@ using static Halcyon.IntegrationTests.OfflineTestSupport;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// What the grid pages process reads from the grid's core database (brief 39 decision 5, stage 1 item 4): the registered regions and the two counts,
+    /// What the grid pages process reads from the grid's core database: the registered regions and the two counts,
     /// over the real MySQL, with the real definition in process on a free port. The database is shared by every test of this project, so the assertions are
     /// about the rows this test made (at least these), not about totals.
     /// </summary>

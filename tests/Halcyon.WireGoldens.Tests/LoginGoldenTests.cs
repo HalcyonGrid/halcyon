@@ -21,7 +21,7 @@ namespace Halcyon.WireGoldens.Tests
     /// The viewer login (Golden/login/): the request a viewer sends, read as the login service reads it, and every answer the login service gives, as the bytes a viewer's parser sees
     /// (<c>XmlRpcWire.SerializeToUtf8</c>, which the HTTP servers send). The answer is built in Hashtables, whose member order differs from process to process, so the recorded
     /// bytes have the members in name order (<see cref="Golden.SortMembers"/>); every other byte is exactly as sent. A viewer reads the members by name.
-    /// The terms-of-service answer (<c>reason</c> <c>tos</c>, brief 123 item C2) is recorded here too, as the answer alone and as the login service gives it; the three refusals of the second factor (<c>mfa_challenge</c>, <c>mfa_locked</c>, <c>mfa_unavailable</c>, brief 123 item C5 stage 2) and the success that carries <c>mfa_hash</c> are recorded too, and a viewer's <c>token</c> and <c>mfa_hash</c> are read from the wire as the login service reads them.
+    /// The terms-of-service answer (<c>reason</c> <c>tos</c>) is recorded here too, as the answer alone and as the login service gives it; the three refusals of the second factor (<c>mfa_challenge</c>, <c>mfa_locked</c>, <c>mfa_unavailable</c>) and the success that carries <c>mfa_hash</c> are recorded too, and a viewer's <c>token</c> and <c>mfa_hash</c> are read from the wire as the login service reads them.
     /// </summary>
     [TestFixture]
     public class LoginGoldenTests
@@ -130,7 +130,7 @@ namespace Halcyon.WireGoldens.Tests
         [Test]
         public void TheSuccessfulAnswerOfAGridWithTheWebSessionOnCarriesTheSignInUrlAndToken()
         {
-            // ADR 0051 decision 10 (brief 123 item C4 stage 1): two members more, only with the switch on; answer-success.xml above is the answer with it off and has neither.
+            // ADR 0051 decision 10: two members more, only with the switch on; answer-success.xml above is the answer with it off and has neither.
             LoginResponse login = SuccessfulLogin();
             login.OpenIdUrl = "https://grid.example.org/session";
             login.OpenIdToken = "token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
@@ -140,7 +140,7 @@ namespace Halcyon.WireGoldens.Tests
         [Test]
         public void TheSuccessfulAnswerAfterACodeCarriesTheMfaHashAsOneMoreMember()
         {
-            // ADR 0051 decision 12.6 (brief 123 item C5 stage 2): one member more, only after a login that passed with a code; answer-success.xml above has none.
+            // ADR 0051 decision 12.6: one member more, only after a login that passed with a code; answer-success.xml above has none.
             LoginResponse login = SuccessfulLogin();
             login.MfaHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
             Golden.CheckText("login/answer-success-mfa-hash.xml", Sent(login.ToXmlRpcResponse()));
@@ -233,7 +233,7 @@ namespace Halcyon.WireGoldens.Tests
             TestLogin restricted = new TestLogin { Account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 }, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted, MinimumLevel = 200 };
             Golden.CheckText("login/service-logins-restricted.xml", Sent(restricted.XmlRpcLoginMethod(ViewerRequest("Test", "User", true), Home)));
 
-            // With the terms asked at login (brief 123 item C2): a right password, no acceptance, and the viewer's first attempt (agree_to_tos false).
+            // With the terms asked at login: a right password, no acceptance, and the viewer's first attempt (agree_to_tos false).
             TestLogin terms = new TestLogin { Account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 }, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted };
             terms.Terms = new AccountTerms(new NoAcceptances(), new[] { "login" }, () => "2026-12-09", "https://grid.example/terms", null);
             Golden.CheckText("login/service-terms-required.xml", Sent(terms.XmlRpcLoginMethod(ViewerRequest("Test", "User", true, agreeToTos: false), Home)));
@@ -280,7 +280,7 @@ namespace Halcyon.WireGoldens.Tests
         }
 
         /// <summary>
-        /// <c>agree_to_tos</c> as a viewer writes it is a boolean (<c>&lt;boolean&gt;1&lt;/boolean&gt;</c>); a lenient client may send a string or an integer (brief 123 item C2, forgiving input): each spelling of true is read
+        /// <c>agree_to_tos</c> as a viewer writes it is a boolean (<c>&lt;boolean&gt;1&lt;/boolean&gt;</c>); a lenient client may send a string or an integer (forgiving input): each spelling of true is read
         /// from the wire as true, each spelling of false as false, and the answer to a login that did not agree is the recorded one.
         /// </summary>
         [TestCase("<boolean>1</boolean>", true)]

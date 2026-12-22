@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The security review of the link sound batch (handoff brief 105, 2026-11-30), through the real compiler, the real VM and the real <see cref="SoundModule"/>, against clients that
+    /// The security checks of the link sound batch, through the real compiler, the real VM and the real <see cref="SoundModule"/>, against clients that
     /// record what a viewer would be sent: a volume that is not a number (NaN, an infinity) reaches no viewer and is never stored, a radius is held to a range, a triggered sound limited to a box
     /// with a corner that is not a number is heard by nobody, and one object cannot send more than Second Life's 22 sounds a second.
     /// </summary>

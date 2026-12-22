@@ -13,7 +13,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The mask of the events a prim's scripts handle (<see cref="ScriptEvents"/>, handoff brief 123 item L1, second fix). It is an <c>int</c> flags enum, and <c>1 &lt;&lt; 32</c> and <c>1 &lt;&lt; 33</c> are <c>1</c> and
+    /// The mask of the events a prim's scripts handle (<see cref="ScriptEvents"/>, second fix). It is an <c>int</c> flags enum, and <c>1 &lt;&lt; 32</c> and <c>1 &lt;&lt; 33</c> are <c>1</c> and
     /// <c>2</c> in C# (an int shift count is masked to five bits), so <c>bot_update</c> and <c>transaction_result</c> were the same bits as <c>attach</c> and <c>state_exit</c>: a script with a <c>bot_update</c> handler marked
     /// its prim as having an <c>attach</c> handler. The mask is held in memory only (each script's mask in the part, aggregated), so no stored or wire form carries the bit numbers.
     /// </summary>
@@ -97,7 +97,7 @@ namespace Halcyon.Scripting.Tests
         {
             ScriptEvents mask = MaskOf("default { on_death() { } }");
 
-            Assert.That(mask, Is.EqualTo(ScriptEvents.on_death), "the one free bit, 1 << 27 (handoff brief 123 item B6 stage 2): the prim knows which of its scripts want to hear of a death");
+            Assert.That(mask, Is.EqualTo(ScriptEvents.on_death), "the one free bit, 1 << 27: the prim knows which of its scripts want to hear of a death");
             Assert.That((int)ScriptEvents.on_death, Is.EqualTo(1 << 27));
         }
 
@@ -109,7 +109,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That((mask & ScriptEvents.on_death) != 0, Is.False);
         }
 
-        /// <summary>The bit number of each event before the mask was widened to a <c>long</c> (handoff brief 123 item B6 stage 3): each is a number a prim's scripts and the scene have read since the mask was an <c>int</c>.</summary>
+        /// <summary>The bit number of each event before the mask was widened to a <c>long</c>: each is a number a prim's scripts and the scene have read since the mask was an <c>int</c>.</summary>
         private static readonly (string Name, int Bit)[] TheBitsOfTheIntMask =
         {
             ("attach", 0), ("state_exit", 1), ("timer", 2), ("touch", 3), ("collision", 4), ("collision_end", 5), ("collision_start", 6), ("control", 7),

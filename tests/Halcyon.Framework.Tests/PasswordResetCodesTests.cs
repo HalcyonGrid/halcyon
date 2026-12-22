@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The password reset code an operator makes (ADR 0051 decision 9, brief 123 item C3 stage 1): the shape of an invitation code, kept only as its SHA-256, one per account (a second replaces the first), good for a day unless
+    /// The password reset code an operator makes (ADR 0051 decision 9): the shape of an invitation code, kept only as its SHA-256, one per account (a second replaces the first), good for a day unless
     /// the grid says otherwise (one hour to a week), refused for an account the caller may not take over and for a god account, compared in fixed time.
     /// </summary>
     [TestFixture]

@@ -98,7 +98,7 @@ namespace Halcyon.GridInit.Tests
         {
             GridAnswers a = Answers.Make(("emit", "helm"));
 
-            Assert.That(a.Problems, Has.Some.Contains("brief 26 stage 4"));
+            Assert.That(a.Problems, Has.Some.Contains("needs a Helm chart"));
             Assert.That(a.EmitCompose, Is.False);
         }
 

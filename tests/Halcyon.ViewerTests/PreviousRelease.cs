@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// An earlier release's own simulator, for the crossing harness's earlier neighbours (handoff brief 123 item A9, docs/crossings.md "Crossings with an older neighbour"): the release's <c>halcyon-&lt;tag&gt;-linux-x64.tar.gz</c> from its GitHub
+    /// An earlier release's own simulator, for the crossing harness's earlier neighbours (docs/crossings.md "Crossings with an older neighbour"): the release's <c>halcyon-&lt;tag&gt;-linux-x64.tar.gz</c> from its GitHub
     /// release, fetched with <c>gh</c> (as the rolling-upgrade test fetches its seed), checked against the release's <c>SHA256SUMS</c>, extracted, and kept under <c>artifacts/crossing-previous/&lt;tag&gt;/</c>: the network is needed once. The archive
     /// is self-contained (its own runtime), so its <c>Halcyon</c> program is run as it is, as a child process, against the test world's grid servers: that is a region of that release beside this build's regions, which is what a grid in the middle of
     /// an upgrade (ADR 0047) has. The release's container image (<c>ghcr.io/halcyongrid/halcyon-simulator:&lt;tag&gt;</c>) would need the world's services to be reached from inside a container; the archive does not.

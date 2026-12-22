@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What the review of the forwarding of a script's events at a crossing (handoff brief 123 A6) found: replies of a module the regions of a process share, an object that comes back to the region it left, the order in which
+    /// What the forwarding of a script's events at a crossing must get right: replies of a module the regions of a process share, an object that comes back to the region it left, the order in which
     /// the events of a script arrive, and a reply that is for every script of a prim.
     /// </summary>
     [TestFixture]

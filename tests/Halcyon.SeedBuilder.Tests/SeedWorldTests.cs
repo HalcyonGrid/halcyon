@@ -27,7 +27,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The seed world of the Compose test grid (handoff brief 32): built from the sources in the repository, written as archives, and loaded into a scene the way a region loads them at start-up.
+    /// The seed world of the Compose test grid: built from the sources in the repository, written as archives, and loaded into a scene the way a region loads them at start-up.
     /// </summary>
     [TestFixture]
     [NonParallelizable]

@@ -12,7 +12,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The statistics packet the viewer's statistics bar reads is a contract with the viewer (ADR 0038; brief 45): 21 stat blocks, each
+    /// The statistics packet the viewer's statistics bar reads is a contract with the viewer (ADR 0038): 21 stat blocks, each
     /// with its ID and a value derived from what the scene reported, and the same whatever the metrics read. The expected values are
     /// worked out from the reporter's own rules (a three second interval; most counts are per second, the packets in are not divided).
     /// </summary>

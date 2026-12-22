@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The script editor's syntax file, <c>LSLSyntax</c> and <c>ScriptDefinitions</c> (handoff brief 20 session C item 7, <c>docs/script-editor-syntax.md</c>; Firestorm
+    /// The script editor's syntax file, <c>LSLSyntax</c> and <c>ScriptDefinitions</c> (<c>docs/script-editor-syntax.md</c>; Firestorm
     /// <c>llsyntaxid.cpp</c>, <c>llkeywords.cpp</c>): <b>generated from Phlox's own tables</b>, so the editor knows what Halcyon compiles. These tests read the generated file back as a viewer does and hold
     /// every function, alias, constant and event of the tables to it: <b>a function added to the tables without reaching the file fails here</b>.
     /// </summary>

@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Database.Tests
 {
     /// <summary>
-    /// Region upgrade 7, <c>landaccesslist-expires</c> (handoff brief 123 item L1): one new column, <c>landaccesslist.Expires</c> (the moment an entry of a parcel's pass or ban list stops counting, seconds since 1970
+    /// Region upgrade 7, <c>landaccesslist-expires</c>: one new column, <c>landaccesslist.Expires</c> (the moment an entry of a parcel's pass or ban list stops counting, seconds since 1970
     /// UTC as <c>bigint</c>, nullable, last in the table, NULL meaning the entry does not expire), added the way ADR 0047 point 2 allows a minor's script to (looked up first, <c>ALGORITHM=INSTANT</c>), and nothing
     /// else. A region of 10.0.x writes the table by naming its three columns and leaves the new one NULL. The script is above the line of 10 in <c>majors.toml</c> (4), so the rules of what a minor's script may do
     /// apply to it (<see cref="AdditiveScriptRules"/>); the base dump says the same column and records the step. The upgrade against a real MySQL is <c>HalcyonDatabaseToolTests</c>.

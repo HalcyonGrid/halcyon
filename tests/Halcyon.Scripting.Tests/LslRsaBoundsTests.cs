@@ -20,7 +20,7 @@ using BigInteger = Org.BouncyCastle.Math.BigInteger;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The cost bounds of <c>llSignRSA</c> and <c>llVerifyRSA</c> (the independent review of brief 105 batch S1-2, finding B1): a private key whose CRT parts, private exponent or public exponent are larger than
+    /// The cost bounds of <c>llSignRSA</c> and <c>llVerifyRSA</c>: a private key whose CRT parts, private exponent or public exponent are larger than
     /// an honest key's is refused before any big-integer work (the call is synchronous on the script thread: a 14500-bit part held it for 10 seconds), a key that is honest still signs and verifies in every form
     /// the code reads, and the work an owner (and a region) can ask of the script thread is rate limited.
     /// </summary>
@@ -80,7 +80,7 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>
-        /// Calls the function with a key that must be turned away before any big-integer work (the review measured 0.7 to 10 seconds of it: the call is synchronous on the script thread). What is asserted is the
+        /// Calls the function with a key that must be turned away before any big-integer work (unbounded, it takes 0.7 to 10 seconds: the call is synchronous on the script thread). What is asserted is the
         /// work and not the time it took, which says as much about the machine: the refusal comes from the key's structure, so the library's key object (the check of the modulus, the exponentiation) is never
         /// made, and the one message is the refusal's.
         /// </summary>
@@ -97,7 +97,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(api.RsaLibraryKeysMade, Is.EqualTo(made), "the library's key was not made: no big-integer work was done for a key that is refused on its structure");
         }
 
-        // ---- oversized private key parts: the review's probes
+        // ---- oversized private key parts: probes
 
         [TestCase(4096)]
         [TestCase(8192)]

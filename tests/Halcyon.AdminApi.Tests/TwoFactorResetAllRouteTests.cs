@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The operator's reset of every account's second factor (owner's decision of 2026-12-11, brief 123 item C5 stage 2): <c>POST /v1/users/two-factor/reset-all</c> (<c>users:write</c>). A grid that turns the switch off
+    /// The operator's reset of every account's second factor: <c>POST /v1/users/two-factor/reset-all</c> (<c>users:write</c>). A grid that turns the switch off
     /// with second factors in use does not start, and the way out is to switch it on again and reset those accounts. The rule of the per-account reset applies to each account: the caller must hold every scope the account holds,
     /// and an account the caller cannot reset is skipped and counted, never silently. Each reset ends the account's browser sessions and admin tokens as the single reset does.
     /// </summary>

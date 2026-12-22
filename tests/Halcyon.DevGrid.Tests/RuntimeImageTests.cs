@@ -55,7 +55,7 @@ namespace Halcyon.DevGrid.Tests
         }
 
         /// <summary>
-        /// The images are built for linux/amd64 and linux/arm64 (owner decision, 2026-11-18): the release build asks the bake file for
+        /// The images are built for linux/amd64 and linux/arm64: the release build asks the bake file for
         /// both platforms, the bake file takes them from PLATFORMS (a local build has none: docker cannot --load a manifest list), and
         /// the Dockerfile publishes for the image's own platform on the build machine, so no emulation is needed to build either.
         /// </summary>
@@ -80,7 +80,7 @@ namespace Halcyon.DevGrid.Tests
         }
 
         /// <summary>
-        /// The instant-message bridge is experimental and shelved (brief 41), so it is not a release artifact (brief 65, R9): the
+        /// The instant-message bridge is experimental and shelved, so it is not a release artifact: the
         /// default bake group (what the release workflow pushes) leaves it out, the target and its Dockerfile stage stay so it can be
         /// built by name, the "all" group (what test:containers builds, because the container tests run the bridge overlay) is the
         /// default plus the bridge, and the release archive does not publish it.

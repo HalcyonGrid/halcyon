@@ -336,7 +336,7 @@ namespace Halcyon.Region.Tests
             Assert.That(holder.Engine.Posts, Is.Empty);
         }
 
-        /// <summary>Review of brief 123 item B8, finding N5: a region that passed the avatar on keeps no state of it, or a ride that comes back (B, C, B) would be given the old one by a script's load-time post.</summary>
+        /// <summary>A region that passed the avatar on keeps no state of it, or a ride that comes back (B, C, B) would be given the old one by a script's load-time post.</summary>
         [Test]
         public void ARegionThatPassedTheAvatarOnKeepsNoControllerStateOfIt()
         {

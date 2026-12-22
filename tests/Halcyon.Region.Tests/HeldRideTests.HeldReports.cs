@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What a region tells the user server about the avatars it holds (ADR 0048 points 5 and 6; A8 stage 4): <c>agent_held</c> at the acceptance, <c>agent_session_ended</c> where the session ends for certain, a drop by
+    /// What a region tells the user server about the avatars it holds (ADR 0048 points 5 and 6): <c>agent_held</c> at the acceptance, <c>agent_session_ended</c> where the session ends for certain, a drop by
     /// <c>logoff_user</c> that reaches a child, a parked circuit and a pointer as well, and the messages a held session ended with going to the offline store. The user server is a recording fake.
     /// </summary>
     public partial class HeldRideTests

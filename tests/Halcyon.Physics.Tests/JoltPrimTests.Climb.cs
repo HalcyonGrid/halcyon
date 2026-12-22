@@ -9,7 +9,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 113 session 1 (ADR physics/0009 sections 2 and 3): the PROBE of a climb, through the real character in a real scene. The probe is a query: it says where a jump at a ledge would take the
+    /// ADR physics/0009 sections 2 and 3: the PROBE of a climb, through the real character in a real scene. The probe is a query: it says where a jump at a ledge would take the
     /// avatar, or why not, and moves nothing. The motion is session 2's. The avatar faces +X at (100, 128) with its surface 0.05 m from a face at x = 100.25; the three bodies are the lightest, the
     /// middle and the heaviest sliders' (hip heights 0.608, 1.006 and 1.404 m).
     /// </summary>

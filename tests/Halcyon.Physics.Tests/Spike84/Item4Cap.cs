@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike84
 {
     /// <summary>
-    /// Brief 84 item 4: the 256-hull cap (<c>JoltPrim.MAX_DYNAMIC_COMPLEXITY</c>) as it behaves. Each step writes its own result line before the next begins, so a native crash is recorded at the step that caused it.
+    /// The 256-hull cap (<c>JoltPrim.MAX_DYNAMIC_COMPLEXITY</c>) as it behaves. Each step writes its own result line before the next begins, so a native crash is recorded at the step that caused it.
     /// <list type="bullet">
     /// <item><see cref="LinkPastTheCap"/> (4a): a physical root with children linked on one at a time past 256 hulls, then fall and rest, then unlink and relink attached and unattached children.</item>
     /// <item><see cref="MakePhysicalAtOnce"/> (4b): a non-physical set of N parts made physical in one go, and what is left after a refusal.</item>
@@ -34,7 +34,7 @@ namespace Halcyon.Physics.Tests.Spike84
             JoltPrim root = prims[0];
             List<string> warnings = new List<string>();
             root.OnComplexityError += message => { lock (warnings) warnings.Add(message); };
-            // brief 85: a child left out of the body is told once for a link, with the count, on its own event
+            // A child left out of the body is told once for a link, with the count, on its own event
             root.OnChildrenLeftOut += count => { lock (warnings) warnings.Add("left out: " + count); };
 
             // linked one at a time, each waited for, as a script or a viewer link of one prim after another does

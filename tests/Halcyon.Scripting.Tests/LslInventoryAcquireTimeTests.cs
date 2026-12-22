@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGetInventoryAcquireTime</c> (handoff brief 123 item B1b, ADR scripting/0005, function table 626): the time an item came to this prim as <c>YYYY-MM-DDThh:mm:ssZ</c> in UTC, as Second Life
+    /// <c>llGetInventoryAcquireTime</c> (ADR scripting/0005, function table 626): the time an item came to this prim as <c>YYYY-MM-DDThh:mm:ssZ</c> in UTC, as Second Life
     /// documents; an item with no recorded time answers an empty string (the value does not exist, and none is made up); a missing item is an error on the debug channel and an empty string; no delay.
     /// </summary>
     [TestFixture]

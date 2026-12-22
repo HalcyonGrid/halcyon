@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// Handoff brief 123 item M1, the rules: the service lists in <c>info.pushNotifyEvents</c> what it wants (<c>ValidatedPrimDBUpdate</c>, <c>TerrainUpdate</c>, <c>EnvironmentUpdate</c>) and in
+    /// The rules: the service lists in <c>info.pushNotifyEvents</c> what it wants (<c>ValidatedPrimDBUpdate</c>, <c>TerrainUpdate</c>, <c>EnvironmentUpdate</c>) and in
     /// <c>pCodesToIgnore</c> the prim codes it does not. <c>Environment</c> is sent only when <c>EnvironmentUpdate</c> is advertised (an older service answers 400 to it); region start and stop always are.
     /// </summary>
     [TestFixture]

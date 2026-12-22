@@ -5,9 +5,9 @@
 # Levels: Measured (run in Second Life), Documented (the wiki or C99), Recalled (an issue's report), Known.
 # Source: harness suite parity 1, Second Life Server 2026-10-21.39669442371 (Main channel not recorded), region Great
 # Controversy, Firestorm 7.2.5, 2026-11-19; every case here is Measured. 62 cases asked and answered, self-test passed.
-# Cases cast-027 to cast-029 (and the Documented ones after them) were added by the LSL alignment of 2026-11-23 (handoff brief 67): suite json 1, run on the Second Life beta grid (sl-beta) on 2026-11-23, case lines l2j-0098 to l2j-0100 and l2j-0127 to l2j-0129 (llList2Json of (float)"nan", "inf", "-inf": Second Life wrote [nan], [inf], [-inf] and {"key":nan} and so on, so the cast gave NaN and the infinities; the cast itself was not printed, the list's own text was). The spellings below them are Documented: C99 strtod reads inf, infinity and nan(chars) in any case after an optional sign, as it reads the hexadecimal floats above.
+# Cases cast-027 to cast-029 (and the Documented ones after them) were added by the LSL alignment of 2026-11-23: suite json 1, run on the Second Life beta grid (sl-beta) on 2026-11-23, case lines l2j-0098 to l2j-0100 and l2j-0127 to l2j-0129 (llList2Json of (float)"nan", "inf", "-inf": Second Life wrote [nan], [inf], [-inf] and {"key":nan} and so on, so the cast gave NaN and the infinities; the cast itself was not printed, the list's own text was). The spellings below them are Documented: C99 strtod reads inf, infinity and nan(chars) in any case after an optional sign, as it reads the hexadecimal floats above.
 # A line with a fourth column is a known difference: LslParityTests pins Halcyon's answer (green) and has an Explicit test
-# that expects Second Life's. The decision on each is the owner's (align, keep, look further); when it is taken the fourth
+# that expects Second Life's. A decision on each is pending (align, keep, look further); when it is taken the fourth
 # column goes (Halcyon aligned) or the line moves to a record that keeps the difference.
 cast-001|(float)|s:42	f:42.0	Measured
 cast-002|(float)|s:1.5	f:1.5	Measured

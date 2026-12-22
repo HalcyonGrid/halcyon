@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// Collisions as a source of damage and the region's limits (handoff brief 123 item B6 stage 4, ADR scripting/0010 points 6, 9 and 13 and Amendments A1, A3, A4, A6 and A8): a prim whose damage is not 0 delivers it
+    /// Collisions as a source of damage and the region's limits (ADR scripting/0010 points 6, 9 and 13 and Amendments A1): a prim whose damage is not 0 delivers it
     /// when it touches an avatar where damage is on, or an object that takes damage events, and is then deleted whole, with no collision event for its scripts; the rez flags act; <c>damage_limit</c>,
     /// <c>damage_throttle</c> and <c>hal_heal_throttle</c> bound what is applied. The collision arrives as the physics thread sends it (<see cref="SceneObjectPart.PhysicsCollision"/>); nothing changes until the
     /// region's frame (<see cref="DamageModule.Tick"/>).
@@ -762,13 +762,13 @@ namespace Halcyon.Region.Tests.Damage
             m_world.Hit(avatar, -15f, part: rock.UUID);
             Assert.That(avatar.Presence.Health, Is.EqualTo(30f), "5 of the 15");
             m_world.Hit(avatar, -15f, part: other.UUID);
-            Assert.That(avatar.Presence.Health, Is.EqualTo(30f), "the bound is the target's: another healer shares the 20 and the 20 are spent (review of the damage build, finding M2)");
+            Assert.That(avatar.Presence.Health, Is.EqualTo(30f), "the bound is the target's: another healer shares the 20 and the 20 are spent");
             m_world.Advance(1001);
             m_world.Hit(avatar, -15f, part: rock.UUID);
             Assert.That(avatar.Presence.Health, Is.EqualTo(45f), "a second later it is allowed again");
         }
 
-        // ---- a collision the avatar forwards is not the object's own touch (finding L2)
+        // ---- a collision the avatar forwards is not the object's own touch
 
         [Test]
         public void AWornObjectThatDiesOnCollisionIsNotDeletedWhenItsWearerBumpsAPrim()
@@ -814,7 +814,7 @@ namespace Halcyon.Region.Tests.Damage
             Assert.That(Gone(controller), Is.False);
         }
 
-        // ---- the physics thread does no ban check (finding L4)
+        // ---- the physics thread does no ban check
 
         [Test]
         public void ABannedAvatarsTouchIsDecidedByTheFrameAndNotThePhysicsThread()

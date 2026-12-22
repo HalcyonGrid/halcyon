@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// <c>halcyon-admin login</c> with two-factor login on (ADR 0051 decisions 12.9 and 14, brief 123 item C5 stage 2): the code is never an option's value (<c>--code-env</c>, <c>--code-file</c> or a prompt without echo), is
+    /// <c>halcyon-admin login</c> with two-factor login on (ADR 0051 decisions 12.9 and 14): the code is never an option's value (<c>--code-env</c>, <c>--code-file</c> or a prompt without echo), is
     /// sent only when given or asked for, and is asked for when the server answers <c>second_factor_required</c> and there is a terminal to ask at; the login is then sent once more with it, never more than once. And the operator's
     /// <c>user reset-all-two-factor</c>, which asks before anything is sent.
     /// </summary>

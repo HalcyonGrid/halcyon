@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Framework.Tests
 {
-    /// <summary>A capability that answers more than one verb at its URL (ExtEnvironment: GET, PUT and DELETE, handoff brief 16) leaves nothing behind when it is removed.</summary>
+    /// <summary>A capability that answers more than one verb at its URL (ExtEnvironment: GET, PUT and DELETE) leaves nothing behind when it is removed.</summary>
     [TestFixture]
     public class CapsHandlersVerbTests
     {

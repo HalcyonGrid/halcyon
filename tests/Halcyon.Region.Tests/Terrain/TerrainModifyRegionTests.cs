@@ -26,7 +26,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Terrain
 {
     /// <summary>
-    /// The <c>ModifyRegion</c> capability (handoff brief 61 stage T3, ADR 0043 point 6, Firestorm <c>llpbrterrainfeatures.cpp</c>: <c>queryRegionCoro</c>, <c>modifyRegionCoro</c>): <c>GET</c> is the
+    /// The <c>ModifyRegion</c> capability (ADR 0043 point 6, Firestorm <c>llpbrterrainfeatures.cpp</c>: <c>queryRegionCoro</c>, <c>modifyRegionCoro</c>): <c>GET</c> is the
     /// region's four override maps for any agent that holds the capability; <c>POST</c> is the estate manager's, from a root agent, one rate-limit unit before the body is parsed, exactly four
     /// maps, all four or none. Through the real permissions module with <c>serverside_object_permissions</c> set.
     /// </summary>

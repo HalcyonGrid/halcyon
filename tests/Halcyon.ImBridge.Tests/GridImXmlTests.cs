@@ -11,7 +11,7 @@ using Halcyon.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The wire of the region's two offline URLs (brief 41 stage 0 hypothesis H5, stage 1 item 4). The fixtures are the exact bytes the region's offline client
+    /// The wire of the region's two offline URLs. The fixtures are the exact bytes the region's offline client
     /// (<c>LegacyOfflineClient</c>, what <c>OfflineMessageModule</c> uses for <c>OfflineMessageURL</c>) writes for <c>SaveMessage</c> and <c>RetrieveMessages</c>, captured by
     /// running that client against a listener: <c>text/xml</c>, a UTF-8 byte order mark, <c>XmlSerializer</c>'s element names and namespace declarations, the id of an
     /// agent as <c>&lt;UUID&gt;&lt;Guid&gt;</c>, a base64 <c>binaryBucket</c>, a <c>Position</c> with <c>X</c>, <c>Y</c> and <c>Z</c> children. The replies are what the module accepts: it deserialises
@@ -123,7 +123,7 @@ namespace Halcyon.ImBridge.Tests
             }
         }
 
-        // ---- the whole message (stage 2: the service upstream and a phone's message to an offline avatar) ------------------------------------------------------------
+        // ---- the whole message (the service upstream and a phone's message to an offline avatar) ------------------------------------------------------------
 
         [Test]
         public void TheWholeOfTheFixtureIsReadFieldByField()

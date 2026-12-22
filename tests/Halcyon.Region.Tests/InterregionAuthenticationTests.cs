@@ -18,9 +18,9 @@ using XmlRpcCore;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, items 2 to 4, on a real region's HTTP server and a raw socket: every interregion endpoint answers <c>401</c> from the headers alone when the grid key is missing or
+    /// On a real region's HTTP server and a raw socket: every interregion endpoint answers <c>401</c> from the headers alone when the grid key is missing or
     /// wrong (the test declares a huge body and never sends it: a handler that reads first would hang), <c>413</c> for a body over its bound once the key is right, and a failing handler never returns an
-    /// exception's text or a stack trace. The headline of the review, a region on the default key, is covered by the key tests (<c>GridKeySettingsTests</c>, <c>GridKeyStartupTests</c>).
+    /// exception's text or a stack trace. A region on the default key is covered by the key tests (<c>GridKeySettingsTests</c>, <c>GridKeyStartupTests</c>).
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -81,7 +81,7 @@ namespace Halcyon.Region.Tests
         [TestCase("PUT")]
         public async Task ObjectOneIsNotServedAnyMoreWhateverIsSent(string method)
         {
-            // handoff brief 64 stage b: the XML object rez had no sender and rezzed anything for the holder of the key; it is gone, with its "rez this item as an attachment" call. An answer of 404
+            // The XML object rez had no sender and rezzed anything for the holder of the key; it is gone, with its "rez this item as an attachment" call. An answer of 404
             // comes for a small body, and nothing is registered under the path.
             byte[] body = Encoding.UTF8.GetBytes("{}");
             (int withKey, _) = await RawHttp.Send(_port, method, ObjectOne, Headers(Key, body.Length, "application/json"), body);
@@ -315,7 +315,7 @@ namespace Halcyon.Region.Tests
             Assert.That(((XmlRpcStreamHandler)handler).Authorize, Is.Not.Null);
             Assert.That(((XmlRpcStreamHandler)handler).MaxRequestBytes, Is.GreaterThan(0));
 
-            // Nothing in this repository sends the ping, so the region no longer answers it (handoff brief 64 follow-up, item 3).
+            // Nothing in this repository sends the ping, so the region no longer answers it.
             Assert.That(_server.GetXmlRPCHandler("check"), Is.Null);
             Assert.That(_server.TryFindStreamHandler("POST", Util.XmlRpcRequestPrefix("check"), out IRequestHandler _), Is.False, "the check method is gone");
         }

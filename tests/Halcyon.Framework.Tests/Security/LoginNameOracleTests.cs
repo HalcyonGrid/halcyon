@@ -15,7 +15,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.Security
 {
     /// <summary>
-    /// A visitor must not be able to tell which names are accounts by how the login throttle counts them (a review of 2026-12-16). The user table reads the spellings of a name that differ by accents and case as one name, so
+    /// A visitor must not be able to tell which names are accounts by how the login throttle counts them. The user table reads the spellings of a name that differ by accents and case as one name, so
     /// every such spelling of an account shares the account's counter; the spellings of a name that is no account must share one too. After the same failures under one spelling, an accent variant and a case variant of
     /// an <b>unknown</b> name must be throttled, and slowed, exactly as the same variants of a <b>real</b> name are. Each test runs the same script against a real name and an unknown one and holds the two observations equal.
     /// </summary>

@@ -55,12 +55,12 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(features["MeshUploadEnabled"].AsBoolean(), Is.True, "the sample enables [Mesh] AllowMeshUpload");
                 Assert.That(features["AvatarHoverHeightEnabled"].AsBoolean(), Is.True);
                 Assert.That(((OSDMap)features["PhysicsShapeTypes"]).Keys.OrderBy(k => k), Is.EqualTo(new[] { "convex", "none", "prim" }));
-                Assert.That(features["BakesOnMeshEnabled"].AsBoolean(), Is.True, "the region stores and relays all eleven baked slots (brief 15)");
+                Assert.That(features["BakesOnMeshEnabled"].AsBoolean(), Is.True, "the region stores and relays all eleven baked slots");
                 OSDMap animated = (OSDMap)features["AnimatedObjects"];
                 Assert.That(animated["AnimatedObjectMaxTris"].AsInteger(), Is.GreaterThan(0), "the triangle budget Firestorm reads (llviewerobject.cpp, getAnimatedObjectMaxTris)");
                 Assert.That(animated["MaxAgentAnimatedObjectAttachments"].AsInteger(), Is.GreaterThan(0), "the attachment limit Firestorm reads (llagentbenefits.cpp)");
-                Assert.That(features["PBRMaterialSwatchEnabled"].AsBoolean(), Is.True, "the viewer's own material swatch preview (brief 17 stage d, ADR 0042 point 4)");
-                // The terrain keys are announced, together, because the test world's region database has had region upgrade 4 (handoff brief 61, ADR 0043 point 8); a region whose table is missing announces neither (unit-tested).
+                Assert.That(features["PBRMaterialSwatchEnabled"].AsBoolean(), Is.True, "the viewer's own material swatch preview (ADR 0042 point 4)");
+                // The terrain keys are announced, together, because the test world's region database has had region upgrade 4 (ADR 0043 point 8); a region whose table is missing announces neither (unit-tested).
                 Assert.That(features["PBRTerrainEnabled"].AsBoolean(), Is.True, "terrain PBR: the table is readable and ModifyRegion is served");
                 Assert.That(features["PBRTerrainTransformsEnabled"].AsBoolean(), Is.True, "announced with the first, never alone");
                 foreach (string absent in new[] { "GLTFEnabled", "god_names" })
@@ -72,7 +72,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(extras.ContainsKey("search-server-url"), Is.True);
                 Assert.That(extras.ContainsKey("map-server-url"), Is.True);
                 Assert.That(extras["destination-guide-url"].AsString(), Is.EqualTo(ViewerWorld.GridPagesPublicUrl + "/destinations"),
-                    "[GridPages] public_url is set in this world and [SimulatorFeatures] DestinationGuideURI is not (brief 39)");
+                    "[GridPages] public_url is set in this world and [SimulatorFeatures] DestinationGuideURI is not");
 
                 // The same answer reaches the client library, which reads the keys it knows.
                 await LoginTests.WaitFor(() => viewer.Client.Network.CurrentSim.Features != null, "LibreMetaverse to read the features");
@@ -82,7 +82,7 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task TheLoginScreenAndTheRegionSayTheSameCurrencyAndTheRegionAnnouncesItsPrimLimits()
         {
-            // Brief 53 D1 and D2. The two processes have separate settings and the sample sets neither (the world's user server file says hal$, its region the sample's default).
+            // The two processes have separate settings and the sample sets neither (the world's user server file says hal$, its region the sample's default).
             ViewerAccount account = await ViewerWorld.Current.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(ViewerWorld.Current, account))
             {
@@ -91,11 +91,11 @@ namespace Halcyon.IntegrationTests.Viewer
                 OSDMap extras = (OSDMap)((OSDMap)(await ViewerSession.GetLlsd(await viewer.Capability("SimulatorFeatures"))).Body)["OpenSimExtras"];
                 Assert.That(extras["currency"].AsString(), Is.EqualTo("hal$"), "the region's own messages use the same symbol");
 
-                // The world's region definition sets no prim limits (SimulatorRunDirectory), so the built-in sizes 256 and 10 apply, not the region's prim count (brief 65); the minimum is SceneObjectPart.MIN_PART_SCALE.
+                // The world's region definition sets no prim limits (SimulatorRunDirectory), so the built-in sizes 256 and 10 apply, not the region's prim count; the minimum is SceneObjectPart.MIN_PART_SCALE.
                 Assert.That(extras["MinPrimScale"].AsReal(), Is.EqualTo(0.001).Within(1e-6));
                 Assert.That(extras["MaxPrimScale"].AsReal(), Is.EqualTo(256));
                 Assert.That(extras["MaxPhysPrimScale"].AsReal(), Is.EqualTo(10));
-                Assert.That(extras["ExportSupported"].AsBoolean(), Is.True, "the default (brief 53 D6); the override is unit-tested");
+                Assert.That(extras["ExportSupported"].AsBoolean(), Is.True, "the default; the override is unit-tested");
             }
         }
     }

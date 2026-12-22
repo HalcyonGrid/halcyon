@@ -14,8 +14,8 @@ namespace CompilerTests.FullTests
     /// The LSL function tables are maintained by hand, in three places that must agree
     /// (docs/phlox/migration.md): Types/Defaults.cs (what the compiler knows, and each function's
     /// TableIndex, which compiled scripts store), Glue/SyscallShim.cs (the shim called for each
-    /// TableIndex) and Glue/ISystemAPI.cs (what the host implements). Brief 22 removed the
-    /// generator that had long stopped producing them; this is what guards them instead.
+    /// TableIndex) and Glue/ISystemAPI.cs (what the host implements). There is no
+    /// generator that produces them; this is what guards them.
     /// </summary>
     [TestFixture]
     public class FunctionTables

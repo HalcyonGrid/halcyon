@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The animation overrides in the crossing message (handoff brief 123 item B9; ADR 0047 point 3: within a major a message changes only by addition): an optional field at a new number at the end of
+    /// The animation overrides in the crossing message (ADR 0047 point 3: within a major a message changes only by addition): an optional field at a new number at the end of
     /// <c>AgentPutMessage</c>, written only when the avatar has an override, so that a message without one is the bytes of 10.0.x and a region of 10.0.x ignores the field.
     /// </summary>
     [TestFixture]

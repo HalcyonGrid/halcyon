@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review fix 7 of brief 43 stage 1: the memory idempotency store has a cap, and a full store neither throws an unhandled exception nor drops a request being served: it evicts the
+    /// The memory idempotency store has a cap, and a full store neither throws an unhandled exception nor drops a request being served: it evicts the
     /// oldest answered record, and with only requests in progress left it refuses (<c>503</c>, nothing done).
     /// </summary>
     [TestFixture]

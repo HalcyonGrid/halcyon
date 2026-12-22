@@ -10,7 +10,7 @@ namespace Halcyon.Framework.Tests.Terms
     /// <summary>
     /// <see cref="AccountTerms"/>: what the user server knows of the terms (ADR 0051 decision 8). The version is what the grid has now (read each time, so that a change through the admin API holds on every copy within the
     /// cache); an account has accepted it or has not; with <c>require</c> set and no version there is no start; the message of a <c>tos</c> answer is the terms page's address, with <c>#http://</c> after an
-    /// <c>https</c> one (the owner's answer 2), or the operator's own text.
+    /// <c>https</c> one, or the operator's own text.
     /// </summary>
     [TestFixture]
     public sealed class AccountTermsTests

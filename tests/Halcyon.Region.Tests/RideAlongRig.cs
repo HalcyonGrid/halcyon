@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The region left, for the tests of a ride that takes its standing riders along (ADR 0050 points 6 to 8, handoff brief 63d-c stage C5): the rig of <see cref="RideRig"/> with a deck that reaches over the east line
+    /// The region left, for the tests of a ride that takes its standing riders along (ADR 0050 points 6 to 8): the rig of <see cref="RideRig"/> with a deck that reaches over the east line
     /// (8 m long, its root at x = 253, so that it spans 249 to 257) and riders standing on it, each with the connection of an avatar that is fully in the region (a rider that is not established cannot leave).
     /// </summary>
     public abstract class RideAlongRig : RideRig

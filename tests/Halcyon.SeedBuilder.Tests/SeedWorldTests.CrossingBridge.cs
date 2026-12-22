@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The second bridge over the trench, built the classic way (the owner's request of 2026-11-19): two identically shaped prims, one rezzed in each region, lying on top of each other across the border,
+    /// The second bridge over the trench, built the classic way: two identically shaped prims, one rezzed in each region, lying on top of each other across the border,
     /// the one in region B fully transparent. An avatar crossing, from either side, has a collidable surface under it in the region it is in until the crossing completes.
     /// </summary>
     public sealed partial class SeedWorldTests

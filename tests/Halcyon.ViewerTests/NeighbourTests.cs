@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A viewer in a region with a neighbour next door (ADR 0030, handoff brief 31 stage 2c): the first region tells the viewer about the neighbour on the event queue
+    /// A viewer in a region with a neighbour next door (ADR 0030): the first region tells the viewer about the neighbour on the event queue
     /// (<c>EnableSimulator</c>, then <c>EstablishAgentCommunication</c> with the neighbour's seed capability), the viewer connects its circuit to the neighbour, and the first
     /// region, which waits for the neighbour to say the viewer arrived, is told it did. No proxy here: this is the neighbour mechanism the TLS layout is compared with
     /// (<see cref="TlsViewerTests"/>). What the harness's client does not do for itself is <see cref="EventQueueTap"/>'s note.
@@ -38,7 +38,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// The failure the stage 2a worker saw ('[REMOTEPRESENCE] Waiting for viewer connection ... failed: (500)' from the neighbour, a viewer that never reached it) is this: LibreMetaverse
+        /// The failure ('[REMOTEPRESENCE] Waiting for viewer connection ... failed: (500)' from the neighbour, a viewer that never reached it) is this: LibreMetaverse
         /// 3.3.0 is told about the neighbour and does not connect to it, the neighbour waits ten seconds for a circuit and answers the first region 500, and the first region asks again.
         /// It is the harness's client and not the region: the test below, whose client connects as a real viewer does, has no wait. If LibreMetaverse learns to connect by itself this test
         /// fails, and <see cref="EventQueueTap"/>'s connecting can go.

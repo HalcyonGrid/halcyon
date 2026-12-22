@@ -38,7 +38,7 @@ using Halcyon.Data.Inventory.MySQL;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The inventory skeleton and what the login does to an account's folders (handoff brief 27 items 2 and 4),
+    /// The inventory skeleton and what the login does to an account's folders,
     /// against the storage classes and MySQL. Every account here is made with a new random ID, so the tests share a database.
     /// </summary>
     [TestFixture]
@@ -57,7 +57,7 @@ namespace Halcyon.IntegrationTests
 
         // ---- fixtures ----
 
-        /// <summary>The skeleton an account had before brief 27: the root and the 14 folders.</summary>
+        /// <summary>The skeleton of an account made before the library skeleton: the root and the 14 folders.</summary>
         internal static List<InventoryFolderBase> StoreOldSkeleton(MySqlInventoryStorage storage, UUID owner)
         {
             List<InventoryFolderBase> all = InventorySkeleton.Create(owner)
@@ -325,7 +325,7 @@ namespace Halcyon.IntegrationTests
             List<string> warnings = Login(owner);
 
             // The stray was the only zero-parent folder, so nothing marks the account as damaged: it is left as it is.
-            // (The brief's trigger is no zero parent, or more than one.) Folders are added only under a root of type 8.
+            // (The trigger is no zero parent, or more than one.) Folders are added only under a root of type 8.
             Assert.That(m_storage.GetFolderAttributes(account[0].ID).ParentID, Is.EqualTo(notecards.ID));
             Assert.That(m_storage.GetFolderAttributes(stray.ID).ParentID, Is.EqualTo(UUID.Zero));
             Assert.That(m_storage.GetAllFolders(owner).Count, Is.EqualTo(before), "nothing was created");
@@ -353,7 +353,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// Makes every folder insert for this agent fail in the database, which MySqlInventoryStorage now throws for (it used to log and swallow),
+        /// Makes every folder insert for this agent fail in the database, which MySqlInventoryStorage now throws for,
         /// as a dropped connection or a lock timeout does.
         /// </summary>
         private static IDisposable FolderInsertsFailFor(UUID owner)
@@ -396,7 +396,7 @@ namespace Halcyon.IntegrationTests
             List<InventoryFolderBase> created = null;
             List<string> warnings;
 
-            // The create throws (brief 36): the login is refused, nothing is reported as created, and what is missing is added by
+            // The create throws: the login is refused, nothing is reported as created, and what is missing is added by
             // the next login.
             using (FolderInsertsFailFor(owner))
                 warnings = CaptureWarnings(() => Assert.That(() => created = InventoryAccountMaintenance.EnsureSystemFolders(m_storage, owner), Throws.TypeOf<InventoryWriteFailedException>()));

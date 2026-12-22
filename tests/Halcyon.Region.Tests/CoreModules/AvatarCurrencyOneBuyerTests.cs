@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A thing that can be sold once is sold once (handoff brief 117, review findings F2 and F3). An object sold as the original, or a parcel, belongs to one region process: one in-process lock per object
+    /// A thing that can be sold once is sold once. An object sold as the original, or a parcel, belongs to one region process: one in-process lock per object
     /// or parcel covers the re-check, the charge, the delivery and the reversal, so a second buyer who asked while the first was between his charge and his delivery waits, finds the thing sold, and is not charged.
     /// An object that was sold as the original is no longer for sale (the new owner did not put it up).
     /// </summary>
@@ -193,7 +193,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AnOwnerChangeThatSaysTrueAndChangesNothingIsNotADeliveryAndTheBuyerIsRefunded()
         {
-            // The check after the owner change in PerformObjectBuy (a mutation that removes it survived the review): the change says true, the owner is still the seller.
+            // The check after the owner change in PerformObjectBuy (a mutation that removes it would survive the other tests): the change says true, the owner is still the seller.
             UUID buyer = Account(100);
             UUID seller = Account(0, inRegion: false);
             SceneObjectGroup vendor = Vendor(seller, 10);
@@ -225,7 +225,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ACopyThatWasStoredIsDeliveredEvenWhenTheViewersNoticeOfItFails()
         {
-            // Review F5(b): PerformObjectBuy case 2 stores the copy and then tells the viewer; a send that throws must not turn a delivered copy into a refund (the buyer would have the item and his money).
+            // PerformObjectBuy case 2 stores the copy and then tells the viewer; a send that throws must not turn a delivered copy into a refund (the buyer would have the item and his money).
             UUID buyer = Account(100);
             UUID seller = Account(0, inRegion: false);
             SceneObjectGroup vendor = Vendor(seller, 10, saleType: 2);

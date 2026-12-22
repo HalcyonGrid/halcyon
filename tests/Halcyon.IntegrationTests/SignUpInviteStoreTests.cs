@@ -11,9 +11,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The tables of the invitation codes (core upgrade 22, ADR 0051 decisions 5 and 15, brief 123 item C1 stage 3) against the real MySQL the integration tests share: a code is stored only as its hash; a use is
+    /// The tables of the invitation codes (core upgrade 22, ADR 0051 decisions 5 and 15) against the real MySQL the integration tests share: a code is stored only as its hash; a use is
     /// one conditional statement, so however many sign-ups race for the last use exactly one has it (50 contenders, and 50 rounds of two); an expired, a revoked and a used-up code all fail; each use is recorded;
-    /// the owner's choices (any number of uses or unlimited, any lifetime or none) hold; retiring and clearing act on the codes a filter names and on no others.
+    /// the configured choices (any number of uses or unlimited, any lifetime or none) hold; retiring and clearing act on the codes a filter names and on no others.
     /// </summary>
     [TestFixture]
     [Category("Integration")]
@@ -170,7 +170,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ACodeBoundToANameServesExactlyThatSpellingAndNotTheColumnsCaseAndAccentFolding()
         {
-            // Review L6: the comparison used the column's collation (utf8mb4_unicode_520_ci), so "Jose" served "JOS\u00c9" and "jose".
+            // The comparison used the column's collation (utf8mb4_unicode_520_ci), so "Jose" served "JOS\u00c9" and "jose".
             (Guid id, string hash) = Make(maxUses: 1, forFirst: "Jose", forLast: "Smith");
 
             Assert.That(m_store.TryUse(hash, "JOS\u00c9", "Smith"), Is.Null, "an accent and a capital");
@@ -193,7 +193,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task MakingWithinALimitIsOneConditionalStatementSoTwentyAtOnceMakeExactlyTheLimit()
         {
-            // Review L7: counting the held codes and then making one let parallel calls exceed a resident's limit by the number of parallel calls.
+            // Counting the held codes and then making one let parallel calls exceed a resident's limit by the number of parallel calls.
             using ManualResetEventSlim go = new ManualResetEventSlim();
             Task<bool>[] contenders = Enumerable.Range(0, 20).Select(_ => Task.Run(() =>
             {

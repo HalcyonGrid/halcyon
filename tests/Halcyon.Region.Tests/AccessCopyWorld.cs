@@ -11,7 +11,7 @@ using NSubstitute;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A region for the tests of the access copy (ADR 0050 points 3 and 4, handoff brief 63d-c stage C2): the real land channel on a flat ground at <see cref="PrivacyWorld.Ground"/> metres, a permissions setup that is
+    /// A region for the tests of the access copy (ADR 0050 points 3 and 4): the real land channel on a flat ground at <see cref="PrivacyWorld.Ground"/> metres, a permissions setup that is
     /// not the "no module" one (every account a god, every check bypassed), a groups module that answers from a table, and the first parcel of the band's west edge, <see cref="Band"/>, over the cell (0, 25)
     /// where <see cref="X"/> and <see cref="Y"/> are. The owner's own answer (<see cref="OwnerAllows"/>) and the copy's (<see cref="CopyAnswer"/>) are asked of the same state.
     /// </summary>

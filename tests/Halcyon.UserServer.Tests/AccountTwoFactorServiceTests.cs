@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>account/two-factor</c> of the account service (ADR 0051 decisions 11 and 12, brief 123 item C5 stage 1): what the account page calls to turn two-factor login on and off. The resident is the account the browser
+    /// <c>account/two-factor</c> of the account service (ADR 0051 decisions 11 and 12): what the account page calls to turn two-factor login on and off. The resident is the account the browser
     /// session belongs to and no field of the body names one; beginning, turning off, new recovery codes and forgetting computers ask the password again, and turning off and new recovery codes a code too (a recovery code does
     /// for one); confirming asks the code of the new key. The key and the recovery codes are in exactly one answer each, and in no log line.
     /// </summary>
@@ -253,7 +253,7 @@ namespace Halcyon.UserServer.Tests
             Assert.That(Call(m_alice, "confirm", new { code = code.Substring(0, 3) + " " + code.Substring(3) }).Outcome, Is.EqualTo("ok"));
         }
 
-        // Confirming ends what the account was let in with (L2 of the C5 review)
+        // Confirming ends what the account was let in with
 
         [Test]
         public void ConfirmingEndsEveryOtherBrowserSessionOfTheAccountAndItsAdminTokensButNotTheOneItWasDoneFrom()

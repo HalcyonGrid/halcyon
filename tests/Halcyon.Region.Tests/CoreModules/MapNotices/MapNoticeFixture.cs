@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// What the module tests share (handoff brief 123 item M1): a region, a map service on a local port, a module started the way the simulator starts it, and the waits. The module's
+    /// What the module tests share: a region, a map service on a local port, a module started the way the simulator starts it, and the waits. The module's
     /// times are shortened after it reads its settings (the settings hold whole seconds): a debounce of 150 ms, a stop timeout of 500 ms.
     /// </summary>
     public abstract class MapNoticeFixture

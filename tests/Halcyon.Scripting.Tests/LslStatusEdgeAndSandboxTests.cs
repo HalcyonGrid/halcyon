@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llSetStatus</c> and <c>llGetStatus</c> for <c>STATUS_RETURN_AT_EDGE</c> and <c>STATUS_SANDBOX</c> (handoff brief 105 batch S1-11): they used to shout "not implemented" and read as 0. The region's side
+    /// <c>llSetStatus</c> and <c>llGetStatus</c> for <c>STATUS_RETURN_AT_EDGE</c> and <c>STATUS_SANDBOX</c>: they do not shout "not implemented" and do not read as 0. The region's side
     /// (what the flags do) is in <c>ReturnAtEdgeAndSandboxTests</c>; here the script side: set, read back, the object's flag from any prim, and what a script cannot do with it.
     /// </summary>
     [TestFixture]

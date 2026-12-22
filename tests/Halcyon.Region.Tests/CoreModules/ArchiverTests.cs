@@ -174,7 +174,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         /// <summary>
-        /// An archive keeps every character of an object's name and description (handoff brief 62): the tar entry is named by the object's name and the XML holds both texts, and both were written as
+        /// An archive keeps every character of an object's name and description: the tar entry is named by the object's name and the XML holds both texts, and both were written as
         /// ASCII, so every accent, script and emoji came out as a question mark. The objects are saved, removed from the region and loaded back by their ids.
         /// </summary>
         [Test]

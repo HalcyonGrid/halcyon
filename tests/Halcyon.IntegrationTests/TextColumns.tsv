@@ -1,35 +1,35 @@
 # Every character column (char, varchar, the text types, enum, set) of both schemas, and what it holds: schema, table, column, class, toolkit.
-# class: text = a resident's text, utf8mb4 / utf8mb4_unicode_520_ci (core upgrade 5 and rdb upgrade 1, brief 42);
+# class: text = a resident's text, utf8mb4 / utf8mb4_unicode_520_ci (core upgrade 5 and rdb upgrade 1);
 #        id = an identifier (UUID, hash, key, URL, enum word, account or region name), utf8mb3 / utf8mb3_general_ci, never converted;
 #        id-unicode = an identifier kept as utf8mb3 / utf8mb3_unicode_ci (LoginHistory).
-#        id-mb4 = an identifier in the offline message service's own columns (core upgrade 6, brief 37): utf8mb4 / utf8mb4_unicode_520_ci from the start,
+#        id-mb4 = an identifier in the offline message service's own columns (core upgrade 6): utf8mb4 / utf8mb4_unicode_520_ci from the start,
 #        so that no column of those is three-byte by accident. They hold ids, not a resident's text, and are not among the 39.
-#        Core upgrade 7 (brief 44) adds the admin API's three access tables the same way: user ids, scope and template names, a via label and an operator's description.
-#        Core upgrade 8 (brief 11) adds region_definitions the same way: the region id and owner id, its name and its addresses (names and addresses, not a resident's text).
-#        Core upgrade 9 (brief 41) adds im_links the same way: the avatar's id and the generated handle of its phone account.
-#        Core upgrade 10 (brief 41) adds the VIEW im_account_state: three columns that are users' own (an id and the two name words, utf8mb3 identifiers on purpose), listed as id.
-#        Core upgrade 12 (brief 41) adds the VIEW im_friend_presence: four columns that are the grid's own (two user ids and the two name words, utf8mb3 identifiers on purpose), listed as id.
-#        Core upgrade 13 (brief 35) adds gridsettings the same way: a setting's name and its text (the login level and the message of the day: an operator's text, not a resident's).
-#        Core upgrade 14 (brief 48) adds notecard_checked and notecard_embedded the same way: ids, and the embedded item's name and description (the saved item's text, written utf8mb4 from the start).
-#        Core upgrade 16 (brief 20) adds display_names the same way: the account's id and the display name a resident set (written utf8mb4 from the start; the viewer's limit is 31 characters).
-#        Core upgrade 17 (brief 20 session B) adds friend_offers the same way: the two account ids of a pending friendship offer (written utf8mb4 from the start; no resident text).
-#        Core upgrade 18 (brief 20 session B) adds group_bans the same way: the group, the banned account and the account that banned it (written utf8mb4 from the start; no resident text).
-#        Region upgrade 2 (brief 16) adds region_environment and parcel_environment the same way: the ids, and a day cycle's name and its LLSD (the names of its frames are a resident's text, written utf8mb4 from the start). Region upgrade 3 adds script_overrides (what llSetEnvironment sets: LLSD of keys and numbers and ids) to both, utf8mb4 from the start.
-#        Region upgrade 4 (brief 61) adds region_terrain_materials the same way: the region id and the four material ids of the terrain (written utf8mb4 from the start; no resident text, the overrides are a blob).
-#        Region upgrade 6 (brief 123 item P1) adds parcel_privacy the same way: the parcel's id and its region's id (written utf8mb4 from the start; no resident text, the settings are numbers).
-#        Region upgrade 8 (brief 123 item B6 stage 2) adds regioncombat the same way: the region's id (written utf8mb4 from the start; no resident text, the settings are numbers).
+#        Core upgrade 7 adds the admin API's three access tables the same way: user ids, scope and template names, a via label and an operator's description.
+#        Core upgrade 8 adds region_definitions the same way: the region id and owner id, its name and its addresses (names and addresses, not a resident's text).
+#        Core upgrade 9 adds im_links the same way: the avatar's id and the generated handle of its phone account.
+#        Core upgrade 10 adds the VIEW im_account_state: three columns that are users' own (an id and the two name words, utf8mb3 identifiers on purpose), listed as id.
+#        Core upgrade 12 adds the VIEW im_friend_presence: four columns that are the grid's own (two user ids and the two name words, utf8mb3 identifiers on purpose), listed as id.
+#        Core upgrade 13 adds gridsettings the same way: a setting's name and its text (the login level and the message of the day: an operator's text, not a resident's).
+#        Core upgrade 14 adds notecard_checked and notecard_embedded the same way: ids, and the embedded item's name and description (the saved item's text, written utf8mb4 from the start).
+#        Core upgrade 16 adds display_names the same way: the account's id and the display name a resident set (written utf8mb4 from the start; the viewer's limit is 31 characters).
+#        Core upgrade 17 adds friend_offers the same way: the two account ids of a pending friendship offer (written utf8mb4 from the start; no resident text).
+#        Core upgrade 18 adds group_bans the same way: the group, the banned account and the account that banned it (written utf8mb4 from the start; no resident text).
+#        Region upgrade 2 adds region_environment and parcel_environment the same way: the ids, and a day cycle's name and its LLSD (the names of its frames are a resident's text, written utf8mb4 from the start). Region upgrade 3 adds script_overrides (what llSetEnvironment sets: LLSD of keys and numbers and ids) to both, utf8mb4 from the start.
+#        Region upgrade 4 adds region_terrain_materials the same way: the region id and the four material ids of the terrain (written utf8mb4 from the start; no resident text, the overrides are a blob).
+#        Region upgrade 6 adds parcel_privacy the same way: the parcel's id and its region's id (written utf8mb4 from the start; no resident text, the settings are numbers).
+#        Region upgrade 8 adds regioncombat the same way: the region's id (written utf8mb4 from the start; no resident text, the settings are numbers).
 # toolkit: yes when the column is also in SchemaContract.tsv (the website toolkit reads or writes it).
-# name-mb4 = a name a person reads, still looked up and kept unique as an identifier: utf8mb4 / utf8mb4_unicode_520_ci since core upgrade 19 (brief 62, docs/unicode.md): the account name (users.username,
+# name-mb4 = a name a person reads, still looked up and kept unique as an identifier: utf8mb4 / utf8mb4_unicode_520_ci since core upgrade 19 (docs/unicode.md): the account name (users.username,
 #        lastname, and the two views that read them), the grid server's region name (regions.regionName) and the region name a classified, an event and a pick were made at. They are not among the 39 text columns;
 #        the login lookup and the unique key on (username, lastname) now use the unicode 520 collation, which treats trailing spaces and case as before and folds accents more widely.
-#        Core upgrade 20 (brief 62 part B) adds name_skeletons and reserved_name_patterns the same way: the skeleton key's hash and its owner's id, and an operator's reserved name pattern and the id of who added it (written utf8mb4 from the start).
-#        Core upgrade 22 (brief 123 item C1 stage 3) adds signup_invites and signup_invite_uses the same way: a code's id, the SHA-256 of the code (never the code), the account that made it, an operator's label, and the first and last name a code is bound to (written utf8mb4 from the start; the labels and names are an operator's text, not a resident's).
-#        Core upgrade 23 (brief 123 item C1 stage 4) adds signup_applications the same way: an application's id, the SHA-256 of its code (never the code), the name asked for, the two skeleton keys of the name, the applicant's note for the operator (a stranger's text, never logged) and the account that decided (written utf8mb4 from the start).
-#        Core upgrade 24 (brief 123 item C2) adds account_terms the same way: the account's id and the version label the operator gave the terms (up to 32 characters of letters, digits, dot, dash and underscore; written utf8mb4 from the start).
-#        Core upgrade 25 (brief 123 item C5 stage 1) adds account_two_factor, account_recovery_codes and account_remembered_computers the same way: the account's id, the id of the key that sealed its secret (a short derived word, not the key), the keyed hash of a recovery code, the SHA-256 of a remembered computer's value and the keyed hash of its machine value (never the values), and the viewer's name (what the viewer called itself, cut to 128 characters; written utf8mb4 from the start).
+#        Core upgrade 20 adds name_skeletons and reserved_name_patterns the same way: the skeleton key's hash and its owner's id, and an operator's reserved name pattern and the id of who added it (written utf8mb4 from the start).
+#        Core upgrade 22 adds signup_invites and signup_invite_uses the same way: a code's id, the SHA-256 of the code (never the code), the account that made it, an operator's label, and the first and last name a code is bound to (written utf8mb4 from the start; the labels and names are an operator's text, not a resident's).
+#        Core upgrade 23 adds signup_applications the same way: an application's id, the SHA-256 of its code (never the code), the name asked for, the two skeleton keys of the name, the applicant's note for the operator (a stranger's text, never logged) and the account that decided (written utf8mb4 from the start).
+#        Core upgrade 24 adds account_terms the same way: the account's id and the version label the operator gave the terms (up to 32 characters of letters, digits, dot, dash and underscore; written utf8mb4 from the start).
+#        Core upgrade 25 adds account_two_factor, account_recovery_codes and account_remembered_computers the same way: the account's id, the id of the key that sealed its secret (a short derived word, not the key), the keyed hash of a recovery code, the SHA-256 of a remembered computer's value and the keyed hash of its machine value (never the values), and the viewer's name (what the viewer called itself, cut to 128 characters; written utf8mb4 from the start).
 #        Core upgrade 26 (the C5 security review's fixes) adds account_recovery_codes.key_id the same way: the id of the key file a recovery code's hash was made under (a short derived word, not the key; empty when made before the column).
-#        Core upgrade 27 (brief 123 item C3 stage 1) adds password_reset_codes the same way: the account's id, the SHA-256 of the code (never the code), the id of the account that made it and the scope names it held (written utf8mb4 from the start).
-# A new character column (a later brief that adds a table or a column) adds its row here in the same commit; TextColumnTests names the one that is missing.
+#        Core upgrade 27 adds password_reset_codes the same way: the account's id, the SHA-256 of the code (never the code), the id of the account that made it and the scope names it held (written utf8mb4 from the start).
+# A new character column (a later change that adds a table or a column) adds its row here in the same commit; TextColumnTests names the one that is missing.
 core	account_recovery_codes	code_hash	id-mb4	no
 core	account_recovery_codes	key_id	id-mb4	no
 core	account_recovery_codes	user_id	id-mb4	no

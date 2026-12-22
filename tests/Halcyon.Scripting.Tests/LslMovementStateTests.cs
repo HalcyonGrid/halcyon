@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script sees of the four movement states and of "Stop Animating Me" (handoff brief 123 item B9b): <c>llGetAnimation</c> answers "Striding", "Turning Left", "Turning Right" and "Taking Off" (the wiki's
+    /// What a script sees of the four movement states and of "Stop Animating Me": <c>llGetAnimation</c> answers "Striding", "Turning Left", "Turning Right" and "Taking Off" (the wiki's
     /// table), the animation of each is the state's default or the override of the state, and after a viewer revoked the animation permissions <c>llGetPermissions</c> and <c>llGetPermissionsKey</c> answer the new
     /// state at once, <c>llSetAnimationOverride</c> shouts the permission error and no <c>run_time_permissions</c> event is posted.
     /// </summary>

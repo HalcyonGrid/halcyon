@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Animated mesh on the region's side (handoff brief 15 session 2, items 3 and 4): who may mark an object animated and what the region checks first, the animations that run on its
+    /// Animated mesh on the region's side: who may mark an object animated and what the region checks first, the animations that run on its
     /// prims, the limits on them, and what viewers are sent (and not sent) when they change.
     /// </summary>
     [TestFixture]
@@ -208,7 +208,7 @@ namespace Halcyon.Region.Tests
             Assert.That(under.RootPart.Shape.AnimatedMeshEnabled, Is.True);
         }
 
-        // ---- a refused mark costs one update to the requester, and nothing to anyone else (review finding 8) ----
+        // ---- a refused mark costs one update to the requester, and nothing to anyone else ----
 
         [Test]
         public void ARepeatedRefusedMarkSendsNothingToTheOtherViewers()
@@ -597,7 +597,7 @@ namespace Halcyon.Region.Tests
             Assert.That(m_scene.ObjectAnimations.Start(next.RootPart, Anim(1)), Is.EqualTo(ObjectAnimationResult.Started));
         }
 
-        // ---- link and unlink (review finding 1): what is not part of an animated object any more is not counted and is not left running ----
+        // ---- link and unlink: what is not part of an animated object any more is not counted and is not left running ----
 
         [Test]
         public void AChildUnlinkedFromAnAnimatedLinksetNoLongerCountsAgainstTheLimit()
@@ -743,7 +743,7 @@ namespace Halcyon.Region.Tests
             }
         }
 
-        // ---- attachments (review finding 6) ----
+        // ---- attachments ----
 
         [Test]
         public void AnAttachmentWhoseWearerIsNotInTheRegionDoesNotStart()
@@ -781,7 +781,7 @@ namespace Halcyon.Region.Tests
             Assert.That(m_scene.ObjectAnimations.Start(second.RootPart, Anim(1)), Is.EqualTo(ObjectAnimationResult.Started));
         }
 
-        // ---- the animation a name means (review finding 7) ----
+        // ---- the animation a name means ----
 
         private static TaskInventoryItem Item(SceneObjectPart part, string name, AssetType type, UUID asset)
         {
@@ -824,7 +824,7 @@ namespace Halcyon.Region.Tests
             }
         }
 
-        // ---- the per-viewer budget (review finding 2) ----
+        // ---- the per-viewer budget ----
 
         private SceneObjectGroup BigLinkset(int prims)
         {
@@ -987,7 +987,7 @@ namespace Halcyon.Region.Tests
             Assert.That(m_scene.ObjectAnimations.QueuedForViewers, Is.EqualTo(0));
         }
 
-        // ---- the interval (review finding 9) ----
+        // ---- the interval ----
 
         [Test]
         public void TheFrameLoopSendsOnceTheIntervalHasPassedAndNotBefore()

@@ -6,7 +6,7 @@ using System.Text;
 namespace Halcyon.Testing
 {
     /// <summary>
-    /// The one corpus of text every path a person reads or writes is tested with (handoff brief 62, <c>docs/unicode.md</c>): accented Latin in its composed and its decomposed
+    /// The one corpus of text every path a person reads or writes is tested with (<c>docs/unicode.md</c>): accented Latin in its composed and its decomposed
     /// spelling, Greek, Cyrillic, Arabic and Hebrew with direction marks, Devanagari, Thai, CJK, emoji with zero-width joiners, characters outside the Basic Multilingual Plane
     /// (mathematical letters, a historic script, a CJK extension) and a stack of combining marks. A path that stores or carries text must return each entry unchanged, or, where its
     /// design says so (names are NFC), the entry normalised to NFC.

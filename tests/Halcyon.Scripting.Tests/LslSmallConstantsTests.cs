@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The small constants of handoff brief 105 batch S1-2 whose feature Halcyon already has: <c>PAYMENT_INFO_*</c> and <c>DATA_RESERVED_0</c> (llRequestAgentData), <c>INVENTORY_SETTING</c>,
+    /// The small constants whose feature Halcyon already has: <c>PAYMENT_INFO_*</c> and <c>DATA_RESERVED_0</c> (llRequestAgentData), <c>INVENTORY_SETTING</c>,
     /// <c>PRIM_CLICK_ACTION</c> (the rule of llSetPrimitiveParams and its link forms, and what llGetPrimitiveParams reads) with <c>CLICK_ACTION_DISABLED</c> and <c>CLICK_ACTION_IGNORE</c>
     /// (the viewer resolves those two: the region stores the number and sends it, as for the others).
     /// </summary>

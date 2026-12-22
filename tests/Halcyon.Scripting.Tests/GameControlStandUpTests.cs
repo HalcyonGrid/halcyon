@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a seat's implicit permissions do when the avatar stands up (review of brief 123 item B8, finding S2; the owner decided on 2026-12-08): <c>PERMISSION_GAME_CONTROL</c>, <c>PERMISSION_TRACK_CAMERA</c>,
+    /// What a seat's implicit permissions do when the avatar stands up: <c>PERMISSION_GAME_CONTROL</c>, <c>PERMISSION_TRACK_CAMERA</c>,
     /// <c>PERMISSION_TAKE_CONTROLS</c> and <c>PERMISSION_CONTROL_CAMERA</c> that the seat granted without a dialog end with the seat; what the avatar granted through the viewer's dialog stays, and so does
     /// <c>PERMISSION_TRIGGER_ANIMATION</c>, which the usual unsit handlers still need. A worn object dropped to the ground loses what the wearing granted in the same way.
     /// </summary>

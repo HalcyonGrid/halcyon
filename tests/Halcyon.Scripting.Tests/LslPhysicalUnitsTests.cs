@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Replays tests/Fixtures/sl-physical-units.txt: Second Life's answers for the units check of physical objects (brief 74: probes units-mass, units-density, units-impulse, units-lookat and
+    /// Replays tests/Fixtures/sl-physical-units.txt: Second Life's answers for the units check of physical objects (probes units-mass, units-density, units-impulse, units-lookat and
     /// units-size, run on the beta grid, 2026-11-24) as far as the scripting layer decides them: which of a cube's axes llLookAt turns to the target, what PRIM_SIZE and llSetScale do to a
     /// physical and to a non-physical cube, the mass functions' relation to each other, and what llSetPhysicsMaterial does with a density outside its range. What needs stepped physics (the
     /// speed an impulse gives, the settling of a turn) is in tests/Halcyon.Physics.Tests (JoltPrimTests.PhysicalUnits). ADR physics/0005, Amendment 2026-11-24 (units).
@@ -25,7 +25,7 @@ namespace Halcyon.Scripting.Tests
 
         /// <summary>
         /// Halcyon's llGetMass is the body's mass in kilograms: Second Life's llGetMassMKS, a hundred times Second Life's llGetMass. A recorded difference (ADR physics/0005, Amendment
-        /// 2026-11-24): the unit is not changed by this brief.
+        /// 2026-11-24): the unit is Second Life's llGetMassMKS.
         /// </summary>
         private const float MassUnitRatio = 100f;
 

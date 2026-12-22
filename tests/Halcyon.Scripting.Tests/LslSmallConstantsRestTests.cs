@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What handoff brief 123 item B1 (brief 105 batch S1-2b) built of the constants S1-2 left: the object details <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>, the agent flags <c>AGENT_AUTOMATED</c> and
+    /// The remaining constants: the object details <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>, the agent flags <c>AGENT_AUTOMATED</c> and
     /// <c>AGENT_AUTOPILOT</c>, the sensor types <c>AGENT_BY_LEGACY_NAME</c> and <c>AGENT_BY_USERNAME</c>, <c>MASK_COMBINED</c>, <c>CHANGED_RENDER_MATERIAL</c>, <c>PRIM_PROJECTOR</c> and the sculpt constants, through the real
     /// compiler and VM on the three-prim kit and on avatars.
     /// </summary>

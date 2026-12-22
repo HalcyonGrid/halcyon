@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The access routes on the real user server (ADR 0036, brief 44 stage B): the process that serves <c>auth</c> in a grid, with the admin API on
+    /// The access routes on the real user server (ADR 0036): the process that serves <c>auth</c> in a grid, with the admin API on
     /// (read from the environment only, as the grid servers do) and its tokens in a Valkey container. An administrator logs in, gives another account
     /// access, and takes a scope away: the other account's token is refused at once through the shared store.
     /// </summary>
@@ -94,7 +94,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task TheUserServerServesTheRegionDefinitionRoutesAndAMadeRegionTokenReadsItsOwnPortThroughTheSharedStore()
         {
-            // Handoff brief 11 stage 2: the regions group is served by the same hosting callback as the account and access routes.
+            // The regions group is served by the same hosting callback as the account and access routes.
             (string adminName, UUID admin) = NewAccount("Regions");
             AdminAccessSupport.GrantEverything(admin);
             string adminToken = await Login(adminName);

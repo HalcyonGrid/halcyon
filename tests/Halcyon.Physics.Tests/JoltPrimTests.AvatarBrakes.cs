@@ -7,7 +7,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// A grounded avatar brakes like a person, not like a sliding block (brief 111, the amendment of ADR physics/0008). An avatar on the ground with no movement key down, after a landing or a hit or a
+    /// A grounded avatar brakes like a person, not like a sliding block (the amendment of ADR physics/0008). An avatar on the ground with no movement key down, after a landing or a hit or a
     /// shove, decelerates at k mu g, k = <see cref="JoltCharacter.BRAKING_FACTOR"/> (2.5) and mu the friction of the shoes with what it stands on: a person stops with planted steps, and skids only
     /// where the surface is slippery. Not a key held, not the air, not a sit or a ride, not a slope the shoes cannot hold, not an avatar or a prim that goes on pushing; the exchange of a hit is
     /// unchanged. The numbers before the change (mu_k g, a block): a 10 kg box at 5 m/s slid 0.042 m, a 100 kg box at 2 m/s 0.43 m, a run off a 3 m ledge 0.76 m, flight turned off at 15.36 m/s
@@ -219,7 +219,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(rolled, Is.LessThan(0.17f), "rolled on 0.14 m (the push is taken to go on for two moves after the last shove, then it brakes), a block's 0.21 m");
         }
 
-        // ---- review of brief 111: a friction that is not a number must not freeze an avatar ----
+        // ---- a friction that is not a number must not freeze an avatar ----
 
         private static void AssertFinite(IMaterial m, string where)
         {
@@ -270,7 +270,7 @@ namespace Halcyon.Physics.Tests
             AssertFinite(prim.GetMaterial(), "after llSetPhysicsMaterial of NaN");
         }
 
-        /// <summary>The probe of the review: an avatar standing on a floor whose friction is NaN is not frozen: a push is braked to a stop, and a key still walks it.</summary>
+        /// <summary>An avatar standing on a floor whose friction is NaN is not frozen: a push is braked to a stop, and a key still walks it.</summary>
         [Test]
         public void AnAvatarOnAFloorOfNotANumberFrictionStillStopsAndWalks()
         {
@@ -289,12 +289,12 @@ namespace Halcyon.Physics.Tests
             Assert.That(Where(avatar).Y - y0, Is.GreaterThan(0.5f), "and a key still walks it (it never moved again)");
         }
 
-        // ---- review of brief 111: a script push that keeps coming is a push that goes on ----
+        // ---- a script push that keeps coming is a push that goes on ----
 
         /// <summary>
         /// A script that pushes an avatar again and again (llPushObject in a timer, an attachment's llApplyImpulse) pushes it as it did before braking existed: the impulses 2.5 moves apart keep the avatar
-        /// on its sliding grip, as a prim or an avatar that keeps pushing does. 1 m/s every 5 frames for 3 s took the avatar 16.1 m before braking and 0.79 m with braking and no exemption (the
-        /// review's probe); a single push is still braked.
+        /// on its sliding grip, as a prim or an avatar that keeps pushing does. 1 m/s every 5 frames for 3 s took the avatar 16.1 m before braking and 0.79 m with braking and no exemption;
+        /// a single push is still braked.
         /// </summary>
         [TestCase(5, 12f)]
         [TestCase(1, 17f)]
@@ -328,7 +328,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(Where(avatar).X - x0, Is.EqualTo(3f * 0.29f).Within(0.25f), "three pushes, each stopped in a step or two");
         }
 
-        // ---- review of brief 111: what the tests did not hold ----
+        // ---- what the other tests do not hold ----
 
         /// <summary>
         /// Braking is for an avatar the controller reports standing on ground (`OnGround`): at the edge of a ledge the controller reports "steep ground" and then "in the air" for a few moves while the

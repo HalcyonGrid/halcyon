@@ -10,7 +10,7 @@ using XmlRpcCore;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>get_user_by_uuid</c> (brief 123 item A5, fix 2): the user server answers <c>unknown_user</c> only when the account is not there. A read of the store that failed is answered <c>lookup_failed</c>, so that
+    /// <c>get_user_by_uuid</c> (fix 2): the user server answers <c>unknown_user</c> only when the account is not there. A read of the store that failed is answered <c>lookup_failed</c>, so that
     /// a region does not remember an owner it could not look up as one that does not exist (it refuses every crossing of the owner's objects for a minute when it does).
     /// </summary>
     [TestFixture]

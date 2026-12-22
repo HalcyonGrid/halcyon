@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The terminal and the log files (handoff brief 62 item 4, <c>docs/unicode.md</c>): what a process prints and reads at a terminal is UTF-8 whatever the locale says, the log files are BOM-less UTF-8, and a log line
+    /// The terminal and the log files (<c>docs/unicode.md</c>): what a process prints and reads at a terminal is UTF-8 whatever the locale says, the log files are BOM-less UTF-8, and a log line
     /// never breaks on a character (a lone surrogate is a replacement character, not an exception that loses the line).
     /// </summary>
     [TestFixture]
@@ -50,7 +50,7 @@ namespace Halcyon.Framework.Tests
         /// <summary>
         /// log4net writes a UTF-8 byte order mark at the start of every file it opens when the appender is given an <c>&lt;encoding value="utf-8" /&gt;</c> (its UTF8Encoding has the preamble on),
         /// and a mark on line 1 breaks the line-anchored filters operators run on a log. Without the element the file is BOM-less UTF-8 on .NET already, so no appender says it
-        /// (measured with log4net 3.6.0, handoff brief 62 review).
+        /// (measured with log4net 3.6.0).
         /// </summary>
         [Test]
         public void NoFileAppenderSetsAnEncodingBecauseThatWritesAByteOrderMark()

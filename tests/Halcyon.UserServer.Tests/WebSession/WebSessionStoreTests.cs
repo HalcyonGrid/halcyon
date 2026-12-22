@@ -13,7 +13,7 @@ using StackExchange.Redis;
 namespace Halcyon.UserServer.Tests.WebSession
 {
     /// <summary>
-    /// What every <see cref="IWebSessionStore"/> does (ADR 0051 decisions 10 and 17, brief 123 item C4 stage 1): the same for this process's memory and for the shared store on Valkey and on Garnet. A sign-in token is kept by its
+    /// What every <see cref="IWebSessionStore"/> does (ADR 0051 decisions 10 and 17): the same for this process's memory and for the shared store on Valkey and on Garnet. A sign-in token is kept by its
     /// hash for its life and is exchanged <b>once</b>; a second exchange within its life is a replay and <b>ends the session the first made</b>; a session is found by the hash of its value and never by the value; sessions end one at
     /// a time, by the login session they belong to, and by account.
     /// </summary>
@@ -664,7 +664,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         [Test]
         public async Task ThreePostsOfOneTokenLeaveNoSessionEvenWhenTheFirstIsSlowBetweenItsMarkAndItsTake()
         {
-            // The three-post corner (review L1 of item C4), driven step by step. A (the viewer) has set the used mark and has not yet taken the token; B (a replay) arrives; C arrives. Whatever B and C do, neither may
+            // The three-post corner, driven step by step. A (the viewer) has set the used mark and has not yet taken the token; B (a replay) arrives; C arrives. Whatever B and C do, neither may
             // be given the token: a token posted three times is a token that was not the viewer's alone, and no session survives it.
             Guid account = Guid.NewGuid(), login = Guid.NewGuid();
             string token = Hash();
@@ -708,7 +708,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         [Test]
         public void ASessionOpenedWhileTheAccountsSessionsAreEndedIsEitherEndedOrStillEndableLater()
         {
-            // The index is read, its sessions deleted and (before review L2 of item C4) its key deleted: a session opened between the read and the key delete lost its index entry and could not be ended by account.
+            // The index is read, its sessions deleted and its key deleted: a session opened between the read and the key delete would lose its index entry and could not be ended by account.
             for (int round = 0; round < 60; round++)
             {
                 Guid account = Guid.NewGuid(), login = Guid.NewGuid();
@@ -730,7 +730,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         [Test]
         public async Task StartingWithTheSwitchOffRaisesTheGenerationByOneKeyAndTouchesNothingElse()
         {
-            // Review L3 of item C4, as the coordinator decided it: no scan. A user server that starts with the browser session off does one INCR of the one key; a session made before is of an earlier generation.
+            // No scan. A user server that starts with the browser session off does one INCR of the one key; a session made before is of an earlier generation.
             Guid account = Guid.NewGuid(), login = Guid.NewGuid();
             string token = Hash();
             m_store.PutSignIn(token, account, login, TokenLife);

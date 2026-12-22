@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// The mass of a linkset in the physics layer (brief 75; tests/Fixtures/sl-linkset-mass.txt, ADR physics/0005, Amendment 2026-11-24 (linkset mass)): the root's mass is the whole object's, every part has
+    /// The mass of a linkset in the physics layer (tests/Fixtures/sl-linkset-mass.txt, ADR physics/0005, Amendment 2026-11-24 (linkset mass)): the root's mass is the whole object's, every part has
     /// its own share (<see cref="JoltPrim.OwnMass"/>, what a script reads of a child prim), and a density set on one prim is that prim's, as a script's llSetPhysicsMaterial in Second Life. The scripting layer's
     /// side (the functions and Second Life's replayed answers) is tests/Halcyon.Scripting.Tests/LslLinksetMassTests.cs.
     /// </summary>
@@ -128,7 +128,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A material set for one prim only (what llSetPhysicsMaterial asks, brief 77: it takes no link number, so it is the calling prim's) takes the masked values of the target and leaves the
+        /// A material set for one prim only (what llSetPhysicsMaterial asks: it takes no link number, so it is the calling prim's) takes the masked values of the target and leaves the
         /// target's others and every other prim's as they are, from the root and from a child.
         /// </summary>
         [TestCase(0)]

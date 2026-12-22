@@ -14,13 +14,13 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, item 3: the bounds on the interregion bodies are chosen from what a real avatar and a real object weigh on the wire, not guessed. The test builds them at
+    /// The bounds on the interregion bodies are chosen from what a real avatar and a real object weigh on the wire, not guessed. The test builds them at
     /// the grid's own ceilings (a linkset of 256 prims, each with a full texture entry, media, a particle system and a task inventory; an avatar with a full outfit of 38 attachments,
     /// 20 wearable layers and 253 visual parameters), serialises them exactly as the senders do (the protobuf <c>/object2/</c> and <c>/agent2/</c> bodies, the JSON
     /// <c>/agent/</c> bodies, the XML-RPC <c>expect_user</c> request) and prints each size (the report quotes them: <c>--logger "console;verbosity=detailed"</c>).
     /// A script's state and bytecode are added as a stated allowance, because the script engine is not part of a unit test: <see cref="InterregionBounds.ScriptAllowanceBytes"/> per script (the VM's memory limit is
     /// 64 KiB, and its bytecode is smaller than its state).
-    /// Every group and every attachment is also given a full linkset data store (<see cref="LinksetData.MaxEncodedBytes"/>, handoff brief 105 batch S2-1, ADR scripting/0003 point 11): 38 attachments with a full store each add 10 MB to an avatar's body.
+    /// Every group and every attachment is also given a full linkset data store (<see cref="LinksetData.MaxEncodedBytes"/>, ADR scripting/0003 point 11): 38 attachments with a full store each add 10 MB to an avatar's body.
     /// Then the bound of each handler must hold the measured size with at least a factor of <see cref="Headroom"/> to spare.
     /// </summary>
     [TestFixture]
@@ -89,7 +89,7 @@ namespace Halcyon.Region.Tests
             using (MemoryStream body = new MemoryStream())
             {
                 ProtoBuf.Serializer.Serialize(body, message);
-                return (int)body.Length + scripts * InterregionBounds.ScriptAllowanceBytes + LinksetData.MaxEncodedBytes;   // and a full linkset data store in the group (brief 105 batch S2-1)
+                return (int)body.Length + scripts * InterregionBounds.ScriptAllowanceBytes + LinksetData.MaxEncodedBytes;   // and a full linkset data store in the group
             }
         }
 

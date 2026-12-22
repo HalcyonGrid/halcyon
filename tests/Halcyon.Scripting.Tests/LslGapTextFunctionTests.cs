@@ -7,7 +7,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// <c>llOrd</c>, <c>llChar</c>, <c>llReplaceSubString</c>, <c>llHash</c> and <c>llXorBase64</c> (the LSL gap check, docs/lsl-coverage.md), through the real compiler and VM: what the wiki documents for
-    /// each, every error path, hostile input, and the strings' unit (code points, as <c>llStringLength</c> counts them: brief 80; Second Life's lines are replayed by <c>LslStringCodePointTests</c>).
+    /// each, every error path, hostile input, and the strings' unit (code points, as <c>llStringLength</c> counts them: Second Life's lines are replayed by <c>LslStringCodePointTests</c>).
     /// </summary>
     [TestFixture]
     public class LslGapTextFunctionTests : LslGapFixture

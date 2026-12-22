@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
-    /// The sign-up counter (ADR 0051 decision 18, AGENTS.md rule 14, brief 123 item C1 stage 2): one count per attempt, by an outcome from a fixed list, in the login meter. Never a name, an address or an id; a word that is not on
+    /// The sign-up counter (ADR 0051 decision 18, AGENTS.md rule 14): one count per attempt, by an outcome from a fixed list, in the login meter. Never a name, an address or an id; a word that is not on
     /// the list is counted as <c>error</c>.
     /// </summary>
     [TestFixture]

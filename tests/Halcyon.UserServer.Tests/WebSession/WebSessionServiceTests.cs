@@ -118,7 +118,7 @@ namespace Halcyon.UserServer.Tests.WebSession
     }
 
     /// <summary>
-    /// The browser session's logic (ADR 0051 decision 10, brief 123 item C4 stage 1): the sign-in token a login may carry, its exchange for a session, the session's check against the account's current login session, and
+    /// The browser session's logic (ADR 0051 decision 10): the sign-in token a login may carry, its exchange for a session, the session's check against the account's current login session, and
     /// every way a session ends. The conditions that must hold before a login carries <c>openid_url</c> are each tested with the one log line that names the setting.
     /// </summary>
     [TestFixture]
@@ -191,7 +191,7 @@ namespace Halcyon.UserServer.Tests.WebSession
             return (service, Field(exchange, "session"), Field(exchange, "anti_forgery"));
         }
 
-        // The generation (review L3 of item C4)
+        // The generation
 
         [Test]
         public void ASessionRecordsTheGenerationTheServiceKept()
@@ -749,7 +749,7 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(log.Lines.Any(l => l.Contains("[WEBSESSION]")), Is.True, "the operator is told that sessions may still stand");
         }
 
-        // What the account was when the session was made (review M2 of item C4)
+        // What the account was when the session was made
 
         private void MakeAccountPasswordsLookLikeAnUpgradedAccount()
         {
@@ -865,7 +865,7 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(m_memory.FindSession(WebSessionRules.Hash(session)).Fingerprint, Does.Match("^[0-9a-f]{16}$"));
         }
 
-        // A replay is logged (review L8 of item C4)
+        // A replay is logged
 
         [Test]
         public void AReplayIsLoggedOnceWithNoTokenNoSessionAndNoAccount()
@@ -886,7 +886,7 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(all, Does.Not.Match("[A-Za-z0-9_-]{40,}"));
         }
 
-        // A switch turned off, or a region on the pages' host, never leaves a session to come back (review L3 of item C4)
+        // A switch turned off, or a region on the pages' host, never leaves a session to come back
 
         [Test]
         public void ARegionFoundOnThePagesHostEndsTheSessionsThatAreCheckedAndTheyDoNotComeBackWhenItLeaves()
@@ -917,7 +917,7 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("ok"), "a read that merely failed is not a region on the host: the session is good again once it can be read");
         }
 
-        // The host guard compares normalised forms (review N3 of item C4)
+        // The host guard compares normalised forms
 
         [TestCase("https://[::1]", "::1")]
         [TestCase("https://[::1]", "[::1]")]
@@ -947,7 +947,7 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(Service().Issue(m_account, m_login), Is.Not.Null);
         }
 
-        // Refused exchanges are counted by address (review L6 of item C4)
+        // Refused exchanges are counted by address
 
         [Test]
         public void AnAddressThatHasHadTooManyExchangesRefusedGetsNoMoreAnswersFromTheStoreAndAnotherAddressIsUntouched()

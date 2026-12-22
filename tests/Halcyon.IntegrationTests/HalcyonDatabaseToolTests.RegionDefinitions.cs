@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 8 (handoff brief 11 stage 2): the <c>region_definitions</c> table, from the dump and from the script, on a server with MySQL's default sql_mode.</summary>
+    /// <summary>Core upgrade 8: the <c>region_definitions</c> table, from the dump and from the script, on a server with MySQL's default sql_mode.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private const string RegionDefinitionColumns =

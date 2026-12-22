@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 7 and the <c>--access-*</c> commands (handoff brief 44 stage A, ADR 0036), on a server with MySQL's default sql_mode.</summary>
+    /// <summary>Core upgrade 7 and the <c>--access-*</c> commands (ADR 0036), on a server with MySQL's default sql_mode.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         /// <summary>What core upgrade 7 grants to a god-level-250 account: the first ten scopes, console:execute and console:read among them. Core upgrade 15 then deletes those two (ADR 0037 decision 14), so a whole upgrade leaves eight.</summary>
@@ -89,7 +89,7 @@ namespace Halcyon.IntegrationTests
             var again = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
             Assert.That(again.Output, Does.Contain("0 granted, " + count + " already held"));
 
-            // The remote console's two scopes are not scopes any more (brief 43 stage 5): the tool refuses them like any other name, and nothing is written.
+            // The remote console's two scopes are not scopes any more: the tool refuses them like any other name, and nothing is written.
             foreach (string removed in AdminScopes.Removed)
             {
                 var refused = RunTool(AccessArguments(schema, "--access-grant", removed, "--account", "Site Operator"));
@@ -147,8 +147,8 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AStrayGrantRowOfARemovedConsoleScopeIsRemovedByNameAndStillRefusedForGranting()
         {
-            // Brief 43 stage 5, review 4: a copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and
-            // --access-remove names it one at a time (it used to refuse the name as "not a scope", leaving only "all"); --access-grant still refuses it.
+            // A copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and
+            // --access-remove names it one at a time; --access-grant still refuses it.
             string schema = "tool_access_stray";
             Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
             const string id = "bbbbbbbb-0000-0000-0000-000000000007";

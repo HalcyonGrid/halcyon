@@ -28,7 +28,7 @@ using Halcyon.Framework.RegionLoader.Web;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The region definition routes of <c>/v1/regions</c> (ADR 0020 point 2, handoff brief 11 stage 2) over the real core database (core upgrade 8) and an in-process listener,
+    /// The region definition routes of <c>/v1/regions</c> (ADR 0020 point 2) over the real core database (core upgrade 8) and an in-process listener,
     /// served by the same hosting callback the user server uses (<see cref="AdminApiHosting.AccessGroups"/>): create, read, search, update and
     /// delete a definition; the three collision rules (name, location, external host and UDP port) including two requests at once; <c>by-port</c>, as JSON and as the website
     /// toolkit's region XML, for a login's token and for a <c>region:self</c> token that reads its own port only; making and revoking that token; and the two loaders reading
@@ -276,7 +276,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(updated.TryGetProperty("objectCapacity", out _), Is.False);
             Assert.That(updated.GetProperty("created").GetRawText(), Is.EqualTo(created.GetProperty("created").GetRawText()), "created does not change");
 
-            // enabled is one field of its own: the way a region is kept offline across a restart (brief 43).
+            // enabled is one field of its own: the way a region is kept offline across a restart.
             (status, JsonElement disabled, _) = await Call(HttpMethod.Put, "/v1/regions/" + id, m_writer, new { enabled = false });
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(disabled.GetProperty("enabled").GetBoolean(), Is.False);

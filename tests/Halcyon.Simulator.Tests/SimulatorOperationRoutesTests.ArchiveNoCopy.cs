@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Simulator.Tests
 {
-    /// <summary>Brief 89 item 2: the result of an archive load says what was left out for the copy permission and what already existed (additive: the old fields are as they were).</summary>
+    /// <summary>The result of an archive load says what was left out for the copy permission and what already existed (additive: the old fields are as they were).</summary>
     public sealed partial class SimulatorOperationRoutesTests
     {
         [Test]

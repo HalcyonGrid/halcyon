@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The inventory service's membership source (brief 38 decision 9) against a real MySQL: the one query, the answer it gives for a member, a
+    /// The inventory service's membership source against a real MySQL: the one query, the answer it gives for a member, a
     /// stranger, a member of another group and a removed member (at once: there is no cache), the failure it throws, the one table it needs, and
     /// the plan of the query (a point lookup on the primary key, so no index is added).
     /// </summary>

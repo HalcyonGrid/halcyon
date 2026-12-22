@@ -22,7 +22,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The terms box of sign-up (ADR 0051 decision 8.3, brief 123 item C2): with <c>"signup"</c> in <c>[Terms] require</c> the account is made only when the call says <c>agree_to_terms</c> true, the acceptance is
+    /// The terms box of sign-up (ADR 0051 decision 8.3): with <c>"signup"</c> in <c>[Terms] require</c> the account is made only when the call says <c>agree_to_terms</c> true, the acceptance is
     /// recorded with the account (<c>via</c> 1), and a call without it is answered <c>terms_required</c> before a hash is paid for, a use of a code is taken or an account is made. With terms off, or on at login
     /// only, nothing changes and the field is ignored.
     /// </summary>

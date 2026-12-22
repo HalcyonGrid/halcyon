@@ -1,4 +1,4 @@
-// The rez and derez functions (brief 105 batch S1-4), each used once: the table indexes llRezObjectWithParams, llGetStartString, llDerezObject and llDetectedRezzer (622 to 625) and the
+// The rez and derez functions, each used once: the table indexes llRezObjectWithParams, llGetStartString, llDerezObject and llDetectedRezzer (622 to 625) and the
 // REZ_*, REZ_FLAG_*, DEREZ_* and OBJECT_REZZER_KEY constants are part of the compiled script.
 key gRezzed;
 string gStart;

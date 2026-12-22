@@ -11,7 +11,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Decision 11 of brief 42: nothing refuses to start on a database whose resident text is still three bytes a character, but the
+    /// Nothing refuses to start on a database whose resident text is still three bytes a character, but the
     /// user data store says so once, at Warn, naming the command that fixes it, and never says it for a converted database.
     /// </summary>
     [TestFixture]
@@ -67,12 +67,12 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AnUnconvertedRegionDatabaseGetsOneWarningOnTheStoresFirstUseAndStillWorks()
         {
-            // Final review of brief 42, finding 3: only the core database warned. The region store opens no connection at Initialize
+            // Only the core database warned. The region store opens no connection at Initialize
             // (a region must start on a database that is not up yet), so it says so on the connection it already opens for its first use.
             string frozen = FrozenSchemas.Create(SchemaKind.Region);
             try
             {
-                // Loading land also reads parcel_privacy (region upgrade 6, handoff brief 123 item P1). A real region never runs on this database (the schema gate stops it at start);
+                // Loading land also reads parcel_privacy (region upgrade 6). A real region never runs on this database (the schema gate stops it at start);
                 // the table is added here, as upgrade 6 adds it, so the land read still works and the text stays unconverted, which is what this test is about.
                 FrozenSchemas.RunUpgrade(frozen, SchemaKind.Region, 6);
                 using (LogCapture log = new LogCapture())

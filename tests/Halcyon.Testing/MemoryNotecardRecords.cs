@@ -8,7 +8,7 @@ using Halcyon.Framework;
 namespace Halcyon.Testing
 {
     /// <summary>
-    /// The notecard record in memory, for a test that has no database (handoff brief 48): the rows and checked assets a save writes, the items a saver
+    /// The notecard record in memory, for a test that has no database: the rows and checked assets a save writes, the items a saver
     /// "holds" for rule (a), and switches that make a read or a write fail the way the real store does (<see cref="NotecardRecordException"/>).
     /// </summary>
     public sealed class MemoryNotecardRecords : MySQLNotecardRecords

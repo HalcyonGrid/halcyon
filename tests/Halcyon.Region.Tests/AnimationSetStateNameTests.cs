@@ -8,7 +8,7 @@ namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// The name of the state an <see cref="AnimationSet"/> reports (what llGetAnimation answers) follows the state animation: a name set for a state whose animation is another state's too (Taking Off plays Hovering Up's)
-    /// is forgotten wherever the state animation changes (review of handoff brief 123 item B9b).
+    /// is forgotten wherever the state animation changes.
     /// </summary>
     [TestFixture]
     public class AnimationSetStateNameTests

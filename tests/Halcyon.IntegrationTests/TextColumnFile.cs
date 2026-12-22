@@ -21,7 +21,7 @@ namespace Halcyon.IntegrationTests
         /// <summary>An identifier in a column the offline message service added (core upgrade 6): utf8mb4 with the unicode 520 collation from the start.</summary>
         public bool IsFourByteIdentifier { get { return Class == "id-mb4"; } }
 
-        /// <summary>A name a person reads that is also looked up and kept unique like an identifier (core upgrade 19, brief 62): utf8mb4 with the unicode 520 collation.</summary>
+        /// <summary>A name a person reads that is also looked up and kept unique like an identifier (core upgrade 19): utf8mb4 with the unicode 520 collation.</summary>
         public bool IsName { get { return Class == "name-mb4"; } }
 
         public override string ToString()
@@ -34,8 +34,8 @@ namespace Halcyon.IntegrationTests
     }
 
     /// <summary>
-    /// TextColumns.tsv (brief 42): every character column of both schemas, classified as a resident's text (utf8mb4 with
-    /// utf8mb4_unicode_520_ci) or an identifier (utf8mb3, never converted). A later brief that adds a character column adds its
+    /// TextColumns.tsv: every character column of both schemas, classified as a resident's text (utf8mb4 with
+    /// utf8mb4_unicode_520_ci) or an identifier (utf8mb3, never converted). A later change that adds a character column adds its
     /// row there in the same commit.
     /// </summary>
     public static class TextColumnFile
@@ -65,7 +65,7 @@ namespace Halcyon.IntegrationTests
 
     /// <summary>
     /// The two schema dumps as they were before resident text became utf8mb4 (Fixtures/*-before-utf8mb4.sql, copies of the
-    /// dumps at the commit before brief 42). The existing MakeAnOldDatabase builds an "old" database from the current dump less
+    /// dumps at the commit before the text columns changed). The existing MakeAnOldDatabase builds an "old" database from the current dump less
     /// a few columns, which cannot stand for 49 columns going back, so these are loaded as they were: the core one records
     /// core upgrades 1 to 4 in schema_version (so it is "a database before core upgrade 5"), the region one has no version
     /// table (so it is "before rdb upgrade 1").

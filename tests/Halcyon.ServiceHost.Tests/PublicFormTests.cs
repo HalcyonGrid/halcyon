@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// The third kind of exempt route (ADR 0051 decision 1.4, brief 123 item C1 stage 1): <see cref="TokenExemptionMode.PublicForm"/>, a form a stranger posts to. <c>GET</c>, <c>HEAD</c> and <c>POST</c> reach the
+    /// The third kind of exempt route (ADR 0051 decision 1.4): <see cref="TokenExemptionMode.PublicForm"/>, a form a stranger posts to. <c>GET</c>, <c>HEAD</c> and <c>POST</c> reach the
     /// route; the host bounds the body at 16 KiB and takes one content type before the route reads a byte; and everything near the path is still the one <c>401</c>. The form token itself is the service's
     /// to check (the grid pages do): what the host proves is that a post carrying none changes nothing, through the contract every service inherits.
     /// </summary>

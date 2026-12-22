@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A bot may not take the name of an account, and a name that could not be looked up is never taken for free (handoff brief 123 item L3): with the user service not answering the bot is not made, and the reason says so.
+    /// A bot may not take the name of an account, and a name that could not be looked up is never taken for free: with the user service not answering the bot is not made, and the reason says so.
     /// </summary>
     [TestFixture]
     public class BotNameLookupTests

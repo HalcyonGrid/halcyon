@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a sensor detects of an avatar on a closed parcel (ADR 0049 point 8, stage 6): <c>llSensor</c> and <c>llSensorRepeat</c> (for an avatar by type, by name, by user name and by key) detect an avatar only
+    /// What a sensor detects of an avatar on a closed parcel (ADR 0049 point 8): <c>llSensor</c> and <c>llSensorRepeat</c> (for an avatar by type, by name, by user name and by key) detect an avatar only
     /// in the zone of the script's object, read at each sweep, and answer <c>no_sensor</c> when nothing else is there; <c>botSensor</c> is the bot looking, with the bot's zone. A sensor event's data is what the
     /// sweep found, so what <c>llDetected*</c> answers in it is as the sensor.
     /// </summary>

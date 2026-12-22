@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What a snapshot holds (ADR 0050 point 4, handoff brief 63d-c stage C2): the band of cells that faces one neighbour, as deep as the reach, each cell's parcel and highest ground, and the parcels, estate rules and
+    /// What a snapshot holds (ADR 0050 point 4): the band of cells that faces one neighbour, as deep as the reach, each cell's parcel and highest ground, and the parcels, estate rules and
     /// lists the evaluation reads, and nothing else. A parcel that touches no band cell is not in it.
     /// </summary>
     [TestFixture]

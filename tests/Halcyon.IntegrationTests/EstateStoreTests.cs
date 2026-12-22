@@ -130,7 +130,7 @@ namespace Halcyon.IntegrationTests
             }
         }
 
-        // ---- the admin API's reads and writes (ADR 0037, brief 43 stage 3) ----
+        // ---- the admin API's reads and writes (ADR 0037) ----
 
         [Test]
         public void TheAdminReadsListAndShowAnEstateWithItsManagersAndRegions()

@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llSetGroundTexture</c> and <c>TERRAIN_*</c> (handoff brief 123 item B2, batch S1-5, function table 628), on the region's terrain materials (brief 61, ADR 0043). The wiki's rules: the object belongs to
+    /// <c>llSetGroundTexture</c> and <c>TERRAIN_*</c> (function table 628), on the region's terrain materials (ADR 0043). The wiki's rules: the object belongs to
     /// the estate owner or an estate manager; four calls in two minutes; always 0. Halcyon's: the change is what the Terrain tab's messages make (the legacy textures and heights of the region's settings, the
     /// material set, the overrides of the four slots), decided as a whole: textures or materials, never a mixture (the grey the wiki warns of), and a call that cannot be applied entirely changes nothing;
     /// a refusal is one fixed line on the debug channel that names no id.

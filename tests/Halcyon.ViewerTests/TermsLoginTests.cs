@@ -9,7 +9,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The terms dialog of a viewer against a real user server (ADR 0051 decisions 8 and 13, brief 123 item C2): with <c>[Terms] require</c> holding <c>login</c> a right password with <c>agree_to_tos</c> false is answered
+    /// The terms dialog of a viewer against a real user server (ADR 0051 decisions 8 and 13): with <c>[Terms] require</c> holding <c>login</c> a right password with <c>agree_to_tos</c> false is answered
     /// <c>login</c> false and <c>reason</c> <c>tos</c> with the address of the terms page and nothing is recorded; the viewer's Agree button sends the login again with the field true, the login succeeds and one row is recorded
     /// with <c>via</c> 2; the next login is not asked. LibreMetaverse's client does not send <c>agree_to_tos</c> and cannot send it false, so the calls are two raw <c>login_to_simulator</c> calls (the way
     /// <see cref="ViewerSession.RawLogin"/> sends one), to a second copy of the user server that has the setting: the shared copy of the world asks nobody, as 10.0 did.

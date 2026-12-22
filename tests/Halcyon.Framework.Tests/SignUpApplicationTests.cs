@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The approval queue's rules that do not need a user server (ADR 0051 decision 6, brief 123 item C1 stage 4): the name check an application asks for is the rules of the one function that makes an account, and
+    /// The approval queue's rules that do not need a user server (ADR 0051 decision 6): the name check an application asks for is the rules of the one function that makes an account, and
     /// approving turns the application's code into an invitation for that one name through <see cref="InviteIssuing"/> (the one way a code is made) and no other write. Approving twice is safe; a decision the other way is a conflict.
     /// </summary>
     [TestFixture]
@@ -203,7 +203,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void RejectingAlsoRevokesAnInvitationAnApprovalThatStoppedHalfWayLeft()
         {
-            // Review L2: an approval makes the invitation first and marks the application second; if it stopped between, the rejection must not leave a usable invitation (an ordinary invite is accepted in the invite + approval modes).
+            // An approval makes the invitation first and marks the application second; if it stopped between, the rejection must not leave a usable invitation (an ordinary invite is accepted in the invite + approval modes).
             (Guid id, string code) = Apply();
             InviteIssuing.IssueForApplication(m_invites, m_operator, id, HashOf(code), "Alice", "Jones", Now, 14 * 86400L);
 
@@ -253,7 +253,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_invites.TryUse(HashOf(code), "Alice", "Jones"), Is.EqualTo(id));
         }
 
-        // Rejecting in bulk (review M1)
+        // Rejecting in bulk
 
         private (Guid Id, string Code) ApplyAt(string first, long applied)
         {

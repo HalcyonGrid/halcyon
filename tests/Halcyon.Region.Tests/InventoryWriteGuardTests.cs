@@ -11,7 +11,7 @@ using Halcyon.Region.Framework;
 
 namespace Halcyon.Region.Tests
 {
-    /// <summary>What a viewer-facing handler does with a failed inventory write (handoff brief 36).</summary>
+    /// <summary>What a viewer-facing handler does with a failed inventory write.</summary>
     [TestFixture]
     public class InventoryWriteGuardTests
     {
@@ -110,7 +110,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void SeveralFailedWritesOfOneRequestAreLoggedEachAndAlertedOnce()
         {
-            // Review of brief 36, A8: Empty Trash, multi-delete and multi-move are one request with many writes.
+            // Empty Trash, multi-delete and multi-move are one request with many writes.
             MockClientAPI client = new MockClientAPI { AgentId = UUID.Random() };
             MockClientAPI other = new MockClientAPI { AgentId = UUID.Random() };
             UUID[] folders = { UUID.Random(), UUID.Random(), UUID.Random() };

@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The operator's routes of password reset (ADR 0051 decisions 9 and 14, brief 123 item C3 stage 1): <c>POST /v1/users/{id}/password-reset-code</c> (<c>users:write</c>, and every scope the account holds) makes a code for the
+    /// The operator's routes of password reset (ADR 0051 decisions 9 and 14): <c>POST /v1/users/{id}/password-reset-code</c> (<c>users:write</c>, and every scope the account holds) makes a code for the
     /// account, answers it once and keeps only its hash; a second call replaces the first; <c>DELETE</c> removes it. With no channel configured (<c>[PasswordReset] channels</c> empty) the feature is off and nothing is stored.
     /// </summary>
     [TestFixture]

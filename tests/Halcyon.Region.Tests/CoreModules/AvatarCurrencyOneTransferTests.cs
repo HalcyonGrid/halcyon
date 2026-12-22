@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>AvatarCurrency.Transfer</c>, the one way money moves (handoff brief 117 stage 1): locks both balance rows in one order, runs an avatar's payment again once when the database picked it as a deadlock
+    /// <c>AvatarCurrency.Transfer</c>, the one way money moves: locks both balance rows in one order, runs an avatar's payment again once when the database picked it as a deadlock
     /// victim, moves nothing for an amount of nothing, makes a missing balance row from the account's rows, and says through the charge calls of the money module (uploads, group creation) whether the charge
     /// was made. The statements run against <see cref="EconomyLedger"/>.
     /// </summary>
@@ -266,7 +266,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheRowsAnAccountNeedsAreMadeBeforeTheTransactionBeginsSoNoLockingReadTouchesAMissingKey()
         {
-            // Review F6: SELECT ... FOR UPDATE on a key that is not there takes a gap lock under REPEATABLE READ, and the first touches of two different new accounts in one gap deadlock.
+            // SELECT ... FOR UPDATE on a key that is not there takes a gap lock under REPEATABLE READ, and the first touches of two different new accounts in one gap deadlock.
             UUID payer = UUID.Random();
             UUID payee = UUID.Random();
             m_ledger.AddUser(payer);

@@ -10,7 +10,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.WebSession
 {
     /// <summary>
-    /// The login answer's two fields that let a grid's pages sign the account in (ADR 0051 decision 10, brief 123 item C4 stage 1): <c>openid_url</c> and <c>openid_token</c>, present together or not at all; a service that
+    /// The login answer's two fields that let a grid's pages sign the account in (ADR 0051 decision 10): <c>openid_url</c> and <c>openid_token</c>, present together or not at all; a service that
     /// issues them is asked once per successful login, and a failure of it is a login without the fields, never a failed login.
     /// </summary>
     [TestFixture]

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The opt-in bound on a handler's request body (handoff brief 16 review L5): a body that declares more than the bound, or sends more than it without declaring, is refused without being
+    /// The opt-in bound on a handler's request body: a body that declares more than the bound, or sends more than it without declaring, is refused without being
     /// read to the end; anything within the bound reads exactly as it did.
     /// </summary>
     [TestFixture]

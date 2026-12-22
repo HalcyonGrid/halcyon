@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The command lines that start the owner's patched viewer (brief 51 stage C): <c>--leap</c> pointing at the driver, the fixed connection port the capture needs, the scenario's settings, <c>--purge</c> only for a cold cache,
+    /// The command lines that start the owner's patched viewer: <c>--leap</c> pointing at the driver, the fixed connection port the capture needs, the scenario's settings, <c>--purge</c> only for a cold cache,
     /// and **no password, no account name, no login option of any kind**. The <c>--leap</c> value is tokenised by the viewer with its own rules (a quote, a backslash escape); the tests read it back with an independent
     /// tokeniser written from those rules.
     /// </summary>

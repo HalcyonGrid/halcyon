@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 123, the owner's recording of 2026-12-21: on open grass with gentle humps (a fraction of a degree to a few degrees) an avatar walked in place for
+    /// On open grass with gentle humps (a fraction of a degree to a few degrees) an avatar walked in place for
     /// seven seconds and a hovering one would not settle. The slope hold (ADR physics/0008 item 5, <c>JoltCharacter.HoldOrSlideOnSlope</c>) acts only on a still avatar on the ground, so it is no part of a walk or
     /// of a hover: these tests keep that so, on land of the humps' kind, with a real presence and a real character.
     /// </summary>

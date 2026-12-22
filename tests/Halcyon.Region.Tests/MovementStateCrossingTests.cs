@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// An override of a movement state new in 10.1 (Striding, Turning Left, Turning Right, Taking Off; handoff brief 123 item B9b) crosses regions as the overrides of row 177 do, and a region of 10.0.x ignores
+    /// An override of a movement state (Striding, Turning Left, Turning Right, Taking Off) crosses regions as the overrides of row 177 do, and a region of 10.0.x ignores
     /// it (ADR 0047 point 3): the crossing message carries the state by name in the optional field 44, which a region of 10.0.x does not read, so it neither fails on it nor restores it; and a 10.1 region
     /// restores it as it does any other state. No message changes: the four states were already among the 22 names that the field carries.
     /// </summary>

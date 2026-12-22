@@ -19,7 +19,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.TwoFactor
 {
     /// <summary>
-    /// Two-factor login in the viewer's login method (ADR 0051 decisions 12 and 13, brief 123 item C5 stage 2), through <see cref="LoginService.XmlRpcLoginMethod"/> with the real <see cref="AccountTwoFactor"/> over an in-memory
+    /// Two-factor login in the viewer's login method (ADR 0051 decisions 12 and 13), through <see cref="LoginService.XmlRpcLoginMethod"/> with the real <see cref="AccountTwoFactor"/> over an in-memory
     /// store and a clock the test moves. The order is the ADR's: the password, the terms, the second factor, and only then the acceptance of the terms is recorded, the former session ended and the agent made, so a challenge changes
     /// nothing. The login service here has no user store behind it, so a login that passes every check ends in an exception where the agent is made (<c>CreateAgent</c>, after the former session was ended): the tests read
     /// that as "went on". The success answer's <c>mfa_hash</c> is tested through <see cref="LoginService.AddRememberedComputer"/>, which the method calls once the login has succeeded.
@@ -553,7 +553,7 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(second, Is.InRange(29 * 60, 30 * 60));
         }
 
-        // A wrong remembered-computer pair is a wrong try (L1 of the C5 review)
+        // A wrong remembered-computer pair is a wrong try
 
         [Test]
         public void SixWrongRememberedComputerPairsFromOneAddressRefuseTheAddressAsSixWrongCodesDo()
@@ -594,7 +594,7 @@ namespace Halcyon.Framework.Tests.TwoFactor
                 Assert.That(WentOn(Login(), Request(hash: hash, mac: Mac), From(20)), Is.True);
         }
 
-        // A web login key is a credential: it is not logged (L7 of the C5 review)
+        // A web login key is a credential: it is not logged
 
         [Test]
         public void AWebLoginKeyIsNeverLoggedRightOrWrongFromTheUrlOrTheBody()
@@ -704,7 +704,7 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(m_store.Reads, Is.EqualTo(reads));
         }
 
-        // A copy with the switch off (M1 of the C5 review)
+        // A copy with the switch off
 
         private TestLogin SwitchOffLogin(UserProfileData account = null)
         {

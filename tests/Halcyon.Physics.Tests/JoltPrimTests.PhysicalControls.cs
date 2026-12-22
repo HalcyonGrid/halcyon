@@ -6,7 +6,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// The calls that move or turn a physical object, against what Second Life did to a physical cube (0.521 x 0.581 x 0.567 m, hovering: the check of brief 72, measured on the beta grid,
+    /// The calls that move or turn a physical object, against what Second Life did to a physical cube (0.521 x 0.581 x 0.567 m, hovering: measured on the beta grid,
     /// 2026-11-24; tests/Halcyon.Scripting.Tests/Fixtures/lsl-physical-setters.txt holds the numbers). They are the controls of that check: they show that the position and rotation setters
     /// doing nothing to such a cube (ADR physics/0005, Amendment 2026-11-24) is not a probe that cannot see motion. Second Life's readings are at about 0.2, 0.5 and 1.5 s after the call; the
     /// tolerances are the scatter of a scene against a grid (a frame of latency, the engine's damping).

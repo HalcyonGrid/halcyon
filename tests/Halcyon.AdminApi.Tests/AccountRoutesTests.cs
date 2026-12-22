@@ -18,7 +18,7 @@ using Halcyon.Framework.Communications;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The account routes of <c>/v1/users</c> (handoff brief 11 stage 1) that need no database: what each route needs to be reached, what is refused before anything is
+    /// The account routes of <c>/v1/users</c> that need no database: what each route needs to be reached, what is refused before anything is
     /// read (a body or id that is not valid, a caller without the scope), the OpenAPI document and the docs, and the rules and the takeover check as plain functions.
     /// The routes against MySQL, with the takeover table, the last-holder races and the revocation outcomes, are <c>AdminApiAccountRoutesTests</c> in the integration tests.
     /// </summary>
@@ -343,7 +343,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(AccountRules.IsValidName(name), Is.EqualTo(valid));
         }
 
-        // ---- single-name accounts (brief 62 part A item 3a): a first name alone is stored with the last name "Resident", which viewers and LSL hide ----
+        // ---- single-name accounts: a first name alone is stored with the last name "Resident", which viewers and LSL hide ----
 
         [TestCase(null, "Resident")]
         [TestCase("", "Resident")]

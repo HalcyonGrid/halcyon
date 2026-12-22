@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// More rules of the scenario validator (brief 51 stage B review): the driver acts on a scenario, so the file is read as strictly as input: a key twice is refused (a parser that kept the last would let the
+    /// More rules of the scenario validator: the driver acts on a scenario, so the file is read as strictly as input: a key twice is refused (a parser that kept the last would let the
     /// validator and the driver see two files), a step's text is never a chat command, a marker may be called <c>start</c>, and the steps are held to the test space they declare.
     /// </summary>
     [TestFixture]

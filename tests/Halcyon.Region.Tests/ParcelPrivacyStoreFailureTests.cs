@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A failed read or write of a parcel's privacy settings is not swallowed (handoff brief 123 item P1, review). A region that read nothing would load every parcel with the open defaults, and the
+    /// A failed read or write of a parcel's privacy settings is not swallowed. A region that read nothing would load every parcel with the open defaults, and the
     /// region's start stores each parcel again, which removes the row of every parcel that now reads open: one transient error would open every closed parcel for good. So, like the land
     /// statements beside them, the read and the write retry once and then let the failure out, and the parcel keeps what it had. The statements are run through the store's own
     /// <c>ExecuteReader</c> and <c>ExecuteNonQuery</c> (the retry lives there), and the two <c>...Executor</c> hooks stand in for the database: a statement that fails is a statement whose executor throws a

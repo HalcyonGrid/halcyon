@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The writers of a whole row in the region database name their columns (handoff brief 123 item G4, ADR 0047): <c>land</c> and <c>regionsettings</c> were <c>replace into</c>, which deletes the row
+    /// The writers of a whole row in the region database name their columns (ADR 0047): <c>land</c> and <c>regionsettings</c> were <c>replace into</c>, which deletes the row
     /// and inserts it again (a column the statement did not name, or one a later minor adds, went back to its default). Each is now an insert with <c>ON DUPLICATE KEY UPDATE</c>. The statements are
     /// taken apart without a server: each names every column of its table in the schema dump, updates every one but the key, and writes each the value the 10.0 statement (kept below as it was)
     /// wrote. What the database does with the rows is tested in <c>NamedColumnWritersTests</c> in the integration tests.

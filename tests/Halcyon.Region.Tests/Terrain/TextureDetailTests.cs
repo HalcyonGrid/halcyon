@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Terrain
 {
     /// <summary>
-    /// The estate tools' <c>texturedetail</c> message as the region decides it (handoff brief 61 stage T2, ADR 0043 point 3), through the real permissions module with
+    /// The estate tools' <c>texturedetail</c> message as the region decides it (ADR 0043 point 3), through the real permissions module with
     /// <c>serverside_object_permissions</c> set: the permission, one rate-limit unit before anything is read, each id classified (material, texture, or read once), and the three outcomes
     /// (all textures as today, all four materials through the asset rule for land, anything else refused whole). The viewer's own sequence is checked by the harness.
     /// </summary>
@@ -296,7 +296,7 @@ namespace Halcyon.Region.Tests.Terrain
 
             Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids));
             Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(4));
-            m_inventory.DidNotReceive().GetAllFolders(Arg.Any<UUID>());   // brief 98: the manager's inventory is not asked about a terrain material
+            m_inventory.DidNotReceive().GetAllFolders(Arg.Any<UUID>());   // the manager's inventory is not asked about a terrain material
             m_inventory.DidNotReceive().GetItemsInFolders(Arg.Any<IEnumerable<UUID>>());
             Assert.That(Client(m_manager).Alerts, Is.Empty);
             Assert.That(m_store.LoadTerrainMaterials(m_regionId).Materials, Is.EqualTo(ids));
@@ -368,8 +368,7 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(m_store.RegionSettingsStores, Is.EqualTo(settings));
         }
 
-        // Brief 98 (owner decision 2026-11-27, "for now"): no inventory or copy check on a terrain material, as the legacy texture path has none. These replace three tests that pinned the old refusal:
-        // AMaterialTheManagerHasNoCopyOfIsRefusedWholeWithTheFixedAlertAndNoId and AStoredMaterialThatIsNotInTheManagersInventoryIsRefused (now these two), and Brief95ANoCopyMaterialThatIsNotAlreadyShownIsRefused...
+        // No inventory or copy check on a terrain material, as the legacy texture path has none.
         [Test]
         public void ANoCopyMaterialAppliesToTheTerrain()
         {
@@ -454,7 +453,7 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(alerts.Distinct().ToList(), Is.EqualTo(new[] { CouldNotBeSet }));
         }
 
-        // ---- what a message loads (review: classifying an id loads the whole asset; Chattel and WHIP have no metadata-only call, so the loads are held to what the decision needs)
+        // ---- what a message loads (classifying an id loads the whole asset; Chattel and WHIP have no metadata-only call, so the loads are held to what the decision needs)
 
         /// <summary>A store of big textures that counts the bytes a message loads from it.</summary>
         private long m_bytesLoaded;
@@ -678,7 +677,7 @@ namespace Halcyon.Region.Tests.Terrain
         [Test]
         public void ATextureMessageThatChangesNoIdStillClearsTheSet()
         {
-            // Brief 95: this was "does not clear" (a manager editing the heights "sends the ids it was given"). A region with a set tells the materials, never the legacy ids, so no viewer holds
+            // This was "does not clear" (a manager editing the heights "sends the ids it was given"). A region with a set tells the materials, never the legacy ids, so no viewer holds
             // these ids to send back: a message of textures is the manager's choice of textures.
             UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
             SetLegacy(textures);
@@ -713,7 +712,7 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(m_scene.StoredMaterialReads - reads, Is.LessThanOrEqualTo(4));
         }
 
-        // ---- brief 95: what stock Firestorm 7.2.5 sends when the material box is unticked and Apply is pressed
+        // ---- what stock Firestorm 7.2.5 sends when the material box is unticked and Apply is pressed
 
         // LLPanelRegionTerrainInfo::sendUpdate sends, in this order: an EstateOwnerMessage "texturedetail" whose four parameters are "%d %s" (slot, the picker's asset id as lower-case text), each
         // null-terminated by the message system; "textureheights" (four "%d %f %f"); "texturecommit" (no parameters). With the box unticked the ids are those of the four TEXTURE pickers, which
@@ -811,7 +810,7 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(Client(m_manager).Alerts, Is.Empty, "nothing was cleared, so nothing is said");
         }
 
-        // The no-copy rule of ADR 0043 point 4 is withdrawn for land (brief 98): a material the region already shows is reapplied whatever its item has since lost, and so is any other stored material.
+        // The no-copy rule of ADR 0043 point 4 is withdrawn for land: a material the region already shows is reapplied whatever its item has since lost, and so is any other stored material.
         [Test]
         public void Brief95AMaterialTheRegionAlreadyShowsIsReappliedEvenWhenItsItemHasSinceLostCopy()
         {

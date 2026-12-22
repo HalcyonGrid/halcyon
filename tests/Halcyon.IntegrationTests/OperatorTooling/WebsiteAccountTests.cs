@@ -51,7 +51,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
     /// and it always registers with passwordSalt = "" (empty). A viewer sends "$1$" + lowercase-hex(md5(password)),
     /// which is the inner md5; the simulator then does the outer one.
     ///
-    /// Brief 13 changes how passwords are stored (ADR 0021). These tests must keep passing unchanged
+    /// These tests (ADR 0021) must keep passing unchanged
     /// through that: they are its safety net.
     /// </summary>
     [TestFixture]
@@ -59,7 +59,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
     {
         private const string NoPass = "NoPass";
 
-        // The simulator's login is the grid's (the base class); its standalone one is gone (ADR 0040, brief 47).
+        // The simulator's login is the grid's (the base class); its standalone one is gone (ADR 0040).
         private static readonly string[] s_services = { "grid" };
 
         /// <summary>Just enough of a login service to call the real AuthenticateUser.</summary>

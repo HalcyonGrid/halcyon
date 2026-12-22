@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>HTTP_USER_AGENT</c>, <c>HTTP_ACCEPT</c>, <c>HTTP_EXTENDED_ERROR</c> and <c>HTTP_BODY_TRUNCATED</c> as a script sees them (handoff brief 123 item B1): the values, that the options reach the module, and that a list
+    /// <c>HTTP_USER_AGENT</c>, <c>HTTP_ACCEPT</c>, <c>HTTP_EXTENDED_ERROR</c> and <c>HTTP_BODY_TRUNCATED</c> as a script sees them: the values, that the options reach the module, and that a list
     /// <c>llHTTPRequest</c> itself finds wrong is answered by a key when the script asked for the extended error and by the null key when it did not. The parser and the response rules are in
     /// <c>HttpRequestOptionsTests</c> (Halcyon.Region.Tests).
     /// </summary>

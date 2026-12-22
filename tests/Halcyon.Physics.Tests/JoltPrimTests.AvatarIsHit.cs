@@ -7,7 +7,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// A prim that hits an avatar moves it, by both masses (brief 79d stage 1, ADR physics/0008 items 1 and 2). The numbers are the spike D1's: the avatar's change in speed against
+    /// A prim that hits an avatar moves it, by both masses (ADR physics/0008 items 1 and 2). The numbers are the spike D1's: the avatar's change in speed against
     /// (1 + e) m_p v / (m_p + m_a) with e the pair's restitution above 1 m/s, the prim's speed afterwards, a press against the foot's grip, no kick back from an avatar's own move, and a hit that does
     /// not cut a jump short. The prims are frictionless, so that they reach the avatar at the speed they were given and the exchange is the normal one alone.
     /// </summary>
@@ -82,7 +82,7 @@ namespace Halcyon.Physics.Tests
             var r = HitStandingAvatar(MiddleBody, ball, kg, speed);
 
             Assert.That(r.avatarPeak, Is.EqualTo(expected).Within(tolerance), "the avatar's change in speed is (1 + e) m_p v / (m_p + m_a)");
-            if (!ball) Assert.That(r.avatarMoved, Is.GreaterThan(0.005f), "and it staggers on its feet a little (brief 111: the 10 kg box moves it 0.012 m where the sliding block rule gave 0.042; the bound was 0.02, a block's, and is now 0.005)");
+            if (!ball) Assert.That(r.avatarMoved, Is.GreaterThan(0.005f), "and it staggers on its feet a little (the 10 kg box moves it 0.012 m where the sliding block rule gave 0.042; the bound was 0.02, a block's, and is now 0.005)");
         }
 
         /// <summary>The prim is not thrown back as off a wall: after the hit it moves as off a 70 kg body (a heavy crate hardly slows).</summary>
@@ -133,7 +133,7 @@ namespace Halcyon.Physics.Tests
         /// whose own friction on the ground (268 N) the force must overcome first, holds at 600 N and carries the avatar at 1000 N (3.1 m/s^2 against the free (1000 - 219 - 412) / 120).
         /// </summary>
         [TestCase(false, 300f, 0f, 0.05f)]
-        // brief 111: the first moves of a press are braked until two impulses come within two moves (the push is then taken to go on): the frictionless 10 kg box at 600 N moves the avatar about 0.15 m
+        // The first moves of a press are braked until two impulses come within two moves (the push is then taken to go on): the frictionless 10 kg box at 600 N moves the avatar about 0.15 m
         // where it moved 0.26 m, so the lower bound is 0.08 m (it was 0.15 m); the rule stays "past the grip it is pushed" (0 m at 300 N).
         [TestCase(false, 600f, 0.08f, 99f)]
         [TestCase(true, 600f, 0f, 0.05f)]
@@ -239,7 +239,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A press is reduced by the friction of what the prim rests on, whatever that is (review of brief 79d: it was the terrain alone): a 50 kg box of wood pressed at 600 N is held by its own friction and
+        /// A press is reduced by the friction of what the prim rests on, whatever that is (it was the terrain alone): a 50 kg box of wood pressed at 600 N is held by its own friction and
         /// the avatar's grip on a floor of prims as it is on the terrain (it moved the avatar 1.4 m in 2 s on a prim floor).
         /// </summary>
         [TestCase("terrain", 0f, 0.05f)]

@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// Who a resident call is for, and that the password was asked again (ADR 0051 decision 11, brief 123 item C4 stage 3, review M2 of item C1). The account service's resident calls
+    /// Who a resident call is for, and that the password was asked again (ADR 0051 decision 11). The account service's resident calls
     /// (<c>account/invites</c>, <c>account/terms</c>, <c>account/password</c>) trust nothing in the body about who the resident is: the account is the one the <b>session value</b> belongs to,
     /// as <c>session/check</c> says it, and a change also checks the resident's password, through the login throttle.
     /// </summary>
@@ -288,7 +288,7 @@ namespace Halcyon.UserServer.Tests
             login.PasswordAccepted = true;
             using LogCapture log = new LogCapture();
 
-            Assert.That(login.CheckAccountPassword(Profile(), "right", IPAddress.Parse("203.0.113.5")), Is.False, "a counter that cannot be read is no licence to guess: review L4 of item C4");
+            Assert.That(login.CheckAccountPassword(Profile(), "right", IPAddress.Parse("203.0.113.5")), Is.False, "a counter that cannot be read is no licence to guess");
             Assert.That(login.CheckAccountPassword(Profile(), "right", IPAddress.Parse("203.0.113.5")), Is.False);
 
             Assert.That(login.PasswordChecks, Is.EqualTo(0), "the password was never looked at");

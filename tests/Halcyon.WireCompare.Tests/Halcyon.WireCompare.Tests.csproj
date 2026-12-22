@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The wire comparison tool (handoff brief 51): the capture reader on hand-built pcap and pcapng bytes, the LLUDP layer on packets LibreMetaverse
+    The wire comparison tool: the capture reader on hand-built pcap and pcapng bytes, the LLUDP layer on packets LibreMetaverse
     writes, the reducer, and the canary test that a signature holds no secret and no other person's data. Every capture here is synthetic and built
     in the tests; no real viewer session is ever committed. No containers needed.
   -->

@@ -16,9 +16,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The old web login page and its key against MySQL (brief 123 item C3 stage 0, ADR 0051 "Found in passing"): the page is throttled, and a web login key does not outlive a password change.
+    /// The old web login page and its key against MySQL (ADR 0051 "Found in passing"): the page is throttled, and a web login key does not outlive a password change.
     /// Every path that sets a password clears <c>users.webLoginKey</c> in the same statement as the password: the admin route's store, the console's reset, and the storage call
-    /// the reset by the resident (C3 stage 1) will use. A profile saved whole from a copy read before the change does not bring the key back.
+    /// the reset by the resident will use. A profile saved whole from a copy read before the change does not bring the key back.
     /// </summary>
     [TestFixture]
     [Category("Integration")]

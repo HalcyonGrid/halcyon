@@ -5,9 +5,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Groups on a fresh grid (brief 38): a grid region with no [Groups] settings runs the groups module against the core
+    /// Groups on a fresh grid: a grid region with no [Groups] settings runs the groups module against the core
     /// database, and one whose group database cannot be opened does not start and says why, without printing the string.
-    /// The grid servers run once for the fixture (handoff brief 47: these tests ran a standalone simulator before ADR 0040).
+    /// The grid servers run once for the fixture (these tests ran a standalone simulator before ADR 0040).
     /// </summary>
     [TestFixture]
     public class GroupsBootTests

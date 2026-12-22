@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What the parcel option "Avatars on other parcels can see and chat with avatars on this parcel" (<c>SeeAVs</c>) does to chat (handoff brief 123 item P1). Second Life's Knowledge Base says that with
+    /// What the parcel option "Avatars on other parcels can see and chat with avatars on this parcel" (<c>SeeAVs</c>) does to chat. Second Life's Knowledge Base says that with
     /// it off the avatars on the parcel cannot be seen by avatars outside it and the reverse, that nearby text chat is blocked in both directions, that group chat, voice, gesture sounds and object
     /// sounds are not affected, and that other objects are not affected. So here: avatar chat between an avatar on the parcel and an avatar on another parcel is not delivered either way, whisper, say
     /// and shout alike, in one region and across a region border (a region border is always a parcel edge); chat of objects is not affected, and a listen follows the same line as seeing (ADR 0049 point 9; the listen tests are in ListenParcelPrivacyTests); avatars on the same parcel hear each other

@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79c stage 3 (ADR physics/0007 item 6, spike S6): the friction sleep rule (a body at rest stays asleep while the wind's largest push on it is under what holds it, and is woken, checked again after
+    /// ADR physics/0007 item 6, spike S6: the friction sleep rule (a body at rest stays asleep while the wind's largest push on it is under what holds it, and is woken, checked again after
     /// 2 s or at once when the local wind changes by 0.25 m/s, when it is not), the load cadence (the air forces applied every 1, 2, 4 or 8 steps as an impulse of that many) and its gauge.
     /// </summary>
     public partial class JoltPrimTests

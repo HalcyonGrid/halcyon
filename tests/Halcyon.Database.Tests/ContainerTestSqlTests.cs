@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Database.Tests
 {
     /// <summary>
-    /// The SQL the container tests send to the grid's MySQL names tables and columns that exist in the schema scripts (handoff brief 107, stage 2c: a query for a <c>PCode</c> column of <c>prims</c>, which is a column of
+    /// The SQL the container tests send to the grid's MySQL names tables and columns that exist in the schema scripts (a query for a <c>PCode</c> column of <c>prims</c>, which is a column of
     /// <c>primshapes</c>, failed only when the grid was run). A container test needs Docker and minutes; this needs the schema scripts in the tree. It reads every string literal of a line that starts a SELECT or an UPDATE in
     /// <c>tests/Halcyon.ContainerTests</c> (the pieces of one line joined where a value is put in), takes the tables after FROM, JOIN and UPDATE, and requires every other word that is not an SQL keyword, a function or a string to be a
     /// column of one of those tables in the core database (<c>database/halcyon-core-base.sql</c> and its upgrades) or the region database (<c>halcyon-rdb-base.sql</c> and its upgrades).

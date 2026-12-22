@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The comparer on synthetic signatures with known answers (brief 51 stage B): the same, a message on one side only, sizes and counts within and beyond the tolerances, order, acknowledgement and response
+    /// The comparer on synthetic signatures with known answers: the same, a message on one side only, sizes and counts within and beyond the tolerances, order, acknowledgement and response
     /// timing, a share-safe signature against a full one, a new origin, a damaged or foreign file. Every signature is made by <see cref="Sig"/>; none is real.
     /// </summary>
     [TestFixture]

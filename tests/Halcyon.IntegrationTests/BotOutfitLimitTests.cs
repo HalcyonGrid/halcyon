@@ -11,7 +11,7 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The limit on the outfits one owner may keep (finding 5 of the review of bot outfits and the god functions), held by the
+    /// The limit on the outfits one owner may keep, held by the
     /// store itself: the count and the write are made under one lock per owner, in one transaction, so scripts that start
     /// together, in one region or several, cannot all see room and all write.
     /// </summary>

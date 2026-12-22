@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A rider outside 0 to 256 (ADR 0050 points 5, 8 and 10, handoff brief 63d-c stage C4): a riding avatar may be up to 4 m outside the region that holds it, if the neighbour's copy lets it be there. Nothing pulls it
+    /// A rider outside 0 to 256 (ADR 0050 points 5, 8 and 10): a riding avatar may be up to 4 m outside the region that holds it, if the neighbour's copy lets it be there. Nothing pulls it
     /// back in (the provisional root's clamps, the heartbeat's, the takeover's, <c>ForceAgentPositionInRegion</c>); its own border check starts no crossing while it rides, is within the reach and is allowed, and starts
     /// one, in that heartbeat, when any of the three ends. Beyond the reach, or not a number, today's behaviour. The deck is 14 m long with its root at x = 253 (inside) and the rider on its far end, 258 m east, over the
     /// parcel at the west edge of the region to the east. A real scene, two regions in one process, a real character, the physics stepped by the test.

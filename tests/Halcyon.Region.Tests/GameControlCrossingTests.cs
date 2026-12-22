@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The viewer's game-controller state at a crossing (ADR scripting/0009 point 7, handoff brief 123 item B8 session 2): it takes the movement keys' path. The region left keeps the latest state while the avatar
+    /// The viewer's game-controller state at a crossing (ADR scripting/0009 point 7): it takes the movement keys' path. The region left keeps the latest state while the avatar
     /// is in transit (not posted), offers it to the forwarding window after the hand-off (at once when it changed, with the latest keys in the same snapshot), and drops its per-avatar state when the window ends. The
     /// region entered applies what it is forwarded as the viewer's own, posts to its scripts on change, and stops taking forwarded state at the viewer's first direct message. Never a position, a velocity or a force.
     /// </summary>

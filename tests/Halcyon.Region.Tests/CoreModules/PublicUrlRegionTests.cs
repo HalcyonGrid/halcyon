@@ -14,7 +14,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>[Network] public_url</c> in the region (ADR 0030, handoff brief 31): the URLs a viewer is handed for Aperture and for uploads, the
+    /// <c>[Network] public_url</c> in the region (ADR 0030): the URLs a viewer is handed for Aperture and for uploads, the
     /// start-up warnings when the schemes of the public addresses disagree, and that with nothing set every URL is what it was.
     /// </summary>
     [TestFixture]

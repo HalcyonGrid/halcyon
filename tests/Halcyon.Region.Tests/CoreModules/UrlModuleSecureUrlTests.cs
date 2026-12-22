@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>llRequestSecureURL</c> (ADR 0030 point 6, handoff brief 31): it always answered <c>URL_REQUEST_DENIED</c> in practice, because its server was the HTTPS listener that cannot
+    /// <c>llRequestSecureURL</c> (ADR 0030 point 6): it always answered <c>URL_REQUEST_DENIED</c> in practice, because its server was the HTTPS listener that cannot
     /// work on Linux. It now works when <c>[Network] public_url</c> is <c>https</c>: the URL is on the public address, the handler is on the region's one listener under
     /// <c>/lslhttps/</c>. Without an <c>https</c> public address it answers denied, as before; <c>llRequestURL</c> is unchanged.
     /// </summary>
@@ -254,7 +254,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         /// <summary>
-        /// A script's HTTP-in handler is given every request header, and the grid's session cookie (<c>halcyon_session</c>, ADR 0051 decision 10, owner's question 4) must not be one of them: a script behind a prim
+        /// A script's HTTP-in handler is given every request header, and the grid's session cookie (<c>halcyon_session</c>, ADR 0051 decision 10) must not be one of them: a script behind a prim
         /// that a signed-in browser is sent to would read the cookie with <c>llGetHTTPHeader</c>. Every other cookie is kept as it was sent.
         /// </summary>
         private string CookieAScriptSees(string cookieHeader, bool secure = false)

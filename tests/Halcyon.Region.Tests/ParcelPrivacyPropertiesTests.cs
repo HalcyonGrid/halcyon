@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The parcel privacy settings on the wire (handoff brief 123 item P1): all three are sent in <c>ParcelProperties</c> (a viewer enables its controls only when it has all three), read from the
+    /// The parcel privacy settings on the wire: all three are sent in <c>ParcelProperties</c> (a viewer enables its controls only when it has all three), read from the
     /// <c>ParcelPropertiesUpdate</c> capability's body when the viewer sent them, and applied under the same right as the other land options (<c>GroupPowers.LandOptions</c>), checked here and never taken
     /// from the viewer's greyed control. A body without them (an older viewer, or the UDP form of the message, which has none) changes nothing. The messages are LibreMetaverse's own
     /// (<c>ParcelPropertiesMessage</c>, <c>ParcelPropertiesUpdateMessage</c>), whose wire form the golden files already pin: no message of Halcyon's changes.

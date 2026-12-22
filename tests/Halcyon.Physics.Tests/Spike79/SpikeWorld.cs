@@ -5,7 +5,7 @@ using JoltPhysicsSharp;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// A bare <see cref="JoltWorld"/> for the brief 79 spikes that need body settings the scene does not let a test change (the spin
+    /// A bare <see cref="JoltWorld"/> for the air-model spikes that need body settings the scene does not let a test change (the spin
     /// limit, the collision steps, the damping, forces of their own each step). Flat terrain at <see cref="Ground"/>; Halcyon's step of 15 ms.
     /// </summary>
     internal sealed class SpikeWorld : IDisposable

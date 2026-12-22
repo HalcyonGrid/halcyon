@@ -6,7 +6,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.Region.Tests.Groups
 {
-    /// <summary>A group's data is pushed to its members at most once a second, and what is pushed last is always the final state (brief 38 review, item 1).</summary>
+    /// <summary>A group's data is pushed to its members at most once a second, and what is pushed last is always the final state.</summary>
     [TestFixture]
     public class CoalescedPushesTests
     {

@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// An account lookup that fails is a <c>503</c> from the admin API, never <c>404 user_not_found</c> or a refused login (handoff brief 123 item L3): the accounts the API reads are the user data layer's, whose lookups
+    /// An account lookup that fails is a <c>503</c> from the admin API, never <c>404 user_not_found</c> or a refused login: the accounts the API reads are the user data layer's, whose lookups
     /// throw <see cref="AccountLookupFailedException"/> when the database did not answer, and the server answers that as the service not being available.
     /// </summary>
     [TestFixture]

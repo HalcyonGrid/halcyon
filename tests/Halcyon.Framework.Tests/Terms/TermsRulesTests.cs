@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.Terms
 {
     /// <summary>
-    /// The words of the terms settings (ADR 0051 decisions 2 and 8, brief 123 item C2): a version is a label of up to 32 characters of letters, digits, dot, dash and underscore; <c>[Terms] require</c> is a list of
+    /// The words of the terms settings (ADR 0051 decisions 2 and 8): a version is a label of up to 32 characters of letters, digits, dot, dash and underscore; <c>[Terms] require</c> is a list of
     /// <c>signup</c> and <c>login</c>. One reading for the configuration, the row <c>terms_version</c> and <c>PUT /v1/grid/terms</c>; no message quotes what was typed.
     /// </summary>
     [TestFixture]

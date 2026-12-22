@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The LLSD reader and writer of a terrain material override (handoff brief 61 stage T1, ADR 0043 point 6): the short-key map the viewer's Terrain tab POSTs in
+    /// The LLSD reader and writer of a terrain material override (ADR 0043 point 6): the short-key map the viewer's Terrain tab POSTs in
     /// <c>ModifyRegion</c> (<c>LLGLTFMaterial::getOverrideLLSD</c>, <c>applyOverrideLLSD</c>). The reader is strict about shape (a wrong shape refuses the request) and refuses a
     /// number that is not finite; the writer holds the observer's invariants by construction. Maps are built by hand here, never produced by the code under test.
     /// </summary>

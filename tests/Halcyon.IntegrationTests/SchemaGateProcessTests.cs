@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The schema gate (ADR 0047 point 8, handoff brief 65 R3) in the real processes, against real databases: a database older than the build needs (or with a hole, or with no
+    /// The schema gate (ADR 0047 point 8) in the real processes, against real databases: a database older than the build needs (or with a hole, or with no
     /// <c>schema_version</c> table, or made by a newer major) stops each process before it listens, with exit code 1 and one line that names the series, the levels and the
     /// <c>hc-database</c> command, never the connection string or the schema's name; a database at the level, above it, or with no <c>major</c> row (10's) is never refused.
     /// The decisions themselves are unit tests (SchemaGateTests); this is that every process asks, and what the operator sees.

@@ -11,14 +11,14 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// Databases that are not what the stock dump makes: a column that is gone, a column with a comment, and a database that
-    /// descends from the website toolkit's own schema, whose tables are latin1 (review of brief 42, findings 4 and 7).
+    /// descends from the website toolkit's own schema, whose tables are latin1.
     /// </summary>
     public partial class HalcyonDatabaseToolTests
     {
         [Test]
         public void AListedColumnMissingFromAnExistingTableFailsTheUpgradeNamingItAndIsNotRecorded()
         {
-            // The script used to skip a missing column and the upgrade was recorded as done.
+            // The script does not skip a missing column and record the upgrade as done.
             string schema = "tool_u8_nocolumn";
             LoadFrozen(SchemaKind.Core, schema);
             Execute("ALTER TABLE usernotes DROP COLUMN notes", schema);

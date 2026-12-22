@@ -13,7 +13,7 @@ using SkiaSharp;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What the profile picture check costs the region and what it stores (brief 20 session A review, items 1 and 5): the header's tile size and count are read before anything is decoded, a body that ends
+    /// What the profile picture check costs the region and what it stores: the header's tile size and count are read before anything is decoded, a body that ends
     /// before its declared end is never decoded, decodes are limited in number and time, and what is stored is the bare codestream cut at its end marker.
     /// </summary>
     [TestFixture]

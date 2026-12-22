@@ -13,9 +13,9 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Animation overrides swap animations and nothing else (handoff brief 123 item B9): with every one of the 22 states overridden, a real presence and a real character walk, fly, hover, descend and land, and what
+    /// Animation overrides swap animations and nothing else: with every one of the 22 states overridden, a real presence and a real character walk, fly, hover, descend and land, and what
     /// the viewers are told is the override of each state the avatar is in, while the states it passes through, how long it takes and the places it goes through are exactly what they are with no override. The gait
-    /// (the realistic physics brief made it come from the leg length) and the flying speed are the character's own and are not read from an animation.
+    /// (it comes from the leg length) and the flying speed are the character's own and are not read from an animation.
     /// </summary>
     [TestFixture]
     [NonParallelizable]   // the physics gravity is one setting for the process
@@ -101,7 +101,7 @@ namespace Halcyon.Region.Tests
             r.Presence.UpdateMovementAnimations();
             UUID stateDefault = r.Presence.Animations.StateAnimationID;
             string movement = AnimationSet.Animations.AnimsNames.TryGetValue(stateDefault, out string n) ? n : "?";
-            // the state's own name, as llGetAnimation answers it: Taking Off plays Hovering Up's built-in animation but is a state of its own (item B9b), so the animation alone does not name it
+            // the state's own name, as llGetAnimation answers it: Taking Off plays Hovering Up's built-in animation but is a state of its own, so the animation alone does not name it
             string named = r.Presence.Animations.StateName;
             r.Steps.Add((!string.IsNullOrEmpty(named) ? named : StateOf.TryGetValue(movement, out string state) ? state : movement, r.Presence.Animations.DefaultAnimation.AnimID, stateDefault, r.Presence.AbsolutePosition));
         }

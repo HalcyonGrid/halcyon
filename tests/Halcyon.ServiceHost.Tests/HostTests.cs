@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// The host with a trivial service in process on a free port (brief 37 stage 1 item 1): the health contract, a start-up check that
+    /// The host with a trivial service in process on a free port: the health contract, a start-up check that
     /// holds readiness back, the admin API hook, and the unhandled-error answer.
     /// </summary>
     [TestFixture]

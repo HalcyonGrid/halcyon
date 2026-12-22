@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Scripting.Tests
 {
-    /// <summary>The three-box linkset of Second Life's linkset check (briefs 75 and 77), shared by the tests that read or set a physics value of one prim of a linkset from a script.</summary>
+    /// <summary>The three-box linkset of Second Life's linkset check, shared by the tests that read or set a physics value of one prim of a linkset from a script.</summary>
     public abstract class LslLinksetFixture : LslGapFixture
     {
         /// <summary>The kit's prims: a root and two children at the offsets the probe read (Second Life's three-cube kit of 0.5 m boxes).</summary>

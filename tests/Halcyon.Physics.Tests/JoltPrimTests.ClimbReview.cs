@@ -7,7 +7,7 @@ using Halcyon.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 113 session 3, after the independent review: a climb is asked for where the presence tested the land and the region's edge, so the request is bound to that place and to a short time (a
+    /// A climb is asked for where the presence tested the land and the region's edge, so the request is bound to that place and to a short time (a
     /// relocation between the key's edge and the character's next move, or a probe budget spent for a quarter of a second, is the plain jump); the heading is the avatar's, never +X; and the abandon rules
     /// the other tests left to a later check (blocked, removed, a flight or a sit in the settle).
     /// </summary>

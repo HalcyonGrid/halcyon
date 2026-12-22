@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Handoff brief 110, part 1: the two things the owner's Second Life check of 2026-11-29 found Halcyon already does as Second Life does, and part 2 must not change. A sensor does not see an avatar in the
+    /// The two things Halcyon already does as Second Life does, which must not change. A sensor does not see an avatar in the
     /// neighbouring region (Second Life: measured, not detected), and <c>llRegionSay</c> on channel 0 is refused with an error on the debug channel (Second Life: measured, refused).
     /// </summary>
     [TestFixture]

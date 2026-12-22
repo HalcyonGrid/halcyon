@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The three tables of two-factor login (core upgrade 25, ADR 0051 decisions 12 and 15, brief 123 item C5 stage 1) against the real MySQL the integration tests share: the sealed key and its state, the recovery codes and the
+    /// The three tables of two-factor login (core upgrade 25, ADR 0051 decisions 12 and 15) against the real MySQL the integration tests share: the sealed key and its state, the recovery codes and the
     /// remembered computers. Every claim of "once" is one conditional statement, so that two copies of the user server cannot both win: a step of the clock, a recovery code, the confirmation of a pending key, a lock.
     /// </summary>
     [TestFixture]
@@ -477,7 +477,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_store.Delete(m_alice), Is.False, "nothing left to delete");
         }
 
-        // The computer read back, and the confirmed accounts (item C5 stage 2)
+        // The computer read back, and the confirmed accounts
 
         [Test]
         public void ARememberedComputerPassesOnceItsHashAndMachineHashMatchAndItsLastUseIsWritten()

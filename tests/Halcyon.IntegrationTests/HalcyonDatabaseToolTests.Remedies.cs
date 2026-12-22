@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// What the upgrade tool tells the operator when it stops, and that following it does no harm (final review of brief 42, findings 1, 2, 6).
+    /// What the upgrade tool tells the operator when it stops, and that following it does no harm (2, 6).
     /// </summary>
     public partial class HalcyonDatabaseToolTests
     {

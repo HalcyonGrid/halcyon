@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// One region of a script crossing test (handoff brief 109): a full test scene, the real script engine (<see cref="EngineInterface"/>, its loader, scheduler and master thread) and an object with
+    /// One region of a script crossing test: a full test scene, the real script engine (<see cref="EngineInterface"/>, its loader, scheduler and master thread) and an object with
     /// one script, loaded from an asset as a region loads it. The parts of the world a script reaches for outside the engine are recorders: chat (what the script said on <c>llRegionSay</c>, which
     /// is how the tests see a script run), listens, and the HTTP and XML-RPC modules (which a bare scene does not have). Two of these are the two regions of a crossing.
     /// </summary>

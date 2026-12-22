@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The <c>sign-up</c> routes of the invitation codes (ADR 0051 decisions 5 and 14, brief 123 item C1 stage 3, owner 2026-12-08): make (the code is in the answer once and never in a list, a log or an audit line), list (labels
+    /// The <c>sign-up</c> routes of the invitation codes (ADR 0051 decisions 5 and 14): make (the code is in the answer once and never in a list, a log or an audit line), list (labels
     /// and counts), revoke one code, clear one ended code, and the two bulk actions by a filter (<c>retire</c> and <c>clear</c>, each answering what it did). The scopes <c>signup:read</c> and <c>signup:write</c> are one each per
     /// route; <c>administrator</c> holds both and <c>observer</c> the first. The store is in memory here (its SQL is tested against MySQL).
     /// </summary>

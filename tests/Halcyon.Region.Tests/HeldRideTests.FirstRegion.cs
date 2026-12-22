@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The region the rider's viewer was last live in before the ride was first held travels in the held rider entry and is asked at the 30 s (ADR 0048 point 6, the owner's answer of 2026-12-08), so that the end is certain
+    /// The region the rider's viewer was last live in before the ride was first held travels in the held rider entry and is asked at the 30 s (ADR 0048 point 6), so that the end is certain
     /// only when that very region says the rider is not there. An entry without it keeps the first-hop rule.
     /// </summary>
     public partial class HeldRideTests

@@ -13,7 +13,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// llGetMinScaleFactor, llGetMaxScaleFactor and llScaleByFactor (HalcyonGrid/phlox#6, brief 23 item 2). The limits are
+    /// llGetMinScaleFactor, llGetMaxScaleFactor and llScaleByFactor (HalcyonGrid/phlox#6). The limits are
     /// Halcyon's own: SceneObjectPart.MIN_PART_SCALE and the scene's non-physical prim maximum (m_maxNonphys), not Second Life's.
     /// </summary>
     [TestFixture]

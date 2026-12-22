@@ -7,9 +7,9 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llSetRegionPos</c> answers as Second Life does where Halcyon's rules agree (measured on the beta grid, handoff check 52): 1 when the move is done as asked, 0 when it is refused or
+    /// <c>llSetRegionPos</c> answers as Second Life does where Halcyon's rules agree (measured on the beta grid): 1 when the move is done as asked, 0 when it is refused or
     /// clamped (below the ground, outside the region, or higher than the physics engine takes, <c>JoltScene.MaxPlacementCoordinate</c>). Halcyon keeps a wider height range than Second Life's
-    /// 4096 m (no refusal there: 5000 and 10000 are done, and answer 1), so what a script reads is the only part aligned (brief 70, decision 2).
+    /// 4096 m (no refusal there: 5000 and 10000 are done, and answer 1), so what a script reads is the only part aligned.
     /// </summary>
     [TestFixture]
     public class LslSetRegionPosTests : LslGapFixture

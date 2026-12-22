@@ -15,7 +15,7 @@ using ObjectXml = Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSeria
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What a prim keeps of damage and health (handoff brief 123 item B6 stage 1, ADR scripting/0010 points 4 and 17): the amount it delivers (-100 to 100), its type, and its health (any finite float), all 0 on a
+    /// What a prim keeps of damage and health (ADR scripting/0010 points 4 and 17): the amount it delivers (-100 to 100), its type, and its health (any finite float), all 0 on a
     /// new prim. Each is stored where a prim is stored and only when it is not 0 (Thoosa part members 65 to 67, three optional elements of the object XML, the region database's three nullable columns), is
     /// copied with the prim, and is read back as 0 when it is odd. A prim with none of them is stored as it was before, byte for byte, and a reader of 10.0.x skips what it does not know (ADR 0047 points 3 and 4).
     /// </summary>
@@ -357,7 +357,7 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>
-        /// What a region of 10.0.x does with the new elements (ADR 0047 point 4, the brief's check at <c>v10.0.2</c>): it reads a part with <c>XmlSerializer</c> and no handler for an unknown node, which skips an
+        /// What a region of 10.0.x does with the new elements (ADR 0047 point 4, the check at <c>v10.0.2</c>): it reads a part with <c>XmlSerializer</c> and no handler for an unknown node, which skips an
         /// element it has no member for. Here the same reader meets an element no member has.
         /// </summary>
         [Test]

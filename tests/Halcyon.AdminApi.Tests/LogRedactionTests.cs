@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The redaction rule of the log stream (ADR 0037, brief 43 stage 4): a line is cleaned <b>before</b> it is kept or sent, so no secret is ever in the stream's scrollback.
+    /// The redaction rule of the log stream (ADR 0037): a line is cleaned <b>before</b> it is kept or sent, so no secret is ever in the stream's scrollback.
     /// Each case is a hostile line: what a careless log statement, an exception message or a hand-made line could carry. The rule is about shapes (a capability's path, a bearer
     /// token, a token-sized blob, a secret-named key and its value, a connection string, a password hash, an email address, a private key); it cannot know a secret that has no shape,
     /// which is why the code also never logs one.
@@ -60,14 +60,14 @@ namespace Halcyon.AdminApi.Tests
             ("GET /cap/capSecret2/ HTTP/1.1", new[] { "capSecret2" }),
             ("POST /offline_hook/hookSecret3/SaveMessage/ 200", new[] { "hookSecret3" }),
             ("seed %2Fcap%2FcapSecret4%2Fseed", new[] { "capSecret4" }),
-            // The account service's token (brief 123 item C1 stage 1): a bearer on the channel, an environment variable, a settings key and a blob of its own shape.
+            // The account service's token: a bearer on the channel, an environment variable, a settings key and a blob of its own shape.
             ("account service call refused: Authorization: Bearer accountServiceTok0123456789abcdef from 10.0.0.9", new[] { "accountServiceTok0123456789abcdef" }),
             ("HALCYON__ACCOUNTSERVICE__TOKEN=acctSvcEnvTok0123456789 and account_service_token = \"acctSvcCfgTok987654\"", new[] { "acctSvcEnvTok0123456789", "acctSvcCfgTok987654" }),
             ("[AccountService] token_previous: oldAcctSvcTok55555", new[] { "oldAcctSvcTok55555" }),
-            // The sign-up call (brief 123 item C1 stage 2): the body of POST /account-service/v1/signup/create, as a careless line or an exception message would carry it, and a form's fields.
+            // The sign-up call: the body of POST /account-service/v1/signup/create, as a careless line or an exception message would carry it, and a form's fields.
             ("POST /account-service/v1/signup/create body {\"address\":\"203.0.113.7\",\"first\":\"Alice\",\"last\":\"Jones\",\"password\":\"signUpTypedPw99\"} 200", new[] { "signUpTypedPw99" }),
             ("sign-up form first=Alice&last=Jones&password=formTypedPw1234&password2=formTypedPw1234 refused", new[] { "formTypedPw1234" }),
-            // The invitation codes (brief 123 item C1 stage 3): a code is 20 characters in four groups of five, typed in any case, with or without the dashes; it is in the sign-up body and the form, and in the answer of making one.
+            // The invitation codes: a code is 20 characters in four groups of five, typed in any case, with or without the dashes; it is in the sign-up body and the form, and in the answer of making one.
             ("POST /account-service/v1/signup/create body {\"address\":\"203.0.113.7\",\"first\":\"Alice\",\"last\":\"Jones\",\"password\":\"signUpTypedPw99\",\"code\":\"ABCDE-FGHJK-MNPQR-STVWX\"} 200", new[] { "ABCDE-FGHJK-MNPQR-STVWX", "signUpTypedPw99" }),
             ("sign-up form first=Alice&last=Jones&code=abcdefghjkmnpqrstvwx&password=formTypedPw1234 refused", new[] { "abcdefghjkmnpqrstvwx", "formTypedPw1234" }),
             ("sign-up form code=abcde fghjk mnpqr stvwx refused", new[] { "abcde fghjk mnpqr stvwx" }),
@@ -75,20 +75,20 @@ namespace Halcyon.AdminApi.Tests
             ("the typed invite_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
             ("made {\"id\":\"0a0a0a0a-1111-2222-3333-444444444444\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"maxUses\":1}", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("exception while using ZZZZZ-11111-aaaaa-99999 for the account", new[] { "ZZZZZ-11111-aaaaa-99999" }),
-            // The approval queue (brief 123 item C1 stage 4): an application code has the shape of an invitation code; it is in the status call's body, the apply answer and the form of the status page.
+            // The approval queue: an application code has the shape of an invitation code; it is in the status call's body, the apply answer and the form of the status page.
             ("POST /account-service/v1/signup/status body {\"address\":\"203.0.113.7\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\"} 200", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("applied {\"outcome\":\"applied\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"days\":14}", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("application code: 7M3K9-Q2W4E-R5T6Y-8P1ZX was not found", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("the typed application_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
             ("application code=typed-marker-xyz was not found", new[] { "typed-marker-xyz" }),
-            // The password reset code (brief 123 item C3 stage 1): the operator's code has the shape of an invitation code; it is in the redeem call's body beside the new password, in the answer of making one, and a typed one may be in a line of its own.
+            // The password reset code: the operator's code has the shape of an invitation code; it is in the redeem call's body beside the new password, in the answer of making one, and a typed one may be in a line of its own.
             ("POST /account-service/v1/password-reset/redeem body {\"address\":\"203.0.113.7\",\"first\":\"Alice\",\"last\":\"Jones\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"new_password\":\"resetTypedPw99\"} 200", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX", "resetTypedPw99" }),
             ("made {\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"expires\":\"2026-12-12T10:00:00+00:00\"}", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("reset code: 7M3K9-Q2W4E-R5T6Y-8P1ZX was refused", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("the typed reset_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
             ("password reset code=typed-marker-xyz was not found", new[] { "typed-marker-xyz" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
-            // The sign-in token and the browser session (brief 123 item C4 stage 1): a login answer's two fields, the call that exchanges a token, the cookie a browser holds, the value on its own, and the hash the store keeps of either.
+            // The sign-in token and the browser session: a login answer's two fields, the call that exchanges a token, the cookie a browser holds, the value on its own, and the hash the store keeps of either.
             ("login answer openid_url=https://grid.example.org/session openid_token=token=Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),
             ("POST /account-service/v1/session/exchange body {\"token\":\"Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ\"} 200", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),
             ("POST /account-service/v1/session/check body {\"session\":\"Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A\"} 200", new[] { "Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A" }),
@@ -97,7 +97,7 @@ namespace Halcyon.AdminApi.Tests
             ("exchange of Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ was refused", new[] { "Wq3Zr7LkP0xYv2NbT5cHs8Jd1FgA4mEu6RoXiB9nKyQ" }),
             ("sign-in token stored as 3f2a9c4e8b1d7a6f5e0c2b9d4a8e1f7c6b3d5a9e2c8f4b1a7d6e0c3f9a5b2d84 for 120 s", new[] { "3f2a9c4e8b1d7a6f5e0c2b9d4a8e1f7c6b3d5a9e2c8f4b1a7d6e0c3f9a5b2d84" }),
             ("anti_forgery=Zp6Lq9Xw2Cv5Bn8Ma1Ks4Jd7Hg0Fe3Rt6Yu9Io2PlK", new[] { "Zp6Lq9Xw2Cv5Bn8Ma1Ks4Jd7Hg0Fe3Rt6Yu9Io2PlK" }),
-            // Two-factor login (brief 123 item C5 stage 1): a typed code, a recovery code (16 characters of base 32 in four groups of four, typed in any case, with or without the dashes), the key an authenticator app is given, the grid's own key and the device value.
+            // Two-factor login: a typed code, a recovery code (16 characters of base 32 in four groups of four, typed in any case, with or without the dashes), the key an authenticator app is given, the grid's own key and the device value.
             ("POST /account-service/v1/account/two-factor body {\"action\":\"confirm\",\"session\":\"Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A\",\"code\":\"492039\"} 200", new[] { "492039", "Hk8Vt1QzS4wJm7Pc0XeB3nLyD6RaUf2GoI5TsN9Zv-A" }),
             ("the typed code=492 039 was wrong", new[] { "492 039" }),
             ("two-factor code: 492-039 refused for the account", new[] { "492-039" }),
@@ -112,7 +112,7 @@ namespace Halcyon.AdminApi.Tests
             ("two-factor key file holds 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", new[] { "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" }),
             ("login answer mfa_hash=5f0c2e7a91b34d68a0f1c3e5b7d9a2c4e6f8b0d1a3c5e7f9b1d3a5c7e9f0b2d4 for the next login", new[] { "5f0c2e7a91b34d68a0f1c3e5b7d9a2c4e6f8b0d1a3c5e7f9b1d3a5c7e9f0b2d4" }),
             ("login form token=492039&mfa_hash=0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0", new[] { "492039", "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0" }),
-            // Stage 2: the admin login's body, and the viewer's request fields, in a line a careless log statement might write.
+            // The admin login's body, and the viewer's request fields, in a line a careless log statement might write.
             ("POST /v1/auth/login body {\"name\":\"Grid Owner\",\"code\":\"492039\"} 401", new[] { "492039" }),
             ("POST /v1/auth/login body {\"name\":\"Grid Owner\",\"code\":\"ABCD-EFGH-IJKL-MNOP\"} 200", new[] { "ABCD-EFGH-IJKL-MNOP" }),
             ("login_to_simulator fields {\"token\":\"492 039\",\"mfa_hash\":\"9c1e5b7a3d2f48a6b0c4e8d2f6a0b4c8e2d6f0a4b8c2e6d0f4a8b2c6e0d4f8a2\",\"mac\":\"aa:bb:cc:dd:ee:01\"}", new[] { "492 039", "9c1e5b7a3d2f48a6b0c4e8d2f6a0b4c8e2d6f0a4b8c2e6d0f4a8b2c6e0d4f8a2" }),

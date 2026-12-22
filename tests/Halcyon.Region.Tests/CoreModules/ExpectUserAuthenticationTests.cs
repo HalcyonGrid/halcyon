@@ -15,7 +15,7 @@ using XmlRpcCore;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Handoff brief 64 stage a: <c>expect_user</c> pre-registers an agent's circuit as a root agent, so it is the call that would let someone in as any avatar. It now needs the grid key twice: in the
+    /// <c>expect_user</c> pre-registers an agent's circuit as a root agent, so it is the call that would let someone in as any avatar. It now needs the grid key twice: in the
     /// <c>Authorization</c> header (checked before the body is read, which is bounded) and in its second parameter (compared in constant time; an empty key matches nothing). A call without either is refused
     /// and registers no circuit.
     /// </summary>

@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The place a standing rider is recorded at (ADR 0050 point 6 item 3, handoff brief 63d-c stage C8): where the rider stands on the ride, in the ride root's frame, at the step the crossing begins. The character moves every
+    /// The place a standing rider is recorded at (ADR 0050 point 6 item 3): where the rider stands on the ride, in the ride root's frame, at the step the crossing begins. The character moves every
     /// second step and the deck every step; the record is read from the character's follow point on the deck, so that at any step, and at any speed, it is the place the rider stood at on the deck and not a step of the deck behind it
     /// (0.28 m at 20 m/s: the region entered put the rider that far behind the deck's middle).
     /// </summary>
@@ -64,7 +64,7 @@ namespace Halcyon.Region.Tests
             Assert.That(worst, Is.Empty, "at " + speed + " m/s the place recorded is the one the rider stands at on the deck (largest " + largest.ToString("F3") + " m)");
         }
 
-        // ---- the place a rider that is not recorded names in its message (review of A5, L1)
+        // ---- the place a rider that is not recorded names in its message
 
         /// <summary>A rider that stands on a deck driven east at the speed, 1 m east of its root, and the place it stands at on it.</summary>
         private ScenePresence StandOnADeckThatMoves(float speed, out Vector3 placeAtRest)

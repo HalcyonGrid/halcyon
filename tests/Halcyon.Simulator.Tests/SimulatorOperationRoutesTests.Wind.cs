@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// <c>GET</c> and <c>PUT /v1/running-regions/{id}/wind</c> (brief 79c, ADR physics/0007 item 6): the operator's control of the wind objects feel, against a real scene with the real wind module: what is
+    /// <c>GET</c> and <c>PUT /v1/running-regions/{id}/wind</c> (ADR physics/0007 item 6): the operator's control of the wind objects feel, against a real scene with the real wind module: what is
     /// read, what is set (and nothing else), what is refused, the scopes, that it is not stored.
     /// </summary>
     public sealed partial class SimulatorOperationRoutesTests

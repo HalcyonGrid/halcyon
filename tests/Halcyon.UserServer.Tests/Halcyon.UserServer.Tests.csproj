@@ -2,8 +2,8 @@
 
   <!--
     The user server's own tests that need no database and no process: the registry of messaging servers and its two stores
-    (handoff brief 35 stage 3; the shared one against Valkey and Garnet in containers, category Integration), and the login
-    settings' cache (stage 4). The user server as a process, with two copies over one MySQL and one Valkey, is in
+    (the shared one against Valkey and Garnet in containers, category Integration), and the login
+    settings' cache. The user server as a process, with two copies over one MySQL and one Valkey, is in
     tests/Halcyon.IntegrationTests.
   -->
   <PropertyGroup>

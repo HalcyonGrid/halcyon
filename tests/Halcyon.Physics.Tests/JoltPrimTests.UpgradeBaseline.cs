@@ -12,13 +12,13 @@ using Halcyon.Physics.Manager.Vehicle;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// The simulation values a physics-engine upgrade must not move (handoff brief 123, item D1 part 2): the car's straight run and circle, an avatar walking, running, stepping up, climbing a slope
+    /// The simulation values a physics-engine upgrade must not move: the car's straight run and circle, an avatar walking, running, stepping up, climbing a slope
     /// and a staircase, jumping and climbing a ledge, and a few bodies at rest, falling, bouncing and sliding. Every test runs at the fixed 15 ms step on the simulated clock, so a value does not
     /// depend on the machine's speed or load, and prints its values as lines <c>D1 &lt;scenario&gt; &lt;metric&gt; &lt;value&gt;</c> (full precision, invariant culture) with <see cref="TestContext.Out"/>.
     /// <c>mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter Category=UpgradeBaseline --logger "trx;LogFileName=x.trx"</c> and the values are in the trx's standard output.
     /// Each test also asserts the value against what the engine gave when the table was made, within a tolerance of about a thousandth of the value or the cadence of the step: a physics engine
-    /// that moves a number past it must be looked at by a person (the owner's rule for a library upgrade, "the simulation must not change"). The table is of JoltPhysicsSharp 2.30; the 2.23 values of the
-    /// ones that moved with the upgrade are in the commit that made it and in the STATUS entry of brief 123, D1 part 2.
+    /// that moves a number past it must be looked at by a person (the rule for a library upgrade: "the simulation must not change"). The table is of JoltPhysicsSharp 2.30; the 2.23 values of the
+    /// ones that moved with the upgrade are in the commit that made it and in its commit message.
     /// </summary>
     public partial class JoltPrimTests
     {

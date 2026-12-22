@@ -296,7 +296,7 @@ namespace Halcyon.Region.Tests
             Assert.That(AddressOfNeighbour(), Is.EqualTo((uint)newPort), "the next question is answered by the grid server, not by the old cache");
         }
 
-        // ---- the review's cases: two calls refused together, a create, the order of the checks, the steady state ----------------------------
+        // ---- two calls refused together, a create, the order of the checks, the steady state ----------------------------
 
         private static RegionInfo NeighbourAt(ushort httpPort)
         {

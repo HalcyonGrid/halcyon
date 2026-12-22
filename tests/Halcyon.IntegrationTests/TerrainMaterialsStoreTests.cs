@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A region's terrain PBR materials survive a store and a load (handoff brief 61 stage T1, region database upgrade 4, ADR 0043 point 1): four ids and four overrides in one row,
+    /// A region's terrain PBR materials survive a store and a load (region database upgrade 4, ADR 0043 point 1): four ids and four overrides in one row,
     /// no row meaning nothing, a row with a null id meaning no set (the overrides kept), a replace, a clear, a hostile blob read as none, the other regions' rows left alone, and
     /// <c>regionsettings</c> never touched.
     /// </summary>

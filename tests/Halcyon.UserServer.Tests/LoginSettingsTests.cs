@@ -66,7 +66,7 @@ namespace Halcyon.UserServer.Tests
     }
 
     /// <summary>
-    /// The login level and message of the day (brief 35 stage 4, ADR 0032 point 4): in MySQL, read through a cache of 5 seconds that holds across copies (two
+    /// The login level and message of the day (ADR 0032 point 4): in MySQL, read through a cache of 5 seconds that holds across copies (two
     /// <see cref="LoginSettings"/> over one table, a clock the test moves), and what is done when MySQL cannot answer.
     /// </summary>
     [TestFixture]

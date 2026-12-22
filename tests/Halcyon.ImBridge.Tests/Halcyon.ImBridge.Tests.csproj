@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The instant-message bridge's own tests (brief 41): the component stream against a fake XMPP server (the contract test that pins the traps of
+    The instant-message bridge's own tests: the component stream against a fake XMPP server (the contract test that pins the traps of
     docs/in-world-messaging.md section 12.1), the settings, the offline routes' wire contract and parsers, and the messaging logic over fakes. No Docker and no
     MySQL; the bridge against a real ejabberd and the real grid is in tests/Halcyon.ContainerTests. The contract-test scaffolding is the service host's,
     compiled in (docs/service-host.md).

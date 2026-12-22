@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The verbs of stage C at the command line (brief 51): <c>viewer</c> prints the exact command and does not run it, runs it only when told, and has no unattended mode; <c>trigger</c> writes one line to the private pipe;
+    /// The LEAP verbs at the command line: <c>viewer</c> prints the exact command and does not run it, runs it only when told, and has no unattended mode; <c>trigger</c> writes one line to the private pipe;
     /// <c>drive</c> refuses an unattended run for Second Life before it reads a byte; and <c>reduce --driver-log</c> merges the driver's log. The viewer is a script that writes its arguments to a file.
     /// </summary>
     [TestFixture]

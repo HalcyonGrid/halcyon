@@ -219,7 +219,7 @@ namespace Halcyon.IntegrationTests.Viewer
             messaging.Set("OfflineMessageService", OfflineServiceUrl);
             messaging.Set("OfflineMessageToken", OfflineToken);
 
-            // Where the grid pages would be reached (brief 39): the region offers <public_url>/destinations as the destination guide. No process listens here;
+            // Where the grid pages would be reached: the region offers <public_url>/destinations as the destination guide. No process listens here;
             // what the harness checks is what the capability says, not what a viewer does with it.
             IConfig pages = config.Configs["GridPages"] ?? config.AddConfig("GridPages");
             pages.Set("public_url", GridPagesPublicUrl);

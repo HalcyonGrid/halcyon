@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// Collision damage with real contacts (handoff brief 123 item B6 stage 4, ADR scripting/0010 point 9): a prim that falls on an avatar's body, on an object that takes damage events and on the ground, in the real
+    /// Collision damage with real contacts (ADR scripting/0010 point 9): a prim that falls on an avatar's body, on an object that takes damage events and on the ground, in the real
     /// physics scene stepped at its own 15 ms step. The subscription is what makes the physics thread tell the prim of a touch when no script asked for one, so these show it end to end: damage set before the prim
     /// had a body, a rez flag and a damage set after it had one (the way a rez does it).
     /// </summary>

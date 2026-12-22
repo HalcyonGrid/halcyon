@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The table <c>password_reset_codes</c> (core upgrade 27, ADR 0051 decisions 9 and 15, brief 123 item C3 stage 1) against the real MySQL the integration tests share. One row per account: issuing replaces; a code is claimed
+    /// The table <c>password_reset_codes</c> (core upgrade 27, ADR 0051 decisions 9 and 15) against the real MySQL the integration tests share. One row per account: issuing replaces; a code is claimed
     /// once by one conditional <c>DELETE</c> that also checks the database's clock, so two copies of the user server cannot both win; making one runs the take-over check of <see cref="MySQLAdminAccounts"/> in its own transaction.
     /// </summary>
     [TestFixture]

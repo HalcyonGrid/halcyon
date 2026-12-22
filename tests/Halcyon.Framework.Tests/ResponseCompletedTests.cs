@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// A handler can learn whether its answer was written (<c>OSHttpResponse.Completed</c>, handoff brief 20 session B item 4): the offline messages capability deletes the messages it
+    /// A handler can learn whether its answer was written (<c>OSHttpResponse.Completed</c>): the offline messages capability deletes the messages it
     /// claimed only when the answer that carried them went out, and gives them back when it did not.
     /// </summary>
     [TestFixture]

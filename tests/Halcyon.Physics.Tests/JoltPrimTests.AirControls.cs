@@ -8,7 +8,7 @@ using ProtoBuf;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79c stage 4 (ADR physics/0007 item 6): the per-object controls of the air and the sea. Each has a default that an absent stored field gives, a range, and an effect a test measures;
+    /// ADR physics/0007 item 6: the per-object controls of the air and the sea. Each has a default that an absent stored field gives, a range, and an effect a test measures;
     /// all the air bits off take the body out of the air but not out of the sea.
     /// </summary>
     public partial class JoltPrimTests

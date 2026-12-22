@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.XmlRpc
 {
     /// <summary>
-    /// <c>public_uri</c> between the grid server and its callers (ADR 0030 point 4, handoff brief 31 stage 2). A region that has a public address sends it in
+    /// <c>public_uri</c> between the grid server and its callers (ADR 0030 point 4). A region that has a public address sends it in
     /// <c>simulator_login</c>; the grid server stores it and returns it wherever it returns <c>sim_ip</c>. A missing field means today's
     /// <c>http://host:port</c> in both directions, and a value from a peer is held to the rule of <c>[Network] public_url</c>.
     /// </summary>

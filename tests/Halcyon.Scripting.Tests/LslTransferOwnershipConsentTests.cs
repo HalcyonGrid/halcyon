@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>HAL_PERMISSION_TRANSFER_OWNERSHIP</c> (ADR scripting/0006, brief 123 item B3 round 3; SECURITY): <c>llTransferOwnership</c> to anyone but the object's owner needs the owner's consent, asked by the
+    /// <c>HAL_PERMISSION_TRANSFER_OWNERSHIP</c> (ADR scripting/0006; SECURITY): <c>llTransferOwnership</c> to anyone but the object's owner needs the owner's consent, asked by the
     /// region in a script dialog (no <c>ScriptQuestion</c>: no target viewer can show an unknown permission) and read from the dialog's reply before the reply becomes chat. Each test is a point of the record. The
     /// scripts run through the real compiler and VM where the point is about a script; the reply is what <c>LLClientView</c> hands the registry (its own handler is tested in the region's tests).
     /// </summary>

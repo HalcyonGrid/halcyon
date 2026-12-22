@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// An avatar's own velocity crosses a border (ADR 0050 point 9, handoff brief 63d-c stage C1). The region left puts the avatar's own velocity (everything the controls do not give it: a push, a fall, a jump's rise, a
+    /// An avatar's own velocity crosses a border (ADR 0050 point 9). The region left puts the avatar's own velocity (everything the controls do not give it: a push, a fall, a jump's rise, a
     /// carried run, the speed of the floor it rides) and the floor's share of it in the avatar's message, beside the whole velocity that field 6 has always carried; the region entered starts the character with the
     /// command (the whole velocity less its own) and its own, so that the avatar goes on by the model's rules; a refused crossing on foot drops it at the rollback. A real scene, a real presence and a real character,
     /// the physics stepped by the test.

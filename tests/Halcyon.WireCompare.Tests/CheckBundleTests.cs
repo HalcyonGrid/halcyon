@@ -87,7 +87,7 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// The check bundle (brief 66 stage 2) as the driver reads it: from its own private directory only, through the private-file rules (a regular file, the owner's, mode 0600, not a link, at most 4 MiB), into a closed shape in which any
+    /// The check bundle as the driver reads it: from its own private directory only, through the private-file rules (a regular file, the owner's, mode 0600, not a link, at most 4 MiB), into a closed shape in which any
     /// unknown key, wrong type, pattern or bound refuses the whole bundle with a fixed sentence that repeats none of it; refused when it is older than fifteen minutes or made for another grid. Each refusal is tested to leave the
     /// viewer alone in the driver tests (<c>CheckCommandTests</c>).
     /// </summary>

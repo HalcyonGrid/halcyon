@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The <c>PARCEL_DETAILS_*</c> that <c>llGetParcelDetails</c> did not answer (handoff brief 123 item B2, batch S1-5): the parcel's flags, landing point, landing look-at, teleport routing, the owner's prim
+    /// The <c>PARCEL_DETAILS_*</c> that <c>llGetParcelDetails</c> did not answer: the parcel's flags, landing point, landing look-at, teleport routing, the owner's prim
     /// capacity and use across the region, and the script danger of the parcel. Each is a read of what the parcel already holds; nothing is stored. Values and types as Second Life's (the guard holds the numbers).
     /// </summary>
     [TestFixture]

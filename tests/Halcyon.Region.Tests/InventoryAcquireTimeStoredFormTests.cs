@@ -16,7 +16,7 @@ using ProtoBuf.Meta;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The time an item came to a prim's inventory (handoff brief 123 item B1b, ADR scripting/0005): <see cref="TaskInventoryItem.AcquiredDate"/>, kept in the object XML as the element
+    /// The time an item came to a prim's inventory (ADR scripting/0005): <see cref="TaskInventoryItem.AcquiredDate"/>, kept in the object XML as the element
     /// <c>AcquiredDate</c> of the item and in Thoosa as member 23 of <see cref="TaskInventoryItemSnapshot"/>. An item with no recorded time is written as it was before, byte for byte, and a reader
     /// of the previous minor (which has neither the element nor the member) reads the new form without harm and writes the old one.
     /// </summary>

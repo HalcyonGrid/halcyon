@@ -36,7 +36,7 @@ namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// The first rez after a transfer (ADR inventory/0002 point 12): the parts get the item's permissions, not its
-    /// next-owner mask. The scenarios are the ones brief 28 lists; "before" is the rule the region had, computed here for
+    /// next-owner mask. The scenarios are the ones of the item rules; "before" is the rule the region had, computed here for
     /// comparison, so each test says what changed.
     /// </summary>
     [TestFixture]

@@ -21,7 +21,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>signup/create</c> of the account service in <c>open</c> mode (ADR 0051 decisions 3, 4 and 7, brief 123 item C1 stage 2): an account is made by the one function; every throttle refuses at its limit
+    /// <c>signup/create</c> of the account service in <c>open</c> mode (ADR 0051 decisions 3, 4 and 7): an account is made by the one function; every throttle refuses at its limit
     /// and before any hash is paid for (the hasher's calls are counted); the address that is counted is the one in the call; a taken name, a look-alike and a reserved name are one class; and nothing a stranger typed is logged.
     /// </summary>
     [TestFixture]

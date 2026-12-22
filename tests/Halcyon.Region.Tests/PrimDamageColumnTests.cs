@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The mapping between a prim's damage, damage type and health (handoff brief 123 item B6 stage 1) and the <c>prims.Damage</c>, <c>DamageType</c> and <c>Health</c> columns of region upgrade 8, as
+    /// The mapping between a prim's damage, damage type and health and the <c>prims.Damage</c>, <c>DamageType</c> and <c>Health</c> columns of region upgrade 8, as
     /// far as it can be tested without MySQL: the three are last in the insert's column list, its values block and its update list, a value of 0 is NULL, and a NULL, an absent value, a value of another
     /// type or one that is not a finite number is 0. The real store and load are <c>PrimDamageStoreTests</c> (integration).
     /// </summary>

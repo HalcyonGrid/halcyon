@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What a script's <c>llReplaceEnvironment</c> does to the stored environment (docs/environment.md "llReplaceEnvironment", brief 123 item B4): the same row, written through the same path, as a viewer's
+    /// What a script's <c>llReplaceEnvironment</c> does to the stored environment (docs/environment.md "llReplaceEnvironment"): the same row, written through the same path, as a viewer's
     /// <c>PUT</c> of the same asset (so a region of the previous minor that loads it reads it as its own), with what <c>llSetEnvironment</c> layered on the environment kept, a length and an offset that
     /// can be left alone or set (an offset of 0 is a real one), and a removal that is a viewer's reset or one emptied sky track.
     /// </summary>

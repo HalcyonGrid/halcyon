@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llSetPos</c> on a physical object that is not selected does nothing, as in Second Life (measured on the beta grid, handoff check 50; ADR physics/0005, Amendment 2026-11-23):
+    /// <c>llSetPos</c> on a physical object that is not selected does nothing, as in Second Life (measured on the beta grid; ADR physics/0005, Amendment 2026-11-23):
     /// no placement, no velocity change. A non-physical root and a selected physical object (kinematic) are moved as before.
     /// </summary>
     [TestFixture]

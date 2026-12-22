@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
-    /// The browser-session counter (ADR 0051 decision 18, AGENTS.md rule 14, brief 123 item C4 stage 1): one count per call of the sign-in token and the session, by an outcome from a fixed list, in the login meter.
+    /// The browser-session counter (ADR 0051 decision 18, AGENTS.md rule 14): one count per call of the sign-in token and the session, by an outcome from a fixed list, in the login meter.
     /// Never an account, an address, a token or a session; a word that is not on the list is counted as <c>error</c>.
     /// </summary>
     [TestFixture]

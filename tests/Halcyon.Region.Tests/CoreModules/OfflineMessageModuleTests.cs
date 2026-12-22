@@ -21,7 +21,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The region's side of offline messages (brief 37 stage 3): the start-up matrix of <c>[Messaging] OfflineMessageService</c> and
+    /// The region's side of offline messages: the start-up matrix of <c>[Messaging] OfflineMessageService</c> and
     /// <c>OfflineMessageURL</c>, the store, claim and acknowledge calls to the built-in service (JSON, a bearer token, never the token in a URL), the wait for the
     /// root agent before anything is claimed, and the legacy XML protocol of the website toolkit's page as a canary. The HTTP stack is a stub handler; the scene is a
     /// real one; the viewer's client is <see cref="MockClientAPI"/>; whether an agent is a root agent is a test's say (a seam of the module).
@@ -391,7 +391,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_http.Calls, Has.Length.EqualTo(1));
         }
 
-        // ---- the messages a held avatar's session ended with (ADR 0048 point 2, A8 stage 4) ----
+        // ---- the messages a held avatar's session ended with (ADR 0048 point 2) ----
 
         [Test]
         public async Task AMessageAHeldAvatarsSessionEndedWithIsStoredThroughTheServiceLikeAnyOtherAndTheSenderIsToldNothing()
@@ -820,7 +820,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
-        // ---- what the service hands over is checked again, on the region (review of stage 3, item 3) ----
+        // ---- what the service hands over is checked again, on the region ----
 
         [TestCase(InstantMessageDialog.GroupInvitationAccept, false, false)]
         [TestCase(InstantMessageDialog.SessionSend, false, false)]

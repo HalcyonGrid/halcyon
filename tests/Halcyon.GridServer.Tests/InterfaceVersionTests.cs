@@ -16,7 +16,7 @@ using XmlRpcCore;
 namespace Halcyon.GridServer.Tests
 {
     /// <summary>
-    /// A region of another interface version is refused by the grid server with the "interface version" message (handoff brief 65 R1). The interface version is the
+    /// A region of another interface version is refused by the grid server with the "interface version" message. The interface version is the
     /// product's major, so a 0.9.x region (interface 4) registering with a 10.x grid server meets this message, and not a key check or a half-registration: the
     /// check is exact equality and is made before the grid server reads or writes anything.
     /// </summary>

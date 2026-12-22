@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The extended mesh parameter that marks a linkset as animated mesh (handoff brief 15 session 2, item 3): extra parameter 0x70, a 32-bit flag word of which the viewer defines one bit.
+    /// The extended mesh parameter that marks a linkset as animated mesh: extra parameter 0x70, a 32-bit flag word of which the viewer defines one bit.
     /// What is stored, what is sent, and that a prim that is not animated is stored and sent exactly as it was.
     /// </summary>
     [TestFixture]
@@ -177,7 +177,7 @@ namespace Halcyon.Region.Tests
                 Is.EqualTo(engine.SceneObjectSerializer.SerializeGroupToBytes(plain, SerializationFlags.None).Length));
         }
 
-        // ---- a stored blob is never trusted (review finding 3): whatever it holds, reading it cannot throw and keeps what was read before the bad parameter ----
+        // ---- a stored blob is never trusted: whatever it holds, reading it cannot throw and keeps what was read before the bad parameter ----
 
         private static byte[] Param(ushort type, int declaredLength, byte[] data)
         {
@@ -326,7 +326,7 @@ namespace Halcyon.Region.Tests
                 Assert.DoesNotThrow(() => shape.ReadInUpdateExtraParam(type, true, new byte[3]));
         }
 
-        // ---- the flag word read from storage (review finding 4) ----
+        // ---- the flag word read from storage ----
 
         [TestCase(4294967294u, 0u)]
         [TestCase(4294967295u, 1u)]

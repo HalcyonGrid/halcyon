@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Physics.Tests
 {
-    /// <summary>Brief 79b stage 1 (ADR physics/0007 item 7): the avatar's mass from the sliders, the parameter map, and the table of example shapes.</summary>
+    /// <summary>ADR physics/0007 item 7: the avatar's mass from the sliders, the parameter map, and the table of example shapes.</summary>
     [TestFixture]
     public class AvatarBodyTests
     {

@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The grid's shared settings through the admin API against real processes (ADR 0037, handoff brief 43 stage 2, the owner's decisions of 2026-11-17): two copies of the grid server and two of the user
+    /// The grid's shared settings through the admin API against real processes (ADR 0037): two copies of the grid server and two of the user
     /// server over one MySQL and one Valkey. A registration closed through one grid server is closed for the other and for a region that tries to start; the default region and login lists written through
     /// one user server are read through the other; the account log-off needs its scope. (The login level and the message of the day, through two copies, are in <c>UserServerLoginSettingsTests</c>.)
     /// </summary>

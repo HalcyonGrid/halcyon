@@ -21,9 +21,9 @@ using XmlRpcCore;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 123 item G5: the calls a region makes to another region and to the grid services reuse their connections. A region process loads the script HTTP module, which used to add a global
-    /// <c>ServicePointManager.ServerCertificateValidationCallback</c>; an <see cref="HttpWebRequest"/> made while one is set is not sent through the runtime's shared client but through one of its own, and so
-    /// opened a connection (and, behind a TLS proxy tier, a handshake) for each call. The module now gives a script request its certificate check on that request alone. These tests load the module as a region
+    /// The calls a region makes to another region and to the grid services reuse their connections. A region process loads the script HTTP module, which does not add a global
+    /// <c>ServicePointManager.ServerCertificateValidationCallback</c>; an <see cref="HttpWebRequest"/> made while one is set is not sent through the runtime's shared client but through one of its own, and so would
+    /// open a connection (and, behind a TLS proxy tier, a handshake) for each call. The module gives a script request its certificate check on that request alone. These tests load the module as a region
     /// does and count the connections a local listener accepts; the certificate tests run the script request against a TLS listener with a generated certificate, and pin the rule: a request that verifies
     /// accepts only a certificate the system trusts (a self-signed certificate is refused, as is one from an authority nobody trusts, and the check has no exception), and only <c>HTTP_VERIFY_CERT</c> FALSE accepts every certificate.
     /// </summary>

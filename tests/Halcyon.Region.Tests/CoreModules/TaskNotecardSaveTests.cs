@@ -9,7 +9,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>Scene.CapsUpdateTaskInventoryNotecardAsset</c> (handoff brief 48 stage 3), the save <c>UpdateNotecardTaskInventory</c> ends in, on a scene with an in-memory
+    /// <c>Scene.CapsUpdateTaskInventoryNotecardAsset</c>, the save <c>UpdateNotecardTaskInventory</c> ends in, on a scene with an in-memory
     /// record. The permission tests are the viewer fixtures' (this scene has no permissions module); what is here is the order of the steps and what the response says
     /// when a step fails.
     /// </summary>

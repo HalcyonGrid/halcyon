@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A region's prim COUNT limit and its prim SIZE maximums are two numbers (handoff brief 65, the owner's decision of 2026-11-22). They used to be one: the region file's
+    /// A region's prim COUNT limit and its prim SIZE maximums are two numbers. They used to be one: the region file's
     /// <c>nonphysical_prim_max</c> was loaded as the count limit (<c>RegionInfo.PrimLimit</c>, which <c>LandObject</c> turns into a parcel's capacity) and the same number was
     /// then taken by <c>Scene</c> as the largest prim in metres, so a region file that said 256 had room for 256 prims in the whole region, and one that said 15000 allowed prims
     /// 15000 m on a side. The tests read region files as a region process does (the loader, the scene made from the definition) and look at what is enforced.

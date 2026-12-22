@@ -3,11 +3,11 @@ namespace Halcyon.IntegrationTests.Viewer
     public abstract partial class CrossingMeasurement
     {
         /// <summary>
-        /// The limits of a crossing with a neighbour of an earlier release (handoff brief 123 item A9, <see cref="CrossingPreviousNeighbourTests"/>): the new crossing cannot happen with an older region on the other side, so the crossing falls back to the old one, and its numbers
+        /// The limits of a crossing with a neighbour of an earlier release (<see cref="CrossingPreviousNeighbourTests"/>): the new crossing cannot happen with an older region on the other side, so the crossing falls back to the old one, and its numbers
         /// must be no worse than the baseline of that release: the 63c-0 era figures of docs/crossings.md (a 10.0.x region with a 10.0.x neighbour: the 0 ms rows of "Latency", 2026-11-22, and the corrected 63a2 baseline of "The baseline"), not the build's own, which the
         /// <see cref="Guard"/> keeps. A limit is the rule of the guard (1.5 times the largest value any crossing of those baselines had, plus a floor of 0.3 m, 0.3 m/s, 0.1 s and 0.3 s; the dip limit is the 0.35 m of every guard here) over the larger of the two baselines of the
         /// scenario, and so it is as tight as the baseline: the speed change of walking, running, jumping and flying is held to the floor (the baseline had 0.00), where <see cref="Guard"/> keeps the 63a limits of runs in which a flier went at twice its speed.
-        /// The cruise speeds are those of <see cref="Guard"/> (brief 79b's gait, which 10.0.x has too).
+        /// The cruise speeds are those of <see cref="Guard"/> (the gait that 10.0.x has too).
         /// </summary>
         internal static class PreviousGuard
         {

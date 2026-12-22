@@ -1,4 +1,4 @@
-// The constants brief 123 item B5 added: the reflection probe parameter and its flags, the eleven baked layer texture ids and the media limits.
+// The reflection probe, baked layer and media constants: the reflection probe parameter and its flags, the eleven baked layer texture ids and the media limits.
 list gProbe;
 string gLayer;
 integer gMediaLimit;

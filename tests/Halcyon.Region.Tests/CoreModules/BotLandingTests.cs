@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A bot has no viewer to land it (brief 79d review, ADR physics/0008 item 8): the character no longer ends flight on a touch, so a bot that stops on the ground stops flying.
+    /// A bot has no viewer to land it (ADR physics/0008 item 8): the character does not end flight on a touch, so a bot that stops on the ground stops flying.
     /// </summary>
     [TestFixture]
     public class BotLandingTests

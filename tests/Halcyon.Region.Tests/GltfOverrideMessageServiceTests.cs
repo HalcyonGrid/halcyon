@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What observers are sent when a prim's PBR overrides change (handoff brief 17 stage e, ADR 0042 point 4): one <c>GenericStreamingMessage</c> of method 0x4175 for each marked prim an
+    /// What observers are sent when a prim's PBR overrides change (ADR 0042 point 4): one <c>GenericStreamingMessage</c> of method 0x4175 for each marked prim an
     /// interval, a per-viewer budget, first in first out, each prim as it is when its turn comes, the viewer that is sent a prim for the first time told its set (outside the budget), and
     /// the four limits of the viewer that no message may cross. The model is <c>AnimatedObjectServiceTests</c>.
     /// </summary>
@@ -572,7 +572,7 @@ namespace Halcyon.Region.Tests
             Assert.That(arriving.GenericStreamingMessagesSent.Select(Text), Is.EqualTo(new[] { "{'id':i" + Id(part) + ",'te':[i0,i1],'od':[{'mf':r0.5},{'rf':r0.25}]}" }));
         }
 
-        // ---- a worn attachment, and prims linked and unlinked (brief 17 review, finding 8: paths no test reached)
+        // ---- a worn attachment, and prims linked and unlinked
 
         [Test]
         public void AViewerSentAWornAttachmentForTheFirstTimeIsToldEachPrimsSetWithItsOwnLocalId()

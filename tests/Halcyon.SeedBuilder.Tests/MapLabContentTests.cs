@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Halcyon.SeedBuilder.Tests
 {
-    /// <summary>The content of the lab's two shape and texture regions (brief 107): 02 "Map Lab Shapes" and 03 "Map Lab Mat&#233;riaux".</summary>
+    /// <summary>The content of the lab's two shape and texture regions: 02 "Map Lab Shapes" and 03 "Map Lab Mat&#233;riaux".</summary>
     [TestFixture]
     [NonParallelizable]
     public sealed class MapLabContentTests

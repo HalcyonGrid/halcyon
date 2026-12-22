@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Animation overrides (handoff brief 123 item B9, parity batch S2-5): <c>llSetAnimationOverride</c>, <c>llGetAnimationOverride</c> and <c>llResetAnimationOverride</c>, built to Second Life's wiki. An override
+    /// Animation overrides: <c>llSetAnimationOverride</c>, <c>llGetAnimationOverride</c> and <c>llResetAnimationOverride</c>, built to Second Life's wiki. An override
     /// replaces the animation the avatar plays in one of 22 states, for that avatar, until it is reset (or the avatar leaves the grid): detaching the object, a script reset and losing the permission do not undo it, and
     /// the region crossing carries it (<c>AnimationOverrideCrossingTests</c>). The functions need PERMISSION_OVERRIDE_ANIMATIONS (llGetAnimationOverride takes PERMISSION_TRIGGER_ANIMATION as well), which an attachment
     /// worn by the agent is granted on request.

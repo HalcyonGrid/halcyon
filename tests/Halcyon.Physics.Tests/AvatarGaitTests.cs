@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Physics.Tests
 {
-    /// <summary>Brief 79b stage 4 (ADR physics/0007 item 8): the hip height from the skeleton and the sliders, and the walk, run, jump and step the hip height gives.</summary>
+    /// <summary>ADR physics/0007 item 8: the hip height from the skeleton and the sliders, and the walk, run, jump and step the hip height gives.</summary>
     [TestFixture]
     public class AvatarGaitTests
     {

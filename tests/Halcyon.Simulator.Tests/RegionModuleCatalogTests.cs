@@ -98,7 +98,7 @@ namespace Halcyon.Simulator.Tests
 
         /// <summary>
         /// The stub groups module, which offered one fake group ("Halcyon Testing") when asked for by name, was deleted when groups
-        /// became on by default (brief 38): nothing may bring a second groups implementation back through the catalog by accident.
+        /// became on by default: nothing may bring a second groups implementation back through the catalog by accident.
         /// </summary>
         [Test]
         public void TheStubGroupsModuleIsGone()
@@ -115,7 +115,7 @@ namespace Halcyon.Simulator.Tests
         /// <summary>
         /// An id is the key an operator writes (<c>[Modules] Setup_&lt;Id&gt;</c>). The four that carried the old product's name were renamed
         /// (ADR 0039) and the old keys warn through <c>ObsoleteSettings</c>: none may come back, and the new ones are the live keys.
-        /// (Ids that are full type names follow the namespace rename of stage C.)
+        /// (Ids that are full type names follow the namespace rename.)
         /// </summary>
         [Test]
         public void NoIdCarriesTheOldProductName()

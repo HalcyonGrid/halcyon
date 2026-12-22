@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>[PasswordReset]</c> as the user server reads it (ADR 0051 decisions 2 and 9, brief 123 item C3 stage 1): off unless <c>channels</c> holds <c>operator_code</c>; an unknown word stops the start-up and names the key,
+    /// <c>[PasswordReset]</c> as the user server reads it (ADR 0051 decisions 2 and 9): off unless <c>channels</c> holds <c>operator_code</c>; an unknown word stops the start-up and names the key,
     /// never the word; the lifetime of a code is 1 to 168 hours (24 by default); the two limits of wrong tries are whole numbers of one or more (10 an hour each by default).
     /// </summary>
     [TestFixture]

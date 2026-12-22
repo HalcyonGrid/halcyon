@@ -9,7 +9,7 @@ using Halcyon.Framework.Metrics;
 
 namespace Halcyon.Aperture.Tests.Api {
 	/// <summary>
-	/// Aperture's instruments (docs/metrics.md, brief 45 stage B) and their guard: Aperture does not reference Halcyon.Framework, so the
+	/// Aperture's instruments (docs/metrics.md) and their guard: Aperture does not reference Halcyon.Framework, so the
 	/// check that the class and the catalog agree is here, as <c>MetricsGuardTests</c> does it for the other meters.
 	/// </summary>
 	[TestFixture]

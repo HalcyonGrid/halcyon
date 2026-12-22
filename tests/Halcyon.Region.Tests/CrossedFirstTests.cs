@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Region.Tests
 {
-    /// <summary>Brief 63d stage A: the debug line of the first thing a crossed object's script does in the region it entered is written once, and for an object that crossed only.</summary>
+    /// <summary>The debug line of the first thing a crossed object's script does in the region it entered is written once, and for an object that crossed only.</summary>
     [TestFixture]
     public sealed class CrossedFirstTests
     {

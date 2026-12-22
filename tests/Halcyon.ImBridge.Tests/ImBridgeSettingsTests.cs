@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// <c>[ImBridge]</c> in <c>imbridge.toml</c> (brief 41 decision 13): every key has a default and a check, a mistake is a sentence naming the key and never repeating a secret, a number is
+    /// <c>[ImBridge]</c> in <c>imbridge.toml</c>: every key has a default and a check, a mistake is a sentence naming the key and never repeating a secret, a number is
     /// read strictly, and there is no <c>enabled</c> key. The host's own settings tests cover the common keys; these are the bridge's.
     /// </summary>
     [TestFixture]

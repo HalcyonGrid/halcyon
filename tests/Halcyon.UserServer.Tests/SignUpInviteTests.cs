@@ -22,7 +22,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>signup/create</c> with the <c>invite</c> mode (ADR 0051 decisions 4.1 and 5, brief 123 item C1 stage 3): a valid code makes the account at once and the use is taken and recorded; a code that is wrong, used up,
+    /// <c>signup/create</c> with the <c>invite</c> mode (ADR 0051 decisions 4.1 and 5): a valid code makes the account at once and the use is taken and recorded; a code that is wrong, used up,
     /// expired, revoked, for another name or malformed is one class whatever was wrong with it; the wrong-code limit of an address refuses before the table is read; a code is accepted in lower case, with spaces and with
     /// dashes; with <c>invite</c> alone, no code is "closed"; a refusal after the code was valid gives the use back; a code is never in an answer or a log.
     /// </summary>
@@ -230,7 +230,7 @@ namespace Halcyon.UserServer.Tests
         [Test]
         public async Task ACodeBoundToANameServesExactlyThatNameAsAnAccountWouldBeStoredNotACaseOrAccentVariant()
         {
-            // Review L6: the use compared the name with the column's collation, so an approval of "Jose Smith" served "JOSE Smith", "jose smith" and "Jos\u00e9 Smith". An account is stored with the case and the letters it was
+            // The use does not compare the name with the column's collation: an approval of "Jose Smith" does not serve "JOSE Smith", "jose smith" or "Jos\u00e9 Smith". An account is stored with the case and the letters it was
             // made with (ADR 0044: the skeleton keys are for uniqueness, not for the name), so the approval is for those letters: ordinal, after the same composition the account would get.
             Start(settings: new SignUpSettings { WrongCodesPerAddressPerHour = 100 });
             string code = Issue(new InviteRequest { ForFirst = "Jose", ForLast = "Smith" });
@@ -351,7 +351,7 @@ namespace Halcyon.UserServer.Tests
             Start(new[] { "approval" });
             string code = Issue();
 
-            Assert.That((await SignUp("Alice", "Jones", code)).Outcome, Is.EqualTo("closed"), "approval alone has no code path in this stage: the application is stage 4");
+            Assert.That((await SignUp("Alice", "Jones", code)).Outcome, Is.EqualTo("closed"), "approval alone has no code path");
         }
 
         [Test]
@@ -407,7 +407,7 @@ namespace Halcyon.UserServer.Tests
         [Test]
         public async Task ACodeIsNotTakenForAPostThatTheNameRulesOrThePasswordRuleRefuseAndTheTableIsNotReadAtAll()
         {
-            // Review L8: a use was taken before the cheap checks and given back after them, so for that moment a legitimate holder of the same single-use code got bad_code and a wrong-code count.
+            // A use is taken after the cheap checks, so a legitimate holder of the same single-use code never gets bad_code and a wrong-code count for that moment.
             Start(settings: new SignUpSettings { WrongCodesPerAddressPerHour = 1 });
             string code = Issue();
 

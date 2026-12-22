@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// A stored document is read, never trusted (review 4 of brief 43 stage 5): one with <c>"scopes": null</c> used to throw an <see cref="ArgumentNullException"/> from the removed-scope check,
+    /// A stored document is read, never trusted: one with <c>"scopes": null</c> used to throw an <see cref="ArgumentNullException"/> from the removed-scope check,
     /// which the store's <c>catch (JsonException)</c> does not catch, so a request that met it failed with a 500 instead of a refusal.
     /// </summary>
     [TestFixture]

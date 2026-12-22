@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The outfit a new account is dressed in (handoff brief 49): <see cref="DefaultOutfit"/> over an in-memory inventory store and a library read from files,
+    /// The outfit a new account is dressed in: <see cref="DefaultOutfit"/> over an in-memory inventory store and a library read from files,
     /// the shipped library and library folders written for the test. The same class runs for every way an account is made (the integration tests make accounts through
     /// the real user data layer and the real store).
     /// </summary>

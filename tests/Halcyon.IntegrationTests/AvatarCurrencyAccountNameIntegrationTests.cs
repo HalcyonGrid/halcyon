@@ -10,9 +10,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// <c>[Economy] CurrencyAccount</c> as an account's name, against MySQL (handoff brief 118): the name is resolved through the real <c>users</c> table and its collation, so the claims here are the ones a
+    /// <c>[Economy] CurrencyAccount</c> as an account's name, against MySQL: the name is resolved through the real <c>users</c> table and its collation, so the claims here are the ones a
     /// stand-in cannot make: a name differing in case and a decomposed spelling find the account stored composed, a single-name account is found by its first name, and the unique key on the name columns
-    /// leaves a name at most one account. Needs Docker (the grid's MySQL): <b>written for the controller to run, not run by the worker</b>.
+    /// leaves a name at most one account. Needs Docker (the grid's MySQL): <b>needs a run by hand</b>.
     /// </summary>
     [TestFixture]
     public class AvatarCurrencyAccountNameIntegrationTests

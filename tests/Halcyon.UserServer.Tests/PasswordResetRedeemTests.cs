@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>password-reset/redeem</c> of the account service (ADR 0051 decisions 7, 9 and 18, brief 123 item C3 stage 1): a resident who was given a one-time code by an operator sets a new password with it. The call is
+    /// <c>password-reset/redeem</c> of the account service (ADR 0051 decisions 7, 9 and 18): a resident who was given a one-time code by an operator sets a new password with it. The call is
     /// <c>{"first", "last", "code", "new_password", "address"}</c> and the answer is a class from a fixed list:
     /// <list type="bullet">
     /// <item><c>ok</c>: the password is set through the one password path (<see cref="UserProfileManager.ResetUserPassword(UUID, string)"/>), the code is used up (it was claimed by one conditional delete, so two at once have one winner), and what
@@ -549,7 +549,7 @@ namespace Halcyon.UserServer.Tests
             Assert.That(Redeem("Bob", "Smith", Issue(bob), address: "198.51.100.7").Outcome, Is.EqualTo("ok"), "another address, and another account, are untouched");
         }
 
-        // ---- the account's limit refuses a wrong code only (M1 of the C3 security review) ----
+        // ---- the account's limit refuses a wrong code only ----
 
         [Test]
         public void TenWrongTriesAtAnAccountFromTenAddressesDoNotKeepTheRightCodeFromSettingThePassword()
@@ -812,7 +812,7 @@ namespace Halcyon.UserServer.Tests
             Assert.That(m_service.Redeem(null).Status, Is.EqualTo(400));
         }
 
-        // ---- the page's question (item C3 stage 2) ----
+        // ---- the page's question ----
 
         [Test]
         public void ABodyWithNoFieldsIsThePagesQuestionAndIsAnsweredBadRequestWithNoWorkAndNoCount()

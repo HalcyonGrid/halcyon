@@ -16,7 +16,7 @@ using XmlRpcCore;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The review of A8 stage 4 (ADR 0048 points 5 and 6): a database read that failed is no answer and never <c>stale</c>; <c>agent_session_ended</c> writes one conditional statement and never a whole row that
+    /// ADR 0048 points 5 and 6: a database read that failed is no answer and never <c>stale</c>; <c>agent_session_ended</c> writes one conditional statement and never a whole row that
     /// could overwrite a new login's session; <c>agent_held</c> of an account that is marked offline is <c>stale</c>; a login's drop reaches the holders before anything slower.
     /// </summary>
     [TestFixture]

@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The sound rate limit (security review of the link sound batch, handoff brief 105, 2026-11-30): one object (a linkset) sends at most Second Life's 22 sounds a second to a viewer, through
+    /// The sound rate limit (a security check): one object (a linkset) sends at most Second Life's 22 sounds a second to a viewer, through
     /// the real compiler, VM and <see cref="SoundModule"/>; the rest are dropped, not queued, and counted.
     /// </summary>
     [TestFixture]

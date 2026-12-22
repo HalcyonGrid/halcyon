@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Admin.Tests
 {
-    /// <summary>The file a token is written to (review item 3): the file made before the request is the file written, never one found again by its name.</summary>
+    /// <summary>The file a token is written to: the file made before the request is the file written, never one found again by its name.</summary>
     [TestFixture]
     public sealed class TokenFileTests
     {

@@ -334,7 +334,7 @@ namespace Halcyon.Region.Tests
             Assert.That(a.SameInputAs(null), Is.False);
         }
 
-        /// <summary>Seeded random datagrams, a quarter of them with a plausible header and a third with zero runs: the decoder reads or drops them and never throws (review of brief 123 item B8).</summary>
+        /// <summary>Seeded random datagrams, a quarter of them with a plausible header and a third with zero runs: the decoder reads or drops them and never throws.</summary>
         [Test]
         public void TheDecoderNeverThrowsOnRandomAndHostileBytes()
         {

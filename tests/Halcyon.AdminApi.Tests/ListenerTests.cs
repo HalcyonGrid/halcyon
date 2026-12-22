@@ -244,7 +244,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task TheLoginWorksOverTlsAndAnswersAPreflightOnlyForAnAllowedOrigin()
         {
-            // Brief 10 stage 3 item 5: TLS on when configured, CORS only for the allowed origins, on the auth routes themselves.
+            // TLS on when configured, CORS only for the allowed origins, on the auth routes themselves.
             (string certificatePath, string keyPath, string thumbprint) = WriteSelfSignedCertificate(true);
             HttpClientHandler handler = new HttpClientHandler
             {

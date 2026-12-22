@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The pages' one small memory (ADR 0051 decision 17, brief 123 item C4 stage 2): a cookie the account service has just said is no session is remembered for one second, so that a flood of requests with one made-up
+    /// The pages' one small memory (ADR 0051 decision 17): a cookie the account service has just said is no session is remembered for one second, so that a flood of requests with one made-up
     /// cookie costs one question a second. It is a cost brake and not state a request depends on: an entry is gone within a second, the memory has a hard bound, and a full memory means a call, never a refusal.
     /// </summary>
     [TestFixture]

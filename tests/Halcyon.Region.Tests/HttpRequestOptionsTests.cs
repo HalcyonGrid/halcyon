@@ -12,8 +12,8 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The options of <c>llHTTPRequest</c> that handoff brief 123 item B1 adds to the HTTP module: <c>HTTP_ACCEPT</c>, <c>HTTP_USER_AGENT</c>, <c>HTTP_EXTENDED_ERROR</c> (a failed request answered by an
-    /// <c>http_response</c> with a status and a JSON body, where it used to return the null key) and the truncation point of <c>HTTP_BODY_TRUNCATED</c>. The parser is a pure function of the parameter list; the
+    /// The options of <c>llHTTPRequest</c> in the HTTP module: <c>HTTP_ACCEPT</c>, <c>HTTP_USER_AGENT</c>, <c>HTTP_EXTENDED_ERROR</c> (a failed request answered by an
+    /// <c>http_response</c> with a status and a JSON body) and the truncation point of <c>HTTP_BODY_TRUNCATED</c>. The parser is a pure function of the parameter list; the
     /// response rules run against a listener on the loopback address.
     /// </summary>
     [TestFixture]
@@ -62,7 +62,7 @@ namespace Halcyon.Region.Tests
             Assert.That(Parse(new Dictionary<string, string>(), 99, "x").Failure.Status, Is.EqualTo(472));
             Assert.That(Parse(new Dictionary<string, string>(), Method).Failure.Status, Is.EqualTo(472), "a key without its value");
             Assert.That(Parse(new Dictionary<string, string>(), CustomHeader, "only-a-name").Failure.Status, Is.EqualTo(472));
-            Assert.That(Parse(new Dictionary<string, string>(), BodyMaxLength, "many").Failure.Status, Is.EqualTo(472), "it used to throw out of the call");
+            Assert.That(Parse(new Dictionary<string, string>(), BodyMaxLength, "many").Failure.Status, Is.EqualTo(472), "a bad option is a failure, not a throw");
         }
 
         [Test]

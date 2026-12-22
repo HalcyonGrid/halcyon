@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llSetParcelForSale</c>, <c>PARCEL_SALE_*</c> and <c>PERMISSION_PRIVILEGED_LAND_ACCESS</c> (handoff brief 123 item B2, batch S1-5, function table 629; SECURITY: it puts someone's land on the market). The
+    /// <c>llSetParcelForSale</c>, <c>PARCEL_SALE_*</c> and <c>PERMISSION_PRIVILEGED_LAND_ACCESS</c> (function table 629, SECURITY: it puts someone's land on the market). The
     /// wiki's rules: the script is the parcel owner's and the owner granted it the permission; a price above 0 unless one buyer is named; the codes of <c>PARCEL_SALE_*</c>; nothing is delayed. Halcyon's: the
     /// listing is the one the viewer's About Land makes (the flag, the price and the named buyer on the parcel) and the money moves only when someone buys, through the economy as for any parcel, so a region
     /// with no economy, or one whose product does not allow sales, refuses a listing (and still clears one); a sale that would carry the objects with it is refused because the region's sale does not.

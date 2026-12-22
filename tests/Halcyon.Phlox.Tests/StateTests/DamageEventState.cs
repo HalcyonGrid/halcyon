@@ -11,7 +11,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace CompilerTests.StateTests
 {
     /// <summary>
-    /// A queued <c>on_damage</c> or <c>final_damage</c> event in a script's saved state (handoff brief 123 item B6 stage 3, ADR scripting/0010 points 7 and 17): the amount, the type and the original amount ride in
+    /// A queued <c>on_damage</c> or <c>final_damage</c> event in a script's saved state (ADR scripting/0010 points 7 and 17): the amount, the type and the original amount ride in
     /// the detected record as members 28 to 30, a state written without them reads 0, a reader of the previous minor skips them, and what the host keeps with a live event (its batch, its end callback) is never written.
     /// </summary>
     [TestFixture]

@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The reads of an avatar's health (handoff brief 123 item B6 stage 1, ADR scripting/0010 points 3, 4 and 14): <c>llGetHealth</c> and <c>OBJECT_HEALTH</c> answer the health of a root avatar, and
+    /// The reads of an avatar's health (ADR scripting/0010 points 3, 4 and 14): <c>llGetHealth</c> and <c>OBJECT_HEALTH</c> answer the health of a root avatar, and
     /// <c>OBJECT_DAMAGE</c> and <c>OBJECT_DAMAGE_TYPE</c> answer 0 for an avatar. An avatar the script may not see (ADR 0049 point 8) is answered as a key that is not in the region: the rows of
     /// <c>ScriptPrivacyReadsTests</c> hold that for both reads, and this class holds what the reads say for an avatar that is seen.
     /// </summary>

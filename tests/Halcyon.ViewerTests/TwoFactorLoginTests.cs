@@ -15,7 +15,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The second factor of a viewer's login against a real user server (ADR 0051 decisions 12 and 13, brief 123 item C5 stage 2): a right password for an account with a second factor is answered with the challenge
+    /// The second factor of a viewer's login against a real user server (ADR 0051 decisions 12 and 13): a right password for an account with a second factor is answered with the challenge
     /// (<c>login</c> false, <c>reason</c> <c>mfa_challenge</c>, <c>message_id</c> <c>LoginFailedAuthenticationMFARequired</c>); the viewer's second try sends the code in <c>token</c> and logs in, and the answer carries
     /// <c>mfa_hash</c>; the next login sends that value in <c>mfa_hash</c> with no code and logs in without a new one; a wrong code is the challenge again. As in <see cref="TermsLoginTests"/> the calls are raw
     /// <c>login_to_simulator</c> calls to a second copy of the user server that has the setting (the shared copy of the world has two-factor off, as 10.0 had it). The account's second factor is turned on through the

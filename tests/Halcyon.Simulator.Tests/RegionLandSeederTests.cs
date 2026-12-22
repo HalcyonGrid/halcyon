@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// <c>[Startup] seed_land</c> (handoff brief 107, stage 2b): a region's parcels, their environments, the region's script override and the switch "parcels may override", read from one JSON file, once, into a region whose land is still the
+    /// <c>[Startup] seed_land</c>: a region's parcels, their environments, the region's script override and the switch "parcels may override", read from one JSON file, once, into a region whose land is still the
     /// one a new region has. Off when the key is unset; the marker <c>seed/&lt;region UUID&gt;.land.done</c> only after everything is applied; a file that is not acceptable is refused whole before anything changes; a failure leaves the
     /// region running with the land it had and writes no marker.
     /// </summary>

@@ -19,7 +19,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The sign-in token and the browser session through two real copies of the user server over one shared store (ADR 0051 decision 10, brief 123 item C4 stage 1): a login through copy A carries <c>openid_url</c> and a
+    /// The sign-in token and the browser session through two real copies of the user server over one shared store (ADR 0051 decision 10): a login through copy A carries <c>openid_url</c> and a
     /// <c>openid_token</c>; copy B exchanges the token (once) for a session; either copy checks it; a login again ends it; the second exchange of a token is refused. The account service's token and the grid pages' address are
     /// set; the grid has a real region, so the login is real, and the pages' address is not under the region's host.
     /// </summary>

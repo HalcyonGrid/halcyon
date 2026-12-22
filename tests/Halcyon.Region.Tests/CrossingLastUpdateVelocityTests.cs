@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What the last update of an object that a crossing suspends carries as its velocity (ADR 0050 point 13, handoff brief 63d-c stage C6 item 1). The viewer moves the object on from that update by that velocity
+    /// What the last update of an object that a crossing suspends carries as its velocity (ADR 0050 point 13). The viewer moves the object on from that update by that velocity
     /// for the 100 ms or so until the region entered sends its own; a platform held by a script's move target was seen to send a velocity from the suspend that was not its own (0.8 m/s for a platform going at 2,
     /// sideways and upwards). A body held by a move target reports the pace it covered over the last tenth of a second, whatever the last step read; one held by none is reported as it always was. A real scene and
     /// physics, stepped by the test.

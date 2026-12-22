@@ -8,9 +8,9 @@ using Halcyon.Framework.Communications.Clients;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The drain window of the grid servers (ADR 0032 point 6, ADR 0028, handoff brief 35 stage 5): on SIGTERM readiness turns 503 at once, and a process with
+    /// The drain window of the grid servers (ADR 0032 point 6, ADR 0028): on SIGTERM readiness turns 503 at once, and a process with
     /// <c>shutdown_drain_seconds</c> keeps answering for that long before it stops, so a balancer that polls every few seconds sends no request to a closed port. The inventory
-    /// service has had this since brief 34 (<c>InventoryScaleTests</c>); this is the user, grid and messaging servers, which stood on <c>BaseHalcyonServer</c> and stopped at once.
+    /// service has this (<c>InventoryScaleTests</c>); this is the user, grid and messaging servers, which stood on <c>BaseHalcyonServer</c> and stopped at once.
     /// </summary>
     [TestFixture]
     [Category("Integration")]

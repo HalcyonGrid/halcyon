@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The two trusted imports beside <c>ImportRegionEnvironment</c> (handoff brief 107, stage 2b): <c>ImportParcelEnvironment</c> and <c>ImportScriptOverrides</c>, for the start-up step that seeds a region's land. They are the operator's:
+    /// The two trusted imports beside <c>ImportRegionEnvironment</c>: <c>ImportParcelEnvironment</c> and <c>ImportScriptOverrides</c>, for the start-up step that seeds a region's land. They are the operator's:
     /// a parcel's environment is applied as an archive's region environment is (the store's trusted path, stored as a viewer's, source 1), and the layer scripts put on an environment is applied without the agent and script checks
     /// llSetEnvironment makes. Nothing a viewer, a script or an admin route can reach calls them (<see cref="NoLslCapabilityOrAdminRouteCallsThem"/>).
     /// </summary>

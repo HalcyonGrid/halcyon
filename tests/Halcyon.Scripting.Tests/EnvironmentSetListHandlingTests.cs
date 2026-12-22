@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// How <c>llSetEnvironment</c> hands the script's list to the region (docs/environment.md "llSetEnvironment", review): <b>the list is not copied</b>, so a list of the longest list the VM allows (128 KiB of script memory is about sixteen thousand numbers) costs the call nothing
+    /// How <c>llSetEnvironment</c> hands the script's list to the region (docs/environment.md "llSetEnvironment"): <b>the list is not copied</b>, so a list of the longest list the VM allows (128 KiB of script memory is about sixteen thousand numbers) costs the call nothing
     /// before the region's checks (where, who, throttle) have had their say, and the 512-item limit stays where it was, after them: a refusal of a huge list is the same answer as any other refusal until the
     /// permission has passed, so the length of a list is no oracle for a script that may not change the environment.
     /// </summary>

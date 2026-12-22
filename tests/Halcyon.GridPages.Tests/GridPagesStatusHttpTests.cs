@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 namespace Halcyon.GridPages.Tests
 {
-    /// <summary>The status over HTTP: the page, with fake services and a fake database (brief 39 stage 1 item 4).</summary>
+    /// <summary>The status over HTTP: the page, with fake services and a fake database.</summary>
     [TestFixture]
     public class GridPagesStatusHttpTests
     {

@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// The configuration layers and the exit codes of <c>Main</c> (brief 37 stage 1 item 1c): the file, then the environment over
+    /// The configuration layers and the exit codes of <c>Main</c>: the file, then the environment over
     /// it, then the command line over that; no file means the environment only, with one warning; each problem is fatal; the log
     /// names an environment variable and never its value.
     /// </summary>

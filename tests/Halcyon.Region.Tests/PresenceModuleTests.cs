@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What the presence module tells the messaging server of where an avatar is (<c>agent_location</c>), around a held rider (ADR 0048, the review of A8 stage 1): the region entered reports the avatar when it holds it, so
+    /// What the presence module tells the messaging server of where an avatar is (<c>agent_location</c>), around a held rider (ADR 0048): the region entered reports the avatar when it holds it, so
     /// the region that keeps the avatar after a cancel states its location again, even when it thinks it said so already; and a hold that is undone is forgotten without a word, so that a later arrival is reported.
     /// </summary>
     [TestFixture]

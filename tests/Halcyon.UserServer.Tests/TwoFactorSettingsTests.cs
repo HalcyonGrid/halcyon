@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>[TwoFactor]</c> as the user server reads it (ADR 0051 decisions 2 and 12, brief 123 item C5 stage 1): off unless <c>enabled</c>; with it on, the secret key (<c>secret_key_file</c>, or the environment's
+    /// <c>[TwoFactor]</c> as the user server reads it (ADR 0051 decisions 2 and 12): off unless <c>enabled</c>; with it on, the secret key (<c>secret_key_file</c>, or the environment's
     /// <c>HALCYON__TWOFACTOR__SECRET_KEY</c>; never a settings file) is 64 hexadecimal characters and is required, so that the user server does not start without it; <c>secret_key_previous_file</c> lets the key be changed;
     /// <c>remember_days</c> is 0 to 30. A problem stops the start and names the key, never what the file held.
     /// </summary>

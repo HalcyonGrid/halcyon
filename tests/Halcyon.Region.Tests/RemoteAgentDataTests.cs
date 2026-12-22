@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage b, item 2: a child agent update from another region carries the avatar's state, but its <b>group powers</b> and <b>god level</b> are the sender's word. The receiving region
+    /// A child agent update from another region carries the avatar's state, but its <b>group powers</b> and <b>god level</b> are the sender's word. The receiving region
     /// keeps the group table its own groups service gave it (it takes the active group the message names only when the avatar is a member, with the powers the service gave), and a god level only up to
     /// what the user server says the account has.
     /// </summary>
@@ -105,7 +105,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void TheMembershipIsReReadAtMostOncePerIntervalHoweverManyUpdatesNameANonMemberGroup()
         {
-            // review of brief 64b, item 7: the re-read is a groups database read, and an update can be sent as often as its sender likes
+            // The re-read is a groups database read, and an update can be sent as often as its sender likes
             _client.Memberships = new Dictionary<UUID, ulong>();
 
             for (int i = 0; i < 20; i++)
@@ -263,7 +263,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_presence.TryAcceptIncomingAttachment(new byte[] { 1, 2, 3 }, out _), Is.False);
         }
 
-        // ---- the inventory item an attachment names (review of brief 64b, item 1): the avatar's own, an object, not worn already ------------
+        // ---- the inventory item an attachment names: the avatar's own, an object, not worn already ------------
 
         [Test]
         public void AnAttachmentNamingAnItemNotInTheAvatarsInventoryIsDropped()

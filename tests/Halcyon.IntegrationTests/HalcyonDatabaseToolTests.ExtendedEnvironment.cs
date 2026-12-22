@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 2 (handoff brief 16): the extended environment's two tables, from the dump and from the script.</summary>
+    /// <summary>Region upgrade 2: the extended environment's two tables, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheExtendedEnvironmentTables(string schema)

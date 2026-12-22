@@ -13,9 +13,9 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 46 stage C4 (ADR 0039): nothing a grid stores or two processes exchange names a CLR namespace, so renaming the
+    /// ADR 0039: nothing a grid stores or two processes exchange names a CLR namespace, so renaming the
     /// namespaces orphans no data. The fixtures in <c>Fixtures/StoredForms</c> were written by the code <b>before</b> the rename
-    /// (the commit before stage C, <c>aaed83f9</c>): the object serialization engine's group, part and coalesced-object bytes
+    /// (the commit before the namespace rename, <c>aaed83f9</c>): the object serialization engine's group, part and coalesced-object bytes
     /// (stored in the region database and in inventory), the group powers inside an agent's circuit data (sent between
     /// regions), and a parcel's XML (the region archive and the region-to-grid exchange). The code after the rename must read each
     /// and, written again, produce the same bytes. The asset type of Chattel is pinned the same way by

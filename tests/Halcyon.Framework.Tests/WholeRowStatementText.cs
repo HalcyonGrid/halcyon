@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The text of a whole-row writer, taken apart for the checks of handoff brief 123 item G4: the table, the columns of its insert list and the value written to each, the columns it updates
+    /// The text of a whole-row writer, taken apart for the whole-row checks: the table, the columns of its insert list and the value written to each, the columns it updates
     /// when the row exists, and the columns the table has in the schema dump the databases are made from. Compiled into the Framework and the Region tests.
     /// </summary>
     public static class WholeRowStatementText

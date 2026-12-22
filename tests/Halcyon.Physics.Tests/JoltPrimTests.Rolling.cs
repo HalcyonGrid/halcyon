@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79a stage 3 (ADR physics/0007 item 5): the spin limit of 100 rad/s at one collision step, and rolling resistance, a torque of C_rr N r against a round body's rolling.
+    /// ADR physics/0007 item 5: the spin limit of 100 rad/s at one collision step, and rolling resistance, a torque of C_rr N r against a round body's rolling.
     /// Under it a rolling body stops in (1 + I / (m r^2)) v^2 / (2 C_rr g): 1.4 times v^2 / (2 C_rr g) for a solid ball, 5/3 for a thin shell.
     /// </summary>
     public partial class JoltPrimTests
@@ -94,7 +94,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>
         /// A ball sent rolling stops in (1 + I / (m r^2)) v^2 / (2 C_rr g), C_rr the larger of its own and the surface's (wood 0.005, flesh 0.05): a solid wooden ball of 0.2 m at 3 m/s on flesh stops in
-        /// 1.4 x 9 / (2 x 0.05 x 9.8) = 12.9 metres (Jolt's damping is off under the air model: with it, in stage 3, it was 11.08).
+        /// 1.4 x 9 / (2 x 0.05 x 9.8) = 12.9 metres (Jolt's damping is off under the air model; with it, the distance would be 11.08).
         /// </summary>
         [Test]
         public void ASolidBallRollsToAStopInOnePointFourTimesTheTextbookDistance()

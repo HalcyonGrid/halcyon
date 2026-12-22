@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// Stage 2 of handoff brief 43 over HTTP against real scenes (ADR 0037): the sessions routes, the blacklist, <c>nuke</c> and <c>blacklist:purge</c> per region (the only routes that delete content,
+    /// The operation routes over HTTP against real scenes (ADR 0037): the sessions routes, the blacklist, <c>nuke</c> and <c>blacklist:purge</c> per region (the only routes that delete content,
     /// both with <c>confirm</c> and a dry run, and neither touches another region or anything but objects), and the region lifecycle (offline with its countdown, online with its four refusals, backup,
     /// logins) with fake delegates for what the simulator does underneath (the real close path is tested against the real process in <c>AdminApiRegionLifecycleTests</c>).
     /// </summary>
@@ -431,7 +431,7 @@ namespace Halcyon.Simulator.Tests
             {
                 "DELETE /v1/running-regions/{id}", "POST /v1/running-regions/{id}/nuke", "POST /v1/running-regions/{id}/blacklist:purge", "POST /v1/process/blacklist:clear",
                 "POST /v1/running-regions/{id}/archives:load", "POST /v1/running-regions/{id}/terrain:load", "POST /v1/running-regions/{id}/terrain:fill", "POST /v1/running-regions/{id}/terrain:revert",
-            }), "the destructive routes of stages 2 and 3: every one is found from its metadata, none is missed");
+            }), "the destructive routes: every one is found from its metadata, none is missed");
 
             foreach ((string method, string pattern) in destructive)
             {

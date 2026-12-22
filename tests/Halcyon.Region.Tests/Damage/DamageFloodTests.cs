@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// What a flood of events cannot do (review of the damage build, handoff brief 123 item B6, findings H2 and M2, ADR scripting/0010 points 7 and 16 and Amendments A5 and A6): a target cannot make itself harder to hurt
+    /// What a flood of events cannot do (ADR scripting/0010 points 7 and 16 and Amendments A5 and A6): a target cannot make itself harder to hurt
     /// than the region's bounds allow by filling its own waiting queue, one source cannot crowd the others out of it, and healing is bounded for the target, not for each source.
     /// </summary>
     [TestFixture]
@@ -56,7 +56,7 @@ namespace Halcyon.Region.Tests.Damage
         // ---- H2: the target's own spam and a stalling handler
 
         /// <summary>
-        /// The review's scenario: the target wears a handler that sleeps (every batch with an enemy's hit stays open the full quarter second) and another attachment that calls <c>llDamage(llGetOwner(), 0.0, 0)</c>
+        /// The scenario: the target wears a handler that sleeps (every batch with an enemy's hit stays open the full quarter second) and another attachment that calls <c>llDamage(llGetOwner(), 0.0, 0)</c>
         /// in a loop (exempt: the wearer's own); five enemy guns hit at 10 hits a second, 0.4 damage a hit, for four seconds, with the region's floor at 0.4. Returns the damage the target took of the 80 sent.
         /// </summary>
         private float Fight(bool spam, int perFrame)

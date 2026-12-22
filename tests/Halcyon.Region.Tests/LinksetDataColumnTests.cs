@@ -10,10 +10,10 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The mapping between a group's linkset data and the <c>prims.LinksetData</c> column (handoff brief 105 batch S2-1, ADR scripting/0003 point 10), as far as it can be tested without MySQL: the
+    /// The mapping between a group's linkset data and the <c>prims.LinksetData</c> column (ADR scripting/0003 point 10), as far as it can be tested without MySQL: the
     /// column is in the insert's column list, its values block and its update list, last in each; the root's row carries the bytes and every other row is NULL; a stale value on a child's row is
     /// ignored; a NULL or a value that fails a check is an empty store; and a statement is closed when the stores it carries reach 8 MiB. The real store and load, the batch split and the upgrade
-    /// are the controller's (the integration tests).
+    /// are in the integration tests.
     /// </summary>
     [TestFixture]
     public class LinksetDataColumnTests

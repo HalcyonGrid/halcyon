@@ -9,7 +9,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79 part 1, spike S1: with a real avatar mass and Jolt's own push and weight, do ADR physics/0005's bounds hold
+    /// With a real avatar mass and Jolt's own push and weight, do ADR physics/0005's bounds hold
     /// without its four fixes? The avatar is the production <see cref="JoltCharacter"/>, changed from the test only:
     /// - Jolt's controller is given 70 kg and a MaxStrength of 0.7 m g (480 N), and may push what it touches
     ///   (CanReceiveImpulses), so Jolt's own push and weight act;

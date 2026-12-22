@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 8 (handoff brief 123 item B6 stages 1 and 2): the prim's damage, its type and its health, three nullable columns last in <c>prims</c>, and the table of the region's combat settings, from the dump and from the script, a minor's script that only adds.</summary>
+    /// <summary>Region upgrade 8: the prim's damage, its type and its health, three nullable columns last in <c>prims</c>, and the table of the region's combat settings, from the dump and from the script, a minor's script that only adds.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private static readonly string[] s_damageColumns = { "Health double YES -", "DamageType int YES -", "Damage double YES -" };

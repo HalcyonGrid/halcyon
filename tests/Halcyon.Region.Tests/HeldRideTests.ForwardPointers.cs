@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The forward pointers, the rider query, the redirect of a late viewer and the forwarded controls relayed along the pointers (ADR 0048 point 4; A8 stage 3), and the 30 s end that tells the viewer why where the
+    /// The forward pointers, the rider query, the redirect of a late viewer and the forwarded controls relayed along the pointers (ADR 0048 point 4), and the 30 s end that tells the viewer why where the
     /// query confirms the rider is not there (the amendment of 2026-12-07). The regions are the three of "a vehicle carries its held riders on": the first holder (<c>_scene</c>), the second and the third, with the
     /// region the ride came from (<c>west</c>) behind them.
     /// </summary>
@@ -766,7 +766,7 @@ namespace Halcyon.Region.Tests
             riderAtSecond.Update();
             WaitFor(() => second.GetScenePresence(_client.AgentId) == null);
 
-            Assert.That(asked, Is.EqualTo(1), "there is no viewer's circuit to tell, but whether the session is ended for certain is decided the same way (A8 stage 4)");
+            Assert.That(asked, Is.EqualTo(1), "there is no viewer's circuit to tell, but whether the session is ended for certain is decided the same way");
         }
     }
 }

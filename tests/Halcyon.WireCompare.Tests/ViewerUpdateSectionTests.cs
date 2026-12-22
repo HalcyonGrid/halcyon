@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The comparer's section for the second record kind: what the viewer did with each update of the owner's own avatar (brief 51 stage C). Synthetic signatures with known answers; the thresholds are
+    /// The comparer's section for the second record kind: what the viewer did with each update of the owner's own avatar. Synthetic signatures with known answers; the thresholds are
     /// <see cref="Thresholds"/>' and the guide's table holds the same.
     /// </summary>
     [TestFixture]

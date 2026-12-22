@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>The bundle the orchestrator writes is exactly what the driver's reader takes (brief 66 stage 3, decision 3), and a bundle outside what the reader takes is refused here.</summary>
+    /// <summary>The bundle the orchestrator writes is exactly what the driver's reader takes, and a bundle outside what the reader takes is refused here.</summary>
     [TestFixture]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public class LslBundleWriterTests

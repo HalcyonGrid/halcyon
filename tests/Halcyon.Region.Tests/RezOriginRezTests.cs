@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// How a rez records where an object came from (handoff brief 105 batch S1-4): through <c>Scene.RezObject</c>, the one path of <c>llRezObject</c>, <c>llRezAtRoot</c> and
+    /// How a rez records where an object came from: through <c>Scene.RezObject</c>, the one path of <c>llRezObject</c>, <c>llRezAtRoot</c> and
     /// <c>llRezObjectWithParams</c>, the rezzed object gets the rezzer's key and the start string; a rez by an avatar from an inventory records the avatar and no string; a stored copy never
     /// brings an old rezzer or string back; the <see cref="RezExtras.AfterAdd"/> hook runs after the object is in the scene and never when the rez was refused; and the start velocity is bounded.
     /// </summary>
@@ -226,7 +226,7 @@ namespace Halcyon.Region.Tests
             Assert.That(rezzed.StartString, Is.EqualTo(string.Empty));
         }
 
-        // ---------------------------------------------------------------- worn and dropped objects (review finding A3)
+        // ---------------------------------------------------------------- worn and dropped objects
 
         private ScenePresence Avatar(UUID id)
         {

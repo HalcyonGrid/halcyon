@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The schema gate's decisions (ADR 0047 point 8, handoff brief 65 R3): below, equal and newer than a process needs, a hole, a newer major, no
+    /// The schema gate's decisions (ADR 0047 point 8): below, equal and newer than a process needs, a hole, a newer major, no
     /// <c>major</c> row, no <c>schema_version</c> table, a database that cannot be read, and what the refusal says (and never says). No database: the
     /// reading of a real one is in Halcyon.IntegrationTests.
     /// </summary>

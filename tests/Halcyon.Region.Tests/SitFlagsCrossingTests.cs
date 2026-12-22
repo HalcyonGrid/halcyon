@@ -193,7 +193,7 @@ namespace Halcyon.Region.Tests
             Assert.That(arrived.SeatedByScript, Is.False, "a standing avatar has no seat to be held on");
         }
 
-        // ---- a presence that was held and let go carries no mark into its next seating (review of the sit-flags build)
+        // ---- a presence that was held and let go carries no mark into its next seating
 
         private static AgentData RoundTrip(AgentData update)
         {

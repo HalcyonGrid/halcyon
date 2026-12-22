@@ -18,7 +18,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// botOutfitAdd, botOutfitRemove and botOutfitSaveAs (HalcyonGrid/phlox#9, brief 23 item 6): the checks that need the
+    /// botOutfitAdd, botOutfitRemove and botOutfitSaveAs (HalcyonGrid/phlox#9): the checks that need the
     /// script's own prim (the item is in it, is the prim owner's, is clothing, a body part or an object, may be copied) and
     /// what the functions return. What is stored, and the limit, are tested with the bot manager in Halcyon.Region.Tests.
     /// </summary>
@@ -214,7 +214,7 @@ namespace Halcyon.Scripting.Tests
         [TestCase(AssetType.Bodypart)]
         public void ClothingAndBodyPartsAreRefusedBecauseNothingBakesThemForABot(AssetType type)
         {
-            // a success that changes nothing a viewer shows would mislead the script's author (owner's decision, 2026-11-16)
+            // a success that changes nothing a viewer shows would mislead the script's author
             var wearable = new AssetBase(UUID.Random(), "shirt") { Type = (sbyte)type, Data = Encoding.UTF8.GetBytes("LLWearable version 22\nshirt\n\ntype 4\nparameters 0\n") };
             world.CommsManager.AssetCache.AddAsset(wearable, AssetRequestInfo.InternalRequest());
             AddItem(sop, "Shirt", type, wearable.FullID);

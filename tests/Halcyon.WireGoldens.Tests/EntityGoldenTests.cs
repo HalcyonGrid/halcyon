@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.WireGoldens.Tests
 {
     /// <summary>
-    /// What the reader does with a DTD, an external entity and an entity expansion (handoff brief 123 D1 part 3, step 2). A document type declaration is refused outright, so no
+    /// What the reader does with a DTD, an external entity and an entity expansion (step 2). A document type declaration is refused outright, so no
     /// entity is ever defined, expanded or fetched: no file is read and no address is called. Recorded on XmlRpcCore 3.2 (the readers' <c>DtdProcessing.Prohibit</c> and no resolver);
     /// the library 4.0 must be at least as strict, and the same failure reaches the HTTP servers (they catch <see cref="System.Xml.XmlException"/>).
     /// </summary>

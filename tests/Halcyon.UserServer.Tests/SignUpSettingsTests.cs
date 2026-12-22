@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>[SignUp]</c> and <c>[AccountService]</c> as the user server reads them (ADR 0051 decision 2, brief 123 item C1 stage 1): every switch is off unless set; an unknown word, or <c>"open"</c> with
+    /// <c>[SignUp]</c> and <c>[AccountService]</c> as the user server reads them (ADR 0051 decision 2): every switch is off unless set; an unknown word, or <c>"open"</c> with
     /// <c>"approval"</c>, stops the start-up and names the key; the secret comes from the environment or a file and never from the settings file, and a missing needed secret names the key and never a value.
     /// </summary>
     [TestFixture]

@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What a display name may be (handoff brief 20 item 1, docs/display-names.md): a name a resident writes is checked before it is stored, what is wrong with it is refused, never silently
+    /// What a display name may be (docs/display-names.md): a name a resident writes is checked before it is stored, what is wrong with it is refused, never silently
     /// mended, and the settings are bounded.
     /// </summary>
     [TestFixture]
@@ -33,7 +33,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(name, Is.EqualTo(expected));
         }
 
-        // Display names get NO new restriction (handoff brief 62 part B, the owner's answers to questions 2 and 3, 2026-11-20): many people decorate them with characters from other scripts, so mixed scripts, a
+        // Display names get NO new restriction: many people decorate them with characters from other scripts, so mixed scripts, a
         // look-alike of an account's user name and a match with a reserved name pattern are all accepted. Only what was built before still refuses (invisible and blank-looking characters, stacked marks).
         // These are characterisation tests: they pass on the code as it was, and pin that the look-alike policy was NOT applied to display names.
         [TestCase("\u1D0D\u026A\u1D0B\u1D07", Description = "small capitals")]
@@ -208,7 +208,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCase("Ada", "resident", "Ada", "ada")]
         [TestCase("Ada", "", "Ada", "ada")]
         [TestCase("MIXED", "Case", "MIXED Case", "mixed.case")]
-        // Account names are Unicode (brief 62, part B): the names are made from the first and last name as they are stored, and the placeholder is hidden whatever the first name's script.
+        // Account names are Unicode (part B): the names are made from the first and last name as they are stored, and the placeholder is hidden whatever the first name's script.
         [TestCase("Иван", "Петров", "Иван Петров", "иван.петров")]
         [TestCase("Иван", "Resident", "Иван", "иван")]
         [TestCase("田中", "太郎", "田中 太郎", "田中.太郎")]

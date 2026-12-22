@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// Amendment A3 as kept after the review of the damage build (handoff brief 123 item B6, finding H1): damage that is off where an object is made carries no damage for the whole life of the object, not only at the rez.
+    /// Amendment A3: damage that is off where an object is made carries no damage for the whole life of the object, not only at the rez.
     /// A root server flag bit (<see cref="SceneObjectPart.DamageBarred"/>) makes every setter of damage do nothing and a damage that is stored is not delivered. The rez paths are in <c>LslRezDerezFunctionTests</c>
     /// (they need the rezzer's inventory); this is the object itself, a dropped attachment and the delivery.
     /// </summary>

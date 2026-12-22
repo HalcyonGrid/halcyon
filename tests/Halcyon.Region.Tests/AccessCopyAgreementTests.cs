@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The copy answers as the region that owns the ground (ADR 0050 points 3 and 4, handoff brief 63d-c stage C2). For every row of the ADR's table of inputs that is copied, or is the avatar's own fact, there is an avatar
+    /// The copy answers as the region that owns the ground (ADR 0050 points 3 and 4). For every row of the ADR's table of inputs that is copied, or is the avatar's own fact, there is an avatar
     /// and a position where the owning region's own answer (<c>AuthorizeUserInRegion</c>, then <c>AuthorizeUserInParcel</c> at the position) is "refused" for that reason and one where it is "allowed", and the copy
     /// built from that region gives the same answer. The copy mirrors the owner's checks as they are, the ones that look like bugs included, and is never more permissive.
     /// </summary>

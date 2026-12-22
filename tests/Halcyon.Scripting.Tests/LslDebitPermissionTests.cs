@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>PERMISSION_DEBIT</c> can only be granted by the object's owner (handoff brief 105 batch S1-11, SECURITY, finding of the independent review). A script may ask any avatar for any permission, and the
+    /// <c>PERMISSION_DEBIT</c> can only be granted by the object's owner (SECURITY, finding of the independent review). A script may ask any avatar for any permission, and the
     /// answer a viewer sends was stored as it came, asked for or not. A script of a vendor's copy could ask the vendor's friend for the debit permission, and what the friend granted was a grant on the buyer's
     /// object: refused while the region ran (the payment-time check), and read back as the buyer's own after a restart, when the store keeps one bit and no granter (<c>TaskItemDebitStoreTests</c>). Now the
     /// request, the answer and the store each refuse it, and the payment-time check stays as the last of the four.

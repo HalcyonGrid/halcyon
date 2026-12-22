@@ -1,4 +1,4 @@
-// The pusher of the crossing measurement (handoff brief 63d-c stage C1, tests/Halcyon.ViewerTests/CrossingMeasurement.Velocity.cs, docs/crossings.md).
+// The pusher of the crossing measurement (tests/Halcyon.ViewerTests/CrossingMeasurement.Velocity.cs, docs/crossings.md).
 // An object its owner has rezzed beside the avatar. When the harness says "push" on PUSH_CHANNEL it gives the owner an impulse of SPEED metres a second along HEADING degrees from east,
 // with UP metres a second straight up, as llPushObject does for any scripted push (the impulse is a momentum: the speed times the avatar's mass). The harness replaces SPEED, HEADING and UP in the text before it saves the script.
 float SPEED = 8.0;

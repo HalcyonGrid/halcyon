@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The form token (ADR 0051 decision 4.6, brief 123 item C1 stage 1): a random cookie for the pages' host, and in the form an HMAC of that cookie, the form's name and the hour, under a key derived from
+    /// The form token (ADR 0051 decision 4.6): a random cookie for the pages' host, and in the form an HMAC of that cookie, the form's name and the hour, under a key derived from
     /// the account service token. Every copy of the pages works the same answer out from the cookie and the key: no state.
     /// </summary>
     [TestFixture]

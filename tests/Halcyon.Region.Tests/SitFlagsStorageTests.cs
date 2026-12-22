@@ -252,7 +252,7 @@ namespace Halcyon.Region.Tests
             Assert.That(xml, Does.Not.Contain("SitDenyUnsit").And.Not.Contain("SitScriptedOnly").And.Not.Contain("SitNoCollide").And.Not.Contain("SitNoDamage"), "no name of the new bits is written");
         }
 
-        // ---- the three rez flags that act on collisions (ADR scripting/0010 point 17, brief 123 item B6 stage 4): the next three bits of the same number
+        // ---- the three rez flags that act on collisions (ADR scripting/0010 point 17): the next three bits of the same number
 
         private const uint TheThreeRezBits = 0x10000 | 0x20000 | 0x40000;
 

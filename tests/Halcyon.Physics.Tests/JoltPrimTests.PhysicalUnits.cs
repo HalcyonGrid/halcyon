@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Mass, density, material and the response to an impulse, a force and a torque, against Second Life's answers (tests/Fixtures/sl-physical-units.txt: the units check of brief 74, probes
+    /// Mass, density, material and the response to an impulse, a force and a torque, against Second Life's answers (tests/Fixtures/sl-physical-units.txt: probes
     /// units-mass, units-density and units-impulse, run on the beta grid, 2026-11-24; ADR physics/0005, Amendment 2026-11-24 (units)). The scripting layer's side (llGetMass's functions, the refusal of
     /// a density) is tests/Halcyon.Scripting.Tests/LslPhysicalUnitsTests.cs.
     /// <para>

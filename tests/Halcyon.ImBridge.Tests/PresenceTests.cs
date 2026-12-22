@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// Presence for friends (brief 41 stage 2 item 2, docs/in-world-messaging.md section 10): a phone that sends <c>presence subscribe</c> to the contact of one of its resident's friends is
+    /// Presence for friends (docs/in-world-messaging.md section 10): a phone that sends <c>presence subscribe</c> to the contact of one of its resident's friends is
     /// answered <c>subscribed</c> and the contact's <c>available</c> or <c>unavailable</c>; a probe (what a phone's server sends when the phone reconnects) is answered with the presence alone; a
     /// contact that is not a friend gets no presence and no error. A change is found by polling the online friends of the linked residents, sending only on a change against this copy's own last
     /// known state, so a copy that restarts sends the online ones once more and two copies may send the same stanza twice. The friendships are the rows of the view <c>im_friend_presence</c>

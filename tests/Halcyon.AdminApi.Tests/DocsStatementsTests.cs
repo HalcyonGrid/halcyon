@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review fix 9 of brief 43 stage 1: what the documents must say plainly (the review found them silent or wrong). A statement that matters to an operator's risk is held by a test
+    /// What the documents must say plainly. A statement that matters to an operator's risk is held by a test
     /// so that a later edit cannot lose it.
     /// </summary>
     [TestFixture]
@@ -58,7 +58,7 @@ namespace Halcyon.AdminApi.Tests
         }
 
         /// <summary>
-        /// Review 4 of brief 43 stage 5: stale text still advertised the removed console routes and the inventory archives (configuration.md, architecture.md,
+        /// Stale text still advertised the removed console routes and the inventory archives (configuration.md, architecture.md,
         /// scaling.md, grid-features.md, the sample configuration). Every document, sample configuration and Compose file is scanned for the removed routes, the
         /// "console routes" phrase and the removed commands, except the files whose job is to explain the removal.
         /// </summary>
@@ -73,9 +73,10 @@ namespace Halcyon.AdminApi.Tests
             // The files that explain the removal, and why they may name what was removed.
             var explainsTheRemoval = new Dictionary<string, string>
             {
-                ["AGENTS.md"] = "the operating brief's admin API entry says what was removed",
+                ["AGENTS.md"] = "the operating guide's admin API entry says what was removed",
                 ["docs/admin-api.md"] = "\"There is no remote console\" names the routes and commands that are gone",
-                ["docs/admin-operations.md"] = "the audit of every console command and the record of what stage 5 removed",
+                ["docs/admin-operations.md"] = "the audit of every console command and the record of what was removed",
+                ["docs/upgrading.md"] = "the operator's upgrade note for the removal",
                 ["docs/compatibility.md"] = "the list of breaking changes",
             };
 

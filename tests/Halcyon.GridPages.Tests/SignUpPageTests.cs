@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// <c>/signup</c> in the grid pages (ADR 0051 decisions 1.2 and 4, brief 123 item C1 stage 1): a page that says what the account service's <c>signup/options</c> says, behind the form token. With the account service
+    /// <c>/signup</c> in the grid pages (ADR 0051 decisions 1.2 and 4): a page that says what the account service's <c>signup/options</c> says, behind the form token. With the account service
     /// unreachable, answering 404, or not configured at all, every way of being unable to ask is the one plain page, "sign-up is closed", with <c>200</c>. A form page carries the headers of ADR 4.7, sets
     /// the form cookie and holds the form token; a <c>POST</c> that cannot prove its form is refused with one plain page whatever was wrong, and changes nothing.
     /// </summary>
@@ -457,7 +457,7 @@ namespace Halcyon.GridPages.Tests
             Assert.That(html, Does.Contain("<button type=\"submit\">"));
         }
 
-        // The terms box (ADR 0051 decision 8.3, brief 123 item C2)
+        // The terms box (ADR 0051 decision 8.3)
 
         private const string TermsOptions = "{\"outcome\":\"ok\",\"modes\":[\"open\"],\"terms\":true}";
         private const string TermsSentence = "To make an account you need to agree to the terms.";
@@ -597,7 +597,7 @@ namespace Halcyon.GridPages.Tests
             Assert.That(body.GetProperty("address").GetString(), Is.EqualTo("127.0.0.1"), "the browser's address, here the TCP peer: no proxy is trusted");
         }
 
-        // Every field is bounded before it is forwarded (review N4)
+        // Every field is bounded before it is forwarded
 
         private const string NameSentence = "The name must be one word, or a first and a last name with a space or a dot between them, each of 1 to 32 letters, marks or digits.";
         private const string PasswordSentence = "The password must be 8 to 128 characters, with no control character.";
@@ -658,7 +658,7 @@ namespace Halcyon.GridPages.Tests
             Assert.That((body.GetProperty("first").GetString().Length, body.GetProperty("last").GetString().Length, body.GetProperty("password").GetString().Length, body.GetProperty("code").GetString().Length), Is.EqualTo((64, 64, 256, 256)));
         }
 
-        // The cookie and https (review N6)
+        // The cookie and https
 
         [Test]
         public void WithAnAccountServiceAndNoHttpsPublicUrlStartUpWarnsOnceAndNamesTheKeysNotTheirValues()
@@ -877,7 +877,7 @@ namespace Halcyon.GridPages.Tests
             Assert.That(m_app.TokenExemptions.Where(r => r.Mode == TokenExemptionMode.Public).Select(r => r.Path).OrderBy(p => p),
                 Is.EqualTo(new[] { "/about", "/destinations", "/help", "/splash", "/status", "/terms" }));
         }
-        // The invitation code (ADR 0051 decision 5, brief 123 item C1 stage 3)
+        // The invitation code (ADR 0051 decision 5)
 
         private static string[] CodeFields { get { return new[] { "form_token", "code", "name", "password", "password2" }; } }
 
@@ -1009,7 +1009,7 @@ namespace Halcyon.GridPages.Tests
         }
 
 
-        // One Name field, read as the viewer's login reads it (brief 123 item C7)
+        // One Name field, read as the viewer's login reads it
 
         [Test]
         public async Task TheFormHasOneNameFieldAndNoFirstOrLastField()
@@ -1091,7 +1091,7 @@ namespace Halcyon.GridPages.Tests
 
         protected override string ServiceRoute { get { return "/gridpages/v1/service"; } }
 
-        // The pages answer a path that matches no endpoint with a 404 (owner decision of 2026-12-16).
+        // The pages answer a path that matches no endpoint with a 404.
         protected override bool UnknownPathsAre404 { get { return true; } }
 
         protected override GridPagesSettings ValidSettings()
@@ -1128,7 +1128,7 @@ namespace Halcyon.GridPages.Tests
             yield return new ExemptProbe("GET", "/account/sign-out", 303);
             yield return new ExemptProbe("HEAD", "/account/sign-out", 303);
             yield return new ExemptProbe("POST", "/account/sign-out", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
-            // The account page's forms that change something (item C4 stage 3): a link changes nothing and goes to the account page, and a post from nobody is refused.
+            // The account page's forms that change something: a link changes nothing and goes to the account page, and a post from nobody is refused.
             foreach (string path in new[] { "/account/password", "/account/terms", "/account/invites", "/account/invites/revoke", "/account/invites/clear", "/account/two-factor/begin", "/account/two-factor/confirm", "/account/two-factor/off", "/account/two-factor/recovery-codes", "/account/two-factor/forget", "/account/two-factor/forget-all" })
             {
                 yield return new ExemptProbe("GET", path, 303);

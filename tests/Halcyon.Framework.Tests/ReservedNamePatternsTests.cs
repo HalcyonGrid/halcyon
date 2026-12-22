@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The reserved name patterns (handoff brief 62, part B item 4): plain text with <c>*</c> for any run of characters, not a regular expression; the pattern and the candidate are case folded,
+    /// The reserved name patterns: plain text with <c>*</c> for any run of characters, not a regular expression; the pattern and the candidate are case folded,
     /// skeletonised and stripped of combining marks before they are compared.
     /// </summary>
     [TestFixture]

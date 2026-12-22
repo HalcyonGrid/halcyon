@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A rider whose viewer is late goes with its ride (ADR 0050 point 12, handoff brief 63d-c stage C7): a provisional root (ADR 0045) whose crossing is committed, and a held standing avatar (ADR 0048 point 3), on a ride
+    /// A rider whose viewer is late goes with its ride (ADR 0050 point 12): a provisional root (ADR 0045) whose crossing is committed, and a held standing avatar (ADR 0048 point 3), on a ride
     /// that crosses on, go with it by the call of ADR 0048 point 12 right after the object, with the ride's fields (45 to 48) in the state, are put on the ride in the region entered and held there; one whose crossing is
     /// not committed stays, kept inside; an entry the region entered does not take leaves the avatar as ADR 0048 leaves a held avatar that is not taken, and the ride arrives all the same. Two real regions in one process
     /// joined by the local comms, real characters, the physics stepped by the test.

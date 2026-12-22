@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.TwoFactor
 {
     /// <summary>
-    /// <see cref="AccountTwoFactor"/>: what the user server knows of an account's second factor (ADR 0051 decision 12, brief 123 item C5 stage 1): the codes and their window, a step accepted once, the key at rest, the ten recovery
+    /// <see cref="AccountTwoFactor"/>: what the user server knows of an account's second factor (ADR 0051 decision 12): the codes and their window, a step accepted once, the key at rest, the ten recovery
     /// codes, turning on (begin then confirm: nothing is asked until the new key has produced a code), the guess limits and the lock (in the row, so that a restart of the counters forgets nothing), and the remembered computers.
     /// </summary>
     [TestFixture]
@@ -602,7 +602,7 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(m_service.Confirm(m_alice, "000000", Here, out _), Is.EqualTo(ConfirmOutcome.AddressRefused));
         }
 
-        // The daily cap: ten wrong answers in a day lock, however slowly they come (owner's decision of 2026-12-11)
+        // The daily cap: ten wrong answers in a day lock, however slowly they come
 
         /// <summary>One wrong answer, then two hours pass, and so on (none after the last): an attacker that never reaches the hour's ten.</summary>
         private void WrongThenTwoHours(int count, Func<int, CodeCheck> wrong = null)
@@ -695,7 +695,7 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(m_service.Verify(m_alice, Code(key), Here).Outcome, Is.EqualTo(CodeOutcome.Accepted), "one slip after a lock is a slip, as with the hour's limit");
         }
 
-        // The lock and a recovery code (M2 of the C5 review)
+        // The lock and a recovery code
 
         private static string WrongRecoveryCode => "AAAAAAAAAAAAAAAA";
 

@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// <see cref="UserProfileManager.AddUser(string, string, string, string, uint, uint, UUID, bool, out bool, out NameVerdict)"/> and the claim of the name it makes (handoff brief 62, part B review): the failure
+    /// <see cref="UserProfileManager.AddUser(string, string, string, string, uint, uint, UUID, bool, out bool, out NameVerdict)"/> and the claim of the name it makes (part B review): the failure
     /// of the release must not hide the failure that made it necessary, and a database without core upgrade 20 must give the same neutral failure with one hint in the log, not a raw database exception.
     /// </summary>
     [TestFixture]

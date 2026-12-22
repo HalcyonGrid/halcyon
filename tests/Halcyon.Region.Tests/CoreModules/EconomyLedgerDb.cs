@@ -10,7 +10,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A stand-in economy database for the tests of <c>AvatarCurrency</c> (handoff brief 117): the <c>users</c>, <c>economy_transaction</c> and <c>economy_totals</c> tables and the trigger that keeps the totals
+    /// A stand-in economy database for the tests of <c>AvatarCurrency</c>: the <c>users</c>, <c>economy_transaction</c> and <c>economy_totals</c> tables and the trigger that keeps the totals
     /// (an insert credits the row's destination: an upsert, <c>ON DUPLICATE KEY UPDATE total = total + NEW.transactionAmount</c>, as core upgrade 21 leaves it), behind the statements the module sends.
     /// Every account that has rows has a totals row (core upgrade 21 back-fills the accounts of an older database), so the stand-in knows no statement that makes a balance from a sum: a module that sent one fails the test. A connection is one session: a transaction undoes its writes when it is rolled back (the session's autocommit otherwise),
     /// and a <c>SELECT ... FOR UPDATE</c> of a totals row holds that row until the transaction ends, so another session's locking read waits, as a row lock does. A read that does not lock lets other sessions
@@ -58,12 +58,12 @@ namespace Halcyon.Region.Tests.CoreModules
             lock (m_gate) { return m_totals.ContainsKey(id); }
         }
 
-        /// <summary>Once any transaction has committed, a read that does not lock throws, as a database that went away after the commit does (brief 117 review F1: the balance sent to the viewer is read on a new connection).</summary>
+        /// <summary>Once any transaction has committed, a read that does not lock throws, as a database that went away after the commit does (the balance sent to the viewer is read on a new connection).</summary>
         public bool FailPlainReadsAfterCommit;
 
         /// <summary>
         /// How many locking reads (<c>SELECT ... FOR UPDATE</c>) found no row. Under REPEATABLE READ such a read on a key that is not there locks the gap it would be in, and first touches of different new accounts
-        /// in the same gap then deadlock (clean, but a failed payment): a transfer makes the rows it needs before its transaction begins, so this stays 0 (brief 117 review F6).
+        /// in the same gap then deadlock (clean, but a failed payment): a transfer makes the rows it needs before its transaction begins, so this stays 0.
         /// </summary>
         public int MissingRowLockReads;
 

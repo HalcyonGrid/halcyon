@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The ground beside region A for the crossing harness's earlier neighbours (handoff brief 123 item A9): <c>region-west.oar</c>, <c>region-north.oar</c> and <c>region-south.oar</c>, written by <c>--previous-neighbours</c> and not part of the
+    /// The ground beside region A for the crossing harness's earlier neighbours: <c>region-west.oar</c>, <c>region-north.oar</c> and <c>region-south.oar</c>, written by <c>--previous-neighbours</c> and not part of the
     /// seed world of a grid. Each is the one height field over its own place, so the ground is continuous with region A's at the shared edge, and the lanes of the harness's scenarios (<see cref="CrossingFrame"/>) are level ground and clear of
     /// region A's objects.
     /// </summary>

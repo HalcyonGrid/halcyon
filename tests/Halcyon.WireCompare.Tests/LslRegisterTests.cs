@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>The register edit (brief 66): two cells of one row change and every other byte of the file stays. The register is a fake in the real one's form (a bar inside a code span among the rows).</summary>
+    /// <summary>The register edit: two cells of one row change and every other byte of the file stays. The register is a fake in the real one's form (a bar inside a code span among the rows).</summary>
     [TestFixture]
     public class LslRegisterTests
     {

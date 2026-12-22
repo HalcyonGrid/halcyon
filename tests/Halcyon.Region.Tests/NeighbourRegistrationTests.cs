@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage b, item 4: the neighbour messages (heartbeat, up, down) are believed for the region handle only. A handle the grid server has not registered is refused, and what the region
+    /// The neighbour messages (heartbeat, up, down) are believed for the region handle only. A handle the grid server has not registered is refused, and what the region
     /// keeps and later sends its grid key to is the grid's record of the neighbour, never the host and ports the message names. Before, a forged message made the region POST its grid key to an address the
     /// caller chose.
     /// </summary>

@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The region's use of the notecard record (handoff brief 48 stage 2 items 4 and 5, ADR inventory/0004): what a save writes, what a copy reads, the
+    /// The region's use of the notecard record (ADR inventory/0004): what a save writes, what a copy reads, the
     /// bridge for a notecard saved before the record existed, and the item a copy makes. Over the record in memory; the SQL is tested against MySQL in
     /// <c>NotecardRecordsTests</c>.
     /// </summary>
@@ -278,7 +278,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             NotecardCopySource source = m_keeper.FindForCopy(notecard, item, UUID.Random(), false, () => NotecardBytes((item, asset)), null);
 
-            Assert.That(source.Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable), "refused: no exception for any type (the owner's answer, 2026-11-17)");
+            Assert.That(source.Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable), "refused: no exception for any type");
             Assert.That(m_records.Rows, Is.Empty);
         }
 

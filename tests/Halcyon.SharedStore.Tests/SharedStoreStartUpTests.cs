@@ -225,7 +225,7 @@ namespace Halcyon.SharedStore.Tests
         [Category("Integration")]
         public async Task AServerThatRefusesConfigIsNotAWarningAndTheConnectionWorks()
         {
-            // Managed servers disable CONFIG: "could not check" is a debug line, not a warning (review M5).
+            // Managed servers disable CONFIG: "could not check" is a debug line, not a warning.
             IContainer server = Servers.Build(Servers.Valkey, "--maxmemory-policy", "allkeys-lru", "--rename-command", "CONFIG", "");
             await server.StartAsync();
             try

@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script reads of a standing rider that is up to 4 m outside its region (ADR 0050 point 10, handoff brief 63d-c stage C4): the position a script is told is the true one (outside 0 to 256; with
+    /// What a script reads of a standing rider that is up to 4 m outside its region (ADR 0050 point 10): the position a script is told is the true one (outside 0 to 256; with
     /// <c>llGetRegionCorner</c> it is still the true global position), and the land queries about a place just outside answer for the edge cell of the region that holds the rider.
     /// The rider is on a deck, 2 m east of the east edge, over a parcel the script's owner owns at the edge.
     /// </summary>

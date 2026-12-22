@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// There is no remote console (handoff brief 43 stage 5, ADR 0037 decision 14), on every process of a grid that hosts the admin API: the simulator, the user server and the grid server (the
+    /// There is no remote console (ADR 0037 decision 14), on every process of a grid that hosts the admin API: the simulator, the user server and the grid server (the
     /// messaging server and the services of the service host host no console group; the instant-message bridge's own group is tested with it). A request for either old path is the ordinary
     /// <c>404</c> with a token that holds every scope there is, with a login and with no token at all; neither path is described; no scope of that name can be made, granted or put in a template; and
     /// a configuration that still sets <c>console_passthrough</c> starts, with one warning per process. Real processes, MySQL and a Valkey container for the tokens.

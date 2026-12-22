@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The acknowledgement of an authority epoch on the wire (ADR 0047 point 7, handoff brief 63c-2): the answer to <c>PUT /agent2/</c> says in a response header that the region entered took the epoch, its status and body
+    /// The acknowledgement of an authority epoch on the wire (ADR 0047 point 7): the answer to <c>PUT /agent2/</c> says in a response header that the region entered took the epoch, its status and body
     /// as they always were; the region left reads it, and takes its absence (a region of the previous minor never sends it) as "do what you do today for this crossing".
     /// </summary>
     [TestFixture]

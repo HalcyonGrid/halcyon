@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The rules of the crossing harness's earlier neighbours (handoff brief 123 item A9, docs/crossings.md "Crossings with an older neighbour"): the setting <c>HALCYON_CROSSING_PREVIOUS</c>, the side each release takes, what is refused, and the frame
+    /// The rules of the crossing harness's earlier neighbours (docs/crossings.md "Crossings with an older neighbour"): the setting <c>HALCYON_CROSSING_PREVIOUS</c>, the side each release takes, what is refused, and the frame
     /// that puts a neighbour on any side into the one the measurements are written in (a neighbour to the east of region A).
     /// </summary>
     [TestFixture]

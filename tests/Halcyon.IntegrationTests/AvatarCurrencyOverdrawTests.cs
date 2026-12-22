@@ -13,9 +13,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The cross-process overdraw (handoff brief 105 batch S1-11, SECURITY, finding of the independent review): several region processes pay from one account against one database, each on a connection of its
+    /// The cross-process overdraw (SECURITY, finding of the independent review): several region processes pay from one account against one database, each on a connection of its
     /// own, and the account never goes below zero: of 20 payments of 10 from an account that holds 100, exactly 10 are paid. A statement-level stand-in proves the order of the statements
-    /// (<c>AvatarCurrencyObjectMoneyMoveTests</c>); this is the proof against MySQL's row locks. Needs Docker (the grid's MySQL): <b>written for the controller to run, not run by the brief 105 worker</b>.
+    /// (<c>AvatarCurrencyObjectMoneyMoveTests</c>); this is the proof against MySQL's row locks. Needs Docker (the grid's MySQL): <b>needs a run by hand with Docker</b>.
     /// </summary>
     [TestFixture]
     public class AvatarCurrencyOverdrawTests

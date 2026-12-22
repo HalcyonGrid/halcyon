@@ -9,7 +9,7 @@ using ProtoBuf;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// An avatar's own velocity crosses a border (ADR 0050 point 9, handoff brief 63d-c stage C1; ADR 0047 point 3: within a minor a message changes only by addition): two optional fields at the end of
+    /// An avatar's own velocity crosses a border (ADR 0050 point 9, ADR 0047 point 3: within a minor a message changes only by addition): two optional fields at the end of
     /// <c>AgentPutMessage</c>, 47 <c>OwnVelocity</c> and 48 <c>FloorVelocity</c> (45 and 46 are kept for the ride's id and the place on it), written only when they are not zero, so that a message with neither is the
     /// bytes of 10.0.x and a region of 10.0.x skips what it does not know.
     /// </summary>

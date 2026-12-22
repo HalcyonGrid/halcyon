@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// The commands of handoff brief 43 stage 2 (agents, blacklist, nuke, running-region backup, stop and start, the process's logins, the grid's settings): the request each sends, checked against a handler
+    /// The commands for agents (agents, blacklist, nuke, running-region backup, stop and start, the process's logins, the grid's settings): the request each sends, checked against a handler
     /// that records it. <c>CommandTableTests</c> holds every one of these to the API's OpenAPI document and the route table of the docs; what is tested here is what the tool does with an argument: nothing reaches
     /// a path, a query or a body except as the value it was typed as, a destructive command asks, and <c>--keep-stopped</c> sets the definition first and takes nothing offline if that fails.
     /// </summary>

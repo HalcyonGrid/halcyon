@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// The host's own tests in a real process (brief 37 stage 1 items 1b and 1c), on <c>Halcyon.ServiceHost.TestService</c>, a trivial service
+    /// The host's own tests in a real process, on <c>Halcyon.ServiceHost.TestService</c>, a trivial service
     /// that can be told to fail in each way a service can (<c>HALCYON_TESTSERVICE_FAULT</c>). The cases every service shares (SIGTERM and the
     /// drain, a second SIGTERM, the environment and the command line, exit codes 1 and 2) are <see cref="ServiceProcessContractTests"/>, which
     /// the real services' own test projects derive from; <see cref="HostProcessContractTests"/> runs them on the test service. What is here

@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 14 (handoff brief 48): the notecard record's two tables, from the dump and from the script.</summary>
+    /// <summary>Core upgrade 14: the notecard record's two tables, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheNotecardRecordTables(string schema)

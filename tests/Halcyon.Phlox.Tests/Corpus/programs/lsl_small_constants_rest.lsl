@@ -1,4 +1,4 @@
-// The constants brief 123 item B1 added (the second half of the small functions): the agent and sensor flags, the lock and selection counts, the combined mask, the render material change, the projector and mesh sculpt, the vehicle flag and the http options.
+// The rest of the small constants (the second half of the small functions): the agent and sensor flags, the lock and selection counts, the combined mask, the render material change, the projector and mesh sculpt, the vehicle flag and the http options.
 integer gInfo;
 integer gLocked;
 integer gSelected;

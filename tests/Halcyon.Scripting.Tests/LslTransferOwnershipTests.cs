@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llTransferOwnership</c> (brief 123 item B3, batch S1-6; SECURITY: it puts an object into another resident's inventory, and with TRANSFER_FLAG_TAKE takes it out of the world). Each test is a row of
+    /// <c>llTransferOwnership</c> (SECURITY: it puts an object into another resident's inventory, and with TRANSFER_FLAG_TAKE takes it out of the world). Each test is a row of
     /// the permission table in docs/lsl-coverage.md.
     /// </summary>
     [TestFixture]

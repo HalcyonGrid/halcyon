@@ -69,7 +69,7 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// <c>/wire check</c> in the driver (brief 66 stage 2), against the fake viewer: it runs only when the owner types it, only attended on Second Life, never from the trigger pipe, never without the patch's harness, never for a bundle that
+    /// <c>/wire check</c> in the driver, against the fake viewer: it runs only when the owner types it, only attended on Second Life, never from the trigger pipe, never without the patch's harness, never for a bundle that
     /// is old, made for another grid, a link or open to others, and never while another run goes; its notices are the driver's own fixed words, it sends no chat, and nothing the harness said reaches a notice, a log or a request. Nothing
     /// here has met a real viewer.
     /// </summary>

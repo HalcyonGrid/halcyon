@@ -13,7 +13,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A configuration with no [Economy] section is a free economy, never a crash (brief 38, H3): the module used to read
+    /// A configuration with no [Economy] section is a free economy, never a crash: the module used to read
     /// the section before testing it for null and took the whole simulator down with a NullReferenceException.
     /// </summary>
     [TestFixture]
@@ -90,7 +90,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheDefaultCurrencySymbolIsHalAndAConfiguredOneWins()
         {
-            // Brief 53 D1: the default was the old InWorldz symbol. The login screen shows the user server's symbol, so a grid that sets its own sets both (docs/configuration.md).
+            // The default was the old InWorldz symbol. The login screen shows the user server's symbol, so a grid that sets its own sets both (docs/configuration.md).
             AvatarCurrency missing = new AvatarCurrency();
             missing.Initialize(m_scene, new ConfigSource());
             Assert.That(missing.GetCurrencySymbol(), Is.EqualTo("hal$"), "no [Economy] section");

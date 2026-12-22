@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// ADR 0049 point 6 and stage 4, the border: a root region tells its neighbours the zone its avatar is in, in the one optional <c>parcel_privacy</c> map of <c>AgentPosition</c>, at once when it changes; the
+    /// ADR 0049 point 6, the border: a root region tells its neighbours the zone its avatar is in, in the one optional <c>parcel_privacy</c> map of <c>AgentPosition</c>, at once when it changes; the
     /// child agent in the neighbour holds that zone, and what the neighbour shows that viewer follows it at the moment it changes. A neighbour of 10.0.x sends no field, and reads as open.
     /// </summary>
     [TestFixture]

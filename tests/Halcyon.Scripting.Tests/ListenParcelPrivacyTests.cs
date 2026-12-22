@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script's listen hears of an avatar on a closed parcel (ADR 0049 point 9, stage 7): the listen follows the zone. A listen hears the line of an avatar only when the zone of its object (the root
+    /// What a script's listen hears of an avatar on a closed parcel (ADR 0049 point 9): the listen follows the zone. A listen hears the line of an avatar only when the zone of its object (the root
     /// prim's position; an attachment takes its wearer's) is the zone of the speaker, on channel 0 and on every other channel alike, in one region, and for a line relayed from a neighbouring region. Exempt:
     /// what a viewer answers to a dialog or text box (the script asked), and the speaker's own objects and the object the speaker sits on. Object chat is not affected. A listen of a bot is the bot's.
     /// </summary>

@@ -15,7 +15,7 @@ namespace Halcyon.StarterOutfit.Tests
 
         private static double P(int id) => Shape[id];
 
-        /// <summary>The brief: "about 1.70 to 1.75 m"; the bound that fails is 1.65 to 1.80, the range of adult heights the build can be called average for.</summary>
+        /// <summary>The target: "about 1.70 to 1.75 m"; the bound that fails is 1.65 to 1.80, the range of adult heights the build can be called average for.</summary>
         [Test]
         public void TheHeightIsAnAdultsAverage()
         {

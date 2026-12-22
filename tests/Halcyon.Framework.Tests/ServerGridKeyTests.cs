@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, item 1, for the three grid servers' XML files: the user server (<c>grid_send_key</c>, <c>grid_recv_key</c>), the grid server (the <c>asset_*</c>, <c>user_*</c> and
+    /// The grid key for the three grid servers' XML files: the user server (<c>grid_send_key</c>, <c>grid_recv_key</c>), the grid server (the <c>asset_*</c>, <c>user_*</c> and
     /// <c>sim_*</c> pairs: <c>sim_recv_key</c> is the gate a region registers through) and the messaging server (the <c>user_*</c> and <c>grid_*</c> pairs) each refuse an empty or <c>null</c> key, name
     /// the attribute, and start on <c>allow_insecure_grid_key="true"</c> with one warning.
     /// </summary>

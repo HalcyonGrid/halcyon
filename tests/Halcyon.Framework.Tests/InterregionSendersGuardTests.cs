@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, item 3: a region refuses <c>expect_user</c>, <c>grid_instant_message</c>, <c>presence_update_bulk</c>, <c>terminate_friend</c>, <c>land_data</c> and <c>check</c> without the grid key
+    /// A region refuses <c>expect_user</c>, <c>grid_instant_message</c>, <c>presence_update_bulk</c>, <c>terminate_friend</c>, <c>land_data</c> and <c>check</c> without the grid key
     /// in the <c>Authorization</c> header, so <b>every sender in src/ must send it</b>: a sender that forgot would silently break logins, instant messages or friends. The senders are found by what they
     /// are, a call to one of those methods, and none may use the plain <c>Send</c>; and none of the methods may be registered in the body-dispatched table (which cannot see a header before the body
     /// is read). The behaviour of each sender is also covered where it can be driven (the extension in <c>XmlRpcSendWithGridKeyTests</c>, <c>MessageTransferSenderTests</c>, the instant-message bridge's
@@ -21,7 +21,7 @@ namespace Halcyon.Framework.Tests
         private static readonly string[] s_guarded = { "expect_user", "grid_instant_message", "presence_update_bulk", "terminate_friend", "land_data", "gridwide_host_ban" };
 
         /// <summary>
-        /// The user server's <c>check_auth_session</c> (handoff brief 64 stage b, item 1): the region calls it to verify the session of an arriving avatar, with the grid key in the header,
+        /// The user server's <c>check_auth_session</c>: the region calls it to verify the session of an arriving avatar, with the grid key in the header,
         /// which the user server checks before it reads the body. Its sender is held to the same rule as the senders above; its registration is not <c>InterregionXmlRpc</c> (that is the region's).
         /// </summary>
         private static readonly string[] s_senderGuarded = s_guarded.Concat(new[] { "check_auth_session" }).ToArray();
@@ -37,7 +37,7 @@ namespace Halcyon.Framework.Tests
         }
 
         /// <summary>
-        /// Handoff brief 64 follow-up, item 1: a request that carries the grid key (or another secret in an <c>Authorization</c> header) never follows a redirect. A file that builds such a request must make it
+        /// A request that carries the grid key (or another secret in an <c>Authorization</c> header) never follows a redirect. A file that builds such a request must make it
         /// with <c>GridKeyRequest.Create</c> (which turns redirects off) or turn them off itself (<c>AllowAutoRedirect = false</c>). Returns why <paramref name="text"/> breaks the rule, or null.
         /// </summary>
         internal static string RedirectOffence(string text)
@@ -66,7 +66,7 @@ namespace Halcyon.Framework.Tests
         }
 
         /// <summary>
-        /// Handoff brief 123 item G5: nothing in src/ sets the process-wide <c>ServicePointManager.ServerCertificateValidationCallback</c>. An <see cref="System.Net.HttpWebRequest"/> made while one is set is not
+        /// Nothing in src/ sets the process-wide <c>ServicePointManager.ServerCertificateValidationCallback</c>. An <see cref="System.Net.HttpWebRequest"/> made while one is set is not
         /// sent through the runtime's shared client but through one of its own, so every call between regions and to the grid services would open a connection each. A request that needs its own check sets
         /// <c>HttpWebRequest.ServerCertificateValidationCallback</c> on itself (the script HTTP module does), or uses an <c>HttpClient</c> whose handler has one.
         /// </summary>

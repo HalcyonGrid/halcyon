@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The places where a script could still learn of an avatar on a closed parcel (ADR 0049 point 8, found by the review of the build): a push through the key of a hidden avatar's attachment, a count of the sitters
+    /// The places where a script could still learn of an avatar on a closed parcel (ADR 0049 point 8): a push through the key of a hidden avatar's attachment, a count of the sitters
     /// of an object, and a request for permissions. Each answers as it answers for a key that is not in the region.
     /// </summary>
     [TestFixture]

@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The by-name lookups of <see cref="UserProfileManager"/> use the name cache only for a spelling the user table would match to the cached account for certain (a review of 2026-12-16): the requested first and last name,
+    /// The by-name lookups of <see cref="UserProfileManager"/> use the name cache only for a spelling the user table would match to the cached account for certain: the requested first and last name,
     /// composed and with the trailing spaces cut, are ordinally equal to the cached account's own. Every other spelling asks storage, which decides, so a login's answer, and the account the throttle counts it by, does not depend
     /// on what the cache holds. The stand-in storage here compares names as the user table does for the characters these tests use: ASCII letters without regard to case, trailing spaces ignored, everything else exactly.
     /// </summary>

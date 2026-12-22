@@ -11,11 +11,11 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// An avatar and a floor of static boxes with the terrain passing through them (brief 123). A large local grid lays its roads and pavements as boxes 0.5 to 0.6 m thick with the land through
+    /// An avatar and a floor of static boxes with the terrain passing through them. A large local grid lays its roads and pavements as boxes 0.5 to 0.6 m thick with the land through
     /// them (the top 0.2 to 0.5 m over the land, the bottom under it); its owner reported an avatar bouncing about 0.5 m on them instead of landing. These tests are the physics side of that
     /// report: **the avatar lands, stands and walks onto such a floor cleanly, whether the floor is static or kinematic (what a region that loads an archive makes of its prims), a single box or a
     /// linkset of dozens, over land that is level or rises through the top, and with the frame as long as a loaded host's.** They hold what was ruled out; the fault itself is not in the character's
-    /// moves (see the brief 123 report). The one [Explicit] test shows what the region tells a viewer when an avatar flies down onto such a floor.
+    /// moves. The one [Explicit] test shows what the region tells a viewer when an avatar flies down onto such a floor.
     /// </summary>
     public partial class JoltPrimTests
     {
@@ -214,9 +214,9 @@ namespace Halcyon.Physics.Tests
         /// top at once (position, collision plane), but its velocity is still the command's, about -15 m/s, with every update until the viewer lands it. Firestorm draws an avatar between two updates
         /// by that velocity and clamps it at the land plus half its height (<c>LLViewerObject::interpolateLinearMotion</c>, <c>resolveLandHeightGlobal</c>), which knows no prim: on the land the clamp is
         /// the floor, over a floor 0.35 to 0.5 m above the land the avatar is drawn sinking that far into it until the next update puts it back. [Explicit]: it characterises, it does not guard; see
-        /// the brief 123 report.
+        /// the viewer-facing velocity.
         /// </summary>
-        [Test, Explicit("brief 123: characterises the velocity reported to a viewer by an avatar that flies down onto a floor above the land")]
+        [Test, Explicit("characterises the velocity reported to a viewer by an avatar that flies down onto a floor above the land")]
         public void AnAvatarFlyingDownOntoAFloorAboveTheLandReportsTheCommandsVelocity()
         {
             const float Land = 25.8f, Top = Land + 0.35f;

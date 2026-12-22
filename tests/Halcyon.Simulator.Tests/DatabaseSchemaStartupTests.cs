@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// The simulator's schema gate (ADR 0047 point 8, handoff brief 65 R3): the databases it names (the core series through the core, inventory and estate connections; the rdb series through
+    /// The simulator's schema gate (ADR 0047 point 8): the databases it names (the core series through the core, inventory and estate connections; the rdb series through
     /// the region storage connection) and that it is the first start-up step. What the refusal says and the exit code are SchemaGateTests; the process refusing is SchemaGateProcessTests.
     /// </summary>
     [TestFixture]

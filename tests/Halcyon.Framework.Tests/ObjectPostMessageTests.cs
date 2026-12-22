@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The object message between regions (<c>/object2/</c>) gained one optional field in handoff brief 63c-0, the milliseconds the object was suspended before the send (ADR 0045 point 5). A message from a
+    /// The object message between regions (<c>/object2/</c>) has one optional field, the milliseconds the object was suspended before the send (ADR 0045 point 5). A message from a
     /// region that does not send it reads as null, and a region that does not know it reads the rest of the message as before: protobuf ignores a field it has no member for.
     /// </summary>
     [TestFixture]

@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGetNotecardLine</c> and <c>llGetNumberOfNotecardLines</c> take the key of a notecard asset in place of a name (HalcyonGrid/halcyon#67, handoff brief 123 item B10): the wiki says the argument is "a UUID of a
+    /// <c>llGetNotecardLine</c> and <c>llGetNumberOfNotecardLines</c> take the key of a notecard asset in place of a name (HalcyonGrid/halcyon#67): the wiki says the argument is "a UUID of a
     /// notecard", the notecard asset, with no permission rule of its own. The dataserver reply is read from the posted event of the engine mock, with the notecard held by the engine (<c>NotecardCache</c>), as the
     /// call finds it when a script has read it before.
     /// </summary>

@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A parcel's privacy settings in the region database (handoff brief 123 item P1, region upgrade 6, ADR 0047), against MySQL: the table <c>parcel_privacy</c>, keyed by the parcel's id, holds a row
+    /// A parcel's privacy settings in the region database (region upgrade 6, ADR 0047), against MySQL: the table <c>parcel_privacy</c>, keyed by the parcel's id, holds a row
     /// only for a parcel with a setting that is off; a parcel with no row is open in every way, which is how every parcel stored before this release reads. The row goes with its parcel, and a row whose
     /// parcel is gone (a region of 10.0.x removed it and does not know the table) is never read and is swept when the region's parcels are loaded. <c>land</c> is untouched: a region of 10.0.x
     /// writes it a whole row at a time and leaves the row of this table alone. Run by <c>mise run test:integration</c>, filter <c>ParcelPrivacyStoreTests</c>.

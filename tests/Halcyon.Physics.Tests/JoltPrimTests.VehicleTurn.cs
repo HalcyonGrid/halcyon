@@ -33,7 +33,7 @@ using Halcyon.Physics.Manager.Vehicle;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// The car's turn against the last release (brief 123, item A7 part b). The legacy comparison's rig (the measurement of 2026-12-04) drove the car preset on v0.9.45 and recorded a circle of 22.4 m
+    /// The car's turn against the last release. The legacy comparison's rig (the measurement of 2026-12-04) drove the car preset on v0.9.45 and recorded a circle of 22.4 m
     /// (22.1 to 26.5 over its profiles and repeats), a yaw rate of 0.70 rad/s and, straight, 86.4 m in 10 s. The straight run is held to within 1%; the circle is a recorded known difference (Jolt turns it tighter),
     /// pinned at today's figures, with the same vehicle settings (the preset's table and the two motors, nothing retuned).
     /// </summary>
@@ -111,8 +111,7 @@ namespace Halcyon.Physics.Tests
         /// <summary>
         /// A recorded known difference, not a guard of the last release's figure: the car's circle on the terrain is tighter than v0.9.45's. The last release's engine turned it in 22.4 m (22.1 to 26.5 over its
         /// profiles and repeats) at 0.70 rad/s; Jolt turns it in 19.06 to 19.36 m at 0.81 to 0.83 rad/s with the same table and motors, because Jolt's contact friction resists a turn about the vertical less than PhysX's
-        /// did (the same car with no friction at all turns at 0.95 rad/s). Nothing was added to make up for it (the owner's decision: no extra factor in the physics; more realistic vehicle physics are planned and
-        /// this is one of its points). The bands hold today's numbers, so that a change of the engine or of the vehicle code that moves them is seen and written down.
+        /// did (the same car with no friction at all turns at 0.95 rad/s). Nothing is added to make up for it (no extra factor in the physics). The bands hold today's numbers, so that a change of the engine or of the vehicle code that moves them is seen and written down.
         /// </summary>
         [Test]
         public void TheCarsCircleOnTheTerrainIsTighterThanTheLastReleasesAndIsRecordedAsSuch([Values(1, 2)] int mode)

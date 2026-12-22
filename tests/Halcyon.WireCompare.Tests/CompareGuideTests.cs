@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The guide's comparison chapters (docs/wire-comparison.md, brief 51 stage B) are held to the code: the table of thresholds, the table of steps and the catalogue are the code's own, and the guide says what
+    /// The guide's comparison chapters (docs/wire-comparison.md) are held to the code: the table of thresholds, the table of steps and the catalogue are the code's own, and the guide says what
     /// the comparer promises (the verdicts, the exit codes, what is not comparable, that a report holds no more than its signatures, that runs on Second Life are attended).
     /// </summary>
     [TestFixture]

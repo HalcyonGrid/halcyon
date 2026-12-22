@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script's reads of an avatar answer for an avatar on a closed parcel (ADR 0049 point 8, stage 6): a script sees an avatar only when the avatar's zone is the script's (the zone of the script's
+    /// What a script's reads of an avatar answer for an avatar on a closed parcel (ADR 0049 point 8): a script sees an avatar only when the avatar's zone is the script's (the zone of the script's
     /// object: its root's position; an attachment's is its wearer's), and a hidden avatar is <b>absent</b>, not blanked: every read answers exactly as it answers for a key that is not in the region (compared with
     /// that answer, never with a fixed value). One test per row of the ADR's table; the rows that are not sensing (a delivery, a permission the avatar granted, the land holder's authority, an account lookup) are
     /// unaffected, and say so here. The parcel is the west 64 m, closed; the avatar is above the line only where a test says so.

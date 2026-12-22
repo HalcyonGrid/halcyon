@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c>, <c>llDetectedRezzer</c> and <c>OBJECT_REZZER_KEY</c> (handoff brief 105 batch S1-4), through the real compiler and API in a
+    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c>, <c>llDetectedRezzer</c> and <c>OBJECT_REZZER_KEY</c>, through the real compiler and API in a
     /// real scene. SECURITY: these change what other residents own and see, so the tests are the permission table of docs/lsl-coverage.md: the rez is the one rez of <c>llRezObject</c> (every refusal of it
     /// is a refusal here), no option passes a check, a list that is wrong rezzes nothing, and <c>llDerezObject</c> answers FALSE to everything the wiki's rule does not allow, without a word of why.
     /// </summary>
@@ -444,7 +444,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(rezzed.GetParts().Select(p => p.Damage), Is.All.EqualTo(0f), "damage is off where the old setting is off");
         }
 
-        // ---------------------------------------------------------------- A3 is kept for the object's life (review of the damage build, finding H1)
+        // ---------------------------------------------------------------- A3 is kept for the object's life
 
         /// <summary>Land east of x 150 has damage on (a parcel of its own); the rest has none: a rezzer at x 100 is on the safe side of the line.</summary>
         private void DamageLandEastOfTheLine()
@@ -805,7 +805,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(standing.Data.Single().ToString(), Is.EqualTo(UUID.Zero.ToString()), "not sitting: none (the wiki is silent)");
         }
 
-        // ---------------------------------------------------------------- REZ_OMEGA is bounded as each case computes the spin (review finding A2)
+        // ---------------------------------------------------------------- REZ_OMEGA is bounded as each case computes the spin
 
         [Test]
         public void ASpinOnANonPhysicalObjectIsBoundedAlthoughItsGainIsIgnoredThere()
@@ -1109,7 +1109,7 @@ namespace Halcyon.Scripting.Tests
             AssertRefused(api, target, ScriptBaseClass.DEREZ_TO_INVENTORY, "not an object item");
         }
 
-        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY never loosens the item's permissions (review finding A1)
+        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY never loosens the item's permissions
 
         private const uint NoTransfer = All & ~(uint)PermissionMask.Transfer;
 
@@ -1210,7 +1210,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That((item.CurrentPermissions, item.NextPermissions, item.BasePermissions), Is.EqualTo((current, next, baseMask)));
         }
 
-        // ---------------------------------------------------------------- the derez review's follow-ups (brief 123 item B3)
+        // ---------------------------------------------------------------- derez follow-ups
 
         [Test]
         public void ToInventoryMasksTheEveryoneAndGroupPermissionsToo()
@@ -1291,7 +1291,7 @@ namespace Halcyon.Scripting.Tests
         }
 
 
-        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY: the target's scripts run while it is stored (the review of brief 123 item B3)
+        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY: the target's scripts run while it is stored
 
         [Test]
         public void AScriptOfTheTargetThatTakesOutANoTransferItemWhileTheAssetIsWrittenCannotMakeTheItemTransferable()

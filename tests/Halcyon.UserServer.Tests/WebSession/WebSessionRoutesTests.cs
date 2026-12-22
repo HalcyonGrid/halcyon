@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests.WebSession
 {
     /// <summary>
-    /// The three routes of the browser session on the account service (ADR 0051 decision 10, brief 123 item C4 stage 1): <c>session/exchange</c>, <c>session/check</c> and <c>session/end</c>, behind the channel's token like the
+    /// The three routes of the browser session on the account service (ADR 0051 decision 10): <c>session/exchange</c>, <c>session/check</c> and <c>session/end</c>, behind the channel's token like the
     /// others, registered only when the login service issues sign-in tokens; the answers are pinned by golden files of shape, and nothing a stranger sent or a session holds is ever logged.
     /// </summary>
     [TestFixture]

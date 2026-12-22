@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The extended (EEP) environments of a region and its parcels survive a store and a load (handoff brief 16 item 2, region database upgrade 2):
+    /// The extended (EEP) environments of a region and its parcels survive a store and a load (region database upgrade 2):
     /// every field, the text a resident wrote (an emoji in the name and in a frame's name), the version, a row with no day cycle, and the other regions' rows
     /// left alone.
     /// </summary>

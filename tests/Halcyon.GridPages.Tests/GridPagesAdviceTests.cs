@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The two pieces of advice the pages give an operator about the account service (reviews L5 and N4 of item C4): a warning, once, when <c>trusted_proxies</c> is empty but a visitor reached the pages from a private address
+    /// The two pieces of advice the pages give an operator about the account service: a warning, once, when <c>trusted_proxies</c> is empty but a visitor reached the pages from a private address
     /// (every visitor is then counted under the proxy's address, and the limits count a stranger's tries against everyone), and one at start-up when the account service is reached over plain <c>http://</c> at a name that is not
     /// loopback or private (the token, the session values and the passwords cross that channel).
     /// </summary>
@@ -79,7 +79,7 @@ namespace Halcyon.GridPages.Tests
             string[] lines = log.Lines(log4net.Core.Level.Warn).Where(l => l.Contains("trusted_proxies")).ToArray();
             Assert.That(lines, Has.Length.EqualTo(1), "once, not for every request");
             Assert.That(lines[0], Does.Contain("[GridPages]").And.Contain("account_service_url"));
-            Assert.That(lines[0], Does.Contain("password reset"), "password reset counts by address too (review M1 of item C3): the line names it beside sign-up and login");
+            Assert.That(lines[0], Does.Contain("password reset"), "password reset counts by address too: the line names it beside sign-up and login");
             Assert.That(lines[0], Does.Not.Contain("127.0.0.1"), "the key is named, no address of a visitor");
         }
 

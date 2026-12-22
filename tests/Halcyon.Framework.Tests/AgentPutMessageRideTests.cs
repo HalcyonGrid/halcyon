@@ -9,7 +9,7 @@ using ProtoBuf;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The ride an avatar stands on crosses a border with it (ADR 0050 points 6 and 11, handoff brief 63d-c stage C4; ADR 0047 point 3: within a minor a message changes only by addition): two optional fields of
+    /// The ride an avatar stands on crosses a border with it (ADR 0050 points 6 and 11, ADR 0047 point 3: within a minor a message changes only by addition): two optional fields of
     /// <c>AgentPutMessage</c>, 45 <c>StandingOnGroup</c> (the link set the avatar rides) and 46 <c>StandingOffset</c> (its place in the frame of that link set's root). An absent 45 is "not riding", and a message
     /// that rides nothing is the bytes of 10.0.x, so a region of 10.0.x reads everything it knew and skips what it does not.
     /// </summary>

@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The grid pages process's wire contract (brief 39 decision 2). The host's health, token, path and exempt-route contracts against the real
+    /// The grid pages process's wire contract. The host's health, token, path and exempt-route contracts against the real
     /// service are inherited from <see cref="ServiceContractTests{TSettings}"/>; what is here is the service's own: the public routes and their
     /// headers, the service route's JSON document pinned by its golden file, and what a stranger cannot make it do.
     /// </summary>
@@ -42,7 +42,7 @@ namespace Halcyon.GridPages.Tests
 
         protected override string ServiceRoute { get { return "/gridpages/v1/service"; } }
 
-        // The pages are the grid's public web face: a path that matches no endpoint is a 404 (owner decision of 2026-12-16), and one that matches the service route stays the host's 401.
+        // The pages are the grid's public web face: a path that matches no endpoint is a 404, and one that matches the service route stays the host's 401.
         protected override bool UnknownPathsAre404 { get { return true; } }
 
         protected override GridPagesSettings ValidSettings()
@@ -55,23 +55,23 @@ namespace Halcyon.GridPages.Tests
             foreach (string route in HtmlRoutes)
                 yield return new ExemptProbe("GET", route);
 
-            // The form (brief 123 item C1 stage 1): a public form on one exact path, and a post with no form token that changes nothing.
+            // The form: a public form on one exact path, and a post with no form token that changes nothing.
             yield return new ExemptProbe("GET", "/signup");
             yield return new ExemptProbe("HEAD", "/signup");
             yield return new ExemptProbe("POST", "/signup", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
             yield return new ExemptProbe("GET", "/signup/status");
             yield return new ExemptProbe("HEAD", "/signup/status");
             yield return new ExemptProbe("POST", "/signup/status", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
-            // Password reset (item C3 stage 2): a public form like the sign-up form, and a post with no form token changes nothing.
+            // Password reset: a public form like the sign-up form, and a post with no form token changes nothing.
             yield return new ExemptProbe("GET", "/password-reset");
             yield return new ExemptProbe("HEAD", "/password-reset");
             yield return new ExemptProbe("POST", "/password-reset", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
-            // The sign-in page (brief 123 item C6): a public form like the sign-up form, and a post with no form token changes nothing.
+            // The sign-in page: a public form like the sign-up form, and a post with no form token changes nothing.
             yield return new ExemptProbe("GET", "/account/sign-in");
             yield return new ExemptProbe("HEAD", "/account/sign-in");
             yield return new ExemptProbe("POST", "/account/sign-in", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
 
-            // The browser session (brief 123 item C4 stage 2): pages for a visitor who holds a cookie. A visitor with none is the plain page (200), the viewer's post with no good token is a 400 that sets nothing,
+            // The browser session: pages for a visitor who holds a cookie. A visitor with none is the plain page (200), the viewer's post with no good token is a 400 that sets nothing,
             // and a sign-out with no proof changes nothing.
             yield return new ExemptProbe("GET", "/session");
             yield return new ExemptProbe("HEAD", "/session");
@@ -81,7 +81,7 @@ namespace Halcyon.GridPages.Tests
             yield return new ExemptProbe("GET", "/account/sign-out", 303);
             yield return new ExemptProbe("HEAD", "/account/sign-out", 303);
             yield return new ExemptProbe("POST", "/account/sign-out", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
-            // The account page's forms that change something (item C4 stage 3): a link changes nothing and goes to the account page, and a post from nobody is refused.
+            // The account page's forms that change something: a link changes nothing and goes to the account page, and a post from nobody is refused.
             foreach (string path in new[] { "/account/password", "/account/terms", "/account/invites", "/account/invites/revoke", "/account/invites/clear", "/account/two-factor/begin", "/account/two-factor/confirm", "/account/two-factor/off", "/account/two-factor/recovery-codes", "/account/two-factor/forget", "/account/two-factor/forget-all" })
             {
                 yield return new ExemptProbe("GET", path, 303);

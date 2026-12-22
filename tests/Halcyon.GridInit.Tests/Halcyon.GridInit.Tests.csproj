@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    grid init without a database or a container (handoff brief 12 stage 2): the answers and their sources, the secrets (generated, stored, recovered), the
+    grid init without a database or a container: the answers and their sources, the secrets (generated, stored, recovered), the
     files each process reads (parsed with the configuration layer), the file writer's overwrite and dry-run rules and file modes, and the systemd units and the
     Compose project it renders. Against MySQL and in a grid brought up from the generated files: tests/Halcyon.IntegrationTests/GridInitTests.cs and
     tests/Halcyon.ContainerTests/GridInitComposeTests.cs.

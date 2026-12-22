@@ -87,7 +87,7 @@ namespace Halcyon.Configuration.Tests
             }
         }
 
-        /// <summary>Settings that choose a DLL, or switch off Aperture, and select nothing now (<see cref="ObsoleteSettings"/>); the samples no longer carry them. The three [Groups] store settings are shown commented, with their defaults, so that groups work with none of them set (brief 38).</summary>
+        /// <summary>Settings that choose a DLL, or switch off Aperture, and select nothing now (<see cref="ObsoleteSettings"/>); the samples do not carry them. The three [Groups] store settings are shown commented, with their defaults, so that groups work with none of them set.</summary>
         private static readonly HashSet<string> RemovedFromTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin", "Startup.use_aperture_server",
@@ -95,7 +95,7 @@ namespace Halcyon.Configuration.Tests
             "Network.default_location_x", "Network.default_location_y", "Startup.storage_plugin",
             // The region's HTTPS listener is removed (ADR 0030): the keys are gone from the shipped sample; [Network] public_url replaces them.
             "Network.http_listener_ssl", "Network.http_listener_cn", "Network.http_listener_sslport", "Network.http_listener_ssl_cert",
-            // The grid key has no default (handoff brief 64 stage a): the sample used to set the four keys to the literal "null", which nothing refused. It no longer sets them (they are
+            // The grid key has no default: the sample does not set the four keys (they are
             // commented out with how to make one), and a region with no grid_send_key or grid_recv_key does not start.
             "Network.grid_send_key", "Network.grid_recv_key", "Network.user_send_key", "Network.user_recv_key",
             // Settings no code reads, removed from the sample before the 10.0 freeze (the dead-code sweep): the land tool address (the economy has no land tool).
@@ -103,7 +103,7 @@ namespace Halcyon.Configuration.Tests
         };
 
         /// <summary>
-        /// Standalone mode is removed (ADR 0040, brief 47): the sample's <c>[StandAlone]</c> section and its <c>[Modules]</c> section (which only chose the
+        /// Standalone mode is removed (ADR 0040): the sample's <c>[StandAlone]</c> section and its <c>[Modules]</c> section (which only chose the
         /// standalone user connector) are gone, and the library's three keys moved from <c>[StandAlone]</c> to <c>[Library]</c> with their values. The
         /// frozen ini sample is not edited.
         /// </summary>
@@ -116,7 +116,7 @@ namespace Halcyon.Configuration.Tests
 
         private static readonly string[] LibraryKeysMovedToTheLibrarySection = { "LibraryName", "LibrariesXMLFile", "AssetSetsXMLFile" };
 
-        /// <summary>Settings the shipped samples set that the ini samples never had: the packaged grid's offline message service address (brief 37 stage 3, ADR 0033 point 6), and the switch of chat across region borders (brief 110).</summary>
+        /// <summary>Settings the shipped samples set that the ini samples never had: the packaged grid's offline message service address (ADR 0033 point 6), and the switch of chat across region borders.</summary>
         private static readonly HashSet<string> AddedToTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Messaging.OfflineMessageService",

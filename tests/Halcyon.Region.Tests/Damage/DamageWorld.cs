@@ -11,7 +11,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// A region for the tests of damage and health (handoff brief 123 item B6 stage 2): a flat ground with the real land channel (<see cref="PrivacyWorld"/>), avatars that are roots with a viewer that records
+    /// A region for the tests of damage and health: a flat ground with the real land channel (<see cref="PrivacyWorld"/>), avatars that are roots with a viewer that records
     /// what it is sent, the region's damage module with a clock the test moves, and the old and new damage settings both on (so that damage is on wherever the test says).
     /// </summary>
     public sealed class DamageWorld : IDisposable

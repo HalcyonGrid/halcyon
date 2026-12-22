@@ -62,7 +62,7 @@ namespace Halcyon.Region.Tests
     }
 
     /// <summary>
-    /// The region entered's record of the crossings it acknowledged (handoff brief 109 Part 2): which script of which object takes forwarded events, from which crossing, where it is in the sequence, and for how long.
+    /// The region entered's record of the crossings it acknowledged: which script of which object takes forwarded events, from which crossing, where it is in the sequence, and for how long.
     /// </summary>
     [TestFixture]
     public class ScriptForwardWindowsTests
@@ -262,7 +262,7 @@ namespace Halcyon.Region.Tests
     }
 
     /// <summary>
-    /// The region left's side (handoff brief 109 Part 2): a forwarding entry for each crossed script, for a minute, that numbers what reaches the script and sends it, one message at a time, to the region entered.
+    /// The region left's side: a forwarding entry for each crossed script, for a minute, that numbers what reaches the script and sends it, one message at a time, to the region entered.
     /// </summary>
     [TestFixture]
     public class ScriptEventForwarderTests
@@ -461,7 +461,7 @@ namespace Halcyon.Region.Tests
     }
 
     /// <summary>
-    /// <c>PUT /object2/&lt;object&gt;/&lt;region handle&gt;/scriptevents</c> (handoff brief 109 Part 2, ADR 0045 point 8): the checks of the endpoint, in their order, each refused with its status and one fixed word and nothing of the message in
+    /// <c>PUT /object2/&lt;object&gt;/&lt;region handle&gt;/scriptevents</c> (ADR 0045 point 8): the checks of the endpoint, in their order, each refused with its status and one fixed word and nothing of the message in
     /// the answer, and what a region of the previous minor does with the same route. Over a real server.
     /// </summary>
     [TestFixture]
@@ -712,7 +712,7 @@ namespace Halcyon.Region.Tests
     }
 
     /// <summary>
-    /// The acknowledgement (handoff brief 109 Part 2, ADR 0047 point 7): a region that takes a crossing's post opens a window for each script of the object and says so in a response header that names the crossing, and the sender
+    /// The acknowledgement (ADR 0047 point 7): a region that takes a crossing's post opens a window for each script of the object and says so in a response header that names the crossing, and the sender
     /// reads it. A region of the previous minor sends no header, so nothing is forwarded to it.
     /// </summary>
     [TestFixture]

@@ -155,7 +155,7 @@ namespace Halcyon.Framework.Tests
                 Assert.That(region.InternalEndPoint.Address, Is.EqualTo(IPAddress.Any));
                 Assert.That(region.ExternalHostName, Is.EqualTo("sim.example.org"));
                 Assert.That(region.MasterAvatarAssignedUUID, Is.EqualTo(UUID.Parse(OwnerId)));
-                // nonphysical_prim_max="15000" physical_prim_max="0": the website's definition means a prim COUNT of 15000 by the first, as it always has, and sets no size (brief 65).
+                // nonphysical_prim_max="15000" physical_prim_max="0": the website's definition means a prim COUNT of 15000 by the first, as it always has, and sets no size.
                 Assert.That(region.PrimLimit, Is.EqualTo(15000));
                 Assert.That(region.MaxPrimSize, Is.EqualTo(0));
                 Assert.That(region.MaxPhysPrimSize, Is.EqualTo(0));
@@ -193,7 +193,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheConfiguredHeaderIsSentWithTheRequest()
         {
-            // Handoff brief 11 stage 2: the admin API's region XML wants a bearer token, and the loader could not send one.
+            // The admin API's region XML wants a bearer token, and the loader could not send one.
             using (var server = new WebServer(r => Write(r, 200, s_websiteDocument)))
             {
                 RegionInfo[] regions = LoaderFor(server.Url, "Authorization: Bearer a-token-value").LoadRegions();

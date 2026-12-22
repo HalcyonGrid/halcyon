@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.DevGrid.Tests
 {
     /// <summary>
-    /// The Test User of the Compose test grid and the developer grid has the password <c>password</c> (owner decision, 2026-11-18). It is a
+    /// The Test User of the Compose test grid and the developer grid has the password <c>password</c>. It is a
     /// test account: the grids that make it are never reachable from outside, and a grid made by <c>grid init</c> has no such account.
     /// </summary>
     [TestFixture]

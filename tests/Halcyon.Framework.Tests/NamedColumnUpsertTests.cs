@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Framework.Tests
 {
-    /// <summary>The statement of a whole-row writer (handoff brief 123 item G4): every column named, in the insert list and in the update list, the key columns only in the first.</summary>
+    /// <summary>The statement of a whole-row writer: every column named, in the insert list and in the update list, the key columns only in the first.</summary>
     [TestFixture]
     public sealed class NamedColumnUpsertTests
     {

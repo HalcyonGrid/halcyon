@@ -16,7 +16,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// An account lookup that fails is not "no such account" (handoff brief 123 item L3). Each test here runs a caller of the lookups against a user store that fails the way the database does when it is away
+    /// An account lookup that fails is not "no such account". Each test here runs a caller of the lookups against a user store that fails the way the database does when it is away
     /// (<see cref="FailableUserStore"/>: the nullable reads say null, the strict reads throw) and holds the caller to what it must do with a failure: tell the resident to try again, count nothing against the account,
     /// refuse, and never create or forget on the strength of it.
     /// </summary>

@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The time an item came to its prim in the region database (handoff brief 123 item B1b, ADR scripting/0005, region upgrade 5), against MySQL: the nullable column <c>primitems.acquiredDate</c>,
+    /// The time an item came to its prim in the region database (ADR scripting/0005, region upgrade 5), against MySQL: the nullable column <c>primitems.acquiredDate</c>,
     /// written with the item's row (NULL for an item with no recorded time, which is never given one) and read back with the item; and what a region of 10.0.x does to it: its write names the old
     /// columns only, so it leaves the value as it was and an item it adds has none. Run by <c>mise run test:integration</c>, filter <c>PrimItemAcquiredStoreTests</c>.
     /// </summary>

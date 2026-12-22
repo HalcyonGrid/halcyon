@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llDamage</c>: every gate of a call, the throttle and its exemptions, and who a script's damage reaches (handoff brief 123 item B6 stage 3, ADR scripting/0010 point 8 and Amendments A1, A2 and A4). A call
+    /// <c>llDamage</c>: every gate of a call, the throttle and its exemptions, and who a script's damage reaches (ADR scripting/0010 point 8 and Amendments A1). A call
     /// is posted to the region's damage module; the test runs one frame of the module and reads the avatar's health.
     /// </summary>
     [TestFixture]

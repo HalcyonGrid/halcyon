@@ -35,7 +35,7 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// The harness operations of the patch (brief 66) as the driver speaks them, against the fake viewer: every request's argument names, types and bounds, every error string mapped to its code of the closed set (and the
+    /// The harness operations of the patch as the driver speaks them, against the fake viewer: every request's argument names, types and bounds, every error string mapped to its code of the closed set (and the
     /// viewer's words kept nowhere), the deferred replies of a rez and a put, the version's <c>harness</c> field, and the chat event read into a closed shape. Nothing here has met a real viewer.
     /// </summary>
     [TestFixture]

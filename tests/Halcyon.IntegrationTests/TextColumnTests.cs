@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The character sets of the two schemas are pinned, column by column, by TextColumns.tsv (brief 42): a resident's
+    /// The character sets of the two schemas are pinned, column by column, by TextColumns.tsv: a resident's
     /// text is utf8mb4 with utf8mb4_unicode_520_ci; an identifier is utf8mb3 and stays so. A bare MODIFY of a converted column puts
     /// it back to the table's default (utf8mb3), a new column or table takes the server's default, and each of those fails here by
     /// name. The website toolkit reads and writes both kinds, so the schema it sees may only change on purpose.
@@ -95,7 +95,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheColumnsOfLaterUpgradesAreUtf8mb4FromTheStart()
         {
-            // Core upgrade 6 (brief 37) and core upgrade 7 (brief 44, the admin API's access tables): the columns and tables they added take the
+            // Core upgrade 6 and core upgrade 7 (the admin API's access tables): the columns and tables they added take the
             // resident-text character set and collation explicitly, so a bare ADD COLUMN or CREATE TABLE (the server's default, three bytes in a utf8
             // table) cannot slip in. They hold ids, names of scopes and templates, and an operator's description: not a resident's text.
             Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
@@ -115,33 +115,33 @@ namespace Halcyon.IntegrationTests
                 "core.display_names.agent_id", "core.display_names.display_name",
                 "core.friend_offers.to_agent_id", "core.friend_offers.from_agent_id",
                 "core.group_bans.group_id", "core.group_bans.agent_id", "core.group_bans.banned_by",
-                // Core upgrade 20 (brief 62 part B): the look-alike name tables.
+                // Core upgrade 20: the look-alike name tables.
                 "core.name_skeletons.skeleton_hash", "core.name_skeletons.owner_id", "core.reserved_name_patterns.pattern", "core.reserved_name_patterns.created_by",
-                // Core upgrade 22 (brief 123 item C1 stage 3): the invitation codes, ids, the hash of a code, an operator's label and the names a code is bound to.
+                // Core upgrade 22: the invitation codes, ids, the hash of a code, an operator's label and the names a code is bound to.
                 "core.signup_invites.id", "core.signup_invites.code_hash", "core.signup_invites.created_by", "core.signup_invites.label", "core.signup_invites.for_first", "core.signup_invites.for_last",
                 "core.signup_invite_uses.invite_id", "core.signup_invite_uses.user_id",
-                // Core upgrade 23 (brief 123 item C1 stage 4): the approval queue, an application's id, the hash of its code, the two names, the two skeleton keys, the note and who decided.
+                // Core upgrade 23: the approval queue, an application's id, the hash of its code, the two names, the two skeleton keys, the note and who decided.
                 "core.signup_applications.id", "core.signup_applications.code_hash", "core.signup_applications.first_name", "core.signup_applications.last_name", "core.signup_applications.key_a", "core.signup_applications.key_b",
                 "core.signup_applications.note", "core.signup_applications.decided_by",
-                // Core upgrade 24 (brief 123 item C2): the terms accepted, the account and the version (an operator's label).
+                // Core upgrade 24: the terms accepted, the account and the version (an operator's label).
                 "core.account_terms.user_id", "core.account_terms.version",
-                // Core upgrade 25 (brief 123 item C5 stage 1): two-factor login, the account and the id of the key that sealed its secret; a recovery code's account and keyed hash; a remembered computer's id, account, the two hashes and the viewer's name.
+                // Core upgrade 25: two-factor login, the account and the id of the key that sealed its secret; a recovery code's account and keyed hash; a remembered computer's id, account, the two hashes and the viewer's name.
                 "core.account_two_factor.user_id", "core.account_two_factor.key_id", "core.account_recovery_codes.user_id", "core.account_recovery_codes.code_hash",
                 "core.account_remembered_computers.id", "core.account_remembered_computers.user_id", "core.account_remembered_computers.token_hash", "core.account_remembered_computers.machine_hash", "core.account_remembered_computers.viewer",
-                // Core upgrade 26 (the C5 review): the id of the key a recovery code was hashed with.
+                // Core upgrade 26: the id of the key a recovery code was hashed with.
                 "core.account_recovery_codes.key_id",
-                // Core upgrade 27 (brief 123 item C3 stage 1): a password reset code, the account, the SHA-256 of the code (never the code), the account that made it and the scopes it held.
+                // Core upgrade 27: a password reset code, the account, the SHA-256 of the code (never the code), the account that made it and the scopes it held.
                 "core.password_reset_codes.user_id", "core.password_reset_codes.code_hash", "core.password_reset_codes.created_by", "core.password_reset_codes.issuer_scopes",
-                // Region upgrade 2 (brief 16): the extended environments, ids and a day cycle's name and LLSD.
+                // Region upgrade 2: the extended environments, ids and a day cycle's name and LLSD.
                 "rdb.region_environment.region_id", "rdb.region_environment.day_asset_id", "rdb.region_environment.day_name", "rdb.region_environment.day_cycle",
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",
-                // Region upgrade 3 (brief 16, llSetEnvironment): what scripts set, LLSD of keys and numbers and ids.
+                // Region upgrade 3 (llSetEnvironment): what scripts set, LLSD of keys and numbers and ids.
                 "rdb.region_environment.script_overrides", "rdb.parcel_environment.script_overrides",
-                // Region upgrade 4 (brief 61): the terrain's materials, the region id and four material ids.
+                // Region upgrade 4: the terrain's materials, the region id and four material ids.
                 "rdb.region_terrain_materials.region_id", "rdb.region_terrain_materials.material_1", "rdb.region_terrain_materials.material_2", "rdb.region_terrain_materials.material_3", "rdb.region_terrain_materials.material_4",
-                // Region upgrade 6 (brief 123 item P1): the parcel id and the region id of a parcel's privacy settings.
+                // Region upgrade 6: the parcel id and the region id of a parcel's privacy settings.
                 "rdb.parcel_privacy.parcel_id", "rdb.parcel_privacy.region_id",
-                // Region upgrade 8 (brief 123 item B6 stage 2): the region id of the region's combat settings.
+                // Region upgrade 8: the region id of the region's combat settings.
                 "rdb.regioncombat.region_id",
             }));
             foreach (TextColumn column in mine)
@@ -154,7 +154,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AccountAndRegionNamesAreFourByteNamesSinceCoreUpgrade19()
         {
-            // Brief 62: the account's first and last name and the region names are utf8mb4 with the unicode 520 collation, like the rest of a person's text. The login lookup, the unique key
+            // The account's first and last name and the region names are utf8mb4 with the unicode 520 collation, like the rest of a person's text. The login lookup, the unique key
             // on (username, lastname) and the trailing-spaces rule go on working: that collation ignores case and trailing spaces, as the old one did.
             Dictionary<string, TextColumn> rows = TextColumnFile.Load().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
             Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);

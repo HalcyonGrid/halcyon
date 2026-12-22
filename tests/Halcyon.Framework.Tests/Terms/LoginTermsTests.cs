@@ -17,7 +17,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.Terms
 {
     /// <summary>
-    /// The terms at login (ADR 0051 decisions 8 and 13, brief 123 item C2), through <see cref="LoginService.XmlRpcLoginMethod"/> with a fake store. Asked once the password has passed and the login level has let the
+    /// The terms at login (ADR 0051 decisions 8 and 13), through <see cref="LoginService.XmlRpcLoginMethod"/> with a fake store. Asked once the password has passed and the login level has let the
     /// account in, and <b>before the former session is ended</b> and any agent is made; an acceptance is recorded (via 2) when the login goes on, in front of the end of the former session; a wrong password with
     /// <c>agree_to_tos</c> true records nothing. The login service here has no user store behind it and the request carries no viewer address, so a login that passes the check ends in an <see cref="InvalidCastException"/> where the agent
     /// is made (<c>CreateAgent</c>: after the former session was ended): the tests read that as "went on".

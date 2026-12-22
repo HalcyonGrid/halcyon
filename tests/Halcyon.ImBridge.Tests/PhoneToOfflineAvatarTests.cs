@@ -15,9 +15,9 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// A phone's message to an avatar who is not online (brief 41 stage 2 item 1, docs/in-world-messaging.md section 6): it is stored through the same upstream the regions' offline
+    /// A phone's message to an avatar who is not online (docs/in-world-messaging.md section 6): it is stored through the same upstream the regions' offline
     /// messages go to (<c>SaveMessage</c> to the <c>legacy</c> upstream: the toolkit's page or an operator's own store), with the linked avatar's own id and name as the sender, so the avatar
-    /// has it at the next login; the phone is told "stored" or "not delivered". With no upstream the phone is told the avatar is not online, as in stage 1. There is no second store in the bridge.
+    /// has it at the next login; the phone is told "stored" or "not delivered". With no upstream the phone is told the avatar is not online. There is no second store in the bridge.
     /// </summary>
     [TestFixture]
     public class PhoneToOfflineAvatarTests

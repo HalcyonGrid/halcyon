@@ -17,7 +17,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGetEnvironment</c> (handoff brief 16 item 5), run through the real compiler, VM, shim and LSLSystemAPI against a region with the extended environment module: the constants exist with the
+    /// <c>llGetEnvironment</c>, run through the real compiler, VM, shim and LSLSystemAPI against a region with the extended environment module: the constants exist with the
     /// wiki's values, the call compiles with its signature, and a script gets back the values of the rules in order with the types LSL gives them.
     /// </summary>
     [TestFixture]

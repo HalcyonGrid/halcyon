@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Friendship offers and their capabilities through a real simulator (handoff brief 20 session B item 3, <c>docs/invitations.md</c>): <c>AcceptFriendship</c> (<c>POST {cap}?from={id}</c>) and
+    /// Friendship offers and their capabilities through a real simulator (<c>docs/invitations.md</c>): <c>AcceptFriendship</c> (<c>POST {cap}?from={id}</c>) and
     /// <c>DeclineFriendship</c> (<c>DELETE {cap}?from={id}</c>) as the viewers call them for an offer that reached them offline. A friendship needs an offer on record that was made to the one who answers;
     /// it is answered once, never after it expires, and the UDP messages go through the same check, so a viewer that answers by either way is held to the same rule.
     /// </summary>
@@ -118,7 +118,7 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task AnOfferToAnIdThatIsNoAccountIsNotRecordedAndAnOfferToARealAccountStillIs()
         {
-            // Review of brief 20 session B finding 6b: a row for each random id is a place to keep ids, and a flood of offers to strangers is not a feature.
+            // A row for each random id is a place to keep ids, and a flood of offers to strangers is not a feature.
             UUID nobody = UUID.Random();
             Mailbox aliceBox = new Mailbox(), bobBox = new Mailbox();
             await using ViewerSession alice = await LogIn(await NewAccount("Alice"), aliceBox);

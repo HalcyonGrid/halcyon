@@ -9,7 +9,7 @@ namespace Halcyon.DevGrid.Tests
     /// <summary>
     /// The inventory overlay's HAProxy (deploy/compose/config/inventory/haproxy.cfg) logs to the container's stdout. A control path
     /// carries the service token and an ADDCAP carries a viewer's secure session id, and a capability URL is bearer-like, so
-    /// neither front may log a request path (brief 34 review, item 1).
+    /// neither front may log a request path.
     /// </summary>
     [TestFixture]
     public class InventoryBalancerConfigTests

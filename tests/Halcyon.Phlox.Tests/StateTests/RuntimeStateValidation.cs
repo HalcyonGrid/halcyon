@@ -13,7 +13,7 @@ using Halcyon.Phlox.Serialization;
 namespace CompilerTests.StateTests
 {
     /// <summary>
-    /// Review of brief 64b, item 10: the state of a script that crosses with its object is the sender's word. The interpreter trusts its state, and the execution scheduler catches only a
+    /// The state of a script that crosses with its object is the sender's word. The interpreter trusts its state, and the execution scheduler catches only a
     /// <see cref="VMException"/> outside a tick, so a state that makes anything else throw there takes the script engine of the region down (the master scheduler disables it on any exception).
     /// <see cref="RuntimeStateValidator"/> is the check made before a loaded state is used; these tests hold it to every state the VM writes and to the forgeries it exists for.
     /// </summary>

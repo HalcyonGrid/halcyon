@@ -17,7 +17,7 @@ using Halcyon.Framework.RegionLoader.AdminApi;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// <c>region_info_source = "adminapi"</c> (handoff brief 11 stage 2) against a local HTTP server that answers as the admin API's
+    /// <c>region_info_source = "adminapi"</c> against a local HTTP server that answers as the admin API's
     /// <c>GET /v1/regions/by-port/{port}</c> does: one region per enabled definition, a disabled one skipped, a refusal that stops the start (not retried), an API that is away
     /// retried with a bounded back-off, and a token that is sent and never logged.
     /// </summary>
@@ -162,7 +162,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void ANewPrimLimitFieldIsTheCountAndWinsOverTheOldOne()
         {
-            // Brief 65: the API gives the same count as primLimit and, for clients that know only the old name, nonphysicalPrimMax. A server that sends only the old one is read as before.
+            // The API gives the same count as primLimit and, for clients that know only the old name, nonphysicalPrimMax. A server that sends only the old one is read as before.
             string both = Definition().Replace("\"nonphysicalPrimMax\":15000,", "\"nonphysicalPrimMax\":15000,\"primLimit\":20000,");
             using (Api api = new Api(n => (200, Answer(9100, both))))
                 Assert.That(LoaderFor(api.Url).LoadRegions()[0].PrimLimit, Is.EqualTo(20000));
@@ -174,7 +174,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void ADefinitionWithoutObjectCapacityLoadsAndOneWithItIsStillRead()
         {
-            // objectCapacity limited nothing and is gone from the API (brief 65); a definition that still carries it (an older user server) loads all the same.
+            // objectCapacity limited nothing and is gone from the API; a definition that still carries it (an older user server) loads all the same.
             string without = Definition().Replace("\"objectCapacity\":0,", String.Empty);
             Assert.That(without, Does.Not.Contain("objectCapacity"));
             using (Api api = new Api(n => (200, Answer(9100, without))))

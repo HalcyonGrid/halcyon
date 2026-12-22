@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.GridPages.Tests
 {
-    /// <summary>The grid pages' three new keys (ADR 0051 decision 1.3 and 7, brief 123 item C1 stage 1): where the account service is, the secret that opens it, and which proxies are believed about the caller.</summary>
+    /// <summary>The grid pages' three new keys (ADR 0051 decision 1.3 and 7): where the account service is, the secret that opens it, and which proxies are believed about the caller.</summary>
     [TestFixture]
     public class GridPagesAccountServiceSettingsTests
     {

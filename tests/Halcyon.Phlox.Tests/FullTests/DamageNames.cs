@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace CompilerTests.FullTests
 {
     /// <summary>
-    /// The names of Second Life's damage system (brief 123 item B6, batch S2-2, ADR scripting/0010 point 1): the 26 constants with Second Life's values, the four new functions at the next table numbers
+    /// The names of Second Life's damage system (ADR scripting/0010 point 1): the 26 constants with Second Life's values, the four new functions at the next table numbers
     /// (<c>llSetDamage</c> keeps 157) and the three events at the next event numbers. A name is appended: no number that a compiled script stores moves.
     /// </summary>
     [TestFixture]

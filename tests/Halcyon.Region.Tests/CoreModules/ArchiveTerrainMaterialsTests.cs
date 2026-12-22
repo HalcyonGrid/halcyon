@@ -23,7 +23,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A region's terrain PBR materials in an archive (handoff brief 61 stage T4, ADR 0043 point 9; <c>ArchiveMaterialTests</c> is the model): written as its own entry only when the region has a set or
+    /// A region's terrain PBR materials in an archive (ADR 0043 point 9, <c>ArchiveMaterialTests</c> is the model): written as its own entry only when the region has a set or
     /// an override, with the assets of the four materials, the textures inside them and those each override names; read back checked whole, the first entry only, a bad entry left out with the load
     /// going on, a merge load leaving it, a filtered load holding it to the whitelist, and an archive with no entry clearing the set when it replaces the region's settings.
     /// </summary>
@@ -332,7 +332,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCaseSource(nameof(BadEntries))]
         public async Task ABadEntryClearsTheSetBecauseTheSettingsReplaceTheLegacyTexturesAndTheLoadGoesOn(string kind, byte[] entry)
         {
-            // Owner decision of 2026-11-21 (review of brief 61 stage b): the archive's settings replace the region's legacy textures, so a set the region held would hide them from every viewer. A bad
+            // The archive's settings replace the region's legacy textures, so a set the region held would hide them from every viewer. A bad
             // entry is therefore treated as no entry: the set and its overrides are cleared and the viewers are told the archive's textures. The load itself does not fail.
             MakeSet();
             UUID texture = UUID.Random();

@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A region for the tests of a standing rider (ADR 0050, handoff brief 63d-c stage C4): the real scene with its land channel (<see cref="AccessCopyWorld"/>, region 1000, 1000), the physics stepped by the test with a
+    /// A region for the tests of a standing rider (ADR 0050): the real scene with its land channel (<see cref="AccessCopyWorld"/>, region 1000, 1000), the physics stepped by the test with a
     /// clock the test drives, physical decks that hold themselves up and are moved at a speed the test sets, and, when a test asks for one, a region to the east whose access copy this region holds. The rider's own clock
     /// (<see cref="ScenePresence.RideClock"/>, the air grace) is driven too, so that no test sleeps.
     /// </summary>
@@ -186,7 +186,7 @@ namespace Halcyon.Region.Tests
             return position + place * rotation;
         }
 
-        /// <summary>The region to the east, with the copy of its edge this region holds (its band, as the push of stage C3 would have brought it): call it after any ban is set there.</summary>
+        /// <summary>The region to the east, with the copy of its edge this region holds (its band, as a push would bring it): call it after any ban is set there.</summary>
         protected void WithNeighbourToTheEast(Action<AccessCopyWorld> beforeTheCopyIsTaken = null)
         {
             Neighbour = new AccessCopyWorld(1001, 1000);

@@ -8,7 +8,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// An avatar that arrives from another region keeps its own velocity (ADR 0050 point 9, handoff brief 63d-c stage C1; ADR physics/0008 left the seed to it): the character is made with the command of the controls,
+    /// An avatar that arrives from another region keeps its own velocity (ADR 0050 point 9, ADR physics/0008 left the seed to it): the character is made with the command of the controls,
     /// its own velocity (a push, a fall, a jump's rise, a carried run, the speed of the floor it rode) and the floor's share of that, and goes on from there by the model's own rules. With none of the three the character
     /// is made as ever: the whole velocity is the command.
     /// </summary>

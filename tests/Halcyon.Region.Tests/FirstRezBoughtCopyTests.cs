@@ -7,7 +7,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 28 review finding 2: a copy bought or taken from someone else's object (<c>SceneObjectGroup.GetNewItemPermissions</c>)
+    /// A copy bought or taken from someone else's object (<c>SceneObjectGroup.GetNewItemPermissions</c>)
     /// folds the contents' next-owner restrictions into the item's current mask but not into its base. The first rez must not
     /// give the recipient's parts a base the owner mask lacks (a client's owner-mask edit is capped by the base).
     /// </summary>

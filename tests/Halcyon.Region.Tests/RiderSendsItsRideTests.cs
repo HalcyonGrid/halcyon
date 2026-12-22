@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The sending side (ADR 0050 points 2 and 6, handoff brief 63d-c stage C4): the avatar's message names the link set it rides and its place in the frame of that link set's root, for any crossing avatar that rides.
+    /// The sending side (ADR 0050 points 2 and 6): the avatar's message names the link set it rides and its place in the frame of that link set's root, for any crossing avatar that rides.
     /// A rider is the avatar the character says stands on a physical prim that carries it; a jump on deck keeps the ride for the air grace (1.5 s, the crossing's own clock) while the avatar is over the deck and has
     /// touched nothing else; anything else ends it. A real scene, a real presence, a real character and a real deck, the physics stepped and the grace clock driven by the test.
     /// </summary>

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
-    /// The password reset counter (ADR 0051 decision 18, AGENTS.md rule 14, brief 123 item C3 stage 1): one count per redeem, by an outcome from a fixed list, in the login meter. Never a name, an address, an id or a code; a word that
+    /// The password reset counter (ADR 0051 decision 18, AGENTS.md rule 14): one count per redeem, by an outcome from a fixed list, in the login meter. Never a name, an address, an id or a code; a word that
     /// is not on the list is counted as <c>error</c>.
     /// </summary>
     [TestFixture]

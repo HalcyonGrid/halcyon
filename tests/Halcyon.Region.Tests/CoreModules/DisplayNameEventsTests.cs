@@ -11,7 +11,7 @@ using Caps = Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNamesModule.D
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The events a viewer reads a display name change from, in the shape its handlers read (handoff brief 20 item 1): <c>SetDisplayNameReply</c> (<c>LLSetDisplayNameReply</c>: a body with
+    /// The events a viewer reads a display name change from, in the shape its handlers read: <c>SetDisplayNameReply</c> (<c>LLSetDisplayNameReply</c>: a body with
     /// <c>status</c>, <c>reason</c> and <c>content</c>, whose <c>error_tag</c> names one of the viewer's own notifications) and <c>DisplayNameUpdate</c> (<c>LLDisplayNameUpdate</c>: <c>agent_id</c>,
     /// <c>old_display_name</c> and the <c>agent</c> record), and the record itself (<c>LLAvatarName::fromLLSD</c>).
     /// </summary>

@@ -8,7 +8,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The pending token revocations in the core database (core upgrade 4; review F4 of brief 10 stage 3): what survives a
+    /// The pending token revocations in the core database (core upgrade 4): what survives a
     /// restart of the process that could not reach the token store.
     /// </summary>
     [TestFixture]

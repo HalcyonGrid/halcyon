@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The terrain operations the console's <c>terrain</c> commander and the admin API's terrain routes share (ADR 0037 decision 1, brief 43 stage 3): extracted from the commander's handlers into methods of
+    /// The terrain operations the console's <c>terrain</c> commander and the admin API's terrain routes share (ADR 0037 decision 1): extracted from the commander's handlers into methods of
     /// <see cref="ITerrainModule"/>, with the commander calling them. A save goes through a temporary file, so a failed save leaves nothing under the name.
     /// </summary>
     [TestFixture]

@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The prim COUNT limit has a clear name, <c>prim_limit</c> (handoff brief 65, the owner's decision of 2026-11-23); the old <c>nonphysical_prim_max</c> is still read as the
+    /// The prim COUNT limit has a clear name, <c>prim_limit</c>; the old <c>nonphysical_prim_max</c> is still read as the
     /// count when the new key is absent. And the two capacity numbers the viewer is sent, the statistics message's <c>ObjectCapacity</c> and the economy data's, report the region's
     /// real count limit: they were a constant 45000 whatever the region's limit was. The viewer reads the first as the region's maximum number of tasks and, in the About Land,
     /// Build and object weights floaters and the buy land floater, takes the smaller of it and the parcel's capacity; the second it stores and logs.

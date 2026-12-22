@@ -8,10 +8,10 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The guard of handoff brief 123 item L1. <c>LibreMetaverse.ParcelAccessEntry</c> is a struct with no <c>Equals</c> of its own, so <c>List.Contains</c>, <c>Remove</c> and <c>IndexOf</c> on a parcel's access list
+    /// The access-list guard. <c>LibreMetaverse.ParcelAccessEntry</c> is a struct with no <c>Equals</c> of its own, so <c>List.Contains</c>, <c>Remove</c> and <c>IndexOf</c> on a parcel's access list
     /// compare the agent, the time and the list kind together: a probe with the default time never finds an entry that has one, which is why a scripted ban did nothing. An entry is found by its agent and its list
     /// through the helpers of <c>LandData</c> (<c>IsOnAccessList</c>, <c>SetAccessEntry</c>, <c>RemoveAccessEntry</c>, ...), and nowhere else is the access list asked by struct equality. A call this scan cannot see
-    /// (a copy of the list in a local variable) is a review's to catch; the scan holds the sites that were.
+    /// (a copy of the list in a local variable) is for a code review to catch; the scan holds the sites that were.
     /// </summary>
     [TestFixture]
     public class ParcelAccessListGuardTests

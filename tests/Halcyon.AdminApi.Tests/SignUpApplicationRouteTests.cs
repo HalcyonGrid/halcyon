@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The <c>sign-up</c> routes of the approval queue (ADR 0051 decisions 6 and 14, brief 123 item C1 stage 4): list the applications by state and read one (<c>signup:read</c>; the name, the note, the time and the state, never a
+    /// The <c>sign-up</c> routes of the approval queue (ADR 0051 decisions 6 and 14): list the applications by state and read one (<c>signup:read</c>; the name, the note, the time and the state, never a
     /// code or a hash), approve and reject (<c>signup:write</c>; approving turns the application's code into an invitation for that one name through the one way a code is made, and is safe to do twice). The audit line names the
     /// operation and the application's id, never the name or the note. The stores are in memory here (the SQL is tested against MySQL).
     /// </summary>
@@ -308,7 +308,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(f.Invites.TryUse(Hash(code), "Alice", "Jones"), Is.Null, "review L2: a rejected application leaves no usable invitation");
         }
 
-        // Rejecting in bulk (review M1)
+        // Rejecting in bulk
 
         [Test]
         public async Task ABulkRejectionRejectsTheWaitingOnesTheFilterNamesAndAnswersTheCounts()

@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The blank material, the default asset the viewers name by a constant of their own (<c>BLANK_MATERIAL_ASSET_ID</c>; handoff brief 17 stage b, ADR 0042 point 3): the shipped file is what the code
+    /// The blank material, the default asset the viewers name by a constant of their own (<c>BLANK_MATERIAL_ASSET_ID</c>, ADR 0042 point 3): the shipped file is what the code
     /// writes (<c>HALCYON_UPDATE_MATERIAL_ASSETS=1</c> rewrites it, as <c>HALCYON_UPDATE_ENVIRONMENT_ASSETS=1</c> does the environment's), it passes the checker, the asset set is listed in
     /// <c>AssetSets.xml</c>, and loading the set stores it. A default asset set that holds a material that fails the check is not stored either.
     /// </summary>

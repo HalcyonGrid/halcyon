@@ -53,7 +53,7 @@ namespace Halcyon.Region.Tests
         private ushort m_port;
 
         /// <summary>
-        /// The regions the test "grid server" has registered, as it would have them since handoff brief 64 stage b (item 4): a region registers with the grid and then announces itself to its neighbours,
+        /// The regions the test "grid server" has registered, as it would have them: a region registers with the grid and then announces itself to its neighbours,
         /// and the region receiving the message believes the grid's record of the host and ports, never the message's.
         /// </summary>
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, List<SimpleRegionInfo>> TestGrids = new System.Collections.Concurrent.ConcurrentDictionary<int, List<SimpleRegionInfo>>();

@@ -5,7 +5,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// A move target that a script sets after its object's physics was suspended for a crossing (brief 123 item A5, stage C7). The suspend puts the target it holds into the region entered's frame (a target past the line
+    /// A move target that a script sets after its object's physics was suspended for a crossing. The suspend puts the target it holds into the region entered's frame (a target past the line
     /// wraps by the region's size), and the object's properties are serialized for the message a moment later: a script that runs in between (the ride platform's sets its target every 0.1 s) sets a target in the frame of
     /// the region left, which nothing wrapped, so the region entered pulled the object towards a place 256 m away at the speed the target's tau gives (873 m/s at tau 0.3, clamped by the engine to 500) and threw
     /// the platform and its rider (docs/crossings.md, "A rider whose viewer is late goes with its ride", the instrumented runs: the second step after the arrival, 5 crossings of 24).
@@ -37,7 +37,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A crossing at a corner (stage C8): each axis is wrapped by one region size on its own, so a target that is past the corner in both is in the frame of the region diagonally across, and a script's chase
+        /// A crossing at a corner: each axis is wrapped by one region size on its own, so a target that is past the corner in both is in the frame of the region diagonally across, and a script's chase
         /// (the target a speed times tau ahead of the object) never needs a second wrap on an axis: that would be a target more than 256 m beyond the line.
         /// </summary>
         [TestCase(263f, 261f, 7f, 5f, "north-east")]
@@ -89,7 +89,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(deck.JoltProperties.MoveTarget.X, Is.EqualTo(263f).Within(0.01f), "the crossing that did not happen: the next call is the script's again, untouched");
         }
 
-        // ---- a crossing that is refused puts the target back as the script gave it (review of A5, L4)
+        // ---- a crossing that is refused puts the target back as the script gave it
 
         [Test]
         public void ATargetTheSuspendWrappedIsTheScriptsAgainWhenTheCrossingIsRefusedAndTheObjectResumes()

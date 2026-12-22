@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The region's prim COUNT limit is the region key <c>prim_limit</c> (handoff brief 65, the owner's decision of 2026-11-23). The old <c>nonphysical_prim_max</c> means the same
+    /// The region's prim COUNT limit is the region key <c>prim_limit</c>. The old <c>nonphysical_prim_max</c> means the same
     /// count, in spite of its name, and stays read as the count when <c>prim_limit</c> is absent (or 0), silently: the website toolkit's region definition and the admin API's
     /// region XML keep writing the old name. A key that is not set is not written into a region file, so a file with only the old key is not rewritten with both.
     /// </summary>
@@ -162,7 +162,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void AnObjectCapacityLineInAnOldFileStillLoadsAndIsNotWrittenInWhereThereWasNone()
         {
-            // object_capacity limited nothing and is removed (brief 65): an old file or toolkit definition that carries it must still load.
+            // object_capacity limited nothing and is removed: an old file or toolkit definition that carries it must still load.
             (RegionInfo with, string kept) = Read("prim_limit = 15000\nobject_capacity = 0\n");
             Assert.That(with.PrimLimit, Is.EqualTo(15000));
             Assert.That(kept, Does.Contain("object_capacity"), "a line the operator wrote is left alone");

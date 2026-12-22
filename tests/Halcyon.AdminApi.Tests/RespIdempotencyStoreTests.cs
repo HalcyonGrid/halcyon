@@ -11,7 +11,7 @@ using StackExchange.Redis;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The idempotency records on the real shared store (hypothesis H7 of brief 43: plain <c>SET key value NX PX ttl</c> works on Valkey and on Garnet in their
+    /// The idempotency records on the real shared store (plain <c>SET key value NX PX ttl</c> works on Valkey and on Garnet in their
     /// default configurations), and the two copies of an API-hosting service that share them. Needs Docker: category Integration.
     /// </summary>
     [TestFixture(RespTokenStoreTests.Valkey)]

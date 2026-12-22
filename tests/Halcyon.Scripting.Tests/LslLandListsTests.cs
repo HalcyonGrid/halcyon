@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The scripted land lists (handoff brief 123 item L1): <c>llAddToLandPassList</c>, <c>llAddToLandBanList</c> and the four that take an avatar off or empty a list. <c>ParcelAccessEntry</c> is a struct without its
+    /// The scripted land lists: <c>llAddToLandPassList</c>, <c>llAddToLandBanList</c> and the four that take an avatar off or empty a list. <c>ParcelAccessEntry</c> is a struct without its
     /// own <c>Equals</c>, so a lookup that probed with <c>Time = new DateTime()</c> never found an entry a script had added with the time it expires: a scripted ban or pass did nothing. An entry is now found by its
     /// agent and its list; the time only says when it stops counting (none, the default, is for good). The wiki: llAddToLandPassList "Add avatar to the land pass list for hours, or indefinitely if hours is zero"
     /// and "The maximum usable value for hours is 144. Any value greater than 144 will be silently reduced to 144"; llAddToLandBanList "A value of 0 for hours will add the agent indefinitely" and "The smallest

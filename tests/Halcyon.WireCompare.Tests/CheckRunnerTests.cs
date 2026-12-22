@@ -116,7 +116,7 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// The runner of one bundle (brief 66 stage 2) against the fake viewer and a virtual clock: a complete run in the order the contract gives, with its chat file byte for byte and its check log in the closed schema, and each way
+    /// The runner of one bundle against the fake viewer and a virtual clock: a complete run in the order the contract gives, with its chat file byte for byte and its check log in the closed schema, and each way
     /// a run ends (a script that does not compile, one that never starts, a timeout, a stall, the owner's stop, a missing capability, a refused put, dropped lines), the retries and the bounds of every wait, Plan B, and what must
     /// never reach a file (a foreign object's line, a control character, text in the check log). **Nothing here has met a real viewer.**
     /// </summary>

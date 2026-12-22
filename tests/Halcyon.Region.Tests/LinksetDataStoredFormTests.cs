@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The linkset data a group carries (handoff brief 105 batch S2-1, ADR scripting/0003): a store of its own per group, copied with it, kept by Thoosa group member 5 and the group-level object XML
+    /// The linkset data a group carries (ADR scripting/0003): a store of its own per group, copied with it, kept by Thoosa group member 5 and the group-level object XML
     /// element <c>&lt;HalcyonLinksetData&gt;</c>, and what linking, unlinking and copying do to it. An object without a store is stored as it was before, byte for byte.
     /// </summary>
     [TestFixture]

@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The map lab, stage 2 (handoff brief 107): the region environments the archives carry (04 night, 05 fog, 06 dusk, 08 fog; 0b and 07 the default), applied through the environment store's own entry
+    /// The map lab: the region environments the archives carry (04 night, 05 fog, 06 dusk, 08 fog; 0b and 07 the default), applied through the environment store's own entry
     /// point as an archive load applies them, the 200 lamps of 04, and the two parcel regions' scene. Parcels are not here: an archive carries none (the loader neither reads nor writes land data).
     /// </summary>
     [TestFixture]
@@ -238,7 +238,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void PlantsStandCentredOnTheBoundaryBetweenTwoParcelsThatDifferInTheirEnvironmentsInBothParcelRegions()
         {
-            // The parcels split the region at x 128 and y 128 (the quadrants of the brief); a plant centred on each of the two lines.
+            // The parcels split the region at x 128 and y 128; a plant centred on each of the two lines.
             foreach (int number in new[] { 7, 8 })
             {
                 LabRecord[] onLine = Lab(number).Records.Where(r => r.Feature == LabPlants.ParcelBoundary).ToArray();

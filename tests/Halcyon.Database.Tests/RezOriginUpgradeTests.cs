@@ -5,10 +5,10 @@ using NUnit.Framework;
 namespace Halcyon.Database.Tests
 {
     /// <summary>
-    /// The two rez origin columns (handoff brief 105 batch S1-4, AGENTS.md rules 5 and 16: every 10.0 region upgrade is unreleased, so they are in region upgrade 4, in place, and no step of their own):
+    /// The two rez origin columns (AGENTS.md rules 5 and 16: every 10.0 region upgrade is unreleased, so they are in region upgrade 4, in place, and no step of their own):
     /// <c>RezzerKey</c> (<c>binary(16)</c>, the key of the object or avatar that rezzed the object) and <c>StartString</c> (<c>varbinary(1024)</c>, the UTF-8 bytes of the start string), both nullable, last in
     /// <c>prims</c>, on the root's row only, added the way ADR 0047 point 2 allows a minor's script to (looked up first, <c>ALGORITHM=INSTANT</c>). Neither is a character column (a key is 16 bytes and a
-    /// string is bytes), so neither has a collation or a row in the text-column table. The upgrade against a real MySQL is the controller's, in the integration tests.
+    /// string is bytes), so neither has a collation or a row in the text-column table. The upgrade against a real MySQL is in the integration tests.
     /// </summary>
     [TestFixture]
     public class RezOriginUpgradeTests

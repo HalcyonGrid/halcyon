@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// Handoff brief 123 item M1, off unless configured: it needs <c>[MapNotices] base_url</c> and a key. The key is read as the other secrets are (the environment as
+    /// Off unless configured: it needs <c>[MapNotices] base_url</c> and a key. The key is read as the other secrets are (the environment as
     /// <c>HALCYON__MAPNOTICES__KEY</c>, or <c>key_file</c>), is never taken from the command line, never logged, and never quoted in a message about it.
     /// </summary>
     [TestFixture]

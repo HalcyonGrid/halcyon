@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The operator's routes of two-factor login (ADR 0051 decisions 12.8 and 14, brief 123 item C5 stage 1): <c>GET /v1/users/{id}/two-factor</c> (<c>users:read</c>) shows whether it is on and the counts, never a secret;
+    /// The operator's routes of two-factor login (ADR 0051 decisions 12.8 and 14): <c>GET /v1/users/{id}/two-factor</c> (<c>users:read</c>) shows whether it is on and the counts, never a secret;
     /// <c>DELETE /v1/users/{id}/two-factor</c> (<c>users:write</c>, and every scope the account holds) removes the key, the recovery codes and the remembered computers and ends the account's browser sessions and admin tokens;
     /// <c>DELETE /v1/users/{id}/remembered-computers</c> forgets the computers only.
     /// </summary>

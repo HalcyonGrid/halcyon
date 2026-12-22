@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 5 (handoff brief 123 item B1b, ADR scripting/0005): the column of the time an item came to its prim, from the dump and from the script, the first script of a minor.</summary>
+    /// <summary>Region upgrade 5 (ADR scripting/0005): the column of the time an item came to its prim, from the dump and from the script, the first script of a minor.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertThePrimItemAcquiredColumn(string schema)

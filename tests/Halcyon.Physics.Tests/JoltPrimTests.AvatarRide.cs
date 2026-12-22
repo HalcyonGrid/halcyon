@@ -6,7 +6,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// What an avatar rides, reported for a crossing (ADR 0050 point 2, handoff brief 63d-c stage C4): the character says which link set carries it, as the id of the link set's root, or nobody. The model itself is brief 79d's
+    /// What an avatar rides, reported for a crossing (ADR 0050 point 2): the character says which link set carries it, as the id of the link set's root, or nobody. The model itself is the riding rule's
     /// (ADR physics/0008); this only reports it. The crossing's own state, the air grace, is not the character's.
     /// </summary>
     public partial class JoltPrimTests

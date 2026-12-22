@@ -15,7 +15,7 @@ using XmlRpcCore;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Review of brief 64b, item 3: the answers the region keeps of the grid server's region lookups are bounded in size and age, and only an answer is kept: a grid that could not be asked (the connection
+    /// The answers the region keeps of the grid server's region lookups are bounded in size and age, and only an answer is kept: a grid that could not be asked (the connection
     /// dropped, a timeout) is asked again next time, never remembered as "no such region".
     /// </summary>
     [TestFixture]

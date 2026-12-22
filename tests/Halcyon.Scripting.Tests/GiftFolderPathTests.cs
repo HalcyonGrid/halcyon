@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Scripting.Tests
 {
-    /// <summary>The destination path of <c>llGiveAgentInventory</c> on its own (brief 123 item B3): names, levels and the walk down an account's folders.</summary>
+    /// <summary>The destination path of <c>llGiveAgentInventory</c> on its own: names, levels and the walk down an account's folders.</summary>
     [TestFixture]
     public class GiftFolderPathTests
     {
@@ -134,7 +134,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(GiftFolderPath.Resolve(new List<InventoryFolderBase>(), new[] { "a" }, out _, out _), Is.EqualTo(GiftPathOutcome.NoRoot));
         }
 
-        // ---------------------------------------------------------------- the review of the batch: format characters, look-alikes and the names a viewer reserves
+        // ---------------------------------------------------------------- format characters, look-alikes and the names a viewer reserves
 
         [TestCase("Tra\u200Bsh", "Trash")]               // a zero width space
         [TestCase("\u2060Trash\u2060", "Trash")]         // word joiners

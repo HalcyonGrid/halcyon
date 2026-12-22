@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The instant-message bridge against a real region (brief 41 stage 2 item 4): headless viewers (LibreMetaverse clients) log in to a real region whose <c>OfflineMessageURL</c> is the
+    /// The instant-message bridge against a real region: headless viewers (LibreMetaverse clients) log in to a real region whose <c>OfflineMessageURL</c> is the
     /// bridge (through a round-robin proxy that stands for a balancer in front of <b>two</b> bridge processes, both connected to the one ejabberd container as the same component), the
     /// bridge has no offline upstream (<c>none</c>: the bridge and the built-in offline message service are exclusive, so the world's own service is not used), and a scripted phone logs in to ejabberd. In order: the
     /// pairing (a viewer IMs the service avatar <c>phone</c>, the reply IM carries the link, the invite is redeemed without a phone, the link goes active, the viewer is told); an IM from an

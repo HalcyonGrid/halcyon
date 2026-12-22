@@ -10,7 +10,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Tests
 {
-    /// <summary>What the tests of the crossing's authority epoch and forwarded controls (handoff brief 63c-2) share: a presence in a scene, the child agent update of a crossing, an avatar put in transit.</summary>
+    /// <summary>What the tests of the crossing's authority epoch and forwarded controls share: a presence in a scene, the child agent update of a crossing, an avatar put in transit.</summary>
     internal static class ControlsTestKit
     {
         /// <summary>A presence in the scene, root or child, with the scene view a logged-in agent has.</summary>

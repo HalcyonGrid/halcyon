@@ -21,7 +21,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The store throws (handoff brief 36, stage 3): every write of <c>MysqlStorageImpl</c> that does not commit throws
+    /// The store throws: every write of <c>MysqlStorageImpl</c> that does not commit throws
     /// <see cref="InventoryWriteFailedException"/>, with the fixed text and nothing else, and logs its cause once with ids and the
     /// database's error number and state, never its message or any SQL. Each failure is provoked with a MySQL trigger, the
     /// way a lock timeout or a lost connection fails a statement; the triggers are dropped in a finally (a leaked trigger breaks
@@ -276,7 +276,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ALegacyRootSavedWithTheOldRootTypeIsFoundNotAnsweredNull()
         {
-            // Final review of brief 36, item 6b: FindFolderForType(Root) found the root saved with the old type (9) and then fell
+            // FindFolderForType(Root) found the root saved with the old type (9) and then fell
             // through to "return null" (so a group of such an account got a second root).
             InventoryAccountTests.Execute("UPDATE inventoryfolders SET type = 9 WHERE folderID = @f", ("@f", m_root.ID.ToString()));
 
@@ -488,7 +488,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ALoginWhoseSystemFolderTheStoreFailsToCreateIsRefusedAndTheNextOneBuildsItAndTheLoginDoesNotSucceedWithoutIt()
         {
-            // The brief's hypothesis, tested against the real store: before the store threw, the create was logged and the login
+            // Tested against the real store: when the store throws, the create is not just logged and the login
             // went on without the folder (EnsureSystemFolders read it back, logged and continued).
             InventoryFolderBase settings = m_system[56];
             InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE folderID = @f", ("@f", settings.ID.ToString()));
@@ -530,7 +530,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_storage.GetItemsInFolders(m_storage.GetAllFolders(recipient).Select(f => f.ID)), Is.Empty, "the recipient's copy was taken back");
         }
 
-        // ---- a throw may still have committed (review of brief 36, A6) ----
+        // ---- a throw may still have committed ----
 
         private FailingWritesInventoryStorage Lost(out InventoryProvidersSwap swap)
         {

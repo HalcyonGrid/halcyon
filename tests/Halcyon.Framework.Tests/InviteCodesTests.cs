@@ -10,8 +10,8 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// An invitation code (ADR 0051 decision 5.1, brief 123 item C1 stage 3): 20 characters of Crockford's base 32 from a cryptographic source, shown in four groups of five, accepted back in any letter case with spaces or
-    /// dashes anywhere (the owner's rule: input is forgiven, output is strict), and kept only as its SHA-256.
+    /// An invitation code (ADR 0051 decision 5.1): 20 characters of Crockford's base 32 from a cryptographic source, shown in four groups of five, accepted back in any letter case with spaces or
+    /// dashes anywhere (input is forgiven, output is strict), and kept only as its SHA-256.
     /// </summary>
     [TestFixture]
     public class InviteCodesTests

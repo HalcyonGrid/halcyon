@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A face that carries one of the eleven baked layer ids (<c>IMG_USE_BAKED_*</c>, handoff brief 123 item B5) keeps it wherever the object goes: the region stores it as it stores any texture id,
+    /// A face that carries one of the eleven baked layer ids (<c>IMG_USE_BAKED_*</c>) keeps it wherever the object goes: the region stores it as it stores any texture id,
     /// and a viewer resolves it (docs/bakes-on-mesh.md). Through the shape's texture bytes, the Thoosa stream a crossing and the region database use, object XML (an archive, an item taken to inventory)
     /// and a copy.
     /// </summary>

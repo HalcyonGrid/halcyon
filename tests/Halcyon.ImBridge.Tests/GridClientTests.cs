@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The bridge's calls to the user server, the grid server and the regions (brief 41 stage 1 item 3), over the XML-RPC the real servers speak, against <see cref="FakeGrid"/>.
+    /// The bridge's calls to the user server, the grid server and the regions, over the XML-RPC the real servers speak, against <see cref="FakeGrid"/>.
     /// What is pinned: the method names and parameter names the servers read, what the bridge takes from each answer, that every call has a timeout, and the delivery rule the
     /// region's <c>MessageTransferModule</c> follows (look the agent up, look the region up, <c>grid_instant_message</c>; retry only when the agent has moved).
     /// </summary>
@@ -119,7 +119,7 @@ namespace Halcyon.ImBridge.Tests
         [Test]
         public async Task AnImCarriesTheGridKeyAsTheRegionsAuthorizationHeaderAndTheUserAndGridServerCallsDoNot()
         {
-            // Handoff brief 64 stage a: a region refuses grid_instant_message without Authorization: Basic base64(key:key), so the bridge is a sender that must send it.
+            // A region refuses grid_instant_message without Authorization: Basic base64(key:key), so the bridge is a sender that must send it.
             using (GridClient keyed = new GridClient(m_grid.Url, m_grid.Url, TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(400), "a-real-grid-key"))
             {
                 m_grid.AddUser("Bob", "Builder", Bob);

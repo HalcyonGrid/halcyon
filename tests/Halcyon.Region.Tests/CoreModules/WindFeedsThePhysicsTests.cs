@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Brief 79c stage 2 (ADR physics/0007 item 6): every wind plugin hands its field to the physics, so that the plugin an operator chooses decides the wind the viewer shows and the wind the
+    /// ADR physics/0007 item 6: every wind plugin hands its field to the physics, so that the plugin an operator chooses decides the wind the viewer shows and the wind the
     /// objects feel alike (a field that is the same aloft as at the ground, no currents, for the two plugins that make one field); Zephyr's default wind is low and its currents are a setting
     /// with a low default.
     /// </summary>
@@ -76,7 +76,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         /// <summary>
-        /// ConfigurableWind's defaults are Zephyr's (brief 81): its field now reaches every light object, so a mean of 5 and a variation of 5 (up to 11.7 m/s) would slide a 6 kg box; a grid that set its own
+        /// ConfigurableWind's defaults are Zephyr's: its field now reaches every light object, so a mean of 5 and a variation of 5 (up to 11.7 m/s) would slide a 6 kg box; a grid that set its own
         /// values keeps them. With no section at all and with an empty one the plugin has the same low wind.
         /// </summary>
         [Test]

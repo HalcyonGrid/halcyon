@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The table of the approval queue (core upgrade 23, ADR 0051 decisions 6 and 15, brief 123 item C1 stage 4) against the real MySQL the integration tests share: an application is stored as the hash of its code, with no
+    /// The table of the approval queue (core upgrade 23, ADR 0051 decisions 6 and 15) against the real MySQL the integration tests share: an application is stored as the hash of its code, with no
     /// password and no address; two live applications cannot hold the same name or a look-alike (20 at once, one wins), a lapsed one holds nothing, and a read ignores a lapsed row before the sweep runs; the cap on the
     /// queue is one conditional statement; an approval or a rejection is one conditional update, safe to repeat; the sweep deletes the lapsed and no other.
     /// </summary>
@@ -337,7 +337,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void RejectingWaitingOnesByAFilterIsOneConditionalUpdateThatTouchesOnlyWaitingOnesInTheFilter()
         {
-            // Review M1: the bulk rejection. Names are unique per test row so that this test's rows are the only ones it can touch (the table is shared).
+            // The bulk rejection. Names are unique per test row so that this test's rows are the only ones it can touch (the table is shared).
             long now = DbNow();
             NewApplication old = New();
             NewApplication recent = New();

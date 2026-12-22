@@ -84,7 +84,7 @@ namespace Halcyon.UserServer.Tests
         public Halcyon.Framework.Servers.HttpServer.BaseHttpServer GetHttpServer() { return null; }
     }
 
-    /// <summary>The user server's notice loop against messaging servers that misbehave (brief 35 review, item 1): it must outlive every one of them.</summary>
+    /// <summary>The user server's notice loop against messaging servers that misbehave: it must outlive every one of them.</summary>
     [TestFixture]
     public sealed class MessageServersConnectorTests
     {

@@ -71,7 +71,7 @@ namespace Halcyon.GridInit.Tests
             return JsonDocument.Parse(output).RootElement.GetProperty("services").Clone();
         }
 
-        /// <summary>Every region service of the grid: the two test regions and the map lab's (handoff brief 107), each a process with its own route.</summary>
+        /// <summary>Every region service of the grid: the two test regions and the map lab's, each a process with its own route.</summary>
         private static string[] RegionServices(JsonElement services)
         {
             string[] regions = services.EnumerateObject().Select(p => p.Name).Where(n => n.StartsWith("region-", StringComparison.Ordinal)).ToArray();
@@ -120,7 +120,7 @@ namespace Halcyon.GridInit.Tests
             JsonElement services = JsonDocument.Parse(output).RootElement.GetProperty("services");
 
             Assert.That(services.EnumerateObject().Select(p => p.Name), Does.Not.Contain("proxy"));
-            Assert.That(Env(services, "region-a", "HALCYON__NETWORK__PUBLIC_URL"), Is.Null, "no public_url: the stage 1 behaviour, unchanged");
+            Assert.That(Env(services, "region-a", "HALCYON__NETWORK__PUBLIC_URL"), Is.Null, "no public_url: the plain behaviour, unchanged");
             Assert.That(Env(services, "region-a", "HALCYON__NETWORK__HOSTNAME"), Is.EqualTo("127.0.0.1"));
             Assert.That(Env(services, "region-a", "HALCYON__STARTUP__APERTURE_SERVER_URL"), Is.Null);
             Assert.That(Env(services, "userserver", "HALCYON__USERSERVER__TRUSTED_PROXIES"), Is.Null);

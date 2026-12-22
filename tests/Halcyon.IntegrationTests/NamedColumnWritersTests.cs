@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The writers of a whole row name their columns (handoff brief 123 item G4, ADR 0047 point 2), against MySQL. A <c>REPLACE INTO</c> deletes the row and inserts it again, so a column the statement
+    /// The writers of a whole row name their columns (ADR 0047 point 2), against MySQL. A <c>REPLACE INTO</c> deletes the row and inserts it again, so a column the statement
     /// does not name goes back to its default; the upserts that replace them change the columns they name and nothing else of a row that exists. The proof for each table is the one ADR 0047 gives for
     /// a later minor: the table gains a column (<c>G4Column</c>, defaulted to 7), the row that exists is given another value in it, the store writes the row again with a change, and the
     /// change is stored and the column is as it was. A row that does not exist is written whole, the column at its default. The columns are dropped again afterwards. Run by
@@ -159,7 +159,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(Column("regions", "serverURI", "uuid", id), Is.Null, "a column it names is written, a null included");
                 Assert.That(Column("regions", "outside_ip", "uuid", id), Is.Null);
                 Assert.That(Column("regions", Extra, "uuid", id), Is.EqualTo("99"), "a column it does not name is as it was");
-                Assert.That(Column("regions", "ScopeID", "uuid", id), Is.EqualTo("11111111-1111-1111-1111-111111111111"), "ScopeID and sizeX, which nothing in Halcyon writes, are no longer put back to their defaults");
+                Assert.That(Column("regions", "ScopeID", "uuid", id), Is.EqualTo("11111111-1111-1111-1111-111111111111"), "ScopeID and sizeX, which nothing in Halcyon writes, are not put back to their defaults");
                 Assert.That(Column("regions", "sizeX", "uuid", id), Is.EqualTo("512"));
                 s_grid.DeleteProfile(id);
             });

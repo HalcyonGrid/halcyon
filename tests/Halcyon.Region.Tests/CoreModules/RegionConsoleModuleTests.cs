@@ -16,9 +16,9 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The viewer's in-world region console answers <c>help</c> and nothing else (brief 43 stage 5, review 4): there is no
+    /// The viewer's in-world region console answers <c>help</c> and nothing else: there is no
     /// remote console, so a line a god-level estate manager sends over <c>SimConsoleAsync</c> never reaches the process's
-    /// console, and <c>set console on</c> does nothing (it used to hand every later line to <c>MainConsole.Instance.RunCommand</c>).
+    /// console, and <c>set console on</c> does nothing.
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -92,7 +92,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AGodEstateManagersLineNeverReachesTheProcessConsole()
         {
-            Assert.That(m_scene.Permissions.IsGod(m_agent), Is.True, "the agent is god-level, the case that used to run commands");
+            Assert.That(m_scene.Permissions.IsGod(m_agent), Is.True, "the agent is god-level, the case that could run commands");
             ConsoleHandler handler = Handler();
 
             Send(handler, "canary");

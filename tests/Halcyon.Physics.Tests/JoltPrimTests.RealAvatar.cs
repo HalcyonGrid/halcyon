@@ -7,7 +7,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79b stage 2 (ADR physics/0007 item 9, spike S1): the avatar's push and weight at its real mass. The shove is limited by the foot's grip on the ground, mu_s m g, and
+    /// ADR physics/0007 item 9, spike S1: the avatar's push and weight at its real mass. The shove is limited by the foot's grip on the ground, mu_s m g, and
     /// brings a prim to the avatar's speed and no faster; the weight is the real m g through the speed-change guard; the avatar's material is the shoes' row of the pair table; a pushed
     /// avatar slows by the foot's friction on the ground. Riding on a moving floor still holds under the real weight.
     /// </summary>
@@ -28,7 +28,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>
         /// The shove's force is mu_s m g (0.7 x 70 x 9.8 = 480 N), whatever the speed: a 300 kg box held up against gravity (a scripted buoyancy of 1, so that no friction hides the push) is
-        /// given at most F t / M by an avatar walking into it, not the 500 N per m/s of the old rule (1.6 kN at a walk).
+        /// given at most F t / M by an avatar walking into it.
         /// </summary>
         [Test]
         public void TheShoveIsLimitedByTheFootsGripWhateverTheSpeed([Values(1.4f, 3.2f, 6.4f)] float speed)
@@ -225,7 +225,7 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(platformMoved, Is.GreaterThan(5f), "the platform moved about 6 m in 6 s (the ground's friction takes a little of each step)");
             Assert.That(avatarMoved, Is.GreaterThan(platformMoved - 2f), "carried for all but the first second or so");
-            Assert.That(avatarMoved, Is.LessThan(platformMoved + 0.25f), "within the settling of its first touch (brief 79d: it rides from the first touch, not after a second)");
+            Assert.That(avatarMoved, Is.LessThan(platformMoved + 0.25f), "within the settling of its first touch (it rides from the first touch, not after a second)");
             Assert.That(Where(avatar).Z, Is.EqualTo(Ground + 0.5f + StandingCentre).Within(0.05f), "still standing on it");
         }
 
@@ -250,7 +250,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>
         /// A pushed avatar (llPushObject, a script's impulse) with no key down brakes on the ground like a person, a steady k mu g = 13.4 m/s^2 on the terrain, and stops: 5 m/s takes 0.37 s and 0.93 m
-        /// (brief 111; the foot's sliding friction, mu_k g = 5.9 m/s^2, took 0.85 s and 2.1 m, and the decay before it, 2 a second in proportion to the speed, never stopped).
+        /// (the foot's sliding friction, mu_k g = 5.9 m/s^2, took 0.85 s and 2.1 m, and the decay before it, 2 a second in proportion to the speed, never stopped).
         /// </summary>
         [Test]
         public void APushedAvatarSlowsOnTheGroundByTheFootsFriction()

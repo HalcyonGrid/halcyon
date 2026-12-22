@@ -777,7 +777,7 @@ namespace Halcyon.Testing
                 RegionHandshakes.Add(args);
         }
 
-        /// <summary>The viewer's <c>texturedetail</c> estate message, as the client stack hands it on (handoff brief 61): the parsed entries, one event.</summary>
+        /// <summary>The viewer's <c>texturedetail</c> estate message, as the client stack hands it on: the parsed entries, one event.</summary>
         public void RaiseTerrainDetailTextures(IReadOnlyList<KeyValuePair<int, LibreMetaverse.UUID>> entries)
         {
             OnSetEstateTerrainDetailTextures?.Invoke(this, entries);

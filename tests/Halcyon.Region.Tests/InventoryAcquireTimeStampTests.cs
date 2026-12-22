@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// When an item counts as acquired (handoff brief 123 item B1b, ADR scripting/0005): the moment it is added to a prim's inventory (dropped, given, put in by a script or a viewer, made
+    /// When an item counts as acquired (ADR scripting/0005): the moment it is added to a prim's inventory (dropped, given, put in by a script or a viewer, made
     /// there); not when it is edited, recompiled, stored, loaded, sent across a border, or when the object that holds it is copied, taken or rezzed.
     /// </summary>
     [TestFixture]

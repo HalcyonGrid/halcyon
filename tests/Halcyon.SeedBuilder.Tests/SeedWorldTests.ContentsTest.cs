@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The contents test box next to the welcome sign in region A (the owner's request of 2026-11-19, for GitHub issue 71, "Prim contents stop at 26 items in Firestorm"): one object whose task inventory holds
+    /// The contents test box next to the welcome sign in region A (for GitHub issue 71, "Prim contents stop at 26 items in Firestorm"): one object whose task inventory holds
     /// 100 items of mixed kinds, with ordered names, so that a viewer that lists fewer shows where the list stops.
     /// </summary>
     public sealed partial class SeedWorldTests

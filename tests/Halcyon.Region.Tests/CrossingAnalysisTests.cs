@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The arithmetic of the crossing measurement (handoff brief 63 stage 63a): <see cref="CrossingAnalysis"/> is compiled into the viewer tests, where the numbers come from a real viewer's updates, and
+    /// The arithmetic of the crossing measurement: <see cref="CrossingAnalysis"/> is compiled into the viewer tests, where the numbers come from a real viewer's updates, and
     /// here, where a synthetic track whose answer is known shows that the pop, the dip, the speed change, the gaps and the passes are computed as the documentation says.
     /// </summary>
     [TestFixture]
@@ -168,7 +168,7 @@ namespace Halcyon.Region.Tests
             Assert.That(CrossingAnalysis.Spread(Enumerable.Empty<double>()).Median, Is.NaN);
         }
 
-        // ---- a standing rider on a deck (handoff brief 63d stage C5): where it is on the deck before the border and 2 s after it
+        // ---- a standing rider on a deck: where it is on the deck before the border and 2 s after it
 
         /// <summary>A deck at <paramref name="speed"/> m/s eastwards from x = 236 and the rider on it at <paramref name="offsetX"/>, <paramref name="offsetY"/>, each reported every 0.25 s (the rider's own updates come from the region it is in, as the deck's do). The rider is where the deck's velocity puts it plus its offset, <paramref name="slipAfter"/> metres further behind from <paramref name="slipFrom"/> seconds on.</summary>
         private static (List<CrossingSample> Deck, List<CrossingSample> Rider) OnDeck(double speed, double offsetX, double offsetY, double slipAfter = 0.0, double slipFrom = 99.0, bool riderStopsAtTheLine = false)

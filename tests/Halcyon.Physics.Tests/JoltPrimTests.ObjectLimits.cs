@@ -8,7 +8,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 70, decision 2: Halcyon accepts a wider range of object parameters than Second Life (a hollow of 0.99, a torus hole size below 0.05, any height), and the stored value is never
+    /// Halcyon accepts a wider range of object parameters than Second Life (a hollow of 0.99, a torus hole size below 0.05, any height), and the stored value is never
     /// clamped, so the physics path must cope with what is stored. A physical prim made of each edge case is rezzed in a scene and simulated: no exception, no NaN, and the body is not lost
     /// (it comes to rest on the ground, or goes on falling from where it was put). The shapes themselves are in <c>ShapeAndMeshingTests.ObjectLimits.cs</c>.
     /// </summary>

@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The library a viewer sees (handoff brief 59 stage 1), end to end through the real inventory service (two copies behind a
+    /// The library a viewer sees, end to end through the real inventory service (two copies behind a
     /// round-robin proxy): a login, then every library folder fetched by both capabilities a viewer reads the library by,
     /// <c>LibraryAPIv3</c> (AISv3) and <c>FetchLibDescendents2</c>. The shipped library (<c>bin/inventory</c>) has
     /// <see cref="ShippedItems"/> items in <see cref="ShippedFolders"/> folders below the library root; every one must arrive by each path,
@@ -153,7 +153,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        // ---- Firestorm asks the agent's own capability for the library (handoff brief 59 review) ----
+        // ---- Firestorm asks the agent's own capability for the library ----
         // Its AIS fetch picks LibraryAPIv3 only for a folder owned by Second Life's library owner; this library has another owner, so
         // the viewer GETs InventoryAPIv3 category/<library folder>/children?depth=0 for each library folder of the login skeleton.
         // Answered 404, the viewer gave the folder version 0 and left it empty: "Library: folders but no items".

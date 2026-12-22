@@ -52,7 +52,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task AnAttackersAttemptsAtANameNeverRefuseAnotherAddress()
         {
-            // Review F1: the owner's address has its own count, whatever the rest of the world did to the name.
+            // The owner's address has its own count, whatever the rest of the world did to the name.
             LoginThrottle throttle = Throttle(new ManualClock(), perPair: 2, perAddress: 1000);
 
             for (int i = 0; i < 50; i++)
@@ -72,7 +72,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task SpellingsOfOneNameShareACounter()
         {
-            // Review L3: "Admin", "admin " and "ADMIN  user" are the same account to the user table.
+            // "Admin", "admin " and "ADMIN  user" are the same account to the user table.
             LoginThrottle throttle = Throttle(new ManualClock());
 
             await throttle.AttemptAsync("Test Admin", Home);
@@ -86,7 +86,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task SpellingsThatResolveToOneAccountShareACounterWhateverTheyLookLike()
         {
-            // Review F3: the user table compares names by its collation (accent and case insensitive), so the throttle counts
+            // The user table compares names by its collation (accent and case insensitive), so the throttle counts
             // by the account the name resolves to, not by the spelling.
             LoginThrottle throttle = Throttle(new ManualClock());
             Guid account = Guid.NewGuid();
@@ -152,7 +152,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task AnAddressOverItsLimitAddsNoCounterForAName()
         {
-            // Review L3: an address spraying names makes at most its limit of name counters in a window.
+            // An address spraying names makes at most its limit of name counters in a window.
             MemoryThrottleCounters counters = new MemoryThrottleCounters(new ManualClock());
             LoginThrottle throttle = new LoginThrottle(counters, new ThrottleLimits(1, 2, TimeSpan.FromMinutes(15)), "test");
 
@@ -242,7 +242,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task ManyLiveKeysAreNotSweptAgainForEveryNewKey()
         {
-            // Review L3 (brief 123 item C1): past SweepAbove live keys a new key used to scan the whole table under the lock, every time; sign-up makes a key per visitor address, so a stranger could make the
+            // Past SweepAbove live keys a new key must not scan the whole table under the lock every time; sign-up makes a key per visitor address, so a stranger could make the
             // counter the slowest thing in the process. The work is counted, not timed: how many table entries the sweeps looked at.
             ManualClock clock = new ManualClock();
             MemoryThrottleCounters counters = new MemoryThrottleCounters(clock);
@@ -283,7 +283,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public void TheLimitsAreSecuritySettingsAndTheirDefaultsAreTheOldConstants()
         {
-            // Review F2: no [Security] section, or none of the keys, gives what was built in.
+            // No [Security] section, or none of the keys, gives what was built in.
             Assert.That(ThrottleLimits.ForViewer(null), Is.EqualTo(ThrottleLimits.Viewer));
             Assert.That(ThrottleLimits.ForAdmin(null), Is.EqualTo(ThrottleLimits.AdminApi));
             Assert.That(ThrottleLimits.ForViewer(Security()), Is.EqualTo(ThrottleLimits.Viewer));

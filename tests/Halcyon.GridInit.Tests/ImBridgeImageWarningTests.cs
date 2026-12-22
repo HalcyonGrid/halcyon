@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.GridInit.Tests
 {
     /// <summary>
-    /// A Compose project made with <c>--im-bridge</c> names <c>ghcr.io/halcyongrid/halcyon-imbridge:&lt;tag&gt;</c>, an image no release publishes (handoff brief 65 R9: the bridge is experimental and built from source).
+    /// A Compose project made with <c>--im-bridge</c> names <c>ghcr.io/halcyongrid/halcyon-imbridge:&lt;tag&gt;</c>, an image no release publishes (the bridge is experimental and built from source).
     /// grid init says so, with the command that builds it, and goes on: a warning, never a refusal.
     /// </summary>
     [TestFixture]

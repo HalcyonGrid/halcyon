@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// The commands of handoff brief 43 stage 3 (archive, terrain, estate): the request each sends, checked against a handler that records it. <c>CommandTableTests</c> holds every one of them to the API's OpenAPI
+    /// The commands for archive (archive, terrain, estate): the request each sends, checked against a handler that records it. <c>CommandTableTests</c> holds every one of them to the API's OpenAPI
     /// document and the route table of the docs; what is tested here is what the tool does with an argument: a file is a name and never a path (refused before any request), a number is a number, a destructive
     /// command asks first, and the estate commands send what they were given.
     /// </summary>

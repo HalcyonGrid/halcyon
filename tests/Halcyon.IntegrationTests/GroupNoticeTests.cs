@@ -20,7 +20,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A group notice, end to end against MySQL (brief 33, stages 3 and 4; issues #77 and #143): the viewer's notice IM
+    /// A group notice, end to end against MySQL (issues #77 and #143): the viewer's notice IM
     /// reaches <c>FlexiGroupsModule</c>, which copies the sender's item into the group's inventory, stores the notice in
     /// <c>osgroupnotice</c> and hands each member's IM to the message transfer module (a recording stand-in here); an
     /// offline member's bucket is stored in <c>offlines.binaryBucket</c> as the website toolkit's page does, read back,
@@ -216,7 +216,7 @@ namespace Halcyon.IntegrationTests
 
             GridInstantMessage offline = SentTo(m_member);
             Assert.That(offline.binaryBucket[0], Is.EqualTo((byte)0xFF));
-            Assert.That(offline.binaryBucket.Length, Is.GreaterThan(33), "longer than 45 base64 characters can hold (brief 33)");
+            Assert.That(offline.binaryBucket.Length, Is.GreaterThan(33), "longer than 45 base64 characters can hold");
 
             // What OfflineMessageModule posts, what the toolkit's page inserts, and what it returns on the next login.
             string xml = Serialize(offline);
@@ -313,7 +313,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AnAcceptForANoticeThatIsNotPendingTellsTheRecipientHowToGetItAgain()
         {
-            // The IM's session id is not known to this process: the recipient moved to it, the notice was answered, or it is older than the cache keeps (brief 38, H7).
+            // The IM's session id is not known to this process: the recipient moved to it, the notice was answered, or it is older than the cache keeps.
             HandleAsRecipient(m_member, new GridInstantMessage { fromAgentID = m_member.AgentId.Guid, toAgentID = m_group.Guid, dialog = (byte)InstantMessageDialog.GroupNoticeInventoryAccepted, imSessionID = Guid.NewGuid() });
 
             Assert.That(m_member.Alerts, Is.EqualTo(new[] { "The notice is no longer pending; open it again from the group's notice list." }));
@@ -442,7 +442,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AMemberWhoMayNotSendNoticesCannotPutAnItemInTheGroupsInventory()
         {
-            // Review of brief 33, finding 3: the permission was checked when the notice was stored, after the item was
+            // The permission was checked when the notice was stored, after the item was
             // copied, so any avatar able to send the IM left a copy of a copyable item in the group's inventory.
             m_sender = m_member;                       // an ordinary member: the Everyone role has no SendNotices
             InventoryItemBase notecard = SendersNotecardOf(m_member, "Planted");
@@ -534,7 +534,7 @@ namespace Halcyon.IntegrationTests
             var flaky = new FlakyReads(HalcyonDatabase.CoreConnectionString) { FailuresLeft = 1 };
             SendNoticeWithGroupStorage(flaky, NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
 
-            // Brief 36: a write that did not complete throws, so there is no read-back to fail; the read errors are never met.
+            // A write that did not complete throws, so there is no read-back to fail; the read errors are never met.
             Assert.That(flaky.FailuresLeft, Is.EqualTo(1), "the store is not read after the write");
             Assert.That(m_sender.Alerts, Is.Empty);
             Assert.That(Notices().Single().Attachment, Is.EqualTo("Wedding photo"));
@@ -544,7 +544,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ReadsThatKeepFailingAfterTheWriteDoNotRefuseANoticeWhoseWriteCompleted()
         {
-            // Before brief 36 a read-back stood in for the store's failure, and a notice was refused when it failed twice.
+            // A read-back does not stand in for the store's failure, and a notice is not refused when it fails twice.
             InventoryItemBase notecard = SendersNotecard("Wedding photo");
             var flaky = new FlakyReads(HalcyonDatabase.CoreConnectionString) { FailuresLeft = 100 };
             SendNoticeWithGroupStorage(flaky, NoticeIM("Hello", "World", AttachmentBucket(m_sender.AgentId, notecard.ID)));
@@ -577,7 +577,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ANoticeWhoseMessageHasNoBarIsRefusedWithAnAlertAndNothingIsThrownOrStored([Values("no bar here", "", null)] string text)
         {
-            // Review of brief 33, finding 4: Substring(0, IndexOf('|')) threw ArgumentOutOfRangeException into the IM
+            // Substring(0, IndexOf('|')) threw ArgumentOutOfRangeException into the IM
             // pipeline for a message without the bar between the subject and the text (and NullReferenceException for none).
             InventoryItemBase notecard = SendersNotecard("Never copied");
             GridInstantMessage im = NoticeIM("x", "y", AttachmentBucket(m_sender.AgentId, notecard.ID));
@@ -594,7 +594,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ANoticeThatBeginsWithTheBarHasAnEmptySubjectAndIsStoredWithNoAlert()
         {
-            // Brief 36, stage 2 item 7(b): the bar guard refuses a message with no bar, and a message that begins with one is valid.
+            // The bar guard refuses a message with no bar, and a message that begins with one is valid.
             GridInstantMessage im = NoticeIM("", "A text with no subject", new byte[0]);
             Assert.That(im.message, Does.StartWith("|"));
 

@@ -214,7 +214,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(_states.PendingSave(_script.ItemId).Enabled, Is.True);
         }
 
-        // ---------------------------------------------------------------- a script stopped for a derez that did not go through (the review of brief 123 item B3)
+        // ---------------------------------------------------------------- a script stopped for a derez that did not go through
 
         private void Queue(Interpreter script)
         {

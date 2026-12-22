@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The account name rule (handoff brief 62, part B item 0): a first and a last name are Unicode, NFC, 1 to 32 code points, from the UTS 39 identifier profile, with no whitespace in either
+    /// The account name rule: a first and a last name are Unicode, NFC, 1 to 32 code points, from the UTS 39 identifier profile, with no whitespace in either
     /// and no dot in a first name (the legacy name "First Last" is split at a space and the user name first.last at its first dot), no colon, and at least one character that is not a mark.
     /// Impersonation is the skeleton's job (<c>NamePolicyTests</c>), so there is no mixed-script rule. Invisible and direction characters are written as code points, never as literal characters.
     /// </summary>
@@ -18,7 +18,7 @@ namespace Halcyon.Framework.Tests
             return string.Concat(codePoints.Select(char.ConvertFromUtf32));
         }
 
-        // The legitimate corpus: no emoji (the identifier profile excludes them), every script the brief names, and a name that mixes scripts.
+        // The legitimate corpus: no emoji (the identifier profile excludes them), every allowed script, and a name that mixes scripts.
         public static readonly string[] Legitimate =
         {
             "Иван", "Ольга", "Ανδρέας", "田中", "山田", "太郎", "ひろし", "ヒロシ", "김민수", "이서연", "王", "李娜", "محمد", "فاطمة", "דוד", "र\u093Eह\u0941ल", "สมชาย", "Jose", "José", "Müller", "Zoë",
@@ -274,7 +274,7 @@ namespace Halcyon.Framework.Tests
             Assert.That((f, l), Is.EqualTo((U(0x41, 0x2D, 0xE9), U(0x42B))));
         }
 
-        // ---- a name typed into the one name field of a page (brief 123 item C7): read as the viewer's login field is, with the single-name rule above ----
+        // ---- a name typed into the one name field of a page: read as the viewer's login field is, with the single-name rule above ----
 
         [TestCase("Bob Smith", "Bob", "Smith")]
         [TestCase("bob.smith", "bob", "smith")]

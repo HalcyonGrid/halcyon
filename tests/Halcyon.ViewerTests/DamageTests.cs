@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Where damage is on, through a real simulator (handoff brief 123 item B6 stage 2, ADR scripting/0010 point 2 and Amendment A3, docs/estate-capabilities.md): the estate window's "Allow Damage" checkbox,
+    /// Where damage is on, through a real simulator (ADR scripting/0010 point 2 and Amendment A3, docs/estate-capabilities.md): the estate window's "Allow Damage" checkbox,
     /// sent as Firestorm sends it in <c>DispatchRegionInfo</c>, is the region's own damage switch. Turning it on makes the region tell every agent the allow-damage region flag in <c>RegionInfo</c> and in
     /// the <c>RegionHandshake</c> of an agent who comes later, and is kept in the region database (<c>regioncombat</c>); turning it off clears the flag and the row's switch. The parcel's own damage flag
     /// is the parcel owner's and stays what it was: the region's switch does not rewrite parcels. An agent who is no manager changes nothing. The rule of what a hit does, the health message and death are

@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>account/password</c> for an account with two-factor login on (ADR 0051 decision 11.3, brief 123 item C5 stage 1): the password form asks for a code too, so that a click or a stolen session with the password typed
+    /// <c>account/password</c> for an account with two-factor login on (ADR 0051 decision 11.3): the password form asks for a code too, so that a click or a stolen session with the password typed
     /// cannot change the password. An account without a confirmed second factor is asked nothing more, and an unconfirmed key (begun, not confirmed) is no second factor.
     /// </summary>
     [TestFixture]

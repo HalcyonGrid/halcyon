@@ -22,7 +22,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The map lab (handoff brief 107, stage 1): the table of regions, the nine archives built in this stage (01 to 06, 09, 0a and 0b), the manifest, the land at the seams, the plants and the edge kit. Each archive is loaded into a scene the
+    /// The map lab: the table of regions, the nine archives built in this stage (01 to 06, 09, 0a and 0b), the manifest, the land at the seams, the plants and the edge kit. Each archive is loaded into a scene the
     /// way a region loads it at start-up, and the manifest is checked against what the scene holds.
     /// </summary>
     [TestFixture]

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The log feed behind <c>GET /v1/diagnostics/log</c> (ADR 0037, brief 43 stage 4): it reads the console appender, so it holds the process's log lines and
+    /// The log feed behind <c>GET /v1/diagnostics/log</c> (ADR 0037): it reads the console appender, so it holds the process's log lines and
     /// <b>not</b> what a command wrote to the console, it cleans each line (<see cref="LogRedaction"/>) before it is kept, and it keeps the scrollback, the numbering and the bounds of the
     /// console feed's machinery.
     /// </summary>

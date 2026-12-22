@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What a crossing does when the region on the other side is of an earlier release (handoff brief 123 item A9, ADR 0047: a grid upgrades one region at a time, and every crossing item of 10.1 falls back to the old crossing when the neighbour
+    /// What a crossing does when the region on the other side is of an earlier release (ADR 0047: a grid upgrades one region at a time, and every crossing item of 10.1 falls back to the old crossing when the neighbour
     /// is older). Region A is this build's; its neighbour, on the side the setting <c>HALCYON_CROSSING_PREVIOUS</c> gives that release (the first tag west, the second north, the third south: <see cref="CrossingPrevious"/>), is the release's own simulator,
     /// fetched from its GitHub release and run beside A (<see cref="PreviousRelease"/>), on ground that is continuous with A's (<c>SeedBuilder --previous-neighbours</c>). Every scenario of <c>docs/crossings.md</c> that the build's own B runs is run both ways, from A
     /// into the earlier region and back, and the gate is the fall-back: every crossing is <c>clean</c>, and its numbers are within <see cref="PreviousGuard"/>, the limits of the 10.0.x baseline (63a2 and 63c-0) and not the build's own.

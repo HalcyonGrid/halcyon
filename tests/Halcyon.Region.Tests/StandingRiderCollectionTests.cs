@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Which standing riders go along with their ride (ADR 0050 point 6, items 1 to 3, and the lock of point 8; handoff brief 63d-c stage C5): every avatar that rides the link set, within the reach of the line, whom the copy of
+    /// Which standing riders go along with their ride (ADR 0050 point 6, items 1 to 3, and the lock of point 8): every avatar that rides the link set, within the reach of the line, whom the copy of
     /// the region entered lets in over the edge cell it will come in at, who is no bot, can leave now, and has not been refused by that neighbour's gate lately. The place on the ride and the velocities are recorded before
     /// anything is suspended; the ride and its riders are suspended in one physics command; the avatar's own border check returns while the ride-along lasts. A real scene, two regions in one process, real characters, the
     /// physics stepped by the test. A rider that is left out is asserted with the same rider taken in the arrangement without the cause, so that a collection that takes nobody does not pass.

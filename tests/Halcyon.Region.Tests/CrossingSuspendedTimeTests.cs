@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The time the avatar was suspended in the region it left travels with the crossing, and the region entered moves the avatar on by all of it (ADR 0045 point 2, handoff brief 63c-3 item 1). A duration, never
+    /// The time the avatar was suspended in the region it left travels with the crossing, and the region entered moves the avatar on by all of it (ADR 0045 point 2). A duration, never
     /// a timestamp, so that no clock has to agree; optional, so that a region of the previous minor neither writes nor reads it.
     /// </summary>
     [TestFixture]

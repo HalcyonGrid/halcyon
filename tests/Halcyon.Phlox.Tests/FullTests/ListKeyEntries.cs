@@ -14,7 +14,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace CompilerTests.FullTests
 {
     /// <summary>
-    /// Which entries of a list are keys (handoff brief 69: "UUID-looking strings stay strings"). A <c>key</c> and a <c>string</c> are the same .NET string at run time, so a list marks the entries that are
+    /// Which entries of a list are keys ("UUID-looking strings stay strings"). A <c>key</c> and a <c>string</c> are the same .NET string at run time, so a list marks the entries that are
     /// keys: the compiler emits <c>list.key</c> for an entry whose type in the script is <c>key</c>; a host function puts an <see cref="LSLKeyValue"/> in the list it builds; every list operation carries
     /// the marks; the marks are saved with the list. An entry is never a key because of what its text looks like. The answer of <c>llGetListEntryType</c> over these marks is tested in
     /// <c>LslKeyTypingTests</c> of the scripting tests.

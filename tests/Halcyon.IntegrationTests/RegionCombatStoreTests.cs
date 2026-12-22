@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A region's combat settings survive a store and a load (handoff brief 123 item B6 stage 2, region database upgrade 8, ADR scripting/0010 points 2 and 13 and Amendments A5 to A7): no row means the
+    /// A region's combat settings survive a store and a load (region database upgrade 8, ADR scripting/0010 points 2 and 13 and Amendments A5 to A7): no row means the
     /// defaults and the switch off, a row holds the thirteen values (the three of <c>hal_</c> settings that can be unset as NULL), a store replaces the whole row, and the other regions' rows are left alone.
     /// </summary>
     [TestFixture]

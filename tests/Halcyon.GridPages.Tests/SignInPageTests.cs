@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// <c>/account/sign-in</c> and the sign-in line of the layout (ADR 0051, the note of 2026-12-15, brief 123 item C6). A form with a name and a password, protected as the other public forms are; a second step for an account with
+    /// <c>/account/sign-in</c> and the sign-in line of the layout (ADR 0051, the note of 2026-12-15). A form with a name and a password, protected as the other public forms are; a second step for an account with
     /// two-factor login; one sentence for every refusal; one cookie and a <c>303</c> to a page of the pages' own for a good sign-in; and, in the layout, "Sign in" or "Signed in as" only while the user server says the page is on.
     /// The account service is a stand-in that keeps sessions and steps as the user server does.
     /// </summary>
@@ -347,7 +347,7 @@ namespace Halcyon.GridPages.Tests
                 using (HttpResponseMessage answer = await Post(Form(field), cookie.Replace("halcyon_form", "__Host-halcyon_form"), origin: "https://grid.example"))
                 {
                     string set = SetCookies(answer).Single();
-                    Assert.That(set, Does.StartWith("__Host-halcyon_session=").And.Contain("; Path=/; Secure; HttpOnly; SameSite=Strict"), "the prefix: no sibling sub-domain can plant it (review L6 of item C6)");
+                    Assert.That(set, Does.StartWith("__Host-halcyon_session=").And.Contain("; Path=/; Secure; HttpOnly; SameSite=Strict"), "the prefix: no sibling sub-domain can plant it");
                     Assert.That(set, Does.Not.Contain("Domain"));
                     Assert.That(m_service.IsAlive(SessionOf(answer)), Is.True);
                 }
@@ -1087,7 +1087,7 @@ namespace Halcyon.GridPages.Tests
                 Assert.That(await account.Content.ReadAsStringAsync(), Does.Contain("You are signed in as <strong>Alice Jones</strong>"));
         }
 
-        // One Name field, read as the viewer's login reads it (brief 123 item C7)
+        // One Name field, read as the viewer's login reads it
 
         [Test]
         public async Task TheFormAsksForTheNameInOneFieldAndHasNoFirstOrLastField()

@@ -14,7 +14,7 @@ using ProtoBuf;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// Health crosses a border and a teleport with the avatar (handoff brief 123 item B6 stage 2, ADR scripting/0010 points 3 and 17; ADR 0047 point 3: within a minor a message changes only by addition): two optional fields at
+    /// Health crosses a border and a teleport with the avatar (ADR scripting/0010 points 3 and 17, ADR 0047 point 3: within a minor a message changes only by addition): two optional fields at
     /// the end of <c>AgentPutMessage</c>, 49 the health missing from 100 and 50 the milliseconds of invulnerability left, written only when not 0, so that a message with neither is the bytes of 10.0.x and an avatar that arrives
     /// without them has full health. The region entered tells the avatar's viewer when it arrives with less than 100.
     /// </summary>

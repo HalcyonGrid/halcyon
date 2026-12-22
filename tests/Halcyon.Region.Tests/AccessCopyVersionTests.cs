@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The version and the expiry of the copy a region holds of a neighbour (ADR 0050 point 4, handoff brief 63d-c stage C3): a snapshot carries the time its region started and a sequence number that only rises; a push older than
+    /// The version and the expiry of the copy a region holds of a neighbour (ADR 0050 point 4): a snapshot carries the time its region started and a sequence number that only rises; a push older than
     /// the copy held is dropped, a push from a later start replaces it, the answer to the holder's own check is always taken; a copy not confirmed for 30 s is gone. The clock is driven: no sleeps.
     /// </summary>
     [TestFixture]

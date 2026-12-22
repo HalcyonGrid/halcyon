@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 96 (check 23-failed-compile, 2026-11-26): Second Life starts a script that is saved with its Running box off compiled but not running. A script whose save failed to compile is stopped (its box
+    /// Second Life starts a script that is saved with its Running box off compiled but not running. A script whose save failed to compile is stopped (its box
     /// is off in the viewer), and the viewer sends that box with the next save, so the fixed save compiles and does not run until the box is ticked. Halcyon passes the box the viewer sent to the engine as
     /// <see cref="ScriptStartFlags.StartGloballyDisabled"/>; these tests pin that handover (what the loader does with a failed compile is in <c>ScriptLoaderFailedCompileTests</c>).
     /// </summary>

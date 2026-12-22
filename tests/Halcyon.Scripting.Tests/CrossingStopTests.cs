@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Scripting.Tests
 {
-    /// <summary>The time a crossed script was stopped, as it is carried (handoff brief 109): the duration a message holds, and the field of the script's state.</summary>
+    /// <summary>The time a crossed script was stopped, as it is carried: the duration a message holds, and the field of the script's state.</summary>
     [TestFixture]
     public class CrossingStopTests
     {

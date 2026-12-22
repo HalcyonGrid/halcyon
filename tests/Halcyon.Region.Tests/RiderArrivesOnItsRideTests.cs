@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The receiving side (ADR 0050 point 6, handoff brief 63d-c stage C4): an avatar that arrives with a ride that is in the scene and physical becomes a provisional root at the ride's pose now times the place it
+    /// The receiving side (ADR 0050 point 6): an avatar that arrives with a ride that is in the scene and physical becomes a provisional root at the ride's pose now times the place it
     /// stood at, and rides from its first step; a place outside the ride's bounding box grown by 2 m is ignored, and a ride that is not there makes the arrival a walker's: clamped inside, with the whole own
     /// velocity. The gate checks the position the avatar is put at. A real scene, a real character, the physics stepped by the test.
     /// </summary>
@@ -107,7 +107,7 @@ namespace Halcyon.Region.Tests
             Assert.That(rider.RidingGroupId, Is.EqualTo(UUID.Zero));
             Assert.That(rider.PhysicsActor.Position.X, Is.InRange(0f, 1f), "kept inside the region as a walker is");
             Step(6);
-            Assert.That(rider.PhysicsActor.Velocity.X, Is.GreaterThan(3f), "and carries the whole own velocity as the arrival of stage C1 does");
+            Assert.That(rider.PhysicsActor.Velocity.X, Is.GreaterThan(3f), "and carries the whole own velocity as the arrival does");
         }
 
         [Test]
@@ -132,7 +132,7 @@ namespace Halcyon.Region.Tests
             Assert.That(answer, Is.EqualTo(ChildAgentUpdate2Response.AccessDenied), "the avatar would stand over the parcel that bans it: a rider is not let in by claiming to stand somewhere else");
         }
 
-        /// <summary>A teleport is no crossing: its update may carry the ride fields of an avatar that was standing on a ride (the packing of an update does), and a ride in the destination with the same root id (an OAR loaded into two regions) is not what the teleport lands on (review of A5, L3).</summary>
+        /// <summary>A teleport is no crossing: its update may carry the ride fields of an avatar that was standing on a ride (the packing of an update does), and a ride in the destination with the same root id (an OAR loaded into two regions) is not what the teleport lands on.</summary>
         [Test]
         public void ATeleportUpdateThatNamesARideThatIsHereIsCheckedAtTheTeleportsPositionAndNotAtThatRidesPlace()
         {
@@ -160,7 +160,7 @@ namespace Halcyon.Region.Tests
 
         /// <summary>
         /// The place a sender records is where its character rested on the deck; the deck in the region entered is the same deck within the rounding of a float, so the place can be a hair inside the deck's top (sunk
-        /// by a millimetre or two). The character's own placing used to lift such an arrival by a fixed 0.1 m, which left it falling onto a deck that was moving off (brief 123 item A5): the rider is put in contact, and
+        /// by a millimetre or two). The character's own placing used to lift such an arrival by a fixed 0.1 m, which left it falling onto a deck that was moving off: the rider is put in contact, and
         /// not above it, whatever hair it is inside by.
         /// </summary>
         [TestCase(0f, 0f)]

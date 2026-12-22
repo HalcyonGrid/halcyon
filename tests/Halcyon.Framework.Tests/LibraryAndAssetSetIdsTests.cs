@@ -12,7 +12,7 @@ namespace Halcyon.Framework.Tests
     /// <summary>
     /// The library's folder and item ids and the shipped asset sets' asset ids are stored in every grid's inventory and must never change
     /// (ADR 0039 K4); only names and file paths may. <c>library-and-asset-set-ids.txt</c> is the committed list of every one of them as
-    /// <c>bin/</c> held them before the library and asset set folders were renamed (brief 46 stage B3); this test loads the shipped files
+    /// <c>bin/</c> held them before the library and asset set folders were renamed; this test loads the shipped files
     /// and compares. A change to an id is deliberate and rewrites the list (<c>HALCYON_UPDATE_LIBRARY_IDS=1</c>), and is a migration.
     /// </summary>
     [TestFixture]

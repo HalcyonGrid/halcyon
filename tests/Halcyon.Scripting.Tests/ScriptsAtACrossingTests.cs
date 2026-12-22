@@ -12,11 +12,11 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script keeps and loses at a region crossing (handoff brief 109, docs/crossings.md "What a script loses at a crossing"): two real regions of one process, each with its own script
+    /// What a script keeps and loses at a region crossing (docs/crossings.md "What a script loses at a crossing"): two real regions of one process, each with its own script
     /// engine, and an object with one script that crosses from the first to the second as the object's message carries it (the scripts stopped when the transit begins, the state taken at the send,
     /// the left region's script unloaded, the entered region loading the script from the state the object carries).
     /// <para>
-    /// What reaches a script after its state was taken is no longer lost (handoff brief 109 Part 2, 10.1): the region left forwards it to the region entered, and does not cancel the requests of a script it unloads for a
+    /// What reaches a script after its state was taken is not lost: the region left forwards it to the region entered, and does not cancel the requests of a script it unloads for a
     /// crossing. In these tests the region left's forwarder sends to the other region's scene (<see cref="CrossingRegion.CrossedTo"/>), which has opened a window for each script as it does when it answers a crossing's post.
     /// </para>
     /// </summary>
@@ -521,7 +521,7 @@ namespace Halcyon.Scripting.Tests
             Left(Timer2);
             System.Threading.Thread.Sleep(300);
             byte[] state = Leave(out double stopped);
-            Enter(Timer2, state, stopped, millisecondsBeforeTheLoad: 3500);   // it fell due 1.8 s before the load (before the fix it waited 1.7 s more)
+            Enter(Timer2, state, stopped, millisecondsBeforeTheLoad: 3500);   // it fell due 1.8 s before the load
             long loaded = System.Diagnostics.Stopwatch.GetTimestamp();
 
             Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True, "the timer fires");
@@ -645,7 +645,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TwoScriptsOfOneAssetThatLoadTogetherShareOneCompile()
         {
-            // The window between an asset being read and its compile starting: a load that comes in it used to start a second read and a second compile (review of brief 109, F4).
+            // The window between an asset being read and its compile starting: a load that comes in it starts no second read and no second compile.
             using CrossingRegion region = new CrossingRegion(1002, "Alone");
             region.RezObject(_item, _asset, Timer);
             UUID secondItem = UUID.Random();
@@ -678,7 +678,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(_entered.LogText(), Does.Not.Contain("Compilation failed"));
         }
 
-        /// <summary>Milliseconds from a crossed script's load being requested to it running, as the region says (the debug line of brief 63c-0), for the script of the last <see cref="Enter"/>.</summary>
+        /// <summary>Milliseconds from a crossed script's load being requested to it running, as the region says (the debug line), for the script of the last <see cref="Enter"/>.</summary>
         private double MillisecondsToRunning()
         {
             System.Text.RegularExpressions.Match match = System.Text.RegularExpressions.Regex.Match(_entered.LogText(), @"\[CROSSING\]: " + _item + @" script running ([0-9.]+) ms");
@@ -737,7 +737,7 @@ namespace Halcyon.Scripting.Tests
             }
         }
 
-        // ---- the stop belongs to one arrival, and a refused object prepares nothing (review of brief 109) ---------------------------------------------------------------
+        // ---- the stop belongs to one arrival, and a refused object prepares nothing ---------------------------------------------------------------
 
         /// <summary>The region entered receives the object as the message handler hands it over: not yet in the scene, its state on it, the stop and the receipt set, and the region's own arrival code run.</summary>
         private bool Arrive(byte[] state, double stopped, bool ownerKnown, out SceneObjectGroup arrived)

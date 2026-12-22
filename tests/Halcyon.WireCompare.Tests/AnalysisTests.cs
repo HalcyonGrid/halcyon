@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The plain functions of the comparison, on synthetic own-avatar samples with known answers (brief 51, stage 3). The viewer's formula is stated here, from ADR 0041 Background B rule 4:
+    /// The plain functions of the comparison, on synthetic own-avatar samples with known answers. The viewer's formula is stated here, from ADR 0041 Background B rule 4:
     /// <c>p1 = p0 + (v0 + 0.5 * (dt - 1/45) * a0) * dt</c>, with <c>dt = (t1 - t0) * timeDilation0</c>, is where the viewer's extrapolation of the first update has put the avatar when the second arrives;
     /// the distance from the second update's own position to it is the correction the viewer shows.
     /// </summary>

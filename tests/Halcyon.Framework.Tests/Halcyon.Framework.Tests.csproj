@@ -14,7 +14,7 @@
     <Compile Include="../Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
   </ItemGroup>
 
-  <!-- The in-memory inventory store the inventory service's tests use, for the default outfit's tests (brief 49). -->
+  <!-- The in-memory inventory store the inventory service's tests use, for the default outfit's tests. -->
   <ItemGroup>
     <Compile Include="../Halcyon.Testing/UnicodeCorpus.cs" Link="Shared/UnicodeCorpus.cs" />
     <Compile Include="../Halcyon.Testing/MemoryNameStore.cs" Link="Shared/MemoryNameStore.cs" />

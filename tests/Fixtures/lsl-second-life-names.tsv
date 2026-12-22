@@ -1,4 +1,4 @@
-# Second Life LSL names and signatures: the parity inventory of handoff brief 105 stage 0 (2026-11-29).
+# Second Life LSL names and signatures: the parity inventory (2026-11-29).
 # Names, types and numeric values only. Columns, tab separated: kind (F function, C constant, E event), name, D if Second Life marks it deprecated (- if not), source (kw: the keyword file a current viewer ships; wiki: only on the Second Life wiki index, read for the name, type and value), signature.
 # Function signature: "return name(type argument, ...)"; event: "name(type argument, ...)"; constant: "type = value" (a string constant has no value here, a text value would need escaping and the guard reads names).
 # Guard: tests/Halcyon.Scripting.Tests/LslNameParityGuardTests.cs. Regenerate when Second Life adds a name; every name must be implemented, delayed, excluded (deprecated) or planned there.

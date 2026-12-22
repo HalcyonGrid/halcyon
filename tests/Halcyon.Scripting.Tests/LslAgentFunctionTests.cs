@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The agent functions of handoff brief 105 batch S1-2: <c>llRequestUserKey</c> (throttled), <c>llIsFriend</c> (a bounded, cached friends query), <c>llSetAgentRot</c>
+    /// The agent functions: <c>llRequestUserKey</c> (throttled), <c>llIsFriend</c> (a bounded, cached friends query), <c>llSetAgentRot</c>
     /// (<c>PERMISSION_TRIGGER_ANIMATION</c>) and <c>llMapBeacon</c> (and <c>BEACON_MAP</c>). The first, third and fourth are SECURITY items of the report.
     /// </summary>
     [TestFixture]

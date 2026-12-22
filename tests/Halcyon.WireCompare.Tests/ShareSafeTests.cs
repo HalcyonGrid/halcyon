@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// <c>reduce --share-safe</c> (second review, F2): a signature is not location-anonymous (the object lists, packet sizes, terrain and overlay lengths, the handshake and the counts of avatars fingerprint a
+    /// <c>reduce --share-safe</c>: a signature is not location-anonymous (the object lists, packet sizes, terrain and overlay lengths, the handshake and the counts of avatars fingerprint a
     /// region), so a signature that leaves the owner's machine drops those, and says so in its header.
     /// </summary>
     [TestFixture]

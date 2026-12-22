@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The sending side of the forwarded controls (ADR 0045 point 3, handoff brief 63c-2): what the region left sends to the region entered, how often, and when it stops. The send is a delegate here; the real one is
+    /// The sending side of the forwarded controls (ADR 0045 point 3): what the region left sends to the region entered, how often, and when it stops. The send is a delegate here; the real one is
     /// <c>RegionClient.DoControlsForwardAsync</c> (<c>ControlsEndpointTests</c> drives it against a real listener).
     /// </summary>
     [TestFixture]

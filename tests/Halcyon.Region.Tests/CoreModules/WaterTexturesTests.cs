@@ -12,7 +12,7 @@ using SkiaSharp;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The water normal map of Halcyon's default water is Halcyon's own (handoff brief 100, item 6): a tangent-space normal map of soft overlapping waves, drawn by <see cref="WaterTextures"/> from nothing but
+    /// The water normal map of Halcyon's default water is Halcyon's own: a tangent-space normal map of soft overlapping waves, drawn by <see cref="WaterTextures"/> from nothing but
     /// the pixel's position (periodic noise, so it tiles), stored under Halcyon's own id and never under the id a viewer has built in for its default water. The tests check what a viewer's water shader needs of
     /// it (a unit normal in the three colour channels, leaning only a little, the same at the left and right edges and at the top and bottom, so that it repeats without a seam), that the shipped file is what the code
     /// draws and is in the layout a viewer decodes, and pin a hash of the picture so that a change of the generator is deliberate.

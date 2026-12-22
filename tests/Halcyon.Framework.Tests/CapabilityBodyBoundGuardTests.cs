@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Review of brief 61 stage b: the terrain capability's GET had no <c>MaxRequestBytes</c>, so <c>RestStreamHandler</c> buffered a body of any size before the handler's own rate limit was asked.
+    /// The terrain capability's GET had no <c>MaxRequestBytes</c>, so <c>RestStreamHandler</c> buffered a body of any size before the handler's own rate limit was asked.
     /// A capability URL is a resident's own, so any logged-in resident could do that to the simulator. The rule, kept at the source: <b>every capability handler built from
     /// <c>RestStreamHandler</c>, <c>BinaryStreamHandler</c> or <c>RestHTTPHandler</c> sets <c>MaxRequestBytes</c></b> (a GET too: <c>RestStreamHandler.BodylessRequestBytes</c>), every
     /// <c>RegisterUploader</c> says its bound, and a capability handler class of its own is on the list below with the reason it bounds itself or never reads a body.

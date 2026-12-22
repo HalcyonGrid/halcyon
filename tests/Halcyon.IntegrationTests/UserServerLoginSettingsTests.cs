@@ -17,12 +17,12 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Two copies of the user server over one MySQL (ADR 0032 point 4, handoff brief 35 stage 4): the login level and the message of the day are rows of <c>gridsettings</c>,
+    /// Two copies of the user server over one MySQL (ADR 0032 point 4): the login level and the message of the day are rows of <c>gridsettings</c>,
     /// so an operator who closes the grid on one copy closes it on every copy within the cache life (5 seconds), a copy that restarts keeps what was set, and with no row
     /// the configuration decides. There is no region in most of these tests: a login that is not refused for the level fails for want of a region (reason <c>key</c>), and one that
     /// is refused says <c>presence</c> ("Logins are currently restricted").
-    /// <para>Both copies host the admin API (each with its own memory token store, an administrator logged in at each) and <c>PUT /v1/grid/login</c> is how the tests write (brief 43 stage 2; the XML-RPC
-    /// method <c>set_login_params</c> that used to is gone): what is written through one copy is what both obey.</para>
+    /// <para>Both copies host the admin API (each with its own memory token store, an administrator logged in at each) and <c>PUT /v1/grid/login</c> is how the tests write (the XML-RPC
+    /// method <c>set_login_params</c> does not exist): what is written through one copy is what both obey.</para>
     /// </summary>
     [TestFixture]
     [Category("Integration")]

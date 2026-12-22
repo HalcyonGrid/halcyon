@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The snapshot as the message that travels (ADR 0050 point 4, handoff brief 63d-c stage C3): <see cref="AccessCopyMessage"/> is protobuf with optional fields, the mapping loses nothing the copy needs, and a message
+    /// The snapshot as the message that travels (ADR 0050 point 4): <see cref="AccessCopyMessage"/> is protobuf with optional fields, the mapping loses nothing the copy needs, and a message
     /// that no sound sender writes is read as no snapshot at all (a bad band, a cell naming a parcel that is not there, a ground that is not a number). The bytes themselves are recorded in the wire goldens.
     /// </summary>
     [TestFixture]

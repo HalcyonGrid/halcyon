@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The camera functions of handoff brief 105 batch S1-3: <c>llGetCameraAspect</c>, <c>llGetCameraFOV</c> and <c>llWorldPosToHUD</c> (all three need <c>PERMISSION_TRACK_CAMERA</c> and read
+    /// The camera functions: <c>llGetCameraAspect</c>, <c>llGetCameraFOV</c> and <c>llWorldPosToHUD</c> (all three need <c>PERMISSION_TRACK_CAMERA</c> and read
     /// what the viewer sent: the field of view and window size it keeps on the presence, and the camera of its agent update). SECURITY: the numbers are a viewer's own; the bounds are tested in
     /// <c>ViewerCameraSettingsTests</c> and here what the functions do with a camera frame that is zero or not a number.
     /// </summary>

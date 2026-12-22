@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// A vehicle's rider and the driver's controls at a crossing (ADR 0045 point 5, handoff brief 63c-4 item 1): two real regions with a script engine each, a vehicle whose script took its rider's controls in the region it
+    /// A vehicle's rider and the driver's controls at a crossing (ADR 0045 point 5): two real regions with a script engine each, a vehicle whose script took its rider's controls in the region it
     /// left, and the rider's crossing accepted by the region entered. The scripts' crossed-avatar handling runs at the <b>acceptance</b> (not at the viewer's arrival), so the controls the region left forwards reach the
     /// vehicle's script as <c>control</c> events through the window, whether the script was loaded by then or is still being loaded.
     /// </summary>

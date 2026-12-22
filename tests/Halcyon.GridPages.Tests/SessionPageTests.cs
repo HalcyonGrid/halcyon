@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The viewer's post, the cookie and the first page (ADR 0051 decisions 10 and 11, brief 123 item C4 stage 2): <c>POST /session</c> takes the sign-in token the viewer posts as the raw string <c>token=...</c> and
+    /// The viewer's post, the cookie and the first page (ADR 0051 decisions 10 and 11): <c>POST /session</c> takes the sign-in token the viewer posts as the raw string <c>token=...</c> and
     /// answers with exactly one <c>Set-Cookie</c>; <c>GET /account</c> shows the name of the signed-in resident (and nothing the resident did not need) or, for any visitor with no session whatever the reason, a plain page that
     /// says to open it in the viewer, <c>200</c>, never an error; <c>POST /account/sign-out</c> ends the session and needs the anti-forgery value and the pages' own origin, and no password. The account service is a stand-in
     /// that keeps sessions as the user server does.
@@ -195,7 +195,7 @@ namespace Halcyon.GridPages.Tests
         {
             Start();
 
-            // A browser always sends Origin on a cross-site form post, and any modern one sends Sec-Fetch-*; the viewer's own post sends neither (review M1 of item C4).
+            // A browser always sends Origin on a cross-site form post, and any modern one sends Sec-Fetch-*; the viewer's own post sends neither.
             foreach ((string Name, string Value)[] headers in new[]
             {
                 new[] { ("Origin", "https://evil.example") },

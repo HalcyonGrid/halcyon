@@ -43,7 +43,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A viewer, headless: a LibreMetaverse GridClient logged in to the test world. Every later brief's tests use it:
+    /// A viewer, headless: a LibreMetaverse GridClient logged in to the test world. Every viewer test uses it:
     ///
     /// <code>
     /// await using ViewerSession viewer = await ViewerSession.LogIn(ViewerWorld.Current, account);

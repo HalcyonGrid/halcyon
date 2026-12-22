@@ -10,7 +10,7 @@ namespace Halcyon.Testing
 {
     /// <summary>
     /// A request written to a socket by hand, so that a test can send the head of a request that declares a body it never sends (a server that reads the body before it has checked the
-    /// caller waits for it, and the test sees no answer), and read the status that comes back. Handoff brief 64 stage a.
+    /// caller waits for it, and the test sees no answer), and read the status that comes back.
     /// </summary>
     public static class RawHttp
     {

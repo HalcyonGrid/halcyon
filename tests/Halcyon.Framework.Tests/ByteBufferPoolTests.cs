@@ -142,7 +142,7 @@ namespace Halcyon.Framework.Tests
 
         /// <summary>
         /// A packet that cannot be split (a GenericStreamingMessage of 1.4 KB or more) is bigger than the biggest bucket, and is served by a plain array; the pool lets it go on return. That is not a fault
-        /// and is not said at warning: it was a line a packet, 4373 in a second for the override messages of one region (handoff brief 123).
+        /// and is not said at warning: it was a line a packet, 4373 in a second for the override messages of one region.
         /// </summary>
         [Test]
         public void ARequestAboveTheBiggestBucketIsServedByAPlainArrayAndIsNotAWarning()

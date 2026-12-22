@@ -147,7 +147,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// A program that is not part of this build, run as it is (the apphost of a release's archive, brief 123 item A9: the earlier version the crossing harness stands beside region A), in the working directory given.
+        /// A program that is not part of this build, run as it is (the apphost of a release's archive, the earlier version the crossing harness stands beside region A), in the working directory given.
         /// </summary>
         /// <param name="name">What the process is called in a failure message.</param>
         /// <param name="executable">The program's file.</param>

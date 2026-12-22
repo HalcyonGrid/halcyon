@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// How an admin API token ends, end to end against real processes (handoff brief 10 stage 4 item 3, ported by brief 43 stage 5 from the console routes, which are gone): a grid region (the user, grid and
+    /// How an admin API token ends, end to end against real processes (the console routes do not exist): a grid region (the user, grid and
     /// messaging servers beside it, one set for the fixture) with the API on, and the user server's API on too, both with their tokens in one Valkey container, as in a grid. An open event stream ends when its
     /// token is revoked one by one or its login lapses, and an access change made with <c>hc-database</c> on the server revokes the running processes' tokens while a grant revokes nothing. (The first test of
     /// this fixture, a command through the console, went with the console; the log stream and the job events carry the same heartbeat re-check.)
@@ -230,7 +230,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "the login lapsed");
         }
 
-        // ---- access by granted scopes (handoff brief 44, ADR 0036): the real simulator, MySQL, Valkey and hc-database ----
+        // ---- access by granted scopes (ADR 0036): the real simulator, MySQL, Valkey and hc-database ----
 
         /// <summary>Runs the real hc-database against the shared core database, as the operator on the server does.</summary>
         private (int ExitCode, string Output) HcDatabase(params string[] command)

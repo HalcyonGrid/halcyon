@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 follow-up, item 4: <c>DELETE /agent/&lt;id&gt;/&lt;handle&gt;/</c> is how a region tells a neighbour to drop the child agent it holds for an avatar (the avatar logged out, or the neighbour
+    /// <c>DELETE /agent/&lt;id&gt;/&lt;handle&gt;/</c> is how a region tells a neighbour to drop the child agent it holds for an avatar (the avatar logged out, or the neighbour
     /// went out of view); the receiving region closed the connection of <b>any</b> agent it held, so a holder of the grid key could kick any avatar standing in any region. A region now closes the agent only
     /// when it is a child agent here. A root agent is never closed by this call: a teleport or crossing ends with the <c>release</c> call (a separate action, which acts only on an avatar in transit), and
     /// no sender in this repository closes a root agent of another region this way.

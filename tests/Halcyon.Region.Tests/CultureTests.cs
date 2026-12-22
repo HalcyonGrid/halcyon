@@ -87,7 +87,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void CompilingFloatLiteralsDoesNotDependOnTheThreadsCulture()
         {
-            // The compiler itself no longer depends on the default: this thread keeps a decimal-comma culture.
+            // The compiler itself does not depend on the default: this thread keeps a decimal-comma culture.
             CultureInfo previous = Thread.CurrentThread.CurrentCulture;
             try
             {

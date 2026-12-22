@@ -8,7 +8,7 @@ using LibreMetaverse;
 namespace Halcyon.Testing
 {
     /// <summary>
-    /// A user store that can be made to fail, behaving as <c>MySQLUserData</c> does when its database is away (handoff brief 123 item L3): a <c>Read...</c> call throws, and the nullable <c>Get...</c> call logs and answers
+    /// A user store that can be made to fail, behaving as <c>MySQLUserData</c> does when its database is away: a <c>Read...</c> call throws, and the nullable <c>Get...</c> call logs and answers
     /// null, which is what every caller of it takes for "no such account". With <see cref="Fail"/> clear it answers from <see cref="Accounts"/> and <see cref="Agents"/>.
     /// </summary>
     public class FailableUserStore : DispatchProxy

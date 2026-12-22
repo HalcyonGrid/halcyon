@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Two copies of the grid pages behind one balancer with no affinity (ADR 0032, brief 39 stage 3 item 3): the in-process round-robin proxy of the headless
+    /// Two copies of the grid pages behind one balancer with no affinity (ADR 0032): the in-process round-robin proxy of the headless
     /// viewer tests sends each request to the copies in turn. The copies share one content folder, as two containers share a mount. What a balancer makes of
     /// them is the stated bounds: an edit to a page file is seen from both copies within <c>cache_seconds</c>, and the status each works out agrees, each copy
     /// asking the services once per <c>status_cache_seconds</c> whoever asks.

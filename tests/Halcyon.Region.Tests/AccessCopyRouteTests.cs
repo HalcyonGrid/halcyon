@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The route <c>/region2/access</c> (ADR 0050 point 4, handoff brief 63d-c stage C3): a <c>PUT</c> is a push of a neighbour's snapshot, a <c>GET /region2/access/&lt;holder&gt;/&lt;started&gt;/&lt;sequence&gt;</c> is the
+    /// The route <c>/region2/access</c> (ADR 0050 point 4): a <c>PUT</c> is a push of a neighbour's snapshot, a <c>GET /region2/access/&lt;holder&gt;/&lt;started&gt;/&lt;sequence&gt;</c> is the
     /// holder's version check. Every check of an interregion route, in the order of <c>ChatRelayEndpoint</c>'s: the grid key from the headers before the body is read (401), the body bound refused unread (413), the body
     /// read (400), the sender a neighbour by handle (403) and registered with the grid (403), no more than a few calls a second from one sender (429). Real regions on real sockets, a raw request by hand.
     /// </summary>

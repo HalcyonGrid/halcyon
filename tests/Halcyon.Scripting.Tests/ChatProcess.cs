@@ -20,7 +20,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What one simulator process holds of chat (handoff brief 110): its regions (full test scenes, each with its own HTTP server on a free port), the one <see cref="ChatModule"/> the process has for all of them,
+    /// What one simulator process holds of chat: its regions (full test scenes, each with its own HTTP server on a free port), the one <see cref="ChatModule"/> the process has for all of them,
     /// and a <see cref="WorldCommModule"/> (the listens) per region. Two of these are two processes on a grid; two regions of one of these are two regions co-hosted in a process. Avatars are mock clients that record
     /// the chat lines their viewers would show, and a listen records what it heard.
     /// </summary>

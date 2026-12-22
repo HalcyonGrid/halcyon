@@ -23,7 +23,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llReplaceEnvironment</c> (docs/environment.md "llReplaceEnvironment", brief 123 item B4), run through the real compiler, VM, shim and LSLSystemAPI against a region with the real permissions module and the
+    /// <c>llReplaceEnvironment</c> (docs/environment.md "llReplaceEnvironment"), run through the real compiler, VM, shim and LSLSystemAPI against a region with the real permissions module and the
     /// extended environment module: the call compiles with its signature, it puts a settings asset (a name in the script's own prim or a key the owner may name) on the region or a parcel as a viewer's change does,
     /// the script's OWNER needs the rights the viewers ask a person for, what <c>llSetEnvironment</c> layered survives, an environment can be removed, a wrong argument is a return value and a fixed phrase, and a loop is throttled.
     /// </summary>

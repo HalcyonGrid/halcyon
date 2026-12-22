@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What the viewer's AgentFOV and AgentHeightWidth messages may say (handoff brief 105 batch S1-3, SECURITY: the numbers are a viewer's own). The region keeps them on the presence for
+    /// What the viewer's AgentFOV and AgentHeightWidth messages may say (SECURITY: the numbers are a viewer's own). The region keeps them on the presence for
     /// <c>llGetCameraFOV</c>, <c>llGetCameraAspect</c> and <c>llWorldPosToHUD</c>; a value that is not a number, or a window with a zero side, is dropped and the old value stays, and the rest is
     /// held to a range no viewer's controls leave.
     /// </summary>

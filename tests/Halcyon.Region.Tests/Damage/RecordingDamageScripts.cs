@@ -10,7 +10,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// A script engine that records the damage events posted to prims (handoff brief 123 item B6 stage 3): each post with the prim it went to, and how many scripts the engine says it posted to. The test plays the
+    /// A script engine that records the damage events posted to prims: each post with the prim it went to, and how many scripts the engine says it posted to. The test plays the
     /// scripts: it reads and changes the batch through <see cref="DamagePost.Batch"/> and calls <see cref="DamagePost.Ended"/> as the engine does when a script's handler finished.
     /// </summary>
     public sealed class RecordingDamageScripts : IScriptModule

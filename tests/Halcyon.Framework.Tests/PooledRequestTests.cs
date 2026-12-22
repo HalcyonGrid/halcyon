@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// <see cref="PooledRequest"/> stands where the senders had an <see cref="HttpWebRequest"/> (handoff brief 123 item G5), so each thing the senders relied on is held here against a listener on the loopback
+    /// <see cref="PooledRequest"/> stands where the senders had an <see cref="HttpWebRequest"/>, so each thing the senders relied on is held here against a listener on the loopback
     /// address: what is on the wire, what a 3xx and a 4xx are, what a refused connection and a slow answer are, and that the calls to one peer share a connection whatever their time-outs.
     /// </summary>
     [TestFixture]

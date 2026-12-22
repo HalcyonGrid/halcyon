@@ -1,6 +1,6 @@
 # Wire goldens
 
-Two sets of recorded bytes. **XML-RPC** (below the line): what `Halcyon.Framework`'s `XmlRpcWire` puts on the wire (handoff brief 123, D1 part 3: XmlRpcCore 3.2 to 4.0). **LibreMetaverse and protobuf-net** (D1 part 4: LibreMetaverse 3.3.0 to 3.5.0 and protobuf-net 3.4.40 to 3.4.51), described next. Under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, a viewer parses what the region sends it, and stored objects and script state are read by the next release, so a library that sits under any of them must change no byte. Each set was recorded on the library it was written for (the commits before the upgrade) and passes unchanged on whatever library the code uses now.
+Two sets of recorded bytes. **XML-RPC** (below the line): what `Halcyon.Framework`'s `XmlRpcWire` puts on the wire (XmlRpcCore 3.2 to 4.0). **LibreMetaverse and protobuf-net** (LibreMetaverse 3.3.0 to 3.5.0 and protobuf-net 3.4.40 to 3.4.51), described next. Under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, a viewer parses what the region sends it, and stored objects and script state are read by the next release, so a library that sits under any of them must change no byte. Each set was recorded on the library it was written for (the commits before the upgrade) and passes unchanged on whatever library the code uses now.
 
 To record again, on purpose only: `HALCYON_GOLDEN_RECORD=1 dotnet test tests/Halcyon.WireGoldens.Tests`, then read `git diff` of this directory. A change in a recorded file is a change on the wire.
 
@@ -23,7 +23,7 @@ A contract added or a field added to one changes `_contracts.txt` and the contra
 
 # XML-RPC wire goldens
 
-What `Halcyon.Framework`'s `XmlRpcWire` puts on the wire and what it makes of the bytes it reads, recorded byte for byte (handoff brief 123, D1 part 3: XmlRpcCore 3.2 to 4.0). Under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, and a viewer parses the login answer strictly, so the library under `XmlRpcWire` must change nothing on the wire. The files were recorded on XmlRpcCore 3.2.0.2 (commits before the upgrade) and pass unchanged on whatever library `Halcyon.Framework` uses, except for the differences listed at the end.
+What `Halcyon.Framework`'s `XmlRpcWire` puts on the wire and what it makes of the bytes it reads, recorded byte for byte (XmlRpcCore 3.2 to 4.0). Under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, and a viewer parses the login answer strictly, so the library under `XmlRpcWire` must change nothing on the wire. The files were recorded on XmlRpcCore 3.2.0.2 (commits before the upgrade) and pass unchanged on whatever library `Halcyon.Framework` uses, except for the differences listed at the end.
 
 A struct built in a `Hashtable` has the order the `Hashtable` enumerates, which changes from process to process, so the recorded bytes have the members of every struct in name order (`Golden.SortMembers`) and every other byte exactly as sent. A struct built in an ordered collection (the `library` set) is recorded in its own order.
 

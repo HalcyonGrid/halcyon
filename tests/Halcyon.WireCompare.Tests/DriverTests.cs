@@ -115,7 +115,7 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// The driver's modes and commands (brief 51 stage C), against the fake viewer: attached to a viewer with and without the patch, started on <c>/wire</c> and on an argument, <c>stop</c>, <c>next</c>, <c>list</c> and <c>status</c>,
+    /// The driver's modes and commands, against the fake viewer: attached to a viewer with and without the patch, started on <c>/wire</c> and on an argument, <c>stop</c>, <c>next</c>, <c>list</c> and <c>status</c>,
     /// a command that is not one, a path where a scenario's name belongs, a viewer on Second Life or on a grid nobody named, and the log it leaves in the closed schema. Nothing here has met a real viewer.
     /// </summary>
     [TestFixture]
@@ -506,7 +506,7 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(h.Viewer.Chats, Is.Empty);
         }
 
-        // ---- No login of the tool's: the owner logs in, and the grid is looked at after that (F1, F2) ----
+        // ---- No login of the tool's: the owner logs in, and the grid is looked at after that ----
 
         [Test]
         public async Task An_unattended_driver_takes_no_step_before_the_owner_has_logged_in_and_then_looks_at_the_grid()

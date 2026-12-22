@@ -14,10 +14,10 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Bakes on Mesh (handoff brief 15, session 1; docs/bakes-on-mesh.md). A viewer that finds <c>BakesOnMeshEnabled</c> in the region's SimulatorFeatures bakes eleven slots
+    /// Bakes on Mesh (docs/bakes-on-mesh.md). A viewer that finds <c>BakesOnMeshEnabled</c> in the region's SimulatorFeatures bakes eleven slots
     /// (the entries 8 to 11, 19 and 20, and 40 to 44 for left arm, left leg and aux 1 to 3) and sends them as it always sent its bakes: the texture entry of an
     /// <c>AgentSetAppearance</c> with a cache id for each slot, and <c>AgentCachedTexture</c> asks first. The harness's client sends those packets itself, as the viewer's
-    /// source writes them (<c>LLAgent::sendAgentSetAppearance</c>, <c>LLAgentWearables::queryWearableCache</c>); what a viewer draws from them is the owner's check.
+    /// source writes them (<c>LLAgent::sendAgentSetAppearance</c>, <c>LLAgentWearables::queryWearableCache</c>); what a viewer draws from them is a manual check.
     /// </summary>
     [TestFixture]
     public class BakesOnMeshTests

@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llSignRSA</c> and <c>llVerifyRSA</c> of handoff brief 105 batch S1-2: signatures that .NET's own RSA verifies (and the other way round) for the digests it has, a SHA-224 round trip, the key
+    /// <c>llSignRSA</c> and <c>llVerifyRSA</c>: signatures that .NET's own RSA verifies (and the other way round) for the digests it has, a SHA-224 round trip, the key
     /// size bound, and the failure messages. Through the real compiler and VM where a script can carry the key (a PEM on one line: "Whitespace and newlines are ignored").
     /// </summary>
     [TestFixture]

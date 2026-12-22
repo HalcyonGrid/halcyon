@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 123, the owner's recording of 2026-12-21: after a region has had an archive loaded while it runs (the admin API's content load), an avatar walking on flat bare ground was lifted about 0.9 m, could
+    /// After a region has had an archive loaded while it runs (the admin API's content load), an avatar walking on flat bare ground was lifted about 0.9 m, could
     /// not stand and bobbed between two heights. The load puts a new terrain channel into the scene (<c>TerrainModule.LoadFromStream</c> sets <c>Scene.Heightmap</c>); the physics scene kept the channel it was
     /// given at start-up, which the character's below-the-ground check (<c>JoltCharacter.CheckAvatarNotBelowGround</c>), the prims' ground heights and the wind read.
     /// </summary>

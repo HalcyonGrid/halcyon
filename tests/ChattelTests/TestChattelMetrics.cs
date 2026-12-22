@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace ChattelTests {
 	/// <summary>
-	/// Chattel's instrument (docs/metrics.md, brief 45 stage B): one duration sample per source consulted, by operation, outcome and
+	/// Chattel's instrument (docs/metrics.md): one duration sample per source consulted, by operation, outcome and
 	/// source, and nothing per asset.
 	/// </summary>
 	[TestFixture]

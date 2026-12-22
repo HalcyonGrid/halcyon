@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// An avatar in transit takes nothing (review of the damage build, handoff brief 123 item B6, finding M1, ADR scripting/0010 point 3): a crossing or a teleport carries the health once, so damage applied after that would
+    /// An avatar in transit takes nothing (ADR scripting/0010 point 3): a crossing or a teleport carries the health once, so damage applied after that would
     /// be lost, and a death in the middle of it would start a second teleport. The gates ask for it at entry and at the settle, an open batch is dropped when a transit starts, and impact asks too.
     /// </summary>
     [TestFixture]

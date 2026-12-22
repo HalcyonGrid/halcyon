@@ -8,7 +8,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// The avatar keeps its momentum in the air, and a moving avatar delivers it (brief 79d stage 2, ADR physics/0008 items 3 and 4; the spike D2's numbers). Every way into falling keeps the avatar's
+    /// The avatar keeps its momentum in the air, and a moving avatar delivers it (ADR physics/0008 items 3 and 4, the spike D2's numbers). Every way into falling keeps the avatar's
     /// whole velocity vector; only gravity and the air model act on it; on landing the horizontal part carries on and the foot's friction stops it. The paths are compared with a point of the
     /// avatar's mass integrated in 1 ms steps under gravity and the avatar's drag (ADR physics/0007 item 3).
     /// </summary>
@@ -78,7 +78,7 @@ namespace Halcyon.Physics.Tests
             Vector3 ballistic = BallisticPath(r.p0, r.v0, MiddleBody.mass, 1f) - r.p0;
             Assert.That(r.moved.X, Is.EqualTo(ballistic.X).Within(0.8f), name + ": across after 1 s");
             Assert.That(r.moved.Z, Is.EqualTo(ballistic.Z).Within(0.8f), name + ": up after 1 s");
-            Assert.That(r.moved.X, Is.GreaterThan(9f), name + ": it did not fall from rest (it used to: 0 m across)");
+            Assert.That(r.moved.X, Is.GreaterThan(9f), name + ": it did not fall from rest");
         }
 
         [Test]
@@ -98,7 +98,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(r.moved.Z, Is.EqualTo(-9.07f).Within(0.5f), "it falls on at the dive's speed (from rest it would fall 1.2 m)");
         }
 
-        /// <summary>On landing the horizontal part carries on and the avatar brakes like a person, no key down: v^2 / (2 k mu g) after the landing (brief 111; it was the block's v^2 / (2 mu_k g)).</summary>
+        /// <summary>On landing the horizontal part carries on and the avatar brakes like a person, no key down: v^2 / (2 k mu g) after the landing.</summary>
         [Test]
         public void ALandingSlidesOnBythePushedAvatarsRuleOfTheFootsFriction()
         {
@@ -163,7 +163,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(landedX, Is.InRange(least, most), "landed beyond the edge (ballistic at 3.14 m/s over 3 m: 2.46 m)");
         }
 
-        /// <summary>A key held in the air no longer cancels what the avatar carries: a push given in the air with a key down keeps its speed (it was zeroed at the first move).</summary>
+        /// <summary>A key held in the air does not cancel what the avatar carries: a push given in the air with a key down keeps its speed.</summary>
         [Test]
         public void AKeyHeldInTheAirDoesNotCancelACarriedVelocity()
         {

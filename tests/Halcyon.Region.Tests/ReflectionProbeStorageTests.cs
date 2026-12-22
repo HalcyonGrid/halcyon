@@ -14,9 +14,9 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What a prim stores for a reflection probe (handoff brief 123 item B5, parity batch S1-8): the viewer's own extra parameter 0x90, nine bytes (an ambiance and a clip distance as little-endian floats, then
+    /// What a prim stores for a reflection probe: the viewer's own extra parameter 0x90, nine bytes (an ambiance and a clip distance as little-endian floats, then
     /// a flag byte), written between the animated mesh mark and the PBR materials and only when the prim is a probe, in the region database blob, the Thoosa snapshot (a crossing) and, as an element of its own
-    /// after every other, object XML. A prim that is no probe is stored byte for byte as it was (the golden values below are the ones the PBR storage tests hold, from the code before). A region of 10.0.x reads
+    /// after every other, object XML. A prim that is no probe is stored byte for byte as it was (the golden values below are the ones the PBR storage tests hold). A region of 10.0.x reads
     /// the parameter without harm, as one it does not keep (it skips an unknown type by its size), and saves the object without it.
     /// </summary>
     [TestFixture]

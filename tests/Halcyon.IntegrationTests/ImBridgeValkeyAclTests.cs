@@ -14,7 +14,7 @@ using StackExchange.Redis;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The bridge's own Valkey user (review of session B, finding 1a): the Compose overlay gives the bridge a user limited to the keys <c>halcyon:imrate:*</c> and <c>halcyon:probe:*</c> and to
+    /// The bridge's own Valkey user: the Compose overlay gives the bridge a user limited to the keys <c>halcyon:imrate:*</c> and <c>halcyon:probe:*</c> and to
     /// the few commands the shared-store library's counters use, so a bridge that is compromised cannot read or mint the admin API's tokens (<c>halcyon:token*</c>) or anything else the grid keeps in
     /// the store. This runs the shared store library and the rate counters as that user against a real Valkey started with the overlay's own rules, and tries what it must not be able to do.
     /// A drift test holds the rules here to the overlay file.
@@ -127,7 +127,7 @@ namespace Halcyon.IntegrationTests
             await admin.GetDatabase().StringSetAsync("halcyon:tokenid:abc", "x");
             await admin.GetDatabase().StringSetAsync("halcyon:invreg:abc", "x");
             await admin.GetDatabase().StringSetAsync("halcyon:throttle:abc", "1");
-            // The user server's registry of messaging servers (brief 35 stage 3) holds credentials (the messaging servers' keys): the bridge's user must not reach it, and is not widened for it.
+            // The user server's registry of messaging servers holds credentials (the messaging servers' keys): the bridge's user must not reach it, and is not widened for it.
             await admin.GetDatabase().StringSetAsync("halcyon:msgsrv:" + new string('a', 32), "{\"uri\":\"http://m.example\",\"sendkey\":\"k\",\"recvkey\":\"k\"}");
             await admin.GetDatabase().SortedSetAddAsync("halcyon:msgsrvidx:0", new string('a', 32), 1);
             using SharedStoreConnection bridge = OpenAsBridge();

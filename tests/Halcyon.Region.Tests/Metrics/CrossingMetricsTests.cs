@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Metrics
 {
     /// <summary>
-    /// The crossing instruments (handoff brief 63 stage 63a, docs/crossings.md, docs/metrics.md): a histogram of each phase of a crossing and of the whole of it, and a
+    /// The crossing instruments (docs/crossings.md, docs/metrics.md): a histogram of each phase of a crossing and of the whole of it, and a
     /// counter of crossings by kind and outcome. <see cref="CrossingTimer"/> is what the crossing code holds: it marks the end of each phase and then completes or fails.
     /// </summary>
     [TestFixture]
@@ -74,7 +74,7 @@ namespace Halcyon.Region.Tests.Metrics
         [Test]
         public void AnAvatarsPrepareIsRecordedInTwoHalvesAndAsTheirSum()
         {
-            // Handoff brief 63c-0: the leaving region's `prepare` of an avatar is split into `suspend` (to the physics suspend) and `flush` (the awaited flush of the circuit);
+            // The leaving region's `prepare` of an avatar is split into `suspend` (to the physics suspend) and `flush` (the awaited flush of the circuit);
             // ending the flush also records `prepare`, from the start, so that the metric every dashboard reads keeps its meaning.
             UUID id = UUID.Random();
             RegionMeasurements region = new RegionMeasurements(id, "Split");

@@ -14,8 +14,8 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The first run sheet exercises the stage's main feature (F9): no shipped scenario used to turn the viewer's per-update record on, so <c>run walk-wall</c> produced no <c>vrec</c> line and the report's Viewer updates section was empty.
-    /// The walking and the idle scenarios now switch it on at the start and off at the end, and a session of the fake viewer shows the whole chain: the driver log, the reduced signature and the comparer's section.
+    /// The first run sheet exercises the main feature: a shipped scenario must turn the viewer's per-update record on, or <c>run walk-wall</c> produces no <c>vrec</c> line and the report's Viewer updates section is empty.
+    /// The walking and the idle scenarios switch it on at the start and off at the end, and a session of the fake viewer shows the whole chain: the driver log, the reduced signature and the comparer's section.
     /// </summary>
     [TestFixture]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]

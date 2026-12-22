@@ -15,7 +15,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The client address behind a balancer, over real HTTP against real user server processes (brief 35 stage 2, ADR 0032). The test is the
+    /// The client address behind a balancer, over real HTTP against real user server processes (ADR 0032). The test is the
     /// "proxy": every call comes from the loopback address, and <c>X-Forwarded-For</c> says who "really" called.
     ///
     /// Four servers: <c>m_behind</c> lists 127.0.0.1 in <c>[UserServer] trusted_proxies</c> and trusts only 10.0.0.* (<c>trustednetworks.txt</c>), so a
@@ -63,7 +63,7 @@ namespace Halcyon.IntegrationTests
             m_behind = await TestGrid.StartUserServerOnly(Proxies("127.0.0.1"), directory =>
             {
                 TrustOnlyTenDotZeroDotZero(directory);
-                // A comment and a blank line (review F5): neither bans anyone.
+                // A comment and a blank line: neither bans anyone.
                 File.WriteAllText(Path.Combine(directory, "bans.txt"), "# banned addresses\n\n" + Banned + "\n   \n");
             }, console: true);
             m_stranger = await TestGrid.StartUserServerOnly(Proxies("192.0.2.1, 198.0.0.0/7"), TrustOnlyTenDotZeroDotZero);   // the /7 is there for the start-up warning
@@ -210,7 +210,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task OnTheUserServerOnlyTheLastOfTwoHeaderLinesIsSeen()
         {
-            // Review F2: the managed HttpListener keeps the last X-Forwarded-For line (verified here, against the real listener). A proxy that puts its own
+            // The managed HttpListener keeps the last X-Forwarded-For line (verified here, against the real listener). A proxy that puts its own
             // line last, or merges into one, is read correctly; the line before it is not seen at all.
             Hashtable data = new Hashtable { { "avatar_uuid", m_user.ToString() } };
 
@@ -223,7 +223,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task TheClientsOwnLeftSideOfAnAppendedHeaderCannotHideItFromTheBanList()
         {
-            // Review F1: 40 junk entries and 1,100 characters of padding written by the client, then the address the proxy appended.
+            // 40 junk entries and 1,100 characters of padding written by the client, then the address the proxy appended.
             string junk = string.Join(", ", Enumerable.Repeat("unknown", 40));
             string padded = "10.0.0.7" + new string(' ', 1100);
 
@@ -405,7 +405,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AnIPv6ClientsLoginHistoryRowIsStoredWhole()
         {
-            // Review F3: LoginHistory.session_ip was varchar(16) and UpdateLoginHistory writes the same address; the row was lost or cut.
+            // LoginHistory.session_ip is varchar(45) and UpdateLoginHistory writes the same address; the row is neither lost nor cut.
             Guid user = await m_behind.CreateUser("Hist", "Ory" + Guid.NewGuid().ToString("N").Substring(0, 10), Password);
             string last = "";
             using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))

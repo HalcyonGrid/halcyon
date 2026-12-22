@@ -11,7 +11,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
 {
     /// <summary>
     /// The <c>offlines</c> table, which the website toolkit's offline page writes: it inserts the offline message's
-    /// <c>binaryBucket</c> (base64 text) verbatim as a quoted string and reads the column back as text (brief 33).
+    /// <c>binaryBucket</c> (base64 text) verbatim as a quoted string and reads the column back as text.
     /// A canary: the column has to take a group notice's whole bucket, which the first release's varchar(45) did not.
     /// </summary>
     [TestFixture]
@@ -59,7 +59,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             }
         }
 
-        // Brief 37 stage 2: the built-in service extends this table (core upgrade 6), and the page keeps working against it.
+        // The built-in service extends this table (core upgrade 6), and the page keeps working against it.
 
         /// <summary>
         /// The toolkit's own connection: MySQL's three-byte utf8 (hypothesis H2). MySqlConnector ignores a <c>CharSet=</c> in the connection string and always
@@ -280,7 +280,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             {
                 ToolkitOfflineStatements.Message message = new ToolkitOfflineStatements.Message { ToAgentId = agent, Text = "Hi \U0001F600" };
                 using (MySqlCommand insert = new MySqlCommand(ToolkitOfflineStatements.Insert(message), connection))
-                    Assert.Throws<MySqlException>(() => insert.ExecuteNonQuery(), "unchanged: the page's connection is the limit, not the table (brief 42)");
+                    Assert.Throws<MySqlException>(() => insert.ExecuteNonQuery(), "unchanged: the page's connection is the limit, not the table");
             }
         }
     }

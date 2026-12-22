@@ -30,7 +30,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The content routes and the estates routes of handoff brief 43 stage 3 against the real simulator, the real grid servers and MySQL, with the admin API's tokens in a Valkey container: an archive an
+    /// The content routes and the estates routes against the real simulator, the real grid servers and MySQL, with the admin API's tokens in a Valkey container: an archive an
     /// administrator put in the content folder is listed, loaded into a region as a job whose events are watched to the end, and saved under a second name with the same objects; a save over an
     /// existing name is <c>409 file_exists</c> and leaves the file as it was, a missing name is <c>404 file_not_found</c>, a name with a separator, a drive letter, a line break or a NUL is
     /// <c>400 invalid_file_name</c> and touches nothing; a cancelled save leaves nothing under its name; the audit line carries the file name and never the folder's path. The estate routes are

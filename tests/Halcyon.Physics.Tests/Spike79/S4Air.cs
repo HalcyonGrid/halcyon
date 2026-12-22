@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// Brief 79 part 1, spike S4: is one air model (<see cref="AirModel"/>) stable and cheap? Bare Jolt world, Jolt's damping off.
+    /// Is one air model (<see cref="AirModel"/>) stable and cheap? Bare Jolt world, Jolt's damping off.
     /// Prints; asserts nothing.
     /// </summary>
     [TestFixture, Explicit, Category("Spike79")]

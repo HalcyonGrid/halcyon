@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// The order a stop runs in (docs/service-host.md, "Shutdown"), which the shared store of brief 34 relies on: the listeners stop first and
+    /// The order a stop runs in (docs/service-host.md, "Shutdown"), which the shared store relies on: the listeners stop first and
     /// the requests in flight finish, and only then do the hosted services a service added through <c>ConfigureServices</c> stop, in the reverse
     /// order they started. So a store connection is still open for a request that is being answered while the process stops, and is released
     /// after it.

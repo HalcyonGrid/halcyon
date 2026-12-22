@@ -7,7 +7,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// What was one copy's memory is a row of <c>gridsettings</c> (ADR 0037, handoff brief 43 stage 2, the owner's decisions of 2026-11-17): the grid server's registration switch and the user server's two
+    /// What was one copy's memory is a row of <c>gridsettings</c> (ADR 0037): the grid server's registration switch and the user server's two
     /// location lists. Two "copies" over one table with a clock the test moves: what one writes the other reads within the cache, nothing is lost by a restart (a new object over the same table), no row is
     /// the configuration, and a database that cannot answer keeps the last value in force.
     /// </summary>

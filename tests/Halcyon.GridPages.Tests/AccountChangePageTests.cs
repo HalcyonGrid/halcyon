@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The account page's forms that change something, and the guards on them (ADR 0051 decision 11, brief 123 item C4 stage 3): change the password, accept the terms, make, revoke and clear an invitation code. Each is
+    /// The account page's forms that change something, and the guards on them (ADR 0051 decision 11): change the password, accept the terms, make, revoke and clear an invitation code. Each is
     /// a <c>POST</c> with the session's anti-forgery value in the form (compared in fixed time), from this site's own origin, with <b>the password asked again</b>; a request that fails one of those changes nothing and gets
     /// the page back. The pages never say who the resident is in a call: the session value goes to the account service and the account service finds the account. The account service is a stand-in that applies a change
     /// only for a live session and the right password.

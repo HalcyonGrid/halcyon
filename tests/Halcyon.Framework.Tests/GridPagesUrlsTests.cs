@@ -9,7 +9,7 @@ using Halcyon.Framework.Communications.Services;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The addresses of the grid's own pages that <c>get_grid_info</c> and <c>SimulatorFeatures</c> publish (brief 39 decision 6): filled from
+    /// The addresses of the grid's own pages that <c>get_grid_info</c> and <c>SimulatorFeatures</c> publish: filled from
     /// <c>[GridPages] public_url</c>, and an explicit <c>[GridInfo]</c> key always wins.
     /// </summary>
     [TestFixture]
@@ -187,7 +187,7 @@ namespace Halcyon.Framework.Tests
                 Assert.That(document.SelectSingleNode("/gridinfo/" + key), Is.Null, key);
         }
 
-        // The viewer's "create account" link: register (ADR 0051 decision 4.2, brief 123 item C1 stage 2)
+        // The viewer's "create account" link: register (ADR 0051 decision 4.2)
 
         private static XmlDocument GridInfoOf(string toml, Func<IReadOnlyList<string>> modes = null)
         {
@@ -211,7 +211,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(document.SelectSingleNode("/gridinfo/register").InnerText, Is.EqualTo("https://grid.example/pages/signup"));
         }
 
-        // The viewer's "forgot password" link: password (ADR 0051 decision 9.5, brief 123 item C3 stage 2)
+        // The viewer's "forgot password" link: password (ADR 0051 decision 9.5)
 
         [TestCase("channels = [\"operator_code\"]")]
         [TestCase("channels = \"operator_code\"")]
@@ -261,7 +261,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(GridPagesUrls.ForGridInfo(Config("[PasswordReset]\nchannels = [\"operator_code\"]\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n")).Added.Keys, Is.EquivalentTo(AllFive), "the five page keys are as they were");
         }
 
-        // The resident's account page: account (ADR 0051, the note of 2026-12-15, brief 123 item C6)
+        // The resident's account page: account (ADR 0051, the note of 2026-12-15)
 
         [Test]
         public void WithTheSignInPageOnAndAPublicUrlAccountIsTheAccountPage()

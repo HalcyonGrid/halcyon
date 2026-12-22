@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The writers of a whole row in the core database name their columns (handoff brief 123 item G4, ADR 0047). Each used to be a <c>REPLACE INTO</c>, which deletes the row and inserts it again:
+    /// The writers of a whole row in the core database name their columns (ADR 0047). Each used to be a <c>REPLACE INTO</c>, which deletes the row and inserts it again:
     /// a column the statement did not name went back to its default, and a column a later minor added would have too, so a table with such a writer could not gain one. Each is now
     /// <c>INSERT INTO t (columns) VALUES (...) ON DUPLICATE KEY UPDATE column = VALUES(column), ...</c>. These tests take the statements apart without a server and check, for each: it names every
     /// column its table has in the schema dump (but for the ones listed as not written, and why), it updates every column it names but the key, and it writes each column the value the REPLACE it

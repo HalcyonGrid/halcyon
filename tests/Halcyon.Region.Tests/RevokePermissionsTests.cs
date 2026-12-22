@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// "Stop Animating Me" (handoff brief 123 item B9b): a viewer takes back the animation permissions it gave. Firestorm sends <c>RevokePermissions</c> with the region's id as the object and the two animation
+    /// "Stop Animating Me": a viewer takes back the animation permissions it gave. Firestorm sends <c>RevokePermissions</c> with the region's id as the object and the two animation
     /// permission bits (PERMISSION_TRIGGER_ANIMATION and PERMISSION_OVERRIDE_ANIMATIONS), after it stopped every animation and sent an <c>AgentAnimation</c> with a null animation to reset the overrides; its
     /// Animation Explorer sends an object's id. Only the avatar's own viewer can take back what the avatar gave, so the packet's agent and session must be the circuit's. The region clears the bits from every
     /// script that holds them from this avatar (an object named by the packet: that object only; the region's id: every object that is not worn by the avatar, as the wiki says), leaves every other bit and
@@ -417,7 +417,7 @@ namespace Halcyon.Region.Tests
             Assert.That(Mask(o), Is.EqualTo(TriggerAnimation | OverrideAnimations));
         }
 
-        // ---- the cost: one region-wide revoke a second for each avatar (the review of item B9b)
+        // ---- the cost: one region-wide revoke a second for each avatar
 
         private long m_clock = 5000000000L;
 

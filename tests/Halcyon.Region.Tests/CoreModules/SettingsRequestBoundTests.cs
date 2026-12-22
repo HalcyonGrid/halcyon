@@ -11,7 +11,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The bound on what a settings or environment capability reads (handoff brief 16 review): each handler a resident posts a document to carries a <c>MaxRequestBytes</c>, asserted on the
+    /// The bound on what a settings or environment capability reads: each handler a resident posts a document to carries a <c>MaxRequestBytes</c>, asserted on the
     /// handler object after the capabilities are registered, so removing an initialiser fails here and not in front of a hostile client.
     /// </summary>
     [TestFixture]

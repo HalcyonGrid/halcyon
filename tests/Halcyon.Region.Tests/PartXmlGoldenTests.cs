@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The object XML of a prim with none of the 10.1 additions, recorded on the 10.0 line's code before damage and health were added to a prim (handoff brief 123 item B6 stage 1, ADR 0047 point 3): a later
+    /// The object XML of a prim with none of the 10.1 additions, recorded on the 10.0 line's code before damage and health were added to a prim (ADR 0047 point 3): a later
     /// build writes these very bytes for such a prim, in both forms. To record again, on purpose only: <c>HALCYON_GOLDEN_RECORD=1</c>, then read <c>git diff</c> of the fixture.
     /// </summary>
     [TestFixture]

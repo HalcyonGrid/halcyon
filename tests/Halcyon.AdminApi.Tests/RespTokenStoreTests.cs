@@ -163,7 +163,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Validate_AProcessClockBehindTheServerDoesNotExtendTheCap()
         {
-            // Review M4: lifetimes are on the server's clock, so a process ten minutes behind must neither refresh a token's
+            // Lifetimes are on the server's clock, so a process ten minutes behind must neither refresh a token's
             // expiry past its cap nor accept it after the cap.
             using RespTokenStore behind = RespTokenStore.Connect(m_connection + Timeouts, new SkewedClock(TimeSpan.FromMinutes(-10)));
             IssuedToken capped = await behind.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromMinutes(60), lifetime: TimeSpan.FromMinutes(30)));
@@ -234,7 +234,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task RevokeAll_NeverLowersAMarkerAlreadyAhead()
         {
-            // The marker another call wrote, or one written before the server's clock stepped back (review M1).
+            // The marker another call wrote, or one written before the server's clock stepped back.
             Guid user = Guid.NewGuid();
             long ahead = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
             await Inspect.StringSetAsync("halcyon:notbefore:" + user.ToString("D"), ahead);
@@ -248,7 +248,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task RevokeAll_AMarkerWrittenBetweenTheReadAndTheWriteIsNotLowered()
         {
-            // Review F7: the property the old concurrent test claimed to hold and did not (it passed against a plain SET). Another
+            // Another
             // writer lands a later marker after this call has read the clock and the marker and before it writes: the write must
             // notice, and the marker in force must stay the later one.
             RespTokenStore store = (RespTokenStore)Store;
@@ -305,7 +305,7 @@ namespace Halcyon.AdminApi.Tests
         public async Task Throttle_AReadOfACounterWithoutAnExpiryDoesNotKeepItForever()
         {
             // A counter that lost its expiry (an older version, or a write cut short) must not lock a name out for good
-            // when the caller only reads it at the limit (review M3).
+            // when the caller only reads it at the limit.
             string key = "name:" + Guid.NewGuid().ToString("N");
             await Inspect.StringSetAsync("halcyon:throttle:" + key, 50);
 
@@ -330,7 +330,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Connect_WarnsWhenTheServerMayEvictMarkers()
         {
-            // Review M5: an evicted not-valid-before marker un-revokes tokens, so a server that evicts keys is worth a warning.
+            // An evicted not-valid-before marker un-revokes tokens, so a server that evicts keys is worth a warning.
             using ConnectionMultiplexer admin = await ConnectionMultiplexer.ConnectAsync(m_connection + ",allowAdmin=true");
             IServer server = admin.GetServer(admin.GetEndPoints().Single());
             string before = null;

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// "May avatar X occupy global position P?" (ADR 0050 point 3, handoff brief 63d-c stage C2). In this region: today's checks. In a neighbour this region holds a current copy of: the same rules evaluated on the copy.
+    /// "May avatar X occupy global position P?" (ADR 0050 point 3). In this region: today's checks. In a neighbour this region holds a current copy of: the same rules evaluated on the copy.
     /// Anywhere else (no region there, no copy, a position deeper than the band): refused. Two regions in one process, the holder to the west of the owner, the copy handed over by the test (no transport in this stage).
     /// </summary>
     [TestFixture]
@@ -31,7 +31,7 @@ namespace Halcyon.Region.Tests
             m_owner.Dispose();
         }
 
-        /// <summary>The holder takes the owner's snapshot as its copy (what a push does in stage C3).</summary>
+        /// <summary>The holder takes the owner's snapshot as its copy (what a push does).</summary>
         private void HoldTheOwnersCopy(AccessSnapshot snapshot = null)
         {
             m_holder.Scene.AccessCopies.Set(m_owner.Handle, snapshot ?? m_owner.Scene.BuildAccessSnapshot(-1, 0));

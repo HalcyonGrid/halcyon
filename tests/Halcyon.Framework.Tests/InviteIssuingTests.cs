@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Making a code, for an operator's route and a resident's page alike (ADR 0051 decision 5.2, owner 2026-12-08): one use and one week unless said otherwise, a number of uses or unlimited, a lifetime from one hour with no
+    /// Making a code, for an operator's route and a resident's page alike (ADR 0051 decision 5.2): one use and one week unless said otherwise, a number of uses or unlimited, a lifetime from one hour with no
     /// upper limit or none at all, an optional label, an optional name the code is for. The code is returned once; the store gets its hash and nothing it could be read back from.
     /// </summary>
     [TestFixture]

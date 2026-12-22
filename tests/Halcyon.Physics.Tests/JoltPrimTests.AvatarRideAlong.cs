@@ -5,8 +5,8 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// A ride and its standing riders cross together (ADR 0050 points 6 and 7, handoff brief 63d-c stage C5): the object's physics and its riders' characters are suspended in one command (no step runs with one suspended and
-    /// the other not), resumed in one, and put back inside by one displacement. The model of a rider is brief 79d's and is not changed here.
+    /// A ride and its standing riders cross together (ADR 0050 points 6 and 7): the object's physics and its riders' characters are suspended in one command (no step runs with one suspended and
+    /// the other not), resumed in one, and put back inside by one displacement. The model of a rider is the riding rule's and is not changed here.
     /// </summary>
     public partial class JoltPrimTests
     {

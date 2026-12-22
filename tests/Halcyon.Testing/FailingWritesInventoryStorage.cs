@@ -8,7 +8,7 @@ using Halcyon.Framework;
 namespace Halcyon.Testing
 {
     /// <summary>
-    /// A decorator for tests (handoff brief 36): reads, and the writes it is not told to fail, pass through to the wrapped
+    /// A decorator for tests: reads, and the writes it is not told to fail, pass through to the wrapped
     /// storage; while <see cref="FailWrites"/> is true, or for a write <see cref="FailOnly"/> names, the write throws the
     /// <see cref="InventoryWriteFailedException"/> the real storage throws when its transaction does not commit
     /// (<see cref="FailureMessage"/>) and changes nothing. A test double with one purpose: the real storage is exercised
@@ -42,8 +42,7 @@ namespace Halcyon.Testing
 
         /// <summary>
         /// When true, a failing write is made and then reported as failed: a transaction whose commit was lost on the way back
-        /// (the connection dropped after the server committed). The limit "a throw may still have committed" (review of brief 36,
-        /// A6): the tests that use it pin which way each caller goes, and none may lose a no-copy item.
+        /// (the connection dropped after the server committed). The limit "a throw may still have committed": the tests that use it pin which way each caller goes, and none may lose a no-copy item.
         /// </summary>
         public bool CommitThenThrow { get; set; }
 

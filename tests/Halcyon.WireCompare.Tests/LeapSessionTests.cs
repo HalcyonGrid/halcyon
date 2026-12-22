@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The LEAP framing and conversation (brief 51 stage C) against the fake viewer and against bytes built by hand: the first message, requests and their replies matched by id, the deferred reply, events to a bounded queue,
+    /// The LEAP framing and conversation against the fake viewer and against bytes built by hand: the first message, requests and their replies matched by id, the deferred reply, events to a bounded queue,
     /// a timeout, and a viewer that misbehaves (an oversized frame, a frame that is not LLSD, a truncated frame, a flood of replies nobody asked for) without the driver growing or hanging.
     /// </summary>
     [TestFixture]

@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Database.Tests
 {
     /// <summary>
-    /// The <c>major</c> row of <c>schema_version</c> and the session's lock wait (ADR 0047 points 2 and 8, handoff brief 65 R3): <c>--init</c> and <c>--upgrade</c> record the tool's
+    /// The <c>major</c> row of <c>schema_version</c> and the session's lock wait (ADR 0047 points 2 and 8): <c>--init</c> and <c>--upgrade</c> record the tool's
     /// product major; <c>--upgrade</c> refuses a database whose recorded major is above its own; a database with no <c>major</c> row counts as 10; an upgrade does not queue behind a long
     /// transaction. The paths that reach a server are in Halcyon.IntegrationTests (HalcyonDatabaseToolTests.MajorRecord).
     /// </summary>

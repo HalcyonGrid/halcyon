@@ -1,4 +1,4 @@
-// Linkset data (brief 105 batch S2-1): the thirteen functions (table indexes 606 to 618), the linkset_data event and the ten LINKSETDATA_* constants, each used once.
+// Linkset data: the thirteen functions (table indexes 606 to 618), the linkset_data event and the ten LINKSETDATA_* constants, each used once.
 list gList;
 integer gInt;
 string gString;

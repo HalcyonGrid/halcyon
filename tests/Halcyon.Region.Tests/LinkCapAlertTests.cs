@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 85 item 3 on the region's side: a physical object linked past the 256-hull cap stays physical (its children past the cap are in the link set and out of the body), and its owner hears of it
+    /// On the region's side: a physical object linked past the 256-hull cap stays physical (its children past the cap are in the link set and out of the body), and its owner hears of it
     /// once per link, with the count, and the group's physical flag says what the engine does (the old handler cleared the flag and told the engine nothing, so a body that fell was ticked as not
     /// physical). Making a set that is too complex physical is still refused whole, and that does clear the flag.
     /// </summary>

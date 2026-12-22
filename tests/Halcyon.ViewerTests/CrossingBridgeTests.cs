@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Walking over the border on the seed world's two bridges (handoff: the crossing bridge of the owner's request of 2026-11-19). Two regions next to each other are started with the seed world's
+    /// Walking over the border on the seed world's two bridges. Two regions next to each other are started with the seed world's
     /// own archives (<c>Halcyon.SeedBuilder</c> writes them, as <c>mise run seed:build</c> does): region A and region B, with the trench under the border, the border path (tiles that each region owns
     /// and that meet at the border) at y = 128, and the crossing bridge (two overlapped planks, one in each region, the one in B transparent) at y = 122. A headless viewer logs in in region A, walks east
     /// over the border and back, at walking pace and at running pace, once along each bridge, with the viewer's own movement controls, and records every update of its avatar's position.

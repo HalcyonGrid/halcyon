@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A ride's first hop (ADR 0048 points 1, 2, 3, 4 and 10; A8 stage 1): a vehicle crosses first and its riders after it, and at the <b>acceptance</b> of an acknowledged ride whose vehicle is here, the region entered
+    /// A ride's first hop (ADR 0048 points 1, 2, 3, 4 and 10): a vehicle crosses first and its riders after it, and at the <b>acceptance</b> of an acknowledged ride whose vehicle is here, the region entered
     /// makes the rider <b>held</b>: a root presence, seated, shown to the other viewers, with a stand-in client of the region's own in place of the viewer's, whose circuit is parked. The viewer's
     /// <c>CompleteAgentMovement</c> takes the held avatar over: the parked client is the avatar's again and the viewer-facing half of an arrival runs, and nothing changes for scripts or other viewers. A cancel before
     /// the commit undoes the hold; the 30 s, a log-off from the grid and a kick end the session as a logout looks.
@@ -665,7 +665,7 @@ namespace Halcyon.Region.Tests
         }
 
 
-        // ---- the review of stage 1 ----------------------------------------------------------------------------------------------------------
+        // ---- the held ride's edge cases ----------------------------------------------------------------------------------------------------------
 
         /// <summary>Makes the hold block at its start until <paramref name="release"/> is set; <paramref name="entered"/> is set when it got there.</summary>
         private void MakeTheHoldSlow(ManualResetEventSlim entered, ManualResetEventSlim release)
@@ -958,7 +958,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.HeldSlotsInUse, Is.EqualTo(0));
         }
 
-        // ---- the vehicle crosses on with its held rider (ADR 0048 points 1 and 3; A8 stage 2) --------------------------------------------------------
+        // ---- the vehicle crosses on with its held rider (ADR 0048 points 1 and 3) --------------------------------------------------------
 
         private readonly List<Scene> _others = new List<Scene>();
         private LocalInterregionComms _local;

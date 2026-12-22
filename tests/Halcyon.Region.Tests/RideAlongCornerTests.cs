@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A ride that crosses near a corner of the region with a rider over the third region (ADR 0050 point 14, handoff brief 63d-c stage C7): four regions, the one left and its east, north and north-east neighbours, each
+    /// A ride that crosses near a corner of the region with a rider over the third region (ADR 0050 point 14): four regions, the one left and its east, north and north-east neighbours, each
     /// with its copy of its edge in the region left. A rider outside the region is allowed or not by the copy of the region that owns the place it stands at, not by the copy of the region the ride crosses into.
     /// </summary>
     [TestFixture]

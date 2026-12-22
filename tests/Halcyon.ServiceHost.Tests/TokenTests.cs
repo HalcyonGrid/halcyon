@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Halcyon.ServiceHost.Tests
 {
-    /// <summary>The region token (brief 37 stage 1 item 1d; decision 18).</summary>
+    /// <summary>The region token.</summary>
     [TestFixture]
     public class TokenTests
     {

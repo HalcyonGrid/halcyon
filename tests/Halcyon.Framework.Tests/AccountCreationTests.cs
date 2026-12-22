@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The one function that makes an account (ADR 0051 decision 3.1, brief 123 item C1 stage 2): the body of <c>POST /v1/users</c> moved into the framework, called by the admin API, the console's <c>create user</c> and sign-up.
+    /// The one function that makes an account (ADR 0051 decision 3.1): the body of <c>POST /v1/users</c> moved into the framework, called by the admin API, the console's <c>create user</c> and sign-up.
     /// Each way it can refuse is one outcome and costs no hash; a name is stored composed; sign-up's call cannot ask for the override of a reserved name or set an email.
     /// </summary>
     [TestFixture]

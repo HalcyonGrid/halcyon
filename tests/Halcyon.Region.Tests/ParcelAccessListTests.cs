@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A parcel's pass and ban lists (handoff brief 123 item L1): the helpers of <see cref="LandData"/> that find an entry by its agent and its list (the entry is a struct with no <c>Equals</c> of its own),
+    /// A parcel's pass and ban lists: the helpers of <see cref="LandData"/> that find an entry by its agent and its list (the entry is a struct with no <c>Equals</c> of its own),
     /// the time an entry stops counting, what a viewer is sent of the lists, the eject-and-ban of the parcel's owner, and the form an entry has in the region database (the database itself:
     /// <c>LandAccessListStoreTests</c>).
     /// </summary>

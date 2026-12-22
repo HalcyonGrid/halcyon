@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// No code of Halcyon writes a whole row with a <c>REPLACE INTO</c> or an insert that names no columns (handoff brief 123 item G4, ADR 0047 point 2). A <c>REPLACE</c> deletes the row and inserts it
+    /// No code of Halcyon writes a whole row with a <c>REPLACE INTO</c> or an insert that names no columns (ADR 0047 point 2). A <c>REPLACE</c> deletes the row and inserts it
     /// again, so it resets every column it does not name, a column a later minor adds included; an insert with no column list fails the moment its table gains a column. Either one stops a table from
     /// ever gaining a column, so a writer says <c>INSERT INTO t (c1, c2) VALUES (...) ON DUPLICATE KEY UPDATE c2 = VALUES(c2)</c> (<c>NamedColumnUpsert</c> builds it). The scan reads every C# file under <c>src</c>
     /// and <c>tools</c>: SQL is read across string concatenations (<c>"insert into t " + "values"</c>), a variable in the middle of a statement stands for a name, and a comment is not code.

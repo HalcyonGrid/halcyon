@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Scripting.Tests
 {
-    /// <summary>The two throttles of the giving and teleport batch (brief 123 item B3): the transfer throttle of <c>llGiveAgentInventory</c> and <c>llTransferOwnership</c>, and the teleport throttle.</summary>
+    /// <summary>The two throttles of the giving and teleport batch: the transfer throttle of <c>llGiveAgentInventory</c> and <c>llTransferOwnership</c>, and the teleport throttle.</summary>
     [TestFixture]
     public class GiftAndTeleportLimiterTests
     {

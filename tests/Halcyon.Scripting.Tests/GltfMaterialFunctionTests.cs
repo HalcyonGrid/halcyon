@@ -26,7 +26,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// <c>PRIM_RENDER_MATERIAL</c>, the four <c>PRIM_GLTF_*</c> rules, <c>llSetRenderMaterial</c>, <c>llSetLinkRenderMaterial</c>, <c>llGetRenderMaterial</c>, <c>llSetLinkGLTFOverrides</c> and
-    /// <c>llIsLinkGLTFMaterial</c> (handoff brief 17 stage f, ADR 0042 point 7), run through the real compiler, VM, shim and LSLSystemAPI against a region: what each does at a normal value, at its range
+    /// <c>llIsLinkGLTFMaterial</c> (ADR 0042 point 7), run through the real compiler, VM, shim and LSLSystemAPI against a region: what each does at a normal value, at its range
     /// ends and beyond them, with <c>""</c> and <c>NULL_KEY</c>, on one face and on <c>ALL_SIDES</c>, on a link; which material a script may name (the name of a material item in its own prim's contents,
     /// or a key the linkset already holds, or the blank material, and nothing else); the invariants of the apply path; the delays; and that a loop of changes is coalesced for the viewers. The model
     /// is <c>AnimatedObjectFunctionTests</c>; what the pages say is in <c>docs/pbr-materials.md</c> "What a script sees".
@@ -1140,7 +1140,7 @@ default { state_entry() {
             Assert.That(chat.Debug, Has.Count.EqualTo(1));
         }
 
-        // ---- the viewers are told, and a loop is coalesced (stage 17e)
+        // ---- the viewers are told, and a loop is coalesced
 
         private MockClientAPI Observer(params SceneObjectPart[] seen)
         {
@@ -1216,7 +1216,7 @@ default { state_entry() {
             Assert.That(root.FullUpdateCounter, Is.GreaterThan(updates), "a full update with the extra data goes to the viewers that have the prim");
         }
 
-        // ---- the cost of a call (brief 17 review, finding 7): one read of the store for each distinct key a call names, not one for each rule
+        // ---- the cost of a call: one read of the store for each distinct key a call names, not one for each rule
 
         [Test]
         public void OneCallWithTenRenderMaterialRulesNamingOneHeldItemReadsTheStoreOnceAndTwoCallsReadItTwice()

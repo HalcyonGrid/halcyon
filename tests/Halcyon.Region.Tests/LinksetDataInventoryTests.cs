@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Linkset data through inventory (handoff brief 105 batch S2-1, ADR scripting/0003 point 9 and test plan item 5), in an in-process scene: what a take, a take copy, a coalesced take and a return store
+    /// Linkset data through inventory (ADR scripting/0003 point 9 and test plan item 5), in an in-process scene: what a take, a take copy, a coalesced take and a return store
     /// is the scene's own serialization of the object (the asset <c>CopyItemsToFolder</c> makes, and the one a return makes for each owner), and what a rez from inventory or from an object's contents
     /// (<c>llRezObject</c>: <c>Scene.RezObject</c>) reads back. Each test serializes as the take does, stores the asset in the scene's asset cache, rezzes it through the scene's rez path and asks the
     /// rezzed object for its store. The inventory folders and the item bookkeeping of a take are not part of this (they need an inventory service); the storing of the item is not what carries the data.

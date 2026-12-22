@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The gate's repair (ADR 0050 point 3, handoff brief 63d-c stage C2). <c>Scene.IncomingChildAgentDataUpdate2</c> made the parcel check of an arriving avatar on foot at its arriving position, and a position outside
+    /// The gate's repair (ADR 0050 point 3). <c>Scene.IncomingChildAgentDataUpdate2</c> made the parcel check of an arriving avatar on foot at its arriving position, and a position outside
     /// 0 to 256 finds no parcel, which the check reads as "allowed": an avatar sent across at x = -0.5 entered with no parcel check at all. The check is now made at the position clamped into the region, so the parcel at
     /// the edge answers for it. A seated arrival is unchanged.
     /// </summary>

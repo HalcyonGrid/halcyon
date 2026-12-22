@@ -5,7 +5,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// <c>llGetEnv</c> keys that name a grid or a product (ADR 0039, brief 46 stage B). LSL behaviour is a contract (AGENTS.md rule 6):
+    /// <c>llGetEnv</c> keys that name a grid or a product (ADR 0039). LSL behaviour is a contract (AGENTS.md rule 6):
     /// the <c>inworldz</c> key is an old key scripts may still ask, and keeps its answer on every grid it answered "1" on; <c>halcyon</c> is the key for this product, and
     /// the grid's names default to Halcyon.
     /// </summary>
@@ -27,7 +27,7 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>
-        /// The version rows (handoff brief 65 R1, an LSL behaviour change under AGENTS.md rule 6): <c>sim_version</c> is major.minor.patch, three fields
+        /// The version rows (an LSL behaviour change under AGENTS.md rule 6): <c>sim_version</c> is major.minor.patch, three fields
         /// where it had four (the fourth was the days since 2000-01-01); <c>short_version</c> and <c>long_version</c> are the same text, and carry no R-revision.
         /// </summary>
         [Test]
@@ -71,7 +71,7 @@ namespace Halcyon.Region.Tests
 
         /// <summary>
         /// The old key keeps answering "1" wherever it did on a grid that set nothing (a script may gate on <c>llGetEnv("inworldz") == "1"</c>):
-        /// an unset <c>gridmanagement</c> is the default grid, which used to be InWorldz and is Halcyon now.
+        /// an unset <c>gridmanagement</c> is the default grid, which is Halcyon.
         /// </summary>
         [Test]
         public void TheOldInWorldzKeyStillAnswersOneOnAGridThatSetNothing()

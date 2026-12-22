@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The <c>legacy</c> offline upstream (brief 41 decision 5): the website toolkit's page, which speaks the region's XML protocol. <c>SaveMessage</c> and <c>RetrieveMessages</c> are
+    /// The <c>legacy</c> offline upstream: the website toolkit's page, which speaks the region's XML protocol. <c>SaveMessage</c> and <c>RetrieveMessages</c> are
     /// POSTed on <b>unchanged</b> (the same bytes, <c>text/xml</c>, the path appended to the configured address) and the page's answer is the answer; the bridge adds a phone copy for
     /// an IM it can take, and never stores a body of its own. A page that does not answer leaves the bridge to answer for itself.
     /// </summary>

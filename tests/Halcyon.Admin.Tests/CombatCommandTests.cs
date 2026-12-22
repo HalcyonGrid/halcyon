@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// <c>running-region combat-show</c> and <c>running-region combat</c> (handoff brief 123 item B6 stage 5, ADR scripting/0010 point 13): the region's combat settings, each typed as the route takes it, at least one
+    /// <c>running-region combat-show</c> and <c>running-region combat</c> (ADR scripting/0010 point 13): the region's combat settings, each typed as the route takes it, at least one
     /// of them, a switch as on or off, a bound unset by name. <c>CommandTableTests</c> holds both to the OpenAPI document and the docs' route table.
     /// </summary>
     [TestFixture]

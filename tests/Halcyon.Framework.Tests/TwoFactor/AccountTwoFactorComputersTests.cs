@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.TwoFactor
 {
     /// <summary>
-    /// The remembered computers read back, and the list of accounts with a confirmed second factor (ADR 0051 decision 12.6, brief 123 item C5 stage 2): a device value (<c>mfa_hash</c>) passes only for the account it was made for,
+    /// The remembered computers read back, and the list of accounts with a confirmed second factor (ADR 0051 decision 12.6): a device value (<c>mfa_hash</c>) passes only for the account it was made for,
     /// before it lapses, while it is not forgotten and with the machine value it was bound to (an all-zero one binds nothing); a value that is not 64 hexadecimal characters is no computer and is never looked up. The check
     /// finds a computer remembered under the previous key when the key has been changed. A computer that passed has its last use written.
     /// </summary>
@@ -163,7 +163,7 @@ namespace Halcyon.Framework.Tests.TwoFactor
             Assert.That(m_service.ConfirmedAccounts(), Is.Empty);
         }
 
-        // A wrong pair is a wrong try (L1 of the C5 review)
+        // A wrong pair is a wrong try
 
         private static readonly IPAddress Here = IPAddress.Parse("203.0.113.9");
         private const string OtherMac = "ffffffffffffffffffffffffffffffff";

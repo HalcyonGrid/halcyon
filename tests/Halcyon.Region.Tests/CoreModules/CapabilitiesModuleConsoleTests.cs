@@ -17,7 +17,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What <c>show caps</c> and the "Recreating caps" warning put on the console (review of brief 10 stage 4, F1): a capability
+    /// What <c>show caps</c> and the "Recreating caps" warning put on the console: a capability
     /// path is a bearer secret, shown to the operator at the terminal and never in the console's output event, which the admin
     /// API's stream and the viewer's region console read.
     /// </summary>

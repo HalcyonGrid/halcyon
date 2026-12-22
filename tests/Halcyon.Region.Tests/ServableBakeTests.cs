@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The UDP texture path serves bakes only (docs/legacy-viewer-paths.md item 1, brief 19a): <see cref="Scene.IsServableBake"/> says yes to an ID in one of the eleven bake slots of the current
+    /// The UDP texture path serves bakes only (docs/legacy-viewer-paths.md item 1): <see cref="Scene.IsServableBake"/> says yes to an ID in one of the eleven bake slots of the current
     /// appearance of any presence in the scene, root or child, to an ID an agent now in the scene uploaded through <c>UploadBakedTexture</c> (the last 22) or was told by the bake cache, and no to
     /// everything else, whether or not the asset store holds it.
     /// </summary>

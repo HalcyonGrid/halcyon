@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The driver log (brief 51 stage C): the one file the driver writes, in a closed schema, beside the capture in the owner's private directory, and the only thing the reducer reads of the driver's run. Step starts and ends,
+    /// The driver log: the one file the driver writes, in a closed schema, beside the capture in the owner's private directory, and the only thing the reducer reads of the driver's run. Step starts and ends,
     /// the markers it sent, the viewer's start-up states, the viewer's update records (relative, by the tracker) and the outcome: no whole message, no reply it did not ask for, no name, no id, no free text. The writer refuses
     /// a value outside the closed sets, the reader refuses a line outside the schema, and both are bounded.
     /// </summary>

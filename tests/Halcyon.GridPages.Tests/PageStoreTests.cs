@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 namespace Halcyon.GridPages.Tests
 {
-    /// <summary>The pages and their three sources: a file in the content folder over the built-in default (brief 39 stage 1 item 2).</summary>
+    /// <summary>The pages and their three sources: a file in the content folder over the built-in default.</summary>
     [TestFixture]
     public class PageStoreTests
     {

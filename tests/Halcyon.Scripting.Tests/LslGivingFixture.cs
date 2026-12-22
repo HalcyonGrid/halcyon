@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The world of the giving and teleport tests (brief 123 item B3): avatars with a real inventory (an in-memory store behind the real region code), objects with inventory, the two throttles on a clock the test
+    /// The world of the giving and teleport tests: avatars with a real inventory (an in-memory store behind the real region code), objects with inventory, the two throttles on a clock the test
     /// moves, and the teleports a script asks the region for, written down instead of made.
     /// </summary>
     public abstract class LslGivingFixture : LslGapFixture

@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// Death (handoff brief 123 item B6 stage 2, ADR scripting/0010 point 10 and Amendment A9): health from above 0 to 0. <c>on_death</c> goes to the attachments, health is restored when the region says so,
+    /// Death (ADR scripting/0010 point 10 and Amendment A9): health from above 0 to 0. <c>on_death</c> goes to the attachments, health is restored when the region says so,
     /// invulnerability starts, and the region's <c>death_action</c> runs: home with Second Life's alert text, the parcel's landing point, the telehub, or nothing. The old "fragged" alerts are gone.
     /// </summary>
     [TestFixture]
@@ -361,7 +361,7 @@ namespace Halcyon.Region.Tests.Damage
             Assert.That(presence.IsInvulnerable, Is.True, "a stand-up of an avatar that was not seated changes nothing");
         }
 
-        // ---- one death for a life (review of the damage build, finding L6)
+        // ---- one death for a life
 
         [Test]
         public void TwoLethalHitsAFrameApartGiveOneDeathAndOneTeleportHome()

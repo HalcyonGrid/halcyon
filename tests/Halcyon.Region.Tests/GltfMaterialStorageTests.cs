@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What a face stores for PBR materials (handoff brief 17 stage a, ADR 0042 points 1 and 2): the material is the viewer's own extra parameter 0x80, written last and
+    /// What a face stores for PBR materials (ADR 0042 points 1 and 2): the material is the viewer's own extra parameter 0x80, written last and
     /// only when there is one, in the region database blob, the Thoosa snapshot and, as an element of its own, object XML; the overrides ride in the render materials
     /// record. An object with no PBR is stored byte for byte as it was (the golden values below were captured from the code before this change).
     /// </summary>

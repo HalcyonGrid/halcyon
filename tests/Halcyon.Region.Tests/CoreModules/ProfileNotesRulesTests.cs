@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What a note may be written about and how big it may be (brief 20 session A review, item 3): the target must be an account (404, nothing written), a note is bounded by
+    /// What a note may be written about and how big it may be: the target must be an account (404, nothing written), a note is bounded by
     /// <c>NotesMaxBytes</c> (4096), and a profile that cannot be changed leaves no note behind. The store is null here: a request that must write nothing would fail with a null reference if it did.
     /// </summary>
     [TestFixture]

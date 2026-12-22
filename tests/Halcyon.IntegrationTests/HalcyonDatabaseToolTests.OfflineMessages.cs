@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 6 (brief 37 stage 2): the offline message service's columns on the table the website toolkit's page also uses.</summary>
+    /// <summary>Core upgrade 6: the offline message service's columns on the table the website toolkit's page also uses.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private static readonly string s_checksumColumns = string.Join(", ", ToolkitOfflineStatements.Columns);

@@ -21,7 +21,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The controls follow the avatar (ADR 0045 points 3, 4 and 8, handoff brief 63c-2): what an avatar in transit keeps of its viewer's updates, and what the region entered takes of the controls the region left
+    /// The controls follow the avatar (ADR 0045 points 3, 4 and 8): what an avatar in transit keeps of its viewer's updates, and what the region entered takes of the controls the region left
     /// forwards: every check, in the order the ADR gives them, each refused and counted, and that nothing a forwarded message carries can move the avatar.
     /// </summary>
     [TestFixture]

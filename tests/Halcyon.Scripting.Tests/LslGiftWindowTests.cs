@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The window of a script's transfer of an object (brief 123 item B3, SECURITY; the review of the batch): between the script's first look at the object and the item being stored, the reads of the
+    /// The window of a script's transfer of an object (SECURITY): between the script's first look at the object and the item being stored, the reads of the
     /// recipient's folders and the serialising are slow and the world goes on. A take hides the object and refuses everything that would move it, or its contents, elsewhere; a copy checks again, around the
     /// serialising, that what it copied was what it was allowed to copy. Each test acts inside the window through <c>Scene.GiftStageHook</c> and asserts that an object is never in two places and a no-copy
     /// or no-transfer item never goes where its permissions say it may not.

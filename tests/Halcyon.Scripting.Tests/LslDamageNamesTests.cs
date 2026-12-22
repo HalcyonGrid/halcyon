@@ -11,8 +11,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Stage 1 of damage and health (handoff brief 123 item B6, batch S2-2, ADR scripting/0010 points 1 and 4): the 26 constants in the compiler and in the runtime, <c>llSetDamage</c> that sets the amount
-    /// a prim delivers (and no longer shouts), <c>PRIM_DAMAGE</c> and <c>PRIM_HEALTH</c> as prim parameters, the reads of health (<c>llGetHealth</c>, <c>OBJECT_HEALTH</c>, <c>OBJECT_DAMAGE</c> and
+    /// Damage and health (ADR scripting/0010 points 1 and 4): the 26 constants in the compiler and in the runtime, <c>llSetDamage</c> that sets the amount
+    /// a prim delivers , <c>PRIM_DAMAGE</c> and <c>PRIM_HEALTH</c> as prim parameters, the reads of health (<c>llGetHealth</c>, <c>OBJECT_HEALTH</c>, <c>OBJECT_DAMAGE</c> and
     /// <c>OBJECT_DAMAGE_TYPE</c>), <c>REZ_DAMAGE</c> and <c>REZ_DAMAGE_TYPE</c>, and the three functions that exist and do nothing yet (<c>llDamage</c>, <c>llDetectedDamage</c>, <c>llAdjustDamage</c>).
     /// Nothing is damaged by this stage. Through the real compiler and VM on the three-prim kit (the script runs in the root, link 1; the children are links 2 and 3).
     /// </summary>
@@ -92,7 +92,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(root.Damage, Is.EqualTo(25f));
             Assert.That(kit[1].Damage, Is.EqualTo(0f), "only the prim the script is in");
             Assert.That(kit[2].Damage, Is.EqualTo(0f));
-            Assert.That(Say.Debug, Is.Empty, "it no longer shouts that it is not implemented");
+            Assert.That(Say.Debug, Is.Empty, "it does not shout that it is not implemented");
             Assert.That(Delays, Is.Empty, "no delay");
         }
 
@@ -273,7 +273,7 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(((LSLList)g[0]).Data, Is.Empty, "outside the damage events there is nothing to describe");
             Assert.That((float)g[1], Is.EqualTo(0f));
-            Assert.That(Say.Debug, Has.Count.EqualTo(1), "llAdjustDamage outside on_damage says so once (stage 3); no damage module here, so llDamage does nothing and says nothing");
+            Assert.That(Say.Debug, Has.Count.EqualTo(1), "llAdjustDamage outside on_damage says so once; no damage module here, so llDamage does nothing and says nothing");
             Assert.That(Say.Debug[0], Does.Contain("llAdjustDamage"));
             Assert.That(Delays.Where(d => d > 20), Is.Empty, "no delay of its own: only the shout's few milliseconds");
         }

@@ -20,7 +20,7 @@ using Halcyon.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Brief 10 stage 3: logging in, the bearer token, scopes per route, and the security cases of ADR 0019's consequences
+    /// Logging in, the bearer token, scopes per route, and the security cases of ADR 0019's consequences
     /// (expired, revoked, not-valid-before and wrong-scope tokens refused; tokens never in logs; logins throttled).
     /// </summary>
     [TestFixture]
@@ -97,7 +97,7 @@ namespace Halcyon.AdminApi.Tests
         [TestCase(255)]
         public async Task Login_GodLevelAloneGivesNothing(int godLevel)
         {
-            // Brief 44: god level is an in-world power. An account of any god level with no grant cannot log in.
+            // God level is an in-world power. An account of any god level with no grant cannot log in.
             using AuthFixture auth = new AuthFixture();
             auth.Accounts.Add("God", "Almighty", AuthFixture.Password, godLevel);
 
@@ -223,7 +223,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_AGrantRowThatStillNamesARemovedConsoleScopeIsIgnoredAndNamedOnceAndTheRestIsKept()
         {
-            // Brief 43 stage 5: core upgrade 15 deletes the grants of console:execute and console:read; a row that survives (written by hand, or by a copy of the old code) grants nothing.
+            // Core upgrade 15 deletes the grants of console:execute and console:read; a row that survives (written by hand, or by a copy of the old code) grants nothing.
             using AuthFixture auth = new AuthFixture();
             UserProfileData person = auth.Accounts.Add("Old", "Console", AuthFixture.Password, 0);
             auth.Accounts.Grant(person, Scopes.AuthLogin, Scopes.RegionsRead, "console:execute", "console:read");
@@ -310,7 +310,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public void NoGodLevelIsInTheAdminApi()
         {
-            // Brief 44, "No god level in the API": nothing under src/Halcyon.AdminApi reads or names a god level except a comment that says it is gone.
+            // Nothing under src/Halcyon.AdminApi reads or names a god level except a comment that says it is gone.
             List<string> found = new List<string>();
             string root = System.IO.Path.Combine(RepositoryRoot().FullName, "src", "Halcyon.AdminApi");
             foreach (string file in System.IO.Directory.EnumerateFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
@@ -396,8 +396,8 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_EveryFailurePathTakesTheSameFloorNotJustWrongCredentials()
         {
-            // Review F8: the floor was on refused credentials only; a malformed body, a missing field, a throttled login and a store that
-            // is down answered at once, which also let a throttled caller hammer the store at full speed. None sleeps twice.
+            // The floor holds for every login: a malformed body, a missing field, a throttled login and a store that
+            // is down are not answered at once (a throttled caller could hammer the store at full speed). None sleeps twice.
             using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(1, 100));
             TimeSpan floor = auth.Login.FailureFloor;
 
@@ -425,7 +425,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_WhenEveryCheckingSlotIsTakenIsToldBusyAndIsNotCountedAsAFailure()
         {
-            // Review F10: past the bound a login is refused at once (503, try again), whatever its password, and costs the caller nothing.
+            // Past the bound a login is refused at once (503, try again), whatever its password, and costs the caller nothing.
             using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(1, 100));
             auth.Login.Gate = new LoginGate(1);
             TimeSpan floor = auth.Login.FailureFloor;
@@ -495,7 +495,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_AnAddressAtItsShareOfTheGateIsBusyAndTheGateKeepsNoCountOfItAfterwards()
         {
-            // The per-address share (owner decision 2026-11-18): the same address as the throttle, so behind a trusted proxy the client, not the proxy.
+            // The per-address share: the same address as the throttle, so behind a trusted proxy the client, not the proxy.
             using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 1000));
             auth.Login.FailureFloor = TimeSpan.Zero;
             auth.Login.TrustedProxies = TrustedProxies.Parse("127.0.0.1");
@@ -579,7 +579,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_AnAttackerFailingForAnAccountsNameCannotStopTheOwnerAtAnotherAddress()
         {
-            // Review F1: names are public, so what an anonymous caller does to a name must not lock its owner out.
+            // Names are public, so what an anonymous caller does to a name must not lock its owner out.
             using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
             auth.Login.FailureFloor = TimeSpan.Zero;
 
@@ -597,7 +597,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_SpellingTheNameAsTheDatabaseReadsItDoesNotGiveFreshGuesses()
         {
-            // Review F3: the user table is accent and case insensitive, so these are one account and one counter.
+            // The user table is accent and case insensitive, so these are one account and one counter.
             using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
             auth.Login.FailureFloor = TimeSpan.Zero;
 
@@ -624,7 +624,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_TheOwnersRightPasswordIsNeverRefusedByWhatOthersDidToTheName()
         {
-            // Review F1: failures against a name from many addresses (a distributed guesser) never refuse a correct password.
+            // Failures against a name from many addresses (a distributed guesser) never refuse a correct password.
             using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(3, 100));
             auth.Login.FailureFloor = TimeSpan.Zero;
 
@@ -643,7 +643,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_FailuresAgainstANameSlowTheAnswerToAFailedLoginAndNeverARightPassword()
         {
-            // Review F1: the name's failures from everywhere hold back the answer to a failure (bounded); a right password is not held.
+            // The name's failures from everywhere hold back the answer to a failure (bounded); a right password is not held.
             using AuthFixture auth = new AuthFixture(limits: new ThrottleLimits(100, 1000, TimeSpan.FromMinutes(15))
             {
                 DelayAfterNameFailures = 2,
@@ -791,7 +791,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_ARevokeAllWhileTheAccountIsReadRefusesTheNewToken()
         {
-            // Review M2 at the route: the hook fires (god level lowered) between the floor and the issue.
+            // The hook fires (god level lowered) between the floor and the issue.
             using AuthFixture auth = new AuthFixture();
             DateTimeOffset floor = await auth.Store.NowAsync();
             await auth.Store.RevokeAllAsync(auth.Admin.ID.Guid);
@@ -812,7 +812,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Login_ThatRacedAPermissionChangeOfItsOwnAccountIsRefusedNotGivenADeadToken()
         {
-            // Review F9: a permission change lands between the password check and the issue; the token is born revoked. The login says
+            // A permission change lands between the password check and the issue; the token is born revoked. The login says
             // so (503, try again) instead of answering 200 with a token that is refused at its first use.
             using AuthFixture auth = new AuthFixture();
             Guid admin = auth.Admin.ID.Guid;
@@ -925,7 +925,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task ATokenInTheUrlPathIsRefusedAndRevokedAsOneInTheQueryIs()
         {
-            // Review F11: DELETE /v1/tokens/<the token> (a client that sent the token where the identifier goes) answered 404 and left
+            // DELETE /v1/tokens/<the token> (a client that sent the token where the identifier goes) is refused and does not leave
             // the token in the URL, and so in proxy and browser logs.
             using AuthFixture auth = new AuthFixture();
             string admin = await auth.TokenFor("Grid Owner");
@@ -954,7 +954,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task TheTokenGuardLooksUpAtMostAFewValuesPerRequest()
         {
-            // Review F11: a request line of 8 KiB holds about 120 token-shaped values; each used to cost a store round trip.
+            // A request line of 8 KiB holds about 120 token-shaped values; none costs a store round trip.
             using AuthFixture auth = new AuthFixture();
             string many = String.Join("&", Enumerable.Range(0, 100).Select(i => "v" + i + "=" + TokenRules.NewToken(Guid.NewGuid())));
             int before = auth.Store.ValidateCalls;
@@ -1143,7 +1143,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + id, admin)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "already gone");
             Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + service, admin)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest),
-                "a token is not its identifier, and one in the path is refused like one in the query (review F11; it used to answer 404 and leave the token in the URL)");
+                "a token is not its identifier, and one in the path is refused like one in the query");
         }
 
         [Test]
@@ -1183,7 +1183,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(await auth.Store.FindAsync(auth.Store.LastCreated.Principal.TokenId), Is.Null, "the token made in the race was revoked");
         }
 
-        // ---- the permission-change hook (item 4) ----
+        // ---- the permission-change hook ----
 
         [Test]
         public async Task RemovingAScopeRevokesEveryTokenAndTheNextLoginSeesTheNewSet()

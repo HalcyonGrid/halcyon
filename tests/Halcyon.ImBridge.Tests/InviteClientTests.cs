@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The one call the bridge makes to the XMPP server (brief 41 decision 7, docs/in-world-messaging.md section 7): exactly one command with the one credential, a name checked before the
+    /// The one call the bridge makes to the XMPP server (docs/in-world-messaging.md section 7): exactly one command with the one credential, a name checked before the
     /// call and an answer checked after it (the empty-name trap, the two 200-status strings that mean "pick another"), and no failure that throws or carries the credential or the token.
     /// </summary>
     [TestFixture]

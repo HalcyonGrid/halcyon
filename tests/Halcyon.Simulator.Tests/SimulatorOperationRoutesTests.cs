@@ -24,7 +24,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// The simulator's routes of brief 43 stage 1 (<see cref="SimulatorOperationRoutes"/>) over HTTP, against real scenes and a recording dialog module: the running regions and
+    /// The simulator's routes (<see cref="SimulatorOperationRoutes"/>) over HTTP, against real scenes and a recording dialog module: the running regions and
     /// their agents, the three alerts, the process routes the simulator adds the alert route to, the authorisation of every route in the simulator's own groups, and that no route
     /// takes the console's "selected region".
     /// </summary>
@@ -313,7 +313,7 @@ namespace Halcyon.Simulator.Tests
                 .Where(e => typed.Any(p => e.RoutePattern.RawText == p || e.RoutePattern.RawText.StartsWith(p + "/")))
                 .SelectMany(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods.Select(m => (Method: m, Pattern: e.RoutePattern.RawText, Scope: e.Metadata.GetMetadata<AccessRule>().Scope)))
                 .ToList();
-            Assert.That(routes.Count, Is.EqualTo(53), "brief 123 item B6: the combat settings (get, put); brief 79c: the wind (get, put); console leftovers: the debug switches (get, put); stage 4: owners, an object and the capability names of an agent, the log and its level; stage 1: process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events; stage 2: online, backup, offline, kick, teleport, nuke, purge, the blacklist (list, add, remove, clear) and the logins (get, put); stage 3: the content listing, archives (scan, load, save) and terrain (fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save)");
+            Assert.That(routes.Count, Is.EqualTo(53), "the combat settings (get, put); the wind (get, put); the debug switches (get, put); diagnostics: owners, an object and the capability names of an agent, the log and its level; process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events; sessions and content: online, backup, offline, kick, teleport, nuke, purge, the blacklist (list, add, remove, clear) and the logins (get, put); the content listing, archives (scan, load, save) and terrain (fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save)");
             Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read", "announce:write", "regions:read", "regions:control", "sessions:write", "moderation:write", "content:read", "content:write", "diagnostics:write" }));
 
             string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "docs", "admin-api.md"));

@@ -13,8 +13,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script reads as the mass of an avatar (brief 79b stage 1, ADR physics/0007 item 7): the one mass the sliders give, body mass index times the height squared, for
-    /// <c>llGetObjectMass</c>, <c>iwGetObjectMassMKS</c> and an attachment's <c>llGetMass</c> alike, the same as the physics character weighs. It supersedes the law of brief 76 (94.43 kg for
+    /// What a script reads as the mass of an avatar (ADR physics/0007 item 7): the one mass the sliders give, body mass index times the height squared, for
+    /// <c>llGetObjectMass</c>, <c>iwGetObjectMassMKS</c> and an attachment's <c>llGetMass</c> alike, the same as the physics character weighs. It replaces the earlier law (94.43 kg for
     /// each metre of height, Second Life's measured <c>llGetObjectMass</c>), whose measurements stay in tests/Fixtures/sl-avatar-mass.txt as the record: Second Life's answers are replayed below
     /// as the record they are (they fit a straight line through the origin in the height, and Halcyon's do not), and the heights are used to build the shapes Halcyon's table gives a mass for.
     /// </summary>
@@ -150,8 +150,8 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>
-        /// The record: Second Life's llGetObjectMass of a standing avatar is a constant times its height (brief 76), 94.43 in kilograms for each metre, fitted here from the eleven standing avatars of
-        /// the fixture. It is no longer Halcyon's law; this keeps the measurement honest, and says how far Halcyon's number is from it at the middle shape.
+        /// The record: Second Life's llGetObjectMass of a standing avatar is a constant times its height, 94.43 in kilograms for each metre, fitted here from the eleven standing avatars of
+        /// the fixture. It is not Halcyon's law; this keeps the measurement honest, and says how far Halcyon's number is from it at the middle shape.
         /// </summary>
         [Test]
         public void SecondLifesLawIsTheRecordInTheFixture()

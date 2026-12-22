@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a: the grid key is the grid's root secret, and the literal <c>null</c> was both its default and a value nothing refused. A process that is given
+    /// The grid key is the grid's root secret, and the literal <c>null</c> was both its default and a value nothing refused. A process that is given
     /// no key, an empty one or <c>null</c> does not start, unless <c>allow_insecure_grid_key</c> says the operator means it, and then it says so once.
     /// </summary>
     [TestFixture]

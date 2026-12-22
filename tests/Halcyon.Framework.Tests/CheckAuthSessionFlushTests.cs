@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 follow-up, item 6: the user server's <c>check_auth_session</c> flushed the avatar's cached profile and checked a second time on every mismatch, so a stream of invented
+    /// The user server's <c>check_auth_session</c> flushed the avatar's cached profile and checked a second time on every mismatch, so a stream of invented
     /// sessions naming a real avatar id was a profile reload each (the flush makes the second check read the database). The flush is now taken <b>once per avatar per few seconds</b>; a mismatch
     /// inside the window is refused on the first check, with the same answer, and the table of avatars that were flushed is bounded.
     /// </summary>

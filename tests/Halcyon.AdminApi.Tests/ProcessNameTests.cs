@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review fix 1 of brief 43 stage 1: a process's name is unique to its host (two pods on one port must not share it), and the idempotency record is per process, so
+    /// A process's name is unique to its host (two pods on one port must not share it), and the idempotency record is per process, so
     /// pod 1's answer is never replayed to pod 2 through a shared store. <c>confirm</c> stays what ADR 0037 says it is: a guard against a slip, not a secret.
     /// </summary>
     [TestFixture]

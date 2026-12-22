@@ -9,8 +9,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The six <c>PRIM_MEDIA_MAX_*</c> and <c>PRIM_MEDIA_PARAM_MAX</c> constants (handoff brief 123 item B5, parity batch S1-10). Each carries Second Life's number, so a script that checks its own values against it
-    /// reads the same limit here. Halcyon's media code does not enforce them (the owner's rule: a limit the server does not itself need is not enforced): the media of a face is stored as it is given and sent to a
+    /// The six <c>PRIM_MEDIA_MAX_*</c> and <c>PRIM_MEDIA_PARAM_MAX</c> constants. Each carries Second Life's number, so a script that checks its own values against it
+    /// reads the same limit here. Halcyon's media code does not enforce them (a limit the server does not itself need is not enforced): the media of a face is stored as it is given and sent to a
     /// viewer, which has its own limits, in a capability that carries no 255-byte field. These tests pin both.
     /// </summary>
     [TestFixture]

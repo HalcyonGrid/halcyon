@@ -18,10 +18,10 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 113 session 3 (ADR physics/0009 sections 1, 5 and 6): the climb in the presence. A real <see cref="ScenePresence"/> and the real character in a real scene, driven by <c>HandleAgentUpdate</c> with the
+    /// ADR physics/0009 sections 1, 5 and 6: the climb in the presence. A real <see cref="ScenePresence"/> and the real character in a real scene, driven by <c>HandleAgentUpdate</c> with the
     /// physics stepped at its own 15 ms step on clocks the test keeps (the character's and the presence's timed animations). The presence asks the character for a climb on the jump key's edge when it may
     /// (a root agent that is not a bot, not held by a script, not flying or sitting, with land it may enter under the climb and clear of a region's edge), plays the jump's animation while it lasts and the landing
-    /// (the ending is one constant, ScenePresence.CLIMB_ENDING_ANIMATION) on arrival, and every refusal is brief 112's jump, bit for bit: the avatar's rise is half the hip height, the character was never asked (no probe was made).
+    /// (the ending is one constant, ScenePresence.CLIMB_ENDING_ANIMATION) on arrival, and every refusal is the plain jump, bit for bit: the avatar's rise is half the hip height, the character was never asked (no probe was made).
     /// </summary>
     [TestFixture]
     [NonParallelizable]   // the region gravity of the physics is one setting for the process
@@ -301,7 +301,7 @@ namespace Halcyon.Region.Tests
 
         private void AssertAPlainJump(Flight f, string because)
         {
-            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "brief 112's jump, half the hip height: " + because);
+            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "the plain jump, half the hip height: " + because);
             Assert.That(f.EverClimbing, Is.False, "no climb was under way: " + because);
             Assert.That(Climbs(ClimbOutcome.Climbed) + Climbs(ClimbOutcome.Aborted), Is.Zero, "no climb counted: " + because);
             Assert.That(f.End.X, Is.EqualTo(f.Start.X).Within(0.05f), "it did not go over the ledge: " + because);
@@ -445,7 +445,7 @@ namespace Halcyon.Region.Tests
         }
 
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-        // what the presence refuses: every one of these is brief 112's jump, and the character is never asked
+        // what the presence refuses: every one of these is the plain jump, and the character is never asked
 
         [Test]
         public void ALedgeWithNothingTheKeyAsksForIsAJumpAtAnyHeightTheWalkReaches()
@@ -568,7 +568,7 @@ namespace Halcyon.Region.Tests
 
             Flight f = PressAndFollow(3f, yaw: 180f);
 
-            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "brief 112's jump");
+            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "the plain jump");
             Assert.That(f.EverClimbing, Is.False);
             Assert.That(Physics.ClimbProbesTotal, Is.Zero);
         }
@@ -611,7 +611,7 @@ namespace Halcyon.Region.Tests
 
             Flight f = PressAndFollow(3f);
 
-            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "brief 112's jump");
+            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "the plain jump");
             Assert.That(f.EverClimbing, Is.False);
             Assert.That(Physics.ClimbProbesTotal, Is.Zero);
         }
@@ -858,7 +858,7 @@ namespace Halcyon.Region.Tests
 
             Flight f = PressAndFollow(3f, yaw: yaw);
 
-            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "brief 112's jump");
+            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "the plain jump");
             Assert.That(f.EverClimbing, Is.False);
             Assert.That(Physics.ClimbProbesTotal, Is.Zero, "the presence did not ask");
             Assert.That(m_presence.IsInTransit, Is.False);

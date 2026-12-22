@@ -5,8 +5,8 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79a stage 1: the gravity multiplier is the object's own weight trim (ADR physics/0007 item 2): it scales the object's weight and nothing else, and with a scripted buoyancy
-    /// today's DG = GM - B stays the object's whole vertical rule. These pin what the physics layer does with it (the air's and the sea's buoyancy, which the trim does not scale, are stages 4 and 5).
+    /// The gravity multiplier is the object's own weight trim (ADR physics/0007 item 2): it scales the object's weight and nothing else, and with a scripted buoyancy
+    /// today's DG = GM - B stays the object's whole vertical rule. These pin what the physics layer does with it (the air's and the sea's buoyancy, which the trim does not scale, are tested elsewhere).
     /// </summary>
     public partial class JoltPrimTests
     {
@@ -38,7 +38,7 @@ namespace Halcyon.Physics.Tests
         {
             float speed = FallSpeedAfterASecond(multiplier, 0f);
 
-            // 2%: Jolt's own damping (0.02 a second) is in these until the air model replaces it (stage 4)
+            // 2%: Jolt's own damping (0.02 a second) is in these until the air model replaces it
             Assert.That(speed, Is.EqualTo(expectedSpeed).Within(0.05f + expectedSpeed * 0.03f), "a trim of " + multiplier + " weighs " + multiplier + " times");
         }
 

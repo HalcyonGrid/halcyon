@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <c>AvatarPickerSearch</c> through a real simulator, as the avatar picker uses it (handoff brief 20 session C item 8, docs/display-names.md): <c>GET {cap}/?page_size=100&amp;names=text</c> finds accounts by
+    /// <c>AvatarPickerSearch</c> through a real simulator, as the avatar picker uses it (docs/display-names.md): <c>GET {cap}/?page_size=100&amp;names=text</c> finds accounts by
     /// legacy name (the user service's own search, which the UDP <c>AvatarPickerRequest</c> shares: the two agree) and by display name, in the records <c>GetDisplayNames</c> gives; a LIKE wildcard in the text is a
     /// character; the page size, the text and the rate are bounded.
     /// </summary>

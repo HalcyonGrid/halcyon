@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// What "trusted" means for the 31 trust-guarded user server handlers (brief 35 stage 2): the list and its text prefix matching are
+    /// What "trusted" means for the 31 trust-guarded user server handlers: the list and its text prefix matching are
     /// unchanged, and the one new rule is that the unknown address (a trusted proxy that sent no usable <c>X-Forwarded-For</c>) is never trusted.
     /// </summary>
     [TestFixture]
@@ -76,7 +76,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void ACommentLineIsNotATrustedPrefixAndABlankLineTrustsNobody()
         {
-            // Review F5: a line starting with '#' is a comment; a blank line is ignored (and warned of once), never a prefix that every address starts with.
+            // A line starting with '#' is a comment; a blank line is ignored (and warned of once), never a prefix that every address starts with.
             TrustManager trust = WithList("# the regions", "", "   ", "10.0.0.", "#192.168.");
 
             Assert.That(trust.IsTrustedPeer(At("10.0.0.7")), Is.True);

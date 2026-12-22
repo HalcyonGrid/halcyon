@@ -15,7 +15,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// llScriptProfiler and llGetSPMaxMemory (HalcyonGrid/phlox#8, brief 23 item 3), run through the real VM, shim and
+    /// llScriptProfiler and llGetSPMaxMemory (HalcyonGrid/phlox#8), run through the real VM, shim and
     /// LSLSystemAPI. The numbers are Phlox's own memory accounting (MemoryInfo), not Mono's; the tests check the rule (zero
     /// before profiling, a peak while it is on, kept after it stops, not changed by what happens after), never a size in bytes.
     /// </summary>

@@ -13,7 +13,7 @@ namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// Two regions of one process, <see cref="West"/> at (1000, 1000) and <see cref="East"/> at (1001, 1000), each a full scene with its own HTTP server on a free port, as the grid places two regions
-    /// (ADR 0050 point 4, handoff brief 63d-c stage C3). The copy moves over the route between the two servers. What a test drives: the clock both regions' access copies use (<see cref="Advance"/>: no sleeps), and
+    /// (ADR 0050 point 4). The copy moves over the route between the two servers. What a test drives: the clock both regions' access copies use (<see cref="Advance"/>: no sleeps), and
     /// the timer (<see cref="AccessCopyService.TimerEnabled"/> is off: a test calls <see cref="Pump"/> where the timer would). Each region is told the other is a registered neighbour that is up, as a grid does.
     /// </summary>
     public sealed class AccessCopyPair : IDisposable

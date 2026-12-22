@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The audit of handoff brief 31 stage 1, kept as tests (ADR 0030): which code hands a <b>viewer</b> an address (it goes through the public address) and which code
+    /// The audit (ADR 0030), kept as tests: which code hands a <b>viewer</b> an address (it goes through the public address) and which code
     /// calls <b>another Halcyon process</b> (it stays on <c>http://ExternalHostName:HttpPort</c>). A new site that reads the wrong one fails here, in the file that read it.
     /// </summary>
     [TestFixture]
@@ -103,16 +103,16 @@ namespace Halcyon.Framework.Tests
             Assert.That(files, Is.EquivalentTo(new[]
             {
                 "AvatarRemotePresences.cs", "AvatarRemoteCommandModule.cs", "RegionClient.cs", "RegionInfo.cs", "SendAvatarState.cs", "SurroundingRegionManager.cs",
-                "Scene.cs",   // the release address, resolved by the receiving region (handoff brief 64 stage b)
-                "ChatRelay.cs",   // a region's chat sent to a neighbour in another process (handoff brief 110)
-                "AccessCopyService.cs",   // a region's access snapshot pushed to, and checked with, a neighbour in another process (brief 63d-c stage C3)
+                "Scene.cs",   // the release address, resolved by the receiving region
+                "ChatRelay.cs",   // a region's chat sent to a neighbour in another process
+                "AccessCopyService.cs",   // a region's access snapshot pushed to, and checked with, a neighbour in another process
             }), "a new reader of InsecurePublicHTTPServerURI must be a call from one Halcyon process to another; a viewer's address is PublicHTTPServerURI");
         }
 
         [Test]
         public void TheSeedCapabilityOfARegionIsBuiltInOnePlace()
         {
-            // The 3-argument overload built "http://host:port" for a caller that no longer exists; the one string overload is handed a viewer-facing address.
+            // The one string overload is handed a viewer-facing address.
             string[] files = FilesMatching(@"GetFullCapsSeedURL\(");
 
             Assert.That(files, Is.EquivalentTo(new[] { "CapsUtil.cs", "RegionInfo.cs", "UserLoginService.cs" }));

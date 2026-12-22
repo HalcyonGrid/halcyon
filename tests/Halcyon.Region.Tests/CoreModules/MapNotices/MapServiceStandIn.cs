@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// A map service in memory behind a real local HTTP listener (handoff brief 123 item M1): it records every request (method, path, the
+    /// A map service in memory behind a real local HTTP listener: it records every request (method, path, the
     /// <c>Authorization</c> header exactly as it came, the body and the time), answers <c>GET /maprules[/id]</c> with rules a test sets, and
     /// answers <c>POST /updateregion/{id}</c> with whatever a test's function says: 204 by default, any status, a <c>Retry-After</c>, an
     /// aborted connection, or no answer at all.

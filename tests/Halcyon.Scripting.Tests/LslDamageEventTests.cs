@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llDetectedDamage</c> and <c>llAdjustDamage</c> in the two damage events (handoff brief 123 item B6 stage 3, ADR scripting/0010 point 7). In <c>on_damage</c> they reach the region's open batch (a later script sees an
+    /// <c>llDetectedDamage</c> and <c>llAdjustDamage</c> in the two damage events (ADR scripting/0010 point 7). In <c>on_damage</c> they reach the region's open batch (a later script sees an
     /// earlier script's change); in <c>final_damage</c>, and in an event that was carried to another region with the script's state, they read the record the event holds and change nothing. Outside the two events the read answers
     /// an empty list, and the change shouts on the debug channel once.
     /// </summary>

@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The ride platform (handoff brief 63d, stage A; the owner's request of 2026-11-27): a 2 m box that waits at its home, non-physical, and when started turns physical and drives round trips over the border with a rider
+    /// The ride platform: a 2 m box that waits at its home, non-physical, and when started turns physical and drives round trips over the border with a rider
     /// seated or standing on it, in region A on a lane clear of the harness's lanes, the bridge, the path, the trench and the build area, with a script, a hover text and a sign that say what a good ride looks like.
     /// </summary>
     public sealed partial class SeedWorldTests

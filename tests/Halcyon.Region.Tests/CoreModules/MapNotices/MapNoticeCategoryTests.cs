@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules.MapNotices
 {
     /// <summary>
-    /// Handoff brief 123 item M1, the wire and each category: the region tells a map service what changed with <c>POST {base}/updateregion/{region}</c>, the raw key in <c>Authorization</c> and the body
+    /// The wire and each category: the region tells a map service what changed with <c>POST {base}/updateregion/{region}</c>, the raw key in <c>Authorization</c> and the body
     /// <c>{"changes":[...]}</c>, in the six names the service reads. A prim change goes after the store has written it, terrain after it is saved, an environment after it is stored; start comes with the
     /// region coming online, stop with the region leaving.
     /// </summary>

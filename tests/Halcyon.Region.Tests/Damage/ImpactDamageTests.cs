@@ -12,8 +12,8 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// Impact damage (handoff brief 123 item B6 stage 2, ADR scripting/0010 point 15 and Amendment A7): today's rule, unchanged in its numbers, now a damage event of type -1 with the prim as its source and behind the
-    /// region setting <c>hal_impact_damage</c>; never from a seat and never in the first second after a crossing; a prim with a damage of its own gives none (that is a collision's damage, stage 4).
+    /// Impact damage (ADR scripting/0010 point 15 and Amendment A7): today's rule, unchanged in its numbers, now a damage event of type -1 with the prim as its source and behind the
+    /// region setting <c>hal_impact_damage</c>; never from a seat and never in the first second after a crossing; a prim with a damage of its own gives none (that is a collision's damage).
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -95,7 +95,7 @@ namespace Halcyon.Region.Tests.Damage
             avatar.Presence.HandleImpact(weapon, new Vector3(10f, 0f, 0f), 300f);
             m_world.Tick();
 
-            Assert.That(m_applied, Is.Empty, "its damage is a collision's, delivered by stage 4: the two never add");
+            Assert.That(m_applied, Is.Empty, "its damage is a collision's, delivered by the collision module: the two never add");
             Assert.That(avatar.Presence.Health, Is.EqualTo(100f));
         }
 
@@ -138,7 +138,7 @@ namespace Halcyon.Region.Tests.Damage
             Assert.That(m_applied, Is.Empty);
         }
 
-        // ---- a ride (review of the damage build, finding M3, Amendment A7)
+        // ---- a ride (Amendment A7)
 
         [Test]
         public void AnAvatarStandingOnADeckThatMovesFastTakesNoImpactFromTheDeck()

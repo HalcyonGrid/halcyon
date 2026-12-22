@@ -34,7 +34,7 @@ using Halcyon.Physics.Manager.Vehicle;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// How a vehicle looks to a viewer (brief 123, item A7 part a). A viewer holds the last terse update it was sent for a vehicle and moves the vehicle on from it by the update's velocity and
+    /// How a vehicle looks to a viewer. A viewer holds the last terse update it was sent for a vehicle and moves the vehicle on from it by the update's velocity and
     /// angular velocity until the next one lands. <see cref="FollowTheVehicle"/> plays that viewer against the true track: every time the physics asks for an update (what the region
     /// sends: <see cref="PhysicsActor.OnRequestTerseUpdate"/>) the viewer takes the values the region would gather, and after every step it extrapolates and measures how far it is from the body.
     /// </summary>
@@ -210,7 +210,7 @@ namespace Halcyon.Physics.Tests
             return FollowTheVehicle(car, 0f, 3f, paced);
         }
 
-        /// <summary>A sled that gains speed slowly: a motor timescale of 20 s toward 40 m/s, so about 1 to 2 m/s/s over the window, which the 3% of the speed the old rule allowed an acceleration to change by did not see.</summary>
+        /// <summary>A sled that gains speed slowly: a motor timescale of 20 s toward 40 m/s, so about 1 to 2 m/s/s over the window, which a threshold of 3% of the speed would not see.</summary>
         private ViewerFollowing GainingSpeedSlowly(bool paced)
         {
             JoltPrim sled = MakeTheSled(40f, 20f);
@@ -273,7 +273,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AFastGentleTurnIsSentOftenEnoughForALinearViewer()
         {
-            // 40 m/s turning at 0.1 rad/s: the velocity changes by 0.7% a step, below the old rule's 3%, so it was sent once a second and a viewer extrapolating in a straight line was 1.8 m off.
+            // 40 m/s turning at 0.1 rad/s: the velocity changes by 0.7% a step, below a 3% threshold, so it would be sent once a second and a viewer extrapolating in a straight line would be 1.8 m off.
             ViewerFollowing seen = TurningGently(40f, 0.1f, true);
             Say("guard: turning gently 40 m/s", seen);
             Assert.That(seen.MaxPositionError, Is.LessThan(POSITION_BOUND_M), "a viewer's straight-line extrapolation stays within the bound");

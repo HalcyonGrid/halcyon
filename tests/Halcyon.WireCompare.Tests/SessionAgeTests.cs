@@ -8,7 +8,7 @@ namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
     /// A circuit's counters are absolute numbers that grow with the session's age: a capture that starts late shows how long the viewer has been in the region. The packet's sequence number, the numbers it
-    /// acknowledges, <c>PacketAck.ID</c>, <c>StartPingCheck.OldestUnacked</c> and the animation sequence ids are written relative to their first value (second review, F5).
+    /// acknowledges, <c>PacketAck.ID</c>, <c>StartPingCheck.OldestUnacked</c> and the animation sequence ids are written relative to their first value.
     /// </summary>
     [TestFixture]
     public class SessionAgeTests

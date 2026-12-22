@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The sign-in calls of the pages' client (ADR 0051, the note of 2026-12-15, brief 123 item C6): the question "is the page on?", and the two steps. An answer that is not the contract's is never a session or a step; the
+    /// The sign-in calls of the pages' client (ADR 0051, the note of 2026-12-15): the question "is the page on?", and the two steps. An answer that is not the contract's is never a session or a step; the
     /// visitor's words go in the body, the secret in the header.
     /// </summary>
     [TestFixture]

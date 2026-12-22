@@ -13,7 +13,7 @@ using NUnit.Framework.Interfaces;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The timing report of a viewer test run (brief 60): when <c>HALCYON_TEST_TIMINGS=1</c> is set, the end of the run prints one line per
+    /// The timing report of a viewer test run: when <c>HALCYON_TEST_TIMINGS=1</c> is set, the end of the run prints one line per
     /// fixture (its tests, its set-up and tear-down seconds, its test bodies' seconds) and the ten slowest tests, to
     /// <c>HALCYON_TEST_TIMINGS_FILE</c> (default <c>viewer-test-timings.txt</c> in the test run's work directory) and to the console. Without the
     /// variable the action does nothing. The shard runner (<c>eng/viewer-shards.py</c>) sets both and reads the files back for its weights.

@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// The schema gate on the host (ADR 0047 point 8, handoff brief 65 R3): after the settings are valid and before anything is built or listens, a service that names its databases
+    /// The schema gate on the host (ADR 0047 point 8): after the settings are valid and before anything is built or listens, a service that names its databases
     /// (<see cref="ServiceDefinition{TSettings}.SchemaTargets"/>) has each one read once. A refusal is one <c>Fatal</c> line and exit code 1 (the configuration code), not the 3 of a hosted
     /// service that failed to start; a database it cannot reach is one warning and the start goes on. The reading is replaced here (<see cref="ServiceRunContext.ReadSchema"/>), so no server is needed.
     /// </summary>

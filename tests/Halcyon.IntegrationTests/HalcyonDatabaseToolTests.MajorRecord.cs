@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// ADR 0047 points 2 and 8 (handoff brief 65 R3): <c>--init</c> and <c>--upgrade</c> record the tool's product major as a <c>major</c> row of <c>schema_version</c>; <c>--upgrade</c>
+    /// ADR 0047 points 2 and 8: <c>--init</c> and <c>--upgrade</c> record the tool's product major as a <c>major</c> row of <c>schema_version</c>; <c>--upgrade</c>
     /// refuses a database whose recorded major is above its own and changes nothing; a database with the table and no such row is 10's; and an upgrade does not queue behind a long
     /// transaction (a short <c>lock_wait_timeout</c>).
     /// </summary>

@@ -44,8 +44,8 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTaskCapabilityTests;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The fixes the security review of brief 48 stage 3 asked for, in the paths beside the new capability: what a task item's asset transfer will serve, and the
-    /// UDP update of a task notecard. Each was red before its fix.
+    /// The security checks in the paths beside the new capability: what a task item's asset transfer will serve, and the
+    /// UDP update of a task notecard.
     /// </summary>
     [TestFixture]
     public class NotecardTaskFixesTests

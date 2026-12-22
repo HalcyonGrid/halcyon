@@ -16,7 +16,7 @@ using XmlRpcCore;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The user server's part of ADR 0048 points 5 and 6 (A8 stage 4): <c>agent_held</c> lists a region for a session (or says <c>stale</c>), <c>agent_session_ended</c> drops the session everywhere and marks the
+    /// The user server's part of ADR 0048 points 5 and 6: <c>agent_held</c> lists a region for a session (or says <c>stale</c>), <c>agent_session_ended</c> drops the session everywhere and marks the
     /// agent offline only when it is the current session, and a login that finds the account online tells every region listed for the old session, not only the one the agent was last seen in.
     /// </summary>
     [TestFixture]

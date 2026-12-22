@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 6 (handoff brief 123 item P1, ADR 0047): the table of a parcel's privacy settings, from the dump and from the script, a minor's second script.</summary>
+    /// <summary>Region upgrade 6 (ADR 0047): the table of a parcel's privacy settings, from the dump and from the script, a minor's second script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheParcelPrivacyTable(string schema)

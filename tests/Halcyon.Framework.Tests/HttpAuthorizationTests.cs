@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, item 2: <c>Util.CheckHttpAuthorization</c> is the one gate of every interregion call, and it compared the header with <c>==</c> (a comparison that stops at the first
+    /// <c>Util.CheckHttpAuthorization</c> is the one gate of every interregion call, and it compared the header with <c>==</c> (a comparison that stops at the first
     /// differing character). It compares the UTF-8 bytes with <c>CryptographicOperations.FixedTimeEquals</c>, and a process with no key refuses everything.
     /// </summary>
     [TestFixture]

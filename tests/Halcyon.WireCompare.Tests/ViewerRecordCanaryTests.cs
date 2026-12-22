@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The canary extended to the second record kind (ADR 0041, "Security and privacy" point 3; brief 51 stage C). The viewer patch's record events carry **absolute** region positions and the wall clock; the driver turns
+    /// The canary extended to the second record kind (ADR 0041, "Security and privacy" point 3). The viewer patch's record events carry **absolute** region positions and the wall clock; the driver turns
     /// them into relative records before it writes anything, and the reducer places them by the capture's clock and drops it. The canary seeds events at absolute positions (<see cref="CanaryCapture.ViewerPositions"/>)
     /// and wall-clock times, runs them through the tracker, merges them into the canary capture, and asserts that neither the signature nor a report holds a position at any rounding, nor a time of day.
     /// </summary>

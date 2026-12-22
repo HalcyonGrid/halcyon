@@ -23,7 +23,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The approval queue of the account service (ADR 0051 decision 6, brief 123 item C1 stage 4): <c>signup/apply</c> stores a name, a note and the hash of a code and makes no account (no <c>users</c> row, no password, no hash);
+    /// The approval queue of the account service (ADR 0051 decision 6): <c>signup/apply</c> stores a name, a note and the hash of a code and makes no account (no <c>users</c> row, no password, no hash);
     /// the name is checked at once and two live applications cannot hold a name or a look-alike; the queue is capped and an address is limited; the note is cut between characters at 500, stored as typed and never logged.
     /// <c>signup/status</c> says waiting, approved (and then <c>signup/create</c> with that code makes that name and no other, and deletes the application) or, alike for a rejected, a lapsed and an unknown code, not approved. A name
     /// taken between approval and finishing ends the application. The sweep removes what lapsed, and a read ignores a lapsed row before it runs.
@@ -291,7 +291,7 @@ namespace Halcyon.UserServer.Tests
         [Test]
         public async Task ApplicationsFromAllAddressesTogetherAreLimitedPerHourAndTheLimitComesBeforeAnyReadOrWrite()
         {
-            // Review M1: by address only, a botnet (or one IPv6 /56, which is 256 addresses of the /64 the counters use) fills the queue. A grid-wide hour limit, like the accounts', refuses before the name is checked or anything is stored.
+            // By address only, a botnet (or one IPv6 /56, which is 256 addresses of the /64 the counters use) fills the queue. A grid-wide hour limit, like the accounts', refuses before the name is checked or anything is stored.
             Start(settings: new SignUpSettings { ApplicationsPerHour = 2, PostsPerAddressPerHour = 100, ApplicationsPerAddressPerDay = 100 });
 
             Assert.That((await Apply("Alice", address: "203.0.113.1")).Outcome, Is.EqualTo("applied"));

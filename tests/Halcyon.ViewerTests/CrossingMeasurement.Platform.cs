@@ -13,7 +13,7 @@ using NUnit.Framework.Constraints;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A rider on the seed world's ride platform across the border (handoff brief 63d, stage A; the fixture is <see cref="CrossingPlatformTests"/>, the platform is <c>tools/Halcyon.SeedBuilder/RidePlatform.cs</c> and its script
+    /// A rider on the seed world's ride platform across the border (the fixture is <see cref="CrossingPlatformTests"/>, the platform is <c>tools/Halcyon.SeedBuilder/RidePlatform.cs</c> and its script
     /// <c>deploy/compose/seed/scripts/ride-platform.lsl</c>, docs/crossings.md "Riding a platform across a border"). One session logs a viewer in to region A, seated on the platform, standing on it or beside it, starts the platform,
     /// and records the whole round trip: the border is crossed east and, a minute later, west. A crossing is the first of a session of its own in the other fixtures (the harness's client does not always send the new region its
     /// CompleteAgentMovement after the second or third crossing of one session); here the west crossing is the second of the session, and a run that comes out "disconnected" or "never sent an update" on it says so.
@@ -66,7 +66,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
         private readonly Dictionary<CrossingRun, PlatformStats> m_platformStats = new Dictionary<CrossingRun, PlatformStats>();
 
-        /// <summary>What a standing rider's own track says of a crossing (stage C5): where it is on the deck against where it stood (<see cref="RiderOnDeck"/>), and its own pop, dip and order of updates (<see cref="CrossingAnalysis"/> of its track; null when it was told nothing).</summary>
+        /// <summary>What a standing rider's own track says of a crossing: where it is on the deck against where it stood (<see cref="RiderOnDeck"/>), and its own pop, dip and order of updates (<see cref="CrossingAnalysis"/> of its track; null when it was told nothing).</summary>
         internal sealed record StandingStats(RiderOnDeck OnTheDeck, CrossingAnalysis Rider, (double X, double Y) Control = default, double WalkError = double.NaN);
 
         private readonly Dictionary<CrossingRun, StandingStats> m_standing = new Dictionary<CrossingRun, StandingStats>();
@@ -183,7 +183,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The platform's speed of the characterisations of the stages before C5, and of the seated and the lone platform: its description's <c>&lt;speed, travel, trips&gt;</c> (m/s).</summary>
         internal const double PlatformSpeed = 2.0;
 
-        /// <summary>The scenario of a platform ride: a standing rider's names its speed (stage C5 measures 2, 10 and 20 m/s).</summary>
+        /// <summary>The scenario of a platform ride: a standing rider's names its speed (the guards measure 2, 10 and 20 m/s).</summary>
         private string ScenarioName(PlatformRide ride, double speed, RiderMotion motion = null)
         {
             bool onDeck = ride == PlatformRide.Standing || ride == PlatformRide.Moving;
@@ -640,7 +640,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        /// <summary>A standing rider's numbers per scenario and direction (stage C5): its distance from its place on the deck 2 s after the border, its own dip, updates out of order and how many were in the window (min / median / max).</summary>
+        /// <summary>A standing rider's numbers per scenario and direction: its distance from its place on the deck 2 s after the border, its own dip, updates out of order and how many were in the window (min / median / max).</summary>
         internal string StandingTable(IEnumerable<CrossingRun> runs)
         {
             StringBuilder text = new StringBuilder();
@@ -668,7 +668,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// A moving rider's numbers per scenario and direction (brief 123 item A5): where its walk took it on the stopped deck (the control), where it went during the crossing (its place on the deck 2 s after the border less the place before it),
+        /// A moving rider's numbers per scenario and direction: where its walk took it on the stopped deck (the control), where it went during the crossing (its place on the deck 2 s after the border less the place before it),
         /// how far apart the two are (<c>walk error</c>: the one the acceptance reads, east crossing only), its own dip, updates out of order, and how far it is from the deck at the end of the track (min / median / max).
         /// </summary>
         internal string MovingTable(IEnumerable<CrossingRun> runs)

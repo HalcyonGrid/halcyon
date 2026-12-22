@@ -49,7 +49,7 @@ namespace Halcyon.Simulator.Tests
     }
 
     /// <summary>
-    /// Stage 3 of handoff brief 43 over HTTP against real scenes with the real archiver, terrain and serializer modules (ADR 0037 decision 8): the content folder, the archives routes as jobs, the file-name
+    /// The content routes over HTTP against real scenes with the real archiver, terrain and serializer modules (ADR 0037 decision 8): the content folder, the archives routes as jobs, the file-name
     /// rules, a save that leaves nothing under its name when it is cancelled, and the terrain routes.
     /// </summary>
     public sealed partial class SimulatorOperationRoutesTests

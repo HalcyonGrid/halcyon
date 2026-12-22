@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Halcyon.SeedBuilder.Tests
 {
-    /// <summary>The trench under the border path at the seam (handoff brief 58, stage 2): a fall through the path at the crossing drops the avatar 5 m to a floor it can see, and a ramp lets it walk out.</summary>
+    /// <summary>The trench under the border path at the seam: a fall through the path at the crossing drops the avatar 5 m to a floor it can see, and a ramp lets it walk out.</summary>
     public sealed partial class SeedWorldTests
     {
         private const double SeamX = 256.0;
@@ -26,7 +26,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheLandAlongThePathOnBothSidesOfTheTrenchIsDeadLevelAtLandHeight()
         {
-            // No feature of the land but the trench reaches the path at the seam (stage 0 (d) of brief 58): clear of the trench the land is exactly level.
+            // No feature of the land but the trench reaches the path at the seam: clear of the trench the land is exactly level.
             for (double x = 200; x <= 227; x += 1)
                 Assert.That(OnThePath(x), Is.EqualTo(25.0).Within(1e-9), "x " + x);
             for (double x = 270; x <= 300; x += 1)

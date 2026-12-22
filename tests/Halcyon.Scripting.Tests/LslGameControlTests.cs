@@ -22,7 +22,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Game-controller input in the script engine (handoff brief 123 item B8, parity batch S2-4, ADR scripting/0009 points 1, 4, 5, 6 and 11): the 79 constants with Second Life's values, the
+    /// Game-controller input in the script engine (ADR scripting/0009 points 1, 4, 5, 6 and 11): the 79 constants with Second Life's values, the
     /// <c>game_control</c> event, <c>PERMISSION_GAME_CONTROL</c> (implicit for the wearer and the seated avatar, the viewer's dialog for any other), the three mode functions that read the snapshot queued with
     /// the event, and the one pending event for each avatar and script. Through the real compiler and VM.
     /// </summary>
@@ -505,7 +505,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(running.GameControl.Mode, Is.EqualTo(0));
         }
 
-        // ---------------------------------------------------------------- llMinEventDelay and a script that waits at a crossing (review of brief 123 item B8, findings S1 and N1)
+        // ---------------------------------------------------------------- llMinEventDelay and a script that waits at a crossing
 
         /// <summary>The scheduler's floor of <c>llMinEventDelay</c> drops an event that comes sooner than the delay, and game_control fires on change only: a state it dropped would never be sent again. It is held and delivered when the delay ends.</summary>
         [Test]

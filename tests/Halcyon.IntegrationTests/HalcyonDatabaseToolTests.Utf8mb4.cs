@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Core upgrade 5 and region upgrade 1 (brief 42): resident text becomes utf8mb4. The databases they run on are the frozen
+    /// Core upgrade 5 and region upgrade 1: resident text becomes utf8mb4. The databases they run on are the frozen
     /// dumps (Fixtures/*-before-utf8mb4.sql), loaded as they were, on the tool's own server with MySQL's default sql_mode.
     /// </summary>
     public partial class HalcyonDatabaseToolTests
@@ -152,7 +152,7 @@ namespace Halcyon.IntegrationTests
             List<string> bytesBefore = Fingerprint(schema, "core");
             List<string> shapesBefore = Shapes(schema, "core");
             // The tool applies every script the database has not had, so core upgrade 6 runs after 5 and widens offlines.fromAgentName from 36 to 64
-            // characters: the one deliberate difference between the shapes before and after (brief 37). Everything else about the 39 is as before.
+            // characters: the one deliberate difference between the shapes before and after. Everything else about the 39 is as before.
             int widened = TextColumnFile.Text("core").OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal)
                 .Select(c => c.ToString()).ToList().IndexOf("core.offlines.fromAgentName");
             shapesBefore[widened] = shapesBefore[widened].Replace("varchar(36)", "varchar(64)");
@@ -168,7 +168,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Fingerprint(schema, "core"), Is.EqualTo(bytesBefore), "every value has the same bytes");
             Assert.That(Shapes(schema, "core"), Is.EqualTo(shapesBefore), "type, nullability, default and position of all 39");
             Assert.That(CharacterSets(schema, "core", s_identifiers), Is.EqualTo(identifiersBefore), "no identifier column moved");
-            // Core upgrades 6 (brief 37), 7 (brief 44) and 8 (brief 11) also run, and create offlinesenderrate, the three admin API access tables and region_definitions, which the frozen dump never had:
+            // Core upgrades 6, 7 and 8 also run, and create offlinesenderrate, the three admin API access tables and region_definitions, which the frozen dump never had:
             // the tables that are not in the "before" list.
             Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_type = 'BASE TABLE' " +
                     "AND table_name NOT IN ('account_terms', 'account_two_factor', 'account_recovery_codes', 'account_remembered_computers', 'password_reset_codes', 'signup_applications', 'signup_invites', 'signup_invite_uses', 'offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links', 'gridsettings', 'notecard_checked', 'notecard_embedded', 'display_names', 'friend_offers', 'group_bans', 'name_skeletons', 'reserved_name_patterns') ORDER BY 1"),

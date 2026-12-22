@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// An avatar on foot whose viewer is late, through several regions (ADR 0048 point 12; A8 stage 5): a provisional root that reaches a border after the crossing into its region is committed, and a standing held
+    /// An avatar on foot whose viewer is late, through several regions (ADR 0048 point 12): a provisional root that reaches a border after the crossing into its region is committed, and a standing held
     /// avatar that reaches one, cross on alone as a held avatar (<c>POST /agent2/&lt;agent&gt;/&lt;handle&gt;/held</c>, here the same call through the in-process comms), and the takeover, the redirect, the user server's list
     /// and the end at the 30 s are the ride's. The region left (<c>west</c>) is a fake that answers the rider query as the region that committed, or did not, does.
     /// </summary>

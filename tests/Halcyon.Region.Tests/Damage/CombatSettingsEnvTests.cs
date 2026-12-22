@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// <c>llGetEnv</c> and the region's combat settings (handoff brief 123 item B6 stage 5, ADR scripting/0010 point 13 and Amendments A5 to A7): the eight names of Second Life and the four <c>hal_</c> names answer their
+    /// <c>llGetEnv</c> and the region's combat settings (ADR scripting/0010 point 13 and Amendments A5 to A7): the eight names of Second Life and the four <c>hal_</c> names answer their
     /// defaults as text (an unset bound as an empty string) and what a change made, at once, and each answer is a number a script can read back.
     /// </summary>
     [TestFixture]

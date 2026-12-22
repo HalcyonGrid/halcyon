@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.TwoFactor
 {
     /// <summary>
-    /// The code function of two-factor login (ADR 0051 decision 12.2, brief 123 item C5 stage 1): RFC 4226's truncation and RFC 6238's time-based codes with HMAC-SHA-1, written in-house (no package), checked against the
+    /// The code function of two-factor login (ADR 0051 decision 12.2): RFC 4226's truncation and RFC 6238's time-based codes with HMAC-SHA-1, written in-house (no package), checked against the
     /// documents' own test values. The RFC 6238 appendix prints eight digits; the six a viewer's authenticator shows are the last six of them.
     /// </summary>
     [TestFixture]

@@ -17,7 +17,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// A no-copy item that leaves an object's contents (rezzed from them, given to another object, given to an avatar) is removed from the contents only once it has gone, and the removal runs after the
-    /// transfer fence of a script's transfer of the object has had its last look (brief 123 item B3, SECURITY, second review round). A transfer that stores the object in between stores the item with it, and the
+    /// transfer fence of a script's transfer of the object has had its last look (SECURITY). A transfer that stores the object in between stores the item with it, and the
     /// move out then puts it somewhere else too: it is in two places. The one claim mechanism of the object closes it from both sides: a transfer's claim is refused while a no-copy move out is under way, and a
     /// no-copy move out is refused once the object is claimed. Each test holds a move out open at the point where the item has gone and has not yet been removed (the rez's own hook for what it does to the
     /// new object, the change event the receiving object is sent, the notice the receiving avatar's viewer is sent) and transfers the object in that window.

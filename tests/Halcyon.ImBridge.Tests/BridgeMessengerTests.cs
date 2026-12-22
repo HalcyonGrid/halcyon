@@ -18,10 +18,10 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// Text IMs in both directions (brief 41 stage 1 item 4, decisions 9 to 12), over a fake database, a fake grid (user server, grid server, regions) and a recording
+    /// Text IMs in both directions, over a fake database, a fake grid (user server, grid server, regions) and a recording
     /// stand-in for the XMPP stream: an IM for a linked, offline avatar becomes a chat message to the phone from the lowercase contact address; a phone's message becomes
     /// a <c>grid_instant_message</c> from the linked avatar after the link, the account state, the rate, the recipient's mute list and the name lookup. A bounced stanza is
-    /// never answered, every <c>iq get</c> is. The links are inserted by hand: pairing is session B.
+    /// never answered, every <c>iq get</c> is. The links are inserted by hand: pairing is tested elsewhere.
     /// </summary>
     [TestFixture]
     public class BridgeMessengerTests
@@ -536,7 +536,7 @@ namespace Halcyon.ImBridge.Tests
             await FromPhone(new XElement(ns + "presence", new XAttribute("from", PhoneAddress + "/p"), new XAttribute("to", Component)));
             await FromPhone(new XElement(ns + "presence", new XAttribute("type", "unavailable"), new XAttribute("from", PhoneAddress + "/p"), new XAttribute("to", Component)));
 
-            Assert.That(Sent, Is.Empty, "stage 2 adds presence for friends; until then a contact gets none and no error");
+            Assert.That(Sent, Is.Empty, "a contact gets no presence for friends and no error");
         }
 
         // ---- what the log must not hold ---------------------------------------------------------------------------------------------------------------------------

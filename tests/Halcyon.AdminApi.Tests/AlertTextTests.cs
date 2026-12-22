@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review fix 6 of brief 43 stage 1: an alert is at most 230 characters (what a viewer shows without cutting it), carries no format, bidirectional, zero-width, control,
+    /// An alert is at most 230 characters (what a viewer shows without cutting it), carries no format, bidirectional, zero-width, control,
     /// surrogate, private-use or unassigned character, and a countdown puts the time left first so it is never the part that is cut.
     /// </summary>
     [TestFixture]

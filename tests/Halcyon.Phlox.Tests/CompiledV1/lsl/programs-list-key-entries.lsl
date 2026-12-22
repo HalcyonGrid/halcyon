@@ -1,4 +1,4 @@
-// Which entries of a list are keys (handoff brief 69): an entry whose type in the script is key is marked after the list is built or added to (list.key); an entry of type string, integer, float,
+// Which entries of a list are keys: an entry whose type in the script is key is marked after the list is built or added to (list.key); an entry of type string, integer, float,
 // vector or rotation is not, whatever its text looks like.
 key gOwner;
 list gGuests;

@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Brief 79c stage 4 (ADR physics/0007 item 6, phlox ADR 0010 amendment): the <c>hal</c> functions that are a script's fine tuning of the air and the sea, each a setter and a getter with no <c>iw</c> original
+    /// ADR physics/0007 item 6, phlox ADR 0010 amendment: the <c>hal</c> functions that are a script's fine tuning of the air and the sea, each a setter and a getter with no <c>iw</c> original
     /// and no alias, and the constant <c>HAL_DEFAULT</c>. Through the real compiler and VM, on a physical object in a scene.
     /// </summary>
     [TestFixture]
@@ -201,7 +201,7 @@ default { state_entry() {
             Assert.That(g[0], Is.EqualTo(0.9f));
         }
 
-        /// <summary>Brief 82 item 3 (review finding F15): HAL_DEFAULT gives the static friction's override up, as it does for the other controls: the static value follows the dynamic one again. It was clamped to 0.</summary>
+        /// <summary>HAL_DEFAULT gives the static friction's override up, as it does for the other controls: the static value follows the dynamic one again. It was clamped to 0.</summary>
         [Test]
         public void TheDefaultGivesTheStaticFrictionOverrideUp()
         {
@@ -218,7 +218,7 @@ default { state_entry() {
         }
 
         /// <summary>
-        /// Brief 82 item 3 (review finding F19): a control set on a prim that is not physical is kept (as llSetBuoyancy's is) and asks for the object to be saved, so that a region restart before anything
+        /// A control set on a prim that is not physical is kept (as llSetBuoyancy's is) and asks for the object to be saved, so that a region restart before anything
         /// else saves the group does not lose it; it takes effect when the prim becomes physical, with no script restart.
         /// </summary>
         [Test]

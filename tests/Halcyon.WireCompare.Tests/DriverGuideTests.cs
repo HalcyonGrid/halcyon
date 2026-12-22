@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>The guide's driver chapters (docs/wire-comparison.md, brief 51 stage C) held to the code: the framing example parses, the error codes and reasons it lists are the code's, the commands it names exist, and it says what is not verified.</summary>
+    /// <summary>The guide's driver chapters (docs/wire-comparison.md) held to the code: the framing example parses, the error codes and reasons it lists are the code's, the commands it names exist, and it says what is not verified.</summary>
     [TestFixture]
     public class DriverGuideTests
     {

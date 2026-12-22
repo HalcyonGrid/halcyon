@@ -8,7 +8,7 @@ namespace Halcyon.Region.Tests
     /// <summary>
     /// State an avatar has that its physics character must be given each time one is made: the character is new after a region crossing (the
     /// state travels in the child agent update and is applied to the presence) and after a teleport, and a viewer's SetAlwaysRun can arrive
-    /// before there is a character at all (handoff brief 63a2).
+    /// before there is a character at all.
     /// </summary>
     [TestFixture]
     public class AvatarPhysicsStateTests

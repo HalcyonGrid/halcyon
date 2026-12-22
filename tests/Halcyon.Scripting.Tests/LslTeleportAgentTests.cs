@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llTeleportAgent</c> and <c>llTeleportAgentGlobalCoords</c> (brief 123 item B3, batch S1-6; SECURITY: where an avatar is moved). The teleport itself is the one a resident's own request makes, and a test
+    /// <c>llTeleportAgent</c> and <c>llTeleportAgentGlobalCoords</c> (SECURITY: where an avatar is moved). The teleport itself is the one a resident's own request makes, and a test
     /// scene has neither the event queue nor the grid it needs, so what a script asked the region for is written down (<c>Scene.ScriptTeleportOverride</c>) and read here. Each test is a row of the
     /// permission table in docs/lsl-coverage.md.
     /// </summary>

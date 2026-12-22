@@ -13,7 +13,7 @@ namespace Halcyon.Framework.Tests
     /// <summary>
     /// The runtime's managed <c>HttpListener</c> (Unix) starts accepting inside the constructor of its endpoint listener, before the set it keeps
     /// accepted connections in exists, so a connection already waiting when the port opens makes <c>Start</c> throw an ArgumentNullException from
-    /// <c>Monitor.Enter(null)</c>. Seen once in a full integration run, where a readiness poll was already connecting (brief 123 item L2). The server
+    /// <c>Monitor.Enter(null)</c>. Seen once in a full integration run, where a readiness poll was already connecting. The server
     /// starts the listener again, a bounded number of times, and a start that never works still throws.
     /// </summary>
     [TestFixture]

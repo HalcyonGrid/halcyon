@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A rider that walks or runs on its deck while the ride crosses (the owner's requirement of 2026-12-09, handoff brief 63d-c, brief 123 item A5; ADR 0050 point 9; no jump). The deck stops about 0.1 s at the border and
+    /// A rider that walks or runs on its deck while the ride crosses (ADR 0050 point 9, no jump). The deck stops about 0.1 s at the border and
     /// sets off at its full speed (the ride's script is held there), and the rider's walk is its own: the place it has on the deck afterwards is where its walk took it, whatever the deck did meanwhile, the rider
     /// is never left behind, and one that walks off the edge is a walker and is not carried. A real scene, real characters, the physics stepped by the test with a driven clock.
     /// </summary>

@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace ChattelTests {
 	/// <summary>
-	/// Keeping chosen assets off an upstream server (kf6kjg/chattel#5, handoff brief 23 item 7): opt-in, per server, a list of
+	/// Keeping chosen assets off an upstream server (kf6kjg/chattel#5): opt-in, per server, a list of
 	/// <see cref="AssetFilter"/>s. The default, no exclusions, sends everything as before.
 	/// </summary>
 	[TestFixture]

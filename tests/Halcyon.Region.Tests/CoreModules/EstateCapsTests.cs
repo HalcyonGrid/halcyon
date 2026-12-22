@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>EstateAccess</c>, <c>EstateChangeInfo</c> and <c>DispatchRegionInfo</c> as the viewer's estate tools use them (handoff brief 20 session C item 6, <c>docs/estate-capabilities.md</c>; Firestorm
+    /// <c>EstateAccess</c>, <c>EstateChangeInfo</c> and <c>DispatchRegionInfo</c> as the viewer's estate tools use them (<c>docs/estate-capabilities.md</c>; Firestorm
     /// <c>llfloaterregioninfo.cpp</c>: <c>LLPanelEstateAccess::requestEstateGetAccessCoro</c> and <c>LLPanelRegionGeneralInfo::sendUpdate</c>; <c>llestateinfomodel.cpp</c>:
     /// <c>LLEstateInfoModel::commitEstateInfoCapsCoro</c>). They run on the same logic as the estate messages, so both ways agree, and with the same permission test.
     /// </summary>

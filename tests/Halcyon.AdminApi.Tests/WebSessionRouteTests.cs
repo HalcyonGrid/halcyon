@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// <c>DELETE /v1/users/{id}/web-sessions</c> (ADR 0051 decisions 10.5 and 14, brief 123 item C4 stage 1; <c>sessions:write</c>): ends every browser session of an account, as an operator does when a resident says a browser is
+    /// <c>DELETE /v1/users/{id}/web-sessions</c> (ADR 0051 decisions 10.5 and 14, <c>sessions:write</c>): ends every browser session of an account, as an operator does when a resident says a browser is
     /// not theirs. The answer says how many ended; the audit line names the account's id and nothing else; a store that fails is a <c>503</c> with nothing of the failure.
     /// </summary>
     [TestFixture]

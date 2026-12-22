@@ -19,7 +19,7 @@ using XmlRpcCore;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// The user server's lookups answer "no such account" only when the account is not there (handoff brief 123 item L3, after <c>get_user_by_uuid</c>, compatibility row 284): a read of the store that failed is answered
+    /// The user server's lookups answer "no such account" only when the account is not there (after <c>get_user_by_uuid</c>, compatibility row 284): a read of the store that failed is answered
     /// <c>lookup_failed</c> by the XML-RPC handlers, and <c>503</c> by the REST route, never <c>unknown_user</c>, an empty list of results or <c>404</c>. A store that answered keeps its answers byte for byte.
     /// </summary>
     [TestFixture]

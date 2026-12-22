@@ -42,9 +42,9 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <c>CopyInventoryFromNotecard</c> (handoff brief 48, stage 1; GitHub #110): who may copy an item out of a notecard, and what it is
-    /// refused for. Each of these was red against the code before stage 1. The permissions of a copy, the record and the bridge are in
-    /// <c>NotecardRecordTests</c>: stage 2 reads the record, never the block, so a test of the block's masks is not here.
+    /// <c>CopyInventoryFromNotecard</c> (GitHub #110): who may copy an item out of a notecard, and what it is
+    /// refused for. The permissions of a copy, the record and the bridge are in
+    /// <c>NotecardRecordTests</c>: the copy reads the record, never the block, so a test of the block's masks is not here.
     /// </summary>
     [TestFixture]
     public class NotecardEmbeddedItemTests

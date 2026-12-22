@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The <c>grid</c> routes and the log-off route of handoff brief 43 stage 2 through HTTP: each setting is read and written through delegates that stand for the shared data (the user server's login
+    /// The <c>grid</c> routes and the log-off route through HTTP: each setting is read and written through delegates that stand for the shared data (the user server's login
     /// service, the grid server's registration row), one scope per route, a value that is not acceptable is <c>400</c> and a database that cannot take it is <c>503</c>, and nothing of a value or a message is audited.
     /// </summary>
     [TestFixture]
@@ -228,7 +228,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await f.Call(HttpMethod.Post, "/v1/users/" + user + "/logoff", logger)).Body.GetProperty("error").GetString(), Is.EqualTo("agent_not_found"));
         }
 
-        // ---- sign-up modes (ADR 0051 decision 14, brief 123 item C1 stage 1) ----
+        // ---- sign-up modes (ADR 0051 decision 14) ----
 
         [Test]
         public async Task TheSignUpModesAreReadWithDiagnosticsAndWrittenWithGridWriteAndNeitherScopeDoesTheOthers()
@@ -308,7 +308,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(audit, Does.Not.Contain(writer));
         }
 
-        // ---- the terms version (ADR 0051 decisions 8.1 and 14, brief 123 item C2) ----
+        // ---- the terms version (ADR 0051 decisions 8.1 and 14) ----
 
         [Test]
         public async Task TheTermsVersionIsReadWithDiagnosticsAndWrittenWithGridWriteAndNeitherScopeDoesTheOthers()

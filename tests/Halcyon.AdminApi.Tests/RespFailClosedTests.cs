@@ -7,7 +7,7 @@ using StackExchange.Redis;
 
 namespace Halcyon.AdminApi.Tests
 {
-    /// <summary>Review L1: whatever goes wrong inside a RESP operation comes out as the one exception the contract promises. No server needed.</summary>
+    /// <summary>Whatever goes wrong inside a RESP operation comes out as the one exception the contract promises. No server needed.</summary>
     [TestFixture]
     public class RespFailClosedTests
     {

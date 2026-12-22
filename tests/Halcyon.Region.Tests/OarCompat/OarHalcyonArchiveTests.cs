@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.OarCompat
 {
     /// <summary>
-    /// Brief 86 item 5: an archive made by Halcyon 0.9 (archive format 0.2: terrain and settings only) loaded into an in-process scene, and what the load applied. Report only. Explicit: the archive is
+    /// An archive made by Halcyon 0.9 (archive format 0.2: terrain and settings only) loaded into an in-process scene, and what the load applied. Report only. Explicit: the archive is
     /// outside the repository (<see cref="OarTestData.Variable"/>).
     /// </summary>
     [TestFixture]

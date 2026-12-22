@@ -51,9 +51,9 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// The harness operations of the patch (brief 66, <c>FSTest</c> version 1 with <c>harness: 1</c>) in the fake viewer: the six operations with the contract's replies, errors and deferral, a table of harness objects, kits in a
+    /// The harness operations of the patch (<c>FSTest</c> version 1 with <c>harness: 1</c>) in the fake viewer: the six operations with the contract's replies, errors and deferral, a table of harness objects, kits in a
     /// folder, chat events it can be told to send (and, from an object nobody rezzed, ones the driver must never forward), the retries (<c>busy</c>, <c>too soon</c>), a compile that fails, an object that leaves the view and the
-    /// cleanup when the child exits. Built from the brief's contract and the patch's README as written: **not from a real viewer**.
+    /// cleanup when the child exits. Built from the contract and the patch's README as written: **not from a real viewer**.
     /// </summary>
     internal sealed partial class FakeViewer
     {

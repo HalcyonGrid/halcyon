@@ -39,7 +39,7 @@ namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
     /// <c>ViewerAsset</c>, the capability modern viewers fetch every asset by ID through (ADR 0022, ADR 0027 point 8). The
-    /// simulator only registers it, as the same Aperture URL as GetTexture and GetMesh (brief 14 item 6); Aperture serves
+    /// simulator only registers it, as the same Aperture URL as GetTexture and GetMesh; Aperture serves
     /// it. These tests are the round trip the Aperture tests cannot make: the region's RegisterCaps, the seed
     /// capability, the URL a viewer builds from it, and the bytes that come back.
     /// </summary>
@@ -253,7 +253,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
         /// <summary>
         /// A viewer that asks for an asset by ID over UDP before it has read its capabilities (Cool VL Viewer does, on a grid that looks like OpenSim) is told the asset is missing, as is one
-        /// that has read them: Halcyon does not work around it (owner decision, docs/legacy-viewer-paths.md). The client here is given a seed address that goes nowhere, so the region sees
+        /// that has read them: Halcyon does not work around it (docs/legacy-viewer-paths.md). The client here is given a seed address that goes nowhere, so the region sees
         /// an agent that has not read its capabilities, until the test reads them.
         /// </summary>
         [Test]
@@ -277,7 +277,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Aperture is mandatory (owner decision, 2026-11-22): a region whose Aperture does not answer refuses an arriving agent with a fixed reason instead of letting it in to a world it cannot load
+        /// Aperture is mandatory: a region whose Aperture does not answer refuses an arriving agent with a fixed reason instead of letting it in to a world it cannot load
         /// anything of. The extra region here is pointed at a port nothing listens on; the shared world's own region, whose Aperture runs, is untouched. The user server then does what it always does
         /// with a start region that refuses: it places the viewer in a default region, here the shared one (the reason itself reaches a viewer only when every region it tries refuses, which this world
         /// cannot arrange without stopping the shared Aperture; <c>CapabilitiesRefusalTests</c> covers the reason up to the region's answer).

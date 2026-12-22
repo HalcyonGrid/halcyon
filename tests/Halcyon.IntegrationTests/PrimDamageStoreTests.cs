@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A prim's damage, damage type and health in the region database (handoff brief 123 item B6 stage 1, region upgrade 8, ADR scripting/0010 point 4), against MySQL: each survives a store and a load on
+    /// A prim's damage, damage type and health in the region database (region upgrade 8, ADR scripting/0010 point 4), against MySQL: each survives a store and a load on
     /// the prim's own row (every prim of a linkset has its own), each column is NULL while the value is 0 (a prim that was never given any is NULL on every row, as a region of 10.0.x leaves it), a value
     /// that is set back to 0 is written back as NULL, and a row a region of 10.0.x wrote (the columns NULL) loads as 0. Run by <c>mise run test:integration</c>, filter <c>PrimDamageStoreTests</c>.
     /// </summary>

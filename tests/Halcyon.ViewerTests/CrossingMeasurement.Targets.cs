@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What ADR 0045 targets, measured (handoff brief 63c-0, docs/crossings.md "What ADR 0045 targets, measured"): the scenarios that the guards do not drive. A stop at the border (the forward key let go
+    /// What ADR 0045 targets, measured (docs/crossings.md "What ADR 0045 targets, measured"): the scenarios that the guards do not drive. A stop at the border (the forward key let go
     /// before it and just past it), a turn of a vehicle at the border, and an avatar that wears scripted attachments across it. The scenarios are in <see cref="CrossingSmoothnessTargetsTests"/>; this is what they
     /// share with the guards' base: the viewer's session, the recording, the regions' lines and the interpretation of a run.
     /// </summary>
@@ -22,7 +22,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private static readonly uint TurnFlag = (uint)AgentManager.ControlFlags.AGENT_CONTROL_YAW_POS;
 
         /// <summary>
-        /// Waits until the machine is quiet (the one-minute load average under 4, the brief's bar for a timing run), at most <c>HALCYON_CROSSING_QUIET_WAIT_MINUTES</c> (default 20), and returns the load it found: a measurement
+        /// Waits until the machine is quiet (the one-minute load average under 4, the bar for a timing run), at most <c>HALCYON_CROSSING_QUIET_WAIT_MINUTES</c> (default 20), and returns the load it found: a measurement
         /// that starts on a busy machine says so in its load column, and does not stop.
         /// </summary>
         internal static async Task<double> WaitForQuietMachine()
@@ -400,7 +400,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private static string AttachmentScript(int number)
         {
             // Distinct text per script (a distinct asset each), and what a worn script does: it listens, holds a timer and a little state.
-            return "// worn script " + number + " of the crossing measurement (handoff brief 63c-0)\n" +
+            return "// worn script " + number + " of the crossing measurement\n" +
                 "integer count = " + number + ";\nstring last = \"\";\n" +
                 "default\n{\n    state_entry()\n    {\n        llListen(" + (100 + number) + ", \"\", NULL_KEY, \"\");\n        llSetTimerEvent(20.0);\n        llSay(0, \"ready\");\n    }\n" +
                 "    listen(integer channel, string name, key id, string message)\n    {\n        last = message;\n        count += 1;\n    }\n" +

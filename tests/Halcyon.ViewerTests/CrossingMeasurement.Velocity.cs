@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// An avatar's own velocity across a border (handoff brief 63d-c stage C1, ADR 0050 point 9; <see cref="CrossingOwnVelocityTests"/>). Three ways an avatar has speed that its keys did not give it: a push on the ground (a script's
+    /// An avatar's own velocity across a border (ADR 0050 point 9, <see cref="CrossingOwnVelocityTests"/>). Three ways an avatar has speed that its keys did not give it: a push on the ground (a script's
     /// <c>llPushObject</c>, <c>crossing-pusher.lsl</c>), a fall (the push is given in the air with flight turned off, so the avatar crosses the line while it falls), and a jump (the existing <see cref="Jump"/> scenario: a run, and the
     /// key pressed 3 m before the line). What is recorded is what the viewer is told, as in every other scenario; what is reported beyond the table of the other fixtures is the speed of the last update of the region left and the
     /// speed of the first update of the region entered (<see cref="VelocityTable"/>), because a push slows by the model's own rules over the half second the guard's speed change spans.
@@ -146,7 +146,7 @@ namespace Halcyon.IntegrationTests.Viewer
     }
 
     /// <summary>
-    /// An avatar's own velocity across the border, before and after (handoff brief 63d-c stage C1, ADR 0050 point 9): a pushed avatar, a falling one and a jumping one, 16 crossings each (8 sessions, an east and a west crossing in each,
+    /// An avatar's own velocity across the border, before and after (ADR 0050 point 9): a pushed avatar, a falling one and a jumping one, 16 crossings each (8 sessions, an east and a west crossing in each,
     /// <c>HALCYON_CROSSING_VELOCITY_REPETITIONS</c>), all <c>[Explicit]</c>. Characterisations: they print their tables and assert only that the harness ran. Each waits before every crossing for the machine's one-minute load to be
     /// under 4 and prints the load. Run each alone on a quiet machine: <c>mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~CrossingOwnVelocityTests.APushedAvatar" --logger "console;verbosity=detailed"</c>.
     /// </summary>

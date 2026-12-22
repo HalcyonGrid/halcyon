@@ -17,7 +17,7 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// <c>halcyon-admin grid init</c> (handoff brief 12 stage 2) proved end to end: the built executable runs against a real MySQL 8.4 server (default <c>sql_mode</c>) and a WHIP server, writes a Compose project
+    /// <c>halcyon-admin grid init</c> proved end to end: the built executable runs against a real MySQL 8.4 server (default <c>sql_mode</c>) and a WHIP server, writes a Compose project
     /// with a shared store, two regions and the metrics profile off, and <c>docker compose up --wait</c> brings that project up as a working grid from the images <c>docker buildx bake</c> made
     /// (<c>HALCYON_REGISTRY</c> and <c>HALCYON_TAG</c> name them). Then the first administrator logs in with <c>halcyon-admin login</c>, a viewer's XML-RPC login reaches a region, the regions are in the database, the
     /// processes connect as the limited account and nobody else, and a second <c>grid init</c> changes nothing. The MySQL and WHIP containers are the test's own, on a network of their own that the project's <c>net</c> container joins; the

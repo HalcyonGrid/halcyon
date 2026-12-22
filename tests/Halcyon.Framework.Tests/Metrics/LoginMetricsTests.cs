@@ -18,10 +18,10 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
-    /// The login's instruments (ADR 0038, docs/metrics.md, brief 45 stage B): a login refused for each outcome that does not need a
+    /// The login's instruments (ADR 0038, docs/metrics.md): a login refused for each outcome that does not need a
     /// grid behind it, counted and timed under that outcome and no other. The outcomes that need a user store, an inventory service
     /// and a region (success, inventory failed, no region) are not unit-tested here: the success path is what every viewer login in the
-    /// integration tests goes through, and the container test of brief 45 stage C reads <c>halcyon_login_attempts_total{outcome="success"}</c>.
+    /// integration tests goes through, and the container test reads <c>halcyon_login_attempts_total{outcome="success"}</c>.
     /// </summary>
     [TestFixture]
     public class LoginMetricsTests

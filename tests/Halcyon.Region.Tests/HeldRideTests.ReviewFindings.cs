@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Region.Tests
 {
-    // The review of A8 stages 2 and 3 (ADR 0048): each test asserts the behaviour the ADR asks for, and failed at the first build.
+    // ADR 0048: each test asserts the behaviour the ADR asks for.
     public partial class HeldRideTests
     {
         // S1: a new login (another session) at a region that keeps a pointer for the agent's old session gets no AgentMovementComplete.

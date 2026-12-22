@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// An invitation is answered once (review of brief 20 session B, finding 6d), against the real MySQL the integration tests share: <c>TakeAgentToGroupInvite</c> is one conditional delete, so of any
+    /// An invitation is answered once, against the real MySQL the integration tests share: <c>TakeAgentToGroupInvite</c> is one conditional delete, so of any
     /// number of answers made at the same moment exactly one wins and the others find nothing; an invitation that was taken and could not be honoured is put back, and never over a newer one.
     /// </summary>
     [TestFixture]

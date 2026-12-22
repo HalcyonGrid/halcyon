@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The report back to the region (handoff brief 123 item B6 stage 3, ADR scripting/0010 point 7): the scheduler calls a posted <c>on_damage</c> event's end callback once for each script when the handler finished, the event
+    /// The report back to the region (ADR scripting/0010 point 7): the scheduler calls a posted <c>on_damage</c> event's end callback once for each script when the handler finished, the event
     /// was dropped (the script is off, has no such handler in its state, is not loaded, has a full queue, or the event came sooner than its <c>llMinEventDelay</c>), or the script stopped (killed, reset or unloaded). The report only
     /// lets the region settle a batch sooner than its deadline, so a path that is missed costs a quarter of a second and nothing else.
     /// </summary>

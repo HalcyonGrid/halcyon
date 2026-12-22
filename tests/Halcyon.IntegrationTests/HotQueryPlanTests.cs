@@ -8,7 +8,7 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// The queries that run on every login and every region start keep their index when the session says utf8mb4 and the text
-    /// columns of the same tables are utf8mb4 (brief 42, H6): an identifier column compared with a constant is still an index lookup,
+    /// columns of the same tables are utf8mb4: an identifier column compared with a constant is still an index lookup,
     /// because the constant is converted, not the column. The tables get a few thousand rows so the optimizer has a reason to
     /// choose. (osgroupmembership by AgentID and land by RegionUUID have no index of their own, before or after: not listed.)
     /// </summary>
@@ -68,7 +68,7 @@ namespace Halcyon.IntegrationTests
             yield return new TestCaseData("core", "SELECT inventoryName FROM inventoryitems WHERE avatarID = '" + Zero + "'").SetName("Plan_inventoryitems_by_avatarID");
             yield return new TestCaseData("core", "SELECT folderName FROM inventoryfolders WHERE agentID = '" + Zero + "'").SetName("Plan_inventoryfolders_by_agentID");
             yield return new TestCaseData("core", "SELECT transactionDescription FROM economy_transaction WHERE destAvatarID = '" + Zero + "'").SetName("Plan_economy_transaction_by_destAvatarID");
-            // brief 117 stage 4: the statements of a transfer. The balance lock reads one row by its key (with the session's text type), the check "enough money" locks nothing else.
+            // The statements of a transfer. The balance lock reads one row by its key (with the session's text type), the check "enough money" locks nothing else.
             yield return new TestCaseData("core", "SELECT total FROM economy_totals WHERE user_id = '" + Zero + "' FOR UPDATE").SetName("Plan_economy_totals_lock_by_user_id");
             yield return new TestCaseData("core", "SELECT total FROM economy_totals WHERE user_id = '" + Zero + "'").SetName("Plan_economy_totals_read_by_user_id");
             yield return new TestCaseData("core", "SELECT COUNT(*) FROM users WHERE UUID IN ('" + Zero + "', '" + Zero + "')").SetName("Plan_users_both_parties_of_a_transfer");

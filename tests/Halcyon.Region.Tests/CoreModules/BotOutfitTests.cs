@@ -17,7 +17,7 @@ using Halcyon.Region.Framework.Scenes.Serialization;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Saved bot outfits made from items of a prim's inventory (brief 23 item 6; HalcyonGrid/phlox#9): what the bot manager
+    /// Saved bot outfits made from items of a prim's inventory (HalcyonGrid/phlox#9): what the bot manager
     /// stores for botOutfitAdd, botOutfitRemove and botOutfitSaveAs, and the limit on the outfits an owner may keep. The
     /// checks that need the script's prim (the item is in it, the owner's, copyable) are the LSL function's, and are tested
     /// with it in Halcyon.Scripting.Tests.
@@ -271,7 +271,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(reason, Does.Contain("land impact"));
         }
 
-        // The limits of a whole outfit (finding 2 of the review): one object under the limit says nothing about fifty.
+        // The limits of a whole outfit: one object under the limit says nothing about fifty.
 
         private AssetBase NoCopyObjectAsset()
         {
@@ -414,7 +414,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(reason, Is.Null);
         }
 
-        // What a bot may wear is decided again when it wears it (finding 3): a stored row may not have come from botOutfitAdd.
+        // What a bot may wear is decided again when it wears it: a stored row may not have come from botOutfitAdd.
 
         [Test]
         public void ARowFromAPrimGivesAnItemWithEveryPermissionOnlyForAnObjectThatPassesTheAddTimeChecks()
@@ -548,7 +548,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 PrimRow(ObjectAsset("Wings"), "Wings"),
                 new AvatarAttachment(3, kept.ID, UUID.Random()) { Name = "Hat" });
 
-            Assert.That(manager.Rezzed.Select(a => a.Name), Is.EquivalentTo(new[] { "Wings", "Hat" }), "it used to throw and stop the rest");
+            Assert.That(manager.Rezzed.Select(a => a.Name), Is.EquivalentTo(new[] { "Wings", "Hat" }), "one that fails does not stop the rest");
         }
 
         [Test]
@@ -627,7 +627,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void AWearableIsRefusedBecauseABotsLooksAreItsBakedTexturesAndNothingBakesForABot(AssetType type)
         {
             // Recording it in the outfit would say success for something no viewer shows, and store an asset id whose own
-            // permissions nobody checked (owner's decision, 2026-11-16). It can come back when something bakes for bots.
+            // permissions nobody checked. It can come back when something bakes for bots.
             SaveOutfit("Guard");
             AssetBase wearable = WearableAsset(AvatarWearable.SHIRT, type);
             int writes = m_comms.Outfits.Writes;
@@ -685,7 +685,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCase("Wings\U00010000")]
         public void AnItemNameWithAnEmojiIsStoredWhole(string name)
         {
-            // The name columns are utf8mb4 since core upgrade 5 (brief 42): a viewer lets an item be named with an emoji, and it is kept.
+            // The name columns are utf8mb4 since core upgrade 5: a viewer lets an item be named with an emoji, and it is kept.
             SaveOutfit("Guard");
 
             var result = Add("Guard", name, ObjectAsset("Wings"), 6, out string reason);

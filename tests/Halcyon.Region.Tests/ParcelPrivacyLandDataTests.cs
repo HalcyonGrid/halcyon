@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The three parcel privacy settings in <see cref="LandData"/> (handoff brief 123 item P1): "Avatars on other parcels can see and chat with avatars on this parcel" (<c>SeeAVs</c>) and the
+    /// The three parcel privacy settings in <see cref="LandData"/>: "Avatars on other parcels can see and chat with avatars on this parcel" (<c>SeeAVs</c>) and the
     /// two avatar-sound options (<c>AnyAVSounds</c>, <c>GroupAVSounds</c>). All three are on for a new parcel, which is how every parcel has always behaved; a copy keeps them; the XML form of a parcel
     /// writes one only when it is off, so a parcel that is open as before writes the XML it always wrote.
     /// </summary>

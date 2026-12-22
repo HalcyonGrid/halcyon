@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// <c>STATUS_RETURN_AT_EDGE</c> and <c>STATUS_SANDBOX</c> (handoff brief 105 batch S1-11, SECURITY). The two flags are bits of the root prim's stored object flags (<c>PrimFlags.ReturnAtEdge</c>,
+    /// <c>STATUS_RETURN_AT_EDGE</c> and <c>STATUS_SANDBOX</c> (SECURITY). The two flags are bits of the root prim's stored object flags (<c>PrimFlags.ReturnAtEdge</c>,
     /// <c>PrimFlags.Sandbox</c>), so a stored object carries them with no new column. An object that leaves the world is returned to <b>its own owner</b> through the one return path the region already has
     /// (<c>Scene.returnObjects</c>: the off-world return uses it), never deleted and never given to anyone else; a sandboxed object is held within 10 m of where it was when the flag was set and inside its region,
     /// and never starts a crossing.

@@ -21,7 +21,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// Where damage is on (handoff brief 123 item B6 stage 2, ADR scripting/0010 point 2): Second Life's rule, the region entirely damage-enabled or the parcel with the flag, behind today's setting, which is the
+    /// Where damage is on (ADR scripting/0010 point 2): Second Life's rule, the region entirely damage-enabled or the parcel with the flag, behind today's setting, which is the
     /// one thing that keeps a region without damage until its estate manager ticks "Allow Damage". The checkbox sets both; the viewer and <c>llGetRegionFlags</c> are told the new switch; a region with no row of
     /// <c>regioncombat</c> has it off.
     /// </summary>
@@ -185,7 +185,7 @@ namespace Halcyon.Region.Tests.Damage
         public void TheRegionFlagsTheViewerAndLlGetRegionFlagsAreToldFollowTheNewSwitchAndNotTheOldSetting()
         {
             using (Rig rig = new Rig(oldSetting: true, entireRegion: false))
-                Assert.That(rig.FlagIsSet, Is.False, "the old setting is on in nearly every region: the flag no longer says the region is entirely damage-enabled");
+                Assert.That(rig.FlagIsSet, Is.False, "the old setting is on in nearly every region: the flag does not say the region is entirely damage-enabled");
             using (Rig rig = new Rig(oldSetting: true, entireRegion: true))
                 Assert.That(rig.FlagIsSet, Is.True);
             using (Rig rig = new Rig(oldSetting: false, entireRegion: true))
@@ -217,7 +217,7 @@ namespace Halcyon.Region.Tests.Damage
             Assert.That(rig.Scene.CombatSettings.EntireRegionDamage, Is.True);
         }
 
-        // ---- an Apply that does not change the box changes nothing (review of the damage build, finding L5)
+        // ---- an Apply that does not change the box changes nothing
 
         [Test]
         public void AnApplyThatLeavesTheBoxAsTheViewerShowedItKeepsTheSwitchAnOperatorPlannedOn()

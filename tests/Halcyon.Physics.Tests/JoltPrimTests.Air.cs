@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79a stage 4 (ADR physics/0007 item 3), in the scene the simulator runs: the face model's drag and lift against the handbook (spike S4), air buoyancy as the gravity factor, Jolt's damping
+    /// ADR physics/0007 item 3, in the scene the simulator runs: the face model's drag and lift against the handbook (spike S4), air buoyancy as the gravity factor, Jolt's damping
     /// off under the model, vehicles and scripted buoyancy out of it where the ADR says, the Magnus force of a spun ball and the cost.
     /// </summary>
     public partial class JoltPrimTests

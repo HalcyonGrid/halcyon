@@ -350,7 +350,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(received.Complexity, Is.EqualTo(original.Complexity));
         }
 
-        // ---- The volume that has mass (ADR physics/0007, reading j; brief 79a stage 2) ----
+        // ---- The volume that has mass (ADR physics/0007, reading j) ----
 
         /// <summary>
         /// A hollow prim's hulls enclose its hollow (a box or cylinder hollowed to 0.94 or more is one solid hull, ADR physics/0006): its shape carries the volume it really has, its hollowed volume,

@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// An avatar's health (handoff brief 123 item B6 stage 2, ADR scripting/0010 point 3): 0 to 100, in memory, on the presence; it regenerates by the time passed at the region's rate (read, never from a timer);
+    /// An avatar's health (ADR scripting/0010 point 3): 0 to 100, in memory, on the presence; it regenerates by the time passed at the region's rate (read, never from a timer);
     /// the avatar's own viewer is told with <c>HealthMessage</c> when the whole number changes and at most four times a second. Only the region's frame changes it.
     /// </summary>
     [TestFixture]

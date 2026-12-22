@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// The pipeline of a damage event (handoff brief 123 item B6 stage 3, ADR scripting/0010 points 6, 7 and 12 and Amendments A1, A2 and A5): events for one target gather for a frame into a batch of at most 64, the
+    /// The pipeline of a damage event (ADR scripting/0010 points 6, 7 and 12 and Amendments A1): events for one target gather for a frame into a batch of at most 64, the
     /// target's own scripts are asked (<c>on_damage</c>) and may change the amounts, the batch settles when they have all finished or a quarter of a second after the post, and then the amounts are applied and
     /// <c>final_damage</c> goes out. Only the region's frame changes health. The scripts are played by the test through <see cref="RecordingDamageScripts"/>.
     /// </summary>

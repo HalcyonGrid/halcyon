@@ -9,7 +9,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a: <see cref="XmlRpcWire.SendWithGridKey"/> is how every region, the user server and the bridge's equivalent call another region's guarded XML-RPC method. A fake receiver records
+    /// <see cref="XmlRpcWire.SendWithGridKey"/> is how every region, the user server and the bridge's equivalent call another region's guarded XML-RPC method. A fake receiver records
     /// the <c>Authorization</c> header: with a key it is exactly <c>Basic base64(key:key)</c>, and with none it is absent, so a sender cannot send a header by accident.
     /// </summary>
     [TestFixture]

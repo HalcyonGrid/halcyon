@@ -23,7 +23,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>password-reset/redeem</c> on the account service's port (ADR 0051 decisions 1.3 and 9, brief 123 item C3 stage 1): registered only with the service behind it (a channel configured in <c>[PasswordReset] channels</c>),
+    /// <c>password-reset/redeem</c> on the account service's port (ADR 0051 decisions 1.3 and 9): registered only with the service behind it (a channel configured in <c>[PasswordReset] channels</c>),
     /// behind the channel's token like every route, and the server's own 404 where it is not there. The three answers a page tells apart are pinned by golden files.
     /// </summary>
     [TestFixture]

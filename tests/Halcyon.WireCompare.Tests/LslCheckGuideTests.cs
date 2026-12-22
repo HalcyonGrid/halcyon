@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>The guide's chapter "Running the Second Life LSL checks" held to the code (brief 66 stage 4): the commands and options it names exist, the codes and outcomes it lists are the code's, and it says what is verified and what is not.</summary>
+    /// <summary>The guide's chapter "Running the Second Life LSL checks" held to the code: the commands and options it names exist, the codes and outcomes it lists are the code's, and it says what is verified and what is not.</summary>
     [TestFixture]
     public class LslCheckGuideTests
     {

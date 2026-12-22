@@ -91,7 +91,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        [Ignore("PORT REGRESSION: after ClearMediaEntry the face keeps an explicit texture entry (MediaFlags false) instead of the entry disappearing as it did with libOMV; LibreMetaverse no longer collapses faces equal to the default. Probably harmless (not checked against a viewer); left for the owner to decide.")]
+        [Ignore("PORT REGRESSION: after ClearMediaEntry the face keeps an explicit texture entry (MediaFlags false) instead of the entry disappearing (libOMV collapsed faces equal to the default; LibreMetaverse does not). Probably harmless (not checked against a viewer).")]
         public void TestClearMediaUrlRemovesFaceTexture()
         {
             SceneObjectPart part = AddRootPart();

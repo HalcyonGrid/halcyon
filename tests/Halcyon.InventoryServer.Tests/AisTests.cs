@@ -49,7 +49,7 @@ namespace Halcyon.InventoryServer.Tests
         private AisService m_ais;
         private HashSet<UUID> m_worn;
 
-        // The membership source (brief 38 decision 9): (agent, group) pairs that are members, how often it was asked, and what it throws.
+        // The membership source: (agent, group) pairs that are members, how often it was asked, and what it throws.
         private HashSet<(UUID Agent, UUID Group)> m_members;
         private int m_memberLookups;
         private Exception m_memberFailure;
@@ -311,7 +311,7 @@ namespace Halcyon.InventoryServer.Tests
         [Test]
         public void TheSlamBitAndFlagAreSentOnlyForObjectsAsTheUdpPathDoes()
         {
-            // Review finding 7 of brief 28: LLClientView repairs a slam bit on a non-object before it sends the item; AIS does too.
+            // LLClientView repairs a slam bit on a non-object before it sends the item; AIS does too.
             const uint slamFlag = (uint)InventoryItemFlags.ObjectSlamPerm;
             InventoryItemBase note = Item("note", m_a, AssetType.Notecard, InventoryType.Notecard);
             note.Flags = slamFlag | 0x4;
@@ -524,7 +524,7 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(Ais("PATCH", "item/" + m_libItem.ID, new OSDMap(), library: true).Status, Is.EqualTo(403));
         }
 
-        // ---- the library through the inventory capability: Firestorm asks InventoryAPIv3 for a library folder (handoff brief 59 review) ----
+        // ---- the library through the inventory capability: Firestorm asks InventoryAPIv3 for a library folder ----
         // Its AIS fetch picks the library capability only for a folder owned by Second Life's library owner, and Halcyon's library has
         // another owner, so the viewer asks the agent's own capability for library folders and items.
 
@@ -1158,7 +1158,7 @@ namespace Halcyon.InventoryServer.Tests
         [Test]
         public void AWriteTheStoreDidNotCompleteIs503WithTheFixedBody()
         {
-            // The store throws InventoryStorageException when its transaction does not commit (brief 36): Handle answers it, a
+            // The store throws InventoryStorageException when its transaction does not commit: Handle answers it, a
             // 503 (the condition is temporary) with a fixed body that carries nothing of the store, not the 500 of a bug.
             m_store.FailWrites = true;
             AisResult[] failed =
@@ -1195,7 +1195,7 @@ namespace Halcyon.InventoryServer.Tests
         [Test]
         public void AReadFailureOfTheStoreIsNotAWriteFailureAndKeepsItsOwnAnswer()
         {
-            // Review of brief 36, A7: the 503 "did not complete the change" is for a failed write only. A read that throws the
+            // The 503 "did not complete the change" is for a failed write only. A read that throws the
             // same family (no root for the skeleton; "Unable to read item") goes up to the endpoint, which logs the whole exception
             // and answers 503 "could not be reached" as it always has.
             m_store.ReadFailure = new InventoryStorageException("Unable to read item (test)");
@@ -1221,7 +1221,7 @@ namespace Halcyon.InventoryServer.Tests
         [Test]
         public void TheCheckedStorageRefusesAnItemInAnotherAgentsFolder()
         {
-            // Brief 29's finding: an item of one's own could be put in another agent's folder by naming it.
+            // An item of one's own could be put in another agent's folder by naming it.
             InventoryFolderBase theirs = new InventoryFolderBase(UUID.Random(), "theirs", UUID.Random(), -1, UUID.Random(), 1);
             m_store.Seed(theirs);
             InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent) { Name = "grief", Folder = theirs.ID, CreatorId = m_agent.ToString() };
@@ -1236,7 +1236,7 @@ namespace Halcyon.InventoryServer.Tests
         [Test]
         public void ACheckedWriteOfARowThatIsNotThereIsAMissingRefusalNotANullReference()
         {
-            // Brief 36, stage 3: callers that guard a write (the UDP handlers, the detach, the trash) catch the refusals; a missing
+            // Callers that guard a write (the UDP handlers, the detach, the trash) catch the refusals; a missing
             // row was a NullReferenceException that no guard catches.
             CheckedInventoryStorage checkedStorage = new CheckedInventoryStorage(m_store);
             UUID nothing = UUID.Random();
@@ -1484,7 +1484,7 @@ namespace Halcyon.InventoryServer.Tests
         [Test]
         public void ARenameCutAtTheNameLimitCountsCodePointsAndNeverSplitsACharacter()
         {
-            // AIS is the one way left to rename (the UDP update is retired), so its cut is the one that matters. The limit is in code points (brief 80; the columns are utf8mb4 and count characters, so a name
+            // AIS is the one way left to rename (the UDP update is retired), so its cut is the one that matters. The limit is in code points (the columns are utf8mb4 and count characters, so a name
             // of 63 emoji fits): an emoji that is the last character that fits is kept whole, one that does not fit goes whole, and never half of one (docs/unicode.md, Halcyon.Framework.TextLimits).
             string name = new string('a', AisLlsd.MaxNameLength - 1) + "\U0001F600" + "tail";
             string description = new string('b', AisLlsd.MaxDescriptionLength - 1) + "\U0001F600" + "tail";
@@ -1508,7 +1508,7 @@ namespace Halcyon.InventoryServer.Tests
         [Test]
         public void ANameOfSixtyThreeEmojiAndADescriptionOfOneHundredTwentySevenAreKeptWhole()
         {
-            // Before brief 80 the limit was in UTF-16 units: 31 emoji of a name and 63 of a description survived.
+            // The limit is in code points, not UTF-16 units: an emoji counts once.
             string name = string.Concat(Enumerable.Repeat("\U0001F600", AisLlsd.MaxNameLength));
             string description = string.Concat(Enumerable.Repeat("\U0001F41F", AisLlsd.MaxDescriptionLength));
 

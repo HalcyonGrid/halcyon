@@ -12,7 +12,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Running several Aperture instances behind a load balancer (ADR 0027, amendment of 2026-11-16, the owner): the three
+    /// Running several Aperture instances behind a load balancer (ADR 0027, amendment of 2026-11-16): the three
     /// settings, what the region hands viewers, what it sends the instances, and that with none of the settings it does
     /// what it always did.
     /// </summary>

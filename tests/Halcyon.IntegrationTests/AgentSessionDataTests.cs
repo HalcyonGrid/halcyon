@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The two statements the user server's held-session calls use (ADR 0048 point 6, A8 stage 4 review), against the real MySQL: a strict read of the agent's row that tells "no row" from "could not read", and the
+    /// The two statements the user server's held-session calls use (ADR 0048 point 6), against the real MySQL: a strict read of the agent's row that tells "no row" from "could not read", and the
     /// conditional update that ends a session only while it is still the agent's current one (<c>UPDATE agents SET agentOnline = 0, logoutTime = ? WHERE UUID = ? AND sessionID = ?</c>), which a new login's row survives.
     /// </summary>
     [TestFixture]

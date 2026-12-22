@@ -128,7 +128,7 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// The scenario runner against the fake viewer (brief 51 stage C): every step kind of the closed set, the deferred reply of <c>move</c> and every error string of the contract, the owner's stop, a timeout, the viewer going
+    /// The scenario runner against the fake viewer: every step kind of the closed set, the deferred reply of <c>move</c> and every error string of the contract, the owner's stop, a timeout, the viewer going
     /// away, the fall-back to the owner's hand, the viewer without the patch, and the log in its closed schema. The fake is built from the contract and the stock sources as read: nothing here has met a real viewer.
     /// </summary>
     [TestFixture]

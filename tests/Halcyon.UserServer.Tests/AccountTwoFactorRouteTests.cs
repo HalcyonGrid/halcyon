@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.UserServer.Tests
 {
     /// <summary>
-    /// <c>account/two-factor</c> on the account service's port (ADR 0051 decisions 1.3 and 12, brief 123 item C5 stage 1): registered only with the service behind it (the second factor switch on and the browser session on),
+    /// <c>account/two-factor</c> on the account service's port (ADR 0051 decisions 1.3 and 12): registered only with the service behind it (the second factor switch on and the browser session on),
     /// behind the channel's token like every route, and the server's own 404 where it is not there.
     /// </summary>
     [TestFixture]

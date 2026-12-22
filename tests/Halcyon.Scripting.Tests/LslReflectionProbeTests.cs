@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>PRIM_REFLECTION_PROBE</c> and its three flags (handoff brief 123 item B5, parity batch S1-8): <c>[PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags]</c> sets the
+    /// <c>PRIM_REFLECTION_PROBE</c> and its three flags: <c>[PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags]</c> sets the
     /// viewer's reflection probe parameter of a prim, and a get answers the same four. Through the real compiler and VM on the three-prim kit; what is stored is <c>ReflectionProbeStorageTests</c>'s.
     /// </summary>
     [TestFixture]

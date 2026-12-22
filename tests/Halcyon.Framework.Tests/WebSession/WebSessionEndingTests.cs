@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.WebSession
 {
     /// <summary>
-    /// The hooks that end a browser's sessions when the account's login does (ADR 0051 decision 10.5, brief 123 item C4 stage 1): every write that marks an agent session offline goes through
+    /// The hooks that end a browser's sessions when the account's login does (ADR 0051 decision 10.5): every write that marks an agent session offline goes through
     /// <see cref="UserProfileManager.EndAgentSession(UUID, UUID, int, AgentLogoffPlace)"/> and tells <see cref="WebSessionEnding"/>; a password reset ends them all. The hook never throws and never runs when the write did not
     /// match the agent's current session (a late call for an old session ends nothing).
     /// </summary>

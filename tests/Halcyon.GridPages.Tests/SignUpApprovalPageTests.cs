@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// <c>/signup</c> in approval mode and <c>/signup/status</c> (ADR 0051 decision 6, brief 123 item C1 stage 4): the form that asks to join (a name and a note, no password), the page that shows the application code once
+    /// <c>/signup</c> in approval mode and <c>/signup/status</c> (ADR 0051 decision 6): the form that asks to join (a name and a note, no password), the page that shows the application code once
     /// and says to come back, the status page behind its own form token (waiting; approved, with the rest of the form: the password twice; one sentence for everything else), and the form that finishes the account. Every
     /// page is <c>no-store</c> and carries the headers of ADR 4.7; nothing a visitor typed is echoed unescaped or logged; a <c>GET</c> reads nothing from the query.
     /// </summary>
@@ -797,7 +797,7 @@ namespace Halcyon.GridPages.Tests
                 Is.EqualTo(new[] { "/about", "/destinations", "/help", "/splash", "/status", "/terms" }), "the six old paths are what they were");
         }
 
-        // One Name field, read as the viewer's login reads it (brief 123 item C7)
+        // One Name field, read as the viewer's login reads it
 
         [Test]
         public async Task TheApplicationFormHasOneNameFieldAndNoFirstOrLastField()

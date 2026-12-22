@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Damage
 {
     /// <summary>
-    /// The combat log (handoff brief 123 item B6 stage 5, ADR scripting/0010 points 11 and 14): the region says each settled damage event and each death on <c>COMBAT_CHANNEL</c> as a JSON array, with
+    /// The combat log (ADR scripting/0010 points 11 and 14): the region says each settled damage event and each death on <c>COMBAT_CHANNEL</c> as a JSON array, with
     /// <c>COMBAT_LOG_ID</c> as the speaker's key; at most 1023 bytes a message, at most four a second, a death at once; nobody else may speak with that key; a region may restrict scripts from the channel; a listen
     /// that may not see an avatar named by an event does not get that event; and no JSON is built while nothing listens. The listens are real (<see cref="WorldCommModule"/>), the scripts are played by the test.
     /// </summary>

@@ -10,8 +10,8 @@ using NUnit.Framework;
 namespace Halcyon.GridInit.Tests
 {
     /// <summary>
-    /// <c>grid init --tls</c> (ADR 0030 decisions 7, 9 and 10, handoff brief 31 stage 2b): the grid behind one proxy tier on 443 with two host names. <c>none</c> (the default) is the grid it always
-    /// made; <c>caddy</c> (Compose) adds a Caddy service with ACME certificates, and the plain TCP ports are no longer published; <c>external</c> is the operator's own proxy (an ingress, a balancer,
+    /// <c>grid init --tls</c> (ADR 0030 decisions 7, 9 and 10): the grid behind one proxy tier on 443 with two host names. <c>none</c> (the default) is the grid it always
+    /// made; <c>caddy</c> (Compose) adds a Caddy service with ACME certificates, and the plain TCP ports are not published; <c>external</c> is the operator's own proxy (an ingress, a balancer,
     /// their own Caddy), given the same generated routing table. Every address a viewer is handed is https on one of the two names under the prefix of a route; server-to-server calls stay on the
     /// services' address; the user server believes the proxy and no one else. A secret, a certificate or a key is never written into the table.
     /// </summary>

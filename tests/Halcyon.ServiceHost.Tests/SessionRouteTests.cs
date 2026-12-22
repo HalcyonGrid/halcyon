@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// The fourth kind of exempt route (ADR 0051 decision 10.7, brief 123 item C4 stage 2): <see cref="TokenExemptionMode.Session"/>, a page for a visitor who holds a session cookie. The host takes no
+    /// The fourth kind of exempt route (ADR 0051 decision 10.7): <see cref="TokenExemptionMode.Session"/>, a page for a visitor who holds a session cookie. The host takes no
     /// credential from a visitor of this kind and checks none: the cookie is the route's. What the host promises is that a visitor with no cookie, an unknown one or a malformed one is never refused with the
     /// host's <c>401</c> and never gets an error, so the route's own "open this in your viewer" page (<c>200</c>) is what such a visitor sees, and the same bytes whichever of the three it was. A <c>POST</c> is
     /// bounded like a form's (one content type, 16 KiB) before the route reads a byte; everything near the path is still the one <c>401</c>.

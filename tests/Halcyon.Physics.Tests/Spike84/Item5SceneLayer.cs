@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike84
 {
     /// <summary>
-    /// Brief 84 item 5: the scene layer's own cost of a link, with the physics engine left out (the scene has none): <c>SceneObjectGroup.LinkOtherGroupPrimsToThisGroup</c> called once per child group on a complete
+    /// The scene layer's own cost of a link, with the physics engine left out (the scene has none): <c>SceneObjectGroup.LinkOtherGroupPrimsToThisGroup</c> called once per child group on a complete
     /// test scene, timed as a total and at checkpoints. One size per process (SPIKE84_N), 3 repetitions.
     /// </summary>
     [TestFixture, Explicit, Category("Spike84")]
@@ -57,7 +57,7 @@ namespace Halcyon.Physics.Tests.Spike84
                         List<string> points = new List<string>();
                         if (Results.Env("SPIKE85_BATCH", "0") == "1")
                         {
-                            // brief 85 item 2: the groups linked in one pass, as a viewer's link does now
+                            // The groups linked in one pass, as a viewer's link does now
                             groups[0].LinkOtherGroupsPrimsToThisGroup(groups.Skip(1).ToList());
                         }
                         else

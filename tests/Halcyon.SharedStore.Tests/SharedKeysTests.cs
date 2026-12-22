@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.SharedStore.Tests
 {
-    /// <summary>Bounded inputs (ADR 0034 point 5, review L2 and L3): every key is built from a namespace and one checked id; values and lifetimes have limits.</summary>
+    /// <summary>Bounded inputs (ADR 0034 point 5): every key is built from a namespace and one checked id; values and lifetimes have limits.</summary>
     [TestFixture]
     public sealed class SharedKeysTests
     {
@@ -40,7 +40,7 @@ namespace Halcyon.SharedStore.Tests
         [Test]
         public void TheBrowserSessionsGenerationIsOneKeyOfItsOwnNamespaceWithNoHyphen()
         {
-            // Review L3 of item C4: the generation replaces a scan of the keyspace. One key, named as the messaging servers' index is (an index-style single key).
+            // The generation replaces a scan of the keyspace. One key, named as the messaging servers' index is (an index-style single key).
             Assert.That(SharedKeys.WebSessionGeneration.Key("0").ToString(), Is.EqualTo("halcyon:websessiongen:0"));
             Assert.That(SharedKeys.WebSessionGeneration.Name, Does.Not.Contain("-"));
             Assert.That(SharedKeys.WebSessionGeneration.Rule, Is.EqualTo(SharedKeyRule.Hex));
@@ -51,7 +51,7 @@ namespace Halcyon.SharedStore.Tests
         [Test]
         public void TheBrowserSessionsHaveTheirOwnHexNamespacesAndNoneIsTheBridgesOrTheProbes()
         {
-            // ADR 0051 decision 10 (brief 123 item C4 stage 1): the sign-in token, its used mark, the session and the account's index; keys are hashes and ids, never the value a browser holds.
+            // ADR 0051 decision 10: the sign-in token, its used mark, the session and the account's index; keys are hashes and ids, never the value a browser holds.
             string hash = new string('a', 64);
             Guid account = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
 
@@ -72,7 +72,7 @@ namespace Halcyon.SharedStore.Tests
         [Test]
         public void TheMessagingServerRegistryHasItsOwnNamespacesAndNoneIsTheInstantMessageBridgesOrTheProbes()
         {
-            // The bridge's Valkey user is limited to halcyon:imrate:* and halcyon:probe:* and must not be widened (brief 35 stage 3, ACL note): the registry's keys are in neither.
+            // The bridge's Valkey user is limited to halcyon:imrate:* and halcyon:probe:* and must not be widened (ACL note): the registry's keys are in neither.
             string hash = new string('a', 32);
 
             Assert.That(SharedKeys.MessageServer.Key(hash).ToString(), Is.EqualTo("halcyon:msgsrv:" + hash));

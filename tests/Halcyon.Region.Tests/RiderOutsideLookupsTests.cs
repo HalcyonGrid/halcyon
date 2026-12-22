@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Every lookup of ADR 0050 point 10 that a rider outside 0 to 256 reaches, each with a banned rider where the lookup is about entry (handoff brief 63d-c stage C4). The lookups a script makes are in
+    /// Every lookup of ADR 0050 point 10 that a rider outside 0 to 256 reaches, each with a banned rider where the lookup is about entry. The lookups a script makes are in
     /// <c>Halcyon.Scripting.Tests</c>. The rider is 2 m outside the east edge of a region on a deck whose root is inside, over the parcel at the west edge of the region to the east, which the copy has.
     /// </summary>
     [TestFixture]

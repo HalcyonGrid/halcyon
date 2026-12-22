@@ -5,7 +5,7 @@ using System.Linq;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The map lab's region services on the Compose test grid (handoff brief 107, <c>deploy/compose/maplab/README.md</c>): ordinary regions of the grid, one process each, so every test that lists the grid's services lists them.
+    /// The map lab's region services on the Compose test grid (<c>deploy/compose/maplab/README.md</c>): ordinary regions of the grid, one process each, so every test that lists the grid's services lists them.
     /// Their number, name, UUID, cell and counts are in <c>artifacts/seed/maplab-manifest.json</c>, which the seed build writes.
     /// </summary>
     internal static class MapLab

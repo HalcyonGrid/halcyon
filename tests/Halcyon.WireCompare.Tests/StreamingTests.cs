@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The signature is written as it is produced, not held in memory and written at the end (the review: about 4 KB of objects per AgentUpdate and 9 KB per ObjectUpdate, so the default packet
+    /// The signature is written as it is produced, not held in memory and written at the end (about 4 KB of objects per AgentUpdate and 9 KB per ObjectUpdate, so the default packet
     /// limit meant gigabytes). A large synthetic capture is reduced by the tool as a process whose managed heap is capped, and the same capture reduced in memory and written at the end gives the same bytes.
     /// </summary>
     [TestFixture]

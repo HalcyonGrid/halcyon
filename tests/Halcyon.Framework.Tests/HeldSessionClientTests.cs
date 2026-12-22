@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// A region's two calls to the user server about a held avatar (ADR 0048 points 5, 6 and 8, A8 stage 4) against a real HTTP server standing in for the user server: what is on the wire (the method's own
+    /// A region's two calls to the user server about a held avatar (ADR 0048 points 5, 6 and 8) against a real HTTP server standing in for the user server: what is on the wire (the method's own
     /// path, the grid key in the <c>Authorization</c> header, the members) and what the region makes of every answer. A user server of 10.0.x has no such method: it answers a fault or a <c>404</c>, which is "no
     /// answer", never an exception.
     /// </summary>

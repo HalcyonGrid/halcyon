@@ -145,7 +145,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheExportBitInEveryoneNeedsExportInBaseAndCurrentAndFullPermissionsForTheNextOwner()
         {
-            // The in-world rule (SceneObjectPart.UpdatePermissions, Everyone and NextOwner), applied to an item (review finding 5).
+            // The in-world rule (SceneObjectPart.UpdatePermissions, Everyone and NextOwner), applied to an item.
             const uint export = (uint)PermissionMask.Export;
             const uint mct = (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Transfer);
             const uint withExport = 0x7FFFFFFF;   // a creator's full item: export in base and current
@@ -185,7 +185,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheInventoryTypeIsKeptFromTheStoredItem()
         {
-            // Review finding 4 of brief 28: an update naming another type would otherwise be stored, and a later give or
+            // An update naming another type would otherwise be stored, and a later give or
             // permission edit would then no longer treat an object as one.
             InventoryItemBase stored = Stored(InventoryType.Object);
             InventoryItemBase requested = (InventoryItemBase)stored.Clone();
@@ -215,7 +215,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(InventoryItemRules.CheckUpdate(Agent, single, set, false).Item.Flags, Is.EqualTo(0x5u), "the bit is not set where the stored item does not have it");
         }
 
-        #region Group fields (the owner's question after the brief 28 review, finding 4)
+        #region Group fields
 
         // A viewer may set an item's group only to a group the agent belongs to, and mark it group-owned only for such a group;
         // clearing is always allowed. The rules do not read group data: the caller passes a membership predicate (the region
@@ -356,7 +356,7 @@ namespace Halcyon.Framework.Tests
         public void ARenameOfAWornItemThatCarriesAnEveryoneMaskOfZeroIsRefusedWhileTheStoredOneIsNotZero()
         {
             // A consequence of "a mask of 0 is none": viewers send every mask on every update, so a rename that carries everyone 0
-            // changes a worn item's permissions when the stored everyone mask is not 0 (review finding 7, compatibility.md).
+            // changes a worn item's permissions when the stored everyone mask is not 0 (compatibility.md).
             InventoryItemBase stored = Stored();
             stored.EveryOnePermissions = (uint)PermissionMask.Copy;
             InventoryItemBase rename = (InventoryItemBase)stored.Clone();

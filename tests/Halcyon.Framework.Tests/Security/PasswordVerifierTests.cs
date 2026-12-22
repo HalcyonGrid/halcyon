@@ -391,7 +391,7 @@ namespace Halcyon.Framework.Tests.Security
             Assert.That(verifier.Check(Legacy(), "wrong").Outcome, Is.EqualTo(PasswordOutcome.Rejected));
             long wrong = verifier.Hasher.Computations - before;
 
-            Assert.That((right, wrong), Is.EqualTo((1L, 1L)), "a visitor who times the answer cannot tell the right password of a legacy account from a wrong one (review L7 of item C6)");
+            Assert.That((right, wrong), Is.EqualTo((1L, 1L)), "a visitor who times the answer cannot tell the right password of a legacy account from a wrong one");
         }
 
         [Test]

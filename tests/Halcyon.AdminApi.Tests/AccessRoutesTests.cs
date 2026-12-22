@@ -15,7 +15,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The access routes (ADR 0036, brief 44 stage B) that need no database: what each route needs to be reached, the OpenAPI document and the
+    /// The access routes (ADR 0036) that need no database: what each route needs to be reached, the OpenAPI document and the
     /// docs. The routes against MySQL, with the no-escalation table, are <c>AdminApiAccessRoutesTests</c> in the integration tests.
     /// </summary>
     [TestFixture]
@@ -29,7 +29,7 @@ namespace Halcyon.AdminApi.Tests
 
         private static readonly Guid Someone = Guid.NewGuid();
 
-        /// <summary>Every route of stage B: the method, the path as a client writes it, the scope it needs, and the path as OpenAPI writes it.</summary>
+        /// <summary>Every route: the method, the path as a client writes it, the scope it needs, and the path as OpenAPI writes it.</summary>
         public static readonly (string Method, string Path, string Scope, string OpenApiPath)[] Routes =
         {
             ("GET", "/v1/role-templates", Scopes.AccessRead, "/v1/role-templates"),

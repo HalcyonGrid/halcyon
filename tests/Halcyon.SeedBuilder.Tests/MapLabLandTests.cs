@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The map lab's land (handoff brief 107, stage 2b): the files <c>lab-07.land.json</c>, <c>lab-08.land.json</c> and <c>lab-06.land.json</c> that <c>[Startup] seed_land</c> applies: the parcel split of the two parcel regions with
+    /// The map lab's land: the files <c>lab-07.land.json</c>, <c>lab-08.land.json</c> and <c>lab-06.land.json</c> that <c>[Startup] seed_land</c> applies: the parcel split of the two parcel regions with
     /// the environments of the block's, a parcel deeded to a group, the strip of 130 one-cell parcels, the switch (07 on, 08 off) and region 06's script override. The file's own checks are the start-up step's (<c>RegionLandSeederTests</c>
     /// and <c>MapLabLandApplyTests</c> apply these files to a region).
     /// </summary>

@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The consents the region asks in a script dialog (ADR scripting/0006, brief 123 item B3 round 3; SECURITY): the registry that holds them, and the one place a dialog's reply is read, <c>LLClientView</c>'s
+    /// The consents the region asks in a script dialog (ADR scripting/0006; SECURITY): the registry that holds them, and the one place a dialog's reply is read, <c>LLClientView</c>'s
     /// handler of <c>ScriptDialogReply</c>, which checks for a pending consent <b>before</b> the reply becomes chat. The view is built without a circuit (as in <c>ViewerCameraPacketIdentityTests</c>).
     /// </summary>
     [TestFixture]

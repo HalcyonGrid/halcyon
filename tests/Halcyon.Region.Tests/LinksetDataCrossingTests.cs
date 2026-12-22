@@ -19,7 +19,7 @@ using System.Linq;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Linkset data on a crossing (handoff brief 105 batch S2-1, ADR scripting/0003 point 11): the store travels in the <c>/object2/</c> body (Thoosa group member 5) and in each attachment of an
+    /// Linkset data on a crossing (ADR scripting/0003 point 11): the store travels in the <c>/object2/</c> body (Thoosa group member 5) and in each attachment of an
     /// <c>/agent2/</c> body, as bytes, and the region entered checks and installs it before the object starts; a damaged store drops only the store. No crossing behaviour changes beyond carrying the
     /// bytes. The sizes and the bounds are in <see cref="InterregionBodySizeTests"/>; the times below are reported, with a generous ceiling.
     /// </summary>

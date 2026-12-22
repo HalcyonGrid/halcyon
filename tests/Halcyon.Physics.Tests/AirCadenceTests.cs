@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Physics.Tests
 {
-    /// <summary>Brief 79c stage 3: the load cadence of the air forces (ADR physics/0007 item 6): 1, 2, 4 or 8 steps, doubled when the physics frame overruns its budget, halved when there is room.</summary>
+    /// <summary>The load cadence of the air forces (ADR physics/0007 item 6): 1, 2, 4 or 8 steps, doubled when the physics frame overruns its budget, halved when there is room.</summary>
     [TestFixture]
     public class AirCadenceTests
     {

@@ -24,7 +24,7 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// A test double for the viewer's end of the LEAP pipe (brief 51 stage C): it speaks the framing as the viewer does (binary LLSD with its header to the child, notation read from it), answers the stock event APIs the driver
+    /// A test double for the viewer's end of the LEAP pipe: it speaks the framing as the viewer does (binary LLSD with its header to the child, notation read from it), answers the stock event APIs the driver
     /// uses (<c>LLLeap</c>, <c>LLAgent</c>, <c>LLCommandDispatcher</c>, <c>LLAppViewer</c>) and the patch's <c>FSTest</c> as the contract (version 1, with <c>region_seq</c>) says, including the deferred reply of <c>move</c>, the
     /// <c>/wire</c> command events and the <c>record</c> events, and can be made to misbehave. It is built from the contract and the stock sources as read, **not from a real viewer**: nothing it does has been seen to match one.
     /// </summary>

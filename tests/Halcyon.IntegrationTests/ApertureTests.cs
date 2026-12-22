@@ -45,7 +45,7 @@ namespace Halcyon.IntegrationTests
     /// The built aperture executable, as a child process, against the WHIP server: the texture path that the
     /// simulator, Aperture and WHIP make together (ADR 0027), with this test acting as the simulator. It sends
     /// the requests AssetCapsModule sends. No viewer exists in the tests yet, so no simulator registers a
-    /// capability here; brief 14's headless viewer covers that path.
+    /// capability here; the headless viewer covers that path.
     /// </summary>
     [TestFixture]
     public class ApertureTests

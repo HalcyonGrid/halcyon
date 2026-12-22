@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The contract every <see cref="ITokenStore"/> keeps (ADR 0019, handoff brief 10 stage 2), run against each
+    /// The contract every <see cref="ITokenStore"/> keeps (ADR 0019), run against each
     /// implementation: <see cref="MemoryTokenStoreTests"/>, and <see cref="RespTokenStoreTests"/> on Valkey and on Garnet.
     /// Times are real and short (a second or two), because a RESP server's expiry runs on its own clock.
     /// </summary>
@@ -138,7 +138,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task Create_RefusesPrincipalsTooLargeOrTooLongLived()
         {
-            // Review L2: one principal must not write a document every validation reads in megabytes, or a lifetime that overflows.
+            // One principal must not write a document every validation reads in megabytes, or a lifetime that overflows.
             await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal { UserId = Guid.NewGuid(), UserName = new string('n', NewPrincipal.MaxUserNameLength + 1) }));
             await Assert.ThrowsAsync<ArgumentException>(() => Store.CreateAsync(new NewPrincipal
             {
@@ -207,7 +207,7 @@ namespace Halcyon.AdminApi.Tests
         public async Task Peek_JudgesAsValidateDoesButNeverSlidesTheIdleTimeout()
         {
             // The same token, used every 300 ms for 4 seconds: Validate keeps it alive past its 1.5 s idle timeout (the test above),
-            // Peek does not, so a stream that only re-checks its token cannot keep a login from idling out (review F4).
+            // Peek does not, so a stream that only re-checks its token cannot keep a login from idling out.
             IssuedToken issued = await Store.CreateAsync(Login(Guid.NewGuid(), idle: TimeSpan.FromMilliseconds(1500), lifetime: TimeSpan.FromSeconds(60)));
             Assert.That((await Store.PeekAsync(issued.Token)).IsValid, Is.True);
             Assert.That((await Store.PeekAsync(issued.Token)).Principal.TokenId, Is.EqualTo(issued.Principal.TokenId));
@@ -481,7 +481,7 @@ namespace Halcyon.AdminApi.Tests
         [TestCase(200)]
         public async Task RevokeAll_ManyConcurrentCallsAllSucceedAndTheMarkerNeverGoesBack(int callers)
         {
-            // Review F6: contention between callers must not make a call give up and report the store as down (it used to, past
+            // Contention between callers must not make a call give up and report the store as down
             // about 30 callers). That the marker never goes back is held by the deterministic RESP test
             // (RevokeAll_AMarkerWrittenBetweenTheReadAndTheWriteIsNotLowered): a race of this kind is too rarely lost to be a test.
             Guid user = Guid.NewGuid();
@@ -501,7 +501,7 @@ namespace Halcyon.AdminApi.Tests
             }
         }
 
-        // ---- revoking up to a recorded time (review F4) ----
+        // ---- revoking up to a recorded time ----
 
         [Test]
         public async Task RevokeAllAt_RefusesWhatWasIssuedBeforeThatTimeAndKeepsALoginMadeAfterIt()
@@ -561,7 +561,7 @@ namespace Halcyon.AdminApi.Tests
             }
         }
 
-        // ---- the issue floor (review M2) ----
+        // ---- the issue floor ----
 
         [Test]
         public async Task Now_IsTheStoresClockInWholeMilliseconds()
@@ -821,7 +821,7 @@ namespace Halcyon.AdminApi.Tests
             }
         }
 
-        // ---- scopes that were removed (brief 43 stage 5: the console's two) ----
+        // ---- the console's two scopes, which do not exist ----
 
         [Test]
         public async Task ATokenThatStillNamesARemovedScopeKeepsItsOtherScopesAndTheNameIsDroppedWithOneLogLine()

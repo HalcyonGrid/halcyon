@@ -9,7 +9,7 @@ namespace Halcyon.IntegrationTests.Viewer
     internal readonly record struct CrossingSample(double T, string Region, bool Full, double X, double Y, double Z, double Vx, double Vy, double Vz);
 
     /// <summary>
-    /// What one crossing looked like from the viewer's side (handoff brief 63 stage 63a, docs/crossings.md "What the harness measures"). All of it is computed from the updates the
+    /// What one crossing looked like from the viewer's side (docs/crossings.md "What the harness measures"). All of it is computed from the updates the
     /// viewer received, with the arrival times of the viewer's own clock, because that is what a viewer draws: a viewer walks its avatar on the last velocity it was told for the time
     /// since the last update arrived, so the pop below is the jump a viewer would show when the next update lands.
     /// </summary>
@@ -201,7 +201,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
     }
     /// <summary>
-    /// Where a standing rider is on the deck it rode across a border (handoff brief 63d stage C5): its place on the deck in the second before the border, and 2 s after it, both as the viewer draws them (the last update in force,
+    /// Where a standing rider is on the deck it rode across a border: its place on the deck in the second before the border, and 2 s after it, both as the viewer draws them (the last update in force,
     /// moved on its velocity to the time asked), so that what is measured is what the owner sees. <see cref="PlaceError"/> is the distance between the two places on the deck: how far the rider is from where it stood.
     /// </summary>
     internal sealed class RiderOnDeck

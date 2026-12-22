@@ -34,7 +34,7 @@ namespace Halcyon.ContainerTests
         // Pinned by digest; curl 8.23.0, 2026-10-28.
         private const string CurlImage = "curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93";
 
-        // Every Halcyon service: the grid's own, the two test regions and the map lab's regions (handoff brief 107).
+        // Every Halcyon service: the grid's own, the two test regions and the map lab's regions.
         private static readonly string[] HalcyonServices =
             new[] { "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages" }.Concat(MapLab.AllRegionServices).ToArray();
 
@@ -128,7 +128,7 @@ namespace Halcyon.ContainerTests
             Assert.That(Regex.IsMatch(body, @"<name>login</name>\s*<value>\s*<string>true</string>"), Is.True, "The login was refused.\n" + body + "\n" + Logs("userserver"));
             Assert.That(Regex.IsMatch(body, @"<name>sim_port</name>\s*<value>\s*<i4>(" + (9000 + m_portShift) + "|" + (9001 + m_portShift) + ")</i4>"), Is.True, "Not sent to one of the regions.\n" + body);
 
-            // The account has the fixed UUID brief 32's seeded world is owned by.
+            // The account has the fixed UUID the seeded world is owned by.
             string id = Mysql("SELECT UUID FROM users WHERE username = 'Test' AND lastname = 'User'").Trim();
             Assert.That(id, Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0001"));
         }
@@ -150,7 +150,7 @@ namespace Halcyon.ContainerTests
                 Assert.That(after[untouched], Is.EqualTo(before[untouched]), untouched + " restarted for a change to the grid server's output.\n" + m_watchOutput);
 
             // The simulator's output: every region the developer overlay watches (the two test regions and the map lab's), nothing else. region-lab-09 and region-lab-0a are not
-            // watched (brief 107 stage 3: restart "no" and no develop.watch, so a build cannot start the regions the grid tasks take down on purpose), so they stay as they are.
+            // watched (restart "no" and no develop.watch, so a build cannot start the regions the grid tasks take down on purpose), so they stay as they are.
             before = StartTimes();
             stopwatch.Restart();
             Touch(Path.Combine(bin, "Halcyon", "debug", "Halcyon.dll"));

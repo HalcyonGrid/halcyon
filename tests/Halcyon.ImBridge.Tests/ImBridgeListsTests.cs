@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The lists a service built on the host is in, and the Compose entry's settings that the spike measured and that a careless edit would undo (brief 41 stage 1 item 5, decision 14). No Docker
+    /// The lists a service built on the host is in, and the Compose entry's settings that the spike measured and that a careless edit would undo. No Docker
     /// is needed: the files are read. The bridge is an <b>overlay</b> (<c>compose.phone.yaml</c>), not a service of the default grid, because a region cannot use both the built-in offline service
     /// and <c>OfflineMessageURL</c>; so the base grid's lists (the Compose file, the developer overlay, the editor entries) do not name it. The real server is exercised by <c>ImBridgeComposeTests</c>.
     /// </summary>
@@ -51,7 +51,7 @@ namespace Halcyon.ImBridge.Tests
 
             string bake = Read("deploy", "docker", "docker-bake.hcl");
             Assert.That(bake, Does.Contain("target \"halcyon-imbridge\""));
-            // Experimental and not a release artifact (brief 65, R9): the release group (the default) leaves the bridge out, and the "all" group, which the container tests build, has it.
+            // Experimental and not a release artifact: the release group (the default) leaves the bridge out, and the "all" group, which the container tests build, has it.
             Assert.That(Regex.Match(bake, "group \"default\" \\{[^}]*\\}").Value, Does.Not.Contain("\"halcyon-imbridge\""));
             Assert.That(Regex.Match(bake, "group \"all\" \\{[^}]*\\}").Value, Does.Contain("\"halcyon-imbridge\""));
             Assert.That(Read(".dockerignore"), Does.Contain("!bin/imbridge.sample.toml"));

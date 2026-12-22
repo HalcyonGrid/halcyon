@@ -13,7 +13,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Simulator.Tests
 {
-    /// <summary>The fixes of the review of brief 43 stages 2 and 3 (review 2), over HTTP against real scenes.</summary>
+    /// <summary>The hardening of the operation and content routes, over HTTP against real scenes.</summary>
     public sealed partial class SimulatorOperationRoutesTests
     {
         // ---- F1: nuke and blacklist:purge are cancellable between objects ----

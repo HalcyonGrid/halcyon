@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// A standing rider is carried by the deck's displacement between two moves, not by the deck's velocity as of its last move (handoff brief 63d-c, brief 123 item A5; the owner's decision of 2026-12-10, a
+    /// A standing rider is carried by the deck's displacement between two moves, not by the deck's velocity as of its last move (a
     /// workaround that departs from ADR physics/0008's riding rule, kept in one place in <c>JoltCharacter</c>). At a border the ride's script is held about 0.1 s and the deck stops and sets off again at full speed;
     /// a character moves every second step (30 per second), so the deck's velocity at the character's move is the velocity of one step in the two the move covers. The deck here is driven by the test at the
     /// step, so every change of its velocity falls on a step the test chooses; the frame counter of the fixture is reset, so that the steps the characters move on are the same in every run of a test.
@@ -202,7 +202,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// The owner's requirement of 2026-12-09 (a rider moving on the deck while the ride crosses; no jump): a rider walking or running on the deck as it stops and sets off keeps the place its walk took it to. Two decks side by side,
+        /// A rider moving on the deck while the ride crosses, with no jump: a rider walking or running on the deck as it stops and sets off keeps the place its walk took it to. Two decks side by side,
         /// the one never stopped and the one that is, each with a rider given the same command at the same moment: the second's place on its deck is the first's, within 0.1 m. Walking is towards the direction of travel (where the
         /// line is), away from it, and along the line; running is the same at a run's speed.
         /// </summary>
@@ -386,7 +386,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// The place a rider follows on its deck (what the region records a rider at when the ride's crossing begins, brief 63d-c stage C8) is the place on the deck at every step, the steps without a move of the
+        /// The place a rider follows on its deck (what the region records a rider at when the ride's crossing begins) is the place on the deck at every step, the steps without a move of the
         /// character too, at 20 m/s; a deck it does not follow, and an avatar that follows none, give none.
         /// </summary>
         [TestCase(2f)]

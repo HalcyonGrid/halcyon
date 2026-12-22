@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGetNotecardLineSync</c>, <c>llFindNotecardTextSync</c>, <c>llFindNotecardTextCount</c> and <c>NAK</c> of handoff brief 105 batch S1-2, through the real compiler and VM. They answer from the
+    /// <c>llGetNotecardLineSync</c>, <c>llFindNotecardTextSync</c>, <c>llFindNotecardTextCount</c> and <c>NAK</c>, through the real compiler and VM. They answer from the
     /// notecard text the script engine already holds (<c>NotecardCache</c>, filled by the dataserver reads): this adds no cache of assets.
     /// </summary>
     [TestFixture]

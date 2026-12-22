@@ -13,7 +13,7 @@ using static Halcyon.IntegrationTests.Viewer.GroupTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <c>ReadOfflineMsgs</c> through a real simulator and the built-in offline message service (handoff brief 20 session B item 4, <c>docs/offline-messages/viewer-capability.md</c>): the viewer
+    /// <c>ReadOfflineMsgs</c> through a real simulator and the built-in offline message service (<c>docs/offline-messages/viewer-capability.md</c>): the viewer
     /// reads the messages stored while it was away in one answer (<c>GET {cap}</c> → <c>{ messages }</c>, Firestorm <c>requestOfflineMessagesCoro</c>), the service deletes them only after the answer
     /// was written, a friendship offer and a group invitation arrive without a transaction id so that the viewer answers them by <c>AcceptFriendship</c> and <c>AcceptGroupInvite</c>, the messages
     /// that need a module (a group notice) are handed over as before, and one agent reads only its own.

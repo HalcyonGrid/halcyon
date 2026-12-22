@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The paths that store a notecard asset call the check before they store it and before an item points at it (handoff brief 48 stage 2 item 4, ADR
+    /// The paths that store a notecard asset call the check before they store it and before an item points at it (ADR
     /// inventory/0004 decisions 3 and 8), over the record in memory. The UDP upload and the UDP task item update are here; the capability, the UDP inventory
     /// item update and the AISv3 update need a user service and are tested through a real region in <c>NotecardRecordTests</c>.
     /// </summary>
@@ -218,7 +218,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         /// <summary>
-        /// An upload stored as a texture (so never checked) is not made a task notecard's asset by the update (brief 48 review fix 2: the stored type must match the item's),
+        /// An upload stored as a texture (so never checked) is not made a task notecard's asset by the update (the stored type must match the item's),
         /// so nothing is checked, nothing is recorded and the item keeps its asset.
         /// </summary>
         [Test]

@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Sit flags and scripted sitting (handoff brief 123 item B7, parity batch S2-3, ADR scripting/0008): <c>llSetLinkSitFlags</c>, <c>llGetLinkSitFlags</c> and <c>llSitOnLink</c>, the twelve constants and the two
+    /// Sit flags and scripted sitting (ADR scripting/0008): <c>llSetLinkSitFlags</c>, <c>llGetLinkSitFlags</c> and <c>llSitOnLink</c>, the twelve constants and the two
     /// <c>HAL_</c> names, <c>PRIM_SIT_FLAGS</c> and the two older rules, which now work. <c>llSitOnLink</c> is checked in the ADR's order (the link, the object, the avatar, the permission, the parcel, the
     /// target); the permission is the viewers' own "Force your avatar to sit", <c>HAL_PERMISSION_FORCE_SIT</c> (0x20000), granted by the avatar to be seated. The region's behaviour for each flag is in
     /// <c>SitFlagsRegionTests</c>, the storage in <c>SitFlagsStorageTests</c>, the crossing in <c>SitFlagsCrossingTests</c> (the region tests).

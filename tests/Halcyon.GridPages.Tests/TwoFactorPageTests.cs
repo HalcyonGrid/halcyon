@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// The account page of two-factor login (ADR 0051 decisions 11 and 12, brief 123 item C5 stage 3): turning it on (the password first, the key shown once, a code from the new key to confirm, the recovery codes shown once),
+    /// The account page of two-factor login (ADR 0051 decisions 11 and 12): turning it on (the password first, the key shown once, a code from the new key to confirm, the recovery codes shown once),
     /// turning it off and making new recovery codes (the password and a code, a recovery code taking a code's place), the remembered computers (viewer name and days only; forget one or all with the password), and the code the
     /// password form asks of an account that has it on. Every form is a <c>POST</c> with the session's anti-forgery value from this site's origin; the pages carry no account and keep nothing. The account service is a stand-in.
     /// </summary>

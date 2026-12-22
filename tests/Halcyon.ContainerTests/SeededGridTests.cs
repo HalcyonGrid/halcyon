@@ -15,7 +15,7 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The Compose test grid with its seed world (handoff brief 32; <c>mise run grid:up</c> does what the fixture does by hand: <c>HALCYON_SEED=1</c> and <c>HALCYON_SEED_DIR</c> at <c>artifacts/seed</c>, which
+    /// The Compose test grid with its seed world (<c>mise run grid:up</c> does what the fixture does by hand: <c>HALCYON_SEED=1</c> and <c>HALCYON_SEED_DIR</c> at <c>artifacts/seed</c>, which
     /// <c>mise run seed:build</c> writes). When <c>up --wait</c> returns both regions hold the objects the build's manifest lists, owned by the test account; a restart does not load the archive again; and a region
     /// that has content and no marker is left as it is. One grid for the fixture, always taken down with its volumes.
     /// </summary>
@@ -111,7 +111,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheMapLabRegionsHoldTheirObjectsTheirTerrainAndTheirWaterHeightAndAreRegisteredAtTheirCells()
         {
-            // The regions of the map lab (handoff brief 107, stage 1) are services of the grid, seeded like the two test regions: what the lab's manifest says of each is in the databases.
+            // The regions of the map lab are services of the grid, seeded like the two test regions: what the lab's manifest says of each is in the databases.
             JsonElement[] regions = m_labManifest.GetProperty("regions").EnumerateArray().ToArray();
             Assert.That(regions.Select(r => r.GetProperty("number").GetString()), Is.EquivalentTo(MapLab.Numbers));
 
@@ -196,7 +196,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheMapLabRegionEnvironmentsAreStoredAsAViewerSetsThemAndTheDefaultRegionsHaveNone()
         {
-            // Handoff brief 107, stage 2: the archive's environment entry is applied through the environment store, which stores source 1 (a viewer's); a region with the default has no row.
+            // The archive's environment entry is applied through the environment store, which stores source 1 (a viewer's); a region with the default has no row.
             foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray())
             {
                 string id = region.GetProperty("uuid").GetString();
@@ -212,7 +212,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheProjectorsOfRegionNightAreInItsDatabaseWithTheExtraParamsBytesTheBuilderWrote()
         {
-            // Handoff brief 107, stage 2e: region 04 holds the projectors, found by name (the archive loader gives every object a new identifier, so the name is the key); each prim's stored extra parameters
+            // Region 04 holds the projectors, found by name (the archive loader gives every object a new identifier, so the name is the key); each prim's stored extra parameters
             // (the light parameter and the light-image parameter, ExtraParams) are the bytes the builder wrote, which the manifest gives as hexadecimal.
             JsonElement night = m_labManifest.GetProperty("regions").EnumerateArray().Single(r => r.GetProperty("number").GetString() == "04");
             string id = night.GetProperty("uuid").GetString();
@@ -238,7 +238,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheMapLabLandFilesWereAppliedTheParcelsAndTheirEnvironmentsAndTheSwitchAreInTheRegionDatabase()
         {
-            // Handoff brief 107, stage 2b: [Startup] seed_land (06, 07 and 08). Every cell is in exactly one parcel, a parcel is the manifest's, an environment is a row, the switch is the file's.
+            // [Startup] seed_land (06, 07 and 08). Every cell is in exactly one parcel, a parcel is the manifest's, an environment is a row, the switch is the file's.
             foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray().Where(r => r.TryGetProperty("land", out JsonElement l) && l.ValueKind == JsonValueKind.Object))
             {
                 string id = region.GetProperty("uuid").GetString();
@@ -399,7 +399,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(6)]
         public void TheTakeDownStepStopsTheOfflineRegionCleanlyAndKillsTheCrashedOneAndTheirContentStaysInTheDatabase()
         {
-            // Handoff brief 107, stage 3: after the readiness wait (which this fixture has passed with both regions healthy) deploy/compose/maplab/take-down.sh, the step grid:up runs, takes the two down.
+            // After the readiness wait (which this fixture has passed with both regions healthy) deploy/compose/maplab/take-down.sh, the step grid:up runs, takes the two down.
             JsonElement offline = LabRegion(MapLab.OfflineService);
             JsonElement crashed = LabRegion(MapLab.CrashedService);
             string[] before = ContainerStates();

@@ -289,7 +289,7 @@ namespace Halcyon.GridPages.Tests
             }
         }
 
-        // The resident calls (ADR 0051 decision 11, item C4 stage 3): account/terms, account/invites and account/password, as the user server answers them. A call is for the account of its session value (the body names
+        // The resident calls (ADR 0051 decision 11): account/terms, account/invites and account/password, as the user server answers them. A call is for the account of its session value (the body names
         // no one); a change needs the password; a change that is applied is written down in Changes, so a test can tell "refused" from "done".
 
         /// <summary>The status of every answer of an <c>account/...</c> route.</summary>
@@ -412,7 +412,7 @@ namespace Halcyon.GridPages.Tests
         }
 
 
-        // Two-factor login (ADR 0051 decision 12, item C5 stage 3): account/two-factor, as the user server answers it, one stateful stand-in so a page test can turn it on, confirm, turn it off and see the state between.
+        // Two-factor login (ADR 0051 decision 12): account/two-factor, as the user server answers it, one stateful stand-in so a page test can turn it on, confirm, turn it off and see the state between.
 
         /// <summary>Whether the route exists (the user server's <c>[TwoFactor] enabled</c>); off, every call to it is the host's <c>404</c>.</summary>
         public bool TwoFactorEnabled { get; set; }
@@ -573,7 +573,7 @@ namespace Halcyon.GridPages.Tests
             }
         }
 
-        // Password reset (ADR 0051 decision 9, item C3 stage 2): password-reset/redeem, as the user server answers it.
+        // Password reset (ADR 0051 decision 9): password-reset/redeem, as the user server answers it.
 
         /// <summary>Whether the user server has the route (a <c>[PasswordReset]</c> channel is configured); off, every call to it is the host's <c>404</c>.</summary>
         public bool PasswordResetEnabled { get; set; } = true;

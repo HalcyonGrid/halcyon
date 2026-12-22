@@ -16,9 +16,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The rez origin in the region database (handoff brief 105 batch S1-4), against MySQL: the rezzer's key and the start string survive a store and a load on the root's row only, children's rows
-    /// are NULL, a stale value on a child's row is ignored, damaged values load as none, and an object with no origin is NULL on every row. Written without a MySQL to run it on in the build that
-    /// added it: the controller's gate runs it (<c>mise run test:integration</c>, filter <c>RezOriginStoreTests|LinksetDataStoreTests</c>).
+    /// The rez origin in the region database, against MySQL: the rezzer's key and the start string survive a store and a load on the root's row only, children's rows
+    /// are NULL, a stale value on a child's row is ignored, damaged values load as none, and an object with no origin is NULL on every row. Needs a MySQL; run it with
+    /// <c>mise run test:integration</c>, filter <c>RezOriginStoreTests|LinksetDataStoreTests</c>.
     /// </summary>
     [TestFixture]
     public class RezOriginStoreTests

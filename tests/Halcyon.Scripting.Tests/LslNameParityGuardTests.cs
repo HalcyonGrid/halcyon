@@ -47,10 +47,10 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// <b>The parity guard</b> (handoff brief 105 stage 0, <c>docs/lsl-coverage.md</c>): <c>tests/Fixtures/lsl-second-life-names.tsv</c> lists every function, constant and event of Second Life's current LSL with its
+    /// <b>The parity guard</b> (<c>docs/lsl-coverage.md</c>): <c>tests/Fixtures/lsl-second-life-names.tsv</c> lists every function, constant and event of Second Life's current LSL with its
     /// signature, type and value, and whether Second Life marks it deprecated. Every name in it must be in exactly one of three states: <b>Implemented</b> (in Phlox's tables, and not a stub that only shouts "not
     /// implemented"), <b>Delayed</b> (<see cref="LslParityVerdicts.Delayed"/>: a named missing subsystem, and what unblocks it), <b>Excluded</b> (Second Life deprecates it and Halcyon has not implemented it: no work,
-    /// owner decision 2026-11-29; a deprecated name Halcyon already implements stays implemented). A name Second Life adds fails here until it is built or listed; a name built fails here until its Delayed line is removed, so the list cannot go stale. (Brief 105 had a fourth state, Planned, for a name a later batch would build; the last batch, damage and health, emptied it and the state was deleted.)
+    /// a deprecated name Halcyon already implements stays implemented). A name Second Life adds fails here until it is built or listed; a name built fails here until its Delayed line is removed, so the list cannot go stale.
     /// </summary>
     [TestFixture]
     public class LslNameParityGuardTests
@@ -67,12 +67,12 @@ namespace Halcyon.Scripting.Tests
         private static readonly string[] ExcludedConstants = { "VEHICLE_FLAG_NO_FLY_UP" };
 
         /// <summary>
-        /// Constants Halcyon has whose value is not Second Life's: found by stage 0 and recorded in docs/lsl-coverage.md, not fixed (a script may hold the old number). A new difference fails the test; a fixed one
+        /// Constants Halcyon has whose value is not Second Life's: recorded in docs/lsl-coverage.md, not fixed (a script may hold the old number). A new difference fails the test; a fixed one
         /// must be removed from here.
         /// </summary>
         private static readonly string[] KnownConstantValueDifferences =
         {
-            // None since brief 105 batch S1-2 aligned ESTATE_ACCESS_*_ADD/REMOVE and TOUCH_INVALID_FACE (compiler-output version 2).
+            // None: ESTATE_ACCESS_*_ADD/REMOVE and TOUCH_INVALID_FACE are Second Life's values (compiler-output version 2).
         };
 
         private sealed class SecondLifeName
@@ -135,7 +135,7 @@ namespace Halcyon.Scripting.Tests
         {
             HashSet<string> stubs = StubbedFunctions();
             HashSet<string> deprecated = new HashSet<string>(Of(all, 'F').Where(n => n.Deprecated).Select(n => n.Name));
-            // a deprecated name Halcyon already has stays implemented, even where it is a no-op (owner decision 2026-11-29)
+            // a deprecated name Halcyon already has stays implemented, even where it is a no-op
             return new HashSet<string>(Of(all, 'F').Select(n => n.Name)
                 .Where(n => Defaults.SystemMethods.ContainsKey(n) && (!stubs.Contains(n) || deprecated.Contains(n))), StringComparer.Ordinal);
         }

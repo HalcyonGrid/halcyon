@@ -158,7 +158,7 @@ namespace Halcyon.SharedStore.Tests
         [Test]
         public void ADefaultServerGivesNoWarning()
         {
-            // H1 (brief 34): neither server in its default configuration evicts, or says so; no warning is a start-up with nothing to read.
+            // H1: neither server in its default configuration evicts, or says so; no warning is a start-up with nothing to read.
             using LogCapture log = new LogCapture();
             using SharedStoreConnection connection = Open(SharedStoreFeatures.SortedSets | SharedStoreFeatures.Transactions | SharedStoreFeatures.Counters);
 
@@ -224,7 +224,7 @@ namespace Halcyon.SharedStore.Tests
             while (DateTime.UtcNow < until)
             {
                 try { await connection.GetAsync(key); } catch (SharedStoreUnavailableException) { }
-                await Task.Delay(500);                       // 25 s: the old limiter would have warned two or three times
+                await Task.Delay(500);                       // 25 s: a limiter that warned for each call would have warned two or three times
             }
             Assert.That(log.Warnings, Has.Count.EqualTo(1), "one warning for the whole outage: " + String.Join(" | ", log.Warnings));
             Assert.That(log.All, Does.Not.Contain(key.ToString()));

@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 85 item 1: a link of many prims works out the root's mass, centre of mass and inertia once, when the last child is in, not after every child (which made a link of N prims cost N
+    /// A link of many prims works out the root's mass, centre of mass and inertia once, when the last child is in, not after every child (which made a link of N prims cost N
     /// times the size of the set so far). The result must be the one the per-child path gives: the equality tests link the same set both ways, the per-child way being the engine call
     /// <c>LinkPrimAsChildSync(..., delayInertiaRecalc: false)</c> in a loop, which is what the viewer's link did, and compare everything the root holds.
     /// </summary>
@@ -49,7 +49,7 @@ namespace Halcyon.Physics.Tests
             return parts;
         }
 
-        /// <summary>What the old way did: each child meshed beforehand, then <c>LinkPrimAsChildSync</c> with the recalculation after every child, in link order, on the simulation thread.</summary>
+        /// <summary>What a per-child link does: each child meshed beforehand, then <c>LinkPrimAsChildSync</c> with the recalculation after every child, in link order, on the simulation thread.</summary>
         private void LinkPerChild(JoltPrim[] parts, bool physical)
         {
             int n = parts.Length;

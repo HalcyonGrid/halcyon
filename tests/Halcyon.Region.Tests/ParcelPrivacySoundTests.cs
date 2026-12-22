@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// ADR 0049 point 7 and stage 5: the avatar sounds. A sound whose source is an avatar (a gesture, a sound from inventory, the snapshot sound, and every sound of a prim of an attachment) is heard by a listener only
+    /// ADR 0049 point 7: the avatar sounds. A sound whose source is an avatar (a gesture, a sound from inventory, the snapshot sound, and every sound of a prim of an attachment) is heard by a listener only
     /// when the listener may see the speaker (a hidden avatar's sounds are not delivered) and both the parcel the speaker is on and the parcel the listener is on allow the speaker by "allow avatar sounds:
     /// everyone" and "group" (the speaker is a member of the parcel's group). A sound of an object that is not worn is an object sound and is never affected.
     /// <para>
@@ -708,7 +708,7 @@ namespace Halcyon.Region.Tests
             Assert.That(LastUpdateWasWithoutSound(m_openOther, hat), Is.False);
         }
 
-        // ---- the land and the groups change who hears whom (review of the build)
+        // ---- the land and the groups change who hears whom
 
         private void AbandonedOrReclaimed(Action<LandManagementModule, int, IClientAPI> act)
         {

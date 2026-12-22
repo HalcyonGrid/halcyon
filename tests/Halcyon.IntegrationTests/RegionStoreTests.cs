@@ -46,8 +46,8 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// What a region keeps in its database survives a store and a load: objects with their
-    /// inventory, terrain, parcels and region settings. These replace the old per-database
-    /// fixtures, whose test bodies lived in base classes that no longer exist.
+    /// inventory, terrain, parcels and region settings. These are the per-database
+    /// fixtures.
     /// </summary>
     [TestFixture]
     public class RegionStoreTests
@@ -128,7 +128,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void MaterialsAndOverridesOnTwoFacesEachSurviveAStoreAndALoad()
         {
-            // Handoff brief 17 stage a: a face's PBR material rides in primshapes.ExtraParams (parameter 0x80) and its override in primshapes.Materials (member 2).
+            // A face's PBR material rides in primshapes.ExtraParams (parameter 0x80) and its override in primshapes.Materials (member 2).
             UUID materialA = UUID.Random();
             UUID materialB = UUID.Random();
             SceneObjectPart root = SceneUtil.RandomSOP("Root", 1);

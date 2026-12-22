@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Database.Tests
 {
-    /// <summary>What the upgrade tool tells the operator when it refuses or fails (review of brief 42, findings 1 and 5).</summary>
+    /// <summary>What the upgrade tool tells the operator when it refuses or fails.</summary>
     [TestFixture]
     public class UpgradeGuidanceTests
     {
@@ -108,7 +108,7 @@ namespace Halcyon.Database.Tests
         [TestCase("botappearance.IDX_OTHER")]
         public void ADuplicateEntryOfAnotherKeyGetsNoCollationAdvice(string key)
         {
-            // Later scripts (other briefs) have their own duplicates, and a region's id is not a converted column; this advice is for the unique keys over converted columns.
+            // Later scripts have their own duplicates, and a region's id is not a converted column; this advice is for the unique keys over converted columns.
             Assert.That(DuplicateHint(key), Is.Empty);
         }
 

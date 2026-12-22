@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// A ride and its standing riders cross together, and what happens to each when something is refused (ADR 0050 points 6 and 7, handoff brief 63d-c stage C5): two real regions in one process joined by the local comms,
+    /// A ride and its standing riders cross together, and what happens to each when something is refused (ADR 0050 points 6 and 7): two real regions in one process joined by the local comms,
     /// the transit controller of the region left with the avatar transit it really runs (the viewer's circuit is the one thing a test replaces), real characters, the physics stepped by the test. The wire between the regions
     /// records what is sent and in what order, and can refuse the object or hold a rider back.
     /// </summary>
@@ -218,7 +218,7 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>
-        /// The place a rider is recorded at when the ride's own motion begins its crossing (ADR 0050 point 6 item 3, stage C8). The crossing begins in the step's own sync of the ride's body, on the physics thread, before the same
+        /// The place a rider is recorded at when the ride's own motion begins its crossing (ADR 0050 point 6 item 3). The crossing begins in the step's own sync of the ride's body, on the physics thread, before the same
         /// step's sync of the characters: what the scene has read of the rider then is the step before, which at 20 m/s is 0.33 m behind the deck. The place is read from the point of the deck the character follows, which
         /// is the place at the step of the deck.
         /// </summary>
@@ -553,7 +553,7 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>
-        /// A rider recorded and suspended with its ride whose own transit (a teleport, say) begins before the ride's riders are begun is let go of by the ride (review of A5, L5): but the character is that other transit's
+        /// A rider recorded and suspended with its ride whose own transit (a teleport, say) begins before the ride's riders are begun is let go of by the ride: but the character is that other transit's
         /// now, and neither the ride's letting go nor the ride's own end resumes it; that transit's end does.
         /// </summary>
         [TestCase(false)]

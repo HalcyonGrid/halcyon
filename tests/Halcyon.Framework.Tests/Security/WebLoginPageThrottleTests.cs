@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.Security
 {
     /// <summary>
-    /// The user server's old <c>/login</c> page (<see cref="LoginService.ProcessHTMLLogin"/>, brief 123 item C3 stage 0, ADR 0051 "Found in passing"): its password check goes through the same
+    /// The user server's old <c>/login</c> page (<see cref="LoginService.ProcessHTMLLogin"/>, ADR 0051 "Found in passing"): its password check goes through the same
     /// <see cref="LoginThrottle"/> as the viewer's XML-RPC login, before any password is checked, counted by the account and the address the handler resolved. A throttled try is answered as a wrong
     /// password is, after the same work. The page's address is the one the handler resolved (<c>headers["remote_addr"]</c>), never a header the visitor sends.
     /// </summary>

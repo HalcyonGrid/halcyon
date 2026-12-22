@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.TwoFactor
 {
     /// <summary>
-    /// The key of two-factor login at rest (ADR 0051 decision 12.3, brief 123 item C5 stage 1): the 160-bit code key is sealed with AES-256-GCM under the user server's secret key, a random 12-byte nonce for each row and the
+    /// The key of two-factor login at rest (ADR 0051 decision 12.3): the 160-bit code key is sealed with AES-256-GCM under the user server's secret key, a random 12-byte nonce for each row and the
     /// account's id as the associated data; the two HMAC keys (recovery codes, machine values) are derived from the same secret with HKDF and fixed labels. A key that cannot open a row says so; it never says "no second factor".
     /// </summary>
     [TestFixture]

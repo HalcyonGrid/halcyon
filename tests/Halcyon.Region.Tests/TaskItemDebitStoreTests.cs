@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What the region database keeps of a script's <c>PERMISSION_DEBIT</c> (handoff brief 105 batch S1-11, SECURITY, finding of the independent review). The row stores one bit, <c>canDebitOwner</c>, and no granter;
+    /// What the region database keeps of a script's <c>PERMISSION_DEBIT</c> (SECURITY, finding of the independent review). The row stores one bit, <c>canDebitOwner</c>, and no granter;
     /// a row read back names the item's owner as the granter. Written for any grant that held the bit, a grant by a stranger (a script may ask any avatar) became the owner's own after a restart, and the script
     /// then paid out of the owner's account with no dialog. Now the bit is written only for a grant the item's owner made. The column and its meaning are unchanged (rule 5: the store only writes less).
     /// </summary>

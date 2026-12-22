@@ -79,7 +79,7 @@ namespace Halcyon.ContainerTests
             env.AppendLine("HALCYON_INVENTORY_PORT=" + InventoryPort);
             env.AppendLine("HALCYON_REGION_A_PORT=" + RegionAPort);
             env.AppendLine("HALCYON_REGION_B_PORT=" + RegionBPort);
-            // The map lab's regions (handoff brief 107) are regions of the grid: their published ports move too, so that the project can run beside a grid that is up.
+            // The map lab's regions are regions of the grid: their published ports move too, so that the project can run beside a grid that is up.
             foreach (KeyValuePair<string, string> lab in MapLab.MovedPorts(19010))
                 env.AppendLine(lab.Key + "=" + lab.Value);
             env.AppendLine("HALCYON_APERTURE_RESYNC_SECONDS=3");

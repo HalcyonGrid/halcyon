@@ -15,10 +15,10 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// Two copies of the offline message service as real processes behind a round-robin proxy that keeps no affinity (ADR 0032, ADR 0033
-    /// point 4, brief 37 stage 1 item 5): what a balancer makes of them. At stage 1 the service is empty, so the test is of the host:
+    /// point 4): what a balancer makes of them. The first tests are of the host:
     /// every copy answers <c>GET /offline/v1/status</c> to the token and refuses everything else the same way, both are reached, the
     /// proxy carries the <c>Authorization</c> header through, one copy going away leaves the other answering, and both stop with exit code
-    /// 0 on SIGTERM. Stage 2 adds the claim protocol (the ADR 0032 test): two copies over one MySQL, 50 concurrent claims for one agent hand out every
+    /// 0 on SIGTERM. The claim protocol (the ADR 0032 test): two copies over one MySQL, 50 concurrent claims for one agent hand out every
     /// message exactly once, two copies storing against a cap, two copies purging at once, and a copy killed between its claim and its acknowledgement.
     /// </summary>
     [TestFixture]
@@ -178,7 +178,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_b.Process.ExitCode, Is.EqualTo(0), m_b.Process.OutputTail());
         }
 
-        // stage 2: the claim protocol over two copies and one MySQL (ADR 0032)
+        // the claim protocol over two copies and one MySQL (ADR 0032)
 
         private static async Task<(int Status, string Body)> Post(string baseUrl, string path, JsonNode body)
         {

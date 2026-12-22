@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 7 (handoff brief 123 item L1): the column of the time an entry of a parcel's pass or ban list stops counting, from the dump and from the script, a minor's script that only adds.</summary>
+    /// <summary>Region upgrade 7: the column of the time an entry of a parcel's pass or ban list stops counting, from the dump and from the script, a minor's script that only adds.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheLandAccessListExpiresColumn(string schema)

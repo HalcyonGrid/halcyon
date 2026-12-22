@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 123, the owner's repro of 2026-12-21: an avatar falls to the ground, walks forward a little, lets the control go, and stands still while a walking animation keeps playing. A real presence and the real
+    /// An avatar falls to the ground, walks forward a little, lets the control go, and stands still while a walking animation keeps playing. A real presence and the real
     /// character run at the physics' own step on clocks the test keeps, as in <see cref="MovementStateAnimationTests"/>: the animation is never re-evaluated by hand, only by what the running region does (the
     /// frame's <see cref="ScenePresence.Update"/>, the key and flight changes of an agent update and the collision events the character raises). The ground matters: the character reports a collision every third or
     /// fourth step while it is moved, and an avatar that stands on ground that is not exactly level is held still by the slope's friction (its move is not made), so it raises none; whatever state it is in then
@@ -257,7 +257,7 @@ namespace Halcyon.Region.Tests
         /// <summary>
         /// The viewer sets its turn control while its avatar's pelvis lags the way the body faces (Firestorm, LLVOAvatar::updateOrientation), which is also when a walk is let go: the update that lets the forward
         /// key go can carry the turn control, and a later one does not. The state Turning Left or Right the first one gave must end with the second, on ground that is a slope as on a plane. It did not on a slope
-        /// (10.1.0 development: Turning Left and Right, brief 123 item B9b, the state was read at the update of the key and again only at the next key or collision), and the avatar stood still turning (walking) in place.
+        /// (10.1.0 development: Turning Left and Right, the state was read at the update of the key and again only at the next key or collision), and the avatar stood still turning (walking) in place.
         /// </summary>
         [Test, Combinatorial]
         public void AWalkLetGoWithATurnControlSetStandsWhenTheTurnControlGoes(

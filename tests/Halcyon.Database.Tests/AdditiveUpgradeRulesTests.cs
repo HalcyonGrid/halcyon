@@ -308,7 +308,7 @@ namespace Halcyon.Database.Tests
             (SchemaKind.Core, 11, "MODIFY"),
             (SchemaKind.Core, 15, "DELETE"),
             (SchemaKind.Core, 19, "MODIFY"),
-            (SchemaKind.Core, 21, "MODIFY"),   // brief 117 stage 4: the economy statements, in place in the unreleased script (rule 16)
+            (SchemaKind.Core, 21, "MODIFY"),   // the economy statements, in place in the unreleased script (rule 16)
             (SchemaKind.Region, 1, "MODIFY"),
         };
 
@@ -328,7 +328,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void ExactlyTheseOldScriptsAreRejectedAndTheOthersPass()
         {
-            // The scripts that changed what existed are the eight above (core 21 became one when brief 117 put the economy columns and trigger in it). Four more are rejected for a lesser reason, which the ADR does not list and which is honest to say:
+            // The scripts that changed what existed are the eight above (core 21 is one because it holds the economy columns and trigger). Four more are rejected for a lesser reason, which the ADR does not list and which is honest to say:
             // they only ever added, but they predate the rule that an added column states ALGORITHM=INSTANT (core 1, 3, rdb 3), that DDL is not built with CONCAT (core 3) and that a
             // new table is utf8mb4 (core 4, written as utf8 before AGENTS.md rule 5). None of the four is a stop-the-grid script. The rest of the history passes, which shows the
             // rules accept the forms the minors will use.

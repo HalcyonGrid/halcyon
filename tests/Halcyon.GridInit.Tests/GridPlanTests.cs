@@ -92,7 +92,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void ARegionFileSetsNoPrimLimitsSoTheDefaultsApply()
         {
-            // nonphysical_prim_max is the region's prim COUNT limit in spite of its name (RegionInfo.PrimLimit, brief 65); grid init wrote 256 there, meaning to limit the size
+            // nonphysical_prim_max is the region's prim COUNT limit in spite of its name (RegionInfo.PrimLimit); grid init wrote 256 there, meaning to limit the size
             // of a prim, and every region it made had room for 256 prims. The sizes are max_prim_size and physical_prim_max, the [Startup] defaults 256 and 10 when unset.
             // What the region does with the file as written is PrimCountAndSizeLimitsTests in the region tests.
             GridPlan plan = PlanOf(Answers.Make(("regions", "2")));
@@ -118,7 +118,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void TheCurrencySymbolIsHalByDefaultAndOneAnswerSetsItForTheUserServerAndTheRegions()
         {
-            // Brief 53 D1: the two processes cannot see each other's setting, so the one answer is written to both. The user server's file used to say
+            // The two processes cannot see each other's setting, so the one answer is written to both. The user server's file used to say
             // currency_symbol="" (which overrode any default and showed the viewer's own OS$ on the login screen).
             foreach ((string symbol, string expected) in new[] { (null, "hal$"), ("Elsewhere$", "Elsewhere$") })
             {
@@ -353,7 +353,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void WithTheBridgeThePlanHasNoBuiltInOfflineServiceAndTheBridgeHasNoUpstreamToIt()
         {
-            // The bridge and the built-in offline message service are exclusive on a grid (ADR messaging/0001 amendment 5): a region cannot use both, and the bridge no longer chains to the service.
+            // The bridge and the built-in offline message service are exclusive on a grid (ADR messaging/0001 amendment 5): a region cannot use both, and the bridge does not chain to the service.
             GridPlan plan = PlanOf(WithEverything());
 
             Assert.That(plan.Services.Select(s => s.Name), Does.Not.Contain("offlinemessages"));

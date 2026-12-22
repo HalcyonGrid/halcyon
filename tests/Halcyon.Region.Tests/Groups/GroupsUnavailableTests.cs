@@ -20,7 +20,7 @@ namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
     /// After start-up a group database that goes away is an error line, once a minute per cause and never carrying the
-    /// connection string, and the actions that can answer the resident say so (brief 38, decision 4). The data calls return
+    /// connection string, and the actions that can answer the resident say so. The data calls return
     /// what they always returned (nothing), so a read still shows an empty list.
     /// </summary>
     [TestFixture]
@@ -199,7 +199,7 @@ namespace Halcyon.Region.Tests.Groups
         [Test]
         public void ACreationThatThrowsAfterTheFeeWasTakenGivesTheFeeBack()
         {
-            // Review F5(c): the data layer throws after the charge. The fee goes back, the group is not made, and the viewer is not left with an exception.
+            // The data layer throws after the charge. The fee goes back, the group is not made, and the viewer is not left with an exception.
             typeof(FlexiGroupsModule).GetField("m_groupData", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(m_module, DispatchProxy.Create<IGroupDataProvider, ThrowingGroups>());
             int refundsBefore = m_money.Refunds.Count;
             int chargesBefore = m_money.Charges;
@@ -265,7 +265,7 @@ namespace Halcyon.Region.Tests.Groups
         // ---- the group data update ----
 
         /// <summary>
-        /// Found by the viewer harness (brief 38): the update sent an empty AgentGroupDataUpdate over UDP just before the real one over the
+        /// Found by the viewer harness: the update sent an empty AgentGroupDataUpdate over UDP just before the real one over the
         /// event queue. The two are not ordered, so a viewer that handled the empty one last showed no groups for ever. The empty one
         /// was there to clear what a core stub groups module had put in the list; the stub is gone, and what it also did, refresh the
         /// client's cache of its group powers, is asked for on its own.

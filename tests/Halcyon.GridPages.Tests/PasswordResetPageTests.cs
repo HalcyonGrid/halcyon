@@ -12,8 +12,8 @@ using NUnit.Framework;
 namespace Halcyon.GridPages.Tests
 {
     /// <summary>
-    /// <c>/password-reset</c> in the grid pages (ADR 0051 decision 9, brief 123 item C3 stage 2): the page where a resident who has an operator's code sets a new password. It learns "off" from the <c>404</c> of
-    /// <c>password-reset/redeem</c> (stage 1 made no options route) by asking that route with a body that has no fields, which the user server answers with a bad request and does nothing. The page follows the sign-up
+    /// <c>/password-reset</c> in the grid pages (ADR 0051 decision 9): the page where a resident who has an operator's code sets a new password. It learns "off" from the <c>404</c> of
+    /// <c>password-reset/redeem</c> (it has no options route) by asking that route with a body that has no fields, which the user server answers with a bad request and does nothing. The page follows the sign-up
     /// form: the form token, the hardened headers, no script, nothing a visitor typed is echoed, one fixed sentence for every refusal, and no retry of a post.
     /// </summary>
     [TestFixture]
@@ -668,7 +668,7 @@ namespace Halcyon.GridPages.Tests
                 Assert.That((int)put.StatusCode, Is.AnyOf(401, 404, 405));
         }
 
-        // One Name field, read as the viewer's login reads it (brief 123 item C7)
+        // One Name field, read as the viewer's login reads it
 
         [Test]
         public async Task TheFormAsksForTheNameInOneFieldAndHasNoFirstOrLastField()

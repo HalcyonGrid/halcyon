@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 4 (handoff brief 61, ADR 0043 point 1): the terrain's materials table, from the dump and from the script.</summary>
+    /// <summary>Region upgrade 4 (ADR 0043 point 1): the terrain's materials table, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheTerrainMaterialsTable(string schema)
@@ -62,7 +62,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheFourthRegionUpgradeAddsTheLinksetDataColumnLastInPrimsAndLeavesAnExistingValueAlone()
         {
-            // The column belongs to the linkset-data change (handoff brief 105 batch S2-1, ADR scripting/0003) and is in region upgrade 4, which is unreleased (AGENTS.md rule 16).
+            // The column belongs to the linkset-data change (ADR scripting/0003) and is in region upgrade 4, which is unreleased (AGENTS.md rule 16).
             string schema = "tool_linkset_upgrade";
             Assert.That(RunTool(InitArguments("rdb", schema)).ExitCode, Is.EqualTo(0));
             string column = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' AND column_name NOT IN ('Damage', 'DamageType', 'Health') ORDER BY ordinal_position DESC LIMIT 1";
@@ -85,7 +85,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheFourthRegionUpgradeAddsTheRezOriginColumnsLastInPrimsAndLeavesExistingValuesAlone()
         {
-            // The two columns belong to the rez origin of handoff brief 105 batch S1-4 and are in region upgrade 4, which is unreleased (AGENTS.md rule 16): binary, so no collation applies.
+            // The two columns belong to the rez origin and are in region upgrade 4, which is unreleased (AGENTS.md rule 16): binary, so no collation applies.
             string schema = "tool_rezorigin_upgrade";
             Assert.That(RunTool(InitArguments("rdb", schema)).ExitCode, Is.EqualTo(0));
             string columns = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' AND column_name NOT IN ('Damage', 'DamageType', 'Health') ORDER BY ordinal_position DESC LIMIT 2";

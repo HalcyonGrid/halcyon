@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// What a world owns and gives back (handoff brief 123, item D1 part 2): its own temporary allocator and job system, made with it and disposed with it, so that the regions of one process
+    /// What a world owns and gives back: its own temporary allocator and job system, made with it and disposed with it, so that the regions of one process
     /// each step on their own and a region taken offline leaves nothing behind.
     /// </summary>
     [TestFixture]

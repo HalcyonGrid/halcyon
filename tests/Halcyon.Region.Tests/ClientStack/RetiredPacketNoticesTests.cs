@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.ClientStack
 {
     /// <summary>
-    /// The UDP inventory messages brief 19 retired (FetchInventoryDescendents, FetchInventory, LinkInventoryItem, RemoveInventoryObjects) are no-ops that must not flood the log (the unhandled-packet
+    /// The retired UDP inventory messages (FetchInventoryDescendents, FetchInventory, LinkInventoryItem, RemoveInventoryObjects) are no-ops that must not flood the log (the unhandled-packet
     /// warning was written for each one, with no agent) and that tell a viewer which still sends them, once, what to switch on.
     /// </summary>
     [TestFixture]
@@ -62,7 +62,7 @@ namespace Halcyon.Region.Tests.ClientStack
         };
 
         /// <summary>
-        /// The five UDP inventory writers retired after brief 19 (docs/inventory/udp-writers-migration.md): a viewer with its AIS setting off sends them for every change, and the
+        /// The five UDP inventory writers (docs/inventory/udp-writers-migration.md): a viewer with its AIS setting off sends them for every change, and the
         /// change is lost, so each type gets its Debug line and the circuit one alert (a rename that silently does not stick is worse than a fetch that gets no answer).
         /// </summary>
         [Test]

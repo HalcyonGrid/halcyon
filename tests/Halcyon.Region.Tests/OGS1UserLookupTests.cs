@@ -10,7 +10,7 @@ namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// What the region's user data plugin makes of the user server's answer to <c>get_user_by_uuid</c> when it must tell "no such account" from "could not be asked" (<see cref="OGS1UserDataPlugin.ReadUserByUUID"/>,
-    /// brief 123 item A5, fix 2): only <c>unknown_user</c> is a no; a call that failed, a fault, any other error and an empty answer are thrown.
+    /// ): only <c>unknown_user</c> is a no; a call that failed, a fault, any other error and an empty answer are thrown.
     /// </summary>
     [TestFixture]
     public class OGS1UserLookupTests
