@@ -1,12 +1,12 @@
 # Running a new grid with the website toolkit
 
-Many grids of the 0.9 line ran a community **website toolkit** beside Halcyon: a website that registers accounts, resets passwords, serves region definitions and launches regions, reading and writing the grid's database directly. Halcyon 10 still works with it. This page says what changes on the Halcyon side when you set up a new grid with one. Part of [Setting up a new grid](README.md).
+A community **website toolkit** can run beside Halcyon: a website that registers accounts, resets passwords, serves region definitions and launches regions, reading and writing the grid's database directly. This page covers the Halcyon side of setting up a new grid with one. Part of [Setting up a new grid](README.md).
 
 ## You may not need it
 
 Halcyon 10 is a complete grid on its own:
 
-| A toolkit was used for | Halcyon 10 has |
+| A toolkit offers | Halcyon has |
 | --- | --- |
 | Registering and managing accounts | `halcyon-admin user create`, `user passwd`, `user block` and the admin API ([admin-cli.md](../../admin-cli.md)) |
 | Defining regions and launching them | Region files written by `grid init`, or definitions held by the admin API ([admin-api.md](../../admin-api.md#region-definitions-through-the-api)) |
@@ -14,7 +14,7 @@ Halcyon 10 is a complete grid on its own:
 | Storing offline messages | The offline message service ([offline-messages/api.md](../../offline-messages/api.md)) |
 | A splash page, terms, help and grid status | The grid pages ([grid-pages.md](../../grid-pages.md)) |
 
-What it does not have is a website for residents (sign-up forms, account pages, an economy front end). If you need that, a toolkit is still the way.
+What it does not have is a website for residents (sign-up forms, account pages, an economy front end). If you need that, run a toolkit.
 
 ## Setting it up beside a new grid
 
@@ -26,8 +26,8 @@ What it does not have is a website for residents (sign-up forms, account pages, 
 
 2. **Check what database layout the toolkit expects.** `grid init` always creates two schemas, `halcyon` and `halcyon_rdb`. A toolkit whose queries join the core and region tables needs them in **one** schema; `grid init` cannot make that layout, so set the databases up by hand with `hc-database --init --type both` ([by hand, Way 2](by-hand.md#way-2-every-step-by-hand)), and give every region's connection strings that one schema.
 3. **Give the toolkit its own database account** with only the rights it needs. Do not give it the grid's limited account, and never `root`.
-4. **Region definitions from the website** keep working: set `region_info_source = "webserver"` and `regionload_webserver_url` in the region's configuration, as before. The region's own files, or the admin API, are the alternatives.
-5. **Restarting regions and sending alerts** go through the admin API now, not the old remote console. Give the toolkit a service token with only the scopes it needs, and point it at **each region's admin API address**:
+4. **Region definitions from the website:** set `region_info_source = "webserver"` and `regionload_webserver_url` in the region's configuration. The region's own files, or the admin API, are the alternatives.
+5. **Restarting regions and sending alerts** go through the admin API. Give the toolkit a service token with only the scopes it needs, and point it at **each region's admin API address**:
 
    ```sh
    halcyon-admin token create --label website --scope announce:write --scope process:control --scope diagnostics:read --expires-at 2027-12-31 --token-out website.token
@@ -39,4 +39,4 @@ What it does not have is a website for residents (sign-up forms, account pages, 
 
 ## What the toolkit can rely on
 
-The tables and columns it reads and writes, the account format it registers, resets and blocks, the region definition document, the `/simstatus/` poll and the offline page's statements are each held in place by a test in Halcyon's own suite. [compatibility.md](../../compatibility.md) lists every one, and the [10.0.0 release notes](../../release-notes/10.0.0.md#for-a-website-toolkit) list what changed from 0.9.45, such as the two economy columns that became 64-bit.
+The tables and columns it reads and writes, the account format it registers, resets and blocks, the region definition document, the `/simstatus/` poll and the offline page's statements are each held in place by a test in Halcyon's own suite. [compatibility.md](../../compatibility.md) lists every one.
