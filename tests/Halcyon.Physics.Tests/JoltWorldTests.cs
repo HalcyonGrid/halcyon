@@ -155,6 +155,59 @@ namespace Halcyon.Physics.Tests
             Assert.That(hits[0].Normal.Z, Is.EqualTo(1f).Within(1e-3f), "the top face of a box faces up");
         }
 
+        /// <summary>The ground where a ray straight down from over (<paramref name="x"/>, <paramref name="y"/>) meets the terrain.</summary>
+        private float TerrainAt(float x, float y)
+        {
+            Assert.That(m_world.RayCast(new Vector3(x, y, 200f), new Vector3(0f, 0f, -400f), out BodyID body, out Vector3 point), Is.True);
+            Assert.That(m_world.IsTerrain(body), Is.True);
+            return point.Z;
+        }
+
+        /// <summary>
+        /// Each 1 m cell is two flat triangles split along its diagonal from the south-west corner (x, y) to the north-east one (x + 1, y + 1), as the region's terrain channel and the viewer
+        /// split it. A cell whose south-west and north-east corners are 10 m and the other two 0 m is a ridge along that diagonal: 10 m at the centre, 5 m halfway to either low corner.
+        /// </summary>
+        [TestCase(140.5f, 140.5f, 10f)]
+        [TestCase(140.2f, 140.2f, 10f)]
+        [TestCase(140.25f, 140.75f, 5f)]
+        [TestCase(140.75f, 140.25f, 5f)]
+        [TestCase(140.1f, 140.9f, 2f)]
+        public void ACellIsSplitAlongItsDiagonalFromSouthWestToNorthEast(float x, float y, float expected)
+        {
+            float[] heights = new float[RegionSize * RegionSize];
+            heights[140 * RegionSize + 140] = 10f;
+            heights[141 * RegionSize + 141] = 10f;
+            m_world.SetTerrain(heights, RegionSize);
+
+            Assert.That(TerrainAt(x, y), Is.EqualTo(expected).Within(0.05f));
+        }
+
+        /// <summary>On rough land the physics ground is the region's ground: the terrain channel's height wherever a ray comes down, inside a cell or on its edges.</summary>
+        [Test]
+        public void ThePhysicsGroundIsTheTerrainChannelsGroundOnRoughLand()
+        {
+            Random random = new Random(20261222);
+            float[] heights = new float[RegionSize * RegionSize];
+            double[,] map = new double[RegionSize, RegionSize];
+            for (int y = 0; y < RegionSize; y++)
+                for (int x = 0; x < RegionSize; x++)
+                {
+                    float h = 20f + (float)random.NextDouble() * 4f;
+                    heights[y * RegionSize + x] = h;
+                    map[x, y] = h;
+                }
+
+            m_world.SetTerrain(heights, RegionSize);
+            Halcyon.Region.Framework.Scenes.TerrainChannel channel = new Halcyon.Region.Framework.Scenes.TerrainChannel(map);
+
+            for (int i = 0; i < 500; i++)
+            {
+                float x = 1f + (float)random.NextDouble() * 253f;
+                float y = 1f + (float)random.NextDouble() * 253f;
+                Assert.That(TerrainAt(x, y), Is.EqualTo(channel.CalculateHeightAt(x, y)).Within(0.03f), $"at ({x}, {y})");
+            }
+        }
+
         [Test]
         public void ReplacingTerrainLeavesOneTerrain()
         {

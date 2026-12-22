@@ -42,7 +42,7 @@ namespace Halcyon.Physics
     ///
     /// - Z is up and units are metres, as in the viewer protocol. Jolt has no preferred axis
     ///   except in two shapes, the height field and the capsule, which are built along Y and are
-    ///   rotated here (<see cref="YUpToZUp"/>).
+    ///   rotated here (<see cref="YUpToZUp"/> and <see cref="HeightFieldToWorld"/>).
     /// - Vectors and quaternions crossing this boundary are System.Numerics, which is what the
     ///   binding uses. Converting to and from LibreMetaverse types is the caller's job.
     /// - Two object layers. Static holds terrain and everything that never moves on its own;
@@ -62,9 +62,15 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// Rotation that turns a shape built with Y as its height axis so that its height is Z.
-        /// It maps Jolt's local +Z to world -Y, which <see cref="SetTerrain"/> compensates for.
+        /// It maps Jolt's local +Z to world -Y.
         /// </summary>
         public static readonly Quaternion YUpToZUp = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
+
+        /// <summary>
+        /// The height field's rotation: local X to world Y (north), local Y (height) to world Z, local Z to world X (east). Jolt splits each cell of a height field along the diagonal from its
+        /// local (x, z) to (x + 1, z + 1), which this turns into the diagonal from world (x, y) to (x + 1, y + 1), the split of the region's terrain channel and of the viewer.
+        /// </summary>
+        public static readonly Quaternion HeightFieldToWorld = new Quaternion(0.5f, 0.5f, 0.5f, 0.5f);
 
         private static readonly object s_foundationLock = new object();
         private static int s_foundationUsers;
@@ -244,17 +250,17 @@ namespace Halcyon.Physics
             // apron repeating the nearest edge sample.
             int padded = size + 2 * TerrainApron;
 
-            // A Jolt height field has Y as its height and lies in its local X/Z plane. Rotated so
-            // that height is world Z, its local Z runs along world -Y, so rows are written in
-            // reverse and the body is placed at the far (north) edge.
+            // A Jolt height field has Y as its height and lies in its local X/Z plane, a row per
+            // local Z. Turned by HeightFieldToWorld, a row runs along world Y at one world x, and
+            // a column is one world y.
             float[] samples = new float[padded * padded];
             for (int row = 0; row < padded; row++)
             {
-                int y = Math.Clamp((padded - 1 - row) - TerrainApron, 0, size - 1);
+                int x = Math.Clamp(row - TerrainApron, 0, size - 1);
 
                 for (int column = 0; column < padded; column++)
                 {
-                    int x = Math.Clamp(column - TerrainApron, 0, size - 1);
+                    int y = Math.Clamp(column - TerrainApron, 0, size - 1);
                     samples[row * padded + column] = heights[y * size + x];
                 }
             }
@@ -262,8 +268,8 @@ namespace Halcyon.Physics
             HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)padded);
             HeightFieldShape shape = new HeightFieldShape(settings);
 
-            Vector3 origin = new Vector3(-TerrainApron, size - 1 + TerrainApron, 0f);
-            BodyCreationSettings body = new BodyCreationSettings(shape, origin, YUpToZUp, MotionType.Static, StaticLayer);
+            Vector3 origin = new Vector3(-TerrainApron, -TerrainApron, 0f);
+            BodyCreationSettings body = new BodyCreationSettings(shape, origin, HeightFieldToWorld, MotionType.Static, StaticLayer);
 
             BodyID replacement = Bodies.CreateAndAddBody(body, Activation.DontActivate);
 

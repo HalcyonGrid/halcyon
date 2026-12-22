@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LibreMetaverse;
 using NUnit.Framework;
 using Halcyon.Physics.Manager;
@@ -89,6 +90,13 @@ namespace Halcyon.Physics.Tests
             return mover;
         }
 
+        /// <summary>Whether two axis-aligned cubes, of the given half sizes, overlap by more than a millimetre on every axis (cubes that only touch do not).</summary>
+        private static bool Overlaps(Vector3 a, float halfA, Vector3 b, float halfB)
+        {
+            float reach = halfA + halfB - 0.001f;
+            return Math.Abs(a.X - b.X) < reach && Math.Abs(a.Y - b.Y) < reach && Math.Abs(a.Z - b.Z) < reach;
+        }
+
         private float PeakPileSpeed(List<JoltPrim> pile, int steps)
         {
             float peak = 0f;
@@ -124,10 +132,16 @@ namespace Halcyon.Physics.Tests
             JoltPrim mover = MakeMover(kind, new Vector3(100f + nx * 0.25f - 0.25f, 100f + ny * 0.25f - 0.25f, Ground + nz * 0.5f + 3f), density);
             Seconds(0.2f);
 
-            mover.Position = new Vector3(100f + nx * 0.25f - 0.25f, 100f + ny * 0.25f - 0.25f, Ground + Math.Min(nz * 0.5f, 2f) / 2f + deeper);
+            Vector3 placedAt = new Vector3(100f + nx * 0.25f - 0.25f, 100f + ny * 0.25f - 0.25f, Ground + Math.Min(nz * 0.5f, 2f) / 2f + deeper);
+
+            // The boxes the placement overlaps: the bound is theirs. A box under them that the mover does not reach can be squeezed against the ground and leave faster (a known limit of 10.1).
+            List<JoltPrim> overlapped = pile.Where(box => Overlaps(PositionOf(box), 0.25f, placedAt, 0.5f)).ToList();
+            Assert.That(overlapped, Is.Not.Empty, "the placement overlaps the pile");
+
+            mover.Position = placedAt;
             WaitFor(mover);
 
-            float peak = PeakPileSpeed(pile, PlacementSteps);
+            float peak = PeakPileSpeed(overlapped, PlacementSteps);
 
             Assert.That(peak, Is.LessThanOrEqualTo(JoltScene.PlacementSpeedBound + 0.05f), "what the placement overlapped was pushed, not thrown");
         }

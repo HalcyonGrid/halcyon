@@ -152,6 +152,9 @@ namespace Halcyon.Physics
             SetBodyPose();
         }
 
+        /// <summary>How close over the terrain a prim counts as touching it: a prim set exactly on the ground is not reported as meeting it by the physics' overlap test.</summary>
+        private const float TOUCHING_GROUND = 0.001f;
+
         /// <summary>The highest heightmap vertex of the cells the bounding box stands over: no ground under the box is higher.</summary>
         private float HighestVertexAround(WorldBounds bounds)
         {
@@ -173,12 +176,13 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Whether the prim, raised by <paramref name="lift"/>, meets the terrain or is under it. A prim that does not meet the terrain is wholly over it or wholly under it, and its centre says which.
+        /// Whether the prim, raised by <paramref name="lift"/>, touches the terrain (is within <see cref="TOUCHING_GROUND"/> of it), is in it or is under it. A prim that does not meet the terrain
+        /// is wholly over it or wholly under it, and its centre says which.
         /// </summary>
         private bool InOrUnderGround(float lift)
         {
             System.Numerics.Quaternion rotation = PhysUtil.OmvRotationToJolt(_rotation);
-            System.Numerics.Vector3 position = PhysUtil.OmvVectorToJolt(_position) + new System.Numerics.Vector3(0f, 0f, lift);
+            System.Numerics.Vector3 position = PhysUtil.OmvVectorToJolt(_position) + new System.Numerics.Vector3(0f, 0f, lift - TOUCHING_GROUND);
             System.Numerics.Vector3 centerOfMass = position + System.Numerics.Vector3.Transform(_compound.CenterOfMass, rotation);
 
             List<CollideShapeResult> overlapping = new List<CollideShapeResult>();

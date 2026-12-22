@@ -110,7 +110,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>
         /// A recorded known difference, not a guard of the last release's figure: the car's circle on the terrain is tighter than v0.9.45's. The last release's engine turned it in 22.4 m (22.1 to 26.5 over its
-        /// profiles and repeats) at 0.70 rad/s; Jolt turns it in 19.06 to 19.36 m at 0.81 to 0.83 rad/s with the same table and motors, because Jolt's contact friction resists a turn about the vertical less than PhysX's
+        /// profiles and repeats) at 0.70 rad/s; Jolt turns it in 19.04 to 19.39 m at 0.81 to 0.83 rad/s with the same table and motors, because Jolt's contact friction resists a turn about the vertical less than PhysX's
         /// did (the same car with no friction at all turns at 0.95 rad/s). Nothing is added to make up for it (no extra factor in the physics). The bands hold today's numbers, so that a change of the engine or of the vehicle code that moves them is seen and written down.
         /// </summary>
         [Test]
@@ -119,8 +119,8 @@ namespace Halcyon.Physics.Tests
             CarCircle circle = MeasureTheCarCircle(mode);
             TestContext.Out.WriteLine("A7 car circle mode " + mode + ": diameter " + circle.Diameter.ToString("F2", CultureInfo.InvariantCulture) + " m, yaw " + circle.YawRate.ToString("F4", CultureInfo.InvariantCulture) + " rad/s, speed " + circle.Speeds.Average().ToString("F3", CultureInfo.InvariantCulture) + " m/s");
 
-            Assert.That(circle.Diameter, Is.InRange(18.7, 19.7), "the diameter of the circle, m (recorded 19.06 and 19.36; v0.9.45: 22.4, spread 22.1 to 26.5)");
-            Assert.That(circle.YawRate, Is.InRange(0.80, 0.85), "the yaw rate, rad/s (recorded 0.827 and 0.814; v0.9.45: 0.70)");
+            Assert.That(circle.Diameter, Is.InRange(18.7, 19.7), "the diameter of the circle, m (recorded 19.04 and 19.39; v0.9.45: 22.4, spread 22.1 to 26.5)");
+            Assert.That(circle.YawRate, Is.InRange(0.80, 0.85), "the yaw rate, rad/s (recorded 0.827 and 0.813; v0.9.45: 0.70)");
         }
 
         /// <summary>The straight run is the last release's within 1%: 86.4 m in 10 s at a motor of 10 m/s, 0.03 m off the line.</summary>
