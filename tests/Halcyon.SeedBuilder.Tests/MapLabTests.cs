@@ -843,8 +843,8 @@ namespace Halcyon.SeedBuilder.Tests
                             Vector3 at = new Vector3((float)position[0], (float)position[1], (float)position[2]);
                             SceneObjectGroup group = byName[cited.GetProperty("name").GetString()].OrderBy(g => Vector3.Distance(g.RootPart.GroupPosition, at)).FirstOrDefault();
                             Assert.That(group, Is.Not.Null, lab.Region.Name + " " + cited.GetProperty("name").GetString() + " is not in the region");
-                            // A captured physical object resting on the ground may be lifted out of it by the physics when it is added (by 0.01 m in one case): it is a physical object, not a fixture.
-                            double within = feature.GetProperty("feature").GetString() == Captured.Feature && cited.GetProperty("physical").GetBoolean() ? 0.05 : 0.002;
+                            // A captured physical object resting on the ground is set 0.1 m over it by the physics when it is added, and falls back: it is a physical object, not a fixture.
+                            double within = feature.GetProperty("feature").GetString() == Captured.Feature && cited.GetProperty("physical").GetBoolean() ? 0.15 : 0.002;
                             Assert.That(group.RootPart.GroupPosition.X, Is.EqualTo(position[0]).Within(within), cited.GetProperty("name").GetString());
                             Assert.That(group.RootPart.GroupPosition.Y, Is.EqualTo(position[1]).Within(within), cited.GetProperty("name").GetString());
                             Assert.That(group.RootPart.GroupPosition.Z, Is.EqualTo(position[2]).Within(within), cited.GetProperty("name").GetString());

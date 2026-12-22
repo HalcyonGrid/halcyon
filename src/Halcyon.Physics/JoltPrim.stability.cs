@@ -123,34 +123,86 @@ namespace Halcyon.Physics
             return _scene.TerrainChannel.CalculateHeightAt(x, y);
         }
 
+        /// <summary>
+        /// Lifts the prim to 0.1 m over the ground when it touches the ground, is in it or is under it. The ground is the physics terrain the prim collides with. A prim whose bounding box is over every
+        /// heightmap vertex round it is over the ground and is not looked at further; otherwise its shape is tested against the terrain, so a prim beside a cliff or on a slope, whose box reaches
+        /// over higher ground than the prim itself is on, stays where it is.
+        /// </summary>
         private void EnsureObjectAboveGround()
         {
-            //check our bounding box. if it is below ground, provide a 
-            //z+ adjustment to our position to move it out
-
-            //the height of ALL the terrain below our bounding box must be checked
-            //to find the highest peak. quantize to the nearest meter since we don't
-            //actually need to have the slope calculations performed
             WorldBounds bounds = GetWorldBounds();
+            float bottom = bounds.Center.Z - bounds.Extents.Z;
+            float highestVertex = HighestVertexAround(bounds);
+            if (bottom > highestVertex) return;
+
+            if (!InOrUnderGround(0f)) return;
+
+            // Lifted so that its box's bottom is at the highest vertex round it, the prim is at most touching the ground; the least lift that clears it is found between none and that, and is that
+            // lift exactly when the prim needs all of it (a box on level ground).
+            float low = 0f;
+            float high = highestVertex - bottom;
+            while (high - low > 0.001f)
+            {
+                float mid = (low + high) * 0.5f;
+                if (InOrUnderGround(mid)) low = mid;
+                else high = mid;
+            }
+
+            _position = _position.WithZ(_position.Z + high + 0.1f);
+            SetBodyPose();
+        }
+
+        /// <summary>The highest heightmap vertex of the cells the bounding box stands over: no ground under the box is higher.</summary>
+        private float HighestVertexAround(WorldBounds bounds)
+        {
             int yCoordMin = (int)Math.Floor(bounds.Center.Y - bounds.Extents.Y);
             int yCoordMax = (int)Math.Ceiling(bounds.Center.Y + bounds.Extents.Y);
             int xCoordMin = (int)Math.Floor(bounds.Center.X - bounds.Extents.X);
             int xCoordMax = (int)Math.Ceiling(bounds.Center.X + bounds.Extents.X);
-            float maxHeightFound = -100.0f;
+            float highest = -100.0f;
 
             for (int x = xCoordMin; x <= xCoordMax; x++)
             {
                 for (int y = yCoordMin; y <= yCoordMax; y++)
                 {
-                    maxHeightFound = Math.Max(maxHeightFound, (float)_scene.TerrainChannel[x, y]);
+                    highest = Math.Max(highest, (float)_scene.TerrainChannel[x, y]);
                 }
             }
 
-            if (_position.Z - bounds.Extents.Z <= maxHeightFound)
+            return highest;
+        }
+
+        /// <summary>
+        /// Whether the prim, raised by <paramref name="lift"/>, meets the terrain or is under it. A prim that does not meet the terrain is wholly over it or wholly under it, and its centre says which.
+        /// </summary>
+        private bool InOrUnderGround(float lift)
+        {
+            System.Numerics.Quaternion rotation = PhysUtil.OmvRotationToJolt(_rotation);
+            System.Numerics.Vector3 position = PhysUtil.OmvVectorToJolt(_position) + new System.Numerics.Vector3(0f, 0f, lift);
+            System.Numerics.Vector3 centerOfMass = position + System.Numerics.Vector3.Transform(_compound.CenterOfMass, rotation);
+
+            List<CollideShapeResult> overlapping = new List<CollideShapeResult>();
+            _scene.World.Overlap(_compound, centerOfMass, rotation, overlapping);
+            foreach (CollideShapeResult hit in overlapping)
             {
-                _position = _position.WithZ(maxHeightFound + bounds.Extents.Z + 0.1f);
-                SetBodyPose();
+                if (_scene.World.IsTerrain(hit.BodyID2)) return true;
             }
+
+            return position.Z < PhysicsGroundAt(position.X, position.Y, position.Z);
+        }
+
+        /// <summary>The height of the physics terrain at (<paramref name="x"/>, <paramref name="y"/>), found by a ray down from well over it; <paramref name="z"/> when the ray finds none.</summary>
+        private float PhysicsGroundAt(float x, float y, float z)
+        {
+            const float Above = 10000f;
+            List<RayHit> hits = new List<RayHit>();
+            _scene.World.RayCastAll(new System.Numerics.Vector3(x, y, Above), new System.Numerics.Vector3(0f, 0f, -2f * Above), hits);
+            foreach (RayHit hit in hits)
+            {
+                if (_scene.World.IsTerrain(hit.Body)) return hit.Point.Z;
+            }
+
+            return z;
         }
 
         /// <summary>
