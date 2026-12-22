@@ -50,7 +50,7 @@ mise run starter-outfit:build
 
 and commit what it rewrites (`bin/assets/StarterOutfitAssetSet`, the library items file; a unit test fails when they do not match the parameter file). [../starter-outfit.md](../starter-outfit.md) says how each part was
 chosen, how the height is computed (and how far to trust that), which parameters to try first, and what only a viewer can check. The older basic starter assets in `BodyPartsAssetSet` and `ClothingAssetSet` are
-no longer worn by anyone; they stay in the tree.
+not worn by anyone; they stay in the tree.
 
 ### What makes a folder an outfit
 
@@ -69,7 +69,7 @@ name, so adding another outfit, or replacing the shipped one, is dropping files 
 
 ### When it cannot be applied
 
-Always soft: the account is created, with its inventory and an empty appearance as before, and **one warning in the log names `[Library] default_outfit`** (and, for `grid init`, the first
+Always soft: the account is created, with its inventory and an empty appearance, and **one warning in the log names `[Library] default_outfit`** (and, for `grid init`, the first
 administrator's step says the same). The cases: the library folder is not there or the library files could not be read; the folder is empty, has too many items, holds an item that is not a
 wearable or names no asset, holds two wearables of one type or lacks a required one; the inventory store refused a write (what was written stays: **nothing is ever deleted**, and the
 appearance is not written); the appearance could not be stored.
@@ -90,18 +90,18 @@ The outfit is applied by `UserProfileManager.AddUser` and nowhere else, so an ac
   the inventory, and then it is undressed;
 - an account whose inventory skeleton failed when it was made, and which the first login rebuilds (`InventoryAccountMaintenance.RepairRoot`), is rebuilt without the outfit.
 
-Such an account starts with the empty appearance, as accounts did before; its owner wears something, or an operator moves the items in with an inventory tool.
+Such an account starts with the empty appearance; its owner wears something, or an operator moves the items in with an inventory tool.
 
 ### Once, and never to an existing account
 
 An account that already has an appearance or any item in its Current Outfit folder is left as it is, so a second apply adds nothing; and nothing runs for accounts that exist: there is
-no retroactive dressing (an account made before this keeps the empty appearance until its owner wears something).
+no retroactive dressing (an account that exists keeps its appearance until its owner wears something).
 
 ## What the viewer does with `cof_version` (Documented for Firestorm 7.2.5)
 
 The login response carries `cof_version` (the avatar's appearance serial: 1 for a dressed new account) while the Current Outfit folder has a version of its own (7 as shipped, after the default outfit's links are
-written). The question is whether a viewer compares the two and whether a mismatch could leave a new account a cloud or empty. **Documented for Firestorm 7.2.5** (tag `Firestorm_Release_7.2.5.81788`, the release the
-owner runs), read in the source and **unchanged on master 26.4.0**; nothing was run, and only Firestorm was read (no other viewer).
+written). The question is whether a viewer compares the two and whether a mismatch could leave a new account a cloud or empty. **Documented for Firestorm 7.2.5** (tag `Firestorm_Release_7.2.5.81788`, the target
+viewer), read in the source and **unchanged on master 26.4.0**; nothing was run, and only Firestorm was read (no other viewer).
 
 **Verdict: no. Firestorm 7.2.5 never reads the login response's `cof_version`, so no value of it can cause a cloud, and our 1 against 7 is compared with nothing.** No file in the viewer reads that key from the login
 response (`process_login_success_response` in `llstartup.cpp` reads `inventory-root`, `login-flags`, `inventory-skeleton` and the rest, not this one). The name `cof_version` appears in the viewer only as a field of the
@@ -141,6 +141,6 @@ cloud, so far as the code goes**, if: the folder's links resolve to items the ac
 viewer's own comment in `LLWearableHoldingPattern::checkMissingWearables` and `LLVOAvatarSelf::getHasMissingParts`; only a missing shirt, pants or skirt is replaced with a default), and, if the folder were empty, the
 region's wearables message carries all four body parts. None of this has been seen in a running viewer: the checks that need one are listed in [../starter-outfit.md](../starter-outfit.md#what-the-tests-prove-and-what-needs-a-viewer).
 
-**Recommendation (not implemented): change nothing on the server for this.** The field affects no behaviour of Firestorm 7.2.5. If the owner wants `cof_version` to mean what its name says, for viewers this record did
+**Recommendation (not implemented): change nothing on the server for this.** The field affects no behaviour of Firestorm 7.2.5. For `cof_version` to mean what its name says, for viewers this record did
 not read, the value would be the Current Outfit folder's version (the number the skeleton carries for that folder) rather than the appearance serial; that is a cosmetic change with no known effect, and the
 appearance serial then goes only in `AgentWearablesUpdate`, where it already is.
