@@ -2196,6 +2196,10 @@ namespace Halcyon.Region.Framework.Scenes
             m_jumpKeyEdge = false;
             m_jumpKeyEdgeWhileScriptMoved = false;
 
+            // The viewer's turn controls (it sets them while its avatar's pelvis lags the way the body faces, which is also the moment a walk is let go) change the state Turning Left or Right, which no collision
+            // event ends on ground that holds the avatar still: a state read at the update that let the key go would be kept until the next key or collision. The change is read here (brief 123, standing walk).
+            bool turnControlChanged = ((flags ^ m_AgentControlFlags) & TURN_CONTROLS) != 0;
+
             m_AgentControlFlags = flags;
             m_headrotation = agentData.HeadRotation;
             m_state = (AgentState)agentData.State;
@@ -2482,6 +2486,9 @@ namespace Halcyon.Region.Framework.Scenes
 //                    m_log.WarnFormat("[SP]: HandleAgentUpdate: Sending terse update vel={0}",this.Velocity);
                     SendTerseUpdateToAllClients();
                 }
+
+                if (turnControlChanged && !update_movementflag && !m_sittingGround)
+                    UpdateMovementAnimations();
 
                 // an edge no movement call took (the avatar sits on the ground, say) is gone with this update
                 m_jumpKeyEdge = false;
@@ -3835,6 +3842,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// down, or the lip of every step of a stair, from flickering the state: the physics does not hold an avatar on a rim (it rolls off in about a second), so the hold is short. Halcyon's own, as Second Life's wiki gives no number.
         /// </summary>
         internal const float STRIDE_WAIT = 0.25f;
+
+        /// <summary>The viewer's turn controls: the bits of the control flags that Turning Left and Turning Right follow.</summary>
+        private const uint TURN_CONTROLS = (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_LEFT | (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_RIGHT;
 
         /// <summary>The animation clock's time at which the avatar began to be perched (0: it is not).</summary>
         private long m_strideSince;
