@@ -25,10 +25,10 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
     }
 
     /// <summary>
-    /// The options list of <c>llHTTPRequest</c>, read as a pure function of the list (handoff brief 123 item B1). The options that were always there (<c>HTTP_METHOD</c>, <c>HTTP_MIMETYPE</c>,
+    /// The options list of <c>llHTTPRequest</c>, read as a pure function of the list. The options that were always there (<c>HTTP_METHOD</c>, <c>HTTP_MIMETYPE</c>,
     /// <c>HTTP_BODY_MAXLENGTH</c>, <c>HTTP_VERIFY_CERT</c>, <c>HTTP_VERBOSE_THROTTLE</c>, <c>HTTP_CUSTOM_HEADER</c>, <c>HTTP_PRAGMA_NO_CACHE</c>) are read as they were; <c>HTTP_USER_AGENT</c> adds to the agent the
     /// region sends, <c>HTTP_ACCEPT</c> names the media types the script takes (and the response is held to them), and <c>HTTP_EXTENDED_ERROR</c> asks that a request that fails to start is answered by an
-    /// <c>http_response</c> with a status and a problem-details body, where it used to return the null key.
+    /// <c>http_response</c> with a status and a problem-details body (without it a request that fails to start returns the null key).
     /// </summary>
     public sealed class HttpRequestOptions
     {
@@ -43,7 +43,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         public bool? VerifyCert;
         public bool? VerboseThrottle;
 
-        /// <summary>The media ranges of <c>HTTP_ACCEPT</c>, in the order the script gave them. Empty: the script took no position and any type is passed back, as it always was.</summary>
+        /// <summary>The media ranges of <c>HTTP_ACCEPT</c>, in the order the script gave them. Empty: the script took no position and any type is passed back.</summary>
         public readonly List<string> Accept = new List<string>();
 
         public bool ExtendedError;
@@ -142,7 +142,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                             string value = parms[i++];
                             if (!ScriptCanChangeHeader(name))
                             {
-                                // The script is not allowed to set it. Left out, as it always was, unless the script asked for the extended error, which says so.
+                                // The script is not allowed to set it. Left out, unless the script asked for the extended error, which says so.
                                 if (o.ExtendedError)
                                     return o.Fail(473, "Header not allowed", "the header " + name + " is set by the region");
                                 break;

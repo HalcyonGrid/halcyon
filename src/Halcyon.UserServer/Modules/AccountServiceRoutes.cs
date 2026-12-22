@@ -16,7 +16,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// The account service (ADR 0051 decision 1.3, brief 123 item C1): <c>POST /account-service/v1/&lt;name&gt;</c> on the user server's own port, JSON in and out, called by the grid pages and by nothing
+    /// The account service (ADR 0051 decision 1.3): <c>POST /account-service/v1/&lt;name&gt;</c> on the user server's own port, JSON in and out, called by the grid pages and by nothing
     /// else. The user server decides everything about an account (who may sign up, what a name may be, what a password must be); the grid pages only show it and carry it.
     /// <para>
     /// The channel has a secret of its own (<see cref="AccountServiceSettings"/>), checked from the headers <b>before the body is read</b>: a call with none, a wrong one, another scheme or the header twice
@@ -77,7 +77,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 m_routes[Prefix + "signup/apply"] = applications.Apply;
                 m_routes[Prefix + "signup/status"] = applications.Status;
             }
-            // The browser session (ADR 0051 decision 10, brief 123 item C4 stage 1): present only when the login service issues sign-in tokens. The caller holds the channel's token, which is all these routes ask: a session value is the
+            // The browser session (ADR 0051 decision 10): present only when the login service issues sign-in tokens. The caller holds the channel's token, which is all these routes ask: a session value is the
             // proof of who the browser is, and the service holds nothing a caller could use to pose as a resident.
             if (webSessions != null)
             {
@@ -87,14 +87,14 @@ namespace Halcyon.Grid.UserServer.Modules
                 // The pages ask whether the sign-in page works (it names no one), so that they show the link and the form only then.
                 m_routes[Prefix + "session/options"] = webSessions.Options;
             }
-            // The sign-in page (ADR 0051, the note of 2026-12-15, item C6): given only while [WebSession] sign_in_page is on, as the other session routes are given only with the browser session.
+            // The sign-in page (ADR 0051): given only while [WebSession] sign_in_page is on, as the other session routes are given only with the browser session.
             if (webSessions != null && signIn != null)
             {
                 m_routes[Prefix + "session/sign-in"] = signIn.SignIn;
                 m_routes[Prefix + "session/sign-in-code"] = signIn.SignInCode;
             }
 
-            // The resident calls (ADR 0051 decision 11, brief 123 item C4 stage 3; review M2 of item C1). Each takes the resident from the browser session's value in the call and asks the password again for a change: a holder
+            // The resident calls (ADR 0051 decision 11). Each takes the resident from the browser session's value in the call and asks the password again for a change: a holder
             // of this channel's token alone acts as no resident, because no field of a call names an account. They are given only with the browser session, which is what finds the account of a session value.
             if (invites != null)
                 m_routes[Prefix + "account/invites"] = invites.Handle;
@@ -102,10 +102,10 @@ namespace Halcyon.Grid.UserServer.Modules
                 m_routes[Prefix + "account/terms"] = accountTerms.Handle;
             if (accountPassword != null)
                 m_routes[Prefix + "account/password"] = accountPassword.Handle;
-            // The second factor (ADR 0051 decision 12, item C5): given only while the switch is on and the browser session is, because it too takes the resident from the session's value.
+            // The second factor (ADR 0051 decision 12): given only while the switch is on and the browser session is, because it too takes the resident from the session's value.
             if (accountTwoFactor != null)
                 m_routes[Prefix + "account/two-factor"] = accountTwoFactor.Handle;
-            // Password reset by the resident (ADR 0051 decision 9, item C3): given only while a channel is configured. The caller holds the channel's token and the code an operator gave the resident, which is all the call asks.
+            // Password reset by the resident (ADR 0051 decision 9): given only while a channel is configured. The caller holds the channel's token and the code an operator gave the resident, which is all the call asks.
             if (passwordReset != null)
                 m_routes[Prefix + "password-reset/redeem"] = passwordReset.Redeem;
         }
@@ -207,7 +207,7 @@ namespace Halcyon.Grid.UserServer.Modules
             public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
                 // The credential first, from the headers, whatever the body is and whichever route this is. A call that does not have it gets the server's own 404, the answer of a path that is not there: this
-                // port is the viewers' login port, and a stranger must not be able to tell by a status, a body or a header that the account service is on (review L5). Nothing is set on the response before it
+                // port is the viewers' login port, and a stranger must not be able to tell by a status, a body or a header that the account service is on. Nothing is set on the response before it
                 // is known who asks, so no header of the service's own (a content type, a challenge) is in that answer.
                 if (!m_owner.Authorized(httpRequest.Headers))
                 {

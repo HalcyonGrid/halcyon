@@ -57,7 +57,7 @@ namespace Halcyon.Framework.Communications.Services
 
         /// <summary>
         /// The minimum god level an account needs to log in now. This login service's own field; the user server's login service overrides it to read the grid's setting from
-        /// MySQL, so that every copy of the user server obeys the same one (handoff brief 35 stage 4).
+        /// MySQL, so that every copy of the user server obeys the same one.
         /// </summary>
         protected virtual int MinLoginLevel
         {
@@ -66,7 +66,7 @@ namespace Halcyon.Framework.Communications.Services
 
         protected UserProfileManager m_userManager = null;
 
-        /// <summary>How often <see cref="XmlRPCCheckAuthSession"/> flushes one avatar's cached profile on a mismatch (handoff brief 64 follow-up, item 6).</summary>
+        /// <summary>How often <see cref="XmlRPCCheckAuthSession"/> flushes one avatar's cached profile on a mismatch.</summary>
         internal SessionFlushLimiter SessionFlushLimiter { get; set; } = new SessionFlushLimiter();
 
         /// <summary>
@@ -190,7 +190,7 @@ namespace Halcyon.Framework.Communications.Services
                 m_log.InfoFormat("{0} updated with {1} locations.", desc, newList.Count);
             return newList;
         }
-        /// <summary>Where a new account first logs in: the list read from the file at start-up here; the user server reads the grid's shared list (ADR 0037, brief 43 stage 2).</summary>
+        /// <summary>Where a new account first logs in: the list read from the file at start-up here; the user server reads the grid's shared list (ADR 0037).</summary>
         protected virtual IReadOnlyList<string> DefaultLoginLocations
         {
             get { return _DefaultLoginsList; }
@@ -362,7 +362,7 @@ namespace Halcyon.Framework.Communications.Services
                         "[LOGIN]: XMLRPC Client is {0} {1} on {2} {3}, start location is {4}",
                             clientChannel, clientVersion, clientPlatform, clientPlatformVer, startLocationRequest);
 
-                    // A slot while the login is counted and its password checked (review F10): past the bound a login is refused at once
+                    // A slot while the login is counted and its password checked: past the bound a login is refused at once
                     // rather than holding this thread blocked on the hasher. Given back before any wait for a failure's delay.
                     // The slot is the address's too: the address the throttle counts, and no more than its share of the slots, so that a
                     // flood from one address makes only that address busy. The viewer is told the same thing either way.
@@ -847,7 +847,7 @@ namespace Halcyon.Framework.Communications.Services
         private bool m_throttleSet;
 
         /// <summary>
-        /// The longest one call to the throttle's counters is waited for (review F12): the login runs on its request thread, and a
+        /// The longest one call to the throttle's counters is waited for: the login runs on its request thread, and a
         /// counter store that is reachable but not answering must not hold it for the client library's own timeout. Past it the
         /// call counts as failed and the login goes ahead unthrottled, as when the store is down.
         /// </summary>
@@ -886,7 +886,7 @@ namespace Halcyon.Framework.Communications.Services
 
         /// <summary>
         /// As above; with <paramref name="failClosedFor"/> (the account page's password check) a counter that cannot be read refuses the attempt instead of letting it through, because a page reached with a stolen session
-        /// is a place to guess a password, and a viewer login is not the same case (review L4 of item C4). <paramref name="unreadable"/> says that is why it was refused. The line is said at most once a minute.
+        /// is a place to guess a password, and a viewer login is not the same case. <paramref name="unreadable"/> says that is why it was refused. The line is said at most once a minute.
         /// </summary>
         private ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address, string failClosedFor, out bool unreadable)
         {
@@ -927,7 +927,7 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>
         /// Counts a failed login, and holds the answer back as long as the throttle says (the name's failures from everywhere slow it; a correct password is never held). With <paramref name="holdBack"/> false the failure is
         /// counted all the same but the answer is not held: the sign-in on the grid pages needs that, because the slowing is by the name's account when the name is one and by its spelling when it is not, so a held answer
-        /// would tell a visitor which spellings are accounts (review M2 of item C6).
+        /// would tell a visitor which spellings are accounts.
         /// </summary>
         private void ThrottleFailed(LoginThrottle throttle, LoginSubject subject, IPAddress address, bool holdBack = true)
         {
@@ -1042,7 +1042,7 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
-        /// The web login page's password check (brief 123 item C3 stage 0, ADR 0051): the same gate and the same <see cref="Throttle"/> as the viewer's XML-RPC login, before any password is checked,
+        /// The web login page's password check (ADR 0051): the same gate and the same <see cref="Throttle"/> as the viewer's XML-RPC login, before any password is checked,
         /// counted by the account and the address. A try the throttle or the gate refuses is answered as a wrong password is, after the time of a check, so the answer says nothing about the account
         /// and a guess cannot be told right.
         /// </summary>
@@ -1055,7 +1055,7 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
-        /// The password asked again on the account page (ADR 0051 decision 11.3, brief 123 item C4 stage 3): the resident's password is checked as a login's is, through <see cref="Gate"/> and <see cref="Throttle"/>
+        /// The password asked again on the account page (ADR 0051 decision 11.3): the resident's password is checked as a login's is, through <see cref="Gate"/> and <see cref="Throttle"/>
         /// (the same counters, by the account and by <paramref name="address"/>), before any password is looked at, so the page is no new place to guess one. A try over a limit, or with the gate full, is refused whatever the
         /// password is, after the time of a check; true only for the right password within the limits. A right password forgets the failures, as a login does.
         /// </summary>
@@ -1067,7 +1067,7 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
-        /// The password of a sign-in on the grid pages (ADR 0051, the note of 2026-12-15, brief 123 item C6): checked as the viewer login's is, through <see cref="Gate"/> and <see cref="Throttle"/> (the same counters, by the account and by
+        /// The password of a sign-in on the grid pages (ADR 0051): checked as the viewer login's is, through <see cref="Gate"/> and <see cref="Throttle"/> (the same counters, by the account and by
         /// <paramref name="address"/>, so tries on the page and in the viewer add up), before any password is looked at. A try over a limit, a gate that is full, an unknown name and a wrong password are all <see cref="SignInPasswordResult.Refused"/>, after the time of a check;
         /// counters that cannot be read, and no throttle at all, refuse the try (a public form is a place to guess: the viewer's own login fails open, this does not); an account that could not be looked up is <see cref="SignInPasswordResult.LookupFailed"/>
         /// and counts nothing. A right password forgets the failures, as a login does. A wrong password is counted but its answer is <b>not held back</b> by the name's slowing (the viewer login's is), so every refusal takes the time of one check. <paramref name="account"/> is the account found, or null.
@@ -1075,7 +1075,7 @@ namespace Halcyon.Framework.Communications.Services
         public SignInPasswordResult CheckSignInPassword(string firstname, string lastname, string password, IPAddress address, out UserProfileData account)
         {
             account = null;
-            // A public password form with no throttle is unlimited by address and account, so with none (<c>[Security] throttle_viewer_logins = false</c>) every try is refused (review L1 of item C6); the page is off then as well.
+            // A public password form with no throttle is unlimited by address and account, so with none (<c>[Security] throttle_viewer_logins = false</c>) every try is refused; the page is off then as well.
             if (Throttle == null)
                 return SignInPasswordResult.Refused;
 
@@ -1162,7 +1162,7 @@ namespace Halcyon.Framework.Communications.Services
                     return false;
                 }
 
-                // The account page only: the account's own page failures from every address (review L5 of item C4). Counted by the account and nothing else, so no address can be rotated to get past it.
+                // The account page only: the account's own page failures from every address. Counted by the account and nothing else, so no address can be rotated to get past it.
                 if (page && throttle != null && PageCapReached(throttle, throttled.Subject, what))
                 {
                     SpendTheTimeOfACheck();
@@ -1550,12 +1550,12 @@ namespace Halcyon.Framework.Communications.Services
             if (PasswordVerifier.IsBlocked(profile))
                 return false;
 
-            // The key is a login without the password's second half: an account with a confirmed second factor is not let in by it (ADR 0051 decision 12, brief 123 item C5 stage 2). A store that cannot answer
+            // The key is a login without the password's second half: an account with a confirmed second factor is not let in by it (ADR 0051 decision 12). A store that cannot answer
             // refuses too, never "has none".
             if (SecondFactorIsOn(profile))
                 return false;
 
-            // The stored key, not the profile's: the profile is a cached copy, and a password change clears the key (brief 123 item C3 stage 0). The nil id is no key.
+            // The stored key, not the profile's: the profile is a cached copy, and a password change clears the key. The nil id is no key.
             UUID stored = m_userManager != null ? m_userManager.ReadWebLoginKey(profile.ID) : profile.WebLoginKey;
             if (stored == UUID.Zero)
                 return false;
@@ -1596,7 +1596,7 @@ namespace Halcyon.Framework.Communications.Services
         public virtual UserProfileData GetTheUser(string firstname, string lastname)
         {
             // Login service must always force a refresh here, since local/VM User server may have updated data on logout.
-            // A lookup that could not be made throws AccountLookupFailedException: it is no unknown name, which is a wrong login (handoff brief 123 item L3).
+            // A lookup that could not be made throws AccountLookupFailedException: it is no unknown name, which is a wrong login.
             return m_userManager.ReadUserProfile(firstname, lastname, true);
         }
 

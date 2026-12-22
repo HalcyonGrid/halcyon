@@ -34,7 +34,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
     /// <summary>
     /// The viewer's <c>GameControlData</c> (message 33, High frequency, NotTrusted, Zerocoded) read by Halcyon itself, because LibreMetaverse 3.5.0 does not know the message and would log the datagram's bytes as
-    /// malformed (handoff brief 123 item B8, ADR scripting/0009 point 2 and question 5). The template's layout is: AgentData (AgentID, SessionID, Packet U8, ActionMode U8), then four variable blocks each with a
+    /// malformed (ADR scripting/0009 point 2 and question 5). The template's layout is: AgentData (AgentID, SessionID, Packet U8, ActionMode U8), then four variable blocks each with a
     /// one-byte count: Axes (S16), Buttons (U32), ModeAxes (S16) and ModeButtons (U32), all little-endian. The decoder reads nothing it was not given: a short datagram, a count the bytes cannot hold, a zero-coded
     /// run that does not end or a body that expands past <see cref="MaxBody"/> gives null, and nothing of the bytes is logged. When LibreMetaverse gains the message, its class replaces this one.
     /// </summary>

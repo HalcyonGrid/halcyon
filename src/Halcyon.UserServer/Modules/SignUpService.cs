@@ -15,7 +15,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>signup/create</c> of the account service (ADR 0051 decisions 3, 4 and 7, brief 123 item C1 stage 2): a resident makes an account from the form the grid pages serve. The account is made by the one function that makes
+    /// <c>signup/create</c> of the account service (ADR 0051 decisions 3, 4 and 7): a resident makes an account from the form the grid pages serve. The account is made by the one function that makes
     /// an account (<see cref="AccountCreation.CreateForSignUp"/>), which gives sign-up no way to ask for the override of a reserved name, to set an email address or a start region.
     /// <list type="bullet">
     /// <item>It works only while <c>open</c> is one of the modes in force (<see cref="SignUpModesSetting"/>, read at each call so that a change through the admin API holds at once on every copy within the cache life). With
@@ -117,7 +117,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return Decided("busy");
             }
 
-            // The rules that cost nothing come before a use is taken (review L8): a post they refuse spends no use, reads no table, and counts no wrong code. They say nothing a stranger could not learn from the form's own
+            // The rules that cost nothing come before a use is taken: a post they refuse spends no use, reads no table, and counts no wrong code. They say nothing a stranger could not learn from the form's own
             // rules; whether the name is free is asked later, because that answer is for a holder of a valid code.
             AccountCreationResult form = AccountCreation.CheckFormForSignUp(first, last, password);
             if (form.Outcome != AccountCreationOutcome.Created)
@@ -166,7 +166,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 }
                 else if (made.Outcome == AccountCreationOutcome.Failed && made.AccountMayExist)
                 {
-                    // The account's row may be there: the use stays taken, so that a single-use code cannot make a second account (review L8). An operator can see the use and the account.
+                    // The account's row may be there: the use stays taken, so that a single-use code cannot make a second account. An operator can see the use and the account.
                 }
                 else
                 {

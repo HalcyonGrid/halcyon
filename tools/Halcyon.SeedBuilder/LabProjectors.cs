@@ -26,7 +26,7 @@ namespace Halcyon.SeedBuilder
     }
 
     /// <summary>
-    /// The projectors of region 04, "Map Lab Night" (brief 107, stage 2e): a prim with a light parameter and a light-image parameter (<c>ExtraParams</c> kind <c>0x40</c>, 28 bytes: a texture UUID, then the field of view in radians,
+    /// The projectors of region 04, "Map Lab Night": a prim with a light parameter and a light-image parameter (<c>ExtraParams</c> kind <c>0x40</c>, 28 bytes: a texture UUID, then the field of view in radians,
     /// the focus and the ambiance, each a little-endian single), the way a script's projector rule stores it. Fourteen cases, seventeen projectors, each an object of its own with a unique name. A viewer casts the light along the prim's
     /// local -Z, so each is cited with its position, rotation, scale, light and light-image parameters as stored, the direction its local -Z points in region axes, and its texture.
     /// <para>Every case is put where the ground is level and nothing else stands within the projector's light radius times 1.5 plus 10 m; where the region cannot give that (the 200 lamps of the spiral fill it), the place with the
@@ -124,7 +124,7 @@ namespace Halcyon.SeedBuilder
             // 4: up (a turn of 180 degrees about X), 2 m above the ground.
             Make(Proj(4, "Projector 04 up", "local -Z straight up, 2 m above the ground", 0, 0, 2f, Square, AboutX(180)));
 
-            // 5, 6 and 7: two of item 1 side by side, one clearance apart (each is "another projector" to the other).
+            // 5, 6 and 7: two of projector 1 side by side, one clearance apart (each is "another projector" to the other).
             Make(Proj(5, "Projector 05 narrow", "FOV 0.2", 0, 0, 10f, Square, fov: 0.2f), Proj(5, "Projector 05 wide", "FOV 2.8", pair, 0, 10f, Square, fov: 2.8f));
             Make(Proj(6, "Projector 06 ambiance 0", "ambiance 0", 0, 0, 10f, Square, ambiance: 0f), Proj(6, "Projector 06 ambiance 1", "ambiance 1", pair, 0, 10f, Square, ambiance: 1f));
             Make(Proj(7, "Projector 07 focus 0", "focus 0", 0, 0, 10f, Square, focus: 0f), Proj(7, "Projector 07 focus 10", "focus 10", pair, 0, 10f, Square, focus: 10f));
@@ -150,7 +150,7 @@ namespace Halcyon.SeedBuilder
             Make(Proj(12, "Projector 12 no texture", "light with a light-image parameter naming UUID.Zero", 0, 0, 10f, Square, texture: ProjectorTexture.None));
             Make(Proj(13, "Projector 13 no light", "a light-image parameter and no light parameter", 0, 0, 10f, Square, light: false));
 
-            // 14: a linkset whose root is turned 90 degrees about Z and whose child carries item 1's parameters, turned 45 degrees about X in the root's frame. The child's local -Z points
+            // 14: a linkset whose root is turned 90 degrees about Z and whose child carries projector 1's parameters, turned 45 degrees about X in the root's frame. The child's local -Z points
             // (-0.7071, 0, -0.7071) in region axes: west and down; the root alone gives straight down, the child alone north and down.
             {
                 Layout turned = Make(Prop("Projector 14 on a rotated child", "Projector 14 on a rotated child", "root, a plain 0.5 m box turned 90 degrees about Z, no light", 0, 0, 10f, new Vector3(0.5f, 0.5f, 0.5f)));

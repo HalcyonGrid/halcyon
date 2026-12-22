@@ -12,7 +12,7 @@ using LSL_List = Halcyon.Phlox.Types.LSLList;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// Sit flags and scripted sitting (handoff brief 123 item B7, parity batch S2-3, ADR scripting/0008): <c>llSetLinkSitFlags</c>, <c>llGetLinkSitFlags</c>, <c>llSitOnLink</c> and the <c>PRIM_SIT_FLAGS</c>,
+    /// Sit flags and scripted sitting (ADR scripting/0008): <c>llSetLinkSitFlags</c>, <c>llGetLinkSitFlags</c>, <c>llSitOnLink</c> and the <c>PRIM_SIT_FLAGS</c>,
     /// <c>PRIM_ALLOW_UNSIT</c> and <c>PRIM_SCRIPTED_SIT_ONLY</c> rules. The flags are kept in the prim's server flags (<see cref="SceneObjectPart.SitFlags"/>); the seating is
     /// <see cref="ScenePresence.SitByScript"/>. <c>llSitOnLink</c> is Second Life's experience function with the avatar's own consent in place of the experience: the permission the viewers call
     /// "Force your avatar to sit", <c>HAL_PERMISSION_FORCE_SIT</c> (0x20000), granted by the avatar to be seated.

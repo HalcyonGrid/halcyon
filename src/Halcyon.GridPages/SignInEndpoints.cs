@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// <c>/account/sign-in</c> (ADR 0051, the note of 2026-12-15, brief 123 item C6): a resident signs in from any browser with the account's name and password, and a second step asks a code where the account has two-factor
+    /// <c>/account/sign-in</c> (ADR 0051): a resident signs in from any browser with the account's name and password, and a second step asks a code where the account has two-factor
     /// login. It is a public form like <c>/signup</c> (the host lets <c>GET</c>, <c>HEAD</c> and <c>POST</c> through as a <see cref="Halcyon.ServiceHost.TokenExemptionMode.PublicForm"/>) and follows its rules: the form token
     /// and the site check of decision 4.6, the headers of decision 4.7, no script, nothing a visitor typed echoed, and <b>one sentence</b> for every refusal.
     /// <list type="bullet">
@@ -100,11 +100,11 @@ namespace Halcyon.GridPages
             string address = PageSecurity.Address(context, settings);
 
             // The browser that was given the form: the form cookie was checked with the token, and it is the same cookie all through the chain (the second form reuses it), so a step that the user server keeps for its binding can be taken
-            // back only by a post that carries it (review L3 of item C6).
+            // back only by a post that carries it.
             string formCookie = context.Request.Cookies[cookieName];
             string bind = Binding(formCookie);
 
-            // A value no resident could have typed is refused here, as any wrong one is, and the user server is not asked (review M1 of item C6).
+            // A value no resident could have typed is refused here, as any wrong one is, and the user server is not asked.
             // The name is one field, read as the viewer's login reads it (NameField): what is no name of anyone (empty, a third word, an @, a part past its bound) is refused here as any wrong one is.
             bool secondStep = form.ContainsKey(StepField);
             string first = null, last = null;

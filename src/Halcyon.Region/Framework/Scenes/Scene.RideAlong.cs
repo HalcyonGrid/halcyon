@@ -8,7 +8,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The departure side of a standing rider (ADR 0050 points 6, 7 and 8, handoff brief 63d-c stage C5).</summary>
+    /// <summary>The departure side of a standing rider (ADR 0050 points 6, 7 and 8).</summary>
     public partial class Scene
     {
         private RideAlongRefusals m_rideRefusals;
@@ -165,7 +165,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// A rider whose transit could not begin is put back where it was (ADR 0050 point 7) and resumed: the crossing goes on without it. Once: the ride's end does not resume it again (<see cref="SceneObjectGroup.EndTransit"/>
         /// leaves a rider that was let go be). A rider that is in a transit of its own (a teleport that began after it was recorded) is that transit's: the character is not resumed nor put back, and that transit's end does
-        /// it (review of A5, L5).
+        /// it.
         /// </summary>
         private void LetGoOfRider(StandingRider rider)
         {

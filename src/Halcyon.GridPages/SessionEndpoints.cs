@@ -11,7 +11,7 @@ using Microsoft.Extensions.Primitives;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The viewer's browser session, from the pages' side (ADR 0051 decisions 10 and 11, brief 123 item C4 stage 2). Three paths, each a <see cref="Halcyon.ServiceHost.TokenExemptionMode.Session"/> route of the host:
+    /// The viewer's browser session, from the pages' side (ADR 0051 decisions 10 and 11). Three paths, each a <see cref="Halcyon.ServiceHost.TokenExemptionMode.Session"/> route of the host:
     /// <list type="bullet">
     /// <item><c>POST /session</c>: what the viewer posts after a login. The body is the <c>openid_token</c> as the login answer gave it (<c>token=</c> and 43 characters), with the form content type, from the viewer's
     /// own HTTP stack: no <c>Origin</c> and no <c>Sec-Fetch-*</c> header (a post that has either is a browser's and is refused, <see cref="FromABrowser"/>), no form token. The pages take the token to the account service, which reads and deletes it in one step, and answer with <b>exactly one</b>
@@ -119,7 +119,7 @@ namespace Halcyon.GridPages
         private static async Task Exchange(HttpContext context, GridPagesSettings settings, AccountServiceClient client, bool secure)
         {
             // The viewer's own post carries none of these; a browser's always carries Origin and, in any current one, Sec-Fetch-*. A page of another site that posts a token it holds would sign the visitor in as its
-            // owner (review M1 of item C4), so such a post is refused before the body is read and costs the account service nothing. Cookie and Referer are not asked: the viewer's HTTP library may send either.
+            // owner, so such a post is refused before the body is read and costs the account service nothing. Cookie and Referer are not asked: the viewer's HTTP library may send either.
             if (FromABrowser(context))
             {
                 await Empty(context, StatusCodes.Status400BadRequest);
@@ -234,7 +234,7 @@ namespace Halcyon.GridPages
         }
 
         /// <summary>
-        /// The page of a visitor with no session, the same bytes for every reason there is for it. While the sign-in page is on it points at the form (ADR 0051, the note of 2026-12-15); with it off it is the sentence it always was.
+        /// The page of a visitor with no session, the same bytes for every reason there is for it. While the sign-in page is on it points at the form (ADR 0051); with it off it is the sentence it always was.
         /// </summary>
         internal static async Task WritePlain(HttpContext context, GridPagesSettings settings)
         {

@@ -149,10 +149,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         protected virtual void AddHTTPHandlers()
         {
-            // The grid key and the body bound are checked by the server from the headers, before the body of a /agent/ call is read (handoff brief 64 stage a);
+            // The grid key and the body bound are checked by the server from the headers, before the body of a /agent/ call is read;
             // the handlers check the key again themselves (they are public, and tests call them directly).
             m_aScene.CommsManager.HttpServer.AddHTTPHandler("/agent/", AgentHandler, Guard(InterregionBounds.AgentBytes));
-            // There is no /object/ any more (handoff brief 64 stage b): its XML object rez and its "rez this inventory item as an attachment" call had no sender in this repository, and with the grid
+            // There is no /object/ any more: its XML object rez and its "rez this inventory item as an attachment" call had no sender in this repository, and with the grid
             // key they rezzed any object, owner, permissions and scripts of the caller's choosing. Every sender uses /object2/.
 
             //new handlers for the Thoosa/protobuf creation messages: each checks the key before it touches the body, and reads no more than its bound
@@ -379,7 +379,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     if (regInfo != null)
                     {
                         var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
-                        byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(sog, SerializationFlags.SerializePhysicsShapes);   // no bytecode: the receiving region compiles the script from its asset (handoff brief 64 stage b, item 5)
+                        byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(sog, SerializationFlags.SerializePhysicsShapes);   // no bytecode: the receiving region compiles the script from its asset
 
                         long nonceID = NextNonceID();
 
@@ -393,7 +393,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                         if (ret == RegionClient.CreateObject2Ret.Ok)
                         {
                             // The region entered has the object. Its scripts are unloaded here when the object is deleted, and what they do with their requests and with what reaches them from then on
-                            // depends on this: forwarded to a region that said it takes them, dropped and cancelled for a region that said nothing (a region of the previous minor), as before (handoff brief 109 Part 2).
+                            // depends on this: forwarded to a region that said it takes them, dropped and cancelled for a region that said nothing (a region of the previous minor).
                             sog.ScriptCrossing = forwarding ? new ScriptCrossing(regInfo, sog.UUID, nonceID) : ScriptCrossing.NotForwarded;
                             if (!forwarding && !isAttachment && m_log.IsDebugEnabled)
                                 m_log.DebugFormat("[CROSSING]: {0} the region entered does not take forwarded script events (a region of the previous minor): what reaches the scripts here from now on is dropped", sog.UUID);
@@ -528,7 +528,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             OSDMap resp = new OSDMap(2);
             string reason = String.Empty;
 
-            // What the circuit says about groups is the sender's word, and the receiving region reads the avatar's groups from the groups service itself (handoff brief 64 stage b, item 2).
+            // What the circuit says about groups is the sender's word, and the receiving region reads the avatar's groups from the groups service itself.
             aCircuit.GroupPowers = null;
 
             // The session must be the one the user server minted: asked of the user server before anything is registered (a cached confirmation costs nothing). A child agent carries the same session.
@@ -714,10 +714,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             try
             {
                 var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
-                // The number of parts is checked on the serialised form, before any part is built (handoff brief 64 stage b, item 5).
+                // The number of parts is checked on the serialised form, before any part is built.
                 sog = engine.SceneObjectSerializer.DeserializeGroupFromBytes(message.Sog, RemoteObjectRules.MaxParts);
                 sog.TimeReceived = createTime;
-                // How long the sender had the object's scripts stopped when it wrote the message; this region adds its own time from here to the scripts' load (handoff brief 109).
+                // How long the sender had the object's scripts stopped when it wrote the message; this region adds its own time from here to the scripts' load.
                 sog.ScriptsStoppedByCrossing = Halcyon.Region.Framework.CrossingStop.From(message.SuspendedMilliseconds, System.Diagnostics.Stopwatch.GetTimestamp());
                 sog.NonceID = nonceID;
             }
@@ -729,7 +729,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
             catch (Exception ex)
             {
-                // The exception goes to the log; the caller is told only that the object could not be read (handoff brief 64 stage a).
+                // The exception goes to the log; the caller is told only that the object could not be read.
                 m_log.InfoFormat("[REST COMMS]: exception on deserializing scene object {0}", ex);
                 httpResponse.StatusCode = 500;
                 return "Error";
@@ -825,7 +825,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
             if (result && message.SuspendedMilliseconds.HasValue && !sog.IsAttachment && m_log.IsDebugEnabled)
             {
-                // The object's transit time, measured without a clock between the regions (handoff brief 63c-0, docs/crossings.md): the sender's milliseconds from the suspend of its physics to this message,
+                // The object's transit time, measured without a clock between the regions (docs/crossings.md): the sender's milliseconds from the suspend of its physics to this message,
                 // and this region's from the receipt (createTime, the start of the interpolation) to the object being in the scene. The object's id and the numbers only.
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} object transit: {1:0.0} ms from the suspend to the send, {2:0.0} ms from the receipt to the add",
                     sog.UUID, message.SuspendedMilliseconds.Value, Util.GetLongTickCount() - createTime);
@@ -867,7 +867,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         }
 
         /// <summary>
-        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> (handoff brief 109 Part 2, ADR 0045 point 8): the events that reached one script of an object that crossed here, forwarded by the region the object left.
+        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> (ADR 0045 point 8): the events that reached one script of an object that crossed here, forwarded by the region the object left.
         /// Built as the forwarded controls' route is. The grid key is checked from the headers before anything is read (<c>401</c>, the body never read); the body is read only up to
         /// <see cref="InterregionBounds.ScriptEventsBytes"/> (<c>413</c> unread when more); the region must be one of this process (<c>421</c>) and the body a message (<c>400</c>). Everything else is checked in
         /// <see cref="Scene.IncomingForwardedScriptEvents"/>: the answer is its outcome's status and one fixed word, and never anything of the message. A region of the previous minor has no <c>PUT</c> route here and
@@ -956,7 +956,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return "Invalid Parameters";
             }
 
-            // Only an object a crossing with this nonce brought in is deleted (or cancelled before it arrives): never another object of the region (handoff brief 64 stage b).
+            // Only an object a crossing with this nonce brought in is deleted (or cancelled before it arrives): never another object of the region.
             long nonceID = GetNonceID(httpRequest.Headers);
             switch (_pendingCrossings.RequestDelete(regionHandle, nonceID, objectId, m_localBackend.HasObject(regionHandle, objectId)))
             {
@@ -971,7 +971,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     return "True";
 
                 case PendingCrossingStore.DeleteDecision.Recorded:
-                    // The create has not arrived: its late arrival is refused (the sender's reply for this is 404, as it always was).
+                    // The create has not arrived: its late arrival is refused (the sender's reply for this is 404).
                     httpResponse.StatusCode = 404;
                     return "False";
 
@@ -1138,7 +1138,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         }
 
         /// <summary>
-        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> (ADR 0045 points 3, 4 and 8, handoff brief 63c-2): the viewer's controls, forwarded by the region the avatar crossed out of. The grid key has been checked from
+        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> (ADR 0045 points 3, 4 and 8): the viewer's controls, forwarded by the region the avatar crossed out of. The grid key has been checked from
         /// the headers; the body is read only up to <see cref="InterregionBounds.ControlsBytes"/> (<c>413</c> unread when more) and is a protobuf message with no position, velocity or force in it. Everything else
         /// the region entered checks is in <see cref="Scene.IncomingForwardedControls"/>; the answer is its outcome's status and one word, and never anything of the message.
         /// </summary>
@@ -1195,7 +1195,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         }
 
         /// <summary>
-        /// <c>DELETE /agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> (ADR 0045 point 6, handoff brief 63c-3): the region an avatar left cancels the crossing. Like the controls route, this
+        /// <c>DELETE /agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> (ADR 0045 point 6): the region an avatar left cancels the crossing. Like the controls route, this
         /// stream handler has no <c>HttpHandlerGuard</c>: it checks the key from the headers itself before anything else, bounds the body by <see cref="InterregionBounds.CrossingBytes"/>, and leaves the
         /// sender (a region the grid has registered, equal to the sender recorded for that epoch) to <see cref="Scene.IncomingCrossingCancel"/>. Nothing is recorded for a call that fails a check.
         /// </summary>

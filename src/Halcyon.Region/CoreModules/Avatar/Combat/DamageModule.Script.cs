@@ -63,7 +63,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
             else
             {
                 SceneObjectGroup group = target?.ParentGroup;
-                // An attachment is the avatar's: a worn object takes no hit of its own, the avatar does (an attachment's key looks like a missing key; review of the damage build, L3)
+                // An attachment is the avatar's: a worn object takes no hit of its own, the avatar does (an attachment's key looks like a missing key)
                 if (group == null || group.IsDeleted || group.RootPart == null || group.IsAttachment || !ReferenceEquals(scene.GetSceneObjectPart(target.UUID), target))
                     return ScriptDamageOutcome.Dropped;
 

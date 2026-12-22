@@ -132,7 +132,7 @@ namespace Halcyon.AdminApi.Auth
     }
 
     /// <summary>
-    /// <c>POST /v1/auth/login</c> (ADR 0019 point 6, brief 10 stage 3 item 1): checks an avatar's name and password with the
+    /// <c>POST /v1/auth/login</c> (ADR 0019 point 6): checks an avatar's name and password with the
     /// verifier of ADR 0021, refuses blocked accounts and accounts that do not hold the scope <see cref="Scopes.AuthLogin"/>, hydrates
     /// the principal (the scopes the account was granted, less <c>auth:login</c>, and its estate roles) and issues a token with the
     /// session's sliding and absolute lifetimes. God level plays no part (ADR 0036). Throttled by name and address in the token store
@@ -166,7 +166,7 @@ namespace Halcyon.AdminApi.Auth
         }
 
         /// <summary>
-        /// The proxies whose forwarded-for header the login believes about who is calling (brief 35 stage 2: the process's <c>[UserServer] trusted_proxies</c>),
+        /// The proxies whose forwarded-for header the login believes about who is calling (the process's <c>[UserServer] trusted_proxies</c>),
         /// so that the throttle counts the client and not the balancer. None by default: the connection's own address.
         /// </summary>
         public Halcyon.Framework.TrustedProxies TrustedProxies { get; set; } = Halcyon.Framework.TrustedProxies.None;
@@ -186,7 +186,7 @@ namespace Halcyon.AdminApi.Auth
         public ThrottleLimits Limits { get; set; } = ThrottleLimits.AdminApi;
 
         /// <summary>
-        /// Bounds the logins checking a password at once (review F10): past it a login is refused at once, <see cref="Outcome.Busy"/>.
+        /// Bounds the logins checking a password at once: past it a login is refused at once, <see cref="Outcome.Busy"/>.
         /// The process's gate, which the viewer login shares, unless a test sets one.
         /// </summary>
         public LoginGate Gate { get; set; } = null;
@@ -211,7 +211,7 @@ namespace Halcyon.AdminApi.Auth
 
             public bool Throttled { get; init; }
 
-            /// <summary>Too many logins were being checked at once (review F10): refused at once, not counted as a failure; try again.</summary>
+            /// <summary>Too many logins were being checked at once: refused at once, not counted as a failure; try again.</summary>
             public bool Busy { get; init; }
 
             /// <summary>With <see cref="Busy"/>: the caller's address already held its share of the slots (<c>[Security] login_max_pending_per_address</c>), while another address would have been let in. The answer is the same.</summary>
@@ -245,7 +245,7 @@ namespace Halcyon.AdminApi.Auth
             string address = from == null ? "an unknown address" : from.ToString();
 
             // A slot, held while the login is counted and its password checked, and given back before any wait: past the bound a login is
-            // refused at once instead of holding a thread blocked on the hasher (review F10).
+            // refused at once instead of holding a thread blocked on the hasher.
             // The slot is the address's too (the one the throttle counts, below): an address that holds its share of the slots is refused
             // without taking one from anyone else, with the same answer.
             LoginGate gate = CurrentGate;
@@ -288,7 +288,7 @@ namespace Halcyon.AdminApi.Auth
                     return new Outcome { Throttled = true, RetryAfter = decision.RetryAfter };
                 }
 
-                // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
+                // The issue floor before the account is read: a permission change that revokes while this reads is not missed.
                 hydratedAt = await store.NowAsync();
 
                 account = await Task.Run(() => Check(found, password));
@@ -341,7 +341,7 @@ namespace Halcyon.AdminApi.Auth
 
             await throttle.SucceededAsync(decision.Subject, from);
 
-            // Review F9: the issue time is the hydration time, so a permission change that landed since the floor was read has
+            // The issue time is the hydration time, so a permission change that landed since the floor was read has
             // already revoked this token. Say so now (the caller is told to log in again, which reads the new permissions) rather
             // than hand out a token that is refused at its first use.
             if (!(await store.ValidateAsync(issued.Token)).IsValid)

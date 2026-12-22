@@ -233,7 +233,7 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>
         /// Stores a code only if its maker holds fewer than <paramref name="limit"/> unused codes that can still be used, in <b>one conditional statement</b>: the count and the insert cannot be separated by another call, so
-        /// however many calls race, no more than the limit are made (review L7). False when the maker is at the limit. A deadlock between racing callers is run again a few times, then thrown.
+        /// however many calls race, no more than the limit are made. False when the maker is at the limit. A deadlock between racing callers is run again a few times, then thrown.
         /// </summary>
         public virtual bool MakeWithinLimit(NewInvite invite, int limit)
         {

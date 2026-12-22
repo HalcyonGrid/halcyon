@@ -516,8 +516,8 @@ namespace Halcyon.Framework
             if (bytes.Length == 0) return String.Empty;
 
             StringBuilder output = new StringBuilder();
-            // A field is text when its bytes are valid UTF-8 and hold no control character other than a tab, a line break and the null (brief 62: it was "no byte above 0x7E", which took every accent,
-            // every script and every emoji for binary and answered a hex dump: an object, an item or a folder with such a name was named by its bytes).
+            // A field is text when its bytes are valid UTF-8 and hold no control character other than a tab, a line break and the null ("no byte above 0x7E" would take every accent,
+            // every script and every emoji for binary and answer a hex dump: an object, an item or a folder with such a name would be named by its bytes).
             bool printable = IsTextField(bytes);
 
             if (printable)
@@ -1120,7 +1120,7 @@ namespace Halcyon.Framework
         public static byte[] StringToBytes256(string str)
         {
             if (String.IsNullOrEmpty(str)) { return Utils.EmptyBytes; }
-            // The limit is in UTF-8 bytes and the cut falls between characters, never inside one (brief 62): a string
+            // The limit is in UTF-8 bytes and the cut falls between characters, never inside one: a string
             // that is too long ends at the last whole character that fits, and one null ends it.
             str = TextLimits.TruncateUtf8(str, 254);
             if (!str.EndsWith('\0')) { str += "\0"; }

@@ -51,7 +51,7 @@ namespace Halcyon.Framework.Communications
         /// <summary>Only a caller that holds the override (<c>names:override</c>, or the operator's own console) sets this.</summary>
         public bool AllowReservedName { get; init; }
 
-        /// <summary>The operator's own console takes the password, the email and the start region as it is given, as it always has; the names are held to the rule all the same.</summary>
+        /// <summary>The operator's own console takes the password, the email and the start region as it is given; the names are held to the rule all the same.</summary>
         public bool Lenient { get; init; }
 
         /// <summary>The gate that bounds the hashes in flight; null takes none (the console).</summary>
@@ -135,7 +135,7 @@ namespace Halcyon.Framework.Communications
             string email = request.Email ?? string.Empty;
             UUID id = request.Id == UUID.Zero ? UUID.Random() : request.Id;
 
-            // The look-alike policy (handoff brief 62, part B): an explicit check first, before the Argon2id hash is paid for. A name that matches a reserved pattern may be made by a caller that holds the override and asks for
+            // The look-alike policy: an explicit check first, before the Argon2id hash is paid for. A name that matches a reserved pattern may be made by a caller that holds the override and asks for
             // it; a look-alike of another account's name never. One outcome for both refusals: nothing says which rule, which pattern or which account it was.
             AccountCreationResult unavailable = CheckAvailability(users, firstName, lastName, request.AllowReservedName, out bool overridden);
             if (unavailable != null)
@@ -248,7 +248,7 @@ namespace Halcyon.Framework.Communications
 
         /// <summary>
         /// Whether the names and the password pass the rules that need no read and no hash (the same checks, in the same order, as the first steps of <see cref="CreateForSignUp"/>): <see cref="AccountCreationOutcome.Created"/>
-        /// when they do (nothing was made: it is a question), otherwise the refusal. Sign-up asks it before it takes the use of an invitation code, so that a post the rules refuse spends nothing (review L8). It says nothing of
+        /// when they do (nothing was made: it is a question), otherwise the refusal. Sign-up asks it before it takes the use of an invitation code, so that a post the rules refuse spends nothing. It says nothing of
         /// whether the name is free: that is a read, and for a code-gated sign-up it is an answer only a valid code buys.
         /// </summary>
         public static AccountCreationResult CheckFormForSignUp(string firstName, string lastName, string password)
@@ -271,7 +271,7 @@ namespace Halcyon.Framework.Communications
             if (!AccountRules.IsValidFirstName(firstName))
                 return Refused(AccountCreationOutcome.BadFirstName, null, null);
 
-            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). A last name that looks like the placeholder (in other letters, or with letters from
+            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide. A last name that looks like the placeholder (in other letters, or with letters from
             // another script) is refused, so "first resident" cannot pose as the single-name "first". A last name that cannot be composed (an unpaired surrogate) is a bad name, never a single-name account.
             string typedLast = AccountRules.NormalizeName(typedLastName);
             if (typedLast == null && !string.IsNullOrEmpty(typedLastName))

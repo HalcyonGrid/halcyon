@@ -20,7 +20,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 {
     /// <summary>
-    /// Display names (handoff brief 20 item 1, <c>docs/display-names.md</c>): the capabilities <c>GetDisplayNames</c> and <c>SetDisplayName</c> and the two events a viewer takes a name change from,
+    /// Display names (<c>docs/display-names.md</c>): the capabilities <c>GetDisplayNames</c> and <c>SetDisplayName</c> and the two events a viewer takes a name change from,
     /// <c>SetDisplayNameReply</c> (to the one who asked) and <c>DisplayNameUpdate</c> (to every viewer in the region, the one who changed it among them). A display name is a label beside the legacy
     /// name, which stays the account's identity everywhere on the wire: chat, instant messages and notices still carry the legacy name. With <c>[DisplayNames] Enabled = false</c> neither capability is
     /// offered and the viewer shows legacy names only.

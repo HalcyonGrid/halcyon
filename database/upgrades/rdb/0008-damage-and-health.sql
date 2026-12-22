@@ -1,4 +1,4 @@
--- Region upgrade 8: the damage a prim does, its type, the health it has, and the region's combat settings (handoff brief 123 item B6, ADR scripting/0010 points 2, 4 and 13, ADR 0047).
+-- Region upgrade 8: the damage a prim does, its type, the health it has, and the region's combat settings (ADR scripting/0010 points 2, 4 and 13, ADR 0047).
 --
 -- Three new columns, the last of prims, each nullable with no default:
 --

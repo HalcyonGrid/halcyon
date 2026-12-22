@@ -30,7 +30,7 @@ namespace Halcyon.SeedBuilder
         public int TerrainPatchSamples { get; init; }
     }
 
-    /// <summary>Builds the lab's regions (brief 107, stage 1: 01 to 06, 09, 0a and 0b; the motion region 0c; the textured PBR terrain 0d).</summary>
+    /// <summary>Builds the lab's regions (01 to 06, 09, 0a and 0b; the motion region 0c; the textured PBR terrain 0d).</summary>
     public static class LabBuild
     {
         private static readonly Dictionary<int, float[,]> s_heights = new Dictionary<int, float[,]>();
@@ -122,7 +122,7 @@ namespace Halcyon.SeedBuilder
                     break;
             }
 
-            // What was built by hand in the developer grid and is now part of the seed, last, so that nothing above moves; the ground under it is patched after every object stands.
+            // What was built by hand in the developer grid, part of the seed, last, so that nothing above moves; the ground under it is patched after every object stands.
             foreach (CapturedObject captured in Captured.Add(lab.Builder, "lab-" + region.Hex))
                 lab.Cite(Captured.Feature, captured.Group, false, ("source", captured.File), ("capturedFrom", "the developer grid, 2026-12-17"), ("physical", (captured.Group.RootPart.ObjectFlags & (uint)PrimFlags.Physics) != 0),
                     ("ownerAccount", captured.Group.RootPart.OwnerID.ToString()), ("creatorAccount", captured.Group.RootPart.CreatorID.ToString()));

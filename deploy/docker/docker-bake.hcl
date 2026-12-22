@@ -106,7 +106,7 @@ target "halcyon-gridpages" {
   tags     = tags("halcyon-gridpages")
 }
 
-# Experimental (brief 41 is shelved): not in the default group, built by name. docs/in-world-messaging.md.
+# Experimental (the phone bridge is shelved): not in the default group, built by name. docs/in-world-messaging.md.
 target "halcyon-imbridge" {
   inherits = ["_common"]
   target   = "halcyon-imbridge"

@@ -6,7 +6,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The limits on PBR material changes (handoff brief 17 stage d, ADR 0042 point 5, <c>docs/pbr-materials.md</c> "Limits, and where they are set"), read from <c>[PbrMaterials]</c>.
+    /// The limits on PBR material changes (ADR 0042 point 5, <c>docs/pbr-materials.md</c> "Limits, and where they are set"), read from <c>[PbrMaterials]</c>.
     /// There is no <c>Enabled</c> switch (ADR 0042 option F, open question 4: the owner accepted none).
     /// </summary>
     public sealed class PbrMaterialSettings
@@ -20,10 +20,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The most entries one agent may send in a minute, counted per entry. A request over it is refused (429) and nothing in it is applied.</summary>
         public int UpdatesPerAgentPerMinute { get; private set; } = 2000;
 
-        /// <summary>The shortest time between two override messages for one prim, in milliseconds (read by stage 17e).</summary>
+        /// <summary>The shortest time between two override messages for one prim, in milliseconds.</summary>
         public int UpdateIntervalMs { get; private set; } = 250;
 
-        /// <summary>The most override messages one viewer is sent in one interval (read by stage 17e).</summary>
+        /// <summary>The most override messages one viewer is sent in one interval.</summary>
         public int MaxMessagesPerViewerPerInterval { get; private set; } = 32;
 
         public static PbrMaterialSettings FromConfig(IConfigSource source)

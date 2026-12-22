@@ -104,7 +104,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public void RegisterCaps(UUID agentID, Caps caps)
         {
             SeedCapsHandler handler = new SeedCapsHandler(m_scene, agentID, caps);
-            // The request is never read (every registered capability is answered whatever was asked); the bound closes the body that was always unbounded (handoff brief 61, ADR 0043 point 5).
+            // The request is never read (every registered capability is answered whatever was asked); the bound closes the body that was always unbounded (ADR 0043 point 5).
             IRequestHandler reqHandler = new RestStreamHandler("POST", caps.CapsBase + m_requestPath, handler.SeedCapRequest) { MaxRequestBytes = MaxRequestBytes };
             caps.RegisterHandler("SEED", reqHandler); 
 

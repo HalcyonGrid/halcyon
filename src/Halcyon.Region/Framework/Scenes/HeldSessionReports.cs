@@ -7,7 +7,7 @@ using Halcyon.Framework.Communications;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// What a region tells the user server about the avatars it holds while their viewers are late (ADR 0048 points 5 and 6, A8 stage 4): that it holds one (<see cref="List"/>, <c>agent_held</c>), and that a held
+    /// What a region tells the user server about the avatars it holds while their viewers are late (ADR 0048 points 5 and 6): that it holds one (<see cref="List"/>, <c>agent_held</c>), and that a held
     /// session ended (<see cref="Ended"/>, <c>agent_session_ended</c>). The two delegates are the seam: the default asks the user server through the communications manager (<see cref="Scene.HeldReports"/>), a test
     /// sets its own. A call never throws and never waits for the frame: whatever goes wrong with the user server (unreachable, a fault because it is of 10.0.x) is "no answer" and the region carries on.
     /// </summary>

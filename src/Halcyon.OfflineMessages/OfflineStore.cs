@@ -88,7 +88,7 @@ namespace Halcyon.OfflineMessages
     }
 
     /// <summary>
-    /// The service's MySQL access (brief 37 stage 2, ADR offline-messages/0001). There is no cache and no state in memory: every fact is a row of
+    /// The service's MySQL access (ADR offline-messages/0001). There is no cache and no state in memory: every fact is a row of
     /// <c>offlines</c> or <c>offlinesenderrate</c>, and every comparison of time is the database's own clock (<c>UNIX_TIMESTAMP()</c>), so copies need
     /// no synchronised clocks. Statements are parameterised and carry the command timeout; a deadlock is retried a bounded number of times. The
     /// connection is MySqlConnector's, which connects as utf8mb4 like the shared data layer (never <c>ISimpleDB</c>, whose <c>SET NAMES utf8</c> would

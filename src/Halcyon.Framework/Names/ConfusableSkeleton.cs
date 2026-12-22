@@ -5,7 +5,7 @@ using System.Text;
 namespace Halcyon.Framework.Names
 {
     /// <summary>
-    /// The confusable skeleton of a name (handoff brief 62, part B; Unicode Technical Standard 39, section 4): two names whose skeletons are equal look alike. The text is decomposed (NFD), the characters
+    /// The confusable skeleton of a name (Unicode Technical Standard 39, section 4): two names whose skeletons are equal look alike. The text is decomposed (NFD), the characters
     /// that draw nothing (<c>Default_Ignorable_Code_Point</c>: zero width and direction characters, variation selectors, soft hyphen) are dropped, every character that has a prototype in confusables.txt is replaced by it
     /// ("0" and "1" and "I" are the prototypes of the capital O and of l; Cyrillic "а" is Latin "a"; the mathematical and fullwidth letters are the plain ones; "m" is "rn"), the result is decomposed again and
     /// case folded. The data is generated from the Unicode Consortium's own files (<see cref="UnicodeNameData"/>, tools/Halcyon.UnicodeData); nothing is read at run time.

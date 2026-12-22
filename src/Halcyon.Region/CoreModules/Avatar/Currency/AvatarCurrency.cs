@@ -562,7 +562,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// </summary>
         /// <param name="client">Client requesting information</param>
         /// <remarks>
-        /// <b>Never throws</b> (handoff brief 117 review F1): it runs after money moved, and the balance is read on a new connection and the viewer's send can fail. A payment is made or it is not; an exception
+        /// <b>Never throws</b>: it runs after money moved, and the balance is read on a new connection and the viewer's send can fail. A payment is made or it is not; an exception
         /// here would turn a payment that was made into a failed purchase (a buyer charged and the parcel, the classified or the mesh not delivered, a script told of an error for money that moved).
         /// A notification that could not be sent is logged at Warning, by the type of its exception only.
         /// </remarks>
@@ -632,7 +632,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         }
 
         /// <summary>
-        /// <b>The one way money moves between accounts</b> (handoff briefs 105 S1-11 and 117): <paramref name="amount"/> from one account to another in <b>one database transaction</b> that holds both balance rows.
+        /// <b>The one way money moves between accounts</b>: <paramref name="amount"/> from one account to another in <b>one database transaction</b> that holds both balance rows.
         /// The rows of <c>economy_totals</c> are locked with <c>SELECT ... FOR UPDATE</c> before anything is written, the payer's and the payee's, <b>always in the same order (by account id)</b>, so a second payment
         /// from the same account, in this process or another, waits for this one to commit and then reads the balance it left (the check "enough money" and the two rows that spend it cannot be separated by anyone
         /// else's payment: no overdraw), and two payments that cross each other (A pays B while B pays A) take the same two locks in the same order and cannot deadlock on them. The totals trigger then
@@ -657,7 +657,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return MoneyMoveOutcome.InvalidParty;
 
             // ... and an account that has no balance row gets an empty one now. SELECT ... FOR UPDATE on a key that is not there locks the gap it would be in (REPEATABLE READ), and the first
-            // touches of two different new accounts in one gap deadlock (review F6): with the rows made first every locking read below finds its row. An empty row is the truth about an account
+            // touches of two different new accounts in one gap deadlock: with the rows made first every locking read below finds its row. An empty row is the truth about an account
             // that was never paid, so it is made even when the payment is then refused.
             foreach (UUID party in sourceAvatarID == destAvatarID ? new[] { sourceAvatarID } : new[] { sourceAvatarID, destAvatarID })
             {
@@ -1182,7 +1182,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             }
 
             // One buyer at a time for one object: everything from here to the reversal is under the object's lock, so every fact below is read after any earlier buyer finished (an object sold as the
-            // original is then no longer for sale, and its owner is the first buyer), and a second buyer is refused before he is charged (handoff brief 117, review finding F2).
+            // original is then no longer for sale, and its owner is the first buyer), and a second buyer is refused before he is charged.
             using (SaleLock.Hold(objectPart.ParentGroup.UUID))
                 ObjectBuyUnderLock(remoteClient, agentID, categoryID, localID, saleType, salePrice, s, sourceAvatarClient, objectPart);
         }

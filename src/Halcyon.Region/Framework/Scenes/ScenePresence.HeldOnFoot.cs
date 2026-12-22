@@ -13,7 +13,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// An avatar on foot whose viewer is late, through several regions (ADR 0048 point 12). A provisional root (ADR 0045) or a standing held avatar (point 3) that reaches a border with a region beyond it no longer
     /// stops there for up to 30 s: it crosses on alone, as a held avatar, in its own grid-key call (<see cref="Scene.SendHeldAvatarAsync"/>) with the held rider entry of point 3 and no vehicle. The region beyond makes it
     /// held, standing, with the velocity it had (<see cref="Scene.IncomingHeldAvatar"/>); this region keeps a forward pointer, and from there the takeover, the redirect, the user server's list and the end at the 30 s
-    /// are points 4 to 7, unchanged. A neighbour that does not take the avatar (a region of the previous minor, a refusal, the cap on held avatars) leaves it kept inside at the border, as before.
+    /// are points 4 to 7, unchanged. A neighbour that does not take the avatar (a region of the previous minor, a refusal, the cap on held avatars) leaves it kept inside at the border.
     /// <para>
     /// A <b>provisional</b> root passes on only once the region left has committed the crossing (it told the viewer to cross), because until then it may still take the avatar back; that is not known here, so the
     /// region left is asked the rider query (point 4): it answers <c>none</c> only once it holds nothing of the session (<see cref="CrossingIsUncommitted"/>). The avatar does not become held in this region first (it would

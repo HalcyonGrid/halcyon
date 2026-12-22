@@ -90,7 +90,7 @@ namespace Halcyon.Phlox.Serialization
         }
 
         /// <summary>
-        /// One posted event as bytes, for a host that sends it to another process (Halcyon forwards the events that reach a crossed script, handoff brief 109 Part 2): the protobuf of its
+        /// One posted event as bytes, for a host that sends it to another process (Halcyon forwards the events that reach a crossed script): the protobuf of its
         /// <see cref="SerializedPostedEvent"/>, the form an event has in a saved script state.
         /// </summary>
         public static byte[] ToBytes(VM.PostedEvent evt)

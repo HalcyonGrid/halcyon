@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The consents the region asked a resident in a script dialog and has no answer to yet (ADR scripting/0006, brief 123 item B3, SECURITY). A target viewer cannot show a permission it does not know, so the
+    /// The consents the region asked a resident in a script dialog and has no answer to yet (ADR scripting/0006, SECURITY). A target viewer cannot show a permission it does not know, so the
     /// region asks in the one thing every viewer shows, a script dialog, on a channel it draws at random, and reads the viewer's reply itself: <c>LLClientView</c> hands every <c>ScriptDialogReply</c> to
     /// <see cref="TryHandleReply"/> before it becomes chat. A match is consumed and no script ever hears it; chat typed on the channel is chat and never reaches here.
     /// <para>

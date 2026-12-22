@@ -5,7 +5,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>[WebSession]</c> as the user server reads it (ADR 0051 decisions 2 and 10, brief 123 item C4 stage 1): <c>enabled</c> (the switch, off by default), <c>allow_plain_http</c> (a grid whose pages are on plain http, off by
+    /// <c>[WebSession]</c> as the user server reads it (ADR 0051 decisions 2 and 10): <c>enabled</c> (the switch, off by default), <c>allow_plain_http</c> (a grid whose pages are on plain http, off by
     /// default), <c>signin_token_seconds</c> (how long a sign-in token lives, 10 to 600, default 120) and <c>max_hours</c> (how long a browser session lives, 1 to 168, default 12). A value that is not acceptable stops the start
     /// and names the key, never what was typed.
     /// </summary>
@@ -17,7 +17,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public bool AllowPlainHttp { get; set; }
 
-        /// <summary>The sign-in form on the grid pages (ADR 0051, the note of 2026-12-15): any browser may make a session of its own by typing the account's name and password. It works only while <see cref="Enabled"/> is on and its conditions hold.</summary>
+        /// <summary>The sign-in form on the grid pages (ADR 0051): any browser may make a session of its own by typing the account's name and password. It works only while <see cref="Enabled"/> is on and its conditions hold.</summary>
         public bool SignInPage { get; set; }
 
         public int SignInTokenSeconds { get; set; } = 120;

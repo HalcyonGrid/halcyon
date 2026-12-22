@@ -2,7 +2,7 @@ using System;
 
 namespace Halcyon.Region.CoreModules.Avatar.Chat
 {
-    /// <summary>A token bucket (handoff brief 110): <c>capacity</c> at once, <c>perSecond</c> more every second. Not thread-safe: its owner holds a lock.</summary>
+    /// <summary>A token bucket: <c>capacity</c> at once, <c>perSecond</c> more every second. Not thread-safe: its owner holds a lock.</summary>
     internal sealed class ChatRelayBucket
     {
         private readonly double _capacity;

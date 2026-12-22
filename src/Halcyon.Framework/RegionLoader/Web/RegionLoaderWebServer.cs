@@ -53,7 +53,7 @@ namespace Halcyon.Framework.RegionLoader.Web
 
         private IConfigSource m_configSource;
 
-        /// <summary>How long to wait for the web server. 45 seconds, as it always was.</summary>
+        /// <summary>How long to wait for the web server. 45 seconds.</summary>
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(45);
 
         /// <summary>The most of an answer that is read: 1 MiB (a toolkit's document for a region is a few hundred bytes).</summary>

@@ -62,7 +62,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>
         /// Raises the generation by one (one <c>INCR</c>, which makes the key at 1 when it is not there) and says what it is now: what a user server that starts with the browser session off does, so that a session made
-        /// before is of an earlier generation and is no session when the switch comes on again (review L3 of item C4). The key has no lifetime.
+        /// before is of an earlier generation and is no session when the switch comes on again. The key has no lifetime.
         /// </summary>
         /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
         public static long BumpGeneration(SharedStoreConnection store)
@@ -222,7 +222,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 }
 
                 // Someone else's mark is there and the token has not been taken yet: this post is a replay. The token goes first, before the mark: once it is gone no post can be handed it, so a third post that
-                // arrives after the mark is deleted cannot make a fresh mark and win the take (review L1 of item C4: with the mark deleted first, that third post got a session the replay had meant to prevent).
+                // arrives after the mark is deleted cannot make a fresh mark and win the take (with the mark deleted first, a third post would get a session the replay had meant to prevent).
                 await db.KeyDeleteAsync(token);
             }
 
@@ -347,7 +347,7 @@ namespace Halcyon.Grid.UserServer.Modules
         public int EndAccount(Guid account)
         {
             RedisKey index = SharedKeys.WebSessionOf.Key(account);
-            // The index key is not deleted after the loop: a session opened since the loop read it would lose its entry and could not be ended by account (review L2 of item C4). The fields the loop saw are deleted one
+            // The index key is not deleted after the loop: a session opened since the loop read it would lose its entry and could not be ended by account. The fields the loop saw are deleted one
             // by one, a hash with no field is no key, and a key that is left expires with the longest session.
             return m_store.Guard(() => EndWhereAsync(index, (login, page) => true)).GetAwaiter().GetResult();
         }

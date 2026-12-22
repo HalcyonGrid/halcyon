@@ -7,7 +7,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Scripting
 {
-    /// <summary>The bounds of <c>llMinEventDelay</c> (handoff brief 105 batch S1-11, SECURITY): what a script may ask is held to 0 to <see cref="MaxSeconds"/>.</summary>
+    /// <summary>The bounds of <c>llMinEventDelay</c> (SECURITY): what a script may ask is held to 0 to <see cref="MaxSeconds"/>.</summary>
     internal static class MinEventDelay
     {
         /// <summary>The longest floor a script can set: a minute. A script that sets more than it can live with is held to this one, not silenced for ever.</summary>
@@ -23,7 +23,7 @@ namespace Halcyon.Scripting
     }
 
     /// <summary>
-    /// The floor <c>llMinEventDelay</c> sets (handoff brief 105 batch S1-11): for a script that asked for a delay, an event that arrives sooner than the delay after the last event the gate let through is dropped
+    /// The floor <c>llMinEventDelay</c> sets: for a script that asked for a delay, an event that arrives sooner than the delay after the last event the gate let through is dropped
     /// (the wiki: events are lost, not queued; the scheduler holds the newest <c>game_control</c> state it would lose and delivers it when the delay ends, because that event fires on change only). The lifecycle events <c>state_entry</c>, <c>state_exit</c> and <c>on_rez</c> always pass and do not start the delay, so a script that sets a long floor can still
     /// change state and be rezzed. Only scripts that set a delay have an entry, and setting 0 removes it, so the gate's memory is bounded by the scripts that use it, and it removes work, never adds
     /// any: no delay a script can ask for starves another script or the region. Used on the scheduler's one event thread; the lock is for the thread that sets a delay.

@@ -107,7 +107,7 @@ namespace Halcyon.Data
         }
 
         /// <summary>
-        /// What <c>regions.serverURI</c> holds, as a public address, or null. The column was in the schema and unused by this code, and a database migrated from the OpenSim lineage may hold the
+        /// What <c>regions.serverURI</c> holds, as a public address, or null. A database migrated from the OpenSim lineage may hold the
         /// region's own <c>http://ip:port/</c> there: that is the private-network address (<see cref="httpServerURI"/>), not a public one, and handing it out as <c>public_uri</c> would hand
         /// a stale address to viewers for a region that never re-registered, so a value equal to it is none. Anything that is not a valid public address is none too.
         /// </summary>

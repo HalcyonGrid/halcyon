@@ -710,8 +710,8 @@ namespace Halcyon.Physics
             _shapeToPrimIndex.Add(PartId, this);
             _totalComplexity = _myShape == null ? 0 : _myShape.Complexity;
 
-            // The collision group is applied by the contact callback from the parts' groups
-            // (phase 5); PhysX wrote it into each shape's filter data here.
+            // The collision group is applied by the contact callback from the parts' groups,
+            // not written into each shape.
         }
 
         private void ReassignActors(PhysicsShape shape, JoltActor actor, Dictionary<JoltPrim, RelatedShapes> newChildShapes, bool isPhysical)
@@ -2569,7 +2569,7 @@ namespace Halcyon.Physics
 
                 // A prim that is not physical has a kinematic body, which keeps Jolt's own mass (the shape at its default density). What a script reads is the mass the prim
                 // would have, at the density of its material: in Second Life the mass of a cube that is not physical follows llSetPhysicsMaterial's density as a physical one's does
-                // (measured, brief 74). The body itself is left alone: it takes this mass and inertia when it becomes physical.
+                // (measured). The body itself is left alone: it takes this mass and inertia when it becomes physical.
                 MassProperties wouldHave;
                 System.Numerics.Vector3 wouldHaveCentre;
                 if (!physical && ComputeMassProperties(out wouldHave, out wouldHaveCentre, true))
@@ -3726,7 +3726,7 @@ namespace Halcyon.Physics
         /// <summary>
         /// The vertical velocity change, in m/s, that the compensating force of the old vertical rule (a scripted buoyancy, a vehicle's, a gravity multiplier with the air's buoyancy off: (DG - 1) g m)
         /// adds in the step about to be simulated, as the same step's gravity does through the gravity factor. Zero for a body that is on the physical rule and while nothing is queued. Read by the contact
-        /// callbacks, so that the static friction's slip test does not take the compensation for sliding (brief 82, review finding F1).
+        /// callbacks, so that the static friction's slip test does not take the compensation for sliding.
         /// </summary>
         internal float CompensationStep
         {
@@ -3745,7 +3745,7 @@ namespace Halcyon.Physics
         /// <param name="material">The material to set</param>
         /// <param name="applyToObject">Whether the material applies to the entire object or just this prim</param>
         /// <param name="onlyChanged">With <paramref name="applyToObject"/>: what a script asked to change (llSetPhysicsMaterial's mask). The values asked for go to the prims of the object,
-        /// except the density, which is this prim's own (in Second Life a density set from the root script is the root's and the children keep theirs, measured in brief 75); every value not
+        /// except the density, which is this prim's own (in Second Life a density set from the root script is the root's and the children keep theirs, measured); every value not
         /// asked for stays as each prim has it. Null: the whole material replaces every prim's.</param>
         internal void SetMaterialSync(Material material, bool applyToObject, MaterialChanges? onlyChanged = null)
         {
@@ -3814,8 +3814,8 @@ namespace Halcyon.Physics
             Material oldMaterial = affectedPrim.JoltProperties.MaterialImpl;
             affectedPrim.JoltProperties.MaterialImpl = material;
 
-            // Parts' materials are combined per contact by the contact callback (phase 5); the
-            // body's own values are the root's until then.
+            // Parts' materials are combined per contact by the contact callback; the
+            // body's own values are the root's.
             if (affectedPrim == this)
             {
                 Bodies.SetFriction(_body, material.DynamicFriction);
@@ -3929,7 +3929,7 @@ namespace Halcyon.Physics
             }
         }
 
-        // The targets as they were before a crossing's suspend wrapped them into the region entered's frame (handoff brief 123 item A5, review L4), and whether they are wrapped. Under _properties.
+        // The targets as they were before a crossing's suspend wrapped them into the region entered's frame, and whether they are wrapped. Under _properties.
         private LibreMetaverse.Vector3 _moveTargetBeforeWrap, _grabTargetBeforeWrap;
         private bool _moveTargetWrapped, _grabTargetWrapped;
 
@@ -4028,7 +4028,7 @@ namespace Halcyon.Physics
 
             if (m_log.IsDebugEnabled)
             {
-                // What the region entered moves the object on by (handoff brief 63c-0, docs/crossings.md): the time from the receipt of the object to its physics resuming, which is all the interpolation counts.
+                // What the region entered moves the object on by (docs/crossings.md): the time from the receipt of the object to its physics resuming, which is all the interpolation counts.
                 // The number only: the physics actor has no id yet when this runs (the part sets it after the actor is made), so the harness attributes the line by the region and the time.
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: object interpolated for {0} ms from its receipt", elapsed);
             }
@@ -4104,8 +4104,8 @@ namespace Halcyon.Physics
 
         internal void SetCollisionGroup(CollisionGroupFlag group)
         {
-            // PhysX wrote the group into every shape's filter data; the contact callback reads
-            // _collisionGroup (phase 5). Contacts already found keep their old answer until
+            // The contact callback reads
+            // _collisionGroup. Contacts already found keep their old answer until
             // they are looked for again.
             if (HasActor) Bodies.InvalidateContactCache(_body);
         }

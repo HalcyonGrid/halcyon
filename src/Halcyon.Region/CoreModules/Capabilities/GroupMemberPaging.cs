@@ -8,7 +8,7 @@ using Halcyon.Framework;
 namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
-    /// The page of a group's member list that <c>GroupMemberData</c> answers (handoff brief 20 session B item 5, <c>docs/groups.md</c>). The viewer may ask for a page (Firestorm
+    /// The page of a group's member list that <c>GroupMemberData</c> answers (<c>docs/groups.md</c>). The viewer may ask for a page (Firestorm
     /// <c>LLGroupMgr::groupMembersRequestCoro</c>: <c>page_size</c>, <c>page_start</c>, <c>sort_column</c> 1 to 4 for name, donated, online and title, <c>sort_descending</c>; its option
     /// <c>UseGroupMemberPagination</c> is off by default) and a viewer that does not asks for the lot. The answer is bounded either way: a page is at most <see cref="MaxPageSize"/>, and with no page size
     /// a group larger than <see cref="MaxUnpaged"/> is cut there, so no group can be dumped in one answer and no request costs a user-service call for every one of a hundred thousand members. The order is

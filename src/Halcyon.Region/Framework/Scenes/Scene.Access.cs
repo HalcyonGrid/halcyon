@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The access rules as data (ADR 0050 points 3 and 4, handoff brief 63d-c stage C2): the snapshot of this region's entry rules and edge parcels that a neighbour holds, the avatar's own facts, and the one question
+    /// The access rules as data (ADR 0050 points 3 and 4): the snapshot of this region's entry rules and edge parcels that a neighbour holds, the avatar's own facts, and the one question
     /// "may avatar X occupy global position P". Nothing here is sent anywhere yet.
     /// </summary>
     public partial class Scene
@@ -30,7 +30,7 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_accessStartedUtcTicks; }
         }
 
-        /// <summary>How the copy of this region's access data reaches its neighbours, and theirs reaches this region (ADR 0050 point 4, handoff brief 63d-c stage C3).</summary>
+        /// <summary>How the copy of this region's access data reaches its neighbours, and theirs reaches this region (ADR 0050 point 4).</summary>
         public AccessCopyService AccessCopyService
         {
             get
@@ -213,7 +213,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The facts of an avatar a ride-along asks about on the physics thread, which must never wait on a service (ADR 0050 point 6 item 1, the note of 2026-12-11): the account class as <paramref name="isPlusAccount"/> says it
+        /// The facts of an avatar a ride-along asks about on the physics thread, which must never wait on a service (ADR 0050 point 6 item 1): the account class as <paramref name="isPlusAccount"/> says it
         /// (null: not known, and then "not a Plus account", the refusing answer), and group membership from what the region already holds (the avatar's client, or the cache of its groups) without a call to the groups service: a membership that
         /// is not held is "not a member". A fact that is not known never lets anyone in.
         /// </summary>

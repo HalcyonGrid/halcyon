@@ -6,7 +6,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
-    /// What the user server knows of the terms (ADR 0051 decision 8, brief 123 item C2): where they are asked (<c>[Terms] require</c>), the version in force now, whether an account has accepted it, the record of an
+    /// What the user server knows of the terms (ADR 0051 decision 8): where they are asked (<c>[Terms] require</c>), the version in force now, whether an account has accepted it, the record of an
     /// acceptance, and the <c>message</c> of a <c>tos</c> answer. The version is read at each use through the supplied function (the row <c>terms_version</c> through the shared cache, or the configured one), so a change
     /// made through the admin API holds on every copy within the cache. <b>With <c>require</c> not empty and no version the object is not made</b>: an acceptance must name what was accepted, so the user server does not start.
     /// </summary>

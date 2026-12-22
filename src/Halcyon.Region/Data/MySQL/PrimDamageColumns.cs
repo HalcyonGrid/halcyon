@@ -6,7 +6,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Data.MySQL
 {
     /// <summary>
-    /// The <c>prims.Damage</c>, <c>prims.DamageType</c> and <c>prims.Health</c> columns (handoff brief 123 item B6 stage 1, region upgrade 8, ADR scripting/0010 point 4): the rules that map a prim's
+    /// The <c>prims.Damage</c>, <c>prims.DamageType</c> and <c>prims.Health</c> columns (region upgrade 8, ADR scripting/0010 point 4): the rules that map a prim's
     /// damage, damage type and health to them, kept apart from the SQL so that they are tested without MySQL. They are nullable and a value of 0 is written as NULL, so a prim that was never given any is
     /// NULL on every column (as a region of 10.0.x leaves them). Each prim has its own, on its own row. A NULL, an absent value, one of another type or one that is not a finite number is 0.
     /// </summary>

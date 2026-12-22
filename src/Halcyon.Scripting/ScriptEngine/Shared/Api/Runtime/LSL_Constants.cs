@@ -279,11 +279,11 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int ATTACH_HIND_RFOOT = 55;
         public const int ATTACH_ANY_HUD = -1;
 
-        // llGetAttachedListFiltered (brief 105 batch S1-2)
+        // llGetAttachedListFiltered
         public const int FILTER_INCLUDE = 1;
         public const int FILTER_FLAGS = 2;
         public const int BEACON_MAP = 1;   // llMapBeacon
-        // linkset data (brief 105 batch S2-1): the returns of the write and delete functions, then the actions of the linkset_data event
+        // linkset data: the returns of the write and delete functions, then the actions of the linkset_data event
         public const int LINKSETDATA_OK = 0;
         public const int LINKSETDATA_EMEMORY = 1;
         public const int LINKSETDATA_ENOKEY = 2;
@@ -420,7 +420,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int SIT_NO_ACCESS = -6;
         public const int SIT_INVALID_OBJECT = -7;
         public const int HAL_SIT_NO_PERMISSION = -2;      // llSitOnLink: the avatar has not granted HAL_PERMISSION_FORCE_SIT (ADR scripting/0008)
-        // Game-controller input (brief 123 item B8, batch S2-4, ADR scripting/0009): the 79 names with Second Life's values.
+        // Game-controller input (ADR scripting/0009): the 79 names with Second Life's values.
         public const int GAME_CONTROL_AXIS_LEFTX = 0;
         public const int GAME_CONTROL_AXIS_LEFTY = 1;
         public const int GAME_CONTROL_AXIS_RIGHTX = 2;
@@ -782,7 +782,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int OBJECT_BODY_SHAPE_TYPE = 26;
         public const int OBJECT_LAST_OWNER_ID = 27;
         public const int OBJECT_CLICK_ACTION = 28;
-        // llGetObjectDetails details added by brief 105 batch S1-2
+        // llGetObjectDetails details
         public const int OBJECT_OMEGA = 29;
         public const int OBJECT_PRIM_COUNT = 30;
         public const int OBJECT_TOTAL_INVENTORY_COUNT = 31;
@@ -946,7 +946,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int SIM_STAT_SCRIPT_RUN_PCT = 25;
         public const int SIM_STAT_AI_MS = 26;
 
-        // llGiveAgentInventory and llTransferOwnership (brief 123 item B3): the options and the answers
+        // llGiveAgentInventory and llTransferOwnership: the options and the answers
         public const int TRANSFER_BAD_OPTS = -1;
         public const int TRANSFER_BAD_ROOT = -5;
         public const int TRANSFER_DEST = 0;

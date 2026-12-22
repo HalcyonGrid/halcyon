@@ -12,8 +12,8 @@ using LSL_List = Halcyon.Phlox.Types.LSLList;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// Damage and health as scripts see them (handoff brief 123 item B6, ADR scripting/0010). Stage 1 is the names and the prim's own values: <c>llGetHealth</c> reads, <c>llSetDamage</c> (in LSLSystemAPI.cs)
-    /// sets what a prim does, and <c>llDamage</c>, <c>llAdjustDamage</c> and <c>llDetectedDamage</c> exist and do nothing yet (nothing is damaged until a later stage).
+    /// Damage and health as scripts see them (ADR scripting/0010): <c>llGetHealth</c> reads, <c>llSetDamage</c> (in LSLSystemAPI.cs)
+    /// sets what a prim does, <c>llDamage</c> damages an avatar or an object, and <c>llDetectedDamage</c> and <c>llAdjustDamage</c> read and change the damage of an <c>on_damage</c> event.
     /// </summary>
     public partial class LSLSystemAPI
     {

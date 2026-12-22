@@ -8,7 +8,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
     /// <summary>
-    /// What a collision does to damage and to the rez flags (handoff brief 123 item B6 stage 4, ADR scripting/0010 point 9 and Amendments A1, A3, A4 and A8). <see cref="Intercept"/> is called on the physics thread for
+    /// What a collision does to damage and to the rez flags (ADR scripting/0010 point 9 and Amendments A1, A3, A4 and A8). <see cref="Intercept"/> is called on the physics thread for
     /// every collision update of a prim: it only reads, and hands what it decided to the damage module's inbox; the region's frame delivers the damage and deletes the object (deleting never happens on the physics
     /// thread). A touch that can deliver damage is claimed by the prim's object, once, and the prim's scripts do not hear it.
     /// </summary>
@@ -63,7 +63,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
 
             // The touch can deliver: the object claims its one delivery (the first touch that can take damage, not the first touch: a plain object touched before an avatar in the same frame is only a collision, A8), the
             // frame delivers it and deletes the object, and the prim's scripts hear nothing of it. A later touch of an object that is on its way out is not heard either.
-            // The ban list is not asked here: this runs on the physics thread, which only reads, and the list may take a call to the user service. The frame asks it before it delivers and gives the claim back (review of the damage build, L4).
+            // The ban list is not asked here: this runs on the physics thread, which only reads, and the list may take a call to the user service. The frame asks it before it delivers and gives the claim back.
             bool takes = deals && ((avatar != null && CanHit(scene, part, avatar, checkBans: false)) || (other != null && CanHit(scene, part, other, checkBans: false)));
             if (takes && group.TryClaimDamageDelivery())
                 module.PostCollision(part, avatar, avatar == null ? other : null);

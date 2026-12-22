@@ -1,4 +1,4 @@
--- Core upgrade 22: the invitation codes of sign-up (ADR 0051 decisions 5 and 15, handoff brief 123 item C1 stage 3; docs/getting-in.md "Invitation codes").
+-- Core upgrade 22: the invitation codes of sign-up (ADR 0051 decisions 5 and 15; docs/getting-in.md "Invitation codes").
 --
 -- A grid that lets people in by invitation hands out codes: an operator makes them with `halcyon-admin sign-up invite` (or POST /v1/sign-up/invites), a resident may make some where the operator allows it,
 -- and a code is typed into the sign-up form. Two new tables, both utf8mb4 with utf8mb4_unicode_520_ci written out from the start; nothing existing is changed (the website toolkit does not know them).
@@ -9,7 +9,7 @@
 --       code_hash     see above.
 --       created_by    the account that made it: an operator's or a resident's.
 --       created       when it was made, seconds since the epoch.
---       expires       when it stops working, seconds since the epoch, or 0 for never (an owner's choice per code: from one hour up with no limit, or none).
+--       expires       when it stops working, seconds since the epoch, or 0 for never (the operator's choice per code: from one hour up with no limit, or none).
 --       max_uses      how many accounts it may make; NULL is unlimited (a group invite). Any positive count is allowed.
 --       uses          how many it has made. A use is taken by ONE conditional UPDATE (`uses < max_uses` or `max_uses IS NULL`, not revoked, not expired), so however many sign-ups race for the last
 --                     use exactly one has it; a use whose account could not be made is given back.

@@ -905,7 +905,7 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>
         /// The agent's whole row (every column of <c>agents</c>), keyed by the account's id. The table has two more unique keys, the session id and the secure session id. The
-        /// statement used to be a REPLACE, which deletes every row that collides on any of the three; an upsert collides on the account's id only, and a second account's row
+        /// statement is an upsert and not a REPLACE, which would delete every row that collides on any of the three; an upsert collides on the account's id only, and a second account's row
         /// that held the same session id would make it fail instead. A session id is a fresh random id of one login, so no row does.
         /// </summary>
         internal static readonly string UpsertAgentSql = NamedColumnUpsert.Build("agents",
@@ -1175,11 +1175,11 @@ namespace Halcyon.Data.MySQL
                                   string inventoryURI, string assetURI, string profileURL, string aboutText, string firstText,
                                   UUID profileImage, UUID firstImage, int userFlags, int godLevel, string customType, UUID partner)
         {
-            // A soft-deleted account (the admin API, handoff brief 11) has an email that is not its own: a profile saved from a copy read before the delete must not write the old one back.
+            // A soft-deleted account (the admin API) has an email that is not its own: a profile saved from a copy read before the delete must not write the old one back.
             string sql = "UPDATE users SET `username` = ?username , `lastname` = ?lastname, `email` = IF(`email` = ?deletedEmail, `email`, ?email) ";
             // The password columns are not written here: a profile read before a login upgraded the account, or before a website
             // reset its password, would write the old values back. SetUserPassword and the two conditional writes below own them.
-            // The web login key is not written here either, for the same reason: a copy read before a password change holds the key the change cleared (brief 123 item C3 stage 0).
+            // The web login key is not written here either, for the same reason: a copy read before a password change holds the key the change cleared.
             // StoreWebLoginKey, SetUserPassword and the admin API's password store own it.
             sql += ", ";
             sql += "`homeRegion` = ?homeRegion , `homeRegionID` = ?homeRegionID, `homeLocationX` = ?homeLocationX , ";
@@ -1356,7 +1356,7 @@ namespace Halcyon.Data.MySQL
             {
                 using (ISimpleDB conn = _connFactory.GetConnection())
                 {
-                    // Not logged with its values: they are credentials. The web login key goes in the same statement: a key made with the old password must not open the account (brief 123 item C3 stage 0).
+                    // Not logged with its values: they are credentials. The web login key goes in the same statement: a key made with the old password must not open the account.
                     return conn.QueryNoResults(
                         "UPDATE users SET `passwordHash` = ?passwordHash, `passwordSalt` = ?passwordSalt, `passwordHash2` = ?passwordHash2, " +
                         "`passwordScheme` = ?passwordScheme, `passwordMarker` = ?passwordMarker, `webLoginKey` = ?noWebLoginKey WHERE `UUID` = ?UUID", parameters) > 0;

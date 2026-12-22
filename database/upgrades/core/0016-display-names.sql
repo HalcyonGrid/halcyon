@@ -1,4 +1,4 @@
--- Core upgrade 16: display names (handoff brief 20 item 1, docs/display-names.md).
+-- Core upgrade 16: display names (docs/display-names.md).
 --
 -- One new table, utf8mb4 with utf8mb4_unicode_520_ci from the start. A display name is text a resident writes and every viewer in a region draws beside the account's name, so it is stored
 -- whole (an emoji too). The `users` table is not changed: the account's first and last name stay its identity everywhere, and a display name is a label held beside them.

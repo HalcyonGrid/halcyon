@@ -598,7 +598,7 @@ namespace Halcyon.Framework
             }
         }
 
-        #region The pass list and the ban list (handoff brief 123 item L1)
+        #region The pass list and the ban list
 
         // ParcelAccessEntry (LibreMetaverse) is a struct with no Equals of its own, so List.Contains, Remove and IndexOf compare the agent, the time and the kind together: a probe with the default time never
         // finds an entry that has a time. An entry is found by its agent and its kind, here and only here (ParcelAccessListGuardTests holds the source to it), and its time says only when it stops counting.
@@ -609,14 +609,14 @@ namespace Halcyon.Framework
         public const float MaxPassHours = 144f;
 
         /// <summary>
-        /// The most hours a ban is given for, 8760 (a year). The wiki (llAddToLandBanList) names no limit: this is a decision of brief 123 item L1. A script's hours above it, and a viewer's time further off than it, are held to it
+        /// The most hours a ban is given for, 8760 (a year). The wiki (llAddToLandBanList) names no limit: this is Halcyon's own limit. A script's hours above it, and a viewer's time further off than it, are held to it
         /// (the ban is not made for good); hours of zero are for good.
         /// </summary>
         public const float MaxBanHours = 8760f;
 
         /// <summary>
         /// How many seconds behind this clock a time that a viewer sends may be and still count as a timed entry: a viewer's clock may run a little behind, so a "ban for N hours" it sets for a very short N arrives already
-        /// at, or a moment past, now. Such a time is the shortest timed entry (<see cref="MinTimedHours"/>) and not a refusal; one further back than this has already expired and the entry is not added. A decision of brief 123 item L1.
+        /// at, or a moment past, now. Such a time is the shortest timed entry (<see cref="MinTimedHours"/>) and not a refusal; one further back than this has already expired and the entry is not added. Halcyon's own rule.
         /// </summary>
         public const int AccessClockSkewSeconds = 10;
 

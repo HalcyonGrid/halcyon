@@ -7,7 +7,7 @@ using Halcyon.Framework.Communications.Services;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>[PasswordReset]</c> as the user server reads it (ADR 0051 decisions 2 and 9, brief 123 item C3 stage 1): the ways a resident may get a new password (<c>channels</c>; <c>operator_code</c> is the one there is, an operator
+    /// <c>[PasswordReset]</c> as the user server reads it (ADR 0051 decisions 2 and 9): the ways a resident may get a new password (<c>channels</c>; <c>operator_code</c> is the one there is, an operator
     /// makes a code and gives it to the resident; empty is off, which is the default and leaves every reset route out), how long a code lasts (<c>code_hours</c>, 1 to 168, a day by default) and the two limits of wrong tries an
     /// hour, per address and per account (<c>attempts_per_address_hour</c>, <c>attempts_per_account_hour</c>, 10 each; the address's refuses every try, the account's refuses a wrong code only and logs a line when it is reached). An unknown word or a number out of its range stops the start and names the key, never what was typed.
     /// </summary>
@@ -36,7 +36,7 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary><c>attempts_per_address_hour</c>: wrong tries from one address in an hour before every try from it is refused.</summary>
         public int AttemptsPerAddressPerHour { get; init; } = 10;
 
-        /// <summary><c>attempts_per_account_hour</c>: wrong tries at one account's name in an hour, from every address, after which the user server logs one line with the account's id. It refuses nothing a right code would not be (review M1 of item C3).</summary>
+        /// <summary><c>attempts_per_account_hour</c>: wrong tries at one account's name in an hour, from every address, after which the user server logs one line with the account's id. It refuses nothing a right code would not be.</summary>
         public int AttemptsPerAccountPerHour { get; init; } = 10;
 
         /// <exception cref="InvalidOperationException">A word is not a channel or a number is out of its range; the message names the key and quotes nothing.</exception>

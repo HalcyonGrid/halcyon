@@ -264,9 +264,8 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                          }
                          else
                          {
-                             // this function used to accept an int on its own that represented both
-                             // width and height, this is to maintain backwards compat, could be removed
-                             // but would break existing scripts
+                             // a single int stands for both width and height (kept so that existing
+                             // scripts work)
                              temp = parseIntParam(name);
                              if (temp != -1)
                              {

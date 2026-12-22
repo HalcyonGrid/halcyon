@@ -7,7 +7,7 @@ namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
     /// An invitation code (ADR 0051 decision 5.1): 20 characters of Crockford's base 32 (100 random bits), shown in four groups of five, shown once when it is made and stored only as its SHA-256. A resident
-    /// types or pastes it in any letter case, with spaces or dashes anywhere (the owner's rule: input is forgiven, output is strict).
+    /// types or pastes it in any letter case, with spaces or dashes anywhere (input is forgiven, output is strict).
     /// </summary>
     public static class InviteCodes
     {

@@ -28,8 +28,7 @@ namespace Halcyon.Security
     }
 
     /// <summary>
-    /// Throttle counters in this process, under one lock, bounded: expired keys are swept when the table has grown to <see cref="SweepAbove"/> keys, <b>at most once per <see cref="SweepInterval"/></b> (review L3 of the sign-up
-    /// review: a sweep on every new key past the threshold scanned the whole table under the lock each time, and sign-up makes a key for every visitor address a stranger can vary).
+    /// Throttle counters in this process, under one lock, bounded: expired keys are swept when the table has grown to <see cref="SweepAbove"/> keys, <b>at most once per <see cref="SweepInterval"/></b> (a sweep on every new key past the threshold would scan the whole table under the lock each time, and sign-up makes a key for every visitor address a stranger can vary).
     /// </summary>
     public sealed class MemoryThrottleCounters : IThrottleCounters
     {
@@ -167,7 +166,7 @@ namespace Halcyon.Security
 
         /// <summary>
         /// The wrong passwords the account page takes for one account in the window, from every address together: twice <see cref="PerNameAndAddress"/> (40 by default). The pair and address limits count by an address the
-        /// caller claims, so one who rotates it is never stopped by them (review L5 of item C4); this one is by the account alone. Only the page counts here, never a viewer login.
+        /// caller claims, so one who rotates it is never stopped by them; this one is by the account alone. Only the page counts here, never a viewer login.
         /// </summary>
         public int PageFailuresPerAccount
         {
@@ -326,7 +325,7 @@ namespace Halcyon.Security
             return Limits.DelayFor(failures.Count);
         }
 
-        // ---- the account page's password asked again: a cap per account, whatever the address (review L5 of item C4) ----
+        // ---- the account page's password asked again: a cap per account, whatever the address ----
 
         /// <summary>Whether the account's failures on the account page (<see cref="PageFailedAsync"/>) have reached <see cref="ThrottleLimits.PageFailuresPerAccount"/> in the window, from any addresses.</summary>
         public async Task<bool> PageFailuresAtCapAsync(LoginSubject subject)

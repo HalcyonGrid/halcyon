@@ -47,7 +47,7 @@ namespace Halcyon.Framework
 
             set 
             { 
-                //truncate forcibly to 64 code points (the column counts characters; an emoji is one, brief 80)
+                //truncate forcibly to 64 code points (the column counts characters, an emoji is one)
                 if (value.Length <= 64)
                 {
                     m_name = value;

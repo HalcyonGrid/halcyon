@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 {
     /// <summary>
-    /// What the receiving region remembers of an object crossing so that the sender can cancel it (handoff brief 64 stage b, item 3). The sender gives up on a create that timed out and then
+    /// What the receiving region remembers of an object crossing so that the sender can cancel it. The sender gives up on a create that timed out and then
     /// sends <c>DELETE /object2/&lt;id&gt;/&lt;handle&gt;/</c> with the create's nonce, so that a create which arrives late does not rez an object the sender has already put back.
     /// <para>
     /// A delete is honoured only for an object that came in through a create with that nonce (or, when the create has not arrived, as a cancel recorded for exactly that object and nonce): a caller

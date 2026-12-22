@@ -10,7 +10,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 {
     /// <summary>
-    /// The logic of the <c>AvatarPickerSearch</c> capability (handoff brief 20 session C item 8, <c>docs/display-names.md</c>): a name typed into the viewer's avatar picker finds accounts by their legacy
+    /// The logic of the <c>AvatarPickerSearch</c> capability (<c>docs/display-names.md</c>): a name typed into the viewer's avatar picker finds accounts by their legacy
     /// name (<b>the user service's own search, the one the <c>AvatarPickerRequest</c> message uses</b>, so the two ways agree) and by their display name (a prefix match on the stored names), each account once,
     /// at most <see cref="MaxResults"/>. The answer is the records <c>GetDisplayNames</c> gives, which hold only what is public: the names and dates the viewers already show.
     /// The three stores are delegates, so the rules are tested without a database.

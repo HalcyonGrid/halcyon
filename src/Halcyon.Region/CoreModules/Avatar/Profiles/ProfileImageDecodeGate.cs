@@ -6,7 +6,7 @@ using System.Threading;
 namespace Halcyon.Region.CoreModules.Avatar.Profiles
 {
     /// <summary>
-    /// How many profile pictures the process decodes at once, and for how long each may run (brief 20 session A review, item 1). Decoding is CPU-bound and what is decoded is a stranger's bytes, so the
+    /// How many profile pictures the process decodes at once, and for how long each may run. Decoding is CPU-bound and what is decoded is a stranger's bytes, so the
     /// number of decodes in flight is a limit of the process, not of an agent or a region: <see cref="Shared"/> is the one every module uses. A decode that cannot get a slot within <see cref="SlotWait"/> is
     /// turned away (503), and one that holds its slot longer than <see cref="Budget"/> is cancelled.
     /// </summary>

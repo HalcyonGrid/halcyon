@@ -10,7 +10,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Region.CoreModules.World.LightShare
 {
     /// <summary>
-    /// A region's legacy Windlight settings made into an EEP day cycle, once (handoff brief 16 item 4). The stored form is what a Windlight viewer posted to <c>EnvironmentSettings</c> and the
+    /// A region's legacy Windlight settings made into an EEP day cycle, once. The stored form is what a Windlight viewer posted to <c>EnvironmentSettings</c> and the
     /// legacy capability hands back: an LLSD array of <c>[ {regionID, messageID}, [[time, "sky name"], ...], { "sky name": {legacy sky}, ... }, {legacy water} ]</c>. The rules are the
     /// viewers' own translation (<c>LLSettingsSky::translateLegacySettings</c>, <c>LLSettingsWater::translateLegacySettings</c> and <c>LLSettingsVODay::buildFromLegacyMessage</c>, documented in
     /// docs/environment.md), written again here: each Windlight value is a one-element vector in the old format and a plain number in the new, a colour is three components, the cloud scroll
@@ -245,7 +245,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             Set(water, "wave2_direction", Components(legacy, "wave2Dir", 2));
             if (legacy.TryGetValue("normalMap", out OSD map) && (map.Type == OSDType.UUID || (map.Type == OSDType.String && UUID.TryParse(map.AsString(), out _))))
             {
-                // A row nearly always names the id a viewer has built in for its default water. Halcyon serves nothing under it (handoff brief 100: a viewer's texture cache is shared by every grid), so that
+                // A row nearly always names the id a viewer has built in for its default water. Halcyon serves nothing under it (a viewer's texture cache is shared by every grid), so that
                 // exact id becomes Halcyon's own normal map, which the default water already holds; any other id is the region's own choice and is kept.
                 UUID chosen = map.AsUUID();
                 if (chosen != ViewerDefaultWaterNormalMap)

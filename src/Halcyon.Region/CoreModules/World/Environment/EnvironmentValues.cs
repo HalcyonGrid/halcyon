@@ -44,7 +44,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     }
 
     /// <summary>
-    /// What a script is told by <c>llGetEnvironment</c> (handoff brief 16 item 5): the sky and water of a day cycle at a moment and an altitude, as the values the LSL function lists. The frame in
+    /// What a script is told by <c>llGetEnvironment</c>: the sky and water of a day cycle at a moment and an altitude, as the values the LSL function lists. The frame in
     /// force is the interpolation of the track's two keyframes either side of the moment (numbers and vectors linearly, rotations by normalised linear interpolation, everything else from the earlier
     /// key). The values that the viewers compute from the atmosphere model rather than read from the settings (<c>SKY_LIGHT</c>'s fade colour and total ambient, the sun's and moon's own ambient and
     /// diffuse colours, the dome's offset and radius) are approximations, documented in docs/environment.md.

@@ -17,7 +17,7 @@ namespace Halcyon.ImBridge.Xmpp
     /// The bridge's XEP-0114 component stream, written by hand on sockets and <c>System.Xml</c> (ADR messaging/0001 point 11: no XMPP library), following
     /// docs/in-world-messaging.md section 12.1. One instance holds one connection at a time and makes it again when it ends, with a backoff of
     /// <see cref="ComponentOptions.ReconnectMinimum"/> doubling to <see cref="ComponentOptions.ReconnectMaximum"/> (reset by a connection that worked). Every instance of the bridge
-    /// connects as the same component, there is no lock and no standby (ADR messaging/0001 Amendment 1, owner decision (a)).
+    /// connects as the same component, there is no lock and no standby (ADR messaging/0001 Amendment 1).
     /// <para>
     /// The traps it is written around, each pinned by <c>ComponentStreamTests</c>: the digest is the <b>lowercase</b> hex SHA-1 of the stream id and the secret (ejabberd refuses upper
     /// case); the stream id is whatever the server sends (a decimal number on ejabberd, a UUID on Prosody); a stanza is read with <c>ReadSubtree</c> and handed on the moment

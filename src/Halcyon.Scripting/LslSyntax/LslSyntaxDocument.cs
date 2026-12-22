@@ -14,7 +14,7 @@ using LibreMetaverse;
 namespace Halcyon.Scripting.LslSyntax
 {
     /// <summary>
-    /// The script editor's keyword and tooltip file (handoff brief 20 session C item 7, <c>docs/script-editor-syntax.md</c>), <b>generated from Phlox's own tables</b>: every function in
+    /// The script editor's keyword and tooltip file (<c>docs/script-editor-syntax.md</c>), <b>generated from Phlox's own tables</b>: every function in
     /// <see cref="Defaults.SystemMethods"/>, every constant in <see cref="DefaultConstants.Constants"/> and every event of <see cref="SupportedEventList"/>, with the <c>hal*</c> and <c>HAL_*</c> aliases the
     /// compiler accepts (ADR phlox/0010), so the editor colours and completes what Halcyon compiles and nothing it would reject. The format is the viewer's (Firestorm <c>llsyntaxid.cpp</c>,
     /// <c>llkeywords.cpp</c>: schema version 2, the groups <c>functions</c>, <c>constants</c>, <c>events</c>, <c>controls</c> and <c>types</c>).

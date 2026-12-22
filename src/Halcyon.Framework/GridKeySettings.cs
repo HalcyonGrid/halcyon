@@ -15,8 +15,8 @@ namespace Halcyon.Framework
 
     /// <summary>
     /// The grid keys (<c>grid_send_key</c>, <c>grid_recv_key</c> and the servers' <c>user_*</c>, <c>asset_*</c> and <c>sim_*</c> pairs) are the grid's root secret: with the key a caller
-    /// is any avatar and can rez anything in any region (handoff brief 64). Their default used to be the literal text <c>null</c>, which nothing refused, so a process that was never given
-    /// a key accepted a header anyone could write. Now a key that is empty or <c>null</c> stops the process at start-up with a message that names the setting and says how to make a key,
+    /// is any avatar and can rez anything in any region. The literal text <c>null</c> is no key: a process never given
+    /// a key would accept a header anyone could write. A key that is empty or <c>null</c> stops the process at start-up with a message that names the setting and says how to make a key,
     /// unless <c>allow_insecure_grid_key</c> is true, for a deliberately insecure setup (a throwaway grid on one machine); that starts with one warning. A key that is not set at all is
     /// refused even then. The send and the receive key are each checked.
     /// </summary>

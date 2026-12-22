@@ -34,7 +34,7 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
-    /// The calls of the account page (ADR 0051 decision 11, brief 123 item C4 stage 3). Every one carries the browser's session value and no account: the user server finds the resident from the session. A call that changes
+    /// The calls of the account page (ADR 0051 decision 11). Every one carries the browser's session value and no account: the user server finds the resident from the session. A call that changes
     /// something carries the visitor's address and the password the resident typed again, which the user server counts as it counts a login's. Neither is ever logged. Any failure to get a usable answer is <c>unavailable</c>.
     /// </summary>
     internal sealed partial class AccountServiceClient

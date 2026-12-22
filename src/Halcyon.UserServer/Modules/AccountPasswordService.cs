@@ -10,10 +10,10 @@ using LibreMetaverse;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>account/password</c> of the account service (ADR 0051 decision 11, brief 123 item C4 stage 3): a resident changes its own password on the account page. The call is <c>{"session", "address", "password",
+    /// <c>account/password</c> of the account service (ADR 0051 decision 11): a resident changes its own password on the account page. The call is <c>{"session", "address", "password",
     /// "new_password"}</c>: the resident is the account the session belongs to (<see cref="AccountCaller"/>), the current password is asked again through the login's gate and throttle, and the new one follows the rules
     /// of an account (<see cref="AccountRules.IsValidPassword"/>). The change is the user data layer's <b>one password path</b> (<see cref="UserProfileManager.ResetUserPassword(UUID, string)"/>): the five columns
-    /// and the web login key in one statement, the account's admin tokens and every browser session ended, this one too. An account with two-factor login on (item C5) is asked a code as well (<c>code</c>: a code of its
+    /// and the web login key in one statement, the account's admin tokens and every browser session ended, this one too. An account with two-factor login on is asked a code as well (<c>code</c>: a code of its
     /// authenticator or a recovery code), after the password and through the same limits as a login's code; an account with none, or a key begun and not confirmed, is asked nothing more.
     /// <list type="bullet">
     /// <item><c>ok</c>; <c>no_session</c>; <c>bad_password</c> (wrong, empty, or a try the throttle refuses); <c>code_required</c>, <c>bad_code</c>, <c>locked</c> (with <c>retry_after</c>) and <c>unavailable</c> for the code of an account with two-factor login on (nothing changed); <c>bad_new_password</c> (checked first: it costs nothing and counts no try); <c>busy</c> (the hash gate is full:

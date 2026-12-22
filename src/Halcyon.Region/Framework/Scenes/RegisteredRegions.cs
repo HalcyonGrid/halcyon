@@ -7,9 +7,9 @@ using log4net;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The regions the grid server has registered near this one, with the host and ports <b>the grid server gave</b> (handoff brief 64 stage b, item 4). A neighbour message
-    /// (heartbeat, up, down) names a region by handle in a body the caller wrote: the region used to take the host and port from that body and then send <b>its grid key</b> to them, so a forged
-    /// message was a way to read the key and to make the region call an address the caller chose. Now only the handle is read from the body; what the region keeps and calls is the grid's record.
+    /// The regions the grid server has registered near this one, with the host and ports <b>the grid server gave</b>. A neighbour message
+    /// (heartbeat, up, down) names a region by handle in a body the caller wrote: the region does not take the host and port from that body (it would then send <b>its grid key</b> to them, so a forged
+    /// message would be a way to read the key and to make the region call an address the caller chose). Only the handle is read from the body; what the region keeps and calls is the grid's record.
     /// <para>
     /// One query of the grid answers for every region near this one, so a lookup is one call that serves everybody who asked before it started: a message that arrives is answered from a snapshot
     /// whose query began after its arrival, never from an older one (a neighbour that registers and announces itself a moment after another lookup is therefore found), and the lookups are serialised, so
@@ -20,7 +20,7 @@ namespace Halcyon.Region.Framework.Scenes
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        /// <summary>How long after a failed query a lookup is answered "not found" without asking the grid server again (review of brief 64b, item 6).</summary>
+        /// <summary>How long after a failed query a lookup is answered "not found" without asking the grid server again.</summary>
         public static readonly TimeSpan FailureBackoff = TimeSpan.FromSeconds(2);
 
         private readonly Func<List<SimpleRegionInfo>> _query;

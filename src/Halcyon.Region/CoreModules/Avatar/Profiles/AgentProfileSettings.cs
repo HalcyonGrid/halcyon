@@ -6,7 +6,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Region.CoreModules.Avatar.Profiles
 {
     /// <summary>
-    /// The limits on the <c>AgentProfile</c> and <c>UploadAgentProfileImage</c> capabilities (handoff brief 20 item 2, <c>docs/profiles.md</c>), read from <c>[AgentProfile]</c>. Every key is optional.
+    /// The limits on the <c>AgentProfile</c> and <c>UploadAgentProfileImage</c> capabilities (<c>docs/profiles.md</c>), read from <c>[AgentProfile]</c>. Every key is optional.
     /// </summary>
     public sealed class AgentProfileSettings
     {

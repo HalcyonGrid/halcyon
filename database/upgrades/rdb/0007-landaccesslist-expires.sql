@@ -1,4 +1,4 @@
--- Region upgrade 7: the time an entry of a parcel's pass or ban list stops counting (handoff brief 123 item L1, ADR 0047).
+-- Region upgrade 7: the time an entry of a parcel's pass or ban list stops counting (ADR 0047).
 --
 -- One new column, the last of landaccesslist, nullable, no default:
 --

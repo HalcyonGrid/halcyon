@@ -257,14 +257,13 @@ namespace Halcyon.Physics
         [ProtoMember(30)]
         public LibreMetaverse.Vector3 LockedAxes { get; set; }
 
-        // The per-object fine-tuning controls of the air and the sea (ADR physics/0007 item 6, brief 79c). Each is null while no script has set it, and a field that is absent in stored data
+        // The per-object fine-tuning controls of the air and the sea (ADR physics/0007 item 6). Each is null while no script has set it, and a field that is absent in stored data
         // (everything stored before these existed) reads as null: the default. Nullable, because the default of a multiple is 1 and not what an absent protobuf number is. 32 to 37; the numbers
         // 3, 5, 9, 11, 17, 29 and 35 are retired and never reused. A reader that does not know these numbers ignores them (ADR 0047).
 
         /// <summary>
         /// The fluid model's bits (<see cref="FluidBits"/>: the wind, the faces' drag, buoyancy and Magnus in the air; the current, the faces' and Jolt's drag and buoyancy in the liquid) that a script has
         /// switched <b>off</b>. Null: none, which is what stored data without the member means; a bit that was never named, or that a later release adds, is on. The meaning of a stored bit never changes.
-        /// It was a nullable boolean, "feels the wind", while the number was unreleased (brief 79c); brief 81 made it this mask.
         /// </summary>
         [ProtoMember(32)]
         public int? FluidOff { get; set; }

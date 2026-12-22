@@ -13,7 +13,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c> and <c>llDetectedRezzer</c> (handoff brief 105 batch S1-4, docs/lsl-coverage.md; SECURITY: they change what other
+    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c> and <c>llDetectedRezzer</c> (docs/lsl-coverage.md; SECURITY: they change what other
     /// residents own and see). The rez is the rez of <c>llRezObject</c> and <c>llRezAtRoot</c>, not a second one: it calls <see cref="iwRezAt"/>, so the distance rule, the parcel's rez rights, the
     /// object and prim counts, the no-copy rule, the item's next-owner permissions, the grey goo fence and the 0.1 s delay are those. What it adds is read from a list that is checked whole first
     /// (<see cref="RezParamSet"/>), and applied only after the scene accepted the object (<see cref="RezExtras.AfterAdd"/>), so no parameter can pass a check. The derez follows the wiki's rule
@@ -123,7 +123,7 @@ namespace Halcyon.Scripting
             {
                 LSL_Vector axis = set.OmegaLocal ? set.OmegaAxis : set.OmegaAxis * Quaternion.Inverse(group.GroupRotation);
                 // The object may be made physical, or not, after this moment (llSetStatus in a script of its own): llTargetOmega computes the speed one way for each state, so the smaller of the two bounds
-                // holds whatever the physics state the caller reads now (the review of the derez batch: the earlier code bounded only the state it saw).
+                // holds whatever the physics state the caller reads now (a bound on only the state seen now would miss the other).
                 float spin = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, false);
                 float whenPhysical = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, true);
                 if (Math.Abs(whenPhysical) < Math.Abs(spin))

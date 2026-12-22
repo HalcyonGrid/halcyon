@@ -190,7 +190,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public Dictionary<UUID, string> m_savedScriptState = null;
 
-        // The linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): the group's, kept with its root wherever a form is per prim.
+        // The linkset's key-value store (ADR scripting/0003): the group's, kept with its root wherever a form is per prim.
         private LinksetData m_linksetData = new LinksetData();
 
         private SoundRateLimit m_soundRate;
@@ -201,7 +201,7 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_soundRate ?? Interlocked.CompareExchange(ref m_soundRate, new SoundRateLimit(), null) ?? m_soundRate; }
         }
 
-        // How the group was rezzed (handoff brief 105 batch S1-4): the key of the object or avatar that rezzed it and the start string a script gave it. Held per group (the root's), stored with it.
+        // How the group was rezzed: the key of the object or avatar that rezzed it and the start string a script gave it. Held per group (the root's), stored with it.
         private UUID m_rezzerId = UUID.Zero;
         private string m_startString = string.Empty;
 
@@ -266,7 +266,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The milliseconds since <see cref="StartTransit"/> stopped this group's physics, or null when it is not in transit. The sender of a crossing puts this in the object's message, so that the region
-        /// entered can count the whole time the object was not simulated without a clock that agrees between regions (handoff brief 63c-0; reading it for the interpolation is stage 63c-4).
+        /// entered can count the whole time the object was not simulated without a clock that agrees between regions.
         /// </summary>
         public double? MillisecondsInTransit
         {
@@ -744,13 +744,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// For an object received from another region, how long its scripts had been stopped when the sender wrote its message, and when this region received it (null for an object that did not
-        /// cross, or whose sender does not say): the time the scripts' timers are given back (handoff brief 109, <see cref="CrossingStop"/>). Set before the object's scripts are started.
+        /// cross, or whose sender does not say): the time the scripts' timers are given back (<see cref="CrossingStop"/>). Set before the object's scripts are started.
         /// </summary>
         public CrossingStop? ScriptsStoppedByCrossing { get; set; }
 
         /// <summary>
         /// For an object that has crossed out of this region and is about to be deleted here: the region it entered and whether that region said it takes what reaches the scripts afterwards
-        /// (<see cref="Framework.ScriptCrossing"/>). Null for any other object. The script engine reads it when it unloads the object's scripts: an unload for a crossing does not cancel their requests (handoff brief 109 Part 2).
+        /// (<see cref="Framework.ScriptCrossing"/>). Null for any other object. The script engine reads it when it unloads the object's scripts: an unload for a crossing does not cancel their requests.
         /// </summary>
         public ScriptCrossing ScriptCrossing { get; set; }
 
@@ -778,7 +778,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// True the first time it is asked, for each of the things of the <c>CrossedFirst...</c> constants, by an object that came from another region; false every other time and for an object that did not cross.
-        /// For the debug line of the first thing a crossed object's script does in the region it entered (handoff brief 63d).
+        /// For the debug line of the first thing a crossed object's script does in the region it entered.
         /// </summary>
         public bool IsFirstSinceCrossing(int thing)
         {
@@ -941,7 +941,7 @@ namespace Halcyon.Region.Framework.Scenes
                         // First, let's check each rider to see if we need to eject them.
                         this.ForEachSittingAvatar(delegate (ScenePresence sitter)
                         {
-                            // A rider whose crossing was accepted and whose viewer is on its way (handoff brief 63c-4) is a child: it has no viewer to alert and no body to move off the parcel. Its parcel access was
+                            // A rider whose crossing was accepted and whose viewer is on its way is a child: it has no viewer to alert and no body to move off the parcel. Its parcel access was
                             // decided at the acceptance and is decided again when it arrives.
                             if (sitter.IsChildAgent)
                                 return;
@@ -1084,7 +1084,7 @@ namespace Halcyon.Region.Framework.Scenes
             //if there are any avatars currently in the region, sitting on this prim that
             //still have connections establishing, fail the crossing and let them establish.
             //(The check is a flag read out of the lambda: a return in a lambda leaves only the lambda,
-            //and the crossing used to start anyway, fail its precheck and force the object back twice.)
+            //and the crossing would start anyway, fail its precheck and force the object back twice.)
             bool sitterCannotLeave = false;
             this.ForEachSittingAvatar(delegate (ScenePresence avatar)
             {
@@ -2011,10 +2011,10 @@ namespace Halcyon.Region.Framework.Scenes
 
             avatar.RemoveAttachment(this);
 
-            // what wearing it granted the scripts without a dialog ends with the wearing: the object goes on running on the ground (the owner's decision of 2026-12-08)
+            // what wearing it granted the scripts without a dialog ends with the wearing: the object goes on running on the ground (ADR scripting/0009)
             avatar.RevokeAutomaticPermissionsOf(this, true);
 
-            // an object an avatar puts on the ground is rezzed by that avatar from now on, whatever rezzed it before it was taken and worn (rez origin, handoff brief 105 batch S1-4)
+            // an object an avatar puts on the ground is rezzed by that avatar from now on, whatever rezzed it before it was taken and worn (rez origin)
             SetRezOrigin(avatar.UUID, null);
 
             Vector3 detachedpos = new Vector3(127f, 127f, 127f);
@@ -2288,7 +2288,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Undoes <c>DeleteGroup(false)</c> for a group that is still in the scene graph because the copy of it that was to go into
-        /// inventory was not stored (review of brief 36, A4): it is no longer deleted or being derezzed, is attached to the backup again, and
+        /// inventory was not stored: it is no longer deleted or being derezzed, is attached to the backup again, and
         /// every viewer is sent the object, which they were told had gone. The scripts that serializing the object for the take stopped
         /// are started again (<see cref="IScriptModule.ResumeAfterDerezStop"/>).
         /// </summary>
@@ -2297,7 +2297,7 @@ namespace Halcyon.Region.Framework.Scenes
             lock (Scene.SyncRoot)
             {
                 // Another path (llDie, an estate or god return, running while the group was hidden) may have removed it from the
-                // scene: what is no longer there is not brought back (final review of brief 36, item 3).
+                // scene: what is no longer there is not brought back.
                 if (!ReferenceEquals(Scene.GetSceneObjectPart(RootPart.LocalId), RootPart))
                 {
                     m_log.InfoFormat("[SCENE]: Object {0} was removed from the scene while its take was pending; not restored", UUID);

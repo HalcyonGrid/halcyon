@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// A standing rider that goes with its ride when the ride crosses (ADR 0050 point 6, handoff brief 63d-c stage C5): the avatar, its character, the link set it rides, its place in the frame of that link set's root and its
+    /// A standing rider that goes with its ride when the ride crosses (ADR 0050 point 6): the avatar, its character, the link set it rides, its place in the frame of that link set's root and its
     /// velocities, all recorded before anything is suspended, and the region it goes to.
     /// </summary>
     public sealed class StandingRider

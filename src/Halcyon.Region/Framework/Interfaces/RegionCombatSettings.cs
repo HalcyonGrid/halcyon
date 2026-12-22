@@ -3,7 +3,7 @@
 namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
-    /// A region's combat settings as the region database holds them (the row of <c>regioncombat</c>, database region upgrade 8, handoff brief 123 item B6, ADR scripting/0010 points 2 and 13 and
+    /// A region's combat settings as the region database holds them (the row of <c>regioncombat</c>, database region upgrade 8, ADR scripting/0010 points 2 and 13 and
     /// Amendments A5 to A7): the "entirely damage-enabled" switch the estate window's "Allow Damage" checkbox sets, Second Life's eight settings and the four <c>hal_</c> settings of Halcyon's own. A region with no
     /// row has every value at its default (<see cref="RegionCombatSettings()"/>), and the switch is off. The region's own copy is replaced whole when a setting changes, so a reader on another thread sees one
     /// consistent state; nothing writes a copy it has handed out.

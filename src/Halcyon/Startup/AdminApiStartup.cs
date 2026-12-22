@@ -62,10 +62,10 @@ namespace Halcyon
             List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup>();
             groups.Add(TokenRoutes.Group());
 
-            // The typed operations of a region process (brief 43): process, running-regions, jobs and events. They call the scenes, so they live here.
+            // The typed operations of a region process: process, running-regions, jobs and events. They call the scenes, so they live here.
             groups.AddRange(SimulatorOperationRoutes.Groups(halcyon));
 
-            // The process's log and its level (brief 43 stage 4): the console appender's lines, cleaned, and never a command's output.
+            // The process's log and its level: the console appender's lines, cleaned, and never a command's output.
             groups.Add(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.FindConsoleAppender()));
             return groups;
         }

@@ -10,7 +10,7 @@ using Halcyon.Security;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>[TwoFactor]</c> as the user server reads it (ADR 0051 decisions 2 and 12, brief 123 item C5 stage 1): the second factor is off unless <c>enabled</c>. With it on, the secret key is 64 hexadecimal characters (256
+    /// <c>[TwoFactor]</c> as the user server reads it (ADR 0051 decisions 2 and 12): the second factor is off unless <c>enabled</c>. With it on, the secret key is 64 hexadecimal characters (256
     /// bits) read from <c>secret_key_file</c> or from the environment's <c>HALCYON__TWOFACTOR__SECRET_KEY</c>, never from a settings file, and the user server does not start without it. <c>secret_key_previous_file</c> (or
     /// <c>secret_key_previous</c> in the environment) lets the key be changed: rows sealed under the previous key are read and sealed again under the new one. <c>remember_days</c> is how many days a remembered computer is
     /// remembered, 0 to 30 (0 remembers none). A problem stops the start and names the key, never what the key file held.

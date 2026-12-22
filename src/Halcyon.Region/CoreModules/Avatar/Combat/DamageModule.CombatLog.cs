@@ -12,7 +12,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
     /// <summary>
-    /// The combat log (handoff brief 123 item B6 stage 5, ADR scripting/0010 points 11 and 14): each settled damage event and each death is said on <c>COMBAT_CHANNEL</c> to the listens of the region, from
+    /// The combat log (ADR scripting/0010 points 11 and 14): each settled damage event and each death is said on <c>COMBAT_CHANNEL</c> to the listens of the region, from
     /// <c>COMBAT_LOG_ID</c> with an empty name, as a JSON array of at most <see cref="DamageRules.CombatLogMaxBytes"/> bytes. Lines wait for the next saying, which is at most four times a second for a region
     /// (<see cref="DamageRules.CombatLogIntervalMilliseconds"/>); a death is said at once. Everything here runs on the region's frame.
     /// <para>

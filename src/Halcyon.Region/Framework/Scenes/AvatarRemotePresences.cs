@@ -87,7 +87,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The most remote presences taken from one update: a viewer's draw distance is at most 512 m, which is 24 regions around the one it is in, and 32 leaves room for the region it came
-        /// from. The rest of a longer list is not read (review of brief 64b, item 3).
+        /// from. The rest of a longer list is not read.
         /// </summary>
         public const int MaxRemotePresences = 32;
 
@@ -147,7 +147,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 // The presences come from another region's message: the region they name is believed for its handle only, and must be one the grid registered; the host and ports kept (and later sent
-                // the grid key and the avatar's data) are the grid's, never the message's (handoff brief 64 stage b, item 2).
+                // the grid key and the avatar's data) are the grid's, never the message's.
                 SimpleRegionInfo registered = _scene.GetKnownRegion(handle);
                 if (registered == null)
                 {

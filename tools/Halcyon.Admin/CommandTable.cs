@@ -6,7 +6,7 @@ namespace Halcyon.Admin
 {
     /// <summary>
     /// Every command of halcyon-admin, one per route of the admin API that exists today, and the routes that have none on purpose. A group of routes is a group of
-    /// commands: brief 43's typed operations (alerts, process and region lifecycle, sessions, moderation, content, diagnostics, jobs) are each one more block here.
+    /// commands: the typed operations (alerts, process and region lifecycle, sessions, moderation, content, diagnostics, jobs) are each one more block here.
     /// <c>CommandTableTests</c> holds this table to <c>/v1/openapi.json</c> of a process serving every group and to the route table of docs/admin-api.md:
     /// a route that is neither a command nor in <see cref="NoCommand"/> fails the build.
     /// </summary>
@@ -490,7 +490,7 @@ namespace Halcyon.Admin
                 Params = new[] { Id("avatarId", "AVATAR_ID", "The avatar's id.") },
             },
 
-            // The process (brief 43, ADR 0037): what it is, and stopping it. These act on the process the address names: "every region" is one call to each region process (--all).
+            // The process (ADR 0037): what it is, and stopping it. These act on the process the address names: "every region" is one call to each region process (--all).
             new CommandSpec
             {
                 Group = "process", Verb = "info", Method = "GET", Route = "/v1/process", Needs = "diagnostics:read", Fanout = true,
@@ -591,7 +591,7 @@ namespace Halcyon.Admin
                 Params = new[] { RegionId(), Id("uuid", "OBJECT_UUID", "The object part's UUID.") },
             },
 
-            // The lifecycle of a running region (brief 43 stage 2, ADR 0037 decision 5a): a region goes offline and online inside its process, which stays up. Offline deletes nothing.
+            // The lifecycle of a running region (ADR 0037 decision 5a): a region goes offline and online inside its process, which stays up. Offline deletes nothing.
             new CommandSpec
             {
                 Group = "running-region", Verb = "backup", Method = "POST", Route = "/v1/running-regions/{id}/backup", Needs = "regions:control", Idempotent = true, StartsJob = true,
@@ -621,7 +621,7 @@ namespace Halcyon.Admin
                 },
                 Examples = new[] { "halcyon-admin running-region debug 123e4567-e89b-12d3-a456-426614174000 --scripting off --physics off" },
             },
-            // The wind of a running region (brief 79c, ADR physics/0007 item 6): the Zephyr settings objects feel, now and not stored.
+            // The wind of a running region (ADR physics/0007 item 6): the Zephyr settings objects feel, now and not stored.
             new CommandSpec
             {
                 Group = "running-region", Verb = "wind-show", Method = "GET", Route = "/v1/running-regions/{id}/wind", Needs = "diagnostics:read",
@@ -648,7 +648,7 @@ namespace Halcyon.Admin
                 },
                 Examples = new[] { "halcyon-admin running-region wind 123e4567-e89b-12d3-a456-426614174000 --avg-strength 8 --var-strength 3 --avg-direction 90" },
             },
-            // The combat settings of a running region (brief 123 item B6 stage 5, ADR scripting/0010 point 13): the two damage switches, Second Life's eight settings and Halcyon's four; stored, and live at once.
+            // The combat settings of a running region (ADR scripting/0010 point 13): the two damage switches, Second Life's eight settings and Halcyon's four; stored, and live at once.
             new CommandSpec
             {
                 Group = "running-region", Verb = "combat-show", Method = "GET", Route = "/v1/running-regions/{id}/combat", Needs = "diagnostics:read",
@@ -822,7 +822,7 @@ namespace Halcyon.Admin
                 Examples = new[] { "halcyon-admin nuke REGION_ID --owner-id 123e4567-e89b-12d3-a456-426614174000 --confirm 123e4567-e89b-12d3-a456-426614174000 --dry-run" },
             },
 
-            // Content (brief 43 stage 3, ADR 0037 decision 8): a file name in the process's content folder, never a path; every route names its region by id.
+            // Content (ADR 0037 decision 8): a file name in the process's content folder, never a path; every route names its region by id.
             new CommandSpec
             {
                 Group = "archive", Verb = "list", Method = "GET", Route = "/v1/process/content", Needs = "content:read",
@@ -944,7 +944,7 @@ namespace Halcyon.Admin
                 Params = new[] { RegionId(), File(), Body("overwrite", ParamType.Switch, "Replace the file if it exists.") },
             },
 
-            // Estates (brief 43 stage 3): the user server serves them.
+            // Estates: the user server serves them.
             new CommandSpec
             {
                 Group = "estate", Verb = "list", Method = "GET", Route = "/v1/estates", Needs = "estates:read",
@@ -981,7 +981,7 @@ namespace Halcyon.Admin
                 Params = new[] { EstateId(), Body("managers", ParamType.StringList, "A manager's account id or name (repeat the option). A single empty value, --manager \"\", is the empty list.", required: true, flag: "manager", account: true) },
             },
 
-            // Look-alike names (handoff brief 62, part B): the user server serves them.
+            // Look-alike names: the user server serves them.
             new CommandSpec
             {
                 Group = "names", Verb = "reserved-list", Method = "GET", Route = "/v1/names/reserved", Needs = "names:read",
@@ -1155,7 +1155,7 @@ namespace Halcyon.Admin
                 Params = new[] { JobArg() },
             },
 
-            // The process's log (brief 43 stage 4): the typed replacement of the console's output stream, for reading the log only.
+            // The process's log: the typed replacement of the console's output stream, for reading the log only.
             new CommandSpec
             {
                 Group = "log", Verb = "tail", Method = "GET", Route = "/v1/diagnostics/log", Needs = "diagnostics:read", Streams = true, LogLines = true,
@@ -1181,7 +1181,7 @@ namespace Halcyon.Admin
                 Examples = new[] { "halcyon-admin events tail --max-events 20", "halcyon-admin events tail --json" },
             },
 
-            // Sign-up invitation codes (ADR 0051 decisions 5 and 14, brief 123 item C1 stage 3): the user server serves them.
+            // Sign-up invitation codes (ADR 0051 decisions 5 and 14): the user server serves them.
             new CommandSpec
             {
                 Group = "sign-up", Verb = "invite", Method = "POST", Route = "/v1/sign-up/invites", Needs = "signup:write",
@@ -1242,7 +1242,7 @@ namespace Halcyon.Admin
                 Params = FilterParams(),
             },
 
-            // The approval queue (ADR 0051 decisions 6 and 14, brief 123 item C1 stage 4).
+            // The approval queue (ADR 0051 decisions 6 and 14).
             new CommandSpec
             {
                 Group = "sign-up", Verb = "applications", Method = "GET", Route = "/v1/sign-up/applications", Needs = "signup:read",

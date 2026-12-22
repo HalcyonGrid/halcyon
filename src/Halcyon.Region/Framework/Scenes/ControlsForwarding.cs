@@ -11,7 +11,7 @@ using log4net;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The numbers of the forwarded controls (ADR 0045 points 3 and 7, handoff brief 63c-2). Parameters of the design, not settings an operator touches.</summary>
+    /// <summary>The numbers of the forwarded controls (ADR 0045 points 3 and 7). Parameters of the design, not settings an operator touches.</summary>
     public static class ControlsForwardingRules
     {
         /// <summary>How long a forwarding window is open: from the region left's hand-off (it sends) and from the region entered's acceptance of the update (it takes).</summary>
@@ -220,7 +220,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The sending side of one crossing's forwarded controls (ADR 0045 point 3, handoff brief 63c-2): the region left keeps the viewer's updates from the hand-off for <see cref="ControlsForwardingRules.Window"/>
+    /// The sending side of one crossing's forwarded controls (ADR 0045 point 3): the region left keeps the viewer's updates from the hand-off for <see cref="ControlsForwardingRules.Window"/>
     /// and sends the latest to the region entered. <see cref="Offer"/> is called on the packet thread and only records; one task sends, one message at a time, so a slow neighbour never holds a packet
     /// thread and two messages never overtake each other. A message goes at once when the control flags changed and otherwise at most every <see cref="ControlsForwardingRules.Coalesce"/>; the latest wins over an
     /// older one not yet sent. At most <see cref="ControlsForwardingRules.PerSecond"/> go in a second. The window ends at its time, at the first answer that is not a taken message (<c>409</c> "direct" among them:

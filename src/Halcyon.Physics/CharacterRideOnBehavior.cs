@@ -38,9 +38,8 @@ namespace Halcyon.Physics
 {
     /// <summary>
     /// Decides whether an avatar is carried by the physical prim it stands on: from the first touch
-    /// (ADR physics/0008, "Riding": the foot's static friction holds a real person; the old rule waited
-    /// a second). Under PhysX this was the controller's behaviour callback
-    /// (ride on the touched object, or not); <see cref="JoltCharacter"/> asks
+    /// (ADR physics/0008, "Riding": the foot's static friction holds a real person, so nothing waits
+    /// before the ride starts). <see cref="JoltCharacter"/> asks
     /// <see cref="IsRideOnBody"/> before each move and adds the ground's velocity when it says so.
     /// </summary>
     class CharacterRideOnBehavior

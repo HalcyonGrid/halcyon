@@ -10,7 +10,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The camera functions of handoff brief 105 batch S1-3 (docs/lsl-coverage.md): <c>llGetCameraAspect</c>, <c>llGetCameraFOV</c> and <c>llWorldPosToHUD</c>. All three need
+    /// The camera functions (docs/lsl-coverage.md): <c>llGetCameraAspect</c>, <c>llGetCameraFOV</c> and <c>llWorldPosToHUD</c>. All three need
     /// <c>PERMISSION_TRACK_CAMERA</c> from an avatar who is in the region (as <c>llGetCameraPos</c> does) and read what the viewer sent: the window ratio and the vertical field of view the
     /// presence keeps (bounded: <see cref="ViewerCameraSettings"/>) and the camera frame of the agent update. None of them has a forced delay. A value the viewer has not sent yet reads 0.
     /// </summary>

@@ -67,7 +67,7 @@ namespace Halcyon.ServiceHost
 
         /// <summary>
         /// The seam for everything the host does not provide: a service adds its own services to the container here. Where the shared
-        /// store of ADR 0032 (brief 34) goes when it exists: <c>builder.ConfigureServices(services =&gt; services.AddSharedStore(...))</c>.
+        /// store of ADR 0032 goes when it exists: <c>builder.ConfigureServices(services =&gt; services.AddSharedStore(...))</c>.
         /// The settings object is registered under its own type, and <see cref="HealthState"/> as itself.
         /// </summary>
         public ServiceAppBuilder ConfigureServices(Action<IServiceCollection> configure)

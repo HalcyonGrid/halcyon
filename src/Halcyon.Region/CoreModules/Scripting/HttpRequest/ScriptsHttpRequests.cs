@@ -341,7 +341,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         }
 
         /// <summary>
-        /// A request that did not start. Without <c>HTTP_EXTENDED_ERROR</c> the script gets the null key, as it always did; with it a key, and an <c>http_response</c> under that key with the status and the
+        /// A request that did not start. Without <c>HTTP_EXTENDED_ERROR</c> the script gets the null key; with it a key, and an <c>http_response</c> under that key with the status and the
         /// problem-details body.
         /// </summary>
         private UUID Failed(UUID sogId, uint localID, UUID itemID, bool extendedError, HttpFailure failure, UUID regionId)

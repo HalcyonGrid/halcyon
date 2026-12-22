@@ -1,4 +1,4 @@
--- Core upgrade 19: the names a person reads become utf8mb4 (handoff brief 62, part A; docs/unicode.md).
+-- Core upgrade 19: the names a person reads become utf8mb4 (docs/unicode.md).
 --
 -- Account names and region names were three-byte utf8 (utf8mb3, utf8mb3_general_ci) on purpose when resident text moved (core upgrade 5, ADR 0035): the login lookup and the unique
 -- key on the name columns depended on their collation. The owner has decided that Halcyon takes any Unicode text wherever a person communicates, account names included, and that the

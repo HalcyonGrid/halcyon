@@ -18,7 +18,7 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
-    /// The calls of the password reset page (ADR 0051 decision 9, brief 123 item C3 stage 2). Stage 1 made no options route, so the page learns whether the feature is on from <c>password-reset/redeem</c> itself:
+    /// The calls of the password reset page (ADR 0051 decision 9). There is no options route, so the page learns whether the feature is on from <c>password-reset/redeem</c> itself:
     /// the user server registers the route only while <c>[PasswordReset] channels</c> is not empty, so a <c>404</c> is "off". A question is a call with a body that has no fields, which a user server that has the route
     /// answers with <c>400 bad_request</c> before it reads an account, a counter or a code, and does not count.
     /// </summary>

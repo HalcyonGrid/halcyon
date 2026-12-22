@@ -629,8 +629,8 @@ namespace Halcyon.Data.Inventory.MySQL
         /// Runs a write and the version increments it makes in one transaction, so a change and the versions that record
         /// it are stored together or not at all. Returns the new version of each folder raised (ADR inventory/0002 point 8).
         /// A deadlock reruns the whole write (up to <see cref="MaxDeadlockAttempts"/> attempts). A write that still does not commit,
-        /// or fails for any other reason, throws <see cref="InventoryWriteFailedException"/>: the fixed text and nothing else
-        /// (handoff brief 36). The cause is logged once, here: the write's description (a verb and ids), the number of attempts,
+        /// or fails for any other reason, throws <see cref="InventoryWriteFailedException"/>: the fixed text and nothing else.
+        /// The cause is logged once, here: the write's description (a verb and ids), the number of attempts,
         /// and for a MySQL error its type, number and state and never its message, which may quote SQL or data; any other
         /// exception is a bug of ours with no SQL in it and is logged whole. An empty result is not a failure: a write that has
         /// nothing to write (an item with no folder, a folder row that is gone) still returns no versions.

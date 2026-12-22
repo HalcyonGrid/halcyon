@@ -13,7 +13,7 @@ using Microsoft.Extensions.Primitives;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The account page's forms that change something (ADR 0051 decision 11, brief 123 item C4 stage 3): change the password, accept the terms, make a code, revoke a code and clear a code. Five <c>POST</c> paths, each a
+    /// The account page's forms that change something (ADR 0051 decision 11): change the password, accept the terms, make a code, revoke a code and clear a code. Five <c>POST</c> paths, each a
     /// <see cref="Halcyon.ServiceHost.TokenExemptionMode.Session"/> route of the host, and each handled in this order, the first failure ending it:
     /// <list type="number">
     /// <item>The post must come from this site (<see cref="PageSecurity.FromThisSite"/>): otherwise the one refusal sentence, <c>400</c>, nothing asked of anyone.</item>

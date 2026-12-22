@@ -7,7 +7,7 @@ using System.Text;
 namespace Halcyon.Framework.Names
 {
     /// <summary>
-    /// The reserved name patterns (handoff brief 62, part B item 4): an operator's list that keeps whole families of names ("everything with halcyon in it") from being taken. A pattern is plain text with
+    /// The reserved name patterns: an operator's list that keeps whole families of names ("everything with halcyon in it") from being taken. A pattern is plain text with
     /// <c>*</c> for any run of characters, <b>not a regular expression</b>: there is no backtracking and nothing for an operator to get wrong. The pattern and the name are both case folded, skeletonised and
     /// stripped of combining marks (<see cref="ConfusableSkeleton.ForPatterns"/>) before they are compared, so <c>*halcyon*</c> stops "Halcyon Help", "HALCØN", "Hälcyon", "Ηalcyon" (Greek Eta) and "Ha1cyon".
     /// A pattern without a star at an end must match at that end (<c>admin</c> matches "Admin" and "Аdmin" with a Cyrillic A, not "Admiral"). Matching takes the leftmost place for each part in turn, so it is

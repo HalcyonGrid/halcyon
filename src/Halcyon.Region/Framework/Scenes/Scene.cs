@@ -233,13 +233,13 @@ namespace Halcyon.Region.Framework.Scenes
         protected IAvatarFactory m_AvatarFactory;
         protected IConfigSource m_config;
 
-        /// <summary>The animations running on the region's animated mesh objects, their limits and the messages that tell viewers (handoff brief 15).</summary>
+        /// <summary>The animations running on the region's animated mesh objects, their limits and the messages that tell viewers.</summary>
         public ObjectAnimationService ObjectAnimations { get; private set; }
 
-        /// <summary>The one way to change a face's PBR material and override, and the limits on it (handoff brief 17 stage d).</summary>
+        /// <summary>The one way to change a face's PBR material and override, and the limits on it.</summary>
         public GltfMaterialService GltfMaterials { get; private set; }
 
-        /// <summary>The region's four terrain PBR materials and their overrides (handoff brief 61, ADR 0043): held in memory, loaded when the region starts, the one writer of its row.</summary>
+        /// <summary>The region's four terrain PBR materials and their overrides (ADR 0043): held in memory, loaded when the region starts, the one writer of its row.</summary>
         public TerrainMaterialService TerrainMaterials { get; private set; }
         protected IRegionSerializerModule m_serializer;
         private IInterregionCommsOut m_interregionCommsOut;
@@ -250,7 +250,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         private ScriptEventForwarder m_scriptEventForwarder;
 
-        /// <summary>The region left's record of the scripts whose objects crossed out of here: what reaches such a script goes on to the region entered for a minute (handoff brief 109 Part 2).</summary>
+        /// <summary>The region left's record of the scripts whose objects crossed out of here: what reaches such a script goes on to the region entered for a minute.</summary>
         public ScriptEventForwarder ScriptEventForwarder
         {
             get { return System.Threading.LazyInitializer.EnsureInitialized(ref m_scriptEventForwarder, () => new ScriptEventForwarder { Transport = SendForwardedScriptEvents }); }
@@ -282,7 +282,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         private ScriptForwardWindows m_scriptForwardWindows;
 
-        /// <summary>The region entered's record of the crossings it acknowledged: the scripts whose forwarded events it takes, and where each is in its sequence (handoff brief 109 Part 2).</summary>
+        /// <summary>The region entered's record of the crossings it acknowledged: the scripts whose forwarded events it takes, and where each is in its sequence.</summary>
         public ScriptForwardWindows ScriptForwardWindows
         {
             get { return System.Threading.LazyInitializer.EnsureInitialized(ref m_scriptForwardWindows, () => new ScriptForwardWindows()); }
@@ -404,7 +404,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The physics scene reads the terrain channel for its checks (an avatar is not left below the ground, a prim's ground height, the wind): it is given the scene's every time the scene's is replaced, or an
-        /// archive or a terrain file loaded while the region runs would leave it checking against the land the region started with (brief 123).
+        /// archive or a terrain file loaded while the region runs would leave it checking against the land the region started with.
         /// </summary>
         protected override void OnHeightmapReplaced(Halcyon.Region.Interfaces.ITerrainChannel channel)
         {
@@ -564,8 +564,8 @@ namespace Halcyon.Region.Framework.Scenes
                 // TODO: Change default to true once the feature is supported
                 m_usePreJump = startupConfig.GetBoolean("enableprejump", false);
 
-                // The size maximums: the region's own key where above 0, else [Startup] where above 0, else the built-in 256 and 10. They are not the region's
-                // prim count limit (RegionInfo.PrimLimit), which they used to be taken from.
+                // The size maximums: the region's own key where above 0, else [Startup] where above 0, else the built-in 256 and 10. They are not taken from the region's
+                // prim count limit (RegionInfo.PrimLimit).
                 float startupMaxNonphys = startupConfig.GetFloat("NonPhysicalPrimMax", m_maxNonphys);
                 if (startupMaxNonphys > 0)
                     m_maxNonphys = startupMaxNonphys;
@@ -1194,7 +1194,7 @@ namespace Halcyon.Region.Framework.Scenes
         public void RestartNow()
         {
             // The process restarts, with every region in it (there is no per-region restart): the process answers this request with the one
-            // RestartProcess() the console's restart command calls too. This used to run the console command through MainConsole (ADR 0037 decision 5).
+            // RestartProcess() the console's restart command calls too. (ADR 0037 decision 5).
             m_log.Error("[REGION]: Asking the process to restart");
             EventManager.TriggerRestartProcessRequested();
         }
@@ -1874,7 +1874,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (!wasBackupError)
             {
-                // The objects are in the database: a map service that reads it may be told (handoff brief 123 item M1).
+                // The objects are in the database: a map service that reads it may be told.
                 EventManager.TriggerObjectsStored(storeStartedAt);
 
                 //Mark objects as clean, including inventories
@@ -2158,7 +2158,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Marks the world map as tainted. The change has been **stored** by the time this is called, except for a prim change (<see cref="WorldMapTaintReason.PrimChange"/>), which is made in memory and
         /// stored later by the backup: a map service reads the databases, so the notice to it is held until the store has written the prim (<c>EventManager.OnObjectsStored</c>). Counts the taint and tells
-        /// <c>EventManager.OnMapTileTainted</c> (the module that notifies a map service, handoff brief 123 item M1); it may be called from the frame thread and does no other work.
+        /// <c>EventManager.OnMapTileTainted</c> (the module that notifies a map service); it may be called from the frame thread and does no other work.
         /// </summary>
         /// <param name="reason">What is the source of the taint?</param>
         public override void MarkMapTileTainted(WorldMapTaintReason reason)
@@ -3448,11 +3448,11 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
-            // The region's own checks of an object that comes in, which AddSceneObjectFromOtherRegion would make: an object they turn away is sent back and costs nothing more (handoff brief 109, review F3).
+            // The region's own checks of an object that comes in, which AddSceneObjectFromOtherRegion would make: an object they turn away is sent back and costs nothing more.
             if (!this.MayEnterFromOtherRegion(newObject))
                 return false;
 
-            // The scripts' programs are got ready while the object is built into the region (handoff brief 109): the engine starts reading and compiling them now, and the load that follows the object being
+            // The scripts' programs are got ready while the object is built into the region: the engine starts reading and compiling them now, and the load that follows the object being
             // added finds them. Only for an object the region has accepted: one it refuses prepares nothing.
             EventManager.TriggerPrepareScriptPrograms(newObject);
 
@@ -3478,7 +3478,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (newObject.AvatarsToExpect > 0)
             {
                 newObject.RootPart.ParentGroup.CreateScriptInstances(null, ScriptStartFlags.FromCrossing, DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
-                newObject.ScriptsStoppedByCrossing = null;   // each script's load request holds it now (handoff brief 109)
+                newObject.ScriptsStoppedByCrossing = null;   // each script's load request holds it now
 
                 //there are avatars coming over, they need an immediate update
                 foreach (var userId in avatars)
@@ -3901,7 +3901,7 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             }
 
-            // A held avatar has no viewer to teleport yet: it is sent home when its viewer has taken it over (the review of A8 stage 1).
+            // A held avatar has no viewer to teleport yet: it is sent home when its viewer has taken it over.
             if (target.DeferTeleportHome())
                 return;
 
@@ -4542,7 +4542,7 @@ namespace Halcyon.Region.Framework.Scenes
         private ArrivalSessionCheck m_arrivalSessions;
 
         /// <summary>
-        /// The check of an arriving avatar's session against the user server (handoff brief 64 stage b, item 1). The default asks the user server through the communications manager; a test sets its own.
+        /// The check of an arriving avatar's session against the user server. The default asks the user server through the communications manager; a test sets its own.
         /// </summary>
         public ArrivalSessionCheck ArrivalSessions
         {
@@ -4732,7 +4732,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             reason = String.Empty;
 
-            // Whatever the access-control setting: an object that comes in from another region has an owner the grid knows, or is deeded to a group (handoff brief 64 stage b, item 5).
+            // Whatever the access-control setting: an object that comes in from another region has an owner the grid knows, or is deeded to a group.
             // The region and parcel rules below are the operator's choice (StrictAccessControl); this is not.
             if (!OwnerOfIncomingObjectIsKnown(sog, out reason, out bool lookupFailed))
             {
@@ -5074,7 +5074,7 @@ namespace Halcyon.Region.Framework.Scenes
                 // Region Secret is used here in case a new sessionid overwrites an old one on the user server.
                 // Will update the user server in a few revisions to use it.
 
-                // The client is read once (the review of A8 stage 1): a held avatar's stand-in ends the session at the kick, so no takeover comes in the second below, and a stand-in the viewer took over just
+                // The client is read once: a held avatar's stand-in ends the session at the kick, so no takeover comes in the second below, and a stand-in the viewer took over just
                 // before passes the kick and the close on to that viewer, the avatar's client when they are sent.
                 IClientAPI client = loggingOffUser.ControllingClient;
                 if (client == null)
@@ -5197,7 +5197,7 @@ namespace Halcyon.Region.Framework.Scenes
                 bool mayRunProvisionally = (data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.AuthorityEpoch != 0 && data.SatOnGroup == UUID.Zero && !standingEntry;
                 bool isRide = (data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.AuthorityEpoch != 0 && data.SatOnGroup != UUID.Zero;   // before the update is applied: it zeroes the seat when the seat is not here
                 // A crossing the region left cancelled before its update came is refused, a ride's as well as an avatar on foot's: the acceptance of a ride registers the rider on its seat, which nothing would undo for a crossing
-                // the region left has already rolled back (ADR 0045 point 6, handoff brief 63c-4).
+                // the region left has already rolled back (ADR 0045 point 6).
                 if ((mayRunProvisionally || isRide) && SP.IsCrossingCancelled(data.AuthorityChain, data.AuthorityEpoch, data.RegionHandle))
                 {
                     reason = "cancelled";
@@ -5230,7 +5230,7 @@ namespace Halcyon.Region.Framework.Scenes
                 if (mayRunProvisionally)
                 {
                     // A region that holds the most provisional avatars it may refuses one more, before anything is recorded or changed (ADR 0045 point 7).
-                    // With as many forwarding windows open too the crossing is taken, unforwarded and unacknowledged as in stage 63c-2, and runs no provisional avatar: the cap holds either way.
+                    // With as many forwarding windows open too the crossing is taken unforwarded and unacknowledged, and runs no provisional avatar: the cap holds either way.
                     if (!SP.IsProvisionalRoot && System.Linq.Enumerable.Count(GetScenePresences(), p => p.IsProvisionalRoot) >= ProvisionalRules.PerRegion
                         && System.Linq.Enumerable.Count(GetScenePresences(), p => p != SP && p.HasOpenIncomingControlsWindow) < ControlsForwardingRules.WindowsPerRegion)
                     {
@@ -5242,7 +5242,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0)
                 {
-                    // The authority epoch (ADR 0045 point 1, handoff brief 63c-2): a crossing or teleport is taken only with an epoch higher than any this region recorded for the avatar, and is recorded with its sender.
+                    // The authority epoch (ADR 0045 point 1): a crossing or teleport is taken only with an epoch higher than any this region recorded for the avatar, and is recorded with its sender.
                     // An update with no epoch (0) is from a region of the previous minor: a crossing of today's kind, never compared with what is held, and the chain of epochs ends (ADR 0047 point 7).
                     switch (SP.Authority.TryAccept(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle))
                     {
@@ -5269,7 +5269,7 @@ namespace Halcyon.Region.Framework.Scenes
                     // the check is made at the position clamped into the region, so the parcel at the edge answers for it.
                     Vector3 parcelCheckPosition = data.Position;
                     // An avatar that arrives on its ride (ADR 0050 point 6) is put where the ride is now: that is the position that is checked, not the one the message carried, which is the sender's. Only a crossing carries a ride:
-                    // a teleport's update may have the fields (the packing of an update does), and a ride of the same id in this region is not what a teleport lands on (review of A5, L3).
+                    // a teleport's update may have the fields (the packing of an update does), and a ride of the same id in this region is not what a teleport lands on.
                     if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.StandingOnGroup != UUID.Zero && ScenePresence.TryPlaceOnRide(this, data.StandingOnGroup, data.StandingOffset, out Vector3 placedOnRide, out UUID _))
                         parcelCheckPosition = placedOnRide;
                     Util.ForceValidRegionXY(ref parcelCheckPosition);
@@ -5315,7 +5315,7 @@ namespace Halcyon.Region.Framework.Scenes
                         SP.CancelProvisionalRoot(ProvisionalOutcome.Cancelled);   // an earlier crossing's character is not this one's
 
                     // An acknowledged crossing that runs no avatar here (a seated one, a bot, no physics) is asked about by the region left all the same, and answered provisional until it is a root: it has the same time-out and
-                    // tombstone as one that does, so that the region left is told unknown in the end and rolls back as a 10.0.x region did (ADR 0045 point 6, review of 63c-3 round 2).
+                    // tombstone as one that does, so that the region left is told unknown in the end and rolls back as a 10.0.x region did (ADR 0045 point 6).
                     if (data.AuthorityEpochTaken && !running)
                         SP.WatchArrival(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle);
                     else
@@ -5371,7 +5371,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// A message from the region an avatar has just crossed out of: the viewer's controls, forwarded (ADR 0045 points 3, 4 and 8; handoff brief 63c-2). The grid key and the size were checked before this is called.
+        /// A message from the region an avatar has just crossed out of: the viewer's controls, forwarded (ADR 0045 points 3, 4 and 8). The grid key and the size were checked before this is called.
         /// The sender must be a region the grid has registered near this one; the avatar must be here with the epoch of that sender's crossing; and the window must be open (<see cref="ScenePresence.AcceptForwardedControls"/>).
         /// What came of it is counted and returned; <see cref="ControlsOutcomes"/> gives the HTTP status.
         /// </summary>
@@ -5466,7 +5466,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// A cancel from the region an avatar crossed out of (ADR 0045 point 6, handoff brief 63c-3): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which <paramref name="sender"/> sent, is taken back.
+        /// A cancel from the region an avatar crossed out of (ADR 0045 point 6): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which <paramref name="sender"/> sent, is taken back.
         /// The grid key, the size and the shape of the path were checked before this is called. The sender must be a registered neighbour and, for a crossing this region holds, the region that sent it.
         /// </summary>
         public CrossingAnswer IncomingCrossingCancel(UUID agentId, ulong sender, ulong chain, uint epoch)
@@ -5703,7 +5703,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The grid server's record of a region this one is allowed to call: a neighbour this region knows (from the grid, or from a message about a region the grid registered), else what the grid
-        /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region (handoff brief 64 stage b, items 2 and 4).
+        /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region.
         /// </summary>
         public SimpleRegionInfo ResolveRegisteredRegion(ulong regionHandle)
         {
@@ -5730,11 +5730,11 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Tells the region the avatar came from that the viewer has contacted this one. The call goes to the address <b>this region</b> resolves for the departing region (the grid's record of
-        /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (handoff brief 64 stage b, item 2: a forged
-        /// callback address was a way to make this region send its grid key to any host). <paramref name="remembered"/> is the record this region resolved for the departing region when the avatar
+        /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (a forged
+        /// callback address would be a way to make this region send its grid key to any host). <paramref name="remembered"/> is the record this region resolved for the departing region when the avatar
         /// arrived (a known neighbour's, or the grid's answer); it is used first. A departing region that cannot be resolved now (the grid server does not answer) is tried again every
         /// <see cref="ReleaseRetryInterval"/> for <see cref="ReleaseRetryWindow"/>, in the background, because the departing region rolls the crossing back if the call has not come in 10 s while the
-        /// viewer is already here (review of brief 64b, item 4). A region that cannot be resolved at all is never called.
+        /// viewer is already here. A region that cannot be resolved at all is never called.
         /// </summary>
         public void SendReleaseAgent(ulong regionHandle, UUID id, string uri, SimpleRegionInfo remembered = null)
         {
@@ -5811,7 +5811,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// A close that came over the wire (<c>DELETE /agent/&lt;id&gt;/&lt;handle&gt;/</c>): another region telling this one to drop the child agent it holds for an avatar who logged out or went
         /// out of view. It closes <b>a child agent only</b>. A root agent is never closed by another region's call (a teleport or crossing ends with the release call, which acts on an avatar in transit
-        /// and closes nothing), so a call that names one is refused and changes nothing: the key holder who sent it could otherwise remove any avatar from any region (handoff brief 64 follow-up).
+        /// and closes nothing), so a call that names one is refused and changes nothing: the key holder who sent it could otherwise remove any avatar from any region.
         /// Regions of one process call <see cref="IncomingCloseAgent"/>, which the process trusts.
         /// </summary>
         public RemoteCloseResult IncomingCloseAgentFromRemote(UUID agentID)
@@ -6880,7 +6880,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Whether a held avatar may arrive (its viewer's takeover): a resident banned from the estate or blacklisted while it was held does not arrive inside the estate (the review of A8 stage 1). The other checks of
+        /// Whether a held avatar may arrive (its viewer's takeover): a resident banned from the estate or blacklisted while it was held does not arrive inside the estate. The other checks of
         /// an entry (the region's limits) were made at the acceptance, which counted the held avatar already.
         /// </summary>
         internal bool HeldMayArrive(UUID agentId, out string reason)
@@ -7071,7 +7071,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Asks everything a sale must satisfy before anything is charged or handed over (handoff brief 117): the object's permissions for this kind of sale, the buyer's inventory, and, for
+        /// Asks everything a sale must satisfy before anything is charged or handed over: the object's permissions for this kind of sale, the buyer's inventory, and, for
         /// contents, the permissions of each item. Changes nothing; the buyer is told why when the answer is false. <see cref="PerformObjectBuy"/> asks the same again as it delivers (nothing
         /// changes between the two but the clock, and the delivery's own failures are the economy's to reverse): the two lists are one list, keep them so.
         /// </summary>
@@ -7219,7 +7219,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                         item.CreationDate = Util.UnixTimeSinceEpoch();
 
-                        // The buyer is charged before this method runs (AvatarCurrency, handoff brief 117) and refunded when it answers false:
+                        // The buyer is charged before this method runs (AvatarCurrency) and refunded when it answers false:
                         // an item the store did not complete is refused here, the buyer is told, and the payment goes back.
                         if (!InventoryWriteGuard.Run(remoteClient, "Storing the item bought as " + item.ID, () => userInfo.AddItem(item)))
                             return false;

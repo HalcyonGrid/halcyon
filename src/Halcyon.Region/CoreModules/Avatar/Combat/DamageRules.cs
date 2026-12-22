@@ -7,28 +7,28 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
-    /// <summary>Where damage is on, who a ban protects, the impact rule, and the constants of the damage system (handoff brief 123 item B6, ADR scripting/0010 points 2, 7, 8, 15 and Amendments A4 and A7).</summary>
+    /// <summary>Where damage is on, who a ban protects, the impact rule, and the constants of the damage system (ADR scripting/0010 points 2, 7, 8, 15 and Amendments A4 and A7).</summary>
     public static class DamageRules
     {
         /// <summary>An avatar's health runs from 0 to this.</summary>
         public const float MaxHealth = 100f;
 
-        /// <summary>A batch waits this long for the target's own scripts (stage 3).</summary>
+        /// <summary>A batch waits this long for the target's own scripts.</summary>
         public const int SettleMilliseconds = 250;
 
-        /// <summary><c>llDamage</c>: calls allowed at once for each calling object and recipient (stage 3).</summary>
+        /// <summary><c>llDamage</c>: calls allowed at once for each calling object and recipient.</summary>
         public const int ThrottleBurst = 20;
 
-        /// <summary><c>llDamage</c>: calls refilled each second (stage 3).</summary>
+        /// <summary><c>llDamage</c>: calls refilled each second.</summary>
         public const int ThrottlePerSecond = 10;
 
-        /// <summary>Events in one batch, and events waiting for one target (stage 3).</summary>
+        /// <summary>Events in one batch, and events waiting for one target.</summary>
         public const int BatchSize = 64, MaxWaiting = 256;
 
-        /// <summary>The most events of one source that wait for one target's open batch: a fair share of <see cref="MaxWaiting"/>, so that one source cannot fill the queue (review of the damage build, H2).</summary>
+        /// <summary>The most events of one source that wait for one target's open batch: a fair share of <see cref="MaxWaiting"/>, so that one source cannot fill the queue.</summary>
         public const int MaxWaitingPerSource = 32;
 
-        /// <summary>After a death whose action sends the avatar away (home, a landing point, the telehub) the avatar takes no damage for this long, or until the action is over: it cannot die again before it is gone (review of the damage build, L6).</summary>
+        /// <summary>After a death whose action sends the avatar away (home, a landing point, the telehub) the avatar takes no damage for this long, or until the action is over: it cannot die again before it is gone.</summary>
         public const int DeathActionGraceMilliseconds = 5000;
 
         /// <summary>The channel the combat log is said on (<c>COMBAT_CHANNEL</c>).</summary>

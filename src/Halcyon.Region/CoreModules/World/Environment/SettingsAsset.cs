@@ -36,7 +36,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     }
 
     /// <summary>
-    /// A settings asset (asset type 56): LLSD that a viewer later parses, so nothing is stored that was not checked (handoff brief 16, docs/environment.md). The rules are the viewers' own
+    /// A settings asset (asset type 56): LLSD that a viewer later parses, so nothing is stored that was not checked (docs/environment.md). The rules are the viewers' own
     /// (<c>LLSettingsSky::validationList</c>, <c>LLSettingsWater::validationList</c> and the day cycle's track and frame validators in Firestorm and the Linden Lab viewer): a required key of
     /// the wrong type is refused, a number outside its range is clamped as the viewers clamp it, a number that is not finite refuses the document; a key the viewers do not know is kept
     /// only when it is a small scalar. The document is measured before it is parsed (<see cref="LlsdGuard"/>).

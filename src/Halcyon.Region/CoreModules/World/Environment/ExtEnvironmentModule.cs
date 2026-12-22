@@ -19,12 +19,12 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.World.LightShare
 {
     /// <summary>
-    /// The <c>ExtEnvironment</c> capability: the region's and its parcels' extended (EEP) environments, read, set and reset by the viewers (handoff brief 16 item 3, docs/environment.md).
+    /// The <c>ExtEnvironment</c> capability: the region's and its parcels' extended (EEP) environments, read, set and reset by the viewers (docs/environment.md).
     /// A region's environment is changed by an estate manager; a parcel's by the parcel's owner (or a member of its group with the land-environment power, or an estate manager) when the
     /// region allows parcel environments. Everyone in the region may read them. A change is stored before it is seen, and then the agents are told: the region's change by a
     /// <c>RegionInfo</c> message to everyone (a viewer asks for the region's environment again when it gets one), a parcel's by <c>ParcelProperties</c> with the new version to the agents on it.
     /// A region with a legacy Windlight row and no extended one has it converted once at start (<see cref="WindlightConverter"/>); the legacy capability
-    /// (<c>EnvironmentSettings</c>) is retired (brief 19) and this module is always on.
+    /// (<c>EnvironmentSettings</c>) is retired and this module is always on.
     /// </summary>
     public class ExtEnvironmentModule : INonSharedRegionModule, IExtEnvironment
     {
@@ -73,7 +73,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             m_throttle = new ScriptEnvironmentThrottle(clock);
             m_gate = new EnvironmentBroadcastGate(clock, ScriptBroadcastIntervalMs);
             m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset, MayUseAsset);
-            // A row stored or removed is a change to the region's map tile (a map service reads the database: the hook runs after the write: handoff brief 123 item M1).
+            // A row stored or removed is a change to the region's map tile (a map service reads the database: the hook runs after the write).
             m_state.Stored = () => scene.MarkMapTileTainted(WorldMapTaintReason.EnvironmentChange);
             if (m_state.Load())
                 m_state.ConvertLegacyOnce();

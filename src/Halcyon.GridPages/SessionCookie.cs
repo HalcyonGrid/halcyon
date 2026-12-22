@@ -13,7 +13,7 @@ namespace Halcyon.GridPages
     {
         public const string Name = "halcyon_session";
 
-        /// <summary>The name of a page session's cookie on an <c>https</c> grid (review L6 of item C6); the pages read either name.</summary>
+        /// <summary>The name of a page session's cookie on an <c>https</c> grid; the pages read either name.</summary>
         public const string HostName = "__Host-halcyon_session";
 
         /// <summary>The hidden field of the sign-out form that holds the session's anti-forgery value.</summary>
@@ -84,7 +84,7 @@ namespace Halcyon.GridPages
 
         /// <summary>
         /// The <c>Set-Cookie</c> value of a session the sign-in page made. On an <c>https</c> grid (<paramref name="https"/>) it is <c>__Host-halcyon_session=&lt;value&gt;; Path=/; Secure; HttpOnly; SameSite=Strict</c>: the prefix makes the
-        /// browser take it only over https, with no <c>Domain</c> and <c>Path=/</c>, and refuse one that a sibling sub-domain or an insecure page sets (review L6 of item C6), so a page session cannot be planted from outside. The viewer never
+        /// browser take it only over https, with no <c>Domain</c> and <c>Path=/</c>, and refuse one that a sibling sub-domain or an insecure page sets, so a page session cannot be planted from outside. The viewer never
         /// handles this cookie, so it has no need of the plain name. On a plain-<c>http</c> grid (a developer's) the prefix cannot be had and the name is the plain one, as for the viewer's.
         /// </summary>
         public static string PageHeader(string value, bool https, bool secure)
@@ -106,7 +106,7 @@ namespace Halcyon.GridPages
 
         /// <summary>
         /// Asks the browser to forget the session cookie, whichever of the two names it sent (both, if it sent both): a visitor who signs out of a page session has the <c>__Host-</c> one, one signed in by the viewer's token has the plain
-        /// one. With neither in the request the plain one is cleared, as it always was.
+        /// one. With neither in the request the plain one is cleared.
         /// </summary>
         public static void Clear(HttpContext context, bool secure)
         {

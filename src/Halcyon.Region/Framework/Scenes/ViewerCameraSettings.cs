@@ -3,7 +3,7 @@ using System;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// What a viewer's AgentFOV and AgentHeightWidth messages may say, and which of them to believe (handoff brief 105 batch S1-3). A viewer is not trusted: both messages are numbers it chose, they
+    /// What a viewer's AgentFOV and AgentHeightWidth messages may say, and which of them to believe. A viewer is not trusted: both messages are numbers it chose, they
     /// reach a script through <c>llGetCameraFOV</c>, <c>llGetCameraAspect</c> and <c>llWorldPosToHUD</c>, and a number that is NaN, infinite or absurd would flow into the script's arithmetic. So a
     /// value that is not a finite number (or a window with a zero side) is dropped and the previous value stays, and every other value is held to a range wider than any viewer's own controls.
     /// </summary>

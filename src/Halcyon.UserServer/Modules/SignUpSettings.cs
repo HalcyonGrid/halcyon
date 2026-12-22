@@ -12,7 +12,7 @@ using Halcyon.Framework.Communications.Services;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>[SignUp]</c> as the user server reads it (ADR 0051 decision 2, brief 123 item C1): the sign-up modes in force while there is no <c>signup_modes</c> row of <c>gridsettings</c>. Every switch is
+    /// <c>[SignUp]</c> as the user server reads it (ADR 0051 decision 2): the sign-up modes in force while there is no <c>signup_modes</c> row of <c>gridsettings</c>. Every switch is
     /// off unless set, so a grid that sets nothing has no sign-up. An unknown word, or <c>open</c> with <c>approval</c>, stops the start and names the key (never the word).
     /// </summary>
     public sealed class SignUpSettings
@@ -52,7 +52,7 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary><c>applications_per_address_day</c>: applications from one address in a day (ADR 0051 decision 7).</summary>
         public int ApplicationsPerAddressPerDay { get; init; } = 3;
 
-        /// <summary><c>applications_per_hour</c>: applications stored on the whole grid in an hour, a brake on a flood from many addresses (review M1; the counterpart of <see cref="AccountsPerHour"/>).</summary>
+        /// <summary><c>applications_per_hour</c>: applications stored on the whole grid in an hour, a brake on a flood from many addresses (the counterpart of <see cref="AccountsPerHour"/>).</summary>
         public int ApplicationsPerHour { get; init; } = 30;
 
         /// <summary><c>ask_note</c>: whether the form asks the applicant for a note for the operator.</summary>

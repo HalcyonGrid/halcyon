@@ -32,7 +32,7 @@ namespace Halcyon.GridPages
         string CheckedAt);
 
     /// <summary>
-    /// The grid status (brief 39 decision 5): the configured services' own <c>/health/ready</c>, one GET each with a 2 second timeout, all at once, then
+    /// The grid status: the configured services' own <c>/health/ready</c>, one GET each with a 2 second timeout, all at once, then
     /// <c>up</c> (all answered 2xx), <c>down</c> (none did) or <c>degraded</c>. The answer is worked out once and held for <c>status_cache_seconds</c> per copy,
     /// whoever asks and however often, so the page cannot be used to flood the services; concurrent requests share the one poll, and a request that is cancelled
     /// does not cancel it. No lock is held across a call (ADR 0029 point 5). The process's own health never depends on this (AGENTS.md rule 10).

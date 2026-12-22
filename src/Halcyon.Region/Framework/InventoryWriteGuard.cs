@@ -6,7 +6,7 @@ using Halcyon.Framework;
 namespace Halcyon.Region.Framework
 {
     /// <summary>
-    /// What a viewer-facing inventory handler does when the store does not complete a write (handoff brief 36; the policy is
+    /// What a viewer-facing inventory handler does when the store does not complete a write (the policy is
     /// docs/inventory/write-failures.md). A failed write throws the plain <see cref="InventoryStorageException"/>; a refusal
     /// (a rule, an owner check, a missing row) is one of its three subclasses and is not handled here
     /// (<see cref="InventoryStorageException.IsRefusal"/>).
@@ -25,7 +25,7 @@ namespace Halcyon.Region.Framework
         }
 
         /// <summary>
-        /// Runs a write. A refusal propagates, as it always has. A failed write is logged once, with the ids in
+        /// Runs a write. A refusal propagates. A failed write is logged once, with the ids in
         /// <paramref name="what"/> and never the exception, the viewer (when there is one) is told with
         /// <see cref="AlertText"/>, and false comes back.
         /// </summary>
@@ -49,7 +49,7 @@ namespace Halcyon.Region.Framework
 
         /// <summary>
         /// A scope for one request that makes several writes (a viewer's message naming many items or folders): within it, a failed
-        /// write for this client is logged each time but the alert is sent once, when the scope ends (review of brief 36, A8).
+        /// write for this client is logged each time but the alert is sent once, when the scope ends.
         /// Per thread; the handler's loop runs on one thread.
         /// </summary>
         public static IDisposable OneAlertPerRequest(IClientAPI client)

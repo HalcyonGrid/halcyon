@@ -13,7 +13,7 @@ using LSL_List = Halcyon.Phlox.Types.LSLList;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The linkset data functions of handoff brief 105 batch S2-1 (ADR scripting/0003, docs/lsl-coverage.md): a key-value store per linkset that the scripts of the linkset share. The store is the
+    /// The linkset data functions (ADR scripting/0003, docs/lsl-coverage.md): a key-value store per linkset that the scripts of the linkset share. The store is the
     /// group's (<see cref="SceneObjectGroup.LinksetData"/>); a script reaches the store of the linkset its prim is in and no other, whatever it passes, and nothing here reads another group. The
     /// operations are synchronous, on the script's own thread, with the store's lock held only inside the call, and have no forced delay. Every change posts one <c>linkset_data</c> event to every
     /// script of every prim of the linkset (the writer included), in link order, and marks the group as changed so it is backed up. Nothing here puts a name, a value or a pass phrase in a log or

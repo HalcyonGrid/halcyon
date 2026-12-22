@@ -31,7 +31,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     }
 
     /// <summary>
-    /// The extended environments of one region and its parcels, and the rules for changing them (handoff brief 16 item 3): every change is checked, stored, and only then visible; the version
+    /// The extended environments of one region and its parcels, and the rules for changing them: every change is checked, stored, and only then visible; the version
     /// of a row rises with each. The HTTP and permission side is the capability's (<see cref="ExtEnvironmentCaps"/>); this class takes a request body already read and answers with the
     /// document a viewer expects (docs/environment.md).
     /// </summary>

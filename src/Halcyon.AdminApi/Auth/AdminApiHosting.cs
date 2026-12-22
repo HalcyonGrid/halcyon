@@ -13,7 +13,7 @@ using MySqlConnector;
 
 namespace Halcyon.AdminApi.Auth
 {
-    /// <summary>What every process that hosts the API does with it besides serving routes (brief 10 stage 3 items 1 and 4).</summary>
+    /// <summary>What every process that hosts the API does with it besides serving routes.</summary>
     public static class AdminApiHosting
     {
         /// <summary>
@@ -21,7 +21,7 @@ namespace Halcyon.AdminApi.Auth
         /// viewer login's throttle (if on) counts in it, so every process sharing the store counts together.
         /// </summary>
         /// <param name="coreConnection">The core database's connection string: a revocation the store cannot take (it is away) is
-        /// recorded there, so a restart does not lose it (review F4). Null or empty: kept in memory only.</param>
+        /// recorded there, so a restart does not lose it. Null or empty: kept in memory only.</param>
         public static void Attach(AdminApiServer server, IConfig security, string coreConnection = null)
         {
             if (server == null)
@@ -159,7 +159,7 @@ namespace Halcyon.AdminApi.Auth
                 if (passwordReset != null)
                     Grid.PasswordResetRoutes.Map(group, passwordReset);
             };
-            // The look-alike policy of the names (handoff brief 62, part B): the user layer's own guard when the process gave it one, the default (refuse) otherwise.
+            // The look-alike policy of the names: the user layer's own guard when the process gave it one, the default (refuse) otherwise.
             MySQLNameStore nameStore = new MySQLNameStore(coreConnection);
             NameGuard guard = users?.Names ?? new NameGuard(nameStore, new NamePolicySettings());
 
@@ -173,7 +173,7 @@ namespace Halcyon.AdminApi.Auth
                 groups.Add(SignUp.SignUpRoutes.Group(new SignUpInviteStore(coreConnection), new SignUpApplicationStore(coreConnection), applicationDays));
             }
 
-            // The estates (ADR 0037, brief 43 stage 3): where the accounts are, because an owner or a manager must be one.
+            // The estates (ADR 0037): where the accounts are, because an owner or a manager must be one.
             if (users != null)
             {
                 MySQLEstateStore estates = new MySQLEstateStore();

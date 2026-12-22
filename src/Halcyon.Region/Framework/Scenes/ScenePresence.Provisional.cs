@@ -10,7 +10,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The provisional root (ADR 0045 points 2 and 6, handoff brief 63c-3): from the acceptance of a crossing's update, the region entered simulates the avatar with a character of its own, run with the controls
+    /// The provisional root (ADR 0045 points 2 and 6): from the acceptance of a crossing's update, the region entered simulates the avatar with a character of its own, run with the controls
     /// the update carried and the ones forwarded, and sends the viewer and the other viewers nothing about it. The presence stays a <b>child</b> (<see cref="IsChildAgent"/> is true: every place that asks it is a
     /// viewer-facing or permission question the avatar is not yet part of; <c>docs/crossings.md</c> lists each decision) until the viewer's <c>CompleteAgentMovement</c> makes it a root, which takes the character
     /// as it is instead of dead reckoning. A cancel from the region left, or no <c>CompleteAgentMovement</c> within <see cref="ProvisionalRules.Timeout"/>, removes the character and keeps the child.
@@ -54,7 +54,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The clock (milliseconds) the time-out and the life of a recorded cancel are read from; tests set one.</summary>
         internal Func<long> ProvisionalClock = () => Environment.TickCount64;
 
-        /// <summary>Whether damage can hurt this avatar: not while it is provisional or held (no viewer is attached to tell of a death: ADR 0045 point 2, ADR 0048 point 2), nor while it is in transit (a crossing or a teleport carries its health once, and a death there would start a second teleport: review of the damage build, M1), nor while its death action is on its way (L6), the region's rule of where damage is on (<see cref="Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsOnAt"/>) and the avatar's invulnerability are asked besides.</summary>
+        /// <summary>Whether damage can hurt this avatar: not while it is provisional or held (no viewer is attached to tell of a death: ADR 0045 point 2, ADR 0048 point 2), nor while it is in transit (a crossing or a teleport carries its health once, and a death there would start a second teleport), nor while its death action is on its way, the region's rule of where damage is on (<see cref="Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsOnAt"/>) and the avatar's invulnerability are asked besides.</summary>
         internal bool CanBeDamaged
         {
             get { return !IsProvisionalRoot && !IsHeld && !IsInTransit && !IsInDeathAction; }

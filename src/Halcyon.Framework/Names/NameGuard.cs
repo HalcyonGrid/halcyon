@@ -7,7 +7,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.Framework.Names
 {
     /// <summary>
-    /// <c>[NamePolicy] Confusables</c> (handoff brief 62, part B item 4) and the grid's own name, which a reserved pattern protects: the settings of a <see cref="NameGuard"/>.
+    /// <c>[NamePolicy] Confusables</c> and the grid's own name, which a reserved pattern protects: the settings of a <see cref="NameGuard"/>.
     /// </summary>
     public sealed class NamePolicySettings
     {
@@ -83,7 +83,7 @@ namespace Halcyon.Framework.Names
     }
 
     /// <summary>
-    /// The look-alike policy of every name that is chosen (handoff brief 62, part B item 4): <b>unique by skeleton within its own set</b> (accounts and groups through the Halcyon-owned
+    /// The look-alike policy of every name that is chosen: <b>unique by skeleton within its own set</b> (accounts and groups through the Halcyon-owned
     /// <c>name_skeletons</c> table, regions and estates by comparison in memory with the names there are) and <b>not matching a reserved pattern</b> (the operator's list in the database, cached for
     /// <see cref="PatternCacheLife"/> so every process sees an edit without a restart, plus the grid's own name from the configuration), with <c>[NamePolicy] Confusables</c> choosing off, warn or refuse.
     ///
@@ -224,7 +224,7 @@ namespace Halcyon.Framework.Names
         }
 
         /// <summary>
-        /// The check for a path that <b>never refuses</b> (handoff brief 62, part B item 4: a region definition read at start-up, an estate made the first time its region starts, a region registering with the grid
+        /// The check for a path that <b>never refuses</b> (a region definition read at start-up, an estate made the first time its region starts, a region registering with the grid
         /// server): the verdict is logged as a warning (in <c>warn</c> and <c>refuse</c> mode; <c>off</c> checks nothing) and returned, and a failure to check is logged and is no verdict, because refusing a region to
         /// start over its name would be worse than the look-alike. Never throws.
         /// </summary>

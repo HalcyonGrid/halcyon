@@ -99,7 +99,7 @@ namespace Halcyon.WireCompare.Leap
         public string Text { get; init; }
     }
 
-    /// <summary>The answer of <c>FSTest</c> <c>version</c>: the contract's version, the viewer's build and the harness version (brief 66; 0 when the patch has none).</summary>
+    /// <summary>The answer of <c>FSTest</c> <c>version</c>: the contract's version, the viewer's build and the harness version (0 when the patch has none).</summary>
     internal sealed class FsVersion
     {
         public int Version { get; init; }
@@ -122,8 +122,8 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// What the driver says to the viewer, and the only things it says (brief 51 stage C): the viewer's own stock event APIs (<c>LLLeap</c>, <c>LLAgent</c>, <c>LLCommandDispatcher</c>, <c>LLAppViewer</c>) and the patch's
-    /// <c>FSTest</c> (brief 57, version 1). Every reply is read into a closed shape: an error the viewer words is mapped to a code of a closed set, and what the viewer sends back that the driver did not ask for is dropped by
+    /// What the driver says to the viewer, and the only things it says: the viewer's own stock event APIs (<c>LLLeap</c>, <c>LLAgent</c>, <c>LLCommandDispatcher</c>, <c>LLAppViewer</c>) and the patch's
+    /// <c>FSTest</c> (version 1). Every reply is read into a closed shape: an error the viewer words is mapped to a code of a closed set, and what the viewer sends back that the driver did not ask for is dropped by
     /// the session. Nothing here acts on a name, an id or chat the viewer reports.
     /// </summary>
     internal sealed class ViewerApi
@@ -136,7 +136,7 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>The marker channel (ADR 0041 decision 10): the one chat the driver ever sends is <c>mark &lt;name&gt;</c> on it.</summary>
         public const int MarkerChannel = 7041;
 
-        /// <summary>The codes an <c>FSTest</c> error is mapped to (brief 57's strings, as built, and "refused" for any other). Nothing else of a viewer's error text is kept.</summary>
+        /// <summary>The codes an <c>FSTest</c> error is mapped to (the patch's strings, as built, and "refused" for any other). Nothing else of a viewer's error text is kept.</summary>
         public static IReadOnlyList<string> ErrorCodes { get; } = new[]
         {
             "replaced", "stopped", "teleport-in-progress", "logging-out", "disconnected", "not-in-world", "no-avatar", "viewer-exiting", "child-exited", "refused",
@@ -380,7 +380,7 @@ namespace Halcyon.WireCompare.Leap
         }
 
         /// <summary>
-        /// A <c>record</c> event of the patch (brief 57, FSTest version 1, with <c>region_seq</c>) read into the closed shape, or null when it is not that: a wrong type, a vector of the wrong length or a value that is not a finite number.
+        /// A <c>record</c> event of the patch (FSTest version 1, with <c>region_seq</c>) read into the closed shape, or null when it is not that: a wrong type, a vector of the wrong length or a value that is not a finite number.
         /// The event's fields are <c>t_us, packet_id, region_seq, kind, stale, pos, vel, acc, rot, predicted, correction, time_dilation</c>.
         /// </summary>
         public static ViewerEvent ParseRecord(LlsdMap e)
@@ -414,7 +414,7 @@ namespace Halcyon.WireCompare.Leap
             };
         }
 
-        // ---- the harness operations (brief 66) ----
+        // ---- the harness operations ----
 
         public TimeSpan HarnessRezTimeout { get; init; } = TimeSpan.FromSeconds(75);
 

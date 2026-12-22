@@ -1,4 +1,4 @@
-// The LSL grammar for ANTLR 4 (brief 22, ADR phlox/0007).
+// The LSL grammar for ANTLR 4 (ADR phlox/0007).
 //
 // It mirrors LSL.g rule for rule: LslAstBuilder turns each rule's parse tree into the AST
 // LSL.g's rewrite rules build, and a rule's token span becomes its AST node's token

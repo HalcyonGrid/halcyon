@@ -7,7 +7,7 @@ using log4net;
 namespace Halcyon.ApplicationPlugins.SeedRegion
 {
     /// <summary>
-    /// <c>[Startup] seed_oar</c> (handoff brief 32): loads the archive into the region once, when it is empty (<see cref="RegionSeeder"/>). It runs after the regions have been created and have loaded their
+    /// <c>[Startup] seed_oar</c>: loads the archive into the region once, when it is empty (<see cref="RegionSeeder"/>). It runs after the regions have been created and have loaded their
     /// objects from storage, and before the admin API listens and before the process reports it has started (the start-up latch is set when every step has finished), so nobody sees the region half way.
     /// Off when the setting is not set. A failed seed is logged and the region carries on; the key set in a process with more than one region stops the process.
     /// </summary>

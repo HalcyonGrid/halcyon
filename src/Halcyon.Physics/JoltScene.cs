@@ -68,7 +68,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// The farthest from the origin, on any axis, that a body is placed (a script's move, an edit): <see cref="PhysUtil.MaxPlacementCoordinate"/>, 8192 m. A body rezzed higher falls as usual
-        /// (tested at 10,000 and 100,000 m); a placement beyond it is refused by the physics layer, so llSetRegionPos holds its height to it and answers 0 (brief 70, decision 2).
+        /// (tested at 10,000 and 100,000 m); a placement beyond it is refused by the physics layer, so llSetRegionPos holds its height to it and answers 0 (decision 2).
         /// </summary>
         public const float MaxPlacementCoordinate = PhysUtil.MaxPlacementCoordinate;
 
@@ -746,7 +746,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// Adds an avatar. <paramref name="initialVelocity"/> is the command of its controls; <paramref name="ownVelocity"/> is its own velocity (everything the controls do not give it: a push, a fall, a jump's rise, a carried run, the
-        /// speed of a floor it rode) and <paramref name="floorVelocity"/> the share of that which a riding floor gave (ADR 0050 point 9). With both zero the whole velocity is the command, as it always was.
+        /// speed of a floor it rode) and <paramref name="floorVelocity"/> the share of that which a riding floor gave (ADR 0050 point 9). With both zero the whole velocity is the command.
         /// </summary>
         public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f,
             LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default, JoltPrim rideOn = null)

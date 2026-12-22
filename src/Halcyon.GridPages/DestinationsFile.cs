@@ -9,7 +9,7 @@ namespace Halcyon.GridPages
     internal sealed record Destination(string Name, string Region, int X, int Y, int Z, string Description);
 
     /// <summary>
-    /// <c>destinations.json</c> (brief 39 decision 4): <c>[{"name": "...", "region": "...", "x": 128, "y": 128, "z": 25, "description": "..."}]</c>, at most
+    /// <c>destinations.json</c>: <c>[{"name": "...", "region": "...", "x": 128, "y": 128, "z": 25, "description": "..."}]</c>, at most
     /// <see cref="MaximumEntries"/> entries. Strict: a file that is not exactly that is refused as a whole (the page then falls back to the registered regions) rather
     /// than half shown. Every field is a string or a number, and is escaped where it is printed.
     /// </summary>

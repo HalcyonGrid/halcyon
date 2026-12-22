@@ -8,7 +8,7 @@ using LibreMetaverse;
 namespace Halcyon.Data.MySQL
 {
     /// <summary>
-    /// The <c>prims.RezzerKey</c> and <c>prims.StartString</c> columns (handoff brief 105 batch S1-4): the rules that map a group's rez origin to them, kept apart from the SQL so that they are tested without
+    /// The <c>prims.RezzerKey</c> and <c>prims.StartString</c> columns: the rules that map a group's rez origin to them, kept apart from the SQL so that they are tested without
     /// MySQL. Both are written on the row of the group's root prim only and every other row is NULL. The key is the 16 bytes of the UUID (<c>binary(16)</c>) and the start string its UTF-8 bytes
     /// (<c>varbinary(1024)</c>): bytes, so that no collation can fold or trim what a script wrote. A NULL, an absent value or one that fails a check is none, and one fails alone.
     /// </summary>

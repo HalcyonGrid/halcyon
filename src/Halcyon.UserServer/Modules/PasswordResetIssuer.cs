@@ -9,7 +9,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// The operator's side of password reset codes: making one and cancelling one (<see cref="PasswordResetCodes"/>), and, when it came to something, <b>clearing the account's counter of wrong tries</b> (review M1 of item C3)
+    /// The operator's side of password reset codes: making one and cancelling one (<see cref="PasswordResetCodes"/>), and, when it came to something, <b>clearing the account's counter of wrong tries</b>
     /// so that a new code starts from a clean count and tries made before it are not held against it. A code that was refused (no such account, an escalation, a god account) stored nothing and clears nothing. A counter that
     /// cannot be cleared is logged by type and never fails the operator's call: the counter ends by itself within the hour, and it refuses no right code. Cancelling works whether or not a reset channel is configured (it only
     /// removes).

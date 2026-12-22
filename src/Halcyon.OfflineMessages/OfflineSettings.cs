@@ -6,7 +6,7 @@ using Halcyon.ServiceHost;
 namespace Halcyon.OfflineMessages
 {
     /// <summary>
-    /// What <c>offlinemessages.toml</c> says (brief 37 decision 12), read through Halcyon.Configuration (ADR 0016), so
+    /// What <c>offlinemessages.toml</c> says, read through Halcyon.Configuration (ADR 0016), so
     /// <c>HALCYON__OFFLINEMESSAGES__TOKEN</c> and the other environment variables override the file. The keys every service has
     /// (<c>listen_address</c>, <c>port</c>, <c>token</c> or <c>token_file</c>, <c>token_previous</c>, <c>shutdown_drain_seconds</c>,
     /// <c>behind_tls_proxy</c>) come from <see cref="ServiceSettings"/>. The token and the connection string are secrets: only the

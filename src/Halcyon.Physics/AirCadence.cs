@@ -8,8 +8,8 @@ namespace Halcyon.Physics
     /// <para>
     /// The rule: the physics thread reports how long each simulate took; every <see cref="WindowFrames"/> frames (about a second) the mean of the window is judged. A mean above the budget
     /// (<see cref="BudgetMilliseconds"/>, the step's own 15 ms: the frame can no longer keep the step's cadence) doubles the interval, up to 8; a mean under half the budget halves it, down to 1. The gap between
-    /// the two (a mean from 7.5 to 15 ms changes nothing) is the hysteresis: halving the interval doubles the air's own cost, which is at most 1.8 ms for a thousand bodies (brief 79a), so a frame that was under
-    /// half its budget cannot overrun after it. Measured in brief 79c.
+    /// the two (a mean from 7.5 to 15 ms changes nothing) is the hysteresis: halving the interval doubles the air's own cost, which is at most 1.8 ms for a thousand bodies, so a frame that was under
+    /// half its budget cannot overrun after it.
     /// </para>
     /// </summary>
     internal sealed class AirCadence

@@ -29,7 +29,7 @@ namespace Halcyon.UnicodeData
     }
 
     /// <summary>
-    /// Reads the Unicode Consortium's files as text and writes <c>UnicodeNameData.g.cs</c> (handoff brief 62, part B). Nothing in a file is run; a line that does not have the shape the file's
+    /// Reads the Unicode Consortium's files as text and writes <c>UnicodeNameData.g.cs</c>. Nothing in a file is run; a line that does not have the shape the file's
     /// format documents stops the generator with its number, so a changed format is noticed and never half read. The files (the three, and PropList.txt for the additions) must be of one Unicode version.
     /// </summary>
     public static class UnicodeDataGenerator

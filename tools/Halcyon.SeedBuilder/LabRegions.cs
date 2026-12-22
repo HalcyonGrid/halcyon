@@ -15,7 +15,7 @@ namespace Halcyon.SeedBuilder
         Block,
     }
 
-    /// <summary>One region of the map lab (handoff brief 107): the table row.</summary>
+    /// <summary>One region of the map lab: the table row.</summary>
     /// <param name="Number">The lab number, 1 to 0x0d (written as two hex digits).</param>
     /// <param name="Name">The region's name.</param>
     /// <param name="CellX">The grid cell, x.</param>
@@ -107,8 +107,8 @@ namespace Halcyon.SeedBuilder
             new LabRegion(0x06, "Map Lab Dusk", 1020, 1001, LabGroup.Block, "block: the shared scene under a dusk cycle whose highest sun is at 0.62 of the day"),
             new LabRegion(0x07, "Map Lab Parcels", 1020, 1010, LabGroup.Isolated, "isolated: the shared scene, the default region environment"),
             new LabRegion(0x08, "Map Lab Parcels Locked", 1030, 1010, LabGroup.Isolated, "isolated: the shared scene under the fog of region 05"),
-            new LabRegion(0x09, "Map Lab Offline", 1022, 1000, LabGroup.Block, "block: the edge kit and the terrain; to be stopped cleanly (stage 3)"),
-            new LabRegion(0x0a, "Map Lab Crashed", 1022, 1001, LabGroup.Block, "block: the edge kit and the terrain; to be killed (stage 3)"),
+            new LabRegion(0x09, "Map Lab Offline", 1022, 1000, LabGroup.Block, "block: the edge kit and the terrain; to be stopped cleanly"),
+            new LabRegion(0x0a, "Map Lab Crashed", 1022, 1001, LabGroup.Block, "block: the edge kit and the terrain; to be killed"),
             new LabRegion(0x0b, "Map Lab Edge", 1021, 1001, LabGroup.Block, "block: the shared scene under the default environment; the middle of the block"),
             new LabRegion(0x0c, "Map Lab Motion", 1040, 1010, LabGroup.Isolated, "isolated: bots, vehicles and physical prims, all moving all the time, at altitudes from the ground to 200 m"),
             new LabRegion(0x0d, "Map Lab PBR Terrain", 1010, 1030, LabGroup.Isolated, "isolated: textured PBR terrain (four materials with generated textures, one with a normal map and an ORM texture, an override with a transform on slot 2) on gentle hills; no objects"),

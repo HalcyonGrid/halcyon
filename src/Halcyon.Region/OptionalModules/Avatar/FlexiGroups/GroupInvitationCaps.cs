@@ -11,7 +11,7 @@ using log4net;
 namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
-    /// What <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c> do for one agent (handoff brief 20 session B item 3, <c>docs/invitations.md</c>). A viewer answers an invitation it was given offline
+    /// What <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c> do for one agent (<c>docs/invitations.md</c>). A viewer answers an invitation it was given offline
     /// with <c>POST {cap}</c> and the LLSD <c>{ group }</c> (Firestorm <c>llviewermessage.cpp</c>, <c>response_group_invitation_coro</c>, and <c>LLIMProcessing::processNewMessage</c>, which decides
     /// that an offline invitation with no transaction id is answered this way) and reads <c>{ success }</c>. The caller is the capability's agent and the request names only the group, so an agent can
     /// answer only an invitation sent to <i>them</i>: the one that was sent to the caller for that group (a group holds one invitation for an agent at a time). What an answer does is the groups

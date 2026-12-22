@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The controls of an avatar that is crossing a region border follow it (ADR 0045 points 3, 4 and 7, handoff brief 63c-2). The region left keeps what its viewer says while the avatar is in transit and
+    /// The controls of an avatar that is crossing a region border follow it (ADR 0045 points 3, 4 and 7). The region left keeps what its viewer says while the avatar is in transit and
     /// forwards it to the region entered for a few seconds after the hand-off (<see cref="ControlsForwardingWindow"/>); the region entered takes it only as ADR 0045 point 8 says (<see cref="AcceptForwardedControls"/>).
     /// </summary>
     /// <summary>What a presence does with the viewer's game-controller state (ADR scripting/0009 point 7).</summary>

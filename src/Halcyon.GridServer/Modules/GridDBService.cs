@@ -182,7 +182,7 @@ namespace Halcyon.Grid.GridServer.Modules
                         insertResponse = plugin.UpdateProfile(sim);
                     }
 
-                    // A new region, or one that registers under another name: a look-alike of another region's name, or a reserved name, is logged and the region is kept (brief 62, part B).
+                    // A new region, or one that registers under another name: a look-alike of another region's name, or a reserved name, is logged and the region is kept.
                     if (existingSim == null || !string.Equals(existingSim.regionName, sim.regionName, StringComparison.Ordinal))
                         Halcyon.Framework.Names.NameGuard.Shared?.WarnAboutSet(Halcyon.Framework.Names.NameSet.Region, sim.regionName, sim.UUID.ToString());
                 }

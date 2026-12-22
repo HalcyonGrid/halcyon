@@ -4,7 +4,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The limits on animated mesh objects a region announces and enforces (handoff brief 15 session 2, <c>docs/animated-mesh.md</c>), read from <c>[AnimatedObjects]</c>.
+    /// The limits on animated mesh objects a region announces and enforces (<c>docs/animated-mesh.md</c>), read from <c>[AnimatedObjects]</c>.
     /// Read by the region (<see cref="Scene"/>) and by the <c>SimulatorFeatures</c> module, so that what a viewer is told is what the region holds it to.
     /// </summary>
     public sealed class AnimatedObjectSettings

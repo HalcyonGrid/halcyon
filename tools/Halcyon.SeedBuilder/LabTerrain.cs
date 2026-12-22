@@ -16,7 +16,7 @@ namespace Halcyon.SeedBuilder
     }
 
     /// <summary>
-    /// The ground of the map lab (brief 107). Heights are metres, region-local, <c>[x, y]</c> with x to the east and y to the north, one sample a metre.
+    /// The ground of the map lab. Heights are metres, region-local, <c>[x, y]</c> with x to the east and y to the north, one sample a metre.
     /// <list type="bullet">
     /// <item><b>The scene ground</b> (<see cref="SceneGround"/>): level land at <see cref="Land"/> with a hill, a bump and a dip under the tower field, and a pond with a beach, all kept at least 20 m from every edge, so that
     /// where two regions meet both are flat and the same height. Regions 02, 03, 07, 08 and the block share it, so the shared scene stands on the same ground in each.</item>

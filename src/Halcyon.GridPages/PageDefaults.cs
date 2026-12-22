@@ -5,7 +5,7 @@ using System.Text;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The pages a grid has with no file at all (brief 39 decision 4): a grid with no website toolkit has a splash, terms, about, help and a destination
+    /// The pages a grid has with no file at all: a grid with no website toolkit has a splash, terms, about, help and a destination
     /// list without the operator writing anything. Every piece of text an operator or a resident chose (the grid's name, the contact, a region's name) is
     /// escaped where it is printed. The text is plain and neutral; the terms are a placeholder and say so.
     /// </summary>

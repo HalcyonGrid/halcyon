@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.Avatar.Friends
 {
     /// <summary>
-    /// What <c>AcceptFriendship</c> and <c>DeclineFriendship</c> do for one agent (handoff brief 20 session B item 3, <c>docs/invitations.md</c>). The viewer answers an offer it was given
+    /// What <c>AcceptFriendship</c> and <c>DeclineFriendship</c> do for one agent (<c>docs/invitations.md</c>). The viewer answers an offer it was given
     /// offline with <c>POST {cap}?from={offering account}&amp;agent_name="..."</c> and <c>DELETE {cap}?from={offering account}</c> (Firestorm <c>llviewermessage.cpp</c>, <c>accept_friendship_coro</c> and
     /// <c>decline_friendship_coro</c>) and reads <c>{ success }</c>. The caller is the capability's agent and the request names only the offering account, so an agent can answer only an offer made
     /// to <i>them</i>: what the request says of the invitee (<c>agent_name</c>) is never read. What the offer needs to be, and what answering it does, is the module's: the two delegates, which

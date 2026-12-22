@@ -109,7 +109,7 @@ namespace Halcyon.AdminApi.Auth
         public const string InvalidRequest = "invalid_request";
         public const string ScopeNotHeld = "scope_not_held";
 
-        // Access routes (ADR 0036, handoff brief 44 stage B).
+        // Access routes (ADR 0036).
         public const string TemplateNotFound = "template_not_found";
         public const string InvalidTemplateName = "invalid_template_name";
         public const string UnknownScope = "unknown_scope";
@@ -117,27 +117,27 @@ namespace Halcyon.AdminApi.Auth
         public const string UserNotFound = "user_not_found";
         public const string TooManyTemplates = "too_many_templates";
 
-        // Account routes (handoff brief 11 stage 1).
+        // Account routes.
         public const string NameTaken = "name_taken";
 
-        /// <summary>The name looks like another of its set or matches a reserved pattern (handoff brief 62, part B): one code and one message for both, that names neither the rule, the pattern nor the name that matched.</summary>
+        /// <summary>The name looks like another of its set or matches a reserved pattern: one code and one message for both, that names neither the rule, the pattern nor the name that matched.</summary>
         public const string NameUnavailable = "name_unavailable";
 
-        // The names routes (handoff brief 62, part B).
+        // The names routes.
         public const string PatternExists = "pattern_exists";
         public const string PatternListFull = "pattern_list_full";
         public const string PatternNotFound = "pattern_not_found";
         public const string KeyNotFound = "key_not_found";
         public const string PasswordRequired = "password_required";
 
-        // The sign-up invitation codes (handoff brief 123 item C1 stage 3).
+        // The sign-up invitation codes.
         public const string InviteNotFound = "invite_not_found";
         public const string InviteEnded = "invite_ended";
         public const string InviteUsable = "invite_usable";
         public const string ApplicationNotFound = "application_not_found";
         public const string ApplicationDecided = "application_decided";
 
-        // Region definition routes (handoff brief 11 stage 2). name_taken is shared with the account routes.
+        // Region definition routes. name_taken is shared with the account routes.
         public const string RegionNotFound = "region_not_found";
         public const string RegionExists = "region_exists";
         public const string LocationTaken = "location_taken";

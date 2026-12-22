@@ -5,7 +5,7 @@ using System.Linq;
 namespace Halcyon.WireCompare.Compare
 {
     /// <summary>
-    /// What the viewer did with each update of the owner's own avatar (brief 51 stage C; the second record kind, brief 57's <c>record</c> events merged by the driver): how many updates it applied and how many it found stale,
+    /// What the viewer did with each update of the owner's own avatar (the second record kind, the patch's <c>record</c> events merged by the driver): how many updates it applied and how many it found stale,
     /// how far each landed from where the viewer had the avatar (its own correction: the thing no capture can see), the snaps, the changes of circuit and the time dilation it was told. Only a run taken with the patched viewer
     /// and the driver holds these records; a run without them is "not comparable" here and never a difference. Every number is derived: the records hold no absolute position and the section prints none.
     /// </summary>

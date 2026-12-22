@@ -213,7 +213,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
             //m_log.DebugFormat("[SERIALIZER]: Finished serialization of SOG {0}, {1}ms", Name, System.Environment.TickCount - time);
         }
         
-        /// <summary>The group-level element that holds a linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): Halcyon's own name, so that it cannot collide with another server's element for the same feature.</summary>
+        /// <summary>The group-level element that holds a linkset's key-value store (ADR scripting/0003): Halcyon's own name, so that it cannot collide with another server's element for the same feature.</summary>
         internal const string LinksetDataElement = "HalcyonLinksetData";
 
         /// <summary>Base64 of the longest legal store, and a little room for whitespace: a longer text is refused before it is decoded.</summary>
@@ -265,7 +265,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
             }
         }
 
-        /// <summary>The group-level elements that hold how a group was rezzed (handoff brief 105 batch S1-4): Halcyon's own names. The key is a UUID in text; the start string is the base64 of its UTF-8 bytes, so that no character can break the XML.</summary>
+        /// <summary>The group-level elements that hold how a group was rezzed: Halcyon's own names. The key is a UUID in text; the start string is the base64 of its UTF-8 bytes, so that no character can break the XML.</summary>
         internal const string RezzerKeyElement = "HalcyonRezzerKey";
         internal const string StartStringElement = "HalcyonStartString";
 

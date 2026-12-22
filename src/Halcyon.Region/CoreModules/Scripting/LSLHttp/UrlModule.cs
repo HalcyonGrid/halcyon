@@ -180,7 +180,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         /// <summary>
         /// <c>llRequestSecureURL</c> (ADR 0030 point 6). It is granted when <c>[Network] public_url</c> is <c>https</c> (a proxy terminates TLS in front of the region's one
         /// listener): the URL is on the public address and its handlers are under <c>/lslhttps/</c> on that listener. With no <c>https</c> public address there is no
-        /// secure URL to give, and the script is told <c>URL_REQUEST_DENIED</c>, as it always was.
+        /// secure URL to give, and the script is told <c>URL_REQUEST_DENIED</c>.
         /// </summary>
         public UUID RequestSecureURL(IScriptModule engine, SceneObjectPart host, UUID itemID)
         {

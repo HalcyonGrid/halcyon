@@ -316,7 +316,7 @@ namespace Halcyon.Region.CoreModules.World.Land
         /// <summary>
         /// The land changed (ADR 0049 point 4): the avatars' privacy zones are looked at again and every viewer that may now see, or no longer see, an avatar is shown or told so at that moment. Not from inside the
         /// parcel list's lock: the scene looks parcels up, and a thread that holds the list must never wait for it. A change made by a caller that holds the list is found by each avatar at its next frame (the land
-        /// epoch it was made from has moved), which is the lazy path of session 1.
+        /// epoch it was made from has moved), which is the lazy path.
         /// </summary>
         private void LandChanged()
         {

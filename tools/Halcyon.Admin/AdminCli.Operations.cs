@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Halcyon.Admin
 {
     /// <summary>
-    /// What the typed operations of brief 43 add to the tool (ADR 0037 decisions 9, 13 and 15): <c>--wait</c> follows a job to its end, <c>--all</c> calls each region process in turn
+    /// What the typed operations add to the tool (ADR 0037 decisions 9, 13 and 15): <c>--wait</c> follows a job to its end, <c>--all</c> calls each region process in turn
     /// (the client's work: there is no fan-out route), and <c>events tail</c> prints the job event stream as it comes. All three go through the same <see cref="ApiClient"/> and print
     /// only what <see cref="Text.Clean"/> has made safe.
     /// </summary>

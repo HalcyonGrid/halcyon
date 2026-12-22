@@ -82,7 +82,7 @@ namespace Halcyon.Grid.GridServer
 
             m_config = new GridConfig("GRID SERVER", (Path.Combine(Util.configDir(), "GridServer_Config.xml")));
 
-            // A grid server whose keys are empty or "null" would let anyone register a region and be told every region's keys (handoff brief 64): it does not start.
+            // A grid server whose keys are empty or "null" would let anyone register a region and be told every region's keys: it does not start.
             if (!GridKeySettings.Enforce(m_log, m_config.CheckGridKeys()))
                 Environment.Exit(1);
 
@@ -91,11 +91,11 @@ namespace Halcyon.Grid.GridServer
                 Environment.Exit(Halcyon.Data.SchemaGate.ExitCode);
 
             // Whether regions may register is a row of gridsettings (core upgrade 13) that every copy of the grid server reads on each registration, so an operator who closes it closes it for every copy
-            // and a restart keeps it (ADR 0037, brief 43 stage 2); allow_region_registration is what there is while there is no row.
+            // and a restart keeps it (ADR 0037); allow_region_registration is what there is while there is no row.
             if (!String.IsNullOrWhiteSpace(m_config.DatabaseConnect))
                 m_config.Registration = new Halcyon.Data.MySQL.RegistrationSetting(new Halcyon.Data.MySQL.MySQLGridSettings(m_config.DatabaseConnect), m_config.AllowRegionRegistration, TimeSpan.Zero);
 
-            // The look-alike policy for a region that registers (handoff brief 62, part B): a name that looks like another region's, or matches a reserved pattern, is logged and kept, never refused.
+            // The look-alike policy for a region that registers: a name that looks like another region's, or matches a reserved pattern, is logged and kept, never refused.
             // [NamePolicy] from the environment, as [AdminApi] is: HALCYON__NAMEPOLICY__CONFUSABLES.
             if (!String.IsNullOrWhiteSpace(m_config.DatabaseConnect))
             {
@@ -131,7 +131,7 @@ namespace Halcyon.Grid.GridServer
                     }),
                     Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
                     Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
-                    // This process's log and its level (brief 43 stage 4): the console appender's lines, cleaned.
+                    // This process's log and its level: the console appender's lines, cleaned.
                     Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.FindConsoleAppender()),
                     Halcyon.AdminApi.Grid.GridRoutes.GridServerGroup(Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("gridserver", (int)m_config.HttpPort),
                         () => m_config.RegistrationAllowed,

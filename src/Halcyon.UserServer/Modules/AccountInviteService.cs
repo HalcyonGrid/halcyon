@@ -11,9 +11,9 @@ using LibreMetaverse;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11, handoff brief 123 items C1 stage 3 and C4 stage 3): what the account page calls so that a resident can make, list, revoke and clear the
+    /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11): what the account page calls so that a resident can make, list, revoke and clear the
     /// codes it made. The call is <c>{"action": "make"|"list"|"revoke"|"clear", "session": "...", "address": "...", "password": "...", ...}</c>. <b>The resident is the account the session value belongs to</b>
-    /// (<see cref="AccountCaller"/>); no field of the body names an account, so a holder of the channel's token alone acts as no resident (review M2 of item C1). <c>make</c>, <c>revoke</c> and <c>clear</c> ask the
+    /// (<see cref="AccountCaller"/>); no field of the body names an account, so a holder of the channel's token alone acts as no resident. <c>make</c>, <c>revoke</c> and <c>clear</c> ask the
     /// password again; <c>list</c> asks none.
     /// <list type="bullet">
     /// <item>Off unless <see cref="SignUpSettings.ResidentInvites"/> says how many unused codes a resident may hold at once (the default, 0, is off): <c>disabled</c>. An account must be <see cref="SignUpSettings.ResidentInviteMinAccountDays"/>
@@ -138,7 +138,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return Decided("too_new");
 
             // Single-use and for no name, whatever the call says: only the lifetime and the label are the resident's to choose. The limit is checked by the store in the same statement that makes the code, so two calls at
-            // once cannot both pass it (review L7).
+            // once cannot both pass it.
             IssuedInvite made = InviteIssuing.Issue(m_invites, user, new InviteRequest { LifetimeHours = hours, NoExpiry = noExpiry, Label = label }, now, m_settings.ResidentInvites);
             switch (made.Outcome)
             {

@@ -24,7 +24,7 @@ namespace Halcyon.GridInit
     }
 
     /// <summary>
-    /// One process of the grid, as data (handoff brief 12: "the emitted service list is data, so a new service is one more entry"). Both the Compose project and the systemd units are
+    /// One process of the grid, as data (the emitted service list is data, so a new service is one more entry). Both the Compose project and the systemd units are
     /// rendered from these, and the configuration directory each process reads is its own (<see cref="ConfigDirectory"/>), so a process reads the same files whichever way it runs.
     /// The list is derived from <c>deploy/compose/compose.yaml</c> and its overlays (<c>GridPlanTests</c> compares it with them).
     /// </summary>

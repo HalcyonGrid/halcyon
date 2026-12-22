@@ -12,8 +12,8 @@ namespace Halcyon.Data.MySQL
     /// (<c>sim_UUID</c>, <c>sim_name</c>, <c>internal_ip_port</c>, ...). <see cref="HttpPort"/> is the <c>http_listener_port</c> of the process the definition
     /// belongs to: a process finds its definitions by it, so a second region of one process is another row. <see cref="Enabled"/> false keeps the
     /// region offline across a restart. There is no estate here (estates are the region database's) and no status (enabled is what it would have been for).
-    /// <see cref="PrimLimit"/> is the region's prim COUNT limit; it is stored in the column <c>nonphysicalPrimMax</c>, which kept its name (no schema change) although it
-    /// has always been the count. The column <c>objectCapacity</c> is no longer read or written (it limited nothing); it keeps its default, 0.
+    /// <see cref="PrimLimit"/> is the region's prim COUNT limit; it is stored in the column <c>nonphysicalPrimMax</c>, which keeps its name (no schema change) although it
+    /// is the count. The column <c>objectCapacity</c> is not read or written (it limited nothing); it keeps its default, 0.
     /// </summary>
     public sealed record RegionDefinition(
         Guid Id,
@@ -69,7 +69,7 @@ namespace Halcyon.Data.MySQL
     public sealed record RegionWrite(RegionOutcome Outcome, RegionDefinition Region);
 
     /// <summary>
-    /// The admin API's reads and writes of region definitions in the core database (handoff brief 11 stage 2). The unique keys (name, the pair of
+    /// The admin API's reads and writes of region definitions in the core database. The unique keys (name, the pair of
     /// coordinates, and the pair of external host and UDP port) are the database's, so two requests at once cannot both pass: the loser gets the
     /// matching <see cref="RegionOutcome"/>. An update writes only the fields given, so two updates of different fields do not undo each other.
     /// Nothing here checks who asks or whether a value is allowed (<see cref="Halcyon.Framework.Communications.RegionDefinitionRules"/> is the route's) and nothing logs a value.

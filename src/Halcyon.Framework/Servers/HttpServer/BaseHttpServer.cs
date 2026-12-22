@@ -64,7 +64,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         protected Dictionary<string, LLSDMethod> m_llsdHandlers = new Dictionary<string, LLSDMethod>();
         protected Dictionary<string, IRequestHandler> m_streamHandlers = new Dictionary<string, IRequestHandler>();
         protected Dictionary<string, GenericHTTPMethod> m_HTTPHandlers = new Dictionary<string, GenericHTTPMethod>();
-        // The checks made before a generic HTTP handler's body is read, by the same key as the handler (handoff brief 64 stage a).
+        // The checks made before a generic HTTP handler's body is read, by the same key as the handler.
         protected Dictionary<string, HttpHandlerGuard> m_HTTPHandlerGuards = new Dictionary<string, HttpHandlerGuard>();
 
         /// <summary>
@@ -83,7 +83,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         /// <summary>
         /// What a server nobody configured reads at most for a body-dispatched request: 1 MiB, which holds the largest message the grid, user and messaging servers' own senders make
         /// (the greatest is a grid or user server XML-RPC call carrying one avatar's or region's record: a few KiB; the region's <c>expect_user</c> with a full appearance is the biggest, at
-        /// <c>InterregionBounds.XmlRpcControlBytes</c>, which is the same 1 MiB). Setting a property to 0 reads whatever arrives, as before.
+        /// <c>InterregionBounds.XmlRpcControlBytes</c>, which is the same 1 MiB). Setting a property to 0 reads whatever arrives.
         /// </summary>
         public const long DefaultBodyBytes = 1024 * 1024;
 
@@ -104,8 +104,8 @@ namespace Halcyon.Framework.Servers.HttpServer
         private long m_lastNoForwardedWarning = long.MinValue;
 
         /// <summary>
-        /// The proxies whose <c>X-Forwarded-For</c> this server believes (the user server's <c>[UserServer] trusted_proxies</c>, brief 35 stage 2).
-        /// None by default: the header is then never read and every handler sees the TCP peer, as it always did.
+        /// The proxies whose <c>X-Forwarded-For</c> this server believes (the user server's <c>[UserServer] trusted_proxies</c>).
+        /// None by default: the header is then never read and every handler sees the TCP peer.
         /// </summary>
         public TrustedProxies TrustedProxies
         {
@@ -489,7 +489,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                             break;
 
                         // An LLSD content type goes to the LLSD route only where an LLSD handler is registered for the path (below): any other path is a body that no handler wants, and it meets the
-                        // HTTP handlers' guards (a guarded /agent/ is answered 401 from the headers) or the bounded XML-RPC entry, not a read of its whole body (review of brief 64a).
+                        // HTTP handlers' guards (a guarded /agent/ is answered 401 from the headers) or the bounded XML-RPC entry, not a read of its whole body.
                         case "application/llsd+xml":
                         case "application/xml+llsd":
                         case "application/llsd+json":
@@ -979,7 +979,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     }
                     catch(Exception e)
                     {
-                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack (handoff brief 64 stage a).
+                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack.
                         m_log.ErrorFormat("[BASE HTTP SERVER]: Requested method [{0}] from {1} threw exception: {2}", methodName, request.RemoteIPEndPoint.Address, e);
 
                         // if the registered XmlRpc method threw an exception, we pass a fault-code along
@@ -1455,7 +1455,7 @@ namespace Halcyon.Framework.Servers.HttpServer
 
         /// <summary>
         /// Runs a generic HTTP handler: its guard first (<c>401</c> from the headers alone when <see cref="HttpHandlerGuard.Authorize"/> refuses; <c>413</c> when the body is over
-        /// <see cref="HttpHandlerGuard.MaxRequestBytes"/>, unread), then the body is read and the handler called. A handler with no guard reads whatever arrives, as it always did.
+        /// <see cref="HttpHandlerGuard.MaxRequestBytes"/>, unread), then the body is read and the handler called. A handler with no guard reads whatever arrives.
         /// </summary>
         private byte[] RunHTTPHandler(GenericHTTPMethod processor, string pattern, Hashtable keysvals, OSHttpRequest request, OSHttpResponse response)
         {
@@ -1630,7 +1630,7 @@ namespace Halcyon.Framework.Servers.HttpServer
 
         /// <summary>
         /// Fills in the answer of a POST to a path nothing is registered for: <c>404</c>, <c>text/plain</c>, "Not found", HTTP/1.0 and the connection closed. A handler that must be indistinguishable from "no such path" (the account
-        /// service's refusal of a call without its token, review L5) answers with this, so the two cannot drift apart. Returns the body.
+        /// service's refusal of a call without its token) answers with this, so the two cannot drift apart. Returns the body.
         /// </summary>
         public static string SetNotFoundResponse(OSHttpResponse response)
         {

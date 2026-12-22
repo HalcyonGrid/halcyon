@@ -43,12 +43,12 @@ namespace Halcyon.WireCompare.Leap
         }
     }
 
-    /// <summary>Writes only complete Card 36 records from the probe's owner chat. Sender metadata is used to match a trial and is discarded.</summary>
+    /// <summary>Writes only complete flight probe records from the probe's owner chat. Sender metadata is used to match a trial and is discarded.</summary>
     internal sealed class FlightCapture
     {
         public const string Scenario = "flight-movement";
 
-        /// <summary>True for the scenarios whose run saves the probe's records: Card 36's and the fall ladder's three (brief 114, the same probe, the same file, the same capture). A method of its own class so that asking costs no regex.</summary>
+        /// <summary>True for the scenarios whose run saves the probe's records: the flight scenarios' and the fall ladder's three (the same probe, the same file, the same capture). A method of its own class so that asking costs no regex.</summary>
         public static bool IsCaptured(string scenario) => FlightScenarios.Has(scenario);
         private const int MaxSamples = 270;
         private const int MaxChunks = 64;

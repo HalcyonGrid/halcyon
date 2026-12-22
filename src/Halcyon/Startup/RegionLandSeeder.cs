@@ -36,7 +36,7 @@ namespace Halcyon.ApplicationPlugins.SeedRegion
     }
 
     /// <summary>
-    /// <c>[Startup] seed_land</c> (handoff brief 107, stage 2b): a region's parcels, the environment of each, the layer scripts put on the region's or a parcel's environment, and the switch "parcels may override", read from one
+    /// <c>[Startup] seed_land</c>: a region's parcels, the environment of each, the layer scripts put on the region's or a parcel's environment, and the switch "parcels may override", read from one
     /// JSON file and applied once, to a region whose land is still the one a new region has. It runs after <c>seed_oar</c> (an archive carries no parcels) and has the same two conditions and the same kind of marker:
     /// <list type="bullet">
     /// <item>"Once": <c>seed/&lt;region UUID&gt;.land.done</c> under <see cref="Util.dataDir"/>, written last, only after everything is applied, never for a region that was skipped or failed. (Its own file: the archive seed's marker is already there by then.)</item>

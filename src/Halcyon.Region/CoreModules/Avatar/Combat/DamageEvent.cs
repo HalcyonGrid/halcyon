@@ -7,9 +7,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
     /// <summary>Where a damage event came from (ADR scripting/0010 point 5): the three sources.</summary>
     public enum DamageSource
     {
-        /// <summary>A collision with a prim whose damage is not 0 (stage 4).</summary>
+        /// <summary>A collision with a prim whose damage is not 0.</summary>
         Collision,
-        /// <summary><c>llDamage</c> (stage 3).</summary>
+        /// <summary><c>llDamage</c>.</summary>
         Script,
         /// <summary>The region's own impact damage: a prim that hit an avatar, type <see cref="DamageEvent.ImpactType"/>.</summary>
         Impact,

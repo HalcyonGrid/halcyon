@@ -17,7 +17,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The copy of a neighbour's access data moves (ADR 0050 point 4, handoff brief 63d-c stage C3), on the grid-key channel between regions at <see cref="AccessCopy.Path"/>.
+    /// The copy of a neighbour's access data moves (ADR 0050 point 4), on the grid-key channel between regions at <see cref="AccessCopy.Path"/>.
     /// <list type="bullet">
     /// <item>As the owner of the land, this region sends each of its eight neighbours the snapshot of the band that faces it (<c>PUT</c>): when the neighbour comes up, and when anything the snapshot holds changes, gathered for
     /// <see cref="AccessCopy.GatherMilliseconds"/> (the first change is sent at once, then no more than one a second). An entry that merely expires is not a change: the holder compares the time itself. Whatever calls

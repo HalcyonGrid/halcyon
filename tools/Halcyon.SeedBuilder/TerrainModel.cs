@@ -30,7 +30,7 @@ namespace Halcyon.SeedBuilder
         public const double FieldMinX = 104, FieldMaxX = 204, FieldMinY = 104, FieldMaxY = 156;
 
         /// <summary>
-        /// The trench under the border path at the seam (brief 58): a rectangular dig in global metres, centred on the border (x = 256) and on the path (y = 128), with a flat floor
+        /// The trench under the border path at the seam: a rectangular dig in global metres, centred on the border (x = 256) and on the path (y = 128), with a flat floor
         /// <see cref="TrenchDepth"/> below the land: floor x 248 to 264 (8 m each side of the border) and y 118 to 138 (10 m each side of the path). The north, south and east edges are softened over
         /// <see cref="TrenchRim"/> m (a raised cosine: steep, on purpose, so that a fallen avatar sees a wall); the west end is a walk-out ramp <see cref="TrenchRamp"/> m long (a smoothstep, at most 0.4 m of
         /// rise for each metre). The floor is at 20 m, the region's water height. The dig is one function of the global x, so that the seam still matches by construction.
@@ -90,7 +90,7 @@ namespace Halcyon.SeedBuilder
 
         /// <summary>
         /// The height of the ground at (<paramref name="x"/>, <paramref name="y"/>) of the region in <paramref name="column"/> and <paramref name="row"/> of the one height field (column 0 row 0 is region A, column 1 is region B, column -1 is the region west of A, row 1 the one
-        /// north of it and row -1 the one south: the earlier neighbours of the crossing harness, brief 123 item A9). The field is defined everywhere, so the ground of a region beside A is continuous with A's at the shared edge by construction, and the features
+        /// north of it and row -1 the one south: the earlier neighbours of the crossing harness). The field is defined everywhere, so the ground of a region beside A is continuous with A's at the shared edge by construction, and the features
         /// that reach A's edges (the beach at the south-west corner, the hill in the north-west) go on into the neighbour.
         /// </summary>
         public static double HeightAt(int column, int row, double x, double y)

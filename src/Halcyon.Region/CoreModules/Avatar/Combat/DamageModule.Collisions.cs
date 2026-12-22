@@ -10,7 +10,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
     /// <summary>
-    /// Collisions as a source of damage (handoff brief 123 item B6 stage 4, ADR scripting/0010 point 9): the physics thread posts what a touch decided (<see cref="CollisionRules.Intercept"/>), and the region's frame
+    /// Collisions as a source of damage (ADR scripting/0010 point 9): the physics thread posts what a touch decided (<see cref="CollisionRules.Intercept"/>), and the region's frame
     /// delivers the damage and deletes the object. Deleting an object never happens on the physics thread.
     /// </summary>
     public sealed partial class DamageModule

@@ -44,7 +44,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FriendPermissions
 
         /// <summary>
         /// The database that holds the friends: <c>[UserService] ConnectionString</c> if set, else the core database a grid region already has
-        /// (<c>[Startup] core_connection_string</c>; it was <c>[StandAlone] user_source</c> before standalone mode was removed, ADR 0040).
+        /// (<c>[Startup] core_connection_string</c>, ADR 0040).
         /// </summary>
         public static string ConnectionStringFrom(IConfigSource source)
         {

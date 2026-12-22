@@ -7,7 +7,7 @@ using Halcyon.ServiceHost;
 namespace Halcyon.ImBridge
 {
     /// <summary>
-    /// What <c>imbridge.toml</c> says (brief 41 decision 13), read through Halcyon.Configuration (ADR 0016), so <c>HALCYON__IMBRIDGE__TOKEN</c> and the other
+    /// What <c>imbridge.toml</c> says, read through Halcyon.Configuration (ADR 0016), so <c>HALCYON__IMBRIDGE__TOKEN</c> and the other
     /// environment variables override the file. The keys every service has come from <see cref="ServiceSettings"/>. Every secret (the token, the connection
     /// string, the secret in the offline URL, the component secret, the invite API password) is accepted only from the environment or
     /// from the file its <c>_file</c> key names, never from <c>imbridge.toml</c> (<see cref="ImBridgeService.Definition"/> lists them in <c>SecretKeys</c>). There
@@ -23,7 +23,7 @@ namespace Halcyon.ImBridge
         /// <summary>The fixed first segment of the region's two offline URLs. A region is given <c>http://bridge:8011/offline-hook/&lt;secret&gt;</c> and appends the rest.</summary>
         public const string HookPrefix = "/offline-hook/";
 
-        /// <summary>The shortest secret in the offline URL (32 URL-safe characters, brief 41 decision 4).</summary>
+        /// <summary>The shortest secret in the offline URL (32 URL-safe characters).</summary>
         public const int MinimumOfflineSecretLength = 32;
 
         private static readonly Regex Host = new Regex("^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -33,7 +33,7 @@ namespace Halcyon.ImBridge
         {
         }
 
-        /// <summary>The bridge's own address as the grid names it, for the log (<c>public_url</c>). Nothing hands it to a viewer in stage 1.</summary>
+        /// <summary>The bridge's own address as the grid names it, for the log (<c>public_url</c>). Nothing hands it to a viewer.</summary>
         public string PublicUrl { get; set; } = String.Empty;
 
         /// <summary>The MySQL connection string of the grid's core database: <c>im_links</c>, <c>mutelist</c> and <c>users</c>. A secret (environment or <c>core_connection_string_file</c>).</summary>
@@ -42,7 +42,7 @@ namespace Halcyon.ImBridge
         /// <summary>The secret path segment of the region's offline URL (<c>offline_secret</c> or <c>offline_secret_file</c>), 32 or more URL-safe characters. Never logged.</summary>
         public string OfflineSecret { get; set; } = String.Empty;
 
-        /// <summary>The grid key (the regions' <c>[Network] grid_send_key</c>): the bridge sends it as the <c>Authorization</c> header of its <c>grid_instant_message</c> calls, which a region refuses without it (handoff brief 64 stage a). A secret (environment <c>HALCYON__IMBRIDGE__GRID_KEY</c> or <c>grid_key_file</c>); required: a bridge without it does not start, because every region would refuse its messages.</summary>
+        /// <summary>The grid key (the regions' <c>[Network] grid_send_key</c>): the bridge sends it as the <c>Authorization</c> header of its <c>grid_instant_message</c> calls, which a region refuses without it. A secret (environment <c>HALCYON__IMBRIDGE__GRID_KEY</c> or <c>grid_key_file</c>); required: a bridge without it does not start, because every region would refuse its messages.</summary>
         public string GridKey { get; set; } = String.Empty;
 
         /// <summary>
@@ -73,7 +73,7 @@ namespace Halcyon.ImBridge
         /// <summary>The component listener's secret. A secret (environment or <c>xmpp_component_secret_file</c>).</summary>
         public string XmppComponentSecret { get; set; } = String.Empty;
 
-        /// <summary>The server's HTTP API for invites (<c>xmpp_admin_api_url</c>); used from stage 1 session B.</summary>
+        /// <summary>The server's HTTP API for invites (<c>xmpp_admin_api_url</c>).</summary>
         public string XmppAdminApiUrl { get; set; } = String.Empty;
 
         /// <summary>The dedicated invite account's name (<c>xmpp_admin_user</c>).</summary>
@@ -122,7 +122,7 @@ namespace Halcyon.ImBridge
         public int SweepIntervalSeconds { get; set; } = 60;
 
         /// <summary>
-        /// The grid's shared store (<c>[SharedStore]</c>, brief 34): when it is configured the rate counters live there and one bound holds for every copy; with none they are in this
+        /// The grid's shared store (<c>[SharedStore]</c>): when it is configured the rate counters live there and one bound holds for every copy; with none they are in this
         /// copy's memory and the bound is the limit times the number of copies.
         /// </summary>
         public Halcyon.SharedStore.SharedStoreSettings SharedStore { get; set; } = new Halcyon.SharedStore.SharedStoreSettings();
@@ -231,7 +231,7 @@ namespace Halcyon.ImBridge
             else if (OfflineSecret.Length < MinimumOfflineSecretLength || !UrlSafe.IsMatch(OfflineSecret))
                 yield return "[ImBridge] offline_secret must be " + MinimumOfflineSecretLength + " or more characters of A-Z a-z 0-9 - . _ ~ (it is a path segment in a URL).";
 
-            // The regions refuse an instant message without the grid key (handoff brief 64 stage a), so a bridge without it would start and then deliver nothing: it does not start.
+            // The regions refuse an instant message without the grid key, so a bridge without it would start and then deliver nothing: it does not start.
             if (String.IsNullOrWhiteSpace(GridKey) || Halcyon.Framework.GridKeySettings.IsDefault(GridKey))
                 yield return "[ImBridge] grid_key is not set, or is the literal null (set " + EnvironmentName("grid_key") + ", or grid_key_file to a file that holds it: the grid key, the regions' [Network] grid_send_key). "
                     + "Without it every region refuses the bridge's instant messages.";

@@ -18,18 +18,18 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
-    /// <c>/signup</c> (ADR 0051 decisions 1.2 and 4, brief 123 item C1 stage 1): the page that says what the account service says is open, behind the form token. The host lets <c>GET</c>, <c>HEAD</c> and
+    /// <c>/signup</c> (ADR 0051 decisions 1.2 and 4): the page that says what the account service says is open, behind the form token. The host lets <c>GET</c>, <c>HEAD</c> and
     /// <c>POST</c> through with no token (a <see cref="Halcyon.ServiceHost.TokenExemptionMode.PublicForm"/>, so a body is bounded and typed before this code sees it); everything the pages decide is here.
     /// <list type="bullet">
     /// <item>A <c>GET</c> asks the account service which modes are in force. None, or any failure to ask, is the one plain page "Sign-up is closed.", <c>200</c>, no cookie. Otherwise the form page: it sets the
     /// form cookie and holds the form token as a hidden field, and carries the headers of ADR 4.7 (no store, no sniffing, a referrer only to this site, no framing, a policy that allows nothing but its own form).</item>
     /// <item>A <c>POST</c> is refused with one <c>400</c> page, setting nothing and asking the account service nothing, unless it came from this site (the <c>Origin</c> is the pages' own, and a
     /// <c>Sec-Fetch-Site</c> that is there says <c>same-origin</c>) and carries the cookie and the one field that go together for this form and this hour. A missing <c>Origin</c> is refused: every browser sends it on a form post.</item>
-    /// <item>The form (stage 2, ADR 4.3 and 4.4, and the note of 2026-12-16) takes the name in one field, as the viewer's login does (<see cref="NameField"/>: <c>First Last</c> or <c>First.Last</c>, or one word for a single-name account), the password and the password again. A post that passes every check and whose two
+    /// <item>The form (ADR 0051 decisions 4.3 and 4.4) takes the name in one field, as the viewer's login does (<see cref="NameField"/>: <c>First Last</c> or <c>First.Last</c>, or one word for a single-name account), the password and the password again. A post that passes every check and whose two
     /// passwords agree is sent to the account service's <c>signup/create</c> with the browser's address; the answer is one of a fixed list of words and each has one sentence. A refusal shows the form again with a fresh
     /// token; a failure to get an answer is one <c>503</c> sentence that never says why. The names are not filled in again and the password never is.</item>
     /// </list>
-    /// <para><b>Approval</b> (stage 4, ADR 0051 decision 6): with <c>approval</c> in force the page also holds the form that asks to join (a name and, when the service says to, a note of up to 500 characters; no password).
+    /// <para><b>Approval</b> (ADR 0051 decision 6): with <c>approval</c> in force the page also holds the form that asks to join (a name and, when the service says to, a note of up to 500 characters; no password).
     /// Its answer is the <b>application code</b>, shown once on a page that is never stored, with how long the application waits and where to come back. <c>/signup/status</c> is a form of its own for that code (its own
     /// form token: one form's proves nothing for another): <c>waiting</c>, one sentence for everything that is not an approval, and, for an approved application, the name and the rest of the sign-up form, which the
     /// service finishes through <c>signup/create</c> with the same code. A name taken meanwhile ends the application, and the page says so and offers the form to apply again.</para>
@@ -60,7 +60,7 @@ namespace Halcyon.GridPages
         private static readonly string[] Methods = { "GET", "HEAD", "POST" };
 
         /// <summary>
-        /// What a field may hold before the pages forward it (review N4), in characters: far more than any account rule takes (a name is 32, a password 128, a code about 30, a note is cut at 500 by the service), so a real
+        /// What a field may hold before the pages forward it, in characters: far more than any account rule takes (a name is 32, a password 128, a code about 30, a note is cut at 500 by the service), so a real
         /// visitor never meets one, and little enough that the 16 KiB body of the account service's channel is never reached by a single field. A field past its bound gets the form's own sentence for it, not a call.
         /// </summary>
         public const int NameBound = NameField.PartBound;

@@ -134,7 +134,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// A LEAP conversation (brief 51 stage C): the first message names the viewer's reply pump and the LLLeap command pump; after that the driver posts requests (<c>{pump, data: {op, ..., reply, reqid}}</c>), each with a
+    /// A LEAP conversation: the first message names the viewer's reply pump and the LLLeap command pump; after that the driver posts requests (<c>{pump, data: {op, ..., reply, reqid}}</c>), each with a
     /// timeout, and subscribes to event pumps it made with <c>newpump</c>. One task reads the pipe and routes every message: a reply to the request its <c>reqid</c> names, an event to its subscriber's bounded queue, and anything else
     /// is counted and dropped. **A flood is bounded**: an event beyond a subscriber's queue, a reply nobody asked for and a message for a pump nobody listens to are dropped, and more than
     /// <see cref="MaxUnrequestedPerSecond"/> unrequested messages (every message that is not the reply to a request, whether it is kept or dropped) in any sliding second end the session.

@@ -56,7 +56,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// The range of density llSetPhysicsMaterial accepts, in kg/m^3: 0.1 to 22587 (a value outside it is refused). The maximum is Second Life's, measured at 30000; the minimum goes below Second Life's 1 so that
-        /// a helium balloon is less dense than the air (1.225): a body of 0.1 is finite and stable under the air model (ADR physics/0007 item 2, tested in stage 4 of brief 79a).
+        /// a helium balloon is less dense than the air (1.225): a body of 0.1 is finite and stable under the air model (ADR physics/0007 item 2).
         /// </summary>
         public const float MIN_DENSITY = 0.1f;
         public const float MAX_DENSITY = 22587.0f;
@@ -97,7 +97,7 @@ namespace Halcyon.Physics
         public int MaterialPreset { get; set; }
 
         // A value that is not finite (a NaN a script made with (float)"nan", which Utils.Clamp lets through, a stored or received infinity) never stays in a material: it becomes the default (wood's),
-        // so that no combine of friction or restitution, no mass and no gravity factor handed to Jolt can be NaN (brief 111, review: a NaN friction froze an avatar for good).
+        // so that no combine of friction or restitution, no mass and no gravity factor handed to Jolt can be NaN (review: a NaN friction froze an avatar for good).
         private const float DEFAULT_DENSITY = 600.0f, DEFAULT_STATIC_FRICTION = 0.5f, DEFAULT_DYNAMIC_FRICTION = 0.4f, DEFAULT_RESTITUTION = 0.5f;
 
         private float _density, _staticFriction, _dynamicFriction, _restitution, _gravityMultiplier;

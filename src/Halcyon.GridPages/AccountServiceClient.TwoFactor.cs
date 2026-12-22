@@ -41,7 +41,7 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
-    /// The calls of the two-factor part of the account page (ADR 0051 decisions 11 and 12, brief 123 item C5 stage 3). Every one carries the browser's session value and no account; a call that changes something carries the
+    /// The calls of the two-factor part of the account page (ADR 0051 decisions 11 and 12). Every one carries the browser's session value and no account; a call that changes something carries the
     /// visitor's address, and the password and code the resident typed. A key or a recovery code the service answers with is checked for its shape before the page prints it, and is never logged. The route exists only on a user
     /// server with <c>[TwoFactor] enabled</c>: its <c>404</c> is "absent", not a failure, and the pages then show nothing of two-factor login.
     /// </summary>

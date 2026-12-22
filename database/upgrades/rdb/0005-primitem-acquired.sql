@@ -1,4 +1,4 @@
--- Region upgrade 5: the time an item came to a prim (handoff brief 123 item B1b, ADR scripting/0005). The first script of a minor (10.1): it only adds.
+-- Region upgrade 5: the time an item came to a prim (ADR scripting/0005). The first script of a minor (10.1): it only adds.
 --
 -- One new column, the last of primitems, nullable, no default:
 --

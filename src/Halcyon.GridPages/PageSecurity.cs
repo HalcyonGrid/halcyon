@@ -115,7 +115,7 @@ namespace Halcyon.GridPages
 
         /// <summary>
         /// Once per process, when the account service is in use, <c>trusted_proxies</c> is empty and a visitor connects from a private address: that is a proxy the pages do not believe, so every visitor is counted under the
-        /// proxy's address and the limits that count by address (sign-up, the password asked again, refused exchanges, password reset) count a stranger's tries against everyone (review L5 of item C4, M1 of item C3). Names the key; never an address.
+        /// proxy's address and the limits that count by address (sign-up, the password asked again, refused exchanges, password reset) count a stranger's tries against everyone. Names the key; never an address.
         /// </summary>
         private static void AdviseAboutProxies(HttpContext context, GridPagesSettings settings)
         {

@@ -10,7 +10,7 @@ using Halcyon.Region.Framework.Interfaces;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The region's damage state: its combat settings, the clock health and invulnerability are read by, and the module that applies damage (handoff brief 123 item B6, ADR scripting/0010).</summary>
+    /// <summary>The region's damage state: its combat settings, the clock health and invulnerability are read by, and the module that applies damage (ADR scripting/0010).</summary>
     public partial class Scene
     {
         private RegionCombatSettings m_combatSettings = new RegionCombatSettings();

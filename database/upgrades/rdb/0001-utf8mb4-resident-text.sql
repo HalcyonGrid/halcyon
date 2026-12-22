@@ -1,4 +1,4 @@
--- Region database upgrade 1: resident text is utf8mb4 (brief 42; 10 columns in 4 tables).
+-- Region database upgrade 1: resident text is utf8mb4 (10 columns in 4 tables).
 --
 -- A resident's text is kept whole: the columns that hold it change from MySQL's three-byte utf8 (utf8mb3) to utf8mb4, so an
 -- emoji or any other character outside the Basic Multilingual Plane (four bytes) is stored instead of being cut at the first

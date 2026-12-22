@@ -5,7 +5,7 @@ using System.Threading;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// One in-process lock for each thing that can be sold once, an object (its group's id) or a parcel (its region and local id) (handoff brief 117, review finding F2). An object or a parcel belongs to one
+    /// One in-process lock for each thing that can be sold once, an object (its group's id) or a parcel (its region and local id). An object or a parcel belongs to one
     /// region process, so the lock covers what the database cannot: <b>re-check, charge, deliver and, when the delivery fails, reverse</b>, as one step, so a second buyer who asked while the first was between
     /// his charge and his delivery waits, then finds the thing sold and is not charged. It is held across inventory and storage calls on purpose and across no database row lock (the transfer takes and releases
     /// its own). A lock is dropped from the table when its last holder leaves, so the table does not grow with the number of objects ever sold. Re-entrant for the thread that holds it.

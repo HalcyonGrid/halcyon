@@ -69,19 +69,19 @@ namespace Halcyon.Region.Framework.Interfaces
 
 
         /// <summary>
-        /// The viewer's controls, forwarded to the region an avatar has just crossed into (ADR 0045 point 3, handoff brief 63c-2). Returns the HTTP status of the answer and the one word of its body, or 0 for none.
+        /// The viewer's controls, forwarded to the region an avatar has just crossed into (ADR 0045 point 3). Returns the HTTP status of the answer and the one word of its body, or 0 for none.
         /// A region of the previous minor has no such endpoint: it answers 400 (it reads the body as an agent update), a 404 is a proxy: neither is "epoch unknown".
         /// </summary>
         System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message);
 
         /// <summary>
-        /// The events that reached a script after its object crossed, forwarded to the region the object entered (handoff brief 109 Part 2). Returns the HTTP status and the one word of the answer, or 0 for none.
+        /// The events that reached a script after its object crossed, forwarded to the region the object entered. Returns the HTTP status and the one word of the answer, or 0 for none.
         /// Only sent to a region that acknowledged the crossing (<see cref="Halcyon.Framework.Communications.Messages.ScriptForwarding.AcknowledgementHeader"/>); a region of the previous minor has no such route.
         /// </summary>
         System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedScriptEvents(SimpleRegionInfo regionInfo, UUID objectId, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message);
 
         /// <summary>
-        /// A cancel or a query of a crossing to the region an avatar crossed into (ADR 0045 points 6 and 7, handoff brief 63c-3): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which this region
+        /// A cancel or a query of a crossing to the region an avatar crossed into (ADR 0045 points 6 and 7): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which this region
         /// (<paramref name="senderHandle"/>) sent. Only for a region that took the crossing's epoch. Returns the HTTP status and the one word of the answer, or 0 for none.
         /// </summary>
         System.Threading.Tasks.Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch);

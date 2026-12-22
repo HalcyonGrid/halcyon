@@ -56,7 +56,7 @@ TIMING_LINE = re.compile(r"^\s+(\S+)\s+(\d+)\s+(\d+\.\d)\s+(\d+\.\d)\s*$")
 
 
 def default_shards(cores):
-    """min(4, cores / 8), and at least 1: the shards' timing tests need CPU headroom (brief 60, question 1)."""
+    """min(4, cores / 8), and at least 1: the shards' timing tests need CPU headroom."""
     return max(1, min(4, (cores or 1) // 8))
 
 

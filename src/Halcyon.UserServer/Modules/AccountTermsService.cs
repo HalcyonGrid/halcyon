@@ -8,9 +8,9 @@ using Halcyon.Framework.Communications.Services;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>account/terms</c> of the account service (ADR 0051 decisions 8.7 and 11, handoff brief 123 items C2 and C4 stage 3): what the account page calls to show the terms an account accepted and to let it accept the current
+    /// <c>account/terms</c> of the account service (ADR 0051 decisions 8.7 and 11): what the account page calls to show the terms an account accepted and to let it accept the current
     /// version. The call is <c>{"action": "list"|"accept", "session": "...", "address": "...", "password": "...", "version": "..."}</c>: <b>the resident is the account the session value belongs to</b> (<see cref="AccountCaller"/>), no
-    /// field of the body names an account (review M2 of item C1), and accepting asks the password again (through the login throttle); listing asks none.
+    /// field of the body names an account, and accepting asks the password again (through the login throttle); listing asks none.
     /// <list type="bullet">
     /// <item><c>list</c>: <c>ok</c> with the version in force (absent when none), <c>accepted_current</c> and <c>history</c>, every version accepted newest first with <c>accepted</c> (seconds since the epoch) and <c>via</c> (<c>sign-up</c>, <c>login</c>, <c>account-page</c>).</item>
     /// <item><c>accept</c>: <c>version</c> is the version the resident saw (required; a body without one is <c>400</c>); another one than the version in force now is <c>stale</c>, answered before the password is asked and recording nothing. Otherwise records the current version with <c>via</c> 3 (accepting twice keeps the first time) and answers <c>ok</c> with the version; <c>no_terms</c> when there is no version to accept.</item>
@@ -40,7 +40,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (action == "list")
                 return List(resident.Account);
 
-            // The version the resident saw on the page: accepting is a deliberate act on a version, so a different one in force now is "stale" and nothing is recorded (review L7 of item C4). Said before the password is
+            // The version the resident saw on the page: accepting is a deliberate act on a version, so a different one in force now is "stale" and nothing is recorded. Said before the password is
             // asked, so a form that is out of date costs no try.
             if (!Text(body.Value, "version", out string seen) || seen == null)
                 return BadRequest();

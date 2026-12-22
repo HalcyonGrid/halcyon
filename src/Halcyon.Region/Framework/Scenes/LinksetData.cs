@@ -66,7 +66,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// A linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): up to 131072 bytes of pairs counted in UTF-8, a protected pair 32 bytes more, shared by the scripts of one
+    /// A linkset's key-value store (ADR scripting/0003): up to 131072 bytes of pairs counted in UTF-8, a protected pair 32 bytes more, shared by the scripts of one
     /// linkset and kept with its root. Held as its encoded buffer (Halcyon's one byte layout, version 1: one writer, one reader, one validator, so the database column, the Thoosa member, the XML
     /// element and the crossing bodies all carry the same bytes) and, from the first call that needs it, an array of the offsets of its pairs, so a read is a binary search over the names' bytes and
     /// a write is a splice of the buffer. One lock guards it; a serializer copies the bytes under the lock (<see cref="ToBytes"/>) and never holds it while it writes.

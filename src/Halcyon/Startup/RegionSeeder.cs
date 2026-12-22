@@ -33,7 +33,7 @@ namespace Halcyon.ApplicationPlugins.SeedRegion
     }
 
     /// <summary>
-    /// <c>[Startup] seed_oar</c> (handoff brief 32): on start-up a region loads a region archive into itself once, if it is empty, and never over content. The two rules, and what "empty" and "once" mean:
+    /// <c>[Startup] seed_oar</c>: on start-up a region loads a region archive into itself once, if it is empty, and never over content. The two rules, and what "empty" and "once" mean:
     /// <list type="bullet">
     /// <item>"Once": the marker file <c>seed/&lt;region UUID&gt;.done</c> under <see cref="Util.dataDir"/>. It is written after the archive's objects and terrain are in the region's store, never before, and never for a
     /// region that was skipped or failed. With the marker there, the archive is not even opened.</item>

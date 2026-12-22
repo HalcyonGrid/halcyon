@@ -178,7 +178,7 @@ ENTRYPOINT ["dotnet", "/app/Halcyon.InventoryServer.dll"]
 # It reads /config/inventoryserver.toml, and HALCYON__INVENTORYSERVER__* variables over it.
 
 
-# ---- the offline message service: instant messages for agents who are not logged in, ADR 0033, brief 37 ------------
+# ---- the offline message service: instant messages for agents who are not logged in, ADR 0033 ------------
 # Built on Halcyon.ServiceHost (docs/service-host.md). Internal: one port, which regions call and which is never published.
 
 FROM runtime AS halcyon-offlinemessages
@@ -194,7 +194,7 @@ ENTRYPOINT ["dotnet", "/app/Halcyon.OfflineMessages.dll"]
 # It reads /config/offlinemessages.toml, and HALCYON__OFFLINEMESSAGES__* variables over it.
 
 
-# ---- the grid pages: splash, terms, about, help, destinations and status, ADR 0033, brief 39 -----------------------
+# ---- the grid pages: splash, terms, about, help, destinations and status, ADR 0033 -----------------------
 # Built on Halcyon.ServiceHost (docs/service-host.md). Stateless (ADR 0032): run as many copies as you like behind a balancer.
 # 8009 serves viewers' and browsers' requests with no token (the pages are public): publish it behind a TLS-terminating proxy.
 
@@ -211,7 +211,7 @@ ENTRYPOINT ["dotnet", "/app/Halcyon.GridPages.dll"]
 # It reads /config/gridpages.toml, and HALCYON__GRIDPAGES__* variables over it; the page files are read from /config/pages unless content_dir says otherwise.
 
 
-# ---- the instant-message bridge: in-world IMs on a resident's phone, ADR messaging/0001, brief 41 --------------------
+# ---- the instant-message bridge: in-world IMs on a resident's phone, ADR messaging/0001 --------------------
 # Built on Halcyon.ServiceHost (docs/service-host.md). Shared-state (ADR 0032): run as many copies as you like; every copy connects to the XMPP
 # server as the same component. Internal: one port, which the regions call (the offline URLs, behind a secret in the path) and which is never
 # published. The XMPP server is a stock server this image does not contain (docs/in-world-messaging.md).

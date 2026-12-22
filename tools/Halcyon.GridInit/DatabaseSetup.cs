@@ -53,7 +53,7 @@ namespace Halcyon.GridInit
     /// written, logged or put in an exception. (hc-database is called with it as an argument in this process's memory, not on a command line another process could read.)</para>
     ///
     /// <para><b>The limited account</b> gets SELECT, INSERT, UPDATE and DELETE on the core schema, the region schema and, if asked, a website schema, and nothing else: no CREATE, ALTER, DROP,
-    /// INDEX, TRIGGER, EXECUTE, FILE, GRANT OPTION, no global privilege. That is what the Compose test grid has run on since brief 26 (<c>deploy/compose/config/mysql/10-halcyon-user.sh</c>) and what docs/database.md states.</para>
+    /// INDEX, TRIGGER, EXECUTE, FILE, GRANT OPTION, no global privilege. That is what the Compose test grid has run on (<c>deploy/compose/config/mysql/10-halcyon-user.sh</c>) and what docs/database.md states.</para>
     /// </summary>
     public sealed class DatabaseSetup
     {

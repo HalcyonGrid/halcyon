@@ -152,7 +152,7 @@ namespace Halcyon.Framework
             if (container == null)
             {
                 // Not a fault: a packet that cannot be split (a GenericStreamingMessage of 1.4 KB or more) is bigger than the biggest bucket and gets a plain array, which ReturnBytes
-                // lets go. Said at debug: at warning it was one line a packet, 4373 in a second for one region's override messages (handoff brief 123).
+                // lets go. Said at debug: at warning it was one line a packet, 4373 in a second for one region's override messages.
                 s_Log.DebugFormat("[ByteBufferPool] Not servicing request for {0} bytes", minSize);
 
                 //we cant service a request for this size

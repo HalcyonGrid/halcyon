@@ -10,7 +10,7 @@ namespace Halcyon.Framework.Communications.Services
     public sealed record IssuedResetCode(AccountOutcome Outcome, string Code, long Expires, IReadOnlyList<string> Lacking);
 
     /// <summary>
-    /// The password reset code an operator makes for a resident who cannot log in (ADR 0051 decision 9, brief 123 item C3 stage 1). It has the shape of an invitation code (<see cref="InviteCodes"/>: 20 characters of Crockford's
+    /// The password reset code an operator makes for a resident who cannot log in (ADR 0051 decision 9). It has the shape of an invitation code (<see cref="InviteCodes"/>: 20 characters of Crockford's
     /// base 32 from a cryptographic source, shown in four groups of five, taken back in any letter case with spaces or dashes anywhere) and is kept only as its SHA-256. One per account: a second replaces the first. It lasts
     /// <c>[PasswordReset] code_hours</c> hours (one to a week, a day unless the grid says otherwise). The rules of who may be given one are those of taking an account over, checked in the transaction that stores it
     /// (<see cref="PasswordResetStore.Issue"/>).

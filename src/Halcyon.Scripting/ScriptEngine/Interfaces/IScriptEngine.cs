@@ -69,7 +69,7 @@ namespace Halcyon.Scripting.Interfaces
 
         /// <summary>
         /// Post the answer to a request a script made (<c>http_response</c>, <c>dataserver</c>): to the object's scripts as <see cref="PostObjectEvent"/> does while the object is in the region, and, when it is not (it crossed
-        /// to another region, handoff brief 109 Part 2), to the requesting script alone: queued for it if it is still loaded, or forwarded to the region entered if it was unloaded for a crossing, and dropped otherwise.
+        /// to another region), to the requesting script alone: queued for it if it is still loaded, or forwarded to the region entered if it was unloaded for a crossing, and dropped otherwise.
         /// </summary>
         bool PostReplyEvent(uint localID, UUID itemID, EventParams parms);
 

@@ -19,7 +19,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Avatar.Profiles
 {
     /// <summary>
-    /// The capabilities <c>AgentProfile</c> and <c>UploadAgentProfileImage</c> (handoff brief 20 item 2, <c>docs/profiles.md</c>): how the current viewers read and write a profile instead of the
+    /// The capabilities <c>AgentProfile</c> and <c>UploadAgentProfileImage</c> (<c>docs/profiles.md</c>): how the current viewers read and write a profile instead of the
     /// <c>AvatarProperties*</c> messages and the web profile. They stand on the same logic as the UDP messages (<see cref="AvatarProfilesModule"/>: the same <c>UserService</c>, the same cleaning and
     /// bounds in <see cref="AvatarProfileRules"/>) and the same tables (<see cref="ProfileStore"/>), so a profile reads alike whichever way it was asked or written. The UDP messages stay.
     /// With <c>[AgentProfile] Enabled = false</c> neither capability is offered and a viewer falls back to them.

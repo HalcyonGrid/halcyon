@@ -1,4 +1,4 @@
--- Core upgrade 23: the approval queue of sign-up (ADR 0051 decisions 6 and 15, handoff brief 123 item C1 stage 4; docs/getting-in.md "Approval").
+-- Core upgrade 23: the approval queue of sign-up (ADR 0051 decisions 6 and 15; docs/getting-in.md "Approval").
 --
 -- A grid that lets people in by an operator's word keeps a queue: a stranger gives a name and a note, is shown a code once, and comes back to learn the answer. An application is NOT an account: it stores no password, no
 -- email address and no network address, and makes no `users` row. When an operator approves it, the user server turns the application's code into an invitation for that one name (a row of `signup_invites`, core

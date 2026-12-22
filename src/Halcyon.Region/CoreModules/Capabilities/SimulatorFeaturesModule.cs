@@ -62,7 +62,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         /// <summary>
         /// The module is shared by every region of the process, so each region's capability handler is made for its own scene: what a region
-        /// answers (its prim limits, its currency) is that region's, never the last region added (handoff brief 53 D2).
+        /// answers (its prim limits, its currency) is that region's, never the last region added.
         /// </summary>
         private readonly System.Collections.Generic.Dictionary<Scene, EventManager.RegisterCapsEvent> m_registrations = new System.Collections.Generic.Dictionary<Scene, EventManager.RegisterCapsEvent>();
 
@@ -224,13 +224,13 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 }
                 m_features["DynamicPathfindingEnabled"] = m_DynamicPathfindingEnabled;
                 m_features["AvatarHoverHeightEnabled"] = true;
-                // Bakes on Mesh (handoff brief 15): the viewer, told so, bakes eleven slots and sends all of them in AgentSetAppearance and the
+                // Bakes on Mesh: the viewer, told so, bakes eleven slots and sends all of them in AgentSetAppearance and the
                 // cached texture requests; the region stores them with the appearance and hands them to every observer (docs/bakes-on-mesh.md).
                 m_features["BakesOnMeshEnabled"] = true;
-                // PBR materials (handoff brief 17 stage d, ADR 0042 point 4): the viewer's own swatch preview of a material. The material editor and the PBR tab are offered by the UpdateMaterial*
-                // capabilities (llmaterialeditor.cpp, capabilitiesAvailable), not by this; GLTFEnabled is the glTF scene switch and is not announced. The terrain keys (PBRTerrainEnabled, PBRTerrainTransformsEnabled) are added by TerrainModifyRegionModule, together, only when the terrain path works (handoff brief 61).
+                // PBR materials (ADR 0042 point 4): the viewer's own swatch preview of a material. The material editor and the PBR tab are offered by the UpdateMaterial*
+                // capabilities (llmaterialeditor.cpp, capabilitiesAvailable), not by this; GLTFEnabled is the glTF scene switch and is not announced. The terrain keys (PBRTerrainEnabled, PBRTerrainTransformsEnabled) are added by TerrainModifyRegionModule, together, only when the terrain path works.
                 m_features["PBRMaterialSwatchEnabled"] = true;
-                // Animated mesh (handoff brief 15 session 2): the two limits Firestorm reads from this map (llagentbenefits.cpp and llviewerobject.cpp); announced only while the region does it.
+                // Animated mesh: the two limits Firestorm reads from this map (llagentbenefits.cpp and llviewerobject.cpp); announced only while the region does it.
                 if (m_animatedObjects.Enabled)
                 {
                     OSDMap animated = new OSDMap();
@@ -274,7 +274,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public void RegisterCaps(Scene scene, UUID agentID, Caps caps)
         {
             // The first SimulatorFeatures request of this agent's capabilities proves the viewer holds every capability the seed gave it (it requests this one after ModifyRegion): a region with
-            // a terrain material set then sends that agent alone one more handshake, which the viewer follows with a GET of the overrides (handoff brief 61, ADR 0043 point 5).
+            // a terrain material set then sends that agent alone one more handshake, which the viewer follows with a GET of the overrides (ADR 0043 point 5).
             int asked = 0;
             GenericHTTPMethod method = request =>
             {
@@ -341,7 +341,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         /// <summary>
         /// What a viewer in <paramref name="scene"/> is told: the process-wide features, with the region's own keys added to a copy of
-        /// <c>OpenSimExtras</c> as the request arrives (handoff brief 53). Nothing region-specific is kept in the shared map.
+        /// <c>OpenSimExtras</c> as the request arrives. Nothing region-specific is kept in the shared map.
         /// The prim limits are read from the scene now, because a region definition overrides the process setting and the owner can
         /// change either: <c>MinPrimScale</c> is the smallest size any part is ever given (<see cref="SceneObjectPart.MIN_PART_SCALE"/>),
         /// <c>MaxPrimScale</c> the region's non-physical maximum and <c>MaxPhysPrimScale</c> its physical one. Documented for Firestorm 7.2.5

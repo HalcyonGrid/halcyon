@@ -77,7 +77,7 @@ namespace Halcyon.SeedBuilder
 
             File.WriteAllText(Path.Combine(outputDirectory, "manifest.json"), JsonSerializer.Serialize(new { owner = SeedIds.TestAccount.ToString(), regions = manifest }, new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
-            // The map lab (handoff brief 107): an archive for each of its regions and its own manifest, beside the seed world's.
+            // The map lab: an archive for each of its regions and its own manifest, beside the seed world's.
             LabBuilt[] lab = LabBuild.Build(new ContentFiles(contentDirectory));
             foreach (LabBuilt region in lab)
             {

@@ -27,7 +27,7 @@ namespace Halcyon.AdminApi.Grid
     public sealed record LogoffResponse(bool LoggedOff);
 
     /// <summary>
-    /// <c>POST /v1/users/{id}/logoff</c> (ADR 0037, brief 43 stage 2; <c>sessions:write</c>), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice): the console's
+    /// <c>POST /v1/users/{id}/logoff</c> (ADR 0037; <c>sessions:write</c>), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice): the console's
     /// <c>logoff-user</c> by account id. It looks the account up, tells the region it is in (through the grid) to log it off and marks the agent offline. The user server is the process that knows where an
     /// account is; a region process kicks the agents it holds (<c>.../kick</c>). The audit line carries the account's id as <c>subject</c> and never the message.
     /// </summary>

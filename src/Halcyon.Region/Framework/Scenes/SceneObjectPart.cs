@@ -911,7 +911,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public bool ShouldSerializeImportedPhysicsShapeType() { return false; }
 
-        // Damage and health (handoff brief 123 item B6, ADR scripting/0010 points 4 and 17). Each is 0 on a new prim, which is "does nothing" and "has no health of its own"; a value of 0 is not stored.
+        // Damage and health (ADR scripting/0010 points 4 and 17). Each is 0 on a new prim, which is "does nothing" and "has no health of its own"; a value of 0 is not stored.
         private float m_damage;
         private int m_damageType;
         private float m_health;
@@ -1698,7 +1698,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// What the region database's <c>prims.ServerFlags</c> column holds for this prim: every bit but the two sit target bits. The four sit flag bits are stored, and so is a bit that a later 10.x minor
-        /// defines and this build does not know (it is read from the row with the others and written back, as Thoosa and the object XML keep it). The two sit target bits are not stored there, as before: the
+        /// defines and this build does not know (it is read from the row with the others and written back, as Thoosa and the object XML keep it). The two sit target bits are not stored there: the
         /// target's own columns say whether it is active, <see cref="PrepSitTargetFromStorage"/> derives the bits again on load, and a 10.0.x region would otherwise read them and revive a target that was removed.
         /// </summary>
         internal uint ServerFlagsForTheDatabase
@@ -3224,7 +3224,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// A collision an avatar hands on to its attachments, and to the objects registered for its collisions (a bot's controller): the scripts hear it, but it is the avatar's touch and not this object's, so it is
-        /// never a damage delivery and never kills an object that dies on a collision (review of the damage build, L2).
+        /// never a damage delivery and never kills an object that dies on a collision.
         /// </summary>
         internal void PhysicsCollisionForwarded(EventArgs e)
         {
@@ -5108,13 +5108,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void UpdateExtraParam(ushort type, bool inUse, byte[] data)
         {
-            // A face's PBR material is never taken from a client (the viewer does not send it; handoff brief 17, ADR 0042 point 1): it changes nothing, so nothing is
+            // A face's PBR material is never taken from a client (the viewer does not send it, ADR 0042 point 1): it changes nothing, so nothing is
             // copied, marked for backup or sent to viewers.
             if (type == PrimitiveBaseShape.RenderMaterialParamType)
                 return;
 
             // The shape is copied, the copy changed and the copy assigned; GltfMaterialService changes the shape in place under its own lock. One lock for both (from the copy to the assignment, nothing called out
-            // of the region under it), or a material or override applied between the copy and the assignment is reported applied and then lost (brief 17 review, finding 6).
+            // of the region under it), or a material or override applied between the copy and the assignment is reported applied and then lost.
             bool wasAnimated;
             lock (m_parentGroup?.Scene?.GltfMaterials?.ShapeLock ?? m_extraParamLock)
             {
@@ -5258,7 +5258,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The density, friction, restitution and gravity multiplier of the viewer's physics edit, applied to this prim alone, as the shape type is (the block describes the selected prim, brief 78;
+        /// The density, friction, restitution and gravity multiplier of the viewer's physics edit, applied to this prim alone, as the shape type is (the block describes the selected prim;
         /// decision 10 of ADR physics/0007: the panel sets all four, not the restitution only). The ranges and refusals are llSetPhysicsMaterial's: a density outside Material.MIN_DENSITY to
         /// MAX_DENSITY refuses the whole material change (the shape type, applied by the caller, stays), friction and gravity are brought into their ranges by the physics layer. A value equal to
         /// the prim's own is no change (the viewer sends back what the physics-data query showed it with every edit of the shape type, and a preset must not become a custom material by it).
@@ -5291,7 +5291,7 @@ namespace Halcyon.Region.Framework.Scenes
                     Density = block.Density,
                     GravityMultiplier = block.GravityMultiplier,
                     MaterialPreset = MaterialDesc.NO_PRESET
-                }, false, changes);   // this prim alone, as its shape type: the block describes the selected prim (brief 78)
+                }, false, changes);   // this prim alone, as its shape type: the block describes the selected prim
         }
 
         public void UpdatePrimFlags(bool UsePhysics, bool IsTemporary, bool IsPhantom, bool IsVD,
@@ -5789,7 +5789,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// The first rez after a transfer: the part gets the permissions of the item it was rezzed from
         /// (<see cref="FirstRezPermissions"/>, ADR inventory/0002 point 12), and its contents their own next-owner
-        /// permissions, as before.
+        /// permissions.
         /// </summary>
         public void ApplyItemPermissionsAfterTransfer(uint itemBase, uint itemCurrent, bool slam, uint itemEveryone, uint itemNext, bool coalesced = false)
         {

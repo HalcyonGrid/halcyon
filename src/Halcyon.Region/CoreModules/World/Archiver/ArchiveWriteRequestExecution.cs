@@ -103,7 +103,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             m_log.InfoFormat("[ARCHIVER]: Added region settings to archive.");
 
-            // The region's extended environment (brief 16): its own entry, so a reader that does not know it never mistakes it for region settings.
+            // The region's extended environment: its own entry, so a reader that does not know it never mistakes it for region settings.
             string environment = m_scene.RequestModuleInterface<IExtEnvironment>()?.ExportRegionEnvironment();
             if (environment != null)
             {
@@ -111,7 +111,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 m_log.InfoFormat("[ARCHIVER]: Added the region's environment to archive.");
             }
 
-            // The region's terrain PBR materials (brief 61, ADR 0043 point 9): their own entry, only when the region has a set or an override.
+            // The region's terrain PBR materials (ADR 0043 point 9): their own entry, only when the region has a set or an override.
             string terrainMaterials = TerrainMaterialArchive.Write(m_scene.TerrainMaterials.Ids(), m_scene.TerrainMaterials.Overrides());
             if (terrainMaterials != null)
             {

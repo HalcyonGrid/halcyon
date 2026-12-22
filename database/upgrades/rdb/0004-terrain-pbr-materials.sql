@@ -1,4 +1,4 @@
--- Region upgrade 4: the region's terrain PBR materials (handoff brief 61, ADR 0043 point 1).
+-- Region upgrade 4: the region's terrain PBR materials (ADR 0043 point 1).
 --
 -- One new table, utf8mb4 with utf8mb4_unicode_520_ci from the start:
 --
@@ -16,11 +16,11 @@
 -- step of their own was made (AGENTS.md rule 16). Each adds nullable columns to prims, last in the table, looked up in information_schema first, so the script is safe to run twice and a database made
 -- from the base dump already has them; no value is written by this script, and a region of an earlier build writes prims by a named column list and leaves them as they were:
 --
---   LinksetData   (handoff brief 105 batch S2-1, ADR scripting/0003 point 10) the encoded store of a linkset (Halcyon's byte layout, version 1; at most 262,145 bytes), on the row of the linkset's
+--   LinksetData   (ADR scripting/0003 point 10) the encoded store of a linkset (Halcyon's byte layout, version 1; at most 262,145 bytes), on the row of the linkset's
 --                 root prim only (the row whose UUID equals its SceneGroupID) and NULL on every other row. NULL means an empty store. A region reads it from the root's row only and checks every
 --                 byte; a value that fails a check is dropped whole, with one log line, and the object loads with an empty store.
 --
---   RezzerKey     (handoff brief 105 batch S1-4) binary(16): the key of the object or avatar that rezzed the object (llDetectedRezzer, OBJECT_REZZER_KEY), the 16 bytes of the UUID, on the
+--   RezzerKey binary(16): the key of the object or avatar that rezzed the object (llDetectedRezzer, OBJECT_REZZER_KEY), the 16 bytes of the UUID, on the
 --   StartString   root's row only. StartString is varbinary(1024): the UTF-8 bytes of the string the object was rezzed with (REZ_PARAM_STRING, llGetStartString), at most 1024, on the root's
 --                 row only. NULL means none for each. Both are bytes, not text: no collation applies. A region reads each from the root's row only; a key that is not 16 bytes, or a string that
 --                 is over the limit or not UTF-8, is dropped alone, with one log line that names no text.

@@ -855,7 +855,7 @@ namespace Halcyon.InventoryServer
         }
 
         /// <summary>
-        /// A new settings item (a sky, water or day cycle, brief 16) from a viewer's item LLSD: asset type 56, inventory type 25, the sub type in the low byte of the flags (0 sky, 1 water, 2 day
+        /// A new settings item (a sky, water or day cycle) from a viewer's item LLSD: asset type 56, inventory type 25, the sub type in the low byte of the flags (0 sky, 1 water, 2 day
         /// cycle). Whatever asset the request names, the item is given the default asset of its kind, as the UDP <c>CreateInventoryItem</c> gives it; the settings are uploaded afterwards through the
         /// settings capability. Any other kind of item is not created through AIS and is refused.
         /// </summary>

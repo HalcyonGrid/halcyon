@@ -1,4 +1,4 @@
--- Core upgrade 15: the remote console's two scopes are removed (handoff brief 43 stage 5, ADR 0019 Amendment 2, ADR 0037 decision 14).
+-- Core upgrade 15: the remote console's two scopes are removed (ADR 0019 Amendment 2, ADR 0037 decision 14).
 --
 -- The admin API has no console routes any more: every operator task has a typed route with a scope of its own, and the local console is the developer's tool at a terminal. The two
 -- scopes that guarded the console, `console:execute` (which was equivalent to every other scope) and `console:read`, are no longer scopes: no route asks for either and no account may

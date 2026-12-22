@@ -24,7 +24,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The destination path of <c>llGiveAgentInventory</c> (brief 123 item B3, SECURITY: what a script may put into another resident's inventory, and where). Pure: it reads the folders it is given and changes
+    /// The destination path of <c>llGiveAgentInventory</c> (SECURITY: what a script may put into another resident's inventory, and where). Pure: it reads the folders it is given and changes
     /// nothing. The wiki's rules: levels are separated by "|", the path has at most four folders, a folder that exists is reused and one that does not is made, and some system folders (the trash is the
     /// wiki's example) are never filled. Halcyon's reading of "some": the folders that hold what a viewer or the region manages for itself (trash, calling cards, lost and found, favorites, the current outfit,
     /// the outfits, the received items), the names a viewer reserves (Outbox, Marketplace Listings) and the root's own name, and every name that begins with <c>#RLV</c> (a viewer treats the folder of that name at the root as

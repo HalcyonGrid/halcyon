@@ -23,13 +23,13 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The region's four terrain PBR materials and the overrides of the four slots, in memory and in their one row (handoff brief 61 stage T2, ADR 0043 points 1 and 3; model:
+    /// The region's four terrain PBR materials and the overrides of the four slots, in memory and in their one row (ADR 0043 points 1 and 3; model:
     /// <see cref="GltfMaterialService"/>). Loaded when the region starts and <b>never read per request</b>; the one writer of the row of <c>region_terrain_materials</c> (the store first, then the
     /// memory swapped: a store failure leaves the memory as it was and is reported to the caller). A change that changes nothing writes nothing. It holds <b>no permission and no
     /// asset rule</b>: whoever calls it has checked who may and which assets (<see cref="MaterialAssetUse.MayNameOnLand"/>). It never touches <c>regionsettings</c>: the legacy terrain textures
     /// are the region's own and never hold a material id.
     /// <para>
-    /// Two locks, as <c>EnvironmentState</c> has (review of brief 61 stage b). <c>m_lock</c> guards the published state and a reader holds it for a copy, never across a store write: the handshake of every
+    /// Two locks, as <c>EnvironmentState</c> has. <c>m_lock</c> guards the published state and a reader holds it for a copy, never across a store write: the handshake of every
     /// login and every broadcast and the <c>ModifyRegion</c> GET read here, and a slow database must not stall them. <c>m_writeLock</c> serialises the changes (and <see cref="Load"/>, so a reload cannot
     /// interleave with a write: a change that started from the state a reload replaced cannot publish over it): a change reads the state it starts from, prepares the new state, writes the store with no
     /// reader waiting and only then publishes under <c>m_lock</c>. A change is visible only after it is stored; a store failure publishes nothing.

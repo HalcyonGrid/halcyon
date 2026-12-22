@@ -1,5 +1,5 @@
 //
-// The pace a body held by a move target is going at (brief 123 item A5, stage C6 item 1; ADR 0050 point 13). A body that a script holds with llMoveToTarget is pulled towards the target by the
+// The pace a body held by a move target is going at (ADR 0050 point 13). A body that a script holds with llMoveToTarget is pulled towards the target by the
 // move-target model, and its velocity at any one step is that pull's sawtooth plus whatever the step met (a rider's step, a contact at a region line). When such a body is suspended for a crossing, the
 // reading of the last step is what the last update of the region left carries, what a viewer moves the body on by for the 100 ms or so of silence, and what the region entered resumes it with. Taken
 // from one step it was once 0.8 m/s for a platform going at 2, with a sideways and an upward part: the platform seen to jerk. The pace of the body is what it covered over the tenth of a second before the last

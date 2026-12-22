@@ -8,7 +8,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The region's side of settings items (handoff brief 16, docs/environment.md): the items an agent's inventory and an object's contents hold that carry a sky, a water or a day cycle.</summary>
+    /// <summary>The region's side of settings items (docs/environment.md): the items an agent's inventory and an object's contents hold that carry a sky, a water or a day cycle.</summary>
     public partial class Scene
     {
         /// <summary>The settings item (asset type 56, inventory type 25) in the agent's inventory that the agent may change, or false. The viewer is told why when there is a reason it can act on.</summary>

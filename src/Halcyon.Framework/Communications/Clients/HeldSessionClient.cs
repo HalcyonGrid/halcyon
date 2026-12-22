@@ -8,7 +8,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Communications.Clients
 {
     /// <summary>
-    /// A region's two calls to the user server about a held avatar (ADR 0048 points 5 and 6, A8 stage 4): <c>agent_held</c>, when a region holds an avatar whose viewer is late, and
+    /// A region's two calls to the user server about a held avatar (ADR 0048 points 5 and 6): <c>agent_held</c>, when a region holds an avatar whose viewer is late, and
     /// <c>agent_session_ended</c>, when the region ends the held session. Each carries the grid key in the <c>Authorization</c> header, which the user server checks before it reads the body.
     /// A user server of 10.0.x answers a fault (or a <c>404</c>): that and every other failure to ask is "no answer", never an exception, and the region carries on.
     /// </summary>

@@ -1390,7 +1390,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// true if settings were loaded successfully, false otherwise
         /// </returns>
         /// <summary>
-        /// The region's terrain PBR materials from the archive (handoff brief 61 stage T4, ADR 0043 point 9). Only the first entry is read (a warning names how many were left out), checked <b>whole</b>
+        /// The region's terrain PBR materials from the archive (ADR 0043 point 9). Only the first entry is read (a warning names how many were left out), checked <b>whole</b>
         /// (<see cref="TerrainMaterialArchive.TryRead"/>, then each of the four ids stored, of type 57 and passing the checker, and on a filtered load named by the whitelist), before anything is applied: a bad
         /// entry is logged (a reason class, never its content) and left out, the region's terrain materials stay as they were and the load goes on. The agent's asset rule does not apply: an archive is the
         /// operator's, as an environment is. A valid entry replaces the set and the overrides together and the agents are told. <b>An archive with no entry</b> whose settings replace the region's
@@ -1429,7 +1429,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     }
 
                     // The archive's settings replace the region's legacy textures (ADR 0043 point 9): a set the region held would hide them from every viewer, so a bad entry is treated as no entry and the
-                    // set is cleared (owner decision, 2026-11-21). The load does not fail.
+                    // set is cleared. The load does not fail.
                     change = terrain.Clear();
                     if (change == TerrainChange.Failed)
                         m_log.WarnFormat("[ARCHIVER]: The terrain materials of the archive were left out ({0}) and the terrain materials of region {1} could not be cleared.", reason, m_scene.RegionInfo.RegionName);

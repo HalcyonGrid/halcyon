@@ -14,7 +14,7 @@ using Halcyon.Framework;
 namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>
-    /// The legacy offline protocol, the one the website toolkit's offline page speaks and the one <c>OfflineMessageURL</c> keeps (brief 37 decision 23): <c>POST text/xml</c> to
+    /// The legacy offline protocol, the one the website toolkit's offline page speaks and the one <c>OfflineMessageURL</c> keeps: <c>POST text/xml</c> to
     /// <c>&lt;url&gt;/SaveMessage/</c> with a serialised <see cref="GridInstantMessage"/> and a <c>&lt;boolean&gt;</c> reply, and to <c>&lt;url&gt;/RetrieveMessages/</c> with the agent's id
     /// (<c>&lt;UUID&gt;&lt;Guid&gt;...</c>) and an <c>ArrayOfGridInstantMessage</c> reply. The bytes on the wire are what the module sent through
     /// <c>SynchronousRestObjectPoster</c>; what is new is a timeout (the old call had none, so the .NET default of 100 seconds applied) and that nothing blocks a thread.

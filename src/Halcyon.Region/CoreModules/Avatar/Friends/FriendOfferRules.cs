@@ -20,7 +20,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
     }
 
     /// <summary>
-    /// The rules for taking a friendship offer in and answering one (<c>docs/invitations.md</c>, the review of brief 20 session B), apart from the module so that they are tested with no scene and no
+    /// The rules for taking a friendship offer in and answering one (<c>docs/invitations.md</c>), apart from the module so that they are tested with no scene and no
     /// database: the offer rate of an agent, the recipient being an account, and an accepted offer that is put back when what it should have done fails.
     /// </summary>
     public sealed class FriendOfferRules

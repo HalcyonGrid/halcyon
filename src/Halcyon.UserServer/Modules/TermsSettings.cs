@@ -6,7 +6,7 @@ using Halcyon.Framework.Communications.Services;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>[Terms]</c> as the user server reads it (ADR 0051 decisions 2 and 8, brief 123 item C2): where the terms are asked (<c>require</c>, any of <c>signup</c> and <c>login</c>; empty is off, which is the default), the
+    /// <c>[Terms]</c> as the user server reads it (ADR 0051 decisions 2 and 8): where the terms are asked (<c>require</c>, any of <c>signup</c> and <c>login</c>; empty is off, which is the default), the
     /// version in force while there is no <c>terms_version</c> row of <c>gridsettings</c> (<c>version</c>), and the grid's own text for a <c>tos</c> answer (<c>login_message</c>). An unknown word or a version outside the rule
     /// stops the start and names the key, never what was typed. That <c>require</c> needs a version is checked where the version is known (<see cref="AccountTerms"/>), because the row may supply it.
     /// </summary>

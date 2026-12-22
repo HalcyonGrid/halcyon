@@ -1,5 +1,5 @@
 // Token types of the LSL AST, with the numbers LSL.g (ANTLR 3) gave them: the semantic passes
-// and the emitter test them, and syntax errors name them (brief 22). Copied from the last generated
+// and the emitter test them, and syntax errors name them. Copied from the last generated
 // LSLParser.cs when LSL.g was removed; Lsl.g4's tokens are mapped onto these by name.
 namespace Halcyon.Phlox.Compiler
 {

@@ -12,7 +12,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// What one <c>texturedetail</c> message learns of an asset (handoff brief 61 stage T2, ADR 0043 point 3): each distinct id is read through the asset store <b>once</b> for the message, no cache
+    /// What one <c>texturedetail</c> message learns of an asset (ADR 0043 point 3): each distinct id is read through the asset store <b>once</b> for the message, no cache
     /// (rule 7: nothing is kept past the message), and the classification (is it a material?) and the asset rule (is it a stored, checked material?) share that one read. <see cref="Read"/> throws when the
     /// read <b>failed</b>, as opposed to the store answering that the asset is not there: the caller refuses the whole message, so that an outage never makes four materials into four "textures".
     /// </summary>
@@ -73,7 +73,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// What one <c>llSetGroundTexture</c> call asks for, parsed and checked for its types by the script layer (brief 123 item B2): the id each of the four slots is to have (the null id for the default), the
+    /// What one <c>llSetGroundTexture</c> call asks for, parsed and checked for its types by the script layer: the id each of the four slots is to have (the null id for the default), the
     /// low and high height of each corner (south-west, north-west, south-east, north-east, as the Terrain tab's corners are numbered), and the scale, rotation and offset of each slot's textures.
     /// </summary>
     public sealed class ScriptTerrainChange
@@ -139,7 +139,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
     }
 
-    /// <summary>The region's side of the terrain's PBR materials (handoff brief 61 stage T2, ADR 0043 points 3 and 4): the asset reads and the asset rule one <c>texturedetail</c> message makes.</summary>
+    /// <summary>The region's side of the terrain's PBR materials (ADR 0043 points 3 and 4): the asset reads and the asset rule one <c>texturedetail</c> message makes.</summary>
     public partial class Scene
     {
         /// <summary>
@@ -189,7 +189,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Applies what one <c>llSetGroundTexture</c> call asks for, decided as a whole (brief 123 item B2): the legacy textures and the heights of the region's settings, the material set and the overrides of the
+        /// Applies what one <c>llSetGroundTexture</c> call asks for, decided as a whole: the legacy textures and the heights of the region's settings, the material set and the overrides of the
         /// four slots, with the rules of the Terrain tab's <c>texturedetail</c> message and <b>one more</b>: the ground is textures or materials, never a mixture (a viewer draws a mixture grey). The permission
         /// and the rate limit are the caller's, as they are for that message. A slot named with the null key is the default (<see cref="RegionSettings.DEFAULT_TERRAIN_TEXTURE_1"/>, or the blank material while the
         /// ground is a set of materials); an id is a material when the asset store holds a type 57 asset of that id, a texture otherwise.
@@ -384,7 +384,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The rule for which material assets a terrain slot may name, for one message (<see cref="MaterialAssetUse.MayNameOnLand"/>): wired to the probe's shared read and nothing else. Brief 98: no inventory
+        /// The rule for which material assets a terrain slot may name, for one message (<see cref="MaterialAssetUse.MayNameOnLand"/>): wired to the probe's shared read and nothing else: no inventory
         /// or library read, so no agent and no budget; the permission to change the terrain is the caller's (<c>CanIssueEstateCommand</c>).
         /// </summary>
         public MaterialAssetUse NewTerrainMaterialAssetUse(TerrainAssetProbe probe)

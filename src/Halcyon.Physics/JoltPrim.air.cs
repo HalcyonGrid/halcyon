@@ -314,7 +314,7 @@ namespace Halcyon.Physics
                 System.Numerics.Vector3 r = System.Numerics.Vector3.Transform(f.Centre, rotation) + position - centre;
                 System.Numerics.Vector3 n = System.Numerics.Vector3.Transform(f.Normal, rotation);
 
-                // a face whose centre is under the sea feels seawater, against the water's own velocity there (both drags of the sea, item 4; Jolt's are in ApplySea)
+                // a face whose centre is under the sea feels seawater, against the water's own velocity there (both drags of the sea, Jolt's are in ApplySea)
                 System.Numerics.Vector3 faceAt = centre + r;
                 bool wet = sea.Contains(faceAt);
                 if (wet ? !liquidDrag : !airDrag) continue;   // a face feels the medium it is in only while that medium's drag bit is set
@@ -440,7 +440,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// Sets a control on the simulation thread, as every other property of the body is set. A control set while the body is not physical is kept for the day it is (as a scripted buoyancy is), and
-        /// the object is asked to be saved either way, so that a restart before anything else saves the group does not lose it (brief 82, review finding F19).
+        /// the object is asked to be saved either way, so that a restart before anything else saves the group does not lose it.
         /// </summary>
         private void SetControl(Action apply, bool refreshGravityAndDamping)
         {

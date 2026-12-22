@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The account page's two-factor forms (ADR 0051 decisions 11 and 12, brief 123 item C5 stage 3). Six <c>POST</c> paths under <c>/account/two-factor/</c>, each a
+    /// The account page's two-factor forms (ADR 0051 decisions 11 and 12). Six <c>POST</c> paths under <c>/account/two-factor/</c>, each a
     /// <see cref="Halcyon.ServiceHost.TokenExemptionMode.Session"/> route of the host, each admitted as the other account forms are (<see cref="AccountEndpoints.Admit"/>: the origin, the session, the one anti-forgery value) and then:
     /// <list type="bullet">
     /// <item><c>begin</c>: the password. The answer is the one page that shows the key, as text in groups of four and as an <c>otpauth://</c> link, once; it is <c>no-store</c>, and nothing afterwards shows the key again (a reload asks the

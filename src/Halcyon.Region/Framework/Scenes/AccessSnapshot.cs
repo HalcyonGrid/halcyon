@@ -132,10 +132,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The region this is a snapshot of: the one that made it.</summary>
         public ulong RegionHandle { get; init; }
 
-        /// <summary>The moment the region started, in UTC ticks: a snapshot of a later start replaces one of an earlier (stage C3).</summary>
+        /// <summary>The moment the region started, in UTC ticks: a snapshot of a later start replaces one of an earlier.</summary>
         public long StartedUtcTicks { get; init; }
 
-        /// <summary>A number that only rises within one start of the region (stage C3).</summary>
+        /// <summary>A number that only rises within one start of the region.</summary>
         public long Sequence { get; init; }
 
         /// <summary>The direction from the region that made this to the neighbour it is for, -1, 0 or 1 on each axis, not both 0: the band faces that way.</summary>

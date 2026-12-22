@@ -1,6 +1,6 @@
 {
   "name": "fall-low",
-  "purpose": "A fall ladder for the owner's Card 39: from each rung of 0.5, 1, 1.5, 2 m the avatar turns flight off from a hover and the Card 36 probe records every animation it is playing, its height and speed to the landing and after; three drops with no key per rung, and one with the forward key held at touchdown on some rungs. The probe raises the avatar to each rung after the owner confirms the landing spot. The driver turns flight off and holds forward for the held drops.",
+  "purpose": "A fall ladder: from each rung of 0.5, 1, 1.5, 2 m the avatar turns flight off from a hover and the flight probe records every animation it is playing, its height and speed to the landing and after; three drops with no key per rung, and one with the forward key held at touchdown on some rungs. The probe raises the avatar to each rung after the owner confirms the landing spot. The driver turns flight off and holds forward for the held drops.",
   "grids": [
     "halcyon",
     "sl"
@@ -13,7 +13,7 @@
   "course": [],
   "viewer_settings": {},
   "prerequisites": [
-    "Wear the Card 36 flight probe (the script of Card 39) and let it report ready. Disable animation overriders and flight assists. Use the same viewer and settings on both grids.",
+    "Wear the flight probe and let it report ready. Disable animation overriders and flight assists. Use the same viewer and settings on both grids.",
     "This course leaves the usual 10 m test space: the drops are straight down from a hover, over clear and level ground or a broad solid prim, inside one region. Before each confirmation stand still on the landing surface with flight off. Check the landing area and clear space overhead."
   ],
   "steps": [

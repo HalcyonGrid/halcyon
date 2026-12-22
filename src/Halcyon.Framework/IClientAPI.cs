@@ -335,7 +335,7 @@ namespace Halcyon.Framework
         int matureLevel, bool restrictPushObject, bool allowParcelChanges);
 
 
-    /// <summary>The estate tools' <c>texturedetail</c> message as one event (handoff brief 61, ADR 0043 point 3): the parsed entries, a slot (0 to 3) and an id each, never more than four and no null id.</summary>
+    /// <summary>The estate tools' <c>texturedetail</c> message as one event (ADR 0043 point 3): the parsed entries, a slot (0 to 3) and an id each, never more than four and no null id.</summary>
     public delegate void SetEstateTerrainDetailTextures(IClientAPI remoteClient, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<int, UUID>> textures);
 
     public delegate void SetEstateTerrainTextureHeights(IClientAPI remoteClient, int corner, float lowVal, float highVal
@@ -879,7 +879,7 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// Ends the viewer's session through this circuit with <paramref name="message"/> (a <c>KickUser</c>), <b>whether or not the presence is a root here</b>. <see cref="Kick"/> says nothing to a child presence,
-        /// because a child's viewer is in another region; this is for a viewer that is still attached to a region that no longer simulates its avatar (a crossing that could not be finished: handoff brief 63c-3).
+        /// because a child's viewer is in another region; this is for a viewer that is still attached to a region that no longer simulates its avatar (a crossing that could not be finished).
         /// </summary>
         void KickEvenIfChild(string message);
         
@@ -928,7 +928,7 @@ namespace Halcyon.Framework
         void SendObjectAnimation(UUID objectId, UUID[] animIDs, int[] seqs);
 
         /// <summary>
-        /// Sends a <c>GenericStreamingMessage</c> (handoff brief 17 stage e): a method number and its data. Halcyon sends one method, <c>0x4175</c>, a prim's PBR material overrides
+        /// Sends a <c>GenericStreamingMessage</c>: a method number and its data. Halcyon sends one method, <c>0x4175</c>, a prim's PBR material overrides
         /// (<c>GltfOverrideMessage.Encode</c>); the data is at most 7168 bytes then, the viewer's buffer.
         /// </summary>
         void SendGenericStreamingMessage(ushort method, byte[] data);

@@ -130,7 +130,7 @@ namespace Halcyon.Framework
         /// <summary>
         /// The address a viewer reaches this region at when a proxy terminates TLS for it (<c>[Network] public_url</c>, ADR 0030), <c>scheme://host[:port]</c>
         /// with no trailing slash; null when the region has none. A region's own is set at start-up; a neighbour's is what the grid server stored for it
-        /// (<c>public_uri</c>, stage 2 of handoff brief 31) or what the region that sent a remote presence knew. Never used for a call from one Halcyon
+        /// (<c>public_uri</c>) or what the region that sent a remote presence knew. Never used for a call from one Halcyon
         /// process to another: that is <see cref="InsecurePublicHTTPServerURI"/>. It arrives from peers, so the setter holds it to the rule of the setting
         /// (<see cref="PublicUrlSetting"/>) and takes anything else as none.
         /// </summary>
@@ -360,7 +360,7 @@ namespace Halcyon.Framework
         public string regionSecret = UUID.Random().ToString();
 
         // The largest prim in metres on any axis, from the region definition; 0 = not set, and the region process's [Startup] setting applies (Scene).
-        // Never the prim COUNT limit (m_primLimit, below): they were one number until brief 65.
+        // Never the prim COUNT limit (m_primLimit, below): the two are different numbers.
         private int m_maxPrimSize = 0;
         private int m_maxPhysPrimSize = 0;
         private bool m_clampPrimSize = false;

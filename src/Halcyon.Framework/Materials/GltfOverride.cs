@@ -7,7 +7,7 @@ namespace Halcyon.Framework.Materials
 {
     /// <summary>
     /// One face's texture transform override (the viewer's <c>ti</c> entry, <c>LLGLTFMaterial::applyOverrideLLSD</c>): an optional offset pair, an optional scale pair and an
-    /// optional rotation. Absent means "not overridden"; an explicit zero is present (handoff brief 17 stage a, ADR 0042 point 1). The field numbers are a stored format and are
+    /// optional rotation. Absent means "not overridden"; an explicit zero is present (ADR 0042 point 1). The field numbers are a stored format and are
     /// never reused (ADR thoosa/0001).
     /// </summary>
     [ProtoContract]
@@ -60,7 +60,7 @@ namespace Halcyon.Framework.Materials
     }
 
     /// <summary>
-    /// A face's PBR material override (handoff brief 17 stage a, ADR 0042 point 1): the values a face overrides on its glTF material, each optional, with the viewer's
+    /// A face's PBR material override (ADR 0042 point 1): the values a face overrides on its glTF material, each optional, with the viewer's
     /// own meaning (<c>LLGLTFMaterial::getOverrideLLSD</c> and <c>applyOverrideLLSD</c>). A Halcyon record, never the client's text: a record read from anywhere passes
     /// <see cref="Normalise"/> before it is kept or sent.
     ///

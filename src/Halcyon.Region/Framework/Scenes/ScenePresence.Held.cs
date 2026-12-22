@@ -14,7 +14,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// A held avatar (ADR 0048 points 2, 3, 4 and 10; A8 stage 1): from the acceptance of an acknowledged ride whose vehicle is here until its viewer takes it over, the rider's avatar is a <b>root</b> of this region,
+    /// A held avatar (ADR 0048 points 2, 3, 4 and 10): from the acceptance of an acknowledged ride whose vehicle is here until its viewer takes it over, the rider's avatar is a <b>root</b> of this region,
     /// seated on its seat and shown to the other viewers, whose <see cref="ControllingClient"/> is a <see cref="HeldClient"/> of the region's own: every send to "the avatar's client" goes nowhere, nothing comes from it,
     /// and instant messages are kept. The viewer's own circuit (the neighbour circuit the presence had as a child) is <b>parked</b>: kept by the presence, its circuit open, detached from the presence's events but for the
     /// viewer's <c>CompleteAgentMovement</c>, which takes the avatar over (<see cref="TakeOverHeld"/>): the parked client is the avatar's client again and the viewer-facing half of an arrival runs, with nothing changed
@@ -30,7 +30,7 @@ namespace Halcyon.Region.Framework.Scenes
             public uint Epoch;
             public ulong Chain;
             public ulong Sender;
-            /// <summary>The region the viewer was last live in before the ride was first held (ADR 0048 point 6, the owner's answer of 2026-12-08): this hold's sender when the ride was first held here, the entry's word otherwise, carried unchanged at every hop. 0: not known (the entry came from a region that does not carry it), and the 30 s end asks <see cref="Sender"/> as it always did.</summary>
+            /// <summary>The region the viewer was last live in before the ride was first held (ADR 0048 point 6): this hold's sender when the ride was first held here, the entry's word otherwise, carried unchanged at every hop. 0: not known (the entry came from a region that does not carry it), and the 30 s end asks <see cref="Sender"/>.</summary>
             public ulong FirstRegion;
             /// <summary><see cref="ProvisionalClock"/>: the first acceptance plus <see cref="HeldRules.Timeout"/>. A retry does not move it (ADR 0048 point 6: at most 30 s from the first acceptance).</summary>
             public long DeadlineMilliseconds;
@@ -486,7 +486,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Claims the removal of this presence, once (the review of A8 stage 1: one end, one count). A held avatar whose session is not ending is kept, and the removal is read as its parked circuit closing; a change of
+        /// Claims the removal of this presence, once (one end, one count). A held avatar whose session is not ending is kept, and the removal is read as its parked circuit closing; a change of
         /// the held state in progress (an undo, the takeover's swap) is waited for, so that the decision is made on a settled state.
         /// </summary>
         internal RemovalClaim ClaimRemoval()
@@ -597,7 +597,7 @@ namespace Halcyon.Region.Framework.Scenes
             List<byte[]> incoming = LimitIncomingAttachments(m_serializedAttachmentData);
             for (int index = 0; index < incoming.Count; index++)
             {
-                // What the previous region sent is checked before it is rezzed (handoff brief 64 stage b, item 2).
+                // What the previous region sent is checked before it is rezzed.
                 if (!TryAcceptIncomingAttachment(incoming[index], out SceneObjectGroup attachment, itemsThisUpdate))
                     continue;
 
@@ -612,7 +612,7 @@ namespace Halcyon.Region.Framework.Scenes
                         m_appearance.SetAttachment(attachment.AttachmentPoint, false, itemID, assetID);
 
                     attachment.CreateScriptInstances(0, ScriptStartFlags.FromCrossing, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
-                    attachment.ScriptsStoppedByCrossing = null;   // each script's load request holds it now (handoff brief 109)
+                    attachment.ScriptsStoppedByCrossing = null;   // each script's load request holds it now
                 }
             }
 
@@ -661,7 +661,7 @@ namespace Halcyon.Region.Framework.Scenes
                     return true;
                 }
 
-                // A resident banned from the estate (or blacklisted) while it was held does not arrive inside it: the session ends, and the parked circuit is told why (the review of A8 stage 1).
+                // A resident banned from the estate (or blacklisted) while it was held does not arrive inside it: the session ends, and the parked circuit is told why.
                 if (!m_scene.HeldMayArrive(UUID, out string refusal))
                 {
                     if (TryBeginEndingHeld(out IClientAPI refused))

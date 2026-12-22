@@ -16,7 +16,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The avatar and physics reads of handoff brief 105 batch S1-2 (docs/lsl-coverage.md): <c>llGetVisualParams</c>, <c>llGetAttachedListFiltered</c>, <c>llGetCenterOfMass</c> and
+    /// The avatar and physics reads (docs/lsl-coverage.md): <c>llGetVisualParams</c>, <c>llGetAttachedListFiltered</c>, <c>llGetCenterOfMass</c> and
     /// <c>llCollisionFilter</c>. None sleeps (the wiki lists no forced delay) and none asks a permission: each reads what the region holds or sets a filter on the script's own prim.
     /// </summary>
     public partial class LSLSystemAPI

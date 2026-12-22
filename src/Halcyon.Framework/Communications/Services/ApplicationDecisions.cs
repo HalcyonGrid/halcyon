@@ -21,7 +21,7 @@ namespace Halcyon.Framework.Communications.Services
     public sealed record ApplicationRejectCount(int Rejected, int InvitationsRevoked);
 
     /// <summary>
-    /// What an operator does with an application (ADR 0051 decision 6, brief 123 item C1 stage 4). <b>Approving turns the application's code into an invitation for that one name</b> through
+    /// What an operator does with an application (ADR 0051 decision 6). <b>Approving turns the application's code into an invitation for that one name</b> through
     /// <see cref="InviteIssuing.IssueForApplication"/>, the one way an invitation is made, and then marks the application approved with one conditional update; the invitation is made first, so that an application is
     /// never approved without one, and a crash between the two is mended by approving again (the invitation has the application's id, so it is found, not made twice). Rejecting makes nothing.
     /// </summary>

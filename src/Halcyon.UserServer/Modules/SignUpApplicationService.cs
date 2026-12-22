@@ -17,7 +17,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>signup/apply</c> and <c>signup/status</c> of the account service (ADR 0051 decision 6, brief 123 item C1 stage 4): the approval queue. Both work only while <c>approval</c> is one of the modes in force; without it the
+    /// <c>signup/apply</c> and <c>signup/status</c> of the account service (ADR 0051 decision 6): the approval queue. Both work only while <c>approval</c> is one of the modes in force; without it the
     /// answer is <c>closed</c> and nothing is counted.
     /// <list type="bullet">
     /// <item><b>Applying</b> stores a name, a note and the hash of a code (<see cref="SignUpApplicationStore"/>): no password, no address, and no account (the <c>users</c> table is not touched). The name is checked at once by the
@@ -35,7 +35,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public const string ApplyKeyPrefix = "signup:apply:";
 
-        /// <summary>The counter of applications stored on the whole grid in an hour (review M1; <c>[SignUp] applications_per_hour</c>), the counterpart of <see cref="SignUpService.GridKey"/>.</summary>
+        /// <summary>The counter of applications stored on the whole grid in an hour (<c>[SignUp] applications_per_hour</c>), the counterpart of <see cref="SignUpService.GridKey"/>.</summary>
         public const string ApplyGridKey = "signup:apply-grid";
 
         public static readonly TimeSpan ApplyGridWindow = TimeSpan.FromHours(1);

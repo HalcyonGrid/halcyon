@@ -26,7 +26,7 @@ namespace Halcyon.Framework.Names
     public sealed record LookalikePage(IReadOnlyList<NamedId> Matches, int Scanned, string Next);
 
     /// <summary>
-    /// The operator's tools over names that exist already (handoff brief 62, part B items 5 and 6): <see cref="Backfill"/> records the skeleton keys of the accounts and the groups there are,
+    /// The operator's tools over names that exist already: <see cref="Backfill"/> records the skeleton keys of the accounts and the groups there are,
     /// <see cref="Conflicts"/> lists the existing names that look like another of their set or match a reserved pattern, and <see cref="DisplayNameLookalikes"/> finds the display names that look like a given name.
     /// <b>No name is ever changed</b>: a backfill writes only the table of keys, with <c>INSERT IGNORE</c> (the first holder of a key keeps it), and the others are reports. Every call is one bounded page
     /// (at most <see cref="PageLimit"/> names, so at most that many indexed lookups) and returns the cursor of the next, so no call scans a table; they read, whatever <c>[NamePolicy] Confusables</c> is.
@@ -100,7 +100,7 @@ namespace Halcyon.Framework.Names
         public sealed record SetStatus(NameSet Set, int Names, int Unrecorded, int OrphanKeys);
 
         /// <summary>
-        /// What the user server does at start-up, in the background (handoff brief 62, part B item 6 and its review): <b>records the keys of every account or group that has no key of its own</b>, page by page, with
+        /// What the user server does at start-up, in the background: <b>records the keys of every account or group that has no key of its own</b>, page by page, with
         /// a pause between pages, so a database that has just had core upgrade 20, a run that stopped halfway, an account the website toolkit made since and a grid that ran in <c>warn</c> and moved to <c>refuse</c> are all
         /// completed by a restart. It reads only the names that hold no key (an indexed probe for each), so a complete set costs one count. Logs, at Info, how many names have no key when it starts and how it ended. A name
         /// whose every key another name already holds (a look-alike made beside another) stays without one: that is a conflict, which <c>names conflicts</c> reports and nothing here changes.

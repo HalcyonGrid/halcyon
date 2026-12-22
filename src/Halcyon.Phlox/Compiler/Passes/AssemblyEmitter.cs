@@ -9,7 +9,7 @@ namespace Halcyon.Phlox.Compiler.Passes
 {
     /// <summary>
     /// Writes the bytecode assembly for a checked script: the port of the Gen.g tree grammar and
-    /// its ByteCode.stg templates (brief 22). Each method is a Gen.g rule; the instructions are
+    /// its ByteCode.stg templates. Each method is a Gen.g rule; the instructions are
     /// the templates', line for line. What Gen.g's output depended on is kept:
     /// <list type="bullet">
     /// <item>Globals, then <c>halt</c>, then functions, then states, whatever their order in the source.</item>

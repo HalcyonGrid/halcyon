@@ -47,7 +47,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
     ///
     /// Configured by <c>[InventoryService]</c> in Halcyon.toml: <c>public_url</c>, <c>control_url</c> (one URL: a copy's
     /// internal port, or a balancer's; the registrations are in the grid's shared store, ADR 0034), <c>token</c>. The
-    /// service is required (the owner's decision on the ADR's question 6): without it the region offers none of these
+    /// service is required (the ADR's question 6): without it the region offers none of these
     /// capabilities and says so at start-up.
     /// </summary>
     public class InventoryServiceModule : INonSharedRegionModule

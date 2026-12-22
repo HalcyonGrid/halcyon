@@ -215,7 +215,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Whether the viewer of <paramref name="observer"/> may be told about an object: always, unless it is an attachment, which takes its wearer's zone (a HUD is the wearer's alone, as it always was).
+        /// Whether the viewer of <paramref name="observer"/> may be told about an object: always, unless it is an attachment, which takes its wearer's zone (a HUD is the wearer's alone).
         /// Objects are never hidden: the option is about avatars.
         /// </summary>
         public static bool MaySeeAttachment(ScenePresence observer, SceneObjectGroup group)

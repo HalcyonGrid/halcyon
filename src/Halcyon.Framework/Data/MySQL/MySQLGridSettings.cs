@@ -15,19 +15,19 @@ namespace Halcyon.Data.MySQL
         /// <summary>The message of the day.</summary>
         public const string LoginMotd = "login_motd";
 
-        /// <summary><c>true</c> or <c>false</c>: whether regions may register with the grid server (the grid server's, shared by every copy; brief 43 stage 2).</summary>
+        /// <summary><c>true</c> or <c>false</c>: whether regions may register with the grid server (the grid server's, shared by every copy).</summary>
         public const string RegistrationEnabled = "registration_enabled";
 
-        /// <summary>Where a returning user goes when the region they asked for is down: one <c>Region/x/y/z</c> per line (the user server's, shared by every copy; brief 43 stage 2).</summary>
+        /// <summary>Where a returning user goes when the region they asked for is down: one <c>Region/x/y/z</c> per line (the user server's, shared by every copy).</summary>
         public const string DefaultRegions = "default_regions";
 
-        /// <summary>Where a new account first logs in: one <c>Region/x/y/z</c> per line (the user server's, shared by every copy; brief 43 stage 2).</summary>
+        /// <summary>Where a new account first logs in: one <c>Region/x/y/z</c> per line (the user server's, shared by every copy).</summary>
         public const string DefaultLogins = "default_logins";
 
-        /// <summary>The sign-up modes in force, comma separated (<c>invite,approval</c>; an empty row is "off"): the user server's, shared by every copy (ADR 0051 decision 2, brief 123 item C1).</summary>
+        /// <summary>The sign-up modes in force, comma separated (<c>invite,approval</c>; an empty row is "off"): the user server's, shared by every copy (ADR 0051 decision 2).</summary>
         public const string SignUpModes = "signup_modes";
 
-        /// <summary>The version of the terms in force, a label of up to 32 letters, digits, dots, dashes and underscores: the user server's, shared by every copy (ADR 0051 decision 8.1, brief 123 item C2).</summary>
+        /// <summary>The version of the terms in force, a label of up to 32 letters, digits, dots, dashes and underscores: the user server's, shared by every copy (ADR 0051 decision 8.1).</summary>
         public const string TermsVersion = "terms_version";
 
         public static bool IsKnown(string name)
@@ -46,7 +46,7 @@ namespace Halcyon.Data.MySQL
     }
 
     /// <summary>
-    /// The user server's reads and writes of the <c>gridsettings</c> rows (handoff brief 35 stage 4). One row per setting, in the core database: every copy of the user server reads
+    /// The user server's reads and writes of the <c>gridsettings</c> rows. One row per setting, in the core database: every copy of the user server reads
     /// and writes the same rows, so what an operator sets through one is what every other copy reads. A write is one statement (<c>INSERT ... ON DUPLICATE KEY UPDATE</c>) so
     /// two writers cannot make a second row, and <c>updated</c> is the database's clock. Nothing here logs a value. The methods are virtual only so that a test can stand in for
     /// the database.

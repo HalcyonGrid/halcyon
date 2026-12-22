@@ -18,7 +18,7 @@ using Org.BouncyCastle.Security;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// <c>llSignRSA</c> and <c>llVerifyRSA</c> of handoff brief 105 batch S1-2 (docs/lsl-coverage.md): RSA signatures (PKCS#1 version 1.5, with the digest named) over the UTF-8 bytes of the
+    /// <c>llSignRSA</c> and <c>llVerifyRSA</c> (docs/lsl-coverage.md): RSA signatures (PKCS#1 version 1.5, with the digest named) over the UTF-8 bytes of the
     /// message, from a PEM key the script holds, through BouncyCastle (<c>BouncyCastle.Cryptography</c>, the one the grid's password hashing already uses: released 2026-07-30 and actively maintained,
     /// the .NET RSA class has no SHA-224). The key is bounded (<see cref="MaxKeyBits"/>), the PEM text is bounded, nothing is logged, and a failure is a fixed message and an empty result.
     /// The call is synchronous on the script thread, so its cost is bounded three ways: a key whose parts are larger than an honest key's (the CRT parts, the private exponent, a public exponent of more than
@@ -88,8 +88,8 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// Whether the parts of a private key are the size of an honest key's, **before** any exponentiation: the modulus in bounds and odd, the public exponent small, the private exponent no larger than the
-        /// modulus, the primes and the CRT exponents and coefficient no larger than half of it (and one byte), and p * q the modulus (the product of two numbers of half the size: no work to speak of). The
-        /// review of the batch held the script thread for ten seconds with a 14500-bit part under a 4096-bit modulus; every part of an honest key passes (any form: PKCS#1, PKCS#8, any generator).
+        /// modulus, the primes and the CRT exponents and coefficient no larger than half of it (and one byte), and p * q the modulus (the product of two numbers of half the size: no work to speak of). A
+        /// 14500-bit part under a 4096-bit modulus would hold the script thread for ten seconds; every part of an honest key passes (any form: PKCS#1, PKCS#8, any generator).
         /// </summary>
         internal static bool PrivateKeyParts(BigInteger n, BigInteger e, BigInteger d, BigInteger p, BigInteger q, BigInteger dp, BigInteger dq, BigInteger qinv)
         {
@@ -190,7 +190,7 @@ namespace Halcyon.Scripting
             return Math.Max(1.0, RsaFullKeyCostMs * size * size * size);
         }
 
-        /// <summary>The cost charged for a call with a 4096-bit key: the slowest measured (docs/lsl-coverage.md, the security fixes of batch S1-2).</summary>
+        /// <summary>The cost charged for a call with a 4096-bit key: the slowest measured (docs/lsl-coverage.md).</summary>
         internal const double RsaFullKeyCostMs = 270.0;
 
         /// <summary>

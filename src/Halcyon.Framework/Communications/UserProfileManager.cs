@@ -803,7 +803,7 @@ namespace Halcyon.Framework.Communications
 
         /// <summary>
         /// The agent's row as <see cref="GetUserAgent(UUID, bool)"/> reads it, and whether a null is an answer: <paramref name="answered"/> is false when the user server's database could not be read, which is not "the agent
-        /// has no session row" (the nullable call says null to both, and removes what it had cached). Only the user server's own storage can tell them apart; a region's asks the user server for the row, as it always has.
+        /// has no session row" (the nullable call says null to both, and removes what it had cached). Only the user server's own storage can tell them apart; a region's asks the user server for the row.
         /// </summary>
         public UserAgentData LookUpUserAgent(UUID uuid, bool forceRefresh, out bool answered)
         {
@@ -1138,7 +1138,7 @@ namespace Halcyon.Framework.Communications
 
         /// <summary>
         /// The account's web login key as it is stored now (<see cref="UUID.Zero"/> for none or for no such account). Read from storage on every call, never from a cached profile: the cache lives for minutes
-        /// and a forced refresh renews only the session, so a key cleared by a password change, or made a moment ago, would be read as it was (brief 123 item C3 stage 0).
+        /// and a forced refresh renews only the session, so a key cleared by a password change, or made a moment ago, would be read as it was.
         /// </summary>
         public UUID ReadWebLoginKey(UUID agentID)
         {
@@ -1683,7 +1683,7 @@ namespace Halcyon.Framework.Communications
         }
 
         /// <summary>
-        /// The look-alike policy of the account names (handoff brief 62, part B), set by the process that makes accounts (the user server). Null: no check and no skeleton recorded (a test, a tool). Every way of making
+        /// The look-alike policy of the account names, set by the process that makes accounts (the user server). Null: no check and no skeleton recorded (a test, a tool). Every way of making
         /// an account arrives in <see cref="AddUser(string, string, string, string, uint, uint, UUID, bool, out bool, out NameVerdict)"/>, so the check is made there and the claim is the account's from the moment it is made.
         /// </summary>
         public NameGuard Names { get; set; }
@@ -1844,7 +1844,7 @@ namespace Halcyon.Framework.Communications
         }
 
         /// <summary>
-        /// The outfit a new account is dressed in (<c>[Library] default_outfit</c>, handoff brief 49); null dresses none. Set by the process
+        /// The outfit a new account is dressed in (<c>[Library] default_outfit</c>); null dresses none. Set by the process
         /// that makes accounts (the user server) before it makes any; an existing account is never touched.
         /// </summary>
         public DefaultOutfit DefaultOutfit { get; set; }

@@ -5,7 +5,7 @@ using System.Text;
 namespace Halcyon.Framework
 {
     /// <summary>
-    /// What a process reads from and writes to its terminal is UTF-8, whatever the terminal's locale says (handoff brief 62, <c>docs/unicode.md</c>). Without this a process takes the
+    /// What a process reads from and writes to its terminal is UTF-8, whatever the terminal's locale says (<c>docs/unicode.md</c>). Without this a process takes the
     /// console's code page (Windows) or the charset of <c>LANG</c> (Unix), and a name with an accent or an emoji in a console line, a log line on the console or a command's output
     /// comes out as question marks when that is not UTF-8. Files the processes write (the log, the administration CLI's output files) are UTF-8 on their own.
     /// </summary>

@@ -54,7 +54,7 @@ namespace Halcyon
     }
 
     /// <summary>
-    /// The lifecycle of a running region (ADR 0037 decision 5a, brief 43 stage 2; <c>regions:control</c>): backup now, take a region <b>offline</b> inside its process and bring a defined one
+    /// The lifecycle of a running region (ADR 0037 decision 5a, <c>regions:control</c>): backup now, take a region <b>offline</b> inside its process and bring a defined one
     /// <b>online</b>, with the process staying up, and the process's viewer logins on or off. It works the same under every supervisor and needs only this API. **Taking a region offline deletes
     /// nothing**: the objects are persisted (and the persisting is waited for; if it fails the region stays up), the agents are logged out with the message, the region deregisters from the grid and
     /// its scene closes; the objects, parcels and settings stay in the database, so the region can be brought online again here or by another process (moving a region is how load is balanced).

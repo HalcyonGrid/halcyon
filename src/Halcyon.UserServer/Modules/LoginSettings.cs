@@ -9,11 +9,11 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// The grid's login level and message of the day (handoff brief 35 stage 4, ADR 0032 point 4): the rows <c>login_level</c> and <c>login_motd</c> of <c>gridsettings</c> (core
+    /// The grid's login level and message of the day (ADR 0032 point 4): the rows <c>login_level</c> and <c>login_motd</c> of <c>gridsettings</c> (core
     /// upgrade 13), so every copy of the user server obeys the same ones. The one place the user server reads or writes them: the console's <c>login</c> commands, the XML-RPC
     /// method (removed with the typed route, ADR 0037) and the admin API's <c>PUT /v1/grid/login</c> all call <see cref="Update"/>; start-up writes nothing.
     /// <list type="bullet">
-    /// <item><b>No row means the configuration</b> (<c>default_loginLevel</c> and the start-up message), as before. A row of 0 means open, whatever the configuration says.</item>
+    /// <item><b>No row means the configuration</b> (<c>default_loginLevel</c> and the start-up message). A row of 0 means open, whatever the configuration says.</item>
     /// <item><b>A cache of <c>cacheFor</c></b> (5 seconds by default) on this process's monotonic clock, both rows read in one query: closing or opening the grid through any copy
     /// takes effect on every copy within that time. The copy that took the write forgets its own cache at once, and a read that began before a write finished does not install its
     /// older answer.</item>

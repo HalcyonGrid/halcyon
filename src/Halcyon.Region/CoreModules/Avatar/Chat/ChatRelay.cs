@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.Avatar.Chat
 {
     /// <summary>
-    /// The sending side of chat relayed to a neighbouring region in another process (handoff brief 110 part 2): one ordered, bounded queue per (sending region, neighbour), each with one task that sends
+    /// The sending side of chat relayed to a neighbouring region in another process: one ordered, bounded queue per (sending region, neighbour), each with one task that sends
     /// its messages one at a time, so two lines from one speaker never arrive swapped and a script that shouts in a loop costs one small request per message and no more. A full queue drops its
     /// <b>oldest</b> message to take a new one, and counts it. A neighbour of the previous minor has no endpoint: its <c>404</c> is "not there" (ADR 0047), the messages meanwhile are dropped, and it is not
     /// asked again for <see cref="ChatRelayRules.NotThereBackoff"/>. A neighbour that does not answer at all is left alone for <see cref="ChatRelayRules.NoAnswerBackoff"/>.

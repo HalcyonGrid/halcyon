@@ -327,7 +327,7 @@ namespace Halcyon.Framework
         public const int ExtendedMeshParamSize = 4;
 
         /// <summary>
-        /// The extended mesh parameter's flag word (handoff brief 15, animated mesh). Zero, the default, is "no parameter": it is not in the extra parameters sent
+        /// The extended mesh parameter's flag word (animated mesh). Zero, the default, is "no parameter": it is not in the extra parameters sent
         /// to viewers and not in the object XML, so an object that is not animated is stored and sent exactly as before. Only the root prim's value means anything.
         /// Persisted in the extra parameters bytes (the region database and the Thoosa snapshot) and as <c>ExtendedMeshFlags</c> in object XML.
         /// </summary>
@@ -364,7 +364,7 @@ namespace Halcyon.Framework
         private GltfFaceMaterial[] m_gltfMaterials = new GltfFaceMaterial[0];
 
         /// <summary>
-        /// The material asset each face names (handoff brief 17 stage a, ADR 0042 point 1): sorted by face, at most one entry per face, never a null asset, at most 14 entries,
+        /// The material asset each face names (ADR 0042 point 1): sorted by face, at most one entry per face, never a null asset, at most 14 entries,
         /// every face below 45. Empty, the default, is "no parameter": it is not in the extra parameters sent to viewers and not in the object XML, so an object with no PBR is stored
         /// and sent exactly as before. Persisted in the extra parameters bytes (the region database and the Thoosa snapshot) and as <c>GltfMaterials</c> in object XML.
         /// </summary>

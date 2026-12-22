@@ -1,4 +1,4 @@
--- Core upgrade 4: adminapi_pending_revocations (review F4 of brief 10 stage 3; ADR 0019 point 3).
+-- Core upgrade 4: adminapi_pending_revocations (ADR 0019 point 3).
 --
 -- A permission change (a god-level change, an estate manager added or removed, a password reset) revokes the account's admin
 -- API tokens by writing a marker to the token store. When the store cannot be reached the change is already made, so the

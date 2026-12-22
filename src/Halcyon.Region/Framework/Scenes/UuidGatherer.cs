@@ -114,7 +114,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Record the texture ids inside a material asset (handoff brief 17 stage b). The asset is read through the asset store and the one checker; a material that is not there, or that does not pass the check,
+        /// Record the texture ids inside a material asset. The asset is read through the asset store and the one checker; a material that is not there, or that does not pass the check,
         /// adds nothing more (the archiver will not store such an asset on load either), and is logged at Debug by id, never its contents.
         /// </summary>
         protected void GetMaterialAssetUuids(UUID materialUuid, IDictionary<UUID, int> assetUuids)

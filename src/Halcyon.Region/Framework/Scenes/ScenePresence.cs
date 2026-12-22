@@ -164,7 +164,7 @@ namespace Halcyon.Region.Framework.Scenes
         private string m_previousMovement = String.Empty;        // this doubles as our thread reentrancy lock (critical region) on anim updates
         private long m_animPersistUntil = 0;
 
-        /// <summary>The clock the timed movement animations read, in ticks of 100 ns (the wall clock). A test sets it to a clock it keeps, so that a fall of a given length is timed by the physics steps it ran and not by how fast the test ran them (brief 114).</summary>
+        /// <summary>The clock the timed movement animations read, in ticks of 100 ns (the wall clock). A test sets it to a clock it keeps, so that a fall of a given length is timed by the physics steps it ran and not by how fast the test ran them.</summary>
         internal Func<long> AnimationClock { get; set; } = () => DateTime.Now.Ticks;
         private bool m_allowFalling = false;
         private bool m_useFlySlow = false;
@@ -332,11 +332,11 @@ namespace Halcyon.Region.Framework.Scenes
         object m_callbackLock = new object();
         string m_callbackURI;
         ulong m_rootRegionHandle;
-        /// <summary>The record this region resolved for the region the avatar came from, when the avatar arrived: what the release call is sent to (review of brief 64b, item 4).</summary>
+        /// <summary>The record this region resolved for the region the avatar came from, when the avatar arrived: what the release call is sent to.</summary>
         volatile SimpleRegionInfo m_departingRegion;
         internal SimpleRegionInfo DepartingRegion { get { return m_departingRegion; } }
 
-        /// <summary>The least time between two re-reads of the avatar's group membership caused by child agent updates that name an active group the avatar is not in (review of brief 64b, item 7).</summary>
+        /// <summary>The least time between two re-reads of the avatar's group membership caused by child agent updates that name an active group the avatar is not in.</summary>
         internal TimeSpan GroupRefreshInterval { get; set; } = TimeSpan.FromSeconds(10);
         private long m_lastGroupRefresh = long.MinValue;
         ulong m_callbackTime;
@@ -377,7 +377,7 @@ namespace Halcyon.Region.Framework.Scenes
         private bool m_restoredConstantForceIsLocal;
 
         /// <summary>
-        /// The own velocity a crossing carried and its floor's share of it (ADR 0050 point 9, handoff brief 63d-c stage C1), set by the update that brings the avatar and taken by the
+        /// The own velocity a crossing carried and its floor's share of it (ADR 0050 point 9), set by the update that brings the avatar and taken by the
         /// character made for it (<see cref="AddToPhysicalScene"/>), as the constant force is.
         /// </summary>
         private Vector3 m_restoredOwnVelocity;
@@ -1347,7 +1347,7 @@ namespace Halcyon.Region.Framework.Scenes
                 //interpolate
                 else if (_childAgentUpdateTime != 0)
                 {
-                    // The time the avatar was suspended in the region it left (when that region says) and this region's own time since the update (handoff brief 63c-3 item 1).
+                    // The time the avatar was suspended in the region it left (when that region says) and this region's own time since the update.
                     ulong now = CrossingClock();
                     float sinceReceipt = now > _childAgentUpdateTime ? (float)(now - _childAgentUpdateTime) : 0f;
                     pos = CrossingMotion.MovedOn(pos, Velocity, m_crossingSuspendedMilliseconds, sinceReceipt);
@@ -1476,7 +1476,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Builds one attachment of a child agent update and decides whether this avatar may wear it here. What the previous region sent is not believed (handoff brief 64 stage b, item 2): the number of
+        /// Builds one attachment of a child agent update and decides whether this avatar may wear it here. What the previous region sent is not believed: the number of
         /// parts is bounded before any is built, the compiled scripts it carries are dropped, and it must be an attachment owned, in every part, by this avatar. The check that its inventory item is one
         /// this avatar owns is <see cref="IncomingAttachmentItemIsTheAvatars"/> (docs/security.md); an attachment whose item fails it is dropped, not the avatar. <paramref name="itemsThisUpdate"/> holds
         /// the items already accepted from the same update, so that one item is not worn twice.
@@ -2057,7 +2057,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (IsHeld)
                 return;   // nothing comes from a held avatar's own viewer: its keys are forwarded (ADR 0048 point 2)
 
-            // The viewer's own update reached this region: whatever the region it left forwards from now on is older, and is refused (ADR 0045 point 3, handoff brief 63c-2).
+            // The viewer's own update reached this region: whatever the region it left forwards from now on is older, and is refused (ADR 0045 point 3).
             m_incomingControls?.CloseForDirectUpdate();
 
             if (m_isChildAgent)
@@ -2197,7 +2197,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_jumpKeyEdgeWhileScriptMoved = false;
 
             // The viewer's turn controls (it sets them while its avatar's pelvis lags the way the body faces, which is also the moment a walk is let go) change the state Turning Left or Right, which no collision
-            // event ends on ground that holds the avatar still: a state read at the update that let the key go would be kept until the next key or collision. The change is read here (brief 123, standing walk).
+            // event ends on ground that holds the avatar still: a state read at the update that let the key go would be kept until the next key or collision. The change is read here (standing walk).
             bool turnControlChanged = ((flags ^ m_AgentControlFlags) & TURN_CONTROLS) != 0;
 
             m_AgentControlFlags = flags;
@@ -2226,7 +2226,7 @@ namespace Halcyon.Region.Framework.Scenes
                 Vector3 agent_control_v3 = Vector3.Zero;
 
                 // Update the physactor's rotation. This communicates the rotation to the character controller: the avatar's reported rotation (the yaw, plus the look pitch in mouselook, as Second Life's), which the character
-                // turns a local force and its falling drag box by. The camera's pitch alters no movement vector (brief 112): that is GaitTarget's, from m_bodyRot.
+                // turns a local force and its falling drag box by. The camera's pitch alters no movement vector: that is GaitTarget's, from m_bodyRot.
                 physActor.Rotation = ReportedRotationOf(bodyRotation);
 
                 bool oldflying = physActor.Flying;
@@ -2463,14 +2463,14 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 
                 // A flight ends when the viewer's fly control goes (ADR physics/0008 item 8: the viewer lands by its own rule, the down key held near what is under it): the region has no landing of its
-                // own. It used to play Landing, with a full update, at every update with the down key and the ground under the avatar while the viewer still flew (owner card 37, finding 67).
+                // own. It used to play Landing, with a full update, at every update with the down key and the ground under the avatar while the viewer still flew.
 
                 if (m_newPhysActorNeedsUpdate && physActor != null)
                     update_movementflag = true;
 
                 if (!m_sittingGround && (update_movementflag || (update_rotation && DCFlagKeyPressed)))
                 {
-                    // Owner card 38: the one place the viewer's pitch steers a movement is a flight in mouselook, by the keys the viewer sent (DCFlagKeyPressed: an autopilot's control is in the heading frame and stays so).
+                    // The one place the viewer's pitch steers a movement is a flight in mouselook, by the keys the viewer sent (DCFlagKeyPressed: an autopilot's control is in the heading frame and stays so).
                     // The flag is the viewer's own mouselook control of this update, so a viewer that left mouselook is level from its next update.
                     AddNewMovement(agent_control_v3, bodyRotation, m_mouseLook && DCFlagKeyPressed);
 
@@ -2861,7 +2861,7 @@ namespace Halcyon.Region.Framework.Scenes
                             }
                         }
 
-                        // What the seat granted the object's scripts without a dialog ends with the seat (the owner's decision of 2026-12-08); a stand for a crossing is not the end of the ride, and the
+                        // What the seat granted the object's scripts without a dialog ends with the seat (ADR scripting/0009); a stand for a crossing is not the end of the ride, and the
                         // vehicle that left is not here to take anything from.
                         if (!fromCrossing && departedSeat == null)
                             RevokeAutomaticPermissionsOf(part.ParentGroup);
@@ -3340,7 +3340,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// A script's override of the animation the avatar plays in <paramref name="state"/> (llSetAnimationOverride, handoff brief 123 item B9): <paramref name="state"/> is read as Second Life's names, forgivingly;
+        /// A script's override of the animation the avatar plays in <paramref name="state"/> (llSetAnimationOverride): <paramref name="state"/> is read as Second Life's names, forgivingly;
         /// <paramref name="animID"/> is the animation asset, <paramref name="name"/> what the script called it (llGetAnimationOverride answers it) and <paramref name="objectID"/> the object the viewers are sent it with.
         /// The avatar plays it from now on in that state, at once if it is in it. Returns String.Empty on success, otherwise an error to shout on DEBUG_CHANNEL if scripted.
         /// </summary>
@@ -3595,7 +3595,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
             else if (PhysicsActor != null && PhysicsActor.IsClimbing && !PhysicsActor.Flying)
             {
-                // A climb (brief 113) is a jump that goes up a ledge: the character reports itself in the air through it, and in its settle onto the top it touches what it climbed; the jump's pose is held
+                // A climb is a jump that goes up a ledge: the character reports itself in the air through it, and in its settle onto the top it touches what it climbed; the jump's pose is held
                 // until the arrival, which UpdateMovementAnimations ends with CLIMB_ENDING_ANIMATION.
                 return "JUMP";
             }
@@ -3606,8 +3606,8 @@ namespace Halcyon.Region.Framework.Scenes
                 JoltCharacter pa = PhysicsActor;
                 if (pa != null && pa.IsColliding)
                 {
-                    // Brief 115: a fall that ends on the ground with a key down. Second Life cuts LAND short at once (the walk begins: no case below) but runs SOFT_LAND and STANDUP to their ends
-                    // whatever the key does (measured, card 39), so those two are returned here, with their hold, ahead of the key's own animation.
+                    // A fall that ends on the ground with a key down. Second Life cuts LAND short at once (the walk begins: no case below) but runs SOFT_LAND and STANDUP to their ends
+                    // whatever the key does (measured), so those two are returned here, with their hold, ahead of the key's own animation.
                     if (m_movementAnimation == "FALLDOWN" && !pa.Flying)
                     {
                         string landing = LandingAfterFall(FallDuration(), out float landingHold);
@@ -3624,7 +3624,7 @@ namespace Halcyon.Region.Framework.Scenes
                         //Down key is being pressed.
                         if (pa.Flying)
                         {
-                            // Owner card 37, finding 67: on the ground with the fly control still on the avatar has not landed (the viewer ends the flight by its own rule, ADR physics/0008 item 8): the
+                            // On the ground with the fly control still on the avatar has not landed (the viewer ends the flight by its own rule, ADR physics/0008 item 8): the
                             // flying animation, Hovering Down for the down key, until the flight ends (it played Landing from the first touch).
                             return FlyingMoveAnimation();
                         }
@@ -3722,7 +3722,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //But we are colliding.
                     if (m_movementAnimation == "FALLDOWN")
                     {
-                        // Brief 115: the landing animation is chosen by how long the fall lasted, as Second Life's is (LandingAfterFall).
+                        // The landing animation is chosen by how long the fall lasted, as Second Life's is (LandingAfterFall).
                         string landing = LandingAfterFall(FallDuration(), out float landingHold);
                         if (landing != null)
                         {
@@ -3747,7 +3747,7 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     else if (!pa.Flying && (m_movementAnimation == "JUMP" || m_movementAnimation == "HOVER_DOWN"))
                     {
-                        // The soft landing is a landing: with the fly control still on (the down key let go on the ground) the avatar has not landed and hovers (owner card 37, finding 67).
+                        // The soft landing is a landing: with the fly control still on (the down key let go on the ground) the avatar has not landed and hovers.
                         //Make sure we don't change state for a bit
                         if (m_movementAnimation != "SOFT_LAND")
                             m_animPersistUntil = AnimationClock() + (1 * TimeSpan.TicksPerSecond);
@@ -3886,37 +3886,37 @@ namespace Halcyon.Region.Framework.Scenes
             return movementAnimation == "WALK" || movementAnimation == "RUN" || movementAnimation == "CROUCHWALK" || movementAnimation == "TURNLEFT" || movementAnimation == "TURNRIGHT";
         }
 
-        /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s, card 39: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
+        /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
         internal const float LAND_HOLD = 0.45f;
 
-        /// <summary>How long SOFT_LAND is held after a fall of the middle band, in seconds (Second Life: about 1.16 s, card 39: 1.16 s in all six drops at 8 and 12 m, 1.13 s with a key held).</summary>
+        /// <summary>How long SOFT_LAND is held after a fall of the middle band, in seconds (Second Life: about 1.16 s: 1.16 s in all six drops at 8 and 12 m, 1.13 s with a key held).</summary>
         internal const float SOFT_LAND_HOLD = 1.16f;
 
         /// <summary>
-        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb does not end with it (it ends with Landing, <see cref="CLIMB_ENDING_ANIMATION"/>, owner card 40).
+        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, with a key held or not). The climb does not end with it (it ends with Landing, <see cref="CLIMB_ENDING_ANIMATION"/>).
         /// </summary>
         internal const float STANDUP_HOLD = 2.47f;
 
         /// <summary>
-        /// The fall duration, in seconds, from which SOFT_LAND replaces LAND: the midpoint of the measured gap (Second Life: LAND at a fall of 1.16 s, 6 m; SOFT_LAND at 1.29 s, 8 m; card 39, so 1.16 to 1.29 s, a touchdown
+        /// The fall duration, in seconds, from which SOFT_LAND replaces LAND: the midpoint of the measured gap (Second Life: LAND at a fall of 1.16 s, 6 m; SOFT_LAND at 1.29 s, 8 m; so 1.16 to 1.29 s, a touchdown
         /// speed of 10.4 to 11.6 m/s). A tunable guess inside the gap, not a measured edge.
         /// </summary>
         internal const float SOFT_LAND_FALL = 1.2f;
 
         /// <summary>
-        /// The fall duration, in seconds, from which STANDUP replaces SOFT_LAND: the midpoint of the measured gap (Second Life: SOFT_LAND at a fall of 1.60 s, 12 m; STANDUP at 1.84 s, 16 m; card 39, so 1.60 to 1.84 s, a
+        /// The fall duration, in seconds, from which STANDUP replaces SOFT_LAND: the midpoint of the measured gap (Second Life: SOFT_LAND at a fall of 1.60 s, 12 m; STANDUP at 1.84 s, 16 m; so 1.60 to 1.84 s, a
         /// touchdown speed of 14.7 to 16.9 m/s). A tunable guess inside the gap, not a measured edge.
         /// </summary>
         internal const float STANDUP_FALL = 1.7f;
 
         /// <summary>
-        /// The shortest fall, in seconds, that plays a landing animation. Not measured: the shortest drop on card 39 fell 0.31 s (0.5 m) and played LAND, so this is set just under it; a shorter FALLDOWN is an
+        /// The shortest fall, in seconds, that plays a landing animation. Not measured: the shortest drop measured fell 0.31 s (0.5 m) and played LAND, so this is set just under it; a shorter FALLDOWN is an
         /// avatar that lost the ground for a few steps over a bump or down a slope, which stands (the rule the 1 s of the old LAND test also served).
         /// </summary>
         internal const float LAND_MIN_FALL = 0.25f;
 
         /// <summary>
-        /// The landing animation after a fall that lasted <paramref name="fallTicks"/> (brief 115, Second Life's measured table, card 39): LAND below <see cref="SOFT_LAND_FALL"/>, SOFT_LAND below
+        /// The landing animation after a fall that lasted <paramref name="fallTicks"/> (Second Life's measured table): LAND below <see cref="SOFT_LAND_FALL"/>, SOFT_LAND below
         /// <see cref="STANDUP_FALL"/>, STANDUP from there; null for a fall under <see cref="LAND_MIN_FALL"/> (no landing). <paramref name="hold"/> is how long the animation is held, in seconds.
         /// </summary>
         internal static string LandingAfterFall(long fallTicks, out float hold)
@@ -4016,7 +4016,7 @@ namespace Halcyon.Region.Framework.Scenes
             TrySetMovementAnimation(movementAnimation);
         }
 
-        /// <summary>The share of the movement vector's direction that is up above which the jump key is taken to be down (the old rule: 2 of the walk's 3.84 m/s, 0.52).</summary>
+        /// <summary>The share of the movement vector's direction that is up above which the jump key is taken to be down (2 of the walk's 3.84 m/s, 0.52).</summary>
         private const float JUMP_KEY_SHARE = 2.0f / 3.84f;
 
         /// <summary>The last usable heading (a unit vector in the horizontal plane): kept when a rotation says none.</summary>
@@ -4026,7 +4026,7 @@ namespace Halcyon.Region.Framework.Scenes
         private const float HEADING_AXIS_MIN = 1e-3f;
 
         /// <summary>
-        /// The heading of a body rotation: the unit vector in the horizontal plane that the avatar faces, from the yaw alone (brief 112: the pitch and roll of the viewer's rotation, its camera's up and down,
+        /// The heading of a body rotation: the unit vector in the horizontal plane that the avatar faces, from the yaw alone (the pitch and roll of the viewer's rotation, its camera's up and down,
         /// steer no movement). The forward axis projected on the plane gives it; when the body points almost straight up or down that axis is no source (it is a point), and the left axis, which the pitch does
         /// not move, projected and turned a quarter, gives it; a rotation that gives neither (zero, not a number) keeps the last heading.
         /// </summary>
@@ -4144,7 +4144,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The animation that ends a climb (ADR physics/0009 section 6, amended 2026-11-30, the owner's decision after card 40): the viewer's built-in "Landing", the animation a short fall plays. Second Life's check found
+        /// The animation that ends a climb (ADR physics/0009 section 6, as amended): the viewer's built-in "Landing", the animation a short fall plays. Second Life's check found
         /// that "Standing Up" is the long-fall animation, and the owner chose Landing for the climb instead. One place for the ending with <see cref="CLIMB_ENDING_HOLD"/>; a first-party climb animation replaces it in 10.x.
         /// </summary>
         internal const string CLIMB_ENDING_ANIMATION = "LAND";
@@ -4232,7 +4232,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// runs at twice that), flying the constant 15.36 m/s, both times a bot's speed modifier as the old walk was; a jump is a take-off speed of sqrt(2 g x 0.5 L) of its own, asked for when the key is down
         /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground. The direction is the heading of the rotation (its yaw alone: the pitch and roll of a viewer's
         /// camera steer nothing, as in Second Life) for the horizontal keys, and the world's vertical for the up and down keys; the jump key is the share of the vector's own up part.
-        /// The one exception (owner card 38) is <paramref name="followLook"/>, set for a flight in mouselook with a movement key down: the forward and back keys then go along the look direction (the heading turned up
+        /// The one exception is <paramref name="followLook"/>, set for a flight in mouselook with a movement key down: the forward and back keys then go along the look direction (the heading turned up
         /// or down by the body's pitch, <see cref="LookPitch"/>), the strafe keys stay horizontal and the up and down keys stay the world's vertical, all normalised to the flight speed, so a pitch adds no speed.
         /// </summary>
         public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed, bool followLook = false)
@@ -4296,7 +4296,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_jumpKeyEdgeWhileScriptMoved = false;
             if (pa != null && jumpSpeed > 0f)
             {
-                // brief 113: the jump key's edge at a ledge is a climb when everything the presence checks allows it, and the jump of brief 112 everywhere else (the character says which, as it knows what it faces)
+                // The jump key's edge at a ledge is a climb when everything the presence checks allows it, and the plain jump everywhere else (the character says which, as it knows what it faces)
                 bool climb = keyEdge && MayClimb(pa, HeadingOf(rotation), scriptMoved);
                 // The land and the region's edge were tested at this place, now: the character gives the request up as the jump if the avatar is put somewhere else before it resolves it (a teleport, a relocation)
                 pa.JumpOrClimb(jumpSpeed, HeadingOf(rotation), climb, pa.Position);
@@ -4402,7 +4402,7 @@ namespace Halcyon.Region.Framework.Scenes
             vParentID = (parent == null) ? 0 : parent.LocalId;  // parent localID to send to viewer
             vPos = pos;     // viewer position of avatar relative to root prim
             // viewer rotation of avatar relative to root prim. A standing avatar is sent upright, its yaw alone: the viewer builds an upright body from the yaw, and a rotation with the pitch of its own third-person
-            // frame, sent back, starts the Standing Up landing motion tilted (owner card 37, check 64). In mouselook it is the yaw plus the look pitch, as Second Life reports it (check 112). A seated avatar's is the seat's, below.
+            // frame, sent back, starts the Standing Up landing motion tilted. In mouselook it is the yaw plus the look pitch, as Second Life reports it. A seated avatar's is the seat's, below.
             vRot = (parent == null) ? ReportedRotationOf(rot) : rot;
 
             SceneObjectPart part = parent;
@@ -4964,7 +4964,7 @@ namespace Halcyon.Region.Framework.Scenes
                     return;   // let the prim we're sitting on drag the presence across
 
                 // The position as the physics has it, like the velocity: the scene's copy is made after this check (CheckForSignificantMovement), so it is a heartbeat old,
-                // and a crossing read from it starts a heartbeat late (found by measuring crossings against the last release of the old line, 2026-12-05).
+                // and a crossing read from it starts a heartbeat late (found by measuring crossings against an earlier release).
                 Vector3 vel = Velocity;
                 JoltCharacter pa = PhysicsActor;
                 pos = (pa != null) ? pa.Position : m_posInfo.Position;
@@ -5333,7 +5333,7 @@ namespace Halcyon.Region.Framework.Scenes
                 cAgent.ControlFlags = m_AgentControlFlags;
                 cAgent.AlwaysRun = m_setAlwaysRun;
 
-                // An avatar in transit has been given no update to apply, but the viewer went on sending: the freshest of what it said goes in the update (ADR 0045 point 3, handoff brief 63c-2).
+                // An avatar in transit has been given no update to apply, but the viewer went on sending: the freshest of what it said goes in the update (ADR 0045 point 3).
                 ControlsSnapshot kept = TakeKeptControlsForUpdate();
                 if (kept != null)
                 {
@@ -5526,7 +5526,7 @@ namespace Halcyon.Region.Framework.Scenes
             ControllingClient.NeighborsRange = ((cAgent.PresenceFlags & (ulong)PresenceFlags.LimitNeighbors) != 0) ? 1U : 2U;
 
             // The god level in the message is the sender's word: it is kept only for an account the permissions module says is a god, and only up to the level the user server has for it.
-            // An account the user server cannot produce is no god (handoff brief 64 stage b, item 2).
+            // An account the user server cannot produce is no god.
             if (m_scene.Permissions.IsGod(cAgent.AgentID))
             {
                 UserProfileData godProfile = m_scene.CommsManager.UserService.GetUserProfile(cAgent.AgentID);
@@ -5547,7 +5547,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_animationOverrides.Restore(cAgent.AnimationOverrides);
 
             // The group powers in the message are the sender's word and are never applied: this region's own groups service gave the client its table (when it connected). The active group the
-            // message names is taken only when the avatar is a member, with the powers the service gave; an avatar who joined a moment ago is found by one re-read (handoff brief 64 stage b, item 2).
+            // message names is taken only when the avatar is a member, with the powers the service gave; an avatar who joined a moment ago is found by one re-read.
             if (cAgent.ActiveGroupID != UUID.Zero)
             {
                 ulong? powers = m_controllingClient.GetGroupPowersOrNull(cAgent.ActiveGroupID);
@@ -5667,7 +5667,7 @@ namespace Halcyon.Region.Framework.Scenes
             PhysicsActor = pa;
 
             // The run state lives on the presence (it travels in AgentData.AlwaysRun, and a SetAlwaysRun can arrive before there is a character):
-            // a new character is told it, or an avatar that ran drops to walking speed at a region border (brief 63a2).
+            // a new character is told it, or an avatar that ran drops to walking speed at a region border.
             pa.SetAlwaysRun = m_setAlwaysRun;
             pa.GroundSitHeld = m_sittingGround;
 
@@ -6579,7 +6579,7 @@ namespace Halcyon.Region.Framework.Scenes
         static private Dictionary<UUID, ulong> s_needsInitialRez = new Dictionary<UUID, ulong>();
         private List<byte[]> m_serializedAttachmentData;
 
-        /// <summary>For each of <see cref="m_serializedAttachmentData"/>, how long the sender had its scripts stopped when it wrote the update (handoff brief 109), and when this region received it.</summary>
+        /// <summary>For each of <see cref="m_serializedAttachmentData"/>, how long the sender had its scripts stopped when it wrote the update, and when this region received it.</summary>
         private List<double> m_attachmentsStoppedBySender;
         private long m_attachmentsReceivedTimestamp;
         private AgentLocomotionFlags m_locomotionFlags;
@@ -6587,7 +6587,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>When (<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>) this region accepted the child agent update of a crossing into it, 0 if it has not: the viewer's arrival is timed from here (docs/crossings.md).</summary>
         internal long CrossingAcceptedAt;
 
-        /// <summary>The authority epoch this region holds for the avatar and the region it came from (ADR 0045 point 1, handoff brief 63c-2). Nothing else of the presence reads or writes it.</summary>
+        /// <summary>The authority epoch this region holds for the avatar and the region it came from (ADR 0045 point 1). Nothing else of the presence reads or writes it.</summary>
         public AuthorityRecord Authority { get; } = new AuthorityRecord();
         
         static public void SetNeedsInitialAttachmentRez(UUID userId)

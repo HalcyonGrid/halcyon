@@ -38,9 +38,8 @@ namespace Halcyon.Region.CoreModules.Agent.TextureSender
     /// so that it can stop sending once a client has enough data for the detail it asked for.
     /// </summary>
     /// <remarks>
-    /// There used to be two of these, one over native OpenJPEG and one over CSJ2K, plus a disk
-    /// cache of their results. Neither library survives in LibreMetaverse 3, and its replacement
-    /// (CoreJ2K) does not report layer boundaries, so the boundaries are estimated from the
+    /// This is the only decoder, with no disk cache of results. LibreMetaverse 3 decodes through
+    /// CoreJ2K, which does not report layer boundaries, so the boundaries are estimated from the
     /// length of the data. That is instant, which is why nothing is cached or queued here.
     /// </remarks>
     public class J2KDecoderModule : IRegionModule, IJ2KDecoder

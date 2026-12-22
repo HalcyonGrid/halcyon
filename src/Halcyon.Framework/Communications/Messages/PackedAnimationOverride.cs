@@ -7,7 +7,7 @@ using ProtoBuf;
 
 namespace Halcyon.Framework.Communications.Messages
 {
-    /// <summary>One animation override of an avatar in the form the crossing message carries it (<see cref="AgentPutMessage.AnimationOverrides"/>, handoff brief 123 item B9).</summary>
+    /// <summary>One animation override of an avatar in the form the crossing message carries it (<see cref="AgentPutMessage.AnimationOverrides"/>).</summary>
     [ProtoContract]
     public class PackedAnimationOverride
     {

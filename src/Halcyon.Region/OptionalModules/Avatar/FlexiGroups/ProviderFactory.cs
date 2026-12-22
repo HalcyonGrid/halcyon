@@ -43,7 +43,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// <summary>
         /// Builds the provider the [Groups] section names (defaults: Native, on the core database) and, for the Native one,
         /// opens a connection once: groups that are enabled and cannot reach their data are a start-up error, not a module
-        /// that answers every request with nothing (brief 38, decision 3). The exceptions never carry the connection string.
+        /// that answers every request with nothing (decision 3). The exceptions never carry the connection string.
         /// </summary>
         public static IGroupDataProvider GetProvider(ILog log, IConfigSource config)
         {

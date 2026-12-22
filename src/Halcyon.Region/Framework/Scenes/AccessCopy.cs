@@ -1,7 +1,7 @@
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The numbers and the name of the copy of a neighbour's access data (ADR 0050 point 4, handoff brief 63d-c stage C3). Chosen, not measured; each is one constant.
+    /// The numbers and the name of the copy of a neighbour's access data (ADR 0050 point 4). Chosen, not measured; each is one constant.
     /// </summary>
     public static class AccessCopy
     {

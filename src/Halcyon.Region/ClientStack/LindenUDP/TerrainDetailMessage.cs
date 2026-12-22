@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
-    /// The parse of the estate tools' <c>texturedetail</c> message (handoff brief 61 stage T2, ADR 0043 point 3; <c>LLPanelRegionTerrainInfo::sendUpdate</c> writes it): each parameter is the text
+    /// The parse of the estate tools' <c>texturedetail</c> message (ADR 0043 point 3; <c>LLPanelRegionTerrainInfo::sendUpdate</c> writes it): each parameter is the text
     /// <c>"slot id"</c>. The old parser used <c>Convert.ToInt16</c> and <c>new UUID(string)</c>, which throw on garbage on the packet thread; this one never throws. A parameter that is not a slot
     /// (an integer 0 to 3) and an id that parses is dropped, a null id is ignored, and a message of more than <see cref="MaxEntries"/> parameters is refused whole before any is looked at.
     /// </summary>

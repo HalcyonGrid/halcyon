@@ -1,4 +1,4 @@
--- Region upgrade 6: a parcel's privacy settings (handoff brief 123 item P1, ADR 0047).
+-- Region upgrade 6: a parcel's privacy settings (ADR 0047).
 --
 -- One new table, utf8mb4 with utf8mb4_unicode_520_ci from the start:
 --

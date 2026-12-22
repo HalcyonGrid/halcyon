@@ -15,7 +15,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// The sign-in token and the browser session (ADR 0051 decision 10, brief 123 item C4 stage 1), in the login service. A successful login may carry <c>openid_url</c> and a one-use <c>openid_token</c>
+    /// The sign-in token and the browser session (ADR 0051 decision 10), in the login service. A successful login may carry <c>openid_url</c> and a one-use <c>openid_token</c>
     /// (<see cref="Issue"/>, as <see cref="IWebSignInIssuer"/>); the grid pages post the token to <c>session/exchange</c> and get a session value and an anti-forgery value, send the session value in the
     /// <c>halcyon_session</c> cookie (not a <c>__Host-</c> one: the viewer sets the cookie itself, from the name and value alone) and ask <c>session/check</c> on every page, and <c>session/end</c> on sign-out. The store keeps only the SHA-256 of the token and of the session value. A session is good only while its record
     /// exists, is younger than <c>max_hours</c>, its login session is still the account's current, online one (one read of the agents row per check) and the account's stored password is still the one it was made under and the account is not blocked or deleted (one read of the account's row per check): a new login, a log-off, a password change by anyone or a block ends it without anyone being told, and it is of the generation of sessions this process read from its store (a start with the switch off raises the stored one: <see cref="LoadGeneration"/>).
@@ -97,7 +97,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>
         /// The generation the sessions of this process are made and judged under: read from the store the first time it is needed, and kept (a start of another user server with the switch off raises the stored one; this
-        /// process goes on with the one it read, and a restart reads the new one). Throws when it cannot be read, and the next call tries again: while it cannot be read no session is made and none is served (review L3 of item C4).
+        /// process goes on with the one it read, and a restart reads the new one). Throws when it cannot be read, and the next call tries again: while it cannot be read no session is made and none is served.
         /// </summary>
         private long Generation()
         {
@@ -158,7 +158,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!Text(body, "token", out string token))
                 return BadRequest();
 
-            // The visitor's address, as the pages work it out: refused exchanges are counted by it, so that made-up values cost the store nothing once an address has tried enough of them (review L6 of item C4).
+            // The visitor's address, as the pages work it out: refused exchanges are counted by it, so that made-up values cost the store nothing once an address has tried enough of them.
             // A body with none, or one that is no address, is counted under the one nameless address, which is no way past the limit.
             string address = "unknown";
             if (body.Value.TryGetProperty("address", out JsonElement addressText) && addressText.ValueKind == JsonValueKind.String && IPAddress.TryParse(addressText.GetString(), out IPAddress parsed))
@@ -214,7 +214,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 SignInTake take = m_store.TakeSignIn(tokenHash, sessionHash, TimeSpan.FromSeconds(m_settings.SignInTokenSeconds));
                 if (take.Outcome == SignInTakeOutcome.Replayed)
                 {
-                    // One line, so that an operator sees when a token was used twice: no token, no session, no account (review L8 of item C4).
+                    // One line, so that an operator sees when a token was used twice: no token, no session, no account.
                     m_log.Warn("[WEBSESSION]: A sign-in token was posted twice; the session the first post made is ended.");
                     return Refused("replayed");
                 }
@@ -229,7 +229,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 if (!IsCurrent(take.Account, take.LoginSession))
                     return Refused("refused");
 
-                // The account as the storage has it now, past the profile cache: a blocked or deleted account gets no session, and the fingerprint of its password is what the session is checked against (review M2 of item C4).
+                // The account as the storage has it now, past the profile cache: a blocked or deleted account gets no session, and the fingerprint of its password is what the session is checked against.
                 UserProfileData profile = m_users.GetUserProfileFromStorage(new UUID(take.Account));
                 if (profile == null || WebSessionRules.IsBlockedOrDeleted(profile))
                     return Refused("refused");
@@ -296,7 +296,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 if (m_preconditions.Problem(out bool regionOnPagesHost) != null)
                 {
                     // A condition that is not met hides every session. A region that was found on the pages' host ends them (a guard that clears again must not bring them back); a regions table that merely could
-                    // not be read, or another condition, does not: the session is good again when the condition is (review L3 of item C4).
+                    // not be read, or another condition, does not: the session is good again when the condition is.
                     if (regionOnPagesHost)
                         m_store.EndSession(hash);
                     return null;
@@ -337,7 +337,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 }
 
                 // The account's row as the storage has it now: the profile cache lives for minutes and would not show a password changed by the toolkit, a block or a delete. A session ends when the password is not
-                // the one it was made under, or the account is blocked or gone: this does not depend on any ending hook having reached the store (review M2 of item C4).
+                // the one it was made under, or the account is blocked or gone: this does not depend on any ending hook having reached the store.
                 UserProfileData profile = m_users.GetUserProfileFromStorage(new UUID(record.Account));
                 if (profile == null || WebSessionRules.IsBlockedOrDeleted(profile) || !String.Equals(WebSessionRules.AccountFingerprint(profile), record.Fingerprint, StringComparison.Ordinal))
                 {
@@ -345,7 +345,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     return null;
                 }
 
-                // A session the sign-in page made is not good while the grid's login level is above the account's (review L5 of item C6): an operator who closes the grid by raising the level shuts the pages' sessions too. It is not
+                // A session the sign-in page made is not good while the grid's login level is above the account's: an operator who closes the grid by raising the level shuts the pages' sessions too. It is not
                 // ended, so it is good again when the level is lowered. A session of a viewer's token needs a current, online login session, which the closing log-off ended.
                 if (record.Kind == WebSessionKind.Page && LoginLevelAllows != null && !LoginLevelAllows(profile))
                     return null;
@@ -380,14 +380,14 @@ namespace Halcyon.Grid.UserServer.Modules
             return AccountServiceAnswer.Ok(null);
         }
 
-        // The sign-in page (ADR 0051 decision 10, the note of 2026-12-15, brief 123 item C6)
+        // The sign-in page (ADR 0051 decision 10)
 
         /// <summary>Whether the grid's login level lets an account in now (<see cref="LoginService.LoginLevelAllows"/>), asked live; a page session is good only while it does. Unset (a test with no host) it is taken as allowed.</summary>
         public Func<UserProfileData, bool> LoginLevelAllows { get; set; }
 
         /// <summary>
         /// Whether the viewer login's throttle is on (<c>[Security] throttle_viewer_logins</c>), asked live. The sign-in page counts its tries in that throttle, so a public password form with none would be unlimited by address and
-        /// account (review L1 of item C6): the page is off while it is not. Unset (a test with no host) it is taken as on.
+        /// account: the page is off while it is not. Unset (a test with no host) it is taken as on.
         /// </summary>
         public Func<bool> LoginThrottleIsOn { get; set; }
 

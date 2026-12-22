@@ -4,7 +4,7 @@ using Halcyon.Framework.Communications;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The one field that asks for an account's name on every form of the pages that does (sign-in, password reset, sign-up and its approved-application form; ADR 0051 decision 4.3 as amended on 2026-12-16, brief 123 item C7),
+    /// The one field that asks for an account's name on every form of the pages that does (sign-in, password reset, sign-up and its approved-application form; ADR 0051 decision 4.3 as amended),
     /// the way the viewer's login screen asks for it: one text field, "Name". How it is read is <see cref="AccountRules.TryReadTypedName"/>, the framework's own rule (first and last at the first space or dot, one word a single-name
     /// account, an <c>@</c> or a third word no name), so that a name typed on a page means what it means at the viewer's login. The service contract does not change: the pages send <c>first</c> and <c>last</c>.
     /// </summary>

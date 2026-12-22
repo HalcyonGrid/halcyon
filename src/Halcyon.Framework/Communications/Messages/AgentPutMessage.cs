@@ -171,13 +171,13 @@ namespace Halcyon.Framework.Communications.Messages
         /// <summary>
         /// Optional: for each of <see cref="SerializedAttachments"/>, in order, the milliseconds between the sender stopping that attachment's scripts for the crossing and writing this message: a
         /// duration and not a clock, as <c>ObjectPostMessage.SuspendedMilliseconds</c> is for an object. A sender of a release before it leaves it null, and a region that does not know it ignores it
-        /// (handoff brief 109; AGENTS.md rule 5: an optional field; the region entered gives the attachments' timers the time back).
+        /// (AGENTS.md rule 5: an optional field, the region entered gives the attachments' timers the time back).
         /// </summary>
         [ProtoMember(40)]
         public List<double> AttachmentStoppedMilliseconds;
 
         /// <summary>
-        /// Optional: the authority epoch of this crossing or teleport (ADR 0045 point 1, handoff brief 63c-2; AGENTS.md rule 5: an optional field, added at the end). A sender of the previous minor does not write it and a
+        /// Optional: the authority epoch of this crossing or teleport (ADR 0045 point 1; AGENTS.md rule 5: an optional field, added at the end). A sender of the previous minor does not write it and a
         /// region of the previous minor ignores it: 0 reads as "today's crossing" (ADR 0047 point 7).
         /// </summary>
         [ProtoMember(41)]
@@ -188,14 +188,14 @@ namespace Halcyon.Framework.Communications.Messages
         public ulong AuthorityChain;
 
         /// <summary>
-        /// Optional (ADR 0045 point 2, handoff brief 63c-3; AGENTS.md rule 5: an optional field, added at the end): how long the avatar was suspended in the region it left, in milliseconds, from its physics being stopped
+        /// Optional (ADR 0045 point 2; AGENTS.md rule 5: an optional field, added at the end): how long the avatar was suspended in the region it left, in milliseconds, from its physics being stopped
         /// to this message being written. A duration, never a timestamp. A region of the previous minor does not write it and ignores it: 0 reads as none.
         /// </summary>
         [ProtoMember(43)]
         public float SuspendedMilliseconds;
 
         /// <summary>
-        /// Optional (handoff brief 123 item B9, animation overrides; AGENTS.md rule 5: an optional field, added at the end): the animation overrides of the avatar, one for each state a script has overridden
+        /// Optional (animation overrides; AGENTS.md rule 5: an optional field, added at the end): the animation overrides of the avatar, one for each state a script has overridden
         /// (llSetAnimationOverride), written only when there is one. Second Life keeps them over a region change, so they cross with the avatar. A region of the previous minor does not write it (the avatar then
         /// has none in the region it enters) and ignores it (the avatar is without them there, and loses them when it comes back through it, ADR 0047 point 3).
         /// </summary>
@@ -203,7 +203,7 @@ namespace Halcyon.Framework.Communications.Messages
         public PackedAnimationOverride[] AnimationOverrides;
 
         /// <summary>
-        /// Optional (ADR 0050 point 9, handoff brief 63d-c stage C1; AGENTS.md rule 5: an optional field, added at the end): the avatar's own velocity in the world frame, everything its controls do not give it (a push, a fall, a jump's rise,
+        /// Optional (ADR 0050 point 9; AGENTS.md rule 5: an optional field, added at the end): the avatar's own velocity in the world frame, everything its controls do not give it (a push, a fall, a jump's rise,
         /// a carried run, the speed of the floor it rides). Not written when zero: a zero and an absent field mean the same, and a message without it is the bytes of 10.0.x. A region of the previous minor ignores it (the avatar's own velocity ends
         /// at the line, as it did). Fields 45 and 46 are the ride the avatar stands on and its place on it.
         /// </summary>
@@ -215,7 +215,7 @@ namespace Halcyon.Framework.Communications.Messages
         public Vector3? FloorVelocity;
 
         /// <summary>
-        /// Optional (ADR 0050 points 2 and 6, handoff brief 63d-c stage C4): the link set the avatar stands on, by the id of its root, the ride it crosses with. Not written when the avatar rides nothing: an absent field and a zero
+        /// Optional (ADR 0050 points 2 and 6): the link set the avatar stands on, by the id of its root, the ride it crosses with. Not written when the avatar rides nothing: an absent field and a zero
         /// mean the same, and a message without it is the bytes of 10.0.x. A region of the previous minor ignores it (the avatar arrives as a walker there).
         /// </summary>
         [ProtoMember(45)]
@@ -226,7 +226,7 @@ namespace Halcyon.Framework.Communications.Messages
         public Vector3? StandingOffset;
 
         /// <summary>
-        /// Optional (ADR scripting/0010 points 3 and 17, handoff brief 123 item B6 stage 2; AGENTS.md rule 5: an optional field, added at the end): the avatar's health missing from 100, at the moment the message was written (the
+        /// Optional (ADR scripting/0010 points 3 and 17; AGENTS.md rule 5: an optional field, added at the end): the avatar's health missing from 100, at the moment the message was written (the
         /// region left already counted what it had regenerated). Not written when 0: a zero and an absent field mean the same, full health, and a message without it is the bytes of 10.0.x. A region of the previous minor
         /// ignores it (the avatar arrives with full health there).
         /// </summary>

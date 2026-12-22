@@ -41,7 +41,7 @@ namespace Halcyon.Phlox.ByteCompiler
 
     /// <summary>
     /// Reads Phlox bytecode assembly and drives a <see cref="BytecodeGenerator"/>: the replacement
-    /// for the Assembler.g lexer and parser (brief 22). Statements are one per line:
+    /// for the Assembler.g lexer and parser. Statements are one per line:
     /// <c>.globals n</c> (first only), <c>.statedef s</c>, <c>.def f: args=a, locals=l</c>,
     /// <c>.evt s/e: args=a, locals=l</c>, <c>label:</c> and <c>instruction [operand[, operand[, operand]]]</c>.
     /// Syntax errors are written to the trace in ANTLR 3's words and counted.

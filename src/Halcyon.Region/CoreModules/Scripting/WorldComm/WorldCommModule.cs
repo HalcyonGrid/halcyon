@@ -252,7 +252,7 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
         /// This method scans over the objects which registered an interest in listen callbacks.
         /// For everyone it finds, it checks if it fits the given filter. If it does,  then
         /// enqueue the message for delivery to the objects listen event handler.
-        /// The enqueued ListenerInfo no longer has filter values, but the actually trigged values.
+        /// The enqueued ListenerInfo has the actually triggered values, not filter values.
         /// Objects that do an llSay have their messages delivered here and for nearby avatars,
         /// the OnChatFromClient event is used.
         /// </summary>

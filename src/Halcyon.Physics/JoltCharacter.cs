@@ -131,19 +131,19 @@ namespace Halcyon.Physics
         internal static readonly Material MATERIAL = Material.AVATAR_SHOES;
 
         /// <summary>
-        /// How much more than a sliding block a grounded avatar with no movement key down brakes (ADR physics/0008, amendment of brief 111): its deceleration is k times mu g, mu the friction of the shoes
+        /// How much more than a sliding block a grounded avatar with no movement key down brakes (ADR physics/0008, amendment): its deceleration is k times mu g, mu the friction of the shoes
         /// with what it stands on. A person stops with planted steps, not with the sole sliding: the peak ground reaction of a braking step is two to three body weights, so the friction the foot can give is
-        /// that much more than the weight's (mu m g). **An estimate, 2.5, the middle of that range**, to be tuned by the owner's walk (card 37 of the owner's run book); change it here and rebuild. It
+        /// that much more than the weight's (mu m g). **An estimate, 2.5, the middle of that range**, to be tuned by walking; change it here and rebuild. It
         /// applies only to the avatar's own velocity on the ground with no key down (after a landing, a hit or a shove): never to a key held, the air, a sit, a ride, a slope the shoes cannot hold, the
         /// push of an avatar or a prim that goes on pushing.
         /// </summary>
         internal const float BRAKING_FACTOR = 2.5f;
 
         /// <summary>
-        /// How fast a grounded avatar's own walk can change, as a multiple of mu g (ADR physics/0008, amendment of brief 116): its acceleration is limited by traction, a_max = k mu g, mu the sliding
-        /// friction of the shoes with what it stands on (the pair of brief 111). **A tunable guess, 1.6**, chosen so that the terrain (mu 0.548, mu g = 5.4 m/s^2, a_max 8.6) does not change: the walk's
+        /// How fast a grounded avatar's own walk can change, as a multiple of mu g (ADR physics/0008, amendment): its acceleration is limited by traction, a_max = k mu g, mu the sliding
+        /// friction of the shoes with what it stands on. **A tunable guess, 1.6**, chosen so that the terrain (mu 0.548, mu g = 5.4 m/s^2, a_max 8.6) does not change: the walk's
         /// ramp asks 2.6 m/s^2 of a walk and 5.2 of a run at the middle sliders, 3.1 and 6.2 at the tallest legs (0.6 s from rest to the speed), so every dry surface still gets what it got, and
-        /// only a slippery one bites. Change it here and rebuild; brief 108 (the avatar as a dynamic body) replaces the rule.
+        /// only a slippery one bites. Change it here and rebuild.
         /// </summary>
         internal const float TRACTION_FACTOR = 1.6f;
 
@@ -152,8 +152,8 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// A turn, a reversal or a slowing with the key held pivots on the planted foot, which grips far better than the push-off of a start: its limit is this many times a_max on a surface as
-        /// grippy as the terrain, so that a turn on the terrain takes a frame or two as it always did (the brief's rule: dry ground is not slowed), and fades away as the surface gets slippery
-        /// (the share of the terrain's a_max, squared), so that a turn on ice skids wide. A rough number, 8, for brief 108 to replace.
+        /// grippy as the terrain, so that a turn on the terrain takes a frame or two (dry ground is not slowed), and fades away as the surface gets slippery
+        /// (the share of the terrain's a_max, squared), so that a turn on ice skids wide. A rough number, 8.
         /// </summary>
         internal const float TRACTION_TURN_BOOST = 8f;
 
@@ -257,7 +257,7 @@ namespace Halcyon.Physics
         private bool _wasFlying;
         private bool _wasAirborne;
 
-        /// <summary>Whether the move being made is one of an avatar not on the ground (falling, jumping or flying): its shove is bounded by its momentum, not by a grip it does not have (item 4).</summary>
+        /// <summary>Whether the move being made is one of an avatar not on the ground (falling, jumping or flying): its shove is bounded by its momentum, not by a grip it does not have.</summary>
         private bool _airborneMove;
 
         /// <summary>The move being made started in the air and not in flight: falling or in a jump.</summary>
@@ -402,7 +402,7 @@ namespace Halcyon.Physics
 
             // An avatar that arrives with its own velocity (ADR 0050 point 9): the horizontal and upward part is its carried velocity, the downward part its fall, and the model goes on from there as it does for any push, jump or
             // fall. The floor's share is remembered as taken from a floor, so that landing on a floor that rides (the deck adds its speed each step) does not count it twice: the first move is made in the air (no ground has
-            // been found yet) and records it (CarryMomentumIntoTheAir). With neither given the seed is what it always was: the whole velocity is the command.
+            // been found yet) and records it (CarryMomentumIntoTheAir). With neither given the seed is the whole velocity as the command.
             if (ownVelocity != LibreMetaverse.Vector3.Zero)
             {
                 _vForces = new LibreMetaverse.Vector3(ownVelocity.X, ownVelocity.Y, Math.Max(ownVelocity.Z, 0f));
@@ -413,20 +413,20 @@ namespace Halcyon.Physics
             }
         }
 
-        // ---- WORKAROUND, ONE PLACE, TO BE REMOVED WHOLE: carry a rider by the deck's displacement (brief 123 item A5; owner, 2026-12-10: "Violating 79d for this situation is a workaround. But one that might be needed for it.").
+        // ---- WORKAROUND, ONE PLACE, TO BE REMOVED WHOLE: carry a rider by the deck's displacement.
         // It DEPARTS FROM ADR physics/0008's riding rule, which carries a rider by the ground's velocity as of its move ("The floor's velocity stays the controller's ground velocity, added to the move"). At a region
         // border the ride's script is held about 0.1 s and the deck stops and sets off again at full speed; a character moves every second step, so the deck's velocity at the move is the velocity of one step in
         // the two the move covers, and the rider ended 0.5 to 0.7 m off its place at 10 m/s and fell off at 20. Here the point of the deck under the rider's feet, fixed in the deck's frame, is followed from one
         // move to the next, and the move ends where that point has gone (the deck's turn included): the displacement of the deck, not its velocity at the move.
         // Narrow on purpose: a character on a ride, only the deck's motion, and only along the ground (x and y: the deck's rise and fall stay the ground velocity's and the controller's, because a floating deck's
-        // displacement has the load it carries in it and an avatar that followed that down would press it further: measured on the raft test). The move itself is made as it was (the ground's velocity added, so that what moves with the deck is met as brief 79d's contact
+        // displacement has the load it carries in it and an avatar that followed that down would press it further: measured on the raft test). The move itself is made as it was (the ground's velocity added, so that what moves with the deck is met as the contact
         // rules have it, and the controller's own rules decide what a wall or a ledge does); what is added is a shift before it by the difference between the deck's displacement and the ground's velocity times the
         // time. Unchanged: what counts as riding (the ride-on behaviour), the ground velocity the avatar's own momentum reads (_rideVelocity: what a step off the deck, or a deck stopped under it, leaves it with), the
         // reports and the 1.5 s of air grace (the crossing's). An avatar made on its ride has the point recorded when it is made, so that its first move is carried by the displacement since: that replaces the
-        // velocity match the arrival used to be given (a measure for the kinematic avatar); with no record the match is still the fallback.
+        // velocity match (a measure for the kinematic avatar); with no record the match is the fallback.
         // Between its moves (a character moves every second step, the deck every step) the rider is carried by the deck's step too (CarryBetweenMoves, called by JoltScene.Simulate on the steps without a move), so that it is
         // at its place at any step a viewer's update reads it at: it was a step of the deck behind between moves, 0.3 m at 20 m/s, which is as much as the acceptance's 0.5 m allows.
-        // To revisit when the avatar becomes a dynamic body (brief 108, held): there the contact with the deck carries it, and this block goes. To remove it: delete this block (its fields, all but _primedRide, which is declared in it but is the arrival's seed and stays: RideRootUuid and Move read it; RecordTheDeckPoint,
+        // To revisit when the avatar becomes a dynamic body (held): there the contact with the deck carries it, and this block goes. To remove it: delete this block (its fields, all but _primedRide, which is declared in it but is the arrival's seed and stays: RideRootUuid and Move read it; RecordTheDeckPoint,
         // ForgetTheDeckPoint, PutWhereTheDeckHasCarriedIt, CarryBetweenMoves, and TryGetPlaceOnDeck with its record, which the region reads a rider's place from), its calls (two in Move, one in PrimeTheRide, one in CarryThePrimedRide: the call of PutWhereTheDeckHasCarriedIt there, so that
         // `if (!PutWhere...) velocity += floor;` becomes `velocity += floor;`, the else branch of JoltScene.Simulate's avatar step, the lastPosition adjustment in SyncWithPhysics) and the tests of JoltPrimTests.AvatarCarriedByTheDeck; the ground's velocity then carries the rider as
         // ADR physics/0008 says, and what CarryThePrimedRide does without the displacement is the arrival's velocity match.
@@ -529,8 +529,8 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// Puts the character where the deck's point has gone since it was last recorded (along the ground), less what the ground's velocity carries it by in the move that follows (<paramref name="groundVelocity"/> for <paramref name="seconds"/>),
-        /// and returns true; or false, and nothing moves, when it has no record of this deck that it can trust (a first touch of the deck, or a record too old): the ground's velocity carries it then, as it always did.
-        /// The move itself is made as it was made before, with the ground's velocity: what moves with the deck (a wall, a rail, cargo) is met at the relative speed of the controller's own contact rules, which are brief 79d's,
+        /// and returns true; or false, and nothing moves, when it has no record of this deck that it can trust (a first touch of the deck, or a record too old): the ground's velocity carries it then.
+        /// The move itself is made as it was made before, with the ground's velocity: what moves with the deck (a wall, a rail, cargo) is met at the relative speed of the controller's own contact rules,
         /// and the move ends where the deck's displacement puts it. The shift is not tested against what is in the way: it is the deck's own displacement, and what rides the deck has moved by it too.
         /// </summary>
         private bool PutWhereTheDeckHasCarriedIt(BodyID deck, float seconds, System.Numerics.Vector3 groundVelocity)
@@ -609,7 +609,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// An avatar made on its ride (ADR 0050 point 6, brief 123 item A5) stands on it from the start: the ride-on behaviour knows the prim (as a first downward touch would tell it, under the same size rule: a prim that
+        /// An avatar made on its ride (ADR 0050 point 6) stands on it from the start: the ride-on behaviour knows the prim (as a first downward touch would tell it, under the same size rule: a prim that
         /// cannot carry an avatar is not given), the character is on the ground as one that has made its first move on it is, and its first move is carried by the ride (the deck's point is followed from now: see the
         /// workaround above). It changes nothing in the rules of what counts as riding: the first move that finds no ground under it (the ride was not there after all) ends the ride and the ground flag as any move
         /// does, within the same ground-contact grace.
@@ -909,7 +909,7 @@ namespace Halcyon.Physics
         private const float RELOCATION_DISTANCE = 8f;
 
         /// <summary>
-        /// The avatar's own velocity (a push, carried flight, a fall, a slide) is dropped: it has been put somewhere by fiat (a teleport within the region, ADR physics/0008 item 3 and review of brief 79d) and
+        /// The avatar's own velocity (a push, carried flight, a fall, a slide) is dropped: it has been put somewhere by fiat (a teleport within the region, ADR physics/0008 item 3) and
         /// the momentum it had does not go with it. The command (the keys) is the caller's.
         /// </summary>
         public void ClearCarriedVelocity()
@@ -1123,7 +1123,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// The avatar is sitting on the ground (<c>SIT_GROUND_CONSTRAINED</c>) and is held (ADR physics/0008 item 6): it does not slide on any slope and nothing moves it, not another avatar, not a prim's
-        /// hit and not <c>llPushObject</c> (the owner's decision of 2026-11-28). A sit on a prim is not this: the avatar moves with the prim.
+        /// hit and not <c>llPushObject</c>. A sit on a prim is not this: the avatar moves with the prim.
         /// </summary>
         public bool GroundSitHeld
         {
@@ -1256,7 +1256,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// The walk the key gives, as the avatar has it now: the ramped target (<see cref="RampedTarget"/>) with its change limited by traction (<see cref="UpdateCommandVelocity"/>, brief 116). It is
+        /// The walk the key gives, as the avatar has it now: the ramped target (<see cref="RampedTarget"/>) with its change limited by traction (<see cref="UpdateCommandVelocity"/>). It is
         /// worked out once at the start of each move and is the same for every reader in that move.
         /// </summary>
         private LibreMetaverse.Vector3 VTargetWithRunAndRamp
@@ -1264,7 +1264,7 @@ namespace Halcyon.Physics
             get { return _command; }
         }
 
-        /// <summary>The walk the key gives as the avatar has it after the last move (its change a move is limited by traction: brief 116).</summary>
+        /// <summary>The walk the key gives as the avatar has it after the last move (its change a move is limited by traction).</summary>
         private LibreMetaverse.Vector3 _command;
 
         /// <summary>A turn, reversal or slowing with the key held is under way: it has the pivot's limit until the walk reaches its target (<see cref="UpdateCommandVelocity"/>).</summary>
@@ -1290,8 +1290,8 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Called once at the start of every move (brief 116): the walk the key gives moves toward the ramped target by no more than traction allows. Where the rule does not apply (see
-        /// <see cref="TractionAcceleration"/>) the walk is the ramped target, as it always was; a key let go is zero at once, as it always was.
+        /// Called once at the start of every move: the walk the key gives moves toward the ramped target by no more than traction allows. Where the rule does not apply (see
+        /// <see cref="TractionAcceleration"/>) the walk is the ramped target; a key let go is zero at once.
         /// </summary>
         private void UpdateCommandVelocity(float seconds)
         {
@@ -1310,7 +1310,7 @@ namespace Halcyon.Physics
             float length = (float)Math.Sqrt(dx * dx + dy * dy);
 
             // A start, or more speed in about the direction it has: the push-off, a_max. A turn, a reversal or a slowing with the key held: the planted foot pivots and brakes, which grips far better
-            // (TRACTION_TURN_BOOST times a_max on a surface as grippy as the terrain: a turn there takes a frame or two as it always did; the share of the terrain's a_max, squared, on a slipperier one).
+            // (TRACTION_TURN_BOOST times a_max on a surface as grippy as the terrain: a turn there takes a frame or two; the share of the terrain's a_max, squared, on a slipperier one).
             float pivotShare = 0f;
             if (speed >= 1e-3f)
             {
@@ -1350,8 +1350,8 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Whether the traction limit applies to the avatar's own walk in this move, and its a_max (brief 116). It applies on the ground the controller reports standing on (<c>OnGround</c>), with the pair of
-        /// brief 111. Not in flight, in the air (a jump or a fall keeps its momentum), on a ground sit, on a slope the shoes cannot hold, while a push goes on; a sit on a prim has no character. A ride is not
+        /// Whether the traction limit applies to the avatar's own walk in this move, and its a_max. It applies on the ground the controller reports standing on (<c>OnGround</c>), with the shoes' pair.
+        /// Not in flight, in the air (a jump or a fall keeps its momentum), on a ground sit, on a slope the shoes cannot hold, while a push goes on; a sit on a prim has no character. A ride is not
         /// exempt: the walk is the avatar's own on the floor, the floor's velocity is added to it and is not the avatar's to limit.
         /// </summary>
         private bool TractionAcceleration(out float aMax)
@@ -1458,12 +1458,12 @@ namespace Halcyon.Physics
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
 
             // A move with nothing commanded is still made on a floor that rides and moves: the move adds the floor's velocity. A still avatar on a tilted moving floor (the slope's hold takes gravity's step
-            // away, a ground sit takes the rest) was left behind by it (owner card 37, finding 65).
+            // away, a ground sit takes the rest) was left behind by it.
             // An avatar held up by another avatar or an object's rim makes its move too (a zero one, which keeps the controller's contacts and so the perch current): what holds it up may be moved or removed.
             if (vCombined == LibreMetaverse.Vector3.Zero && !OnAMovingFloor() && Perched == Perch.None)
             {
                 // An idle move (hovering, with nothing commanded) is a move that took the time since the last one: the clock is read again here, or the next move after a stretch of idleness, a flight turned
-                // off in the air, integrated up to the cap of 0.5 s at once (the first step of a fall from a hover dropped 2.43 m at 4.85 m/s, whatever the height: brief 114).
+                // off in the air, integrated up to the cap of 0.5 s at once (the first step of a fall from a hover dropped 2.43 m at 4.85 m/s, whatever the height).
                 _lastSync = _scene.CharacterTicks();
                 _achievedShortfall = LibreMetaverse.Vector3.Zero;
                 SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero, false);
@@ -1490,7 +1490,7 @@ namespace Halcyon.Physics
             // not), or any collision at all.
             GroundState groundState = _character.GroundState;
             // Steep ground counts as standing on something, unless the avatar is rising: a jump that touches the side of a prim with the foot's hemisphere (a prim that hit the avatar in mid-jump) is not
-            // standing on it, and was cut short at the touch, the rise zeroed and the stick-to-floor pass pulling the avatar down (brief 79d: a hit cut a jump from 0.50 to 0.44 m).
+            // standing on it, and was cut short at the touch, the rise zeroed and the stick-to-floor pass pulling the avatar down (a hit cut a jump from 0.50 to 0.44 m).
             bool collidingDown = groundState == GroundState.OnGround || (groundState == GroundState.OnSteepGround && _vForces.Z <= 0f);
             bool collided = _hits.Count > 0 || groundState != GroundState.InAir;
             _perch = (int)ClassifyPerch(groundState);
@@ -1537,8 +1537,8 @@ namespace Halcyon.Physics
                 else
                 {
                     _collidingGround = false;
-                    // A touch of anything but the ground takes off the own velocity only what ran into the touched thing (ADR physics/0008 item 3): it used to zero all of it, so that a hit
-                    // in the air cut a jump short and a push by a prim was undone by the next touch.
+                    // A touch of anything but the ground takes off the own velocity only what ran into the touched thing (ADR physics/0008 item 3): zeroing all of it would cut a jump short on a hit
+                    // in the air and undo a push by a prim at the next touch.
                     LoseVelocityIntoTouched();
                 }
             }
@@ -1745,8 +1745,8 @@ namespace Halcyon.Physics
         /// </summary>
         private void OnControllerContact(CharacterVirtual character, in CharacterContact contact, ref CharacterContactSettings settings)
         {
-            // The PhysX controller was moved only by its own moves (and riding): a physical prim
-            // running into it did not push it. It pushed nothing either; KickOrRideOnPrim does.
+            // The character is moved only by its own moves (and riding): a physical prim
+            // running into it does not push it. It pushes nothing either; KickOrRideOnPrim does.
             settings.CanReceiveImpulses = false;
             if (contact.MotionTypeB == MotionType.Dynamic)
             {
@@ -2414,7 +2414,7 @@ namespace Halcyon.Physics
             else if (_collidingGround)
             {
                 // The foot slows the avatar's own velocity on the ground **whether or not a key is held** (ADR physics/0007 item 9, ADR physics/0008 item 1): a held key adds the walk to it and no
-                // longer cancels it. The rate is steady (mu_k g, or k mu g for an avatar braking with no key down: brief 111), never a share of the speed, which would never stop it, and no zeroing of a
+                // longer cancels it. The rate is steady (mu_k g, or k mu g for an avatar braking with no key down), never a share of the speed, which would never stop it, and no zeroing of a
                 // slow velocity is needed (it kept a slow push from ever building up): the step stops a slow avatar by itself. In the air nothing slows it here: the drag of a falling avatar is the
                 // air model's.
                 float slow = OwnVelocityDeceleration() * secondsSinceLastSync;
@@ -2464,7 +2464,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// The controller reports the avatar standing on ground (<c>OnGround</c>) that the shoes can hold: flat, or tilted less than the friction angle of the pair (tan theta at most mu_s). The
-        /// material of what it stands on is the pair's other half. Brief 111's braking and brief 116's traction limit both stand on it.
+        /// material of what it stands on is the pair's other half. The braking and the traction limit both stand on it.
         /// </summary>
         private bool ShoesHoldTheGround(out Material pair)
         {
@@ -2483,7 +2483,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// How fast the avatar's own horizontal velocity on the ground is slowed, m/s^2. **An avatar standing with no key down brakes like a person (brief 111): k mu g**, <see cref="BRAKING_FACTOR"/>
+        /// How fast the avatar's own horizontal velocity on the ground is slowed, m/s^2. **An avatar standing with no key down brakes like a person: k mu g**, <see cref="BRAKING_FACTOR"/>
         /// times the sliding friction mu of the shoes with what it stands on (the terrain, a prim's own material, another avatar's shoes), so that a hit or a landing is stopped in a few steps and a
         /// slippery surface still skids. Otherwise the foot's sliding friction as ADR physics/0008 item 1 made it, mu_k g with the shoes' own row, a block's: with a key down (the walk adds to it), on a
         /// slope the shoes cannot hold (tan theta over mu_s of the pair: no planted step grips either, and <see cref="HoldOrSlideOnSlope"/> keeps the real slide), and while a push goes on (an avatar or a
@@ -2619,7 +2619,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// The fastest an avatar moves, m/s: Jolt's own limit for a body, kept for the avatar as a solver guard (ADR physics/0007 item 9; brief 82, review finding F4). The avatar's controller has
+        /// The fastest an avatar moves, m/s: Jolt's own limit for a body, kept for the avatar as a solver guard (ADR physics/0007 item 9). The avatar's controller has
         /// no speed limit of Jolt's, and since <c>llApplyImpulse</c> lost its cap of 20000 an attachment's impulse of 1e9 N s put its wearer 428 km up after one step.
         /// </summary>
         internal const float MAX_SPEED = 500f;
@@ -2648,12 +2648,12 @@ namespace Halcyon.Physics
             // every way a force or an impulse reaches the avatar comes through here: held to the speed limit, as what it adds up to is (the moves below)
             Force = LimitSpeed(Force / _mass);
 
-            // A ground-sitter is held against everything (the owner's decision of 2026-11-28): no impulse moves it, whoever sends it, a prim's hit, `llPushObject`, another avatar or the sitter's own
+            // A ground-sitter is held against everything (ADR physics/0008 item 6): no impulse moves it, whoever sends it, a prim's hit, `llPushObject`, another avatar or the sitter's own
             // attachment (`llApplyImpulse`). A constant force (`llSetForce`) is still recorded, so that a force set or cleared during the sit is the one it has when it stands, but it does not act while it
             // sits (the moves leave it out).
             if (_groundSitHeld && (type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse)) return;
 
-            // An impulse that moves the avatar is a push (brief 111): see PUSH_MEMORY. A force that is set (llSetForce) is not an impulse, and an impulse of nothing is no push.
+            // An impulse that moves the avatar is a push: see PUSH_MEMORY. A force that is set (llSetForce) is not an impulse, and an impulse of nothing is no push.
             bool impulse = type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse;
             if (impulse && Force != LibreMetaverse.Vector3.Zero) _pushedSinceLastMove = true;
 
@@ -2733,7 +2733,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// What the avatar rides, for a crossing (ADR 0050 point 2): the id of the root of the link set whose physical prim carries it now, or <see cref="LibreMetaverse.UUID.Zero"/> when it rides nothing: in the air, on the
-        /// ground, or on something too light or too small for the ride rule (<see cref="CharacterRideOnBehavior"/>) to carry it. Report only: the rule is brief 79d's and is not changed here. A jump or a fall reports nothing at
+        /// ground, or on something too light or too small for the ride rule (<see cref="CharacterRideOnBehavior"/>) to carry it. Report only: the rule is the ride rule's and is not changed here. A jump or a fall reports nothing at
         /// once; the crossing's own grace for a short hop is not the character's.
         /// </summary>
         public LibreMetaverse.UUID RideRootUuid
@@ -2968,7 +2968,7 @@ namespace Halcyon.Physics
         /// The most our weight, standing on or pressing down on a prim, changes the prim's vertical speed by in one move, m/s: a solver guard (ADR physics/0007 item 9), 0.5. It sits
         /// below Jolt's minimum approach speed for restitution (1 m/s, the default <c>MinVelocityForRestitution</c>, which Halcyon leaves alone): a weight impulse that reaches 1 m/s
         /// against the ground makes the contact bounce, and a light thin prim (a 2 kg board) under a 70 kg avatar was then pumped through the terrain, at 0.9 m/s for a restitution of 0.5
-        /// and at 1 m/s for 0.1 (brief 79b: 0.5 holds for every restitution tried). Prims of more than a few kilograms feel the whole weight (70 kg times 9.8 times 15 ms is 10 N s: a
+        /// and at 1 m/s for 0.1 (0.5 holds for every restitution tried). Prims of more than a few kilograms feel the whole weight (70 kg times 9.8 times 15 ms is 10 N s: a
         /// prim of 21 kg or more takes it all); lighter ones are not driven into what they lie on.
         /// </summary>
         private const float WEIGHT_MAX_SPEED_CHANGE = 0.5f;

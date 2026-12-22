@@ -8,7 +8,7 @@ namespace Halcyon.SeedBuilder
 {
     /// <summary>
     /// The second bridge over the trench at the seam, built the classic way: two identically shaped prims, one rezzed in each region, lying on top of each other across the border, the one in region B
-    /// fully transparent (the owner's request of 2026-11-19; the first bridge is the border path, whose tiles each region owns and which meet at the border). Whichever region the avatar is in, it has
+    /// fully transparent (the first bridge is the border path, whose tiles each region owns and which meet at the border). Whichever region the avatar is in, it has
     /// a collidable surface under it, made by a prim of that region, on both sides of the border. A viewer sees only the plank of region A.
     /// <para><b>Why the centres are where they are.</b> A prim's position (its root) must be inside its own region (0 to 255.99 m on each axis: a position of 256 is the neighbour's 0). Two prims at one
     /// global position would therefore have to be centred on the border, which only region B can do (x = 0 is its west edge); region A's last centimetre is x = 255.99, 1 cm short. So region B's plank

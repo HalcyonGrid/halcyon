@@ -82,7 +82,7 @@ namespace Halcyon.Data
     ///
     /// The slam flag (<see cref="InventoryItemFlags.ObjectSlamPerm"/>) is set after the viewer's flags are applied, so it is
     /// stored with the slam bit, as every other path that sets the bit stores it (a give, an item put into an object's
-    /// contents). The UDP path used to set it and then overwrite it with the viewer's flags. Nothing observable depends on
+    /// contents). The UDP path sets it after the viewer's flags, not before. Nothing observable depends on
     /// it: the rez reads the bit, and the region strips both before sending an item to a viewer.
     /// </summary>
     public static class InventoryItemRules

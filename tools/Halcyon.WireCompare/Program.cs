@@ -12,7 +12,7 @@ using Halcyon.WireCompare.Signature;
 namespace Halcyon.WireCompare
 {
     /// <summary>
-    /// <c>halcyon-wire</c> (ADR 0041, brief 51; docs/wire-comparison.md). Stage A: <c>capture</c>, <c>reduce</c> and <c>show</c>. Stage B: <c>compare</c> and <c>scenario</c>. Exit codes of the first three: 0 done, 1 failed,
+    /// <c>halcyon-wire</c> (ADR 0041; docs/wire-comparison.md). The verbs <c>capture</c>, <c>reduce</c> and <c>show</c>, and <c>compare</c> and <c>scenario</c>. Exit codes of the first three: 0 done, 1 failed,
     /// 2 a bad command line; of <c>compare</c>: 0 same or tolerable, 1 differences, 2 refused.
     /// </summary>
     public static class Program
@@ -278,7 +278,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
             commit ??= "none";
 
-            // The driver's log (stage C): the viewer's own records and the markers the driver sent, read as input (bounded, closed schema) and merged by the capture's clock.
+            // The driver's log: the viewer's own records and the markers the driver sent, read as input (bounded, closed schema) and merged by the capture's clock.
             Halcyon.WireCompare.Leap.DriverLogData driverData = null;
             if (a.Get("--driver-log") != null)
             {

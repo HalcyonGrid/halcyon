@@ -249,7 +249,7 @@ namespace Halcyon.Framework
         /// <summary>
         /// Fetches an asset as <see cref="GetAsset(UUID, AssetRequestInfo)"/> does, but tells a read that <b>failed</b> from an asset that is not there: false when the asset servers could not
         /// answer (<paramref name="asset"/> is then null), true when they did, with <paramref name="asset"/> null if the asset does not exist or may not be handed out. For a caller that must not
-        /// take "the store was away" for "no such asset" (the terrain's <c>texturedetail</c>, handoff brief 61, ADR 0043 point 3).
+        /// take "the store was away" for "no such asset" (the terrain's <c>texturedetail</c>, ADR 0043 point 3).
         /// </summary>
         public bool TryGetAsset(UUID assetID, AssetRequestInfo reqInfo, out AssetBase asset)
         {
@@ -322,8 +322,8 @@ namespace Halcyon.Framework
                     asset.ID, asset.Type, reqInfo.Origin));
             }
 
-            // A material is stored only when it passes the one checker (handoff brief 17 stage b, ADR 0042 point 3), from every origin: every observer's viewer parses it. What is stored is Halcyon's own
-            // serialisation of the checked values under the same id, never the bytes a client sent (brief 17 review, finding 4). The reason is a fixed phrase, never the document.
+            // A material is stored only when it passes the one checker (ADR 0042 point 3), from every origin: every observer's viewer parses it. What is stored is Halcyon's own
+            // serialisation of the checked values under the same id, never the bytes a client sent. The reason is a fixed phrase, never the document.
             if (!TryCheckAndRewriteMaterial(asset, out string materialReason))
             {
                 throw new NotSupportedException(String.Format("Not allowing asset storage ID:{0} Type:{1} Source:{2}: {3}",

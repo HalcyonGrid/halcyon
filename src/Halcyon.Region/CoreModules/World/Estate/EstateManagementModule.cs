@@ -129,7 +129,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
             // "Allow Damage" is the region's own switch for damage everywhere in it (ADR scripting/0010 point 2 and Amendment A3). Ticking it also turns the old setting on, so that a region that was without damage is without
             // it no more; unticking clears the switch only: the old setting is the region's, kept as it was (a parcel's own flag still turns damage on where it is set).
             // The window sends every setting of its tab whenever it is applied, so a box that is as the viewer was shown it changes nothing: an operator's plan (the switch on while the old setting is off, which the viewer
-            // shows unticked) is not undone by a change of some other setting (review of the damage build, L5).
+            // shows unticked) is not undone by a change of some other setting.
             bool shown = m_scene.RegionInfo.RegionSettings.AllowDamage && m_scene.CombatSettings.EntireRegionDamage;
             if (allowDamage != shown)
             {
@@ -181,7 +181,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
             sendRegionInfoPacketToAll();
         }
 
-        /// <summary><c>texturedetail</c> messages one manager may send in a minute (the viewer sends one a Terrain tab commit; handoff brief 61, ADR 0043 point 3).</summary>
+        /// <summary><c>texturedetail</c> messages one manager may send in a minute (the viewer sends one a Terrain tab commit, ADR 0043 point 3).</summary>
         public const int TerrainChangesPerMinute = 10;
 
         public const string TerrainTooManyAlert = "Too many terrain changes.";
@@ -193,13 +193,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
         private enum TerrainIdKind { Texture, Material }
 
         /// <summary>
-        /// The estate tools' <c>texturedetail</c> message, decided as one message (handoff brief 61 stage T2, ADR 0043 point 3), on the manager's own packet thread: the <c>textureheights</c> and
+        /// The estate tools' <c>texturedetail</c> message, decided as one message (ADR 0043 point 3), on the manager's own packet thread: the <c>textureheights</c> and
         /// <c>texturecommit</c> that follow must see its result. The permission (the estate owner, a manager, a god: the test every estate message uses), then <b>one rate-limit unit before anything is
         /// read</b>, then each id is classified (a material: the blank material or an id of the region's current set, no read; a texture: an id equal to a current legacy id, no read; otherwise read
         /// <b>once</b> through the asset store, a material when stored with type 57), then:
         /// <list type="bullet">
-        /// <item><b>all textures</b>: today's behaviour exactly, per entry; then the material set and its overrides are cleared (whatever the ids: brief 95) and the manager is told, when there was something to clear;</item>
-        /// <item><b>all four materials</b>, every one stored, of type 57 and passing the checker (<see cref="MaterialAssetUse.MayNameOnLand"/>; no inventory or copy test, as the legacy texture path has none: brief 98): the set is stored (nothing is written for the set the region
+        /// <item><b>all textures</b>: today's behaviour exactly, per entry; then the material set and its overrides are cleared (whatever the ids) and the manager is told, when there was something to clear;</item>
+        /// <item><b>all four materials</b>, every one stored, of type 57 and passing the checker (<see cref="MaterialAssetUse.MayNameOnLand"/>; no inventory or copy test, as the legacy texture path has none): the set is stored (nothing is written for the set the region
         /// already has; the overrides are kept);</item>
         /// <item><b>anything else</b> (a mixture, fewer than four slots, a refused id, a read that failed: an outage must not turn four materials into four "textures" over the legacy slots): the
         /// whole message is refused, nothing changes, and the manager is told with a fixed phrase that says nothing of whether an id exists.</item>
@@ -325,7 +325,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
             }
 
             // A message of textures is the manager choosing textures, whatever the ids: while the region has a set it tells every viewer the materials and never the legacy ids, so a viewer in texture
-            // mode was not "given" these ids and cannot be sending them back unchanged. (Brief 95: the guard "only when an id differs from the stored legacy one" left the set in place when the manager
+            // mode was not "given" these ids and cannot be sending them back unchanged. (A guard "only when an id differs from the stored legacy one" would leave the set in place when the manager
             // chose exactly the textures the region had kept.) Clear changes nothing, writes nothing and says nothing when there is no set and no override.
             TerrainMaterialService terrain = m_scene.TerrainMaterials;
             if (terrain.Available)
@@ -1581,7 +1581,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
             // Fully implemented
             //
-            // The flag says the region is entirely damage-enabled, and only where damage really is on: the new switch and the old setting (the old one is on in nearly every region and no longer says it).
+            // The flag says the region is entirely damage-enabled, and only where damage really is on: the switch and the region setting (the setting is on in nearly every region, so it says little alone).
             if (m_scene.RegionInfo.RegionSettings.AllowDamage && m_scene.CombatSettings.EntireRegionDamage)
                 flags |= RegionFlags.AllowDamage;
             if (m_scene.RegionInfo.RegionSettings.BlockTerraform)

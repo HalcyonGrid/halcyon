@@ -1101,7 +1101,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
                 // The PBR override messages follow the prim updates of the pull, a few at a time: while updates still wait, a quarter of what the pull may convert (they are about six times the size of an update);
                 // when none waits, as many as it may convert. They were all put in the queue when the viewer was first sent a prim, which kept the region's updates (made only when the Task queue has run
-                // empty) waiting behind all of them, for minutes at a child agent's throttle, and past the queue's limit dropped them for good (handoff brief 123).
+                // empty) waiting behind all of them, for minutes at a child agent's throttle, and past the queue's limit dropped them for good.
                 if (_hasMadeRegionHandshake)
                     ProcessPendingOverrides(m_primFullUpdates.Count > 0 ? Math.Max(4, m_maxUpdates / 4) : m_maxUpdates);
 
@@ -2940,8 +2940,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             viewertime.TimeInfo.SunDirection = Position;
             viewertime.TimeInfo.SunAngVelocity = Velocity;
 
-            // Sun module used to add 6 hours to adjust for linden sun hour, adding here
-            // to prevent existing code from breaking if it assumed that 6 hours were included.
+            // The viewer's sun hour is 6 hours ahead of the region's, so 6 hours are added here.
             // 21600 == 6 hours * 60 minutes * 60 Seconds
             viewertime.TimeInfo.UsecSinceStart = CurrentTime + 21600;
 
@@ -3138,7 +3137,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         }
 
         /// <summary>
-        /// The animations running on one prim of an animated mesh object (handoff brief 15 session 2). The message carries the prim's whole list; the viewer joins the lists of
+        /// The animations running on one prim of an animated mesh object. The message carries the prim's whole list; the viewer joins the lists of
         /// the prims of the linkset. Reliable: it is a state, not a stream, and a lost one would leave the viewer wrong until the next change.
         /// </summary>
         public void SendObjectAnimation(UUID objectId, UUID[] animIDs, int[] seqs)
@@ -4515,7 +4514,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         /// <summary>
         /// The time of an access list entry as the viewer's list shows it: the moment the entry expires, in seconds since 1970 (a viewer counts what is left from its own clock and shows "(N minutes remaining)"), or 0 for an
-        /// entry that does not expire. The wiki does not say what the field is; this is the reading of the viewer's list (the viewer's list shows "N remaining" as this minus its own clock, and its ban-duration dialog sends the same kind of absolute time: brief 123 item L1).
+        /// entry that does not expire. The wiki does not say what the field is; this is the reading of the viewer's list (the viewer's list shows "N remaining" as this minus its own clock, and its ban-duration dialog sends the same kind of absolute time).
         /// </summary>
         internal static int ParcelAccessWireTime(ParcelAccessEntry entry)
         {
@@ -4981,7 +4980,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.TeleportLocationRequest, HandleTeleportLocationRequest, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.UUIDNameRequest, HandleUUIDNameRequest, PacketHandlingDisposition.HandleInhibited);
 
-            // The UDP inventory messages retired (docs/legacy-viewer-paths.md item 3: brief 19's four, then the five writers, docs/inventory/udp-writers-migration.md): no answer, but one
+            // The UDP inventory messages retired (docs/legacy-viewer-paths.md item 3, docs/inventory/udp-writers-migration.md): no answer, but one
             // Debug line per type and one alert per circuit instead of the generic unhandled-packet warning for every packet. The type is bound here, not read from the packet, which is back
             // in the pool when an async handler runs.
             m_retiredNotices = new RetiredPacketNotices(() => Name + " (" + AgentId + ")", line => m_log.Debug("[CLIENT]: " + line), alert => SendAgentAlertMessage(alert, false));
@@ -9600,7 +9599,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                     args.Priority *= 2.0f;
 
                 // Only a baked texture is sent over UDP (docs/legacy-viewer-paths.md item 1); every other texture comes from the viewer asset capability. A cancel goes through
-                // as it always did: it ends a queued bake and is dropped for anything else.
+                // it ends a queued bake and is dropped for anything else.
                 bool cancel = args.DiscardLevel == -1 && args.Priority == 0f;
                 if (!cancel && !((Scene)m_scene).IsServableBake(block.Image))
                 {
@@ -10733,7 +10732,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 case "texturedetail":
                     if (((Scene)m_scene).Permissions.CanIssueEstateCommand(AgentId, false))
                     {
-                        // One event with the whole message (handoff brief 61, ADR 0043 point 3): parsed without exceptions, a message of more than four entries refused before any is read.
+                        // One event with the whole message (ADR 0043 point 3): parsed without exceptions, a message of more than four entries refused before any is read.
                         if (TerrainDetailMessage.TryParse(messagePacket.ParamList.Select(block => block.Parameter).ToList(), out List<KeyValuePair<int, UUID>> textures) && textures.Count > 0)
                             OnSetEstateTerrainDetailTextures?.Invoke(this, textures);
                     }

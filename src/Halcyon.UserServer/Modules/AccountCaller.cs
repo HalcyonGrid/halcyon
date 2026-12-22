@@ -25,7 +25,7 @@ namespace Halcyon.Grid.UserServer.Modules
     }
 
     /// <summary>
-    /// Who a resident call of the account service is for, and that the password was asked again (ADR 0051 decision 11, brief 123 item C4 stage 3; review M2 of item C1). The calls of <c>account/invites</c>,
+    /// Who a resident call of the account service is for, and that the password was asked again (ADR 0051 decision 11). The calls of <c>account/invites</c>,
     /// <c>account/terms</c> and <c>account/password</c> carry <b>the browser session's value</b> and the resident's password, and nothing in the body names an account: <see cref="Identify"/> finds the account the
     /// session belongs to (<see cref="WebSessionService.Identify"/>), so a caller that holds only the channel's token acts as no resident, and <see cref="AskAgain"/> checks the password through the login's own gate and
     /// throttle (<see cref="LoginService.CheckAccountPassword"/>), so the account service is no new place to guess one. A password is never in an answer, a log line or an exception.

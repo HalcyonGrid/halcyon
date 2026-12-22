@@ -118,7 +118,7 @@ namespace Halcyon.Physics
             {
                 settings.UserData = userData;
 
-                // Until phase 5's contact callback combines per-part materials, the body has
+                // The contact callback combines per-part materials; the body's own value is
                 // the root prim's.
                 settings.Friction = actor.Material.DynamicFriction;
                 settings.Restitution = actor.Material.Restitution;

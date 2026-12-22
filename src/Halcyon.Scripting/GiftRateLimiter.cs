@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The inventory transfer throttle of <c>llGiveAgentInventory</c> and <c>llTransferOwnership</c> (brief 123 item B3, SECURITY): the wiki names a throttle (<c>TRANSFER_THROTTLE</c>) and states no figure, so the
+    /// The inventory transfer throttle of <c>llGiveAgentInventory</c> and <c>llTransferOwnership</c> (SECURITY): the wiki names a throttle (<c>TRANSFER_THROTTLE</c>) and states no figure, so the
     /// figures are Halcyon's: for all the scripts one owner has in one region, at most <see cref="MaxPerOwner"/> transfers in <see cref="WindowSeconds"/> seconds, and at most <see cref="MaxPerTarget"/> of them to
     /// one recipient (so a script cannot bury one resident in offers, and one owner's spam does not use another owner's turns). A sliding window of the times of the transfers that reached a recipient's inventory
     /// (or would have, had the recipient not muted the sender). <b>A call that is refused for a reason of its own (a bad list, no target, no permission) costs nothing</b> and a call that is refused by the throttle
@@ -116,7 +116,7 @@ namespace Halcyon.Scripting
     }
 
     /// <summary>
-    /// The teleport throttle of <c>llTeleportAgent</c> and <c>llTeleportAgentGlobalCoords</c> (brief 123 item B3, SECURITY), as the wiki measured it: <b>four teleports at once, then one every 1.4 seconds</b> (a token
+    /// The teleport throttle of <c>llTeleportAgent</c> and <c>llTeleportAgentGlobalCoords</c> (SECURITY), as the wiki measured it: <b>four teleports at once, then one every 1.4 seconds</b> (a token
     /// bucket of <see cref="Capacity"/> that refills one every <see cref="RefillMilliseconds"/>), and when a call is refused the first time the avatar is locked out for <see cref="LockoutSeconds"/> seconds from
     /// that refusal, whatever the bucket refills meanwhile ("further teleports fail until 10 seconds have passed since the first throttle message"). Kept per avatar and region (only the owner is ever
     /// teleported, so this is the owner's rate over all the scripts and attachments they have), in memory bounded by the avatars teleported in the last minute.

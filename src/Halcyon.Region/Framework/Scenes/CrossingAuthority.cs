@@ -2,7 +2,7 @@ using System;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The numbers of the provisional root (ADR 0045 points 2, 6 and 7, handoff brief 63c-3). Parameters of the design, not settings an operator touches.</summary>
+    /// <summary>The numbers of the provisional root (ADR 0045 points 2, 6 and 7). Parameters of the design, not settings an operator touches.</summary>
     public static class ProvisionalRules
     {
         /// <summary>At most this many provisional avatars in one region: a crossing over the cap is refused before anything changes, so the region left bounces it.</summary>
@@ -55,7 +55,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// the circuit silently. The ends that are certain without asking (a log-off from the grid, a kick, a ban, an eject) kick with their reason (<c>ScenePresence.TellTheParkedViewerTheSessionEnded</c>).
         /// </summary>
         /// <summary>
-        /// The region a holder asks, at the 30 s, whether the rider is there (ADR 0048 point 6, the owner's answer of 2026-12-08): the region the rider's viewer was last live in before the ride was first held, carried in the
+        /// The region a holder asks, at the 30 s, whether the rider is there (ADR 0048 point 6): the region the rider's viewer was last live in before the ride was first held, carried in the
         /// entry. An entry without it (a region of this minor before the field, none of 10.0.x), or one that names this region itself, keeps the first-hop rule: the region it was sent by.
         /// </summary>
         public static ulong RegionToAskAtTheEnd(ulong firstRegion, ulong sender, ulong thisRegion)
@@ -98,7 +98,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// What the region left waits and asks after it has told the viewer to cross (ADR 0045 point 6, handoff brief 63c-3 and its review): the release wait, then a query, retried while the region entered gives no
+    /// What the region left waits and asks after it has told the viewer to cross (ADR 0045 point 6): the release wait, then a query, retried while the region entered gives no
     /// answer and repeated while it says <c>provisional</c>. These durations sit beside <see cref="ProvisionalRules.Timeout"/> because the two must stay ordered: <see cref="DecisionWindow"/> is less than the region
     /// entered's time-out.
     /// </summary>

@@ -1,4 +1,4 @@
-// The ride platform (region A, over the border): the owner's own test of 2026-11-27, for the hand checks of riding a moving platform and crossing the border on it.
+// The ride platform (region A, over the border): for the hand checks of riding a moving platform and crossing the border on it.
 // A 2 m box that waits at its home, NON-physical, and, when it is started, turns physical and drives round trips along +x over the A/B border at the speed and travel of the description:
 //   <speed in m/s, travel in m, round trips>   (<2.0, 60.0, 1.0>: 2 m/s, 60 m east of home and back, once; home is 30 m west of the border, so the far end is 30 m into region B)
 // Started by: a sit (click it, "Ride": it leaves 2 s later), or, for a rider who wants to STAND on it, the pie menu's Touch or the words "go" said on channel 7062: it leaves 5 s later,

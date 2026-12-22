@@ -8,7 +8,7 @@ using Halcyon.Framework;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The animation overrides of one avatar (llSetAnimationOverride, handoff brief 123 item B9): for each of Second Life's 22 animation states, the animation a script chose to play in place of the default one. They
+    /// The animation overrides of one avatar (llSetAnimationOverride): for each of Second Life's 22 animation states, the animation a script chose to play in place of the default one. They
     /// belong to the avatar and not to the script or the object that set them: any script holding the permission reads, replaces or resets them, and they outlast the object, the script and the permission (the wiki:
     /// they end with a reset or when the avatar leaves the grid), and cross regions with the avatar (<see cref="AgentData.AnimationOverrides"/>).
     /// </summary>

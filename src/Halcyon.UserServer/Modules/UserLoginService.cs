@@ -138,7 +138,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
             // New Style
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("login_to_simulator"), XmlRpcLoginMethod));
-            // check_auth_session is the region's question "is this the current session of this avatar?" when an avatar arrives (handoff brief 64 stage b, item 1): it needs the grid key in the
+            // check_auth_session is the region's question "is this the current session of this avatar?" when an avatar arrives: it needs the grid key in the
             // Authorization header, checked before the body is read, and is only here, not in the body-dispatched table above, which cannot see a header before the body is read.
             string gridKey = m_config.GridSendKey;
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check_auth_session"), XmlRPCCheckAuthSession)
@@ -165,7 +165,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>
         /// Makes this login service read the grid's login level and message of the day from the <c>gridsettings</c> rows through a short cache, so every copy of the user server obeys the
-        /// same ones (handoff brief 35 stage 4). <paramref name="configuredLevel"/> and the message this service was built with are what there is while no row exists. Writes nothing.
+        /// same ones. <paramref name="configuredLevel"/> and the message this service was built with are what there is while no row exists. Writes nothing.
         /// </summary>
         public void UseGridSettings(MySQLGridSettings store, int configuredLevel, TimeSpan cacheFor)
         {
@@ -173,7 +173,7 @@ namespace Halcyon.Grid.UserServer.Modules
         }
 
         /// <summary>
-        /// The seam a typed admin route will use (brief 43): the one place the login level and the message of the day are written. Every writer goes through it: the console's
+        /// The seam a typed admin route will use: the one place the login level and the message of the day are written. Every writer goes through it: the console's
         /// <c>login level</c>, <c>login reset</c> and <c>login text</c> and the admin API's <c>PUT /v1/grid/login</c> (the XML-RPC method <c>set_login_params</c>, which a god-level avatar's password opened, was removed with it: ADR 0037, ADR 0036). An operator who edits the rows by hand
         /// is seen as well. Null before <see cref="UseGridSettings"/>.
         /// </summary>
@@ -231,7 +231,7 @@ namespace Halcyon.Grid.UserServer.Modules
             return null;
         }
 
-        // ---- the default region and login lists, shared by every copy (ADR 0037, brief 43 stage 2) ----
+        // ---- the default region and login lists, shared by every copy (ADR 0037) ----
 
         private LocationList m_defaultRegions;
         private LocationList m_defaultLogins;
@@ -433,7 +433,7 @@ namespace Halcyon.Grid.UserServer.Modules
             }
         }
 
-        // ---- the list of held sessions (ADR 0048 points 5 and 6, A8 stage 4) ----
+        // ---- the list of held sessions (ADR 0048 points 5 and 6) ----
 
         /// <summary>The list of the regions that hold something of an agent's session its viewer is not attached to as a root; null when none is kept (a test, or a process that has not set it up).</summary>
         public IHeldAgentStore HeldAgents { get; set; }

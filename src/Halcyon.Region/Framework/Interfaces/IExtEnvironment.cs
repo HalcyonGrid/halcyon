@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
-    /// What the rest of the region needs to know of the extended (EEP) environments (handoff brief 16, docs/environment.md): the version a parcel's <c>ParcelProperties</c> carries, so that the
+    /// What the rest of the region needs to know of the extended (EEP) environments (docs/environment.md): the version a parcel's <c>ParcelProperties</c> carries, so that the
     /// viewers on it ask for the environment again when it changed, and the region's switch for parcel environments.
     /// </summary>
     public interface IExtEnvironment
@@ -52,7 +52,7 @@ namespace Halcyon.Region.Framework.Interfaces
         bool ImportRegionEnvironment(string llsdXml);
 
         /// <summary>
-        /// <b>Trusted: for the start-up step that seeds a region's land (handoff brief 107), called by no capability, script function or admin route</b> (a test holds the surface). A parcel's environment, <c>{ environment: ... }</c> as
+        /// <b>Trusted: for the start-up step that seeds a region's land, called by no capability, script function or admin route</b> (a test holds the surface). A parcel's environment, <c>{ environment: ... }</c> as
         /// <see cref="ImportRegionEnvironment"/> takes it, applied through the store's trusted path and stored as a viewer's is (source 1), checked whole before anything is stored; the agents on the parcel are told. False, and nothing
         /// changed, when the parcel is not in the region (<paramref name="parcelId"/> is its global id, <paramref name="parcelLocalId"/> its local one) or the environment is not acceptable.
         /// </summary>

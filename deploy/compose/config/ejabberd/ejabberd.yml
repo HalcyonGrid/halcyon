@@ -1,4 +1,4 @@
-# ejabberd for the instant-message bridge (docs/in-world-messaging.md, ADR messaging/0001 with Amendment 1, handoff brief 41).
+# ejabberd for the instant-message bridge (docs/in-world-messaging.md, ADR messaging/0001 with Amendment 1).
 #
 # TEST GRID ONLY: the client listener (port 5222) allows PLAIN without TLS so a scripted phone can log in on loopback (starttls_required: false below).
 # A real grid gives the phone-facing listener a certificate (ACME or the proxy's) and removes that line; docs/in-world-messaging.md says how. Every

@@ -8,7 +8,7 @@ using System.Text;
 namespace Halcyon.Framework
 {
     /// <summary>
-    /// The proxies a server trusts to say, in <c>X-Forwarded-For</c>, who really called (brief 35 stage 2): the addresses and CIDR ranges of
+    /// The proxies a server trusts to say, in <c>X-Forwarded-For</c>, who really called: the addresses and CIDR ranges of
     /// <c>[UserServer] trusted_proxies</c>. Immutable. An empty list (the default) trusts no proxy, so the header is never read.
     /// A range is matched on its bits (unlike <c>trustednetworks.txt</c>, which is text prefixes), and an IPv4-mapped IPv6 address is the
     /// IPv4 address it maps.
@@ -43,7 +43,7 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// The listed ranges that are probably too wide (review F4): a prefix shorter than /8 for IPv4 or /32 for IPv6, as the operator wrote them. A network
+        /// The listed ranges that are probably too wide: a prefix shorter than /8 for IPv4 or /32 for IPv6, as the operator wrote them. A network
         /// that also holds callers (regions, the messaging server) would have their direct calls taken for calls through a proxy. Start-up warns; it does not refuse.
         /// </summary>
         public IReadOnlyList<string> WideRanges
@@ -209,7 +209,7 @@ namespace Halcyon.Framework
     }
 
     /// <summary>
-    /// The one place the address of a caller behind a balancer is worked out (brief 35 stage 2, ADR 0032). Every handler that decides by the
+    /// The one place the address of a caller behind a balancer is worked out (ADR 0032). Every handler that decides by the
     /// caller's address (the 31 trust-guarded ones of the user server, the ban check, the address stored with a session) reads it from
     /// <c>OSHttpRequest.RemoteIPEndPoint</c>, which calls <see cref="Resolve"/> once per request. Nothing else parses the header.
     ///
@@ -258,7 +258,7 @@ namespace Halcyon.Framework
             if (joined == null)
                 return NoClient();
 
-            // Only the tail the proxy wrote is looked at (review F1): the rightmost 1,024 characters and 16 entries. What a client wrote to the
+            // Only the tail the proxy wrote is looked at: the rightmost 1,024 characters and 16 entries. What a client wrote to the
             // left of it, however much, is never an error: it is outside the window, and the walk from the right decides.
             if (joined.Length > MaxHeaderLength)
             {

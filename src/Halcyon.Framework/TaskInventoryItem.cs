@@ -382,7 +382,7 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// The permissions an avatar's seat or worn object grants a script without a dialog, which end when the avatar stands up or the worn object is dropped (the owner's decision of 2026-12-08, ADR scripting/0009):
+        /// The permissions an avatar's seat or worn object grants a script without a dialog, which end when the avatar stands up or the worn object is dropped (ADR scripting/0009):
         /// <c>PERMISSION_TAKE_CONTROLS</c> (0x4), <c>PERMISSION_TRACK_CAMERA</c> (0x400), <c>PERMISSION_CONTROL_CAMERA</c> (0x800) and <c>PERMISSION_GAME_CONTROL</c> (0x100000). <c>PERMISSION_TRIGGER_ANIMATION</c> is not
         /// one of them: the usual unsit handlers stop an animation after the avatar is gone and still need it.
         /// </summary>

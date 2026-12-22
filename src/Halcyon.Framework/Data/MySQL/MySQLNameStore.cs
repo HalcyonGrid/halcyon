@@ -10,7 +10,7 @@ using MySqlConnector;
 namespace Halcyon.Data.MySQL
 {
     /// <summary>
-    /// The look-alike name tables of the core database (core upgrade 20, handoff brief 62, part B): <c>name_skeletons</c> (the skeleton keys of the account names and the group names, one row per
+    /// The look-alike name tables of the core database (core upgrade 20): <c>name_skeletons</c> (the skeleton keys of the account names and the group names, one row per
     /// key, the primary key <c>(name_set, skeleton_hash)</c> being the race backstop of the uniqueness check) and <c>reserved_name_patterns</c> (the operator's list), and the bounded paged reads of the
     /// name columns the backfill and the conflict report use. Halcyon owns these tables: the website toolkit does not know them, and <c>users</c> is not changed.
     ///

@@ -238,7 +238,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// Files the check runner reads and writes in the results directory (brief 66): the bundle it is given, and the chat file and the check log it makes. **Every file is created new, mode 0600 from its first byte**, by a plain name (no separator, no
+    /// Files the check runner reads and writes in the results directory: the bundle it is given, and the chat file and the check log it makes. **Every file is created new, mode 0600 from its first byte**, by a plain name (no separator, no
     /// <c>..</c>), so that nothing is overwritten or followed; **a file is read only when it is a regular file that is the owner's, mode 0600, not a link, and within a size bound**, in a directory that is not open to others. All the writing
     /// of the check runner happens here, so the source guard can hold the runner itself to no file operation of its own.
     /// </summary>
@@ -429,7 +429,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The trigger pipe (brief 51 decision 11): a FIFO the stock fallback uses when the viewer has no patch, so there is no <c>/wire</c>. <c>$XDG_RUNTIME_DIR/halcyon-wire/control</c>, the directory 0700 and the pipe 0600, **refusing to start** if the
+    /// The trigger pipe: a FIFO the stock fallback uses when the viewer has no patch, so there is no <c>/wire</c>. <c>$XDG_RUNTIME_DIR/halcyon-wire/control</c>, the directory 0700 and the pipe 0600, **refusing to start** if the
     /// directory exists with wider permissions, as a link or as another user's, or if the path is not a pipe. One line is one command, the same set as <c>/wire</c>. It is the one input the driver takes besides the viewer's pipe.
     /// </summary>
     [UnsupportedOSPlatform("windows")]

@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>session/sign-in</c> and <c>session/sign-in-code</c> of the account service (ADR 0051 decision 10, the note of 2026-12-15, brief 123 item C6): a resident signs in from any browser, on the grid pages, with the account's name and
+    /// <c>session/sign-in</c> and <c>session/sign-in-code</c> of the account service (ADR 0051 decision 10): a resident signs in from any browser, on the grid pages, with the account's name and
     /// password, and a second step asks a code or a recovery code where the account has two-factor login confirmed. The pages ask; the user server decides, as it does for everything about an account.
     /// <list type="bullet">
     /// <item><b>The password is the viewer login's</b> (<see cref="LoginService.CheckSignInPassword"/>): the same gate, the same counters by account and by address, so tries on the page and in the viewer add up; an unknown name, a wrong
@@ -77,7 +77,7 @@ namespace Halcyon.Grid.UserServer.Modules
             IPAddress address = AddressOf(body);
 
             // A name or a password that no real form holds is answered `refused` at once: no resident could have typed it, so the time says nothing about any account, and a hash here would be the caller's way
-            // to make the server spend time outside the gate and the throttle (review M1 of item C6).
+            // to make the server spend time outside the gate and the throttle.
             string first = AccountRules.NormalizeName(firstTyped);
             string last = AccountRules.NormalizeName(lastTyped);
             if (String.IsNullOrEmpty(first) || last == null || first.Length > NameBound || last.Length > NameBound || password.Length > PasswordBound)
@@ -87,7 +87,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (result != SignInPasswordResult.Good)
             {
                 // The rows a right password makes the answer read (the account's, then the second factor's) cost a little time that a wrong one does not: one read of a row that is not there is spent here, so a timer
-                // learns a little less (review L8 of item C6). Only the account's row: it is the read every right password makes; the answer is the same whatever it finds.
+                // learns a little less. Only the account's row: it is the read every right password makes; the answer is the same whatever it finds.
                 SpendTheReadOfARow();
                 return Refused();
             }
@@ -144,7 +144,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return Refused();
             }
 
-            // A step belongs to the browser it was given to (review L3 of item C6): one posted from another is no step, counted and answered as a made-up one. It is spent either way.
+            // A step belongs to the browser it was given to: one posted from another is no step, counted and answered as a made-up one. It is spent either way.
             if (!SameBinding(taken.Value.Binding, binding))
             {
                 if (m_counters != null)
@@ -165,7 +165,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (account == null || WebSessionRules.IsBlockedOrDeleted(account) || !m_login.LoginLevelAllows(account) || m_login.SecondFactorForSignIn(account) != SignInSecondFactor.Required || m_twoFactor == null)
                 return Refused();
 
-            // A code of any length goes to the check, an empty or an over-long one too: it cannot be right, but it is a wrong code like any other and counts toward the pair and account limits and the lock (review L4 of item C6).
+            // A code of any length goes to the check, an empty or an over-long one too: it cannot be right, but it is a wrong code like any other and counts toward the pair and account limits and the lock.
             CodeCheck check = m_twoFactor.Verify(account.ID.Guid, code, address);
             switch (check.Outcome)
             {

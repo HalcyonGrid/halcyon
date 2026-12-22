@@ -76,7 +76,7 @@ namespace Halcyon.Region.CoreModules.World.Land
             m_landManagementModule = landManagementMod;
         }
 
-        /// <summary>The region's land module, for the start-up step that seeds a region's land (handoff brief 107): it replaces the parcels through the module's own <c>ResetSimLandObjects</c>, <c>AddLandObject</c> and <c>removeLandObject</c>.</summary>
+        /// <summary>The region's land module, for the start-up step that seeds a region's land: it replaces the parcels through the module's own <c>ResetSimLandObjects</c>, <c>AddLandObject</c> and <c>removeLandObject</c>.</summary>
         public LandManagementModule Module { get { return m_landManagementModule; } }
 
         #region ILandChannel Members

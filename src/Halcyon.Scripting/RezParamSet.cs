@@ -8,7 +8,7 @@ using LibreMetaverse;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The options list of <c>llRezObjectWithParams</c> (handoff brief 105 batch S1-4), read once and whole before anything is rezzed, so that a list that is wrong rezzes nothing and uses up no
+    /// The options list of <c>llRezObjectWithParams</c>, read once and whole before anything is rezzed, so that a list that is wrong rezzes nothing and uses up no
     /// no-copy item. SECURITY: the list is a script's. An identifier this build does not know, a missing or mistyped
     /// argument, a number that is not finite and a list longer than <see cref="MaxEntries"/> refuse the whole list with one fixed phrase that quotes nothing the script passed; an unknown flag bit is
     /// ignored; the start string is cut at 1024 bytes. A later entry for an identifier replaces an earlier one.

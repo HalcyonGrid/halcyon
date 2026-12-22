@@ -107,7 +107,7 @@ namespace Halcyon.Grid.UserServer
 
             m_console.Commands.AddCommand("userserver", false, "ensure test-data",
                     "ensure test-data <first> <last> <friend first> <friend last>",
-                    "TEST GRIDS ONLY (the accounts must be the test grid's own, Test User and Test Friend at their fixed ids; others are refused): make the two accounts friends with full rights, put both in the group \"Halcyon Testers\" (the first founds it) and give each a \"Test Kit\" inventory folder; whatever is there already is left as it is (for start-up command files; handoff brief 59)", RunCommand);
+                    "TEST GRIDS ONLY (the accounts must be the test grid's own, Test User and Test Friend at their fixed ids; others are refused): make the two accounts friends with full rights, put both in the group \"Halcyon Testers\" (the first founds it) and give each a \"Test Kit\" inventory folder; whatever is there already is left as it is (for start-up command files)", RunCommand);
 
             m_console.Commands.AddCommand("userserver", false, "reset user password",
                     "reset user password [<first> [<last> [<new password>]]]",
@@ -231,7 +231,7 @@ namespace Halcyon.Grid.UserServer
                 firstName = MainConsole.Instance.CmdPrompt("First name", "Default");
             else firstName = cmdparams[1];
 
-            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). Asked for the last name, leaving it empty
+            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide. Asked for the last name, leaving it empty
             // (the default) is that account.
             if (cmdparams.Length < 3)
                 lastName = MainConsole.Instance.CmdPrompt("Last name (empty: a single-name account, last name " + AccountRules.SingleNameLastName + ")", AccountRules.SingleNameLastName);
@@ -277,9 +277,9 @@ namespace Halcyon.Grid.UserServer
 
             if (null == existing)
             {
-                // A new account is held to the account name rule (handoff brief 62, part B): NFC, Unicode letters, marks and digits, no whitespace, no dot in a first name. A name that already exists is left alone
+                // A new account is held to the account name rule: NFC, Unicode letters, marks and digits, no whitespace, no dot in a first name. A name that already exists is left alone
                 // (the branches below), as is any account that was made before the rule. The one function that makes an account (ADR 0051 decision 3.1) does the checking and the making, as for the admin API and sign-up;
-                // the local console is the operator's own terminal, so it takes the password, the email and the region as given, as it always has, and a name that matches a reserved pattern may be made here (the override
+                // the local console is the operator's own terminal, so it takes the password, the email and the region as given, and a name that matches a reserved pattern may be made here (the override
                 // the admin API gives to names:override). A look-alike of an account's name may not.
                 AccountCreationResult made = AccountCreation.Create(m_userDataBaseService, new AccountCreationRequest
                 {
@@ -352,7 +352,7 @@ namespace Halcyon.Grid.UserServer
 
         /// <summary>
         /// <c>login level</c>, <c>login reset</c> and <c>login text</c>: one of the writers of the grid's login settings, which are rows in MySQL that every copy of the user server
-        /// reads (handoff brief 35 stage 4), so what is typed on one copy's console is what every copy obeys within the cache life.
+        /// reads, so what is typed on one copy's console is what every copy obeys within the cache life.
         /// </summary>
         private void HandleLoginCommand(string module, string[] cmd)
         {

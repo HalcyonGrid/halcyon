@@ -109,13 +109,13 @@ namespace Halcyon.WireCompare.Kit
 
         public string Meaning { get; }
 
-        /// <summary>True when the step is carried out by the viewer patch's own operations (the <c>FSTest</c> contract); false when stage C does it with stock operations, or the owner does it at a prompt.</summary>
+        /// <summary>True when the step is carried out by the viewer patch's own operations (the <c>FSTest</c> contract); false when the driver does it with stock operations, or the owner does it at a prompt.</summary>
         public bool NeedsPatch { get; }
     }
 
     /// <summary>
-    /// The scenario kit (brief 51 stage B, ADR 0041 option S): the scenarios an attended run follows on both grids, each a file under <c>scenarios/</c>, embedded in the tool, in a closed step vocabulary that the LEAP
-    /// driver of stage C will execute and that a person can follow by hand before the driver exists. A scenario file is part of the repository and is checked as strictly as input, because the driver will act on it:
+    /// The scenario kit (ADR 0041 option S): the scenarios an attended run follows on both grids, each a file under <c>scenarios/</c>, embedded in the tool, in a closed step vocabulary that the LEAP
+    /// driver will execute and that a person can follow by hand before the driver exists. A scenario file is part of the repository and is checked as strictly as input, because the driver will act on it:
     /// an op outside the vocabulary, a number outside its range, an unknown key or a manual that disagrees with the steps is refused.
     /// </summary>
     internal static class ScenarioKit
@@ -644,7 +644,7 @@ namespace Halcyon.WireCompare.Kit
                 case "drop":
                     string drop = StepText(s, "name", where, problems, 32);
                     if (drop != null && !DropMarker.IsMatch(drop))
-                        problems.Add(where + "a drop uses a Card 36 or fall ladder marker.");
+                        problems.Add(where + "a drop uses a flight or fall ladder marker.");
                     return new ScenarioStep { Op = op, Name = drop };
                 case "wait":
                     return new ScenarioStep { Op = op, Seconds = StepNumber(s, "seconds", where, problems, 0.1, 120, required: true) };

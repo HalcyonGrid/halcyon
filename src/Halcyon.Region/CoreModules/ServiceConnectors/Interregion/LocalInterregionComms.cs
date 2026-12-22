@@ -245,7 +245,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                         if (!s.IncomingCreateObject(sogClone, avatars, heldRiders))
                             return false;
 
-                        // The region is of this process and takes what reaches the scripts in the region left as its own scene would answer the route, so this is a crossing that forwards (handoff brief 109 Part 2). The
+                        // The region is of this process and takes what reaches the scripts in the region left as its own scene would answer the route, so this is a crossing that forwards. The
                         // crossing's identifier is the one thing a window and a sender share: nothing else here is shared by a nonce of a post.
                         if (!isAttachment && sogClone is SceneObjectGroup entered)
                         {

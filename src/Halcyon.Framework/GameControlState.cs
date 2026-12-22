@@ -4,7 +4,7 @@ using System;
 
 namespace Halcyon.Framework
 {
-    /// <summary>A viewer's game-controller state reached the region (handoff brief 123 item B8, ADR scripting/0009 points 2 and 3). The client stack raises it for a message whose agent and session are the client's own.</summary>
+    /// <summary>A viewer's game-controller state reached the region (ADR scripting/0009 points 2 and 3). The client stack raises it for a message whose agent and session are the client's own.</summary>
     public delegate void GameControlData(IClientAPI sender, GameControlState state);
 
     /// <summary>

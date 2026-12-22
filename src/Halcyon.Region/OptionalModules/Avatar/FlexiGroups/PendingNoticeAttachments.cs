@@ -7,7 +7,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
     /// <summary>
     /// The notices with an attachment that this process has told a member about and not yet heard an answer to: the notice
     /// IM's random session id, which the viewer's accept or decline carries back, to the notice and the member it was sent to.
-    /// Bounded (brief 38, decision 11): at most <see cref="DefaultCapacity"/> entries, the oldest going first, and no entry
+    /// Bounded (decision 11): at most <see cref="DefaultCapacity"/> entries, the oldest going first, and no entry
     /// older than <see cref="DefaultLifetime"/>. Per process; a member who moves to another process asks again from the
     /// group's notice list. An entry answers only to the member it was made for, so a session id that leaks is no right to the
     /// notice. At most <see cref="DefaultPerAgent"/> entries are kept for one member (their oldest goes first), so a member

@@ -1,5 +1,5 @@
 //
-// When a vehicle is sent to viewers (brief 123 item A7 part a). A viewer holds the last terse update it was sent and moves the body on from it in a straight line by the update's velocity, and
+// When a vehicle is sent to viewers. A viewer holds the last terse update it was sent and moves the body on from it in a straight line by the update's velocity, and
 // turns it by the update's angular velocity, until the next one lands. The rule that sent a physical body when its measured acceleration moved by more than 3% of its speed read the wall
 // clock to measure it, which made it noisy where a vehicle goes on steadily (a car circling at a steady rate was sent 37 times a second, one pulling away 68) and blind where a fast vehicle bends
 // gently (a sled at 40 m/s turning at 0.1 rad/s changes its velocity by 0.7% a step: it was sent once a second, and a straight-line viewer was 1.8 m off). So a vehicle is sent by what a viewer
@@ -46,7 +46,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Whether this step asks for a terse update. For a body that is not a vehicle, whether its velocity, acceleration or spin changed, as it always was; for a vehicle that is moving, whether a viewer
+        /// Whether this step asks for a terse update. For a body that is not a vehicle, whether its velocity, acceleration or spin changed; for a vehicle that is moving, whether a viewer
         /// holding the last update sent would now be too far from it. Called every step from <see cref="SyncWithPhysics"/>, after the position, rotation and velocity are read from the body.
         /// </summary>
         private bool WantsATerseUpdate(VelocityStatus velChanged, bool isSleeping, float timeStep)

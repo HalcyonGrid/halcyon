@@ -10,7 +10,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.World.MapNotices
 {
     /// <summary>
-    /// Tells a map service what changed in the region (handoff brief 123 item M1, docs/map-change-notices.md). Off unless <c>[MapNotices] base_url</c> and a key are set. One instance for each region:
+    /// Tells a map service what changed in the region (docs/map-change-notices.md). Off unless <c>[MapNotices] base_url</c> and a key are set. One instance for each region:
     /// it listens to the scene's three events (a map change was made, objects were stored, the region is online), keeps the region's pending changes in a <see cref="MapNoticeSender"/> and leaves
     /// the rest to that sender's background work. Nothing here waits for the network except the stop at <see cref="RemoveRegion"/>, which has a short time-out.
     /// </summary>

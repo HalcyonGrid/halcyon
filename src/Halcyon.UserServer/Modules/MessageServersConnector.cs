@@ -73,7 +73,7 @@ namespace Halcyon.Grid.UserServer.Modules
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        /// <summary>The messaging servers that registered, in the grid's shared store or in this process (handoff brief 35 stage 3).</summary>
+        /// <summary>The messaging servers that registered, in the grid's shared store or in this process.</summary>
         private readonly MessageServerRegistry m_registry;
 
         private BaseHttpServer m_httpServer;

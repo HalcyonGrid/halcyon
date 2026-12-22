@@ -7,7 +7,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The region environments of the map lab (brief 107, stage 2): a night, a fog, a dusk, and region 08's fog (the same as 05's). Each is a day cycle built on the shipped default day
+    /// The region environments of the map lab: a night, a fog, a dusk, and region 08's fog (the same as 05's). Each is a day cycle built on the shipped default day
     /// (<see cref="DefaultEnvironments"/>: its sky and water frames, changed in the numbers that matter), written into the archive as its <c>environment/</c> entry, which a load applies through the environment store's own
     /// entry point (<c>EnvironmentState.ApplyArchiveEntry</c> to <c>ApplyTrusted</c>), so what is stored is what a viewer-set environment looks like (<c>source</c> 1). Region 0b and region 07 have no entry: the default.
     /// <para>What an archive cannot carry is the layer scripts put on an environment (<c>ExportRegionEnvironment</c> writes the day without it and a load applies the day only): the red water fog of the dusk region is

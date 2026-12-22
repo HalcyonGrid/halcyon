@@ -9,10 +9,10 @@ using LibreMetaverse;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// The permission-change hook (brief 10 stage 3 item 4) on the token store: writes the user's not-valid-before marker, so
+    /// The permission-change hook on the token store: writes the user's not-valid-before marker, so
     /// every token they hold, and every service token they made, is refused from now on in every process sharing the store.
     ///
-    /// <para><b>When the store cannot be reached</b> (review F4) the revocation is not dropped. The change is already stored,
+    /// <para><b>When the store cannot be reached</b> the revocation is not dropped. The change is already stored,
     /// so the hook records <i>when</i> it was made (this process's clock) in <see cref="IPendingRevocations"/> (the core
     /// database, so a restart of this process does not lose it) and retries, every <see cref="DefaultRetryInterval"/> and once at
     /// start-up, writing the marker with <b>that original time</b> through <see cref="ITokenStore.RevokeAllAtAsync"/>. The marker
@@ -25,7 +25,7 @@ namespace Halcyon.AdminApi.Auth
     /// apart.</para>
     ///
     /// <para>The calls here are synchronous, on whatever thread changed the permission, so each waits at most
-    /// <see cref="DefaultStoreTimeout"/> for the store (review F12): a store that is reachable but hung is treated as
+    /// <see cref="DefaultStoreTimeout"/> for the store: a store that is reachable but hung is treated as
     /// unreachable.</para>
     /// </summary>
     public sealed class TokenStorePrincipalInvalidator : IPrincipalInvalidator, IDisposable

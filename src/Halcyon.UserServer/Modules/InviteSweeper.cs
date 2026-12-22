@@ -7,7 +7,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// The hourly sweep of the invitation codes (ADR 0051 decision 16, handoff brief 123 item C1 stage 3): deletes the codes that ended more than <see cref="SignUpSettings.InviteHistoryDays"/> days ago with their records
+    /// The hourly sweep of the invitation codes (ADR 0051 decision 16): deletes the codes that ended more than <see cref="SignUpSettings.InviteHistoryDays"/> days ago with their records
     /// of uses, so that the two tables do not grow for ever. <b>Every copy of the user server runs it</b>: the deletes lock the rows they take, so two copies sweeping together delete each row once and neither waits long;
     /// there is no leader to elect and none to lose. A code that can still be used is never swept, however old. The log has the counts and nothing else.
     /// </summary>

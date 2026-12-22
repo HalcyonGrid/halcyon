@@ -75,10 +75,10 @@ namespace Halcyon.Framework.Communications.Services
     public sealed record TwoFactorStatus(TwoFactorState State, int RecoveryCodesLeft, int Computers, long LockedUntil, long Confirmed, int RecoveryCodesLost = 0);
 
     /// <summary>
-    /// What the user server knows of an account's second factor (ADR 0051 decision 12, brief 123 item C5 stage 1): turning it on (<see cref="Begin"/> makes and seals the key and shows it once; <see cref="Confirm"/> proves
+    /// What the user server knows of an account's second factor (ADR 0051 decision 12): turning it on (<see cref="Begin"/> makes and seals the key and shows it once; <see cref="Confirm"/> proves
     /// it with a code and shows the ten recovery codes once), the check of a code or a recovery code (<see cref="Verify"/>), turning it off, new recovery codes, and the computers a resident asked it to remember.
     /// <para>
-    /// <b>Verify is where the limits live</b>, so that no caller (the login of stage 2, the account page, the password change) can ask for codes without them: five wrong codes from an address for an account in a quarter of
+    /// <b>Verify is where the limits live</b>, so that no caller (the login, the account page, the password change) can ask for codes without them: five wrong codes from an address for an account in a quarter of
     /// an hour and that address is refused; ten wrong in an hour from anywhere and the account's second factor is locked for a quarter of an hour, doubling with each lock up to a day. The counters are the shared
     /// <see cref="IThrottleCounters"/>, and the lock is in the database row, so that neither a restart of the counters nor another copy of the user server forgets it. A counter that cannot be read refuses the check (the
     /// answer cannot be limited) and spends no step. A database that fails throws: it is never read as "no second factor".
@@ -325,7 +325,7 @@ namespace Halcyon.Framework.Communications.Services
                 string key = "twofactor:account:" + SubjectHash(user);
                 string dayKey = "twofactor:day:" + SubjectHash(user);
                 (long count, _) = m_counters.IncrementAsync(key, AccountWindow).GetAwaiter().GetResult();
-                // The daily cap (the owner's decision of 2026-12-11): ten wrong answers in 24 hours lock the account however slowly they come, so an attacker that stays just under the hour's ten gets ten a day, not
+                // The daily cap: ten wrong answers in 24 hours lock the account however slowly they come, so an attacker that stays just under the hour's ten gets ten a day, not
                 // two hundred. The day's count is not cleared by a right code (it is the last day's wrong answers, whoever gave them); the lock clears both counts, as the hour's limit clears its own.
                 (long dayCount, _) = m_counters.IncrementAsync(dayKey, AccountDayWindow).GetAwaiter().GetResult();
                 if (count >= AccountLimit || dayCount >= AccountDayLimit)

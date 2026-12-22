@@ -67,7 +67,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         private static bool s_nameRefused;
 
         /// <summary>
-        /// The look-alike policy of group names (handoff brief 62, part B item 4): a group's name is unique by skeleton among the groups and is not a reserved pattern. Set by the factory from <c>[NamePolicy]</c>; null (a
+        /// The look-alike policy of group names: a group's name is unique by skeleton among the groups and is not a reserved pattern. Set by the factory from <c>[NamePolicy]</c>; null (a
         /// test, or the XML-RPC provider, whose service owns its groups) checks nothing.
         /// </summary>
         public NameGuard Names { get; set; }
@@ -339,7 +339,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// <summary>
         /// What a role's powers become when a sender asks for <paramref name="requested"/>: they may set or clear only the powers they hold themselves, and
         /// every power they do not hold stays as it is (the role's stored powers, or none for a role being made). So a role made by someone who lacks a
-        /// power does not have it, and a power cannot be given to a role by someone who could not use it (brief 38 review, item 2).
+        /// power does not have it, and a power cannot be given to a role by someone who could not use it.
         /// </summary>
         private static ulong WithinThePowersHeld(ulong requested, ulong stored, ulong held)
         {
@@ -504,7 +504,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             return record;
         }
 
-        // Limits on what one group can hold (brief 38 review, item 10). Making a group is not limited (the owner's choice).
+        // Limits on what one group can hold. Making a group is not limited.
         public const int MaximumRolesPerGroup = 50;
         public const int MaximumPendingInvitesPerGroup = 500;
         public const int MaximumNoticesPerGroup = 200;
@@ -517,7 +517,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// The group search the viewer's Find shows: groups that are shown in the list, whose name or charter contains the text. The text is
         /// text: its % and _ match themselves, nothing in it is a pattern, and a query under three characters (after the spaces are trimmed) finds
         /// nothing, so one packet cannot list every group or make the database evaluate a regular expression a stranger wrote. At most a hundred
-        /// are answered (brief 38 review, item 4).
+        /// are answered.
         /// </summary>
         public List<Halcyon.Framework.DirGroupsReplyData> FindGroups(GroupRequestID requestID, string search)
         {
@@ -1614,7 +1614,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             if (TestForPower(requestID, inviterID, GroupID, (ulong)GroupPowers.AssignMember))
             {
                 // GP_ROLE_ASSIGN_MEMBER assigns members to roles; it does not let anyone hand out powers they lack, or a member who could make a role and
-                // assign it could make themselves anything (review item 2). The role must hold no power its giver does not.
+                // assign it could make themselves anything. The role must hold no power its giver does not.
                 success = RoleIsWithinPowersOf(requestID, inviterID, GroupID, RoleID);
             }
             else

@@ -173,7 +173,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// <c>halcyon-wire run</c> (brief 51 stage C): an end-to-end **attended** run. It checks what a capture and a driver need, starts the capture, tells the owner what to type, waits for the driver's own end (the outcome line of its log,
+    /// <c>halcyon-wire run</c>: an end-to-end **attended** run. It checks what a capture and a driver need, starts the capture, tells the owner what to type, waits for the driver's own end (the outcome line of its log,
     /// in the private directory they share), stops the capture, reduces it with the driver's log merged, leaves the capture where the helper put it (directory 0700, file 0600) and tells the owner to delete it, and prints the compare
     /// command. The owner logs in and starts the scenario themselves: **there is no unattended Second Life run, in this command or anywhere**. <c>--unattended</c> is for Halcyon test accounts only: it starts the viewer with the
     /// viewer's own saved account, refuses Second Life by every spelling before anything is started, and the driver checks the grid again when the viewer says which it is on.
@@ -304,7 +304,7 @@ namespace Halcyon.WireCompare.Leap
 
             string signatureDirectory = a.Get("--sig-dir") ?? deps.DefaultSignatureDirectory;
 
-            // The Halcyon commit at capture time (stage B, question 4): a signature of a Halcyon run says which build it was.
+            // The Halcyon commit at capture time (question 4): a signature of a Halcyon run says which build it was.
             string commit = a.Get("--halcyon-commit");
             if (commit != null && !SignatureWriter.IsCommit(commit))
             {

@@ -307,7 +307,7 @@ namespace Halcyon.Scripting
         /// </summary>
         /// <param name="itemId"></param>
         /// <param name="eventInfo"></param>
-        /// <summary>The floors <c>llMinEventDelay</c> set: only a script that asked for one has an entry (handoff brief 105 batch S1-11).</summary>
+        /// <summary>The floors <c>llMinEventDelay</c> set: only a script that asked for one has an entry.</summary>
         private readonly EventDelayGate _eventDelays = new EventDelayGate(() => (long)Halcyon.Framework.Util.GetLongTickCount());
 
         /// <summary>llMinEventDelay: a floor, in seconds, on how often this script's events are handled; 0 takes it away.</summary>
@@ -317,7 +317,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// The newest <c>game_control</c> state the <c>llMinEventDelay</c> floor kept back, for each script and avatar (ADR scripting/0009 point 4, dated note of 2026-12-08). The event fires on change only and the viewer's resends of an unchanged
+        /// The newest <c>game_control</c> state the <c>llMinEventDelay</c> floor kept back, for each script and avatar (ADR scripting/0009 point 4). The event fires on change only and the viewer's resends of an unchanged
         /// state post nothing, so a state the floor dropped would never be sent again and the script would drive on the one before. It is delivered when the floor allows, replaced by a newer state meanwhile, and dropped with the script.
         /// Used on the scheduler's event thread; the lock is for the thread that unloads or resets a script.
         /// </summary>
@@ -531,7 +531,7 @@ namespace Halcyon.Scripting
 
             if (loadRequest.FromCrossing && _log.IsDebugEnabled)
             {
-                // A crossed script is running (handoff brief 63c-0, docs/crossings.md): the time from its start being asked for, when the avatar's attachments or the object were put into the region,
+                // A crossed script is running (docs/crossings.md): the time from its start being asked for, when the avatar's attachments or the object were put into the region,
                 // to here, which is its asset being read and compiled and its state set up. The item's id and the number only.
                 _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} script running {1:0.0} ms after its start was requested (at {2})",
                     loadRequest.ItemId, System.Diagnostics.Stopwatch.GetElapsedTime(loadRequest.QueuedTimestamp).TotalMilliseconds, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -628,7 +628,7 @@ namespace Halcyon.Scripting
                     //compare the time the state was captured on to the time the timer was scheduled
                     //subtract the difference from the sleeper and add a new wakeup
                     //
-                    //a timer goes on running while the script is stopped for a crossing (handoff brief 109): the time from the capture to here, which the state's own wait
+                    //a timer goes on running while the script is stopped for a crossing: the time from the capture to here, which the state's own wait
                     //cannot hold, is taken off too. A timer that fell due while the script was away fires once, at once, as an overdue timer does (the event is not queued again
                     //while one is queued, and the next wait is a whole interval from that event).
                     Int64 preSaveWaitAmount = (Int64)interp.ScriptState.StateCapturedOn - (Int64)interp.ScriptState.TimerLastScheduledOn;
@@ -1489,7 +1489,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// What the region forwards to the regions its objects crossed to (handoff brief 109 Part 2, docs/crossings.md). Null for an engine that has no region.
+        /// What the region forwards to the regions its objects crossed to (docs/crossings.md). Null for an engine that has no region.
         /// </summary>
         private ScriptEventForwarder Forwarder
         {
@@ -1663,7 +1663,7 @@ namespace Halcyon.Scripting
             return true;
         }
 
-        /// <summary>The crossed scripts whose first timer event in this region has not run yet (handoff brief 63d: when a crossed script's timer first fires again, for the debug line).</summary>
+        /// <summary>The crossed scripts whose first timer event in this region has not run yet (when a crossed script's timer first fires again, for the debug line).</summary>
         private readonly HashSet<UUID> _crossedAwaitingFirstTimer = new HashSet<UUID>();
 
         private void StartEvent(Halcyon.Phlox.VM.PostedEvent eventInfo, Halcyon.Phlox.VM.Interpreter script, Halcyon.Phlox.VM.EventInfo eventCallInfo)

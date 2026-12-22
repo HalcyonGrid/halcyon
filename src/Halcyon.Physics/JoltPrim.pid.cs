@@ -153,7 +153,7 @@ namespace Halcyon.Physics
             lock (_properties)
             {
                 // A script that runs after the suspend for a crossing (the suspend wrapped the target it found into the region entered's frame, and the properties are serialized a moment later) gives
-                // its target in the frame of the region left: put it in the other's as the suspend did, or the region entered pulls the object towards a place 256 m off (handoff brief 123 item A5, stage C7).
+                // its target in the frame of the region left: put it in the other's as the suspend did, or the region entered pulls the object towards a place 256 m off.
                 _moveTargetBeforeWrap = target;   // what the script gave, for a crossing that does not happen (ResumePhysicsSync)
                 _moveTargetWrapped = _suspended;
                 _properties.MoveTarget = _suspended ? WrapIntoRegion(target) : target;   // read under the lock the suspend wraps under, so the suspend's write is seen

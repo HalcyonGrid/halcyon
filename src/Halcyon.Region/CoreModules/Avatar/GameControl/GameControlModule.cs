@@ -14,7 +14,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.Avatar.GameControl
 {
     /// <summary>
-    /// The region's game-controller input (handoff brief 123 item B8, ADR scripting/0009 points 2, 3, 4, 5 and 8). Every 10.1 region advertises the simulator feature <c>GameControlEnabled</c>, so a viewer
+    /// The region's game-controller input (ADR scripting/0009 points 2, 3, 4, 5 and 8). Every 10.1 region advertises the simulator feature <c>GameControlEnabled</c>, so a viewer
     /// that supports it sends its <c>GameControlData</c> to the region it is in. The module listens to each client, keeps the latest state of each avatar, and posts <c>game_control</c> to the scripts that hold
     /// <c>PERMISSION_GAME_CONTROL</c> from that avatar, when something changed (the mode included) and not for a resend. The state takes the movement keys' path at a crossing (ADR scripting/0009 point 7):
     /// a presence routes it (<see cref="ScenePresence.GameControlRoute"/>): a root takes it, an avatar in transit keeps it without posting it, a child whose forwarding window is open keeps it and offers it to the

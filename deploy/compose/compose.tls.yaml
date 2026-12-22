@@ -13,13 +13,13 @@
 # An overlay on compose.yaml (use both files, the overlay last):
 #   HALCYON_PUBLIC_HOST=grid.example.org HALCYON_REGION_HOST=sim.example.org HALCYON_REGION_IP=203.0.113.10 HALCYON_BIND=0.0.0.0 \
 #     docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.tls.yaml up --wait
-# Without this overlay, compose.yaml is plain HTTP on 127.0.0.1, as before: no authority will issue a certificate for that.
+# Without this overlay, compose.yaml is plain HTTP on 127.0.0.1: no authority will issue a certificate for that.
 #
 # What it changes:
 #   * `proxy` (Caddy; its routing table, config/proxy/Caddyfile, is GENERATED: do not edit it) listens on 443 and nothing else. It runs in
 #     a container of its own, because the other Halcyon containers share the `net` container's network namespace and would clash on the
 #     ports; it reaches them across the `edge` network (a fixed address each, below).
-#   * The plain TCP viewer ports are no longer published: only the proxy publishes 443. The regions' UDP ports (9000/udp, 9001/udp and the map lab's from 9002/udp) are
+#   * The plain TCP viewer ports are not published: only the proxy publishes 443. The regions' UDP ports (9000/udp, 9001/udp and the map lab's from 9002/udp) are
 #     still published by `net`: the viewer's circuit is not covered by TLS (nothing encrypts it in any viewer), and neither is any call
 #     from one Halcyon process to another, which stays plain HTTP on the private network inside the shared namespace.
 #   * Every address a viewer is handed is the proxy's, with the prefix of its route: each region's `[Network] public_url`,

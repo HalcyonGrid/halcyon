@@ -354,7 +354,7 @@ CREATE TABLE `terrain` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
 --
--- Table structure for tables `region_environment` and `parcel_environment` (region upgrade 2, handoff brief 16)
+-- Table structure for tables `region_environment` and `parcel_environment` (region upgrade 2)
 --
 -- Extended (EEP) environments set through the ExtEnvironment capability. See database/upgrades/rdb/0002. script_overrides is region upgrade 3: what scripts set
 -- with llSetEnvironment, layered on the day cycle (database/upgrades/rdb/0003).
@@ -396,10 +396,10 @@ CREATE TABLE `parcel_environment` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `region_terrain_materials` (region upgrade 4, handoff brief 61, ADR 0043)
+-- Table structure for table `region_terrain_materials` (region upgrade 4, ADR 0043)
 --
 -- The region's four terrain PBR material ids and the overrides of the four slots. One row per region that ever had a material set or an override; no row
--- means textures, as before. The legacy terrain columns of regionsettings are never overwritten by a material id. See database/upgrades/rdb/0004.
+-- means textures. The legacy terrain columns of regionsettings are never overwritten by a material id. See database/upgrades/rdb/0004.
 --
 
 CREATE TABLE `region_terrain_materials` (
@@ -414,7 +414,7 @@ CREATE TABLE `region_terrain_materials` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `parcel_privacy` (region upgrade 6, handoff brief 123 item P1, ADR 0047)
+-- Table structure for table `parcel_privacy` (region upgrade 6, ADR 0047)
 --
 -- A parcel's privacy settings (see_avs, any_av_sounds, group_av_sounds: 1 on, 0 off), one row per parcel with a setting that is off, keyed by the parcel's id. No row means
 -- all three are on. land gains no column: it is written a whole row at a time. See database/upgrades/rdb/0006.
@@ -432,7 +432,7 @@ CREATE TABLE `parcel_privacy` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `regioncombat` (region upgrade 8, handoff brief 123 item B6, ADR scripting/0010 points 2 and 13)
+-- Table structure for table `regioncombat` (region upgrade 8, ADR scripting/0010 points 2 and 13)
 --
 -- A region's combat settings, one row per region whose settings were changed, keyed by the region's id: the "entirely damage-enabled" switch (entire_region_damage, what the estate window's "Allow Damage" sets),
 -- Second Life's eight settings and Halcyon's four (the three bounds are NULL when unset). No row means every default and the switch off. See database/upgrades/rdb/0008.

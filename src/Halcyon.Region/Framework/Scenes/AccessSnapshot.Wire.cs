@@ -7,7 +7,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The snapshot as the message that travels, and the comparison that decides whether a change is a change (ADR 0050 point 4, handoff brief 63d-c stage C3).</summary>
+    /// <summary>The snapshot as the message that travels, and the comparison that decides whether a change is a change (ADR 0050 point 4).</summary>
     public sealed partial class AccessSnapshot
     {
         private const int IdBytes = 16;

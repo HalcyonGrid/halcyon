@@ -7,7 +7,7 @@ namespace Halcyon.Framework
     /// Gives a process on Windows the timing it has on Linux. Windows wakes a process's sleeps and waits on its default timer tick, 15.6 ms, unless the process asks for a finer one (since
     /// Windows 10 version 2004 the request binds only the process that makes it). A region paces its work by sleeping, so on that tick its 31 ms heartbeat ran at a median 45 ms (25 frames a
     /// second, against 31 with a 1 ms timer), its 15 ms physics step at about 50 steps a second instead of 63, and the wait for an avatar's crossing to flush grew with them: the crossing's first
-    /// update reached the viewer 65 to 82 ms after the border against 41 ms with a 1 ms timer (measured against the last release of the old line, 2026-12-05). Linux's sleeps are not tied to such a tick.
+    /// update reached the viewer 65 to 82 ms after the border against 41 ms with a 1 ms timer (measured against an earlier release). Linux's sleeps are not tied to such a tick.
     /// </summary>
     public static class TimerResolution
     {

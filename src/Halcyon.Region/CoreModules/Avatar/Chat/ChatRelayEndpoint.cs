@@ -12,7 +12,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.Avatar.Chat
 {
     /// <summary>
-    /// The receiving side of chat relayed from a neighbouring region (handoff brief 110 part 2): <c>POST /chat/</c> on the grid-key channel between regions, with every check of ADR 0045 point 8, in order.
+    /// The receiving side of chat relayed from a neighbouring region: <c>POST /chat/</c> on the grid-key channel between regions, with every check of ADR 0045 point 8, in order.
     /// <list type="number">
     /// <item>The grid key is compared from the headers before the body is read (the server's <see cref="Halcyon.Framework.Servers.HttpServer.HttpHandlerGuard"/> does it; <c>401</c>).</item>
     /// <item>The body is bounded by <see cref="InterregionBounds.ChatBytes"/>, refused unread as <c>413</c> (the guard again).</item>

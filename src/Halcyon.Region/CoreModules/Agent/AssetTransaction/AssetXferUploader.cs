@@ -320,7 +320,7 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 
                 item.CreationDate = Util.UnixTimeSinceEpoch();
 
-                // Charge first, store second (handoff brief 117): an upload is stored only once it is paid for, and the charge goes back when the store did not complete the item (the viewer is told).
+                // Charge first, store second: an upload is stored only once it is paid for, and the charge goes back when the store did not complete the item (the viewer is told).
                 IMoneyModule mm = ourClient.Scene.RequestModuleInterface<IMoneyModule>();
                 bool charged = false;
                 if (mm != null && mm.UploadChargeApplies((AssetType)m_asset.Type) && !m_asset.Temporary)

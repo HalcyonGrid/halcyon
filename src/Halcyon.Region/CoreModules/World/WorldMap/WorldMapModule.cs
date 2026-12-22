@@ -280,7 +280,7 @@ namespace Halcyon.Region.CoreModules.World.WorldMap
             {
                 if (regionhandle == 0 || regionhandle == m_scene.RegionInfo.RegionHandle)
                 {
-                    // Local Map Item Request. The dots are the avatars the asking viewer may see (ADR 0049 point 2), itself among them as it always was: an avatar it may not see is not there, so a region
+                    // Local Map Item Request. The dots are the avatars the asking viewer may see (ADR 0049 point 2), itself among them: an avatar it may not see is not there, so a region
                     // of which it sees only itself is answered as an empty one is.
                     ScenePresence asker = m_scene.GetScenePresence(remoteClient.AgentId);
                     List<ScenePresence> avatars = m_scene.GetAvatars();

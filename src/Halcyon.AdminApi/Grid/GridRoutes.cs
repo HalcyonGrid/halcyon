@@ -79,7 +79,7 @@ namespace Halcyon.AdminApi.Grid
     }
 
     /// <summary>
-    /// The <c>grid</c> routes (ADR 0037, brief 43 stage 2; <c>grid:write</c>, the reads <c>diagnostics:read</c>): the grid's settings an operator changes while it runs. **Every value is shared**: it is a row of
+    /// The <c>grid</c> routes (ADR 0037; <c>grid:write</c>, the reads <c>diagnostics:read</c>): the grid's settings an operator changes while it runs. **Every value is shared**: it is a row of
     /// <c>gridsettings</c> (core upgrade 13), so every copy of the service behind a balancer agrees, within the settings' short cache, and a restart keeps it; no route sets one copy's memory (AGENTS.md rule 13).
     /// The user server serves the login settings and the two location lists, the grid server the registration switch; both serve a group named <c>grid</c>, with different routes.
     /// </summary>

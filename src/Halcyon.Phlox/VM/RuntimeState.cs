@@ -115,7 +115,7 @@ namespace Halcyon.Phlox.VM
         /// </summary>
         public UInt64 TimerLastScheduledOn;
 
-        /// <summary>For a state restored from one captured while the script was stopped for a crossing: the milliseconds it had been stopped when it was captured (0 for any other). Handoff brief 109.</summary>
+        /// <summary>For a state restored from one captured while the script was stopped for a crossing: the milliseconds it had been stopped when it was captured (0 for any other).</summary>
         public int StoppedAtCaptureMilliseconds;
 
         /// <summary>

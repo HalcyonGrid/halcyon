@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Halcyon.AdminApi.Diagnostics
 {
     /// <summary>
-    /// The redaction rule of the log stream (<c>GET /v1/diagnostics/log</c>, ADR 0037, brief 43 stage 4). A process's log is written by code from every corner of Halcyon and by
+    /// The redaction rule of the log stream (<c>GET /v1/diagnostics/log</c>, ADR 0037). A process's log is written by code from every corner of Halcyon and by
     /// libraries, and a line can carry what its author never meant it to: a capability URL, a bearer token, a connection string with its password, a password hash, an exception
     /// message that quotes an argument. "Do not log secrets" is the rule for code; this is the rule at the one place the log leaves the process, so that a mistake elsewhere does not
     /// become a leak through the API.
@@ -19,7 +19,7 @@ namespace Halcyon.AdminApi.Diagnostics
     /// <item><description>a connection string: two or more <c>key=value;</c> pairs whose keys are connection keys (<c>Server</c>, <c>Database</c>, <c>Uid</c>, <c>Pwd</c> ...), the whole run, host included;</description></item>
     /// <item><description>the value of a secret-named key (<c>key=value</c>, <c>key: value</c>, <c>"key":"value"</c>) where the name contains password, passwd, pwd, secret, token, key, credential, connection, authorization, hash, salt, signature, session or circuit anywhere in it and in any case, or is exactly <c>ses</c> or <c>sid</c>;</description></item>
     /// <item><description>an invitation, application or password reset code: the value of a key named <c>invite code</c>, <c>application code</c> or <c>reset code</c>, the value of a key named <c>code</c> that has the code's shape (20 letters and digits), or four groups of five joined by dashes;</description></item>
-    /// <item><description>a two-factor code (ADR 0051 decision 12, brief 123 item C5 stage 1): the value of a key named <c>code</c>, <c>totp</c>, <c>otp</c> or <c>passcode</c> (with up to 20 characters before it) that has a code's shape, six digits with at most a space or a dash in the middle; the value of a key named <c>recovery code</c> (any value: a typed wrong one is whatever the resident typed); or the recovery code's shape on its own, four groups of four letters and digits joined by dashes (a UUID is not this shape);</description></item>
+    /// <item><description>a two-factor code (ADR 0051 decision 12): the value of a key named <c>code</c>, <c>totp</c>, <c>otp</c> or <c>passcode</c> (with up to 20 characters before it) that has a code's shape, six digits with at most a space or a dash in the middle; the value of a key named <c>recovery code</c> (any value: a typed wrong one is whatever the resident typed); or the recovery code's shape on its own, four groups of four letters and digits joined by dashes (a UUID is not this shape);</description></item>
     /// <item><description>a password hash in its encoded form (<c>$argon2id$...</c>, <c>$2b$...</c>, <c>$6$...</c>);</description></item>
     /// <item><description>a secret-sized blob: 40 or more characters of base64 or base64url that mix letters and digits (an admin API token is 64), or 40 or more hexadecimal digits (a SHA-1, SHA-256 or longer digest);</description></item>
     /// <item><description>an email address.</description></item>
@@ -77,7 +77,7 @@ namespace Halcyon.AdminApi.Diagnostics
         private static readonly Regex s_keyValue = Make(
             @"(?<![\w.\-])(?<key>[""']?(?:[\w.\-]{0,40}(?:password|passwd|pwd|secret|token|key|credential|connection|authorization|hash|salt|signature|session|sessid|circuit)[\w.\-]{0,40}|ses|sid)[""']?)(?<sep>[ \t]*[:=][ \t]*)(?!\[redacted)(?<value>""(?:[^""\\\r\n]|\\.)*""|'(?:[^'\\\r\n]|\\.)*'|[^\s;,&""')\]}]+)");
 
-        // An invitation code (ADR 0051 decision 5, brief 123 item C1 stage 3): 20 characters of letters and digits, typed in any case with spaces or dashes between. A key that says "invite code" takes any value after it (a typed
+        // An invitation code (ADR 0051 decision 5): 20 characters of letters and digits, typed in any case with spaces or dashes between. A key that says "invite code" takes any value after it (a typed
         // wrong code is whatever the resident typed); a key that is only "code" takes one that has the code's shape, so that "exit code=1" is left alone. The shape on its own, four groups of five joined by dashes, is the third.
         private static readonly Regex s_inviteCodeKey = Make(@"(?<![\w.\-])(?<key>[""']?(?:invite|application|reset)[ _\-]?code[""']?)(?<sep>[ \t]*[:=][ \t]*[""']?)(?!\[redacted)(?:[0-9A-Za-z](?:[ \t\-]{0,2}[0-9A-Za-z]){19}|[^\s""',;}\]]+)");
 

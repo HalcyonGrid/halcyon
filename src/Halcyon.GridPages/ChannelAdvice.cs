@@ -5,7 +5,7 @@ using System.Net.Sockets;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// What the pages can tell an operator about how they are set up, without stopping anything (reviews L5 and N4 of item C4): whether an address is one a private network uses (loopback, link-local, RFC 1918, unique local,
+    /// What the pages can tell an operator about how they are set up, without stopping anything: whether an address is one a private network uses (loopback, link-local, RFC 1918, unique local,
     /// carrier-grade NAT), and whether a name looks like one that is only reachable inside a network (a single label such as a container's service name, <c>localhost</c>, or an ending such as <c>.internal</c>). A name is never
     /// resolved: the answer is for a start-up line, and a name that looks public but is not is told once, which costs the operator nothing.
     /// </summary>

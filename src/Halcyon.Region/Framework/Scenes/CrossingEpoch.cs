@@ -3,7 +3,7 @@ using Halcyon.Region.Framework.Interfaces;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>What the region left does with the answer to a crossing's child agent update, as far as the authority epoch goes (ADR 0045 point 1, ADR 0047 point 7, handoff brief 63c-2).</summary>
+    /// <summary>What the region left does with the answer to a crossing's child agent update, as far as the authority epoch goes (ADR 0045 point 1, ADR 0047 point 7).</summary>
     public static class CrossingEpoch
     {
         /// <summary>

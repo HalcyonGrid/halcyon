@@ -46,7 +46,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// the recipient's own choice for whoever they pass the object on to, and does not cut their own copy.
     ///
     /// Every step intersects with what the part has, except the slam, which sets the next-owner and everyone masks from the
-    /// item as it always has (the viewer asked for it when the item's permissions were edited) and is then cut like the
+    /// item (the viewer asked for it when the item's permissions were edited) and is then cut like the
     /// rest; so no base or owner permission is ever raised, and everyone is raised only by the slam, to what the item says.
     /// The next-owner mask is never cut by the item and is raised only by the slam (the recipient's own choice, limited by the
     /// item's base when they made it); for an object of a coalesced item it is intersected, never replaced.
@@ -78,7 +78,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (slam)
             {
-                // As before the change: the item's everyone and next-owner masks replace the part's, and group is cleared.
+                // The item's everyone and next-owner masks replace the part's, and group is cleared.
                 // For one object of a coalesced item the object's own stored masks are intersected with the item's instead:
                 // they were set when it was taken and a give does not reduce them, so an edit of the item can narrow them,
                 // never widen them.

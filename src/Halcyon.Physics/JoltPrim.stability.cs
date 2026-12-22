@@ -183,8 +183,8 @@ namespace Halcyon.Physics
         /// </summary>
         private void KillCurrentContacts()
         {
-            //PhysX's filter word1 = KillNonGroundContacts; the contact callback rejects them
-            //while KillingNonGroundContacts is set (phase 5)
+            //the contact callback rejects them
+            //while KillingNonGroundContacts is set
             if (HasActor) Bodies.InvalidateContactCache(_body);
 
             _contactsKilledFor = CONTACTS_STAY_DEAD_FRAMES;

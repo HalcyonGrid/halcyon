@@ -4,7 +4,7 @@ using LibreMetaverse;
 namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
-    /// The body of <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> (ADR 0045 point 3, handoff brief 63c-2): the viewer's latest <c>AgentUpdate</c> that the region it is leaving received, sent to the region
+    /// The body of <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> (ADR 0045 point 3): the viewer's latest <c>AgentUpdate</c> that the region it is leaving received, sent to the region
     /// it entered. It is what the viewer itself says it is doing (the keys, where it faces, where its camera is) and <b>nothing about where the avatar is</b>: no position, no velocity, no force, now or ever
     /// (<c>ControlsFollowTheAvatarTests</c> holds the member list to that). Fields are added at new numbers, never renumbered; a reader ignores a field it does not know.
     /// </summary>

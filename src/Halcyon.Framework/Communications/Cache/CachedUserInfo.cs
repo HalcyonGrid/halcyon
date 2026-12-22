@@ -852,7 +852,7 @@ namespace Halcyon.Framework.Communications.Cache
         }
 
         /// <summary>
-        /// Every folder of the account without its contents (the skeleton a viewer is sent at login). A caller that reads it for a resident who did not ask (a script's gift, brief 123 item B3) is
+        /// Every folder of the account without its contents (the skeleton a viewer is sent at login). A caller that reads it for a resident who did not ask (a script's gift) is
         /// throttled; a store that cannot be read throws.
         /// </summary>
         public List<InventoryFolderBase> GetFolderSkeleton()

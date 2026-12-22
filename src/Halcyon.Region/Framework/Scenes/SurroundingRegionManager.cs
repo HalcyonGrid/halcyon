@@ -127,8 +127,7 @@ namespace Halcyon.Region.Framework.Scenes
         private Dictionary<ulong, KnownNeighborRegion> _knownNeighbors = new Dictionary<ulong, KnownNeighborRegion>();
 
         /// <summary>
-        /// The regions the grid server has registered near this one, with the grid's own host and ports: a neighbour message is believed for its handle only, and never for a host
-        /// (handoff brief 64 stage b, item 4).
+        /// The regions the grid server has registered near this one, with the grid's own host and ports: a neighbour message is believed for its handle only, and never for a host.
         /// </summary>
         private RegisteredRegions _registered;
 
@@ -248,7 +247,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Unpacks the message sent from a neighboring region and acts on it. Only the region handle is taken from the body: the region the message is about must be one the grid server
         /// has registered (a heartbeat or an up message from a handle the grid does not know is refused with <c>403</c>), and what is kept and later called is the grid's record of it, never the
-        /// host and ports the body names (handoff brief 64 stage b, item 4).
+        /// host and ports the body names.
         /// </summary>
         private string UnpackMessageAndCallHandler(Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse, MessageType type)
         {
@@ -256,7 +255,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 long arrivedAt = _registered.Now();
 
-                // A neighbour's region info is a few hundred bytes: the key has been checked, and no more than the control bound is read (handoff brief 64 stage a).
+                // A neighbour's region info is a few hundred bytes: the key has been checked, and no more than the control bound is read.
                 byte[] binaryLLSD;
                 if (!Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.TryRead(request, httpRequest, Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ControlBytes, out binaryLLSD))
                 {
@@ -324,7 +323,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
             catch (Exception e)
             {
-                // The caller gets a fixed message; the exception and the caller's address go to the log (handoff brief 64 stage a).
+                // The caller gets a fixed message; the exception and the caller's address go to the log.
                 _log.ErrorFormat("[SURROUNDING REGIONS]: A neighbour message from {0} could not be handled: {1}", httpRequest?.RemoteIPEndPoint, e);
                 httpResponse.StatusCode = 500;
                 return "Error";

@@ -25,7 +25,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The region's side of <c>llGiveAgentInventory</c>, <c>llTransferOwnership</c> and the script teleports (brief 123 item B3, SECURITY: what lands in another resident's inventory, and where an avatar is
+    /// The region's side of <c>llGiveAgentInventory</c>, <c>llTransferOwnership</c> and the script teleports (SECURITY: what lands in another resident's inventory, and where an avatar is
     /// moved). The script-facing rules (who may be given to, the throttle, the answers) live in <c>LSLSystemAPI.Giving.cs</c>; this is the inventory and the movement. A line logged here carries ids and counts, never
     /// a name the script chose.
     /// </summary>

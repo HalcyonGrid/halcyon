@@ -32,13 +32,13 @@ namespace Halcyon.Security
         public const string AccessRead = "access:read";
         public const string AccessWrite = "access:write";
 
-        /// <summary>The instant-message bridge's links: listing and reading (handoff brief 41).</summary>
+        /// <summary>The instant-message bridge's links: listing and reading.</summary>
         public const string ImRead = "im:read";
 
-        /// <summary>The instant-message bridge's links: revoking one (handoff brief 41). No route creates a link.</summary>
+        /// <summary>The instant-message bridge's links: revoking one. No route creates a link.</summary>
         public const string ImWrite = "im:write";
 
-        /// <summary>A general alert to a region's or a process's agents, or to one agent (ADR 0037, handoff brief 43).</summary>
+        /// <summary>A general alert to a region's or a process's agents, or to one agent (ADR 0037).</summary>
         public const string AnnounceWrite = "announce:write";
 
         /// <summary>Shutdown and restart of a process, and cancelling their countdown (ADR 0037).</summary>
@@ -47,49 +47,49 @@ namespace Halcyon.Security
         /// <summary>What the typed read routes show of a process (its identity and run id, its running regions' agents), never a secret (ADR 0037).</summary>
         public const string DiagnosticsRead = "diagnostics:read";
 
-        /// <summary>Changing the level of the process's console log (<c>PUT /v1/diagnostics/log-level</c>, ADR 0037, brief 43 stage 4): a write, so the <c>observer</c> template does not hold it.</summary>
+        /// <summary>Changing the level of the process's console log (<c>PUT /v1/diagnostics/log-level</c>, ADR 0037): a write, so the <c>observer</c> template does not hold it.</summary>
         public const string DiagnosticsWrite = "diagnostics:write";
 
         /// <summary>Reading a job and the stream of job events (ADR 0037). Cancelling a job needs the scope that started it.</summary>
         public const string JobsRead = "jobs:read";
 
-        /// <summary>The lifecycle of a running region: backup now, take it offline or bring it online in its process, the process's viewer logins on or off (ADR 0037, brief 43 stage 2). Separate from <c>regions:write</c> (definitions): a token that may edit a row cannot take a live region away.</summary>
+        /// <summary>The lifecycle of a running region: backup now, take it offline or bring it online in its process, the process's viewer logins on or off (ADR 0037). Separate from <c>regions:write</c> (definitions): a token that may edit a row cannot take a live region away.</summary>
         public const string RegionsControl = "regions:control";
 
-        /// <summary>Kick an agent from a region, teleport one, log one off the grid (ADR 0037, brief 43 stage 2).</summary>
+        /// <summary>Kick an agent from a region, teleport one, log one off the grid (ADR 0037).</summary>
         public const string SessionsWrite = "sessions:write";
 
-        /// <summary>Blacklist entries (add, remove, clear, purge what they match) and deleting every object of an owner in one region (<c>nuke</c>) (ADR 0037, brief 43 stage 2).</summary>
+        /// <summary>Blacklist entries (add, remove, clear, purge what they match) and deleting every object of an owner in one region (<c>nuke</c>) (ADR 0037).</summary>
         public const string ModerationWrite = "moderation:write";
 
-        /// <summary>The grid's login level and message of the day, default regions and logins, and whether regions may register (ADR 0037, brief 43 stage 2).</summary>
+        /// <summary>The grid's login level and message of the day, default regions and logins, and whether regions may register (ADR 0037).</summary>
         public const string GridWrite = "grid:write";
 
-        /// <summary>The content folder's listing and a scan of an archive in it: changes nothing, but reads every archive an administrator left there, so the <c>observer</c> template does not hold it (ADR 0037, brief 43 stage 3).</summary>
+        /// <summary>The content folder's listing and a scan of an archive in it: changes nothing, but reads every archive an administrator left there, so the <c>observer</c> template does not hold it (ADR 0037).</summary>
         public const string ContentRead = "content:read";
 
-        /// <summary>Loading an archive or a terrain from the content folder into a region, saving one into it, and editing a region's terrain (ADR 0037, brief 43 stage 3). A load replaces content.</summary>
+        /// <summary>Loading an archive or a terrain from the content folder into a region, saving one into it, and editing a region's terrain (ADR 0037). A load replaces content.</summary>
         public const string ContentWrite = "content:write";
 
-        /// <summary>Looking at estates and the regions in them (ADR 0037, brief 43 stage 3).</summary>
+        /// <summary>Looking at estates and the regions in them (ADR 0037).</summary>
         public const string EstatesRead = "estates:read";
 
-        /// <summary>Putting a region in an estate and setting an estate's owner and managers (ADR 0037, brief 43 stage 3).</summary>
+        /// <summary>Putting a region in an estate and setting an estate's owner and managers (ADR 0037).</summary>
         public const string EstatesWrite = "estates:write";
 
-        /// <summary>Looking at the reserved name patterns, the report of existing names that look alike or match one, and the display names that look like a given name (handoff brief 62, part B). Not in the <c>observer</c> template: the list of patterns is not public.</summary>
+        /// <summary>Looking at the reserved name patterns, the report of existing names that look alike or match one, and the display names that look like a given name. Not in the <c>observer</c> template: the list of patterns is not public.</summary>
         public const string NamesRead = "names:read";
 
-        /// <summary>Editing the reserved name patterns and recording the skeletons of the names that exist (the backfill) (handoff brief 62, part B).</summary>
+        /// <summary>Editing the reserved name patterns and recording the skeletons of the names that exist (the backfill).</summary>
         public const string NamesWrite = "names:write";
 
-        /// <summary>Making an account or a region whose name matches a reserved pattern, by asking for it explicitly: a scope of its own, and its own audit line (handoff brief 62, part B). It never lets a look-alike of an existing name through.</summary>
+        /// <summary>Making an account or a region whose name matches a reserved pattern, by asking for it explicitly: a scope of its own, and its own audit line. It never lets a look-alike of an existing name through.</summary>
         public const string NamesOverride = "names:override";
 
-        /// <summary>Looking at the invitation codes of sign-up by label and count (never a code) (ADR 0051 decision 5, brief 123 item C1 stage 3). In the <c>observer</c> template.</summary>
+        /// <summary>Looking at the invitation codes of sign-up by label and count (never a code) (ADR 0051 decision 5). In the <c>observer</c> template.</summary>
         public const string SignUpRead = "signup:read";
 
-        /// <summary>Making, revoking, retiring and clearing invitation codes (ADR 0051 decisions 5 and 14, brief 123 item C1 stage 3). Making one shows its code once, so this scope is a way in to the grid.</summary>
+        /// <summary>Making, revoking, retiring and clearing invitation codes (ADR 0051 decisions 5 and 14). Making one shows its code once, so this scope is a way in to the grid.</summary>
         public const string SignUpWrite = "signup:write";
 
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
@@ -104,7 +104,7 @@ namespace Halcyon.Security
         public const int MaxDescriptionLength = 200;
 
         /// <summary>
-        /// The two scopes of the remote console, which no longer exists (ADR 0019 Amendment 2, ADR 0037 decision 14, handoff brief 43 stage 5). They are not scopes any more: no route asks for
+        /// The two scopes of the remote console, which no longer exists (ADR 0019 Amendment 2, ADR 0037 decision 14). They are not scopes any more: no route asks for
         /// either, no account may hold one and no token may be made with one. A stored token or custom template that still names one is read back <b>without it</b> (the rest of it is
         /// kept), and the name is logged once by whoever read it (<see cref="WithoutRemoved"/> says which). The core upgrade that removed the grants (0015) and this list are the whole story of
         /// what was removed.

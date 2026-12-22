@@ -42,7 +42,7 @@ namespace Halcyon.ImBridge.Data
     internal sealed record AccountInfo(Guid Id, string First, string Last, bool Blocked);
 
     /// <summary>
-    /// The bridge's MySQL access, on its own connection string and never through <c>ISimpleDB</c> (brief 37 decision 3, 41 decision 12): <c>im_links</c> (read and write),
+    /// The bridge's MySQL access, on its own connection string and never through <c>ISimpleDB</c>: <c>im_links</c> (read and write),
     /// <c>mutelist</c> and the view <c>im_account_state</c> (read). Every method takes the caller's cancellation, runs under a command timeout, and keeps no connection open between calls (the
     /// driver pools them), so any copy of the bridge answers any call (ADR 0032). The methods are virtual so a test can stand in for the database with a class of its own
     /// (AGENTS.md rule 2: there is one store, a fake is a test class). A failure is the driver's exception, which the caller logs by type only: its message carries SQL and values.
@@ -188,7 +188,7 @@ namespace Halcyon.ImBridge.Data
             }
         }
 
-        // ---- pairing (brief 41 stage 1 item 6, session B) ----------------------------------------------------------------------------------------------
+        // ---- pairing ----------------------------------------------------------------------------------------------
 
         /// <summary>How long after its invite expires a pending row is kept (and can still be activated): the sweep deletes it after this, never before.</summary>
         public const int PendingGraceSeconds = 120;
@@ -326,7 +326,7 @@ namespace Halcyon.ImBridge.Data
             }
         }
 
-        // ---- presence (brief 41 stage 2 item 2) --------------------------------------------------------------------------------------------------------
+        // ---- presence --------------------------------------------------------------------------------------------------------
 
         /// <summary>
         /// The online friends of the residents whose link is active, a page at a time in (avatar id, friend id) order after the cursor: each is a friend the resident may see online right now

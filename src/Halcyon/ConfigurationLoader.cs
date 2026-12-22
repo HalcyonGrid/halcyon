@@ -240,7 +240,7 @@ namespace Halcyon
                 config.Set("http_listener_port", ConfigSettings.DefaultRegionHttpPort);
                 config.Set("remoting_listener_port", ConfigSettings.DefaultRegionRemotingPort);
                 config.Set("grid_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultGridServerHttpPort.ToString());
-                // No key has a default: the literal "null" used to be both the default and a value nothing refused (handoff brief 64). A region with no
+                // No key has a default (a literal "null" would be a value nothing refused). A region with no
                 // grid_send_key or grid_recv_key does not start (CheckGridKeys), so a configuration that never set one is found at start-up.
                 config.Set("user_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString());
             }
@@ -249,7 +249,7 @@ namespace Halcyon
         }
 
         /// <summary>
-        /// The grid keys of <c>[Network]</c> (handoff brief 64 stage a): false, after one fatal line that names each setting at fault and how to make a key, when <c>grid_send_key</c> or
+        /// The grid keys of <c>[Network]</c>: false, after one fatal line that names each setting at fault and how to make a key, when <c>grid_send_key</c> or
         /// <c>grid_recv_key</c> is unset, empty or the literal <c>null</c> and <c>allow_insecure_grid_key</c> is not true; with the opt-in and a default key, true after one warning.
         /// A region whose keys fail never starts: <see cref="HalcyonBase"/> runs this right after the configuration is read, before an HTTP port is opened.
         /// </summary>

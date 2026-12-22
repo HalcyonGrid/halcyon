@@ -15,7 +15,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// The routes that say who may do what (ADR 0036 point 9, handoff brief 44 stage B): the role templates, an account's scopes and the
+    /// The routes that say who may do what (ADR 0036 point 9): the role templates, an account's scopes and the
     /// holders of a scope. Three route groups, because the paths are three: <c>role-templates</c>, <c>users</c> (<c>/v1/users/{id}/scopes</c>)
     /// and <c>scopes</c>. Served wherever <c>POST /v1/auth/login</c> is (the accounts are there), by <see cref="Groups"/>.
     ///

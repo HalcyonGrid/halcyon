@@ -141,7 +141,7 @@ namespace Halcyon.WireCompare.Leap
 
 
     /// <summary>
-    /// The runner of one bundle (brief 66 stage 2): for each run of each check, in order, it rezzes the check's object, turns the harness chat on, puts the notecards and the script into it, waits for the script's ready line, touches it
+    /// The runner of one bundle: for each run of each check, in order, it rezzes the check's object, turns the harness chat on, puts the notecards and the script into it, waits for the script's ready line, touches it
     /// and collects the object's own lines until the end line, then turns the chat off and deletes the object. **It acts only on the object it rezzed** (the handle the viewer gave it; a line of any other handle is ignored), **says nothing
     /// into chat**, writes **only** the chat file (the lines of that one object that are <c>^[A-Z]\|</c> lines, and its debug lines as <c>D|</c> and percent-encoded text, nothing else) and the check log (counts, codes and labels), and
     /// never repeats the viewer's words anywhere. Every wait is bounded, and a refused upload is never retried (each one pops an alert in the owner's viewer): the second in a row stops the bundle.

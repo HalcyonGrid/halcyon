@@ -97,8 +97,8 @@ namespace Halcyon.Region.Communications.OGS1
             serversInfo = servers_info;
             httpServer = httpServe;
 
-            // Respond to Grid Services requests. It was unauthenticated: now it needs the grid key, checked before the body is read and with the body bounded, and it is
-            // reachable only at /xmlrpc/<method> (handoff brief 64 stage a: InterregionXmlRpc). The ping, "check", is gone: nothing in this repository sent it (the follow-up to brief 64).
+            // Respond to Grid Services requests. It needs the grid key, checked before the body is read and with the body bounded, and it is
+            // reachable only at /xmlrpc/<method> (InterregionXmlRpc). There is no ping handler.
             httpServer.AddStreamHandler(InterregionXmlRpc.Handler("land_data", LandData, servers_info.GridSendKey));
         }
 
@@ -430,7 +430,7 @@ namespace Halcyon.Region.Communications.OGS1
 // this happens all the time normally and pollutes the log 
 //                m_log.WarnFormat("[OGS1 GRID SERVICES]: Error received from grid server: {0}", responseData["error"]);
 
-                // This lookup is by id, so there is no handle to record the answer under (it used to write an entry for handle 0).
+                // This lookup is by id, so there is no handle to record the answer under.
                 return null;
             }
 

@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.Data.MySQL
 {
     /// <summary>
-    /// The <c>prims.LinksetData</c> column (handoff brief 105 batch S2-1, ADR scripting/0003 point 10): the rules that map a group's linkset data to it, kept apart from the SQL so that they are tested
+    /// The <c>prims.LinksetData</c> column (ADR scripting/0003 point 10): the rules that map a group's linkset data to it, kept apart from the SQL so that they are tested
     /// without MySQL. The encoded store (Halcyon's one byte layout) is written on the row of the group's root prim only and every other row is NULL; a NULL, an absent value or one that fails a
     /// check of the layout is an empty store; and a statement is closed when the stores it carries reach 8 MiB.
     /// </summary>

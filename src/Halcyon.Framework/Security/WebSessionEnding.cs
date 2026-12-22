@@ -4,7 +4,7 @@ using LibreMetaverse;
 namespace Halcyon.Security
 {
     /// <summary>
-    /// Ends a browser's sessions when what they stand on ends (ADR 0051 decision 10.5, brief 123 item C4 stage 1): the login session a browser was signed in from, or the account's access. The login service implements it; the code
+    /// Ends a browser's sessions when what they stand on ends (ADR 0051 decision 10.5): the login session a browser was signed in from, or the account's access. The login service implements it; the code
     /// that ends an agent's session, resets a password or blocks or deletes an account (which does not reference the user server's modules) calls <see cref="WebSessionEnding"/>.
     /// </summary>
     public interface IWebSessionEnder

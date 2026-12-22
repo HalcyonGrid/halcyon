@@ -10,7 +10,7 @@ namespace Halcyon.Security
     public readonly record struct PendingRevocation(Guid UserId, DateTimeOffset At);
 
     /// <summary>
-    /// Where a revocation is kept while the token store cannot be reached (review F4): the permission change is already stored,
+    /// Where a revocation is kept while the token store cannot be reached: the permission change is already stored,
     /// and its tokens must not outlive it. Written when the revocation could not be applied, read at start-up, cleared once
     /// applied. Two implementations: <see cref="MemoryPendingRevocations"/> (this process only, for a host with no core
     /// database) and <c>Halcyon.Data.MySQL.MySQLPendingRevocations</c> (the core database, which survives a restart and which
@@ -62,7 +62,7 @@ namespace Halcyon.Security
     /// <summary>
     /// Waits for a task for a short, bounded time, for the callers that cannot await (the permission-change hooks run on
     /// whatever thread changed the permission, and the viewer login on its request thread): a store that is reachable but not
-    /// answering must not hold that thread for the client library's own timeout (review F12).
+    /// answering must not hold that thread for the client library's own timeout.
     /// </summary>
     public static class BoundedWait
     {

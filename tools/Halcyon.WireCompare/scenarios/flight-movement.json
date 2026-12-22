@@ -1,6 +1,6 @@
 {
   "name": "flight-movement",
-  "purpose": "Drive repeatable walk, run, flight release, release before disabling flight, and stationary drop inputs for the Card 36 LSL probe after the owner clears each course.",
+  "purpose": "Drive repeatable walk, run, flight release, release before disabling flight, and stationary drop inputs for the flight LSL probe after the owner clears each course.",
   "grids": ["halcyon", "sl"],
   "duration_seconds": 140,
   "cache": "warm",
@@ -10,7 +10,7 @@
   "course": [],
   "viewer_settings": {},
   "prerequisites": [
-    "Wear the Card 36 flight-movement probe and let it report ready. Disable animation overriders and flight assists. Use the same viewer and settings on both grids.",
+    "Wear the flight-movement probe and let it report ready. Disable animation overriders and flight assists. Use the same viewer and settings on both grids.",
     "This course leaves the usual 10 m test space. Before each confirmation, check that the full path and landing area are clear and inside the same region. Wait for the previous probe end line before positioning for the next trial."
   ],
   "steps": [
@@ -49,7 +49,7 @@
     { "op": "wait", "seconds": 16 }
   ],
   "manual": [
-    "Use the Card 36 attachment commands for a prompted manual run. To reproduce these automated phases by hand, stand still on a clear runway with Always Run off and type /7041 mark f36-walk. Wait two seconds, hold forward for about two seconds, and release.",
+    "Use the flight probe's attachment commands for a prompted manual run. To reproduce these automated phases by hand, stand still on a clear runway with Always Run off and type /7041 mark f36-walk. Wait two seconds, hold forward for about two seconds, and release.",
     "Wait for the probe end line. Stand still on a clear runway with Always Run on and type /7041 mark f36-run. Wait two seconds, hold forward for about two seconds, and release. Turn Always Run off again.",
     "Wait for the end line. Hover still at least 30 m up on a clear course and type /7041 mark f36-coast. Wait two seconds, hold forward for about two seconds, and release while leaving flight on.",
     "Wait for the end line. Reposition over the clear release-then-fall course and type /7041 mark f36-release-off. Wait two seconds, hold forward for about two seconds, release, then switch flight off after a brief pause.",

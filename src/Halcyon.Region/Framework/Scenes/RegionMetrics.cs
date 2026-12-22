@@ -88,18 +88,18 @@ namespace Halcyon.Region.Framework.Scenes
 
         public static readonly ObservableCounter<long> CrossingControls = Meter.CreateObservableCounter<long>(
             "halcyon.region.crossing.controls", ObserveControls, "{message}",
-            "The viewer's controls forwarded from the region an avatar crossed out of to the region it entered (handoff brief 63c-2), by direction and outcome, since the region started");
+            "The viewer's controls forwarded from the region an avatar crossed out of to the region it entered, by direction and outcome, since the region started");
 
         public static readonly Histogram<double> CrossingControlsDelay = Meter.CreateHistogram<double>(
-            "halcyon.region.crossing.controls.delay", "s", "From the region left receiving the viewer's update to the region entered applying it, without the network between them (handoff brief 63c-2)", null, ControlsDelayBuckets);
+            "halcyon.region.crossing.controls.delay", "s", "From the region left receiving the viewer's update to the region entered applying it, without the network between them", null, ControlsDelayBuckets);
 
         public static readonly ObservableCounter<long> CrossingProvisional = Meter.CreateObservableCounter<long>(
             "halcyon.region.crossing.provisional", ObserveProvisional, "{avatar}",
-            "Avatars the region simulated before their viewer arrived (handoff brief 63c-3), by what became of them, since the region started");
+            "Avatars the region simulated before their viewer arrived, by what became of them, since the region started");
 
         public static readonly ObservableCounter<long> CrossingAuthorityMessages = Meter.CreateObservableCounter<long>(
             "halcyon.region.crossing.authority_messages", ObserveAuthorityMessages, "{message}",
-            "Cancels and epoch queries between the region an avatar left and the region it entered (handoff brief 63c-3), by kind, direction and answer, since the region started");
+            "Cancels and epoch queries between the region an avatar left and the region it entered, by kind, direction and answer, since the region started");
 
         public static readonly ObservableCounter<long> CrossingEpochRefused = Meter.CreateObservableCounter<long>(
             "halcyon.region.crossing.epoch_refused", () => Observe("halcyon.region.crossing.epoch_refused", m => m.EpochRefused), "{crossing}",
@@ -107,7 +107,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public static readonly ObservableCounter<long> ChatRelayedOut = Meter.CreateObservableCounter<long>(
             "halcyon.region.chat.relayed_out", () => Observe("halcyon.region.chat.relayed_out", m => m.ChatRelayedOut), "{message}",
-            "Chat messages this region sent to a neighbouring region in another process (handoff brief 110), since the region started");
+            "Chat messages this region sent to a neighbouring region in another process, since the region started");
 
         public static readonly ObservableCounter<long> ChatRelayedIn = Meter.CreateObservableCounter<long>(
             "halcyon.region.chat.relayed_in", () => Observe("halcyon.region.chat.relayed_in", m => m.ChatRelayedIn), "{message}",
@@ -308,7 +308,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// What one scene's metrics read and write (brief 45 decisions 6 to 8): the counts the frame loop already computes, the totals the
+    /// What one scene's metrics read and write: the counts the frame loop already computes, the totals the
     /// network threads add to, and the tag lists made once. A plain object of fields, so an observable callback takes no lock and calls
     /// nothing in the scene. Owned by the scene's <see cref="SimStatsReporter"/>; the reporter's own fields reset every three seconds
     /// for the viewer's statistics bar, these never do.
@@ -536,7 +536,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// One phase of a crossing, after it ended (handoff brief 63). Crossings are rare, a handful a minute in a busy region, so each is one
+        /// One phase of a crossing, after it ended. Crossings are rare, a handful a minute in a busy region, so each is one
         /// record with a tag list made here: this is not a hot path.
         /// </summary>
         private static double Smooth(double current, double sample, bool first)
@@ -592,20 +592,20 @@ namespace Halcyon.Region.Framework.Scenes
         public void SetActiveScripts(int count) { Volatile.Write(ref m_activeScripts, count); }
 
         // The network threads. A cumulative total updated with one Interlocked add, where the per-client counters already are: never a
-        // Counter.Add per packet (brief 45 decision 7).
+        // Counter.Add per packet.
 
         public void PacketReceived() { Interlocked.Increment(ref m_packetsReceived); }
         public void PacketSent() { Interlocked.Increment(ref m_packetsSent); }
         public void UnackedChanged(int delta) { Interlocked.Add(ref m_unackedBytes, delta); }
 
-        // Chat relayed to and from the neighbouring regions (handoff brief 110): totals added with one Interlocked add per message and published by the observable counters, never a Counter.Add.
+        // Chat relayed to and from the neighbouring regions: totals added with one Interlocked add per message and published by the observable counters, never a Counter.Add.
 
-        // Forwarded controls (handoff brief 63c-2): at most 40 a second for one avatar and for a few seconds after a crossing, so one Interlocked add on a total, published by the observable counter, never a Counter.Add.
+        // Forwarded controls: at most 40 a second for one avatar and for a few seconds after a crossing, so one Interlocked add on a total, published by the observable counter, never a Counter.Add.
 
         public void ControlsCounted(ControlsDirection direction, ControlsOutcome outcome) { Interlocked.Increment(ref m_controls[(int)direction * ControlsOutcomes.Count + (int)outcome]); }
         public void EpochWasRefused() { Interlocked.Increment(ref m_epochRefused); }
 
-        // Damage (handoff brief 123 item B6): one Interlocked add on a total for each event applied and each death, published by observable counters.
+        // Damage: one Interlocked add on a total for each event applied and each death, published by observable counters.
         public void DamageCounted(DamageSource source) { Interlocked.Increment(ref m_damage[(int)source]); }
         public void DeathCounted() { Interlocked.Increment(ref m_deaths); }
         public void DamageDropped(DamageDropReason reason) { Interlocked.Increment(ref m_damageDropped[(int)reason]); }
@@ -635,7 +635,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        // The provisional root and its cancels and queries (handoff brief 63c-3): a few a crossing, one Interlocked add on a total each, published by observable counters.
+        // The provisional root and its cancels and queries: a few a crossing, one Interlocked add on a total each, published by observable counters.
         public void ProvisionalCounted(ProvisionalOutcome outcome) { Interlocked.Increment(ref m_provisional[(int)outcome]); }
         public void AuthorityMessageCounted(CrossingMessageKind kind, ControlsDirection direction, CrossingAnswer answer) { Interlocked.Increment(ref m_authority[((int)kind * 2 + (int)direction) * CrossingAuthorityNames.AnswerCount + (int)answer]); }
 

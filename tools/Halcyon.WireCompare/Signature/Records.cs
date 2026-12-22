@@ -85,7 +85,7 @@ namespace Halcyon.WireCompare.Signature
     }
 
     /// <summary>
-    /// What the viewer did with one update of the owner's own avatar (the patch's <c>record</c> events, brief 57; merged from the driver log): the one thing a capture cannot see. Positions are written
+    /// What the viewer did with one update of the owner's own avatar (the patch's <c>record</c> events, merged from the driver log): the one thing a capture cannot see. Positions are written
     /// **relative**, like <see cref="OwnUpdate"/>'s: to the first position of a stay, where a stay begins with the first record, with every change of <see cref="RegionSeq"/> (a teleport or a crossing: the
     /// positions are in another region's frame) and after a <see cref="Snap"/>. The first record of a stay carries no position at all (<see cref="StartsOrigin"/>), a snap carries none either (the jump itself is a
     /// distance, and a distance is where the owner went), and a stale update, which the viewer drops, carries none. No absolute position and no absolute time is ever written.
@@ -309,7 +309,7 @@ namespace Halcyon.WireCompare.Signature
 
         /// <summary>
         /// The wall-clock time of the first packet, in microseconds since the Unix epoch: the origin of every <c>t</c>. It is <b>never written</b> (the signature keeps the date only). It is here so
-        /// that records stamped on the same clock (the viewer patch's update records and the driver's samples, stage C) can be given a <c>t</c> relative to the first packet and the absolute time dropped.
+        /// that records stamped on the same clock (the viewer patch's update records and the driver's samples) can be given a <c>t</c> relative to the first packet and the absolute time dropped.
         /// </summary>
         public long? StartMicros { get; set; }
 

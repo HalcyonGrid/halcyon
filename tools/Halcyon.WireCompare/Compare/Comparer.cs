@@ -9,7 +9,7 @@ using Halcyon.WireCompare.Signature;
 namespace Halcyon.WireCompare.Compare
 {
     /// <summary>
-    /// The comparison of two closed signatures (ADR 0041, brief 51 stage B): <c>halcyon-wire compare</c>. It is a function of two readers and some options and nothing else: it opens no file, runs no process and
+    /// The comparison of two closed signatures (ADR 0041): <c>halcyon-wire compare</c>. It is a function of two readers and some options and nothing else: it opens no file, runs no process and
     /// reads no setting, and its report holds the labels, names of the closed vocabulary and numbers that the two signatures hold, and a few fixed sentences. The signatures are untrusted input: a string that does not
     /// fit its slot refuses the signature, a message, block or field name that is not the library's is counted and never printed, and a file that is too long, too large or has too many phases stops the read.
     /// </summary>
@@ -22,7 +22,7 @@ namespace Halcyon.WireCompare.Compare
 
         private const string NoPhaseInBoth = "No phase is in both signatures (their markers differ): only the whole run could be compared, and that is not the comparison of a scenario. Compare runs made from the same scenario file.";
 
-        /// <summary>The sections of the report, in order. A new kind of record in a signature (stage C: the viewer's own record of each update it applied) adds a section here and a case in <see cref="SignatureLoader"/>.</summary>
+        /// <summary>The sections of the report, in order. A new kind of record in a signature (the viewer's own record of each update it applied, merged by the driver) adds a section here and a case in <see cref="SignatureLoader"/>.</summary>
         public static IReadOnlyList<ReportSection> Sections { get; } = new ReportSection[]
         {
             new MessagesSection(),

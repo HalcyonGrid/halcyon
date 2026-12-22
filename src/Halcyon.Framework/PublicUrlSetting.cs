@@ -8,7 +8,7 @@ namespace Halcyon.Framework
     /// <c>[Network] public_url</c> (ADR 0030): the address a viewer is handed for everything the region serves itself (the seed capability, every
     /// capability behind it, uploads, a neighbour's seed in a teleport or a crossing), written <c>scheme://host[:port][/prefix]</c>. A proxy in front of the region's
     /// HTTP port terminates TLS and forwards to it, so the address can name another scheme and port than the ones the process listens on. Unset means
-    /// <c>http://&lt;host&gt;:&lt;listen port&gt;</c>, exactly as before.
+    /// <c>http://&lt;host&gt;:&lt;listen port&gt;</c>.
     /// <para>
     /// The check is strict and textual, not a call to <see cref="Uri"/>: the value goes into every capability a viewer is given, so it has to be exactly an
     /// <c>http</c> or <c>https</c> scheme, a plain ASCII host name, an IPv4 or bracketed IPv6 address, and a port from 1 to 65535. No user name or password,

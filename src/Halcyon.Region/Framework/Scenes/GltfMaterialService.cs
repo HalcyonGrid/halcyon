@@ -30,8 +30,8 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The region's one way to change a face's PBR material and override (handoff brief 17 stage d, ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): the
-    /// <c>ModifyMaterialParams</c> capability calls it, and so do the LSL functions of stage 17f. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
+    /// The region's one way to change a face's PBR material and override (ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): the
+    /// <c>ModifyMaterialParams</c> capability calls it, and so do the LSL functions. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
     /// (<see cref="MaterialAssetUse"/>), because a viewer and a script are held to different ones.
     /// </summary>
     public sealed class GltfMaterialService
@@ -103,7 +103,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (client is IPacedOverrideClient paced)
             {
-                // a viewer's circuit makes the message when its turn comes, after the prim's update (brief 123); the prim is read then
+                // a viewer's circuit makes the message when its turn comes, after the prim's update; the prim is read then
                 paced.QueuePrimOverrides(part);
                 return;
             }

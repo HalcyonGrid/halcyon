@@ -43,7 +43,7 @@ namespace Halcyon.Data
         private IInventoryStorage _storage;
 
         /// <summary>
-        /// The rules every folder change is checked against (brief 27 item 3), or null for storage that is not a user's
+        /// The rules every folder change is checked against, or null for storage that is not a user's
         /// inventory: the groups' notice storage has roots of its own, owned by a group, that are not an account's.
         /// </summary>
         private InventoryFolderRules _rules;
@@ -376,8 +376,8 @@ namespace Halcyon.Data
                 throw new InventorySecurityException(String.Format("Not creating item {0} for user {1}. User does not own the item", item.ID, userId));
             }
 
-            // Nobody puts an item in another agent's folder (brief 29's finding). A folder that does not exist is left as
-            // it was: callers that create into a folder they could not find keep working as before.
+            // Nobody puts an item in another agent's folder (a check the storage owes every caller). A folder that does not exist is left as
+            // it is: callers that create into a folder they could not find keep working.
             InventoryFolderBase folder = item.Folder == UUID.Zero ? null : _storage.GetFolderAttributes(item.Folder);
             if (folder != null && folder.Owner != userId)
             {

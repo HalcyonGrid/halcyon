@@ -350,7 +350,7 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>
         /// The columns of <c>regions</c> the grid writes, each parameter named as its column. Not written: <c>ScopeID</c>, <c>sizeX</c> and <c>sizeY</c>, which no code of
-        /// Halcyon sets or reads and which a <c>REPLACE</c> used to put back to their defaults (handoff brief 123 item G4).
+        /// Halcyon sets or reads and which a <c>REPLACE</c> would put back to their defaults.
         /// </summary>
         internal static readonly string[] RegionColumns =
         {

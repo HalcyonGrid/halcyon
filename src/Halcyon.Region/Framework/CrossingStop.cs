@@ -4,7 +4,7 @@ namespace Halcyon.Region.Framework
 {
     /// <summary>
     /// How long the scripts of a crossed object, or of an attachment crossing with its avatar, had been stopped when the message that carries them was sent, and when the region entered received it:
-    /// what that region needs to give a script its timers back (handoff brief 109, docs/crossings.md). The time is a <b>duration</b>, never a clock (no clock agrees between regions): the sender's
+    /// what that region needs to give a script its timers back (docs/crossings.md). The time is a <b>duration</b>, never a clock (no clock agrees between regions): the sender's
     /// milliseconds from the stop to the message being written, plus the region entered's own, from the receipt to the script's load, which <see cref="MillisecondsAt"/> adds. The time the message
     /// takes on the wire is in neither, and is the one part of the stop that is not counted.
     /// </summary>
@@ -12,7 +12,7 @@ namespace Halcyon.Region.Framework
     {
         /// <summary>
         /// The stop a message carries, or null when it carries none (a message of a region that does not send it) or a value that cannot be a time (not a number, or negative): such a message
-        /// behaves as one with no field, as before.
+        /// behaves as one with no field.
         /// </summary>
         public static CrossingStop? From(double? sent, long receivedTimestamp)
         {

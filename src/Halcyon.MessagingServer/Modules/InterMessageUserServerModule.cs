@@ -53,7 +53,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
         /// <summary>
         /// How often this messaging server registers again. The user server forgets a messaging server it has not heard from within its lease
         /// (<c>[UserServer] message_server_lease_seconds</c>, 180 s by default: three renewals), and a user server copy that was down or whose shared
-        /// store came back empty learns of this one again within this time (handoff brief 35 stage 3).
+        /// store came back empty learns of this one again within this time.
         /// </summary>
         public const int RenewalMilliseconds = 60000;
 

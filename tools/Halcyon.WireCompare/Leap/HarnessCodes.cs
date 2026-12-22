@@ -5,7 +5,7 @@ using System.Text;
 namespace Halcyon.WireCompare.Leap
 {
     /// <summary>
-    /// The closed set of codes a harness operation's error is mapped to (brief 66). The patch words its errors in a few dozen sentences; the driver keeps **a code of this set and never the viewer's words**. A sentence it does not know
+    /// The closed set of codes a harness operation's error is mapped to. The patch words its errors in a few dozen sentences; the driver keeps **a code of this set and never the viewer's words**. A sentence it does not know
     /// (another version of the patch, or words around one of its own) is <c>refused</c>, so that an unknown error of a put counts toward the stop after two refused puts in a row; <c>other</c> is the code of an error with no words.
     /// </summary>
     internal static class HarnessCodes
@@ -59,7 +59,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The bounds of the patch's harness operations (brief 66), in one place: the driver refuses what the patch would refuse before it sends it, and the bundle reader holds a bundle to the same rules, so a bad bundle fails here and not in the
+    /// The bounds of the patch's harness operations, in one place: the driver refuses what the patch would refuse before it sends it, and the bundle reader holds a bundle to the same rules, so a bad bundle fails here and not in the
     /// viewer.
     /// </summary>
     internal static class HarnessLimits

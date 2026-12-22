@@ -17,7 +17,7 @@ namespace Halcyon.Data.MySQL
     public sealed record ResetIssue(AccountOutcome Outcome, long Expires, IReadOnlyList<string> Lacking);
 
     /// <summary>
-    /// The table <c>password_reset_codes</c> in the core database (core upgrade 27, ADR 0051 decisions 9 and 15, brief 123 item C3 stage 1): at most one row per account. Making a code takes the account over check of
+    /// The table <c>password_reset_codes</c> in the core database (core upgrade 27, ADR 0051 decisions 9 and 15): at most one row per account. Making a code takes the account over check of
     /// <see cref="MySQLAdminAccounts"/> in its own transaction (<see cref="Issue"/>, <see cref="Cancel"/>). <b>Using one is one transaction</b> (<see cref="Redeem"/>): it locks the account and the code, checks the code
     /// (the hash, and the database's clock for its end), runs the issuer's take-over check again, writes the password, forgets the remembered computers and deletes the code, all or none, so that of two calls with
     /// one code there is one winner, a block or a delete that lands first wins, and a failure leaves the code and the old password as they were. Times are the database's (<c>UNIX_TIMESTAMP()</c>). Nothing here logs a hash or an id. The methods are virtual so that a

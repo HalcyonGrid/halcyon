@@ -235,7 +235,7 @@ namespace Halcyon.Scripting
             }
         }
 
-        /// <summary>A crossed object has arrived: the loader starts getting the programs of its scripts ready while the object is built into the region (handoff brief 109).</summary>
+        /// <summary>A crossed object has arrived: the loader starts getting the programs of its scripts ready while the object is built into the region.</summary>
         void EventManager_OnPrepareScriptPrograms(SceneObjectGroup sog)
         {
             if (!_scene.ScriptsEnabled || _scene.RegionInfo.RegionSettings.DisableScripts)
@@ -255,7 +255,7 @@ namespace Halcyon.Scripting
         {
             if (_log.IsDebugEnabled && !sog.IsAttachment)
             {
-                // The object's scripts stop here for the crossing (handoff brief 63d, docs/crossings.md): the group's id and the time only.
+                // The object's scripts stop here for the crossing (docs/crossings.md): the group's id and the time only.
                 _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} object scripts stopped for the crossing at {1}", sog.UUID, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
 

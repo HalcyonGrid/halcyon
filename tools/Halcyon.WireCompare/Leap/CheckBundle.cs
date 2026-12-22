@@ -82,7 +82,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The bundle the orchestrator writes for one run of checks (brief 66): <c>&lt;run&gt;.bundle.json</c> in the driver's private results directory. **It is read as input**: only through <see cref="ResultFiles"/> (a regular file, the
+    /// The bundle the orchestrator writes for one run of checks: <c>&lt;run&gt;.bundle.json</c> in the driver's private results directory. **It is read as input**: only through <see cref="ResultFiles"/> (a regular file, the
     /// owner's, mode 0600, not a link, at most 4 MiB), parsed with a bounded <c>JsonDocument</c> (depth 16) into a closed shape in which an unknown key, a duplicate key, a wrong type or a value outside its pattern refuses the whole
     /// bundle, and every string is held to the patch's own bounds, so that a bad bundle fails here and never in the viewer. A refusal is a fixed sentence that names the slot and never repeats a value.
     /// </summary>

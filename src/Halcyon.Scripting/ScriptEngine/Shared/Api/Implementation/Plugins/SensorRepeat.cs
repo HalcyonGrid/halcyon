@@ -201,7 +201,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
         }
 
         /// <summary>
-        /// Whether an agent passes the sensor's name filter. No filter passes everyone. <c>AGENT</c> (<c>AGENT_BY_LEGACY_NAME</c>) compares the filter with the legacy "First Last" name exactly, as it always did;
+        /// Whether an agent passes the sensor's name filter. No filter passes everyone. <c>AGENT</c> (<c>AGENT_BY_LEGACY_NAME</c>) compares the filter with the legacy "First Last" name exactly;
         /// <c>AGENT_BY_USERNAME</c> compares it with the account's username (lower case <c>first.last</c>, the first name alone for "Resident"; <see cref="Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNameRules.UserName"/>),
         /// without regard to case; a sensor given both types finds the agent by either name. The wiki marks the username type reserved and says only that it finds agents by username.
         /// </summary>

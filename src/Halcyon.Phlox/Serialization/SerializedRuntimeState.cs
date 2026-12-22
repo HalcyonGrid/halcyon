@@ -85,7 +85,7 @@ namespace Halcyon.Phlox.Serialization
 
         /// <summary>
         /// For a state captured while the script was stopped for a crossing: the milliseconds it had been stopped when it was captured (0, and so not written, for any other state). An optional, additive
-        /// field a previous minor ignores (handoff brief 109, ADR 0047 point 3; AGENTS.md rule 16: added in place, as nothing that carries it has been released). The region entered takes it from the
+        /// field a previous minor ignores (ADR 0047 point 3; AGENTS.md rule 16: added in place, as nothing that carries it has been released). The region entered takes it from the
         /// time the sender says the script was stopped, to count the time after the capture only, which is what the timer's own clock has not counted.
         /// </summary>
         [ProtoMember(23)]

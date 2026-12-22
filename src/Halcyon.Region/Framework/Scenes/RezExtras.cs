@@ -6,7 +6,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// What <c>llRezObjectWithParams</c> adds to a rez from a prim's inventory (handoff brief 105 batch S1-4): the one rez path of <see cref="Scene.RezObject(SceneObjectPart, TaskInventoryItem, bool, Vector3, Quaternion, Vector3, int?, out string, RezExtras)"/>
+    /// What <c>llRezObjectWithParams</c> adds to a rez from a prim's inventory: the one rez path of <see cref="Scene.RezObject(SceneObjectPart, TaskInventoryItem, bool, Vector3, Quaternion, Vector3, int?, out string, RezExtras)"/>
     /// takes it, so every permission, parcel, count, no-copy and throttle rule of <c>llRezObject</c> applies unchanged. It adds no way to pass a check: <see cref="AfterAdd"/> runs only after the object
     /// was accepted into the scene, so a flag it sets (temporary, physical, phantom) never changes what a check saw.
     /// </summary>

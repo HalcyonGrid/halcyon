@@ -16,7 +16,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
-    /// <c>ModifyMaterialParams</c> (handoff brief 17 stage d, ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): how a viewer applies a PBR material to a face, removes
+    /// <c>ModifyMaterialParams</c> (ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): how a viewer applies a PBR material to a face, removes
     /// it, and sets or clears the face's override (<c>LLGLTFMaterialList::modifyMaterialCoro</c>). <c>POST</c> an LLSD array (XML, <c>requestPostWithLLSD</c>) of at most 255 maps
     /// <c>{ object_id, side, asset_id?, gltf_json? }</c>; each is checked and applied on its own, in order, and the answer is <c>{ success: true }</c> when every one was applied, else
     /// <c>{ success: false, message }</c> with one fixed phrase. The viewer's request is the only way a client changes a face's material (it never sends the <c>0x80</c> extra parameter). A URL is a random

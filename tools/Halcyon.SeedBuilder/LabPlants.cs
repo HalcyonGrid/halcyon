@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The Linden plants (brief 107): the simulator's tree and grass objects. A plant is one prim whose shape has <see cref="PCode"/> <c>Tree</c> (255, the old tree), <c>NewTree</c> (111) or <c>Grass</c> (95) and whose
+    /// The Linden plants: the simulator's tree and grass objects. A plant is one prim whose shape has <see cref="PCode"/> <c>Tree</c> (255, the old tree), <c>NewTree</c> (111) or <c>Grass</c> (95) and whose
     /// <c>State</c> byte is the species (<c>Tree</c> for both tree codes, <c>Grass</c> for grass: the enumerations of the libraries the simulator uses). The simulator makes one phantom when a viewer rezzes it
     /// (<c>VegetationModule</c>), a tree's size is a default of 4 m (a cypress 10 m tall), and a plant is never a child of a linkset: all stored here as the module stores them. The simulator's own map-tile rule (<c>Scene.MarkMapTileTainted</c>)
     /// leaves plants out.

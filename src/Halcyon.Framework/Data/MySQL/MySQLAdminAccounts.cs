@@ -43,7 +43,7 @@ namespace Halcyon.Data.MySQL
     }
 
     /// <summary>
-    /// The admin API's reads and writes of accounts in the core database (handoff brief 11 stage 1). Creating an account and the console's password
+    /// The admin API's reads and writes of accounts in the core database. Creating an account and the console's password
     /// reset stay in <c>UserProfileManager</c> (one implementation each); what is here is what needs a transaction of its own: blocking, unblocking,
     /// deleting and setting a password, because each decides who can use an account.
     ///
@@ -391,14 +391,14 @@ namespace Halcyon.Data.MySQL
                         ["?salt"] = stored.SaltMarker ? stored.Salt : String.Empty,
                         ["?hash2"] = passwordHash2,
                         ["?marker"] = placeholder,
-                        ["?noKey"] = Guid.Empty.ToString(),   // a web login key made with the old password opens nothing now (brief 123 item C3 stage 0)
+                        ["?noKey"] = Guid.Empty.ToString(),   // a web login key made with the old password opens nothing now
                     });
                 return Done(true);
             });
         }
 
         /// <summary>
-        /// Makes the code of the password reset (<c>password_reset_codes</c>, core upgrade 27, brief 123 item C3 stage 1) for the account, replacing any it had. The same transaction and the same refusals as the other writes (the account
+        /// Makes the code of the password reset (<c>password_reset_codes</c>, core upgrade 27) for the account, replacing any it had. The same transaction and the same refusals as the other writes (the account
         /// is not there, or the caller lacks a scope it holds), and the god refusal of <see cref="SetPassword"/>: a code is a working way to a new password, so it is not offered for an in-world god. A blocked account may be given a
         /// code (the redeem refuses it while it is blocked). The times are the database's own.
         /// </summary>
@@ -420,7 +420,7 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
-        /// Uses a password reset code and sets the password, as one transaction (brief 123 item C3, the C3 security review's M2, L1, L5 and L6). The same order of locks as <see cref="Change"/> (the <c>auth:login</c> rows, the
+        /// Uses a password reset code and sets the password, as one transaction (the C3 security review's M2, L1, L5 and L6). The same order of locks as <see cref="Change"/> (the <c>auth:login</c> rows, the
         /// account's row, its grants), then the code's row, all locked, so that a block, a delete, a grant, a cancel or another redeem that comes at the same time waits and then finds what this call left. Refused (false, and
         /// nothing written or deleted) when the account is not there, is blocked or has an in-world god level, or when the code is missing, is not <paramref name="codeHash"/> (compared in fixed time) or has ended by the database's clock.
         /// Then <b>the issuer's take-over check is run again, as <c>PUT /v1/users/{id}/password</c> would run it now</b> (<see cref="IssuerMayStillTakeOver"/>): an issuer who fails it has the code deleted, committed, and the call is

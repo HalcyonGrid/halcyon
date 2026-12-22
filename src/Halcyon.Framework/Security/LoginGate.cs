@@ -20,7 +20,7 @@ namespace Halcyon.Security
     }
 
     /// <summary>
-    /// Bounds how many logins a process looks at at once (review F10). A login checks a password with Argon2id, which holds a
+    /// Bounds how many logins a process looks at at once. A login checks a password with Argon2id, which holds a
     /// worker thread and 19 MiB while it runs and, past <c>argon2_max_concurrent</c>, waits for a slot on a thread of its own: an
     /// unauthenticated caller who opens a few hundred connections at once, each for a different name, would otherwise hold that
     /// many threads blocked and starve the process (the user server also serves every viewer). Past <see cref="Capacity"/> a login
@@ -29,8 +29,8 @@ namespace Halcyon.Security
     /// answer to a failure is held back (<see cref="ThrottleLimits"/>), so waiting for a delay cannot fill the gate.
     ///
     /// <para>A bound like that is a denial-of-service lever: whoever holds <see cref="Capacity"/> logins open at once makes every
-    /// other login get "busy". So one client address may hold at most <see cref="PerAddress"/> of the slots (owner decision,
-    /// 2026-11-18): an address that holds its share is refused without taking a slot from anyone else, and the lever can only be
+    /// other login get "busy". So one client address may hold at most <see cref="PerAddress"/> of the slots:
+    /// an address that holds its share is refused without taking a slot from anyone else, and the lever can only be
     /// pulled by someone who holds enough addresses, or who sits behind the same NAT as the people they starve. The address is the
     /// one the login throttle counts (the client behind a trusted proxy; <see cref="LoginThrottle.AddressPart"/>: an IPv6 address
     /// by its /64, an IPv4-mapped one as IPv4). The per-address counts are in a table with an entry only while the address holds a

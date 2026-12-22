@@ -38,7 +38,7 @@ using LibreMetaverse;
 namespace Halcyon.Data
 {
     /// <summary>
-    /// The two per-grid limits of the notecard record (ADR inventory/0004 point 9, the owner's answer of 2026-11-17): the size of a notecard
+    /// The two per-grid limits of the notecard record (ADR inventory/0004 point 9): the size of a notecard
     /// asset a save may store and the number of embedded items a save checks. The region's <c>[Inventory]</c> section sets them
     /// (<c>notecard_max_bytes</c>, <c>notecard_max_embedded_items</c>); a value outside its bounds is not used, the default is, and
     /// <see cref="Warnings"/> says so.

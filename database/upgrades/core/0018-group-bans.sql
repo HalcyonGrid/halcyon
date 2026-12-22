@@ -1,4 +1,4 @@
--- Core upgrade 18: group ban lists (handoff brief 20 session B item 5, docs/groups.md "The ban list").
+-- Core upgrade 18: group ban lists (docs/groups.md "The ban list").
 --
 -- One new table, utf8mb4 with utf8mb4_unicode_520_ci from the start. The viewer's group floater has a "Banned Residents" tab (Firestorm `LLPanelGroupBanListSubTab`, the power `GP_GROUP_BAN_ACCESS`):
 -- a ban keeps an account from joining the group, by an invitation or by open enrollment, until it is lifted. The viewer reads and changes the list through the capability `GroupAPIv1`.

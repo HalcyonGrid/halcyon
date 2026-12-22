@@ -11,7 +11,7 @@ using ProtoBuf;
 namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
-    /// A region's terrain PBR materials as the region database holds them (the row of <c>region_terrain_materials</c>, database region upgrade 4, handoff brief 61, ADR 0043
+    /// A region's terrain PBR materials as the region database holds them (the row of <c>region_terrain_materials</c>, database region upgrade 4, ADR 0043
     /// point 1): the four material ids of the four terrain slots, and the override of each slot (the record ADR 0042 stores for a face, the face being the slot, 0 to 3).
     /// No row means "textures, as before". The legacy terrain textures of <c>regionsettings</c> are never touched by this class or its rows.
     /// </summary>

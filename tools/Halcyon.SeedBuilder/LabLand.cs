@@ -14,7 +14,7 @@ namespace Halcyon.SeedBuilder
     public sealed record LabParcel(UUID Id, string Name, UUID Owner, bool GroupOwned, int[][] Rectangles, OSDMap Environment);
 
     /// <summary>
-    /// The land files of the map lab (handoff brief 107, stage 2b), read by <c>[Startup] seed_land</c> (the format is in <c>docs/environment.md</c>). An archive carries no parcels, so the parcels, their environments, the switch
+    /// The land files of the map lab, read by <c>[Startup] seed_land</c> (the format is in <c>docs/environment.md</c>). An archive carries no parcels, so the parcels, their environments, the switch
     /// "parcels may override" and the layer scripts put on an environment are here.
     /// <para><b>07 and 08</b> (the same parcels): a north-west quadrant with Night's cycle, a north-east with Fog's (deeded to the test group), a south-west with Dusk's, a south-east with none of its own, in it a 5 by 5 cell parcel with none
     /// (an override-only parcel cannot exist: a parcel with no environment of its own has no day to layer an override on, so this one shows the region's, which is what the brief asked of it) and, along the north edge of the quadrant, a

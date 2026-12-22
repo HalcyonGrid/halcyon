@@ -247,7 +247,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
 
         /// <summary>
         /// Saves the current heightmap to a file through a temporary file that is renamed when it is written (<see cref="AtomicFile"/>): a save that fails leaves nothing under the name and the
-        /// old file as it was. The extension chooses the format; one with no loader, or a loader that cannot save, is a <see cref="TerrainException"/> (it used to do nothing, silently).
+        /// old file as it was. The extension chooses the format; one with no loader, or a loader that cannot save, is a <see cref="TerrainException"/>.
         /// </summary>
         /// <param name="filename">The destination filename</param>
         /// <param name="overwrite">False: an existing file is never replaced (<see cref="IOException"/>).</param>

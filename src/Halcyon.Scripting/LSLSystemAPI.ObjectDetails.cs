@@ -15,8 +15,8 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The <c>OBJECT_*</c> details of <c>llGetObjectDetails</c> that handoff brief 105 batch S1-2 adds (docs/lsl-coverage.md): each is a read of what the region already holds, and brief 123 item B1 adds
-    /// <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>, and item B6 <c>OBJECT_HEALTH</c>, <c>OBJECT_DAMAGE</c> and <c>OBJECT_DAMAGE_TYPE</c>. A detail Halcyon does not hold (<c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>: the region sets no limit on attachments) is not answered, so asking for
+    /// The further <c>OBJECT_*</c> details of <c>llGetObjectDetails</c> (docs/lsl-coverage.md): each is a read of what the region already holds, among them
+    /// <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>, and <c>OBJECT_HEALTH</c>, <c>OBJECT_DAMAGE</c> and <c>OBJECT_DAMAGE_TYPE</c>. A detail Halcyon does not hold (<c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>: the region sets no limit on attachments) is not answered, so asking for
     /// one gives <c>OBJECT_UNKNOWN_DETAIL</c> (-1), as the wiki says an unsupported integer does.
     /// </summary>
     public partial class LSLSystemAPI
@@ -27,7 +27,7 @@ namespace Halcyon.Scripting
             return utc.ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>Whether the list entry is an integer: the wiki says an entry of another type is ignored, and Halcyon reads a numeric string or a float as the integer it names, as it always did.</summary>
+        /// <summary>Whether the list entry is an integer: the wiki says an entry of another type is ignored, and Halcyon reads a numeric string or a float as the integer it names.</summary>
         private static bool IsIntegerEntry(LSL_List args, int index)
         {
             return args.Data[index] is int;
@@ -104,7 +104,7 @@ namespace Halcyon.Scripting
                     ret.Add(DetailTimestamp((group.RootPart ?? part).Rezzed.ToUniversalTime()));
                     return true;
                 case ScriptBaseClass.OBJECT_HEALTH:
-                    ret.Add(part.Health);   // the prim's own health (brief 123 item B6)
+                    ret.Add(part.Health);   // the prim's own health
                     return true;
                 case ScriptBaseClass.OBJECT_DAMAGE:
                     ret.Add(part.Damage);
@@ -146,7 +146,7 @@ namespace Halcyon.Scripting
                     }));
                     return true;
                 case ScriptBaseClass.OBJECT_REZZER_KEY:
-                    ret.Add(new LSL_Key(group.RezzerId));   // the group's, whichever prim is asked about: the null key when it was never recorded (docs/lsl-coverage.md, batch S1-4)
+                    ret.Add(new LSL_Key(group.RezzerId));   // the group's, whichever prim is asked about: the null key when it was never recorded (docs/lsl-coverage.md)
                     return true;
             }
             return false;

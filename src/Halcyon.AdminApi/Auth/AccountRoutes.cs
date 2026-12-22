@@ -17,7 +17,7 @@ using Halcyon.Framework.Names;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// The account routes of <c>/v1/users</c> (ADR 0020 point 1, handoff brief 11 stage 1), mapped into the <c>users</c> group the access routes already use
+    /// The account routes of <c>/v1/users</c> (ADR 0020 point 1), mapped into the <c>users</c> group the access routes already use
     /// (<see cref="AccessRoutes.Groups"/>'s <c>alsoOnUsers</c>): create an account, read and search accounts, set a password, block, unblock and soft-delete.
     /// Served where <c>auth</c> is. <b>Not here, on purpose:</b> god level (an in-world power that is no part of this API, ADR 0036), and any scope: an account is made with
     /// none, and access is <c>/v1/users/{id}/scopes</c>.

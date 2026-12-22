@@ -7,7 +7,7 @@ namespace Halcyon.GridPages
 {
     /// <summary>
     /// The built-in page layout: one small inline stylesheet (light and dark by <c>prefers-color-scheme</c>), no script, no external font, image or
-    /// stylesheet, because the viewer's embedded browser is old and a page that needs more is a page that may not draw (brief 39 H4). Links between
+    /// stylesheet, because the viewer's embedded browser is old and a page that needs more is a page that may not draw. Links between
     /// the pages are relative, so they work wherever a proxy serves the process (at the root or under a path).
     /// </summary>
     internal static class PageLayout

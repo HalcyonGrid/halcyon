@@ -5,7 +5,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
-    /// Where a viewer is told to find the grid's pages (handoff brief 39 decision 6). The pages are served by the grid pages process
+    /// Where a viewer is told to find the grid's pages. The pages are served by the grid pages process
     /// (<c>docs/grid-pages.md</c>); this resolves, from one configuration source, the addresses the user server's <c>get_grid_info</c> and each
     /// simulator's <c>SimulatorFeatures</c> hand out, so the two cannot disagree.
     /// <para>
@@ -51,7 +51,7 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>Where the grid pages process serves the resident's account page.</summary>
         public const string AccountPath = "/account";
 
-        /// <summary>The <c>[GridInfo]</c> key that names the resident's account page, for a viewer that reads it (none does today; ADR 0051, the note of 2026-12-15).</summary>
+        /// <summary>The <c>[GridInfo]</c> key that names the resident's account page, for a viewer that reads it (none does today; ADR 0051).</summary>
         public const string AccountKey = "account";
 
         private GridPagesUrls(Dictionary<string, string> added, List<string> notes, List<string> warnings)
@@ -152,7 +152,7 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
-        /// The address of the resident's account page for the grid info's <c>account</c> key (ADR 0051, the note of 2026-12-15, brief 123 item C6): <c>public_url</c> and <c>/account</c>, published only while <c>[WebSession] enabled</c> and
+        /// The address of the resident's account page for the grid info's <c>account</c> key (ADR 0051): <c>public_url</c> and <c>/account</c>, published only while <c>[WebSession] enabled</c> and
         /// <c>[WebSession] sign_in_page</c> are both on and there is a usable <c>public_url</c>, unless the operator set <c>[GridInfo] account</c> (an explicit key always wins, even when empty; <paramref name="note"/> then says so). Decided
         /// once, as the page keys are: the switches are configuration only. No viewer reads the key today.
         /// </summary>

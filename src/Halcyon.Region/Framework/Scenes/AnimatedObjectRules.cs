@@ -21,7 +21,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// What the region requires before it marks an object as animated mesh (handoff brief 15 session 2). The viewer's own checkbox applies the same limits (it greys out for an object over
+    /// What the region requires before it marks an object as animated mesh. The viewer's own checkbox applies the same limits (it greys out for an object over
     /// the budget or an avatar at the attachment limit), so a well-behaved viewer never asks for what is refused here; the region does not take the viewer's word for it, because the request
     /// comes from the client. Who may ask is decided before this by the scene's edit permission (<c>CanEditObject</c> with the modify right): nobody can mark an object that is not theirs to edit.
     /// </summary>

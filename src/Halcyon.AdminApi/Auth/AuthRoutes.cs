@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// The <c>auth</c> route group (brief 10 stage 3 items 1 and 2): <c>POST /v1/auth/login</c>, <c>POST /v1/auth/logout</c>,
+    /// The <c>auth</c> route group: <c>POST /v1/auth/login</c>, <c>POST /v1/auth/logout</c>,
     /// <c>GET /v1/auth/whoami</c>. Served where accounts live: the user server (ADR 0040: a region serves no accounts).
     /// </summary>
     public static class AuthRoutes
@@ -54,7 +54,7 @@ namespace Halcyon.AdminApi.Auth
 
         private static async Task<Results<Ok<NewTokenResult>, JsonHttpResult<ApiError>>> Login(AdminLogin login, LoginRequest body, HttpContext context, ITokenStore store)
         {
-            // Review F8: every way a login can fail, not only refused credentials (a body it cannot use, a throttled caller, a store
+            // Every way a login can fail, not only refused credentials (a body it cannot use, a throttled caller, a store
             // that is down), is answered no sooner than the floor after the request began. A path that already waited that long
             // (a refused password, with the slowing of the name's failures) is not made to wait again.
             Stopwatch started = Stopwatch.StartNew();
@@ -159,7 +159,7 @@ namespace Halcyon.AdminApi.Auth
     }
 
     /// <summary>
-    /// The <c>tokens</c> route group (brief 10 stage 3 item 3), every route with scope <c>tokens:admin</c>: service tokens
+    /// The <c>tokens</c> route group, every route with scope <c>tokens:admin</c>: service tokens
     /// (created with chosen scopes, never more than the creator holds), listing, revoking one, and revoking all of a user's.
     /// Served by every process that hosts the API.
     /// </summary>

@@ -5,7 +5,7 @@ using System.Linq;
 namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
-    /// The words of the terms settings (ADR 0051 decisions 2, 8 and 15, brief 123 item C2). A <b>version</b> is a label the operator sets when the terms page changes: 1 to 32 letters, digits, dot, dash and
+    /// The words of the terms settings (ADR 0051 decisions 2, 8 and 15). A <b>version</b> is a label the operator sets when the terms page changes: 1 to 32 letters, digits, dot, dash and
     /// underscore, ASCII only (a date is a good one); it is what an acceptance names. <c>[Terms] require</c> is a list of <c>signup</c> and <c>login</c>: where the terms are asked. One reading for the configuration, the row
     /// <c>terms_version</c> of <c>gridsettings</c> and <c>PUT /v1/grid/terms</c>. Nothing here quotes what was typed.
     /// </summary>

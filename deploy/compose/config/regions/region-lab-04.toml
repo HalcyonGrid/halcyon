@@ -1,4 +1,4 @@
-# A region of the map lab (handoff brief 107; deploy/compose/maplab/README.md). Values that start with $ are read from the environment variable of that name.
+# A region of the map lab (deploy/compose/maplab/README.md). Values that start with $ are read from the environment variable of that name.
 [Region]
 sim_UUID = "5d8a2c10-0000-4000-8000-0000000c0004"
 sim_name = "Map Lab Night"

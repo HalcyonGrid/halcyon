@@ -9,8 +9,8 @@ using log4net;
 namespace Halcyon.Data.MySQL
 {
     /// <summary>
-    /// One row of <c>gridsettings</c> read through a short cache, so that every copy of a service agrees on it, it survives a restart, and a route that sets it sets it for every copy (ADR 0037, the owner's
-    /// decisions of 2026-11-17: what was one copy's memory moves into the shared data, the way the login level and message of the day did in brief 35). No new mechanism: the table of core upgrade 13.
+    /// One row of <c>gridsettings</c> read through a short cache, so that every copy of a service agrees on it, it survives a restart, and a route that sets it sets it for every copy (ADR 0037:
+    /// what is one copy's memory moves into the shared data, the way the login level and message of the day do). No new mechanism: the table of core upgrade 13.
     /// <list type="bullet">
     /// <item><b>No row is <c>null</c></b>: the caller's configured value applies.</item>
     /// <item><b>A cache of <c>cacheFor</c></b> (a short bound, default 5 seconds; 0 reads every time) on the process's monotonic clock: a change made through another copy is seen within it. The copy that wrote forgets
@@ -305,7 +305,7 @@ namespace Halcyon.Data.MySQL
     }
 
     /// <summary>
-    /// The version of the terms in force (ADR 0051 decision 8.1, brief 123 item C2): the row <c>terms_version</c> of <c>gridsettings</c> (set by <c>PUT /v1/grid/terms</c>), or the configuration (<c>[Terms] version</c>)
+    /// The version of the terms in force (ADR 0051 decision 8.1): the row <c>terms_version</c> of <c>gridsettings</c> (set by <c>PUT /v1/grid/terms</c>), or the configuration (<c>[Terms] version</c>)
     /// while there is no row. A row someone wrote by hand that is not a version is ignored (the configured one applies: an unreadable label is no label), with a warning repeated every minute that never quotes it.
     /// While MySQL cannot answer the last value read stays in force, so the terms are not forgotten while the database is away (<see cref="SharedGridSetting"/>). Null when there is no version at all.
     /// </summary>

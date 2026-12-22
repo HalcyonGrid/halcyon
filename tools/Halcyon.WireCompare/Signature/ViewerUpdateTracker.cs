@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Halcyon.WireCompare.Signature
 {
     /// <summary>
-    /// One <c>record</c> event of the viewer patch as it arrives (brief 57, FSTest version 1): absolute positions in the region's frame and the wall clock. It exists for the moment between the viewer's pipe and
+    /// One <c>record</c> event of the viewer patch as it arrives (FSTest version 1): absolute positions in the region's frame and the wall clock. It exists for the moment between the viewer's pipe and
     /// <see cref="ViewerUpdateTracker"/> and is never written anywhere.
     /// </summary>
     internal sealed class ViewerEvent

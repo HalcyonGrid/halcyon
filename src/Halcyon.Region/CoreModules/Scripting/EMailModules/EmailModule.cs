@@ -249,7 +249,7 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
                 //Set SMTP SERVER config
                 using (SmtpClient smtpClient = new SmtpClient())
                 {
-                    // Upgrades to TLS when the server offers STARTTLS, plain otherwise, as before.
+                    // Upgrades to TLS when the server offers STARTTLS, plain otherwise.
                     smtpClient.Connect(SMTP_SERVER_HOSTNAME, SMTP_SERVER_PORT, MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable);
                     // Add authentication only when requested
                     //

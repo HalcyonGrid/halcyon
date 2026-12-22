@@ -7,7 +7,7 @@ using Halcyon.Data.SimpleDB;
 namespace Halcyon.Data.MySQL
 {
     /// <summary>
-    /// The pending token revocations (review F4) in the core database's <c>adminapi_pending_revocations</c> table (core upgrade
+    /// The pending token revocations in the core database's <c>adminapi_pending_revocations</c> table (core upgrade
     /// 4), so a revocation that could not reach the token store survives a restart of the process that tried it, and any
     /// process of the grid can finish it. One row per user, holding the latest time recorded (milliseconds since the Unix epoch,
     /// the clock of the process that made the permission change). Nothing here holds a name, a token or a hash.

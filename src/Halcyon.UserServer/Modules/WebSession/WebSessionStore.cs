@@ -28,7 +28,7 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary>How many wrong codes one step chain takes (each wrong code hands out a new step with one try fewer): the second factor's own limits bind as well.</summary>
         public const int SignInStepTries = 3;
 
-        /// <summary>The login session of a browser session that was made by the sign-in page: none (it is bound to no login session, ADR 0051 decision 10, the note of 2026-12-15).</summary>
+        /// <summary>The login session of a browser session that was made by the sign-in page: none (it is bound to no login session, ADR 0051 decision 10).</summary>
         public static readonly Guid PageLogin = Guid.Empty;
 
         /// <summary>The longest a browser session may live in a store (the setting's own top is 168 hours).</summary>
@@ -52,7 +52,7 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary>
         /// A short fingerprint of the account's password as stored: the first 16 hex digits of the SHA-256 of the three columns a password change always rewrites (<c>passwordHash</c>, <c>passwordSalt</c> and
         /// <c>passwordMarker</c>; the toolkit writes the first two, <c>ResetUserPassword</c>, the admin API and the account page all three, and a block or a delete rewrites them too). The Argon2id text is left out on
-        /// purpose: the login improves it (a new cost) without any change of password, and a session must survive that. A session record keeps this and not the hash, and the check compares it with the stored row (review M2 of item C4).
+        /// purpose: the login improves it (a new cost) without any change of password, and a session must survive that. A session record keeps this and not the hash, and the check compares it with the stored row.
         /// </summary>
         public static string AccountFingerprint(UserProfileData profile)
         {
@@ -114,7 +114,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
     /// <summary>
     /// What a sign-in step holds: the account whose password has passed, how many wrong codes the step chain may still take, and the <b>binding</b> to the browser that was given it (the SHA-256, in hex, of that browser's form cookie as the
-    /// pages work it out; review L3 of item C6): a step posted from a browser with another binding is no step. The binding is not a secret of the account and holds neither the cookie nor a password.
+    /// pages work it out): a step posted from a browser with another binding is no step. The binding is not a secret of the account and holds neither the cookie nor a password.
     /// </summary>
     public readonly struct SignInStep
     {

@@ -12,7 +12,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
     /// <summary>
-    /// The combat log's lines as JSON (handoff brief 123 item B6 stage 5, ADR scripting/0010 point 11): a <c>DAMAGE</c> object and a <c>DEATH</c> object with exactly the documented fields, and the packing of lines into
+    /// The combat log's lines as JSON (ADR scripting/0010 point 11): a <c>DAMAGE</c> object and a <c>DEATH</c> object with exactly the documented fields, and the packing of lines into
     /// messages of at most <see cref="DamageRules.CombatLogMaxBytes"/> bytes. Pure: nothing here reads the region, so nothing here can leak what a listener may not see.
     /// <para>
     /// Each object has a <c>code</c> that says which it is. A position is an array of three numbers. Every key is a string in its dashed form. A script's name is cut to <see cref="MaxScriptNameUnits"/> units.

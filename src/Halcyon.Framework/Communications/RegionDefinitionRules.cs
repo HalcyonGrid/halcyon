@@ -8,12 +8,12 @@ using System.Text.RegularExpressions;
 namespace Halcyon.Framework.Communications
 {
     /// <summary>
-    /// What a region definition created or changed through the admin API (<c>/v1/regions</c>, handoff brief 11 stage 2) must look like: the one place the rules live, so
+    /// What a region definition created or changed through the admin API (<c>/v1/regions</c>) must look like: the one place the rules live, so
     /// the routes, the storage and their tests agree. The values are the attributes of the region XML (<c>sim_name</c>, <c>internal_ip_port</c>, ...), so a
     /// definition that passes here is one <c>RegionInfo</c> reads. None of these values is ever put in an error message.
     ///
     /// <para>A name is 2 to 32 characters, counted as code points (the width of the grid server's <c>regions.regionName</c>, which is <c>utf8mb4</c> since core upgrade 19, so an emoji or any character
-    /// outside the Basic Multilingual Plane is one character and is stored; handoff brief 62), none of them a character a name cannot hold: control characters, line and paragraph separators, <b>format characters</b> (zero-width and bidirectional controls, which
+    /// outside the Basic Multilingual Plane is one character and is stored), none of them a character a name cannot hold: control characters, line and paragraph separators, <b>format characters</b> (zero-width and bidirectional controls, which
     /// make two names look the same or reorder what a viewer shows), private-use and unassigned code points, and the Unicode non-characters (U+FFFE and U+FFFF end the XML
     /// writer: one such name would stop the whole port's region XML), with no white space at either end and <b>not starting with <c>$</c></b> (the configuration reader
     /// replaces a value that starts with it by the environment variable of that name, which would put a secret of the process in a region's name). Existing regions' names
@@ -80,7 +80,7 @@ namespace Halcyon.Framework.Communications
         }
 
         /// <summary>
-        /// The name composed to NFC, which is how a region's name is stored and compared (handoff brief 62, part B item 2: a trusted name is normalised): the same text in its composed and its decomposed spelling is one name.
+        /// The name composed to NFC, which is how a region's name is stored and compared (a trusted name is normalised): the same text in its composed and its decomposed spelling is one name.
         /// A name with an unpaired surrogate, or too long to be a name, is returned as it is (and <see cref="IsValidName"/> refuses it).
         /// </summary>
         public static string NormalizeName(string name)
@@ -112,7 +112,7 @@ namespace Halcyon.Framework.Communications
 
         /// <summary>
         /// Whether a requested region name is the stored one for the purposes of an update (ADR 0044, acceptance: a name that exists is never affected): the same name after NFC, <b>or a name that differs from it only by
-        /// case</b> (the owner's decision of 2026-11-22: without it a pre-existing look-alike pair could not be re-cased, Marlow to MARLOW). Such an update chooses no name, so no look-alike or reserved check applies.
+        /// case</b> (without it a pre-existing look-alike pair could not be re-cased, Marlow to MARLOW). Such an update chooses no name, so no look-alike or reserved check applies.
         /// <para>The case comparison is the <b>simple</b> case folding with the invariant culture: both names are composed to NFC, each code point is mapped to its upper and back to its lower case by the invariant
         /// mapping (one code point to one code point, surrogate pairs included, the culture of the process never read), and the results are composed again and compared ordinally. A full folding (which turns U+00DF into
         /// "ss") is not used on purpose, because it would let a rename to a different name through the exemption: "Strasse" written with U+00DF and "STRASSE" are two names, as are the Turkish dotless i (U+0131) and dotted capital I (U+0130)

@@ -279,7 +279,7 @@ namespace Halcyon.Framework.Communications.Services
                                          "false"));
         }
 
-        /// <summary>Too many logins are being checked at once (review F10); said before anything about the account is looked at.</summary>
+        /// <summary>Too many logins are being checked at once; said before anything about the account is looked at.</summary>
         public XmlRpcResponse CreateServerBusyResponse()
         {
             return

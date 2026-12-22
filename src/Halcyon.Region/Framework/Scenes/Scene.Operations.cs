@@ -39,7 +39,7 @@ namespace Halcyon.Region.Framework.Scenes
     {
         /// <summary>
         /// Tells the agent and closes its circuit on this side (the console's <c>kick user</c>). A null <paramref name="message"/> is the default text; otherwise the message is shown
-        /// between two line breaks, as the console always did.
+        /// between two line breaks.
         /// </summary>
         public void KickAgent(ScenePresence presence, string message)
         {
@@ -52,7 +52,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The estate tools' kick (<c>kickestate</c>): the agent's circuit here is told <paramref name="message"/> and the agent is closed. A held avatar's session ends, with the message to its parked circuit if it
-        /// still has one (the review of A8 stage 1: one whose circuit closed is found by its presence, not by a circuit). Returns false when there was no one to kick.
+        /// still has one (one whose circuit closed is found by its presence, not by a circuit). Returns false when there was no one to kick.
         /// </summary>
         public bool EstateKick(UUID agentId, string message)
         {
@@ -167,8 +167,8 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Adds an entry **without deleting anything** (the console's <c>blacklist</c> add deletes the objects that match; the typed route does not, ADR 0037 decisions of 2026-11-17).
-        /// A user entry also kicks that user if they are here, as it always did. Returns whether the entry is new.
+        /// Adds an entry **without deleting anything** (the console's <c>blacklist</c> add deletes the objects that match; the typed route does not, ADR 0037).
+        /// A user entry also kicks that user if they are here. Returns whether the entry is new.
         /// </summary>
         public bool AddBlacklistEntry(BlacklistKind kind, UUID id, string name)
         {

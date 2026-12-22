@@ -53,7 +53,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private int m_whisperdistance = 10;
         private List<Scene> m_scenes = new List<Scene>();
 
-        // Chat relayed to the neighbouring regions in other processes (handoff brief 110): [Chat] relay_across_borders, on by default. Off, nothing is sent and the endpoint is not there (a
+        // Chat relayed to the neighbouring regions in other processes: [Chat] relay_across_borders, on by default. Off, nothing is sent and the endpoint is not there (a
         // neighbour that asks is answered 404, which it takes as "no relay here"), and the listens of the other regions of this process hear nothing of this region either: chat is as it was.
         private bool m_relayAcrossBorders = true;
         private ChatRelay m_relay;
@@ -160,7 +160,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             if (await PrefilterChat(sender, c))
                 return;
 
-            // The obsolete chat type 3 is a say, here and everywhere (owner decision on the review of handoff brief 110): it had no distance of its own, so a line of it reached every avatar of the region
+            // The obsolete chat type 3 is a say, here and everywhere: it had no distance of its own, so a line of it reached every avatar of the region
             // and of the co-hosted ones, and no listen heard it. It is made a say before anyone sees it, so the avatars, the listens and the relay all treat it as one.
             if ((int)c.Type == 3)
                 c.Type = ChatTypeEnum.Say;
@@ -253,7 +253,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             // m_log.DebugFormat("[CHAT]: DCTA: fromID {0} fromName {1}, cType {2}, sType {3}", fromID, fromName, c.Type, sourceType);
 
             // An avatar's chat does not pass between two avatars of different privacy zones (ADR 0049 point 1: a closed parcel below the line is a zone of its own, and everything else is open), which is
-            // what the parcel option "Avatars on other parcels can see and chat with avatars on this parcel" does (handoff brief 123 item P1). Objects' chat is not affected (see AvatarChatIsKeptApart).
+            // what the parcel option "Avatars on other parcels can see and chat with avatars on this parcel" does. Objects' chat is not affected (see AvatarChatIsKeptApart).
             // The speaker's zone is looked at once for the line, and an avatar out of range is not looked at at all.
             bool avatarSpeaker = sourceType == ChatSourceType.Agent && scene is Scene && speaker != null;
             UUID speakerZone = avatarSpeaker ? speaker.RefreshPrivacy().Zone : UUID.Zero;
@@ -411,7 +411,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                                                        ownerID, (byte)src, (byte)ChatAudibleLevel.Fully);
         }
         
-        #region The parcel option "Avatars on other parcels can see and chat with avatars on this parcel" (handoff brief 123 item P1; ADR 0049)
+        #region The parcel option "Avatars on other parcels can see and chat with avatars on this parcel" (ADR 0049)
 
         /// <summary>
         /// Whether the chat of an avatar in a privacy zone is kept from a listening avatar. Second Life's Knowledge Base: with the option off, avatars outside the parcel cannot see the avatars on it and the
@@ -428,7 +428,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         #endregion
 
-        #region Chat relayed to and from the neighbouring regions (handoff brief 110)
+        #region Chat relayed to and from the neighbouring regions
 
         /// <summary>
         /// Whether chat is relayed across borders (<c>[Chat] relay_across_borders</c>): to the listens of the other regions of this process always, and to regions in other processes when there is a grid key

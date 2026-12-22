@@ -100,7 +100,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// May the caller name this asset in a terrain slot (ADR 0043 point 4, rule 3 withdrawn for land by the owner on 2026-11-27, "for now")? Every id must be a stored, type 57 material that passes the checker
+        /// May the caller name this asset in a terrain slot (ADR 0043 point 4, with rule 3 not applied to land)? Every id must be a stored, type 57 material that passes the checker
         /// (read once for each distinct id in the message, shared with the caller's classification: at most one asset read an id, never a second). <b>Nothing else is asked</b>: no item of the caller's inventory, no
         /// library item, no permission, because the legacy terrain texture path asks none of them and a material is shown to every viewer whatever its permissions. The blank material and an asset the region's
         /// set already has are checked like any other (a store that lost an asset, or a hand-edited row, must not pass). There is no contents rule, no wait and no gate: there is no object and nothing arrives.
@@ -134,7 +134,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The rule a <b>script</b> is held to for a material it names by <b>name</b> (ADR 0042 point 7, stage 17f, as amended 2026-11-23: a key is taken as it is and never comes here): the null id,
+        /// The rule a <b>script</b> is held to for a material it names by <b>name</b> (ADR 0042 point 7 as amended: a key is taken as it is and never comes here): the null id,
         /// the blank material, or a material item in the contents of a prim of the linkset; never the agent's own inventory or the library (a script is not an agent at a viewer), and <b>never a wait</b>.
         /// The asset is read from the store, and only when one of those rules has already named it.
         /// </summary>

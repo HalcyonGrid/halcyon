@@ -472,7 +472,7 @@ namespace Halcyon.Framework
             if (!String.IsNullOrEmpty(attachments))
                 h["attachments"] = attachments;
 
-            // Where an attachment of a bot outfit comes from and its name (brief 23 item 6) do not fit the comma list above
+            // Where an attachment of a bot outfit comes from and its name do not fit the comma list above
             // (a name may hold a comma). They travel as JSON in a key of their own, only when some attachment has one, so
             // the form every other appearance has is unchanged and a region that does not know the key ignores it.
             string extended = GetExtendedAttachmentsString();

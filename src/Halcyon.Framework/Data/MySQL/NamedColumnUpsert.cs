@@ -8,7 +8,7 @@ namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// The statement that writes a row a whole row at a time: every column named, in the insert list and in the update list, the key columns
-    /// only in the first (handoff brief 123 item G4, ADR 0047).
+    /// only in the first (ADR 0047).
     /// <code>INSERT INTO t (c1, c2, ...) VALUES (?c1, ?c2, ...) ON DUPLICATE KEY UPDATE c2 = VALUES(c2), ...</code>
     /// Two things a <c>REPLACE INTO</c> does are not wanted. It deletes the row and inserts a new one, so a column the statement does not name
     /// goes back to its default, which includes a column a later minor adds (ADR 0047 point 2: a table written by a <c>REPLACE</c> cannot gain a

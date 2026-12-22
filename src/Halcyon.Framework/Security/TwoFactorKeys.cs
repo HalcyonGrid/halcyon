@@ -9,7 +9,7 @@ namespace Halcyon.Security
     public readonly record struct SealedSecret(byte[] Cipher, byte[] Nonce, string KeyId);
 
     /// <summary>
-    /// The user server's secret key for two-factor login and what is derived from it (ADR 0051 decision 12.3, brief 123 item C5 stage 1). A code key (160 bits) is stored <b>sealed</b>: AES-256-GCM under the secret key with a
+    /// The user server's secret key for two-factor login and what is derived from it (ADR 0051 decision 12.3). A code key (160 bits) is stored <b>sealed</b>: AES-256-GCM under the secret key with a
     /// random 12-byte nonce for each row and the account's id as the associated data, so that a row moved to another account does not open and a changed byte does not either. Two more keys are derived from the secret key with
     /// HKDF-SHA-256 and fixed labels: the key of the recovery codes' hashes and the key of the machine values' hashes, so that a database reader cannot test a guess at either. The secret key is 32 bytes, written as 64
     /// hexadecimal characters in a file only the user server is given. The key id is derived too (a short word that names which key sealed a row; it is not the key and gives nothing of it away), so that a key can be changed:

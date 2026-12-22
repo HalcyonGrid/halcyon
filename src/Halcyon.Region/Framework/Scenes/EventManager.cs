@@ -94,7 +94,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// A change that shows on the map tile was made (<see cref="Scene.MarkMapTileTainted(WorldMapTaintReason)"/>). The second argument is the prim code of the prim that changed, or -1 when the change is not
-        /// one prim's. Raised on the thread that made the change, which may be the frame thread: a handler does O(1) work and never waits (handoff brief 123 item M1).
+        /// one prim's. Raised on the thread that made the change, which may be the frame thread: a handler does O(1) work and never waits.
         /// </summary>
         public event Action<WorldMapTaintReason, int> OnMapTileTainted;
 
@@ -127,7 +127,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The region still holds the avatar as its root after a crossing out of it was cancelled or rolled back: whatever said the avatar was in the region entered (that region reported it when it held a rider) is
-        /// told again that the avatar is here, even by a listener that thinks it already said so (ADR 0048, the review of A8 stage 1).
+        /// told again that the avatar is here, even by a listener that thinks it already said so (ADR 0048).
         /// </summary>
         public event OnSetRootAgentSceneDelegate OnRestateRootAgentScene;
 
@@ -418,7 +418,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// A crossed object has been received and its scripts are about to be started: the script engine may begin fetching and compiling their programs now, so that the work overlaps the object being
-        /// put into the region instead of following it (handoff brief 109, docs/crossings.md). Raised by <see cref="Scene.IncomingCreateObject"/> before the object is added; it changes nothing the object does.
+        /// put into the region instead of following it (docs/crossings.md). Raised by <see cref="Scene.IncomingCreateObject"/> before the object is added; it changes nothing the object does.
         /// </summary>
         public event PrepareScriptProgramsDelegate OnPrepareScriptPrograms;
 
@@ -526,7 +526,7 @@ namespace Halcyon.Region.Framework.Scenes
         public event MoneyTransferEvent OnMoneyTransfer;
         public event ClassifiedPaymentEvent OnClassifiedPayment;
         public event LandBuy OnLandBuy;
-        /// <summary>Raised after <see cref="OnLandBuy"/> when the economy charged the buyer: the land changes hands (handoff brief 117).</summary>
+        /// <summary>Raised after <see cref="OnLandBuy"/> when the economy charged the buyer: the land changes hands.</summary>
         public event LandBuy OnLandBuyPaid;
         public event LandBuy OnValidateLandBuy;
 

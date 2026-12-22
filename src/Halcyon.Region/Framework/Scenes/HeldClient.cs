@@ -43,7 +43,7 @@ namespace Halcyon.Region.Framework.Scenes
         public Action<string> SessionEnding;
 
         /// <summary>
-        /// A message the stand-in does not keep for the viewer (the oldest, when the queue is full). The seam the end of a session at the user server uses to store it offline (ADR 0048 point 2; A8 stage 4):
+        /// A message the stand-in does not keep for the viewer (the oldest, when the queue is full). The seam the end of a session at the user server uses to store it offline (ADR 0048 point 2):
         /// until then such a message is logged and dropped.
         /// </summary>
         public Action<GridInstantMessage> MessageNotKept;

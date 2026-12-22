@@ -231,7 +231,7 @@ namespace Halcyon.ServiceHost
                 Task.WhenAny(started, stopRequested.Task).GetAwaiter().GetResult();
 
                 // Decided from the signal, not from which task finished first: a start that honours its token ends (cancelled) the moment the signal
-                // cancels it, and can finish before the continuation of stopRequested has run, which used to make a stop during start-up look like a
+                // cancels it, and can finish before the continuation of stopRequested has run, which would make a stop during start-up look like a
                 // failed start (exit 3). The signal handler counts before it cancels, so a start that ended cancelled because of the signal always
                 // sees the count. A start that completed successfully was listening when the signal arrived: that is a stop after start, with a drain.
                 bool stoppedWhileStarting = Volatile.Read(ref signals) > 0 && !started.IsCompletedSuccessfully;

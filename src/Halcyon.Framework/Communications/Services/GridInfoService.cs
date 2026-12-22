@@ -145,7 +145,7 @@ namespace Halcyon.Framework.Communications.Services
 
         /// <summary>
         /// Adds the addresses of the grid's own pages (<c>welcome</c>, <c>about</c>, <c>help</c>, <c>tos</c>, <c>gridstatus</c>) that <c>[GridPages] public_url</c>
-        /// implies, for each key <c>[GridInfo]</c> did not set; a key the operator set wins (brief 39 decision 6).
+        /// implies, for each key <c>[GridInfo]</c> did not set; a key the operator set wins.
         /// </summary>
         private void PublishGridPages(IConfigSource configSource)
         {
@@ -160,7 +160,7 @@ namespace Halcyon.Framework.Communications.Services
 
         /// <summary>
         /// The viewer's "create account" link (ADR 0051 decision 4.2): <c>register</c> is the sign-up form on <c>[GridPages] public_url</c> while <c>[SignUp] modes</c> (or the modes row of the admin API) is not empty, unless the
-        /// operator set <c>[GridInfo] register</c> themselves. With sign-up off nothing is published, as before.
+        /// operator set <c>[GridInfo] register</c> themselves. With sign-up off nothing is published.
         /// </summary>
         private void PrepareRegister(IConfigSource configSource)
         {
@@ -194,7 +194,7 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
-        /// The resident's account page (ADR 0051, the note of 2026-12-15): <c>account</c> is the page on <c>[GridPages] public_url</c> while the sign-in page is on, unless the operator set <c>[GridInfo] account</c> themselves. No viewer
+        /// The resident's account page (ADR 0051): <c>account</c> is the page on <c>[GridPages] public_url</c> while the sign-in page is on, unless the operator set <c>[GridInfo] account</c> themselves. No viewer
         /// reads the key today; a viewer that hands its sign-in cookie to its browsers, or shows an Account menu item for another grid, could use it with no further change here. Decided once, as the other page keys are.
         /// </summary>
         private void PublishAccountPage(IConfigSource configSource)
@@ -256,7 +256,7 @@ namespace Halcyon.Framework.Communications.Services
 
         /// <summary>
         /// A value as XML text: <c>&amp;</c>, <c>&lt;</c> and <c>&gt;</c> escaped and nothing else, so a value with none of them is written exactly as
-        /// before and one with a bare <c>&amp;</c> (a URL with a query) no longer makes the reply not well-formed.
+        /// it is and one with a bare <c>&amp;</c> (a URL with a query) does not make the reply not well-formed.
         /// </summary>
         private static string EscapeText(object value)
         {

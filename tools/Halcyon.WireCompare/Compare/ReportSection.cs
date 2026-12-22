@@ -54,7 +54,7 @@ namespace Halcyon.WireCompare.Compare
 
         public IReadOnlyList<AnimationEvent> Animations => Run.Events("animations", Run.Animations, e => e.PacketIndex, ShapeIndex);
 
-        /// <summary>The viewer's own records that fell in this phase (stage C), by the phase that was current when each was read: a record has no packet of its own to place it by.</summary>
+        /// <summary>The viewer's own records that fell in this phase, by the phase that was current when each was read: a record has no packet of its own to place it by.</summary>
         public IReadOnlyList<ViewerSample> ViewerSamples => Run.ViewerOfPhase(ShapeIndex);
 
         public Dictionary<string, MessageAgg> Shapes()
@@ -148,7 +148,7 @@ namespace Halcyon.WireCompare.Compare
 
     /// <summary>
     /// A section of the report: one kind of comparison of one phase of two runs. The sections are listed in <see cref="Comparer.Sections"/>; a new kind of record in a signature (the viewer's own record of
-    /// what it did with each update, stage C) is a new section there and a new case in the loader, and no existing section changes.
+    /// what it did with each update, merged by the driver) is a new section there and a new case in the loader, and no existing section changes.
     /// </summary>
     internal abstract class ReportSection
     {

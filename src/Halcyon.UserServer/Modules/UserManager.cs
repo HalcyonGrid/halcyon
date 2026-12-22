@@ -584,7 +584,7 @@ namespace Halcyon.Grid.UserServer.Modules
             }
 
             // A 10.0.1 region names the fields it changed ("changed"); its other values are from a copy that may be minutes old, so only the
-            // named ones are applied and written. A request that names none (a 10.0.0 region) is applied and written whole, as it always was.
+            // named ones are applied and written. A request that names none (a 10.0.0 region) is applied and written whole.
             UserProfileFields fields = requestData.Contains("changed") ? ParseProfileFields(requestData["changed"] as string) : UserProfileFields.All;
             bool all = fields == UserProfileFields.All;
             // don't know how yet.

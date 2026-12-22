@@ -371,7 +371,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// How far, m, the avatar may be from where the scene presence tested a request (its land, its region's edge) when the request is resolved: a walker's move or a platform's carry since the key,
-        /// not a relocation. Over it the request is the plain jump (ADR physics/0009, session 3's review: the presence's tests were made at the key's edge).
+        /// not a relocation. Over it the request is the plain jump (ADR physics/0009: the presence's tests were made at the key's edge).
         /// </summary>
         internal const float CLIMB_REQUEST_DRIFT = 0.25f;
 
@@ -394,7 +394,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// The jump key's edge (ADR physics/0009 sections 1 and 4): a climb when the avatar faces a ledge it can climb and every condition of the character holds, else brief 112's jump, exactly
+        /// The jump key's edge (ADR physics/0009 sections 1 and 4): a climb when the avatar faces a ledge it can climb and every condition of the character holds, else the plain jump, exactly
         /// (<see cref="Jump"/>). <paramref name="heading"/> is the avatar's heading (the yaw of its body rotation: its horizontal part). <paramref name="allowClimb"/> false is the plain jump: the scene
         /// presence says it for a bot and for anything the presence's own conditions refuse (flight, a sit, a script that holds the avatar, land the avatar may not enter, a region's edge).
         /// The request is decided at the avatar's next move, where the probe's budget of a step is counted. <paramref name="testedAt"/> is where the presence made its tests: a request resolved
@@ -429,7 +429,7 @@ namespace Halcyon.Physics
             if (!_collidingGround || _vForces.Z > 0.1f || _vGravity.Z < -0.5f) return false;
             // standing: the last move's ground state (not steep ground, not the grace of the ground contact)
             if (_character.GroundState != GroundState.OnGround) return false;
-            // not being pushed: no velocity of its own, no impulse going on (brief 111's push memory), no force a script holds on it
+            // not being pushed: no velocity of its own, no impulse going on (the push memory), no force a script holds on it
             if (_vForces.WithZ(0f).Length() >= CLIMB_AT_REST_SPEED) return false;
             if (_pushGoingOn || (_pushedSinceLastMove && _movesSincePush <= PUSH_MEMORY)) return false;
             if (_cForces != LibreMetaverse.Vector3.Zero) return false;

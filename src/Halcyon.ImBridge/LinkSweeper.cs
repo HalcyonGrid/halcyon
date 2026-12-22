@@ -8,7 +8,7 @@ using log4net;
 namespace Halcyon.ImBridge
 {
     /// <summary>
-    /// The two sweeps every copy runs, idempotently (brief 41 decisions 6 and 11; AGENTS.md rule 13: a job that must run once says how). <b>Expired pending links:</b> a pending row older than
+    /// The two sweeps every copy runs, idempotently (AGENTS.md rule 13: a job that must run once says how). <b>Expired pending links:</b> a pending row older than
     /// its invite plus two minutes is deleted by one statement, so any number of copies may run it and each row goes once, and the account name is free again. <b>Blocked accounts:</b> an
     /// active link whose avatar's account the grid's own rule reports as blocked (<see cref="AccountInfo.Blocked"/>), or whose account is gone, is revoked by a conditional update, so only
     /// the copy that changes the row logs it, with the avatar id and nothing else. A pass looks at a bounded batch of active links and the next pass resumes after it (a cursor in this

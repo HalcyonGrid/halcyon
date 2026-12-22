@@ -18,7 +18,7 @@ namespace Halcyon.AdminApi.Grid
     public sealed record UserTermsModel(string Version, bool AcceptedCurrent, IReadOnlyList<TermsAcceptanceModel> Accepted);
 
     /// <summary>
-    /// <c>GET /v1/users/{id}/terms</c> (ADR 0051 decisions 8 and 14, brief 123 item C2; <c>users:read</c>), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice): did this
+    /// <c>GET /v1/users/{id}/terms</c> (ADR 0051 decisions 8 and 14; <c>users:read</c>), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice): did this
     /// resident agree, and to what. The reader is the user server's own (<c>null</c> from it is "no such account"); a store that cannot answer is <c>503</c> and says nothing of why. It changes nothing, so nothing is audited.
     /// </summary>
     public static class UserTermsRoutes

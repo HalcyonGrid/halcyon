@@ -15,7 +15,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
-    /// <c>UpdateSettingsAgentInventory</c> and <c>UpdateSettingsTaskInventory</c> (handoff brief 16 item 3, docs/environment.md): how a viewer saves the sky, water or day cycle of a settings item
+    /// <c>UpdateSettingsAgentInventory</c> and <c>UpdateSettingsTaskInventory</c> (docs/environment.md): how a viewer saves the sky, water or day cycle of a settings item
     /// in its inventory or in an object. <c>POST { item_id [, task_id] }</c> answers an uploader to send the bytes to once (<c>state: upload</c>), or <c>state: error</c> when the agent may not
     /// change that item; the bytes are checked (size, nesting, format, the viewers' own rules: <see cref="CoreModules.World.LightShare.SettingsAsset"/>) and stored as the checked document; the
     /// uploader answers <c>complete</c> with the new asset only when it was stored and the item now names it. The viewer posts an item in an object to the <b>agent</b> URL (it has a task id in

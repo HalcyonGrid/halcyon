@@ -41,7 +41,7 @@ namespace Halcyon.Framework.Communications.Messages
         public List<HeldRiderInstantMessage> Messages;
 
         /// <summary>
-        /// The region (by handle) the rider's viewer was last live in before the ride was first held, carried unchanged at every hop (ADR 0048 point 6, the owner's answer of 2026-12-08): the holder asks it, with the
+        /// The region (by handle) the rider's viewer was last live in before the ride was first held, carried unchanged at every hop (ADR 0048 point 6): the holder asks it, with the
         /// rider query, whether the rider is there when the 30 s end. Optional (a varint, field 8): 0 is absent, which a region of the previous minor never sends and a reader that does not know the field skips; an entry
         /// without it keeps the first-hop rule (the holder asks the region it was sent by).
         /// </summary>

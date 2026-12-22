@@ -14,7 +14,7 @@ namespace Halcyon.Scripting
     /// The script engine's metrics (ADR 0038, docs/metrics.md, the <c>Halcyon.Scripting</c> meter): how long compiling a script takes and
     /// whether it worked, and how many errors the engine and the LSL API tell script owners about. Nothing per script: no script, item or
     /// owner is an attribute. The one thing counted per region is the time the region's scripts have run (<see cref="ScriptTime"/>): a script's
-    /// time is the time of the region its object is in (handoff brief 109), so the engine of a region keeps one <see cref="RegionScriptTime"/>
+    /// time is the time of the region its object is in, so the engine of a region keeps one <see cref="RegionScriptTime"/>
     /// total and the observable counter reads them.
     /// </summary>
     public static class ScriptingMetrics

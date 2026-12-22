@@ -18,7 +18,7 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
-    /// The calls of the sign-in page (ADR 0051, the note of 2026-12-15, brief 123 item C6). <c>session/options</c> says whether the page is on; <c>session/sign-in</c> and <c>session/sign-in-code</c> are the two steps. Every way of getting no
+    /// The calls of the sign-in page (ADR 0051). <c>session/options</c> says whether the page is on; <c>session/sign-in</c> and <c>session/sign-in-code</c> are the two steps. Every way of getting no
     /// usable answer is "not available" (the question: off); a password, a code and a name go to the account service and nowhere else, and are never logged.
     /// </summary>
     internal sealed partial class AccountServiceClient

@@ -10,7 +10,7 @@ namespace Halcyon.Configuration
     /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8), and <c>Stats_URI</c>
     /// (the statistics JSON is removed: ADR 0038 point 8), and the six settings of the region's HTTPS listener (<c>http_listener_ssl</c> and its companions:
     /// the listener is removed, ADR 0030, and <c>[Network] public_url</c> with a proxy replaces it), and the packet header files of
-    /// <c>[Statistics.Binary]</c> (retired by the owner on 2026-11-22; the whole section is one warning). A configuration
+    /// <c>[Statistics.Binary]</c> (retired; the whole section is one warning). A configuration
     /// that still has one keeps working, and gets one warning per key that says so.
     /// </summary>
     public static class ObsoleteSettings
@@ -76,7 +76,7 @@ namespace Halcyon.Configuration
             ("Network", "http_listener_ssl_passwd", null, HttpsListenerGone),
             ("Network", "https_ssl_protocol", null, HttpsListenerGone),
             ("Economy", "ObjectCapacity", null, "it limited nothing and reported a constant; the economy data and the statistics message now tell the viewer the region's own prim count limit (prim_limit in the region file, 45000 by default)"),
-            ("Environment", "Enabled", null,"the legacy Windlight module it switched is removed (brief 19); the extended environment (EEP) is always on and is not switched by it"),
+            ("Environment", "Enabled", null,"the legacy Windlight module it switched is removed; the extended environment (EEP) is always on and is not switched by it"),
         };
 
         /// <summary>

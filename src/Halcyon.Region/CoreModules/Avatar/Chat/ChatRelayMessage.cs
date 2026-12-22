@@ -10,7 +10,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Chat
 {
     /// <summary>
-    /// The numbers and rules of chat relayed between regions in different processes (handoff brief 110 part 2; ADR 0045 point 8 for the checks of the endpoint). Every bound here is a ceiling for a
+    /// The numbers and rules of chat relayed between regions in different processes (ADR 0045 point 8 for the checks of the endpoint). Every bound here is a ceiling for a
     /// sound sender and a limit on what a wrong one can make a region do; none of them is a setting.
     /// </summary>
     public static class ChatRelayRules
@@ -122,7 +122,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
     }
 
     /// <summary>
-    /// One line of chat on its way to a neighbouring region: the body of a <c>POST /chat/</c> (handoff brief 110). It carries what the speaker said and who and where the speaker was, in grid metres, and
+    /// One line of chat on its way to a neighbouring region: the body of a <c>POST /chat/</c>. It carries what the speaker said and who and where the speaker was, in grid metres, and
     /// <b>no range</b>: the receiving region applies its own distances to its own avatars and listens. Read tolerantly (a member a later minor adds is ignored), strictly as to types and bounds.
     /// </summary>
     public sealed class ChatRelayMessage

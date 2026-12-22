@@ -56,11 +56,11 @@ namespace Halcyon.AdminApi.SignUp
     public sealed record InvitesClearedModel(int Cleared, int UsesRemoved);
 
     /// <summary>
-    /// The <c>sign-up</c> routes (ADR 0051 decisions 5 and 14, handoff brief 123 item C1 stage 3; <c>signup:read</c>, <c>signup:write</c>), served by the user server: make an invitation code, list codes by label and
+    /// The <c>sign-up</c> routes (ADR 0051 decisions 5 and 14; <c>signup:read</c>, <c>signup:write</c>), served by the user server: make an invitation code, list codes by label and
     /// count, revoke one, clear one that has ended, and the two bulk actions by a filter (<c>retire</c> stops the codes that can still be used, <c>clear</c> deletes the ones that cannot). <b>A code is in an answer once, the
     /// answer to making it.</b> It is never in a list, an audit line, a log line or an idempotency record (making is not idempotent, so no answer is kept for a replay); an audit line names the operation and the id of
     /// a code, never its label or its name.
-    /// <para>With an application store (ADR 0051 decision 6, brief 123 item C1 stage 4) the group serves the approval queue too: list the applications by state, read one, approve (which turns the application's code into an
+    /// <para>With an application store (ADR 0051 decision 6) the group serves the approval queue too: list the applications by state, read one, approve (which turns the application's code into an
     /// invitation for that one name, through <see cref="InviteIssuing.IssueForApplication"/>, the one way an invitation is made) and reject. An audit line names the operation and the application's id, never the name
     /// or the note.</para>
     /// </summary>

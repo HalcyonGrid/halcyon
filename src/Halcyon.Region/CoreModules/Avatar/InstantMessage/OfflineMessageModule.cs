@@ -48,7 +48,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>
-    /// Keeps instant messages for agents who are not logged in and hands them over when they log in. Two ways to do it, chosen by <c>[Messaging]</c> (brief 37, ADR 0033 point 3):
+    /// Keeps instant messages for agents who are not logged in and hands them over when they log in. Two ways to do it, chosen by <c>[Messaging]</c> (ADR 0033 point 3):
     /// <list type="bullet">
     /// <item><c>OfflineMessageService</c> (with <c>OfflineMessageToken</c>): the built-in offline message service (<c>docs/offline-messages/api.md</c>): JSON <c>store</c>, then at login
     /// <c>claim</c>, hand the messages to the scene in order, <c>ack</c> what was handed over. A message is deleted only when this region says it delivered it.</item>
@@ -785,7 +785,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             }
         }
 
-        // ---- ReadOfflineMsgs (handoff brief 20 session B item 4, docs/offline-messages/viewer-capability.md) ----
+        // ---- ReadOfflineMsgs (docs/offline-messages/viewer-capability.md) ----
 
         private static TimeSpan Min(TimeSpan a, TimeSpan b)
         {
@@ -1014,7 +1014,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 || IsDialog(im, InstantMessageDialog.GroupInvitation) || IsDialog(im, InstantMessageDialog.GroupNotice);
         }
 
-        /// <summary>What the website toolkit's page was always sent: everything but typing and a teleport request, and from a group only an invitation or a notice (lures included, as before).</summary>
+        /// <summary>What the website toolkit's page was always sent: everything but typing and a teleport request, and from a group only an invitation or a notice (lures included).</summary>
         private static bool IsStoredByThePage(GridInstantMessage im)
         {
             return (!im.fromGroup && !IsDialog(im, InstantMessageDialog.StartTyping) && !IsDialog(im, InstantMessageDialog.StopTyping) && !IsDialog(im, InstantMessageDialog.RequestTeleport))
@@ -1128,7 +1128,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 TellTheSender(im, success ? "Message saved." : "Message not saved");
         }
 
-        /// <summary>An ordinary message is answered to its sender, as it always was; the other dialogs have nobody to tell.</summary>
+        /// <summary>An ordinary message is answered to its sender; the other dialogs have nobody to tell.</summary>
         private void TellTheSender(GridInstantMessage im, string result)
         {
             if (im.dialog != (byte)InstantMessageDialog.MessageFromAgent)

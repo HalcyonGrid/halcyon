@@ -6544,7 +6544,7 @@ namespace Halcyon.Phlox.Glue
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
-        // The four calls of brief 123 item B3 are long-running: each reads or changes inventories and teleports through the scene, and each ends the script's turn with SysReturn (the answer and the forced delay).
+        // The four calls below are long-running: each reads or changes inventories and teleports through the scene, and each ends the script's turn with SysReturn (the answer and the forced delay).
         static private void Shim_llGiveAgentInventory(SyscallShim self)
         {
             LSLList p3 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());

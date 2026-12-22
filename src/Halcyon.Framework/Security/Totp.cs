@@ -5,7 +5,7 @@ using System.Text;
 namespace Halcyon.Security
 {
     /// <summary>
-    /// The code function of two-factor login (ADR 0051 decision 12.2, brief 123 item C5 stage 1): RFC 4226's HOTP and RFC 6238's time-based codes with HMAC-SHA-1, six digits, a 30 second step and a 160-bit key, which are
+    /// The code function of two-factor login (ADR 0051 decision 12.2): RFC 4226's HOTP and RFC 6238's time-based codes with HMAC-SHA-1, six digits, a 30 second step and a 160-bit key, which are
     /// the defaults of the <c>otpauth</c> key format, so that an authenticator app needs no setting changed. Written here, on <see cref="HMACSHA1"/>, because it is forty lines and no package is worth carrying for it.
     /// SHA-1 is the algorithm every authenticator app supports; used as an HMAC, its known weakness against collisions does not matter.
     /// </summary>

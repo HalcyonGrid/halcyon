@@ -289,7 +289,7 @@ namespace Halcyon.InventoryServer
         /// <summary>
         /// The subfolders of a folder as a fetch lists them. The database store fills a folder's <c>SubFolders</c>; the library
         /// (<see cref="InventoryFolderImpl"/>, built from files) keeps its children in its own tree and leaves <c>SubFolders</c> empty,
-        /// so a fetch of a library folder named none of its subfolders and counted none of them (handoff brief 59).
+        /// so a fetch of a library folder named none of its subfolders and counted none of them.
         /// </summary>
         private static IEnumerable<InventorySubFolderBase> SubFoldersOf(InventoryFolderBase folder)
         {

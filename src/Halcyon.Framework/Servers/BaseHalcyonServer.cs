@@ -164,7 +164,7 @@ namespace Halcyon.Framework.Servers
         public const int MaxShutdownDrainSeconds = 3600;
 
         /// <summary>
-        /// How long the process keeps serving after readiness has turned 503 and before it stops (ADR 0032 point 6, handoff brief 35 stage 5): zero unless the process read
+        /// How long the process keeps serving after readiness has turned 503 and before it stops (ADR 0032 point 6): zero unless the process read
         /// <c>shutdown_drain_seconds</c> with <see cref="ConfigureShutdownDrain"/>. A balancer polls readiness every few seconds, so a process that closes its listeners at the
         /// moment readiness turns 503 still gets requests the balancer has not yet learned to withhold; the drain is the time to learn it. The simulator never sets it (a region is
         /// not behind a balancer).

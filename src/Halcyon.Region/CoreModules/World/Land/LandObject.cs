@@ -487,7 +487,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                 bool result = true;
                 group.ForEachSittingAvatar((ScenePresence sp) =>
                 {
-                    // a rider whose crossing was accepted and whose viewer is on its way (handoff brief 63c-4) is a child: its access is decided when it arrives
+                    // a rider whose crossing was accepted and whose viewer is on its way is a child: its access is decided when it arrives
                     if (sp.UUID != group.OwnerID && !sp.IsChildAgent)   // the owner is checked separately below
                     {
                         if (DenyParcelAccess(sp.UUID, out reason2))

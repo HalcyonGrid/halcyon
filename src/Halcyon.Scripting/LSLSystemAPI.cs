@@ -504,7 +504,7 @@ namespace Halcyon.Scripting
                         return;
                 }
 
-                // The avatar must still be on the seat this told the script about: the region entered tells its scripts when it accepts a rider's crossing, before the viewer arrives (handoff brief 63c-4), and the
+                // The avatar must still be on the seat this told the script about: the region entered tells its scripts when it accepts a rider's crossing, before the viewer arrives, and the
                 // script may only be ready after that crossing was cancelled or timed out and the rider taken off its seat, which released what it held; it must not take the controls of an avatar that is not here.
                 SceneObjectGroup crossedGroup = m_host.ParentGroup;
                 if (crossedGroup == null || !crossedGroup.IsSeatedAnywhere(avatarId))
@@ -2474,7 +2474,7 @@ namespace Halcyon.Scripting
         }
 
         // A root prim of an object that is physical, with a physics body, and that nobody has selected (a selected one is kinematic). On such a prim Second Life's position, rotation and
-        // size setters of a script do nothing (measured, check 72, 2026-11-24: llSetPos, llSetRegionPos, llSetRot, llSetLocalRot, PRIM_POSITION, PRIM_POS_LOCAL, PRIM_ROTATION, PRIM_ROT_LOCAL,
+        // size setters of a script do nothing (measured: llSetPos, llSetRegionPos, llSetRot, llSetLocalRot, PRIM_POSITION, PRIM_POS_LOCAL, PRIM_ROTATION, PRIM_ROT_LOCAL,
         // PRIM_SIZE, by llSetPrimitiveParams and the link forms): no move, no turn, no resize, velocity untouched, still physical. The physics layer keeps its placement for the viewer's edit tools.
         private static bool IsFreePhysicalRoot(SceneObjectPart part)
         {
@@ -2745,7 +2745,7 @@ namespace Halcyon.Scripting
             
             if (m_log.IsDebugEnabled && m_host.ParentGroup.IsFirstSinceCrossing(SceneObjectGroup.CrossedFirstMoveToTarget))
             {
-                // The first llMoveToTarget of an object in the region it crossed into (handoff brief 63d): the group's id and the time only.
+                // The first llMoveToTarget of an object in the region it crossed into: the group's id and the time only.
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} first llMoveToTarget after the crossing at {1}", m_host.ParentGroup.UUID, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
 
@@ -2761,7 +2761,7 @@ namespace Halcyon.Scripting
         public void llApplyImpulse(LSL_Vector force, int local)
         {
             // No magnitude cap (it was 20000): with real masses it stopped a 1 m metal cube (7850 kg) at 2.5 m/s and broke a script that scales by llGetMass(). Jolt's speed limit
-            // (500 m/s) bounds a body and JoltCharacter.MAX_SPEED bounds an avatar (ADR physics/0007 item 9, amendment of brief 82).
+            // (500 m/s) bounds a body and JoltCharacter.MAX_SPEED bounds an avatar (ADR physics/0007 item 9).
             m_host.ApplyImpulse(force, local != 0);
 
             PhySleep();
@@ -2907,7 +2907,7 @@ namespace Halcyon.Scripting
         /// </summary>
         public string llGetSubString(string src, int start, int end)
         {
-            // Indices are code points, as in Second Life (brief 80): length is the code point count, and the cuts go through LslText.
+            // Indices are code points, as in Second Life: length is the code point count, and the cuts go through LslText.
             int length = LslText.Length(src);
 
             // Normalize indices (if negative).
@@ -3003,7 +3003,7 @@ namespace Halcyon.Scripting
 
         public string llDeleteSubString(string src, int start, int end)
         {
-            // Indices are code points, as in Second Life (brief 80): length is the code point count, and the cuts go through LslText.
+            // Indices are code points, as in Second Life: length is the code point count, and the cuts go through LslText.
             int length = LslText.Length(src);
 
             // Normalize indices (if negative).
@@ -3086,7 +3086,7 @@ namespace Halcyon.Scripting
 
         public string llInsertString(string dest, int index, string src)
         {
-            // The index is in code points, as in Second Life (brief 80).
+            // The index is in code points, as in Second Life.
             int length = LslText.Length(dest);
 
             // Normalize indices (if negative).
@@ -3132,7 +3132,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// Everything a payment needs before the economy is asked, in one place for <c>llGiveMoney</c>, <c>llTransferLindenDollars</c> and <c>iwGiveMoney</c> (handoff brief 105 batch S1-11, SECURITY). The money is the
+        /// Everything a payment needs before the economy is asked, in one place for <c>llGiveMoney</c>, <c>llTransferLindenDollars</c> and <c>iwGiveMoney</c> (SECURITY). The money is the
         /// <b>object's owner's</b> and nobody else's: the script must be the owner's own (a script of another avatar dropped into the object is not), the owner must have granted <c>PERMISSION_DEBIT</c> to it,
         /// and an object deeded to a group cannot pay (a group cannot grant it). The amount is positive and the payee a real, non-null key; 30 attempts in 30 seconds per owner per region that reach the economy
         /// (<see cref="PaymentRateLimiter"/>). Returns the failure tag a <c>transaction_result</c> carries, or null when the economy may be asked.
@@ -4808,7 +4808,7 @@ namespace Halcyon.Scripting
                 perm &= ~ScriptBaseClass.PERMISSION_DEBIT;
             }
 
-            // PERMISSION_PRIVILEGED_LAND_ACCESS lets the script put the owner's land on the market (llSetParcelForSale): the owner alone can grant it, as with debit, and a group never can (brief 123 item B2).
+            // PERMISSION_PRIVILEGED_LAND_ACCESS lets the script put the owner's land on the market (llSetParcelForSale): the owner alone can grant it, as with debit, and a group never can.
             if ((perm & ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS) != 0 && agentID != UUID.Zero && !MayGrantDebit(agentID))
             {
                 ScriptShoutError("llRequestPermissions: PERMISSION_PRIVILEGED_LAND_ACCESS can only be granted by the object's owner");
@@ -6835,7 +6835,7 @@ namespace Halcyon.Scripting
 
         public int iwSubStringIndex(string source, string pattern, int offset, int isCaseSensitive)
         {
-            // The offset and the result are code points, like llSubStringIndex's (brief 80).
+            // The offset and the result are code points, like llSubStringIndex's.
             if (isCaseSensitive!=0)
                 return LslText.IndexOf(source, pattern, offset);
 
@@ -7503,7 +7503,7 @@ namespace Halcyon.Scripting
                     flags |= ScriptBaseClass.AGENT_SCRIPTED;
             }
 
-            // The agent is one of Halcyon's own bots: the only "scripted agent" the region knows (brief 123 item B1).
+            // The agent is one of Halcyon's own bots: the only "scripted agent" the region knows.
             if (agent.IsBot)
             {
                 flags |= ScriptBaseClass.AGENT_AUTOMATED;
@@ -8411,7 +8411,7 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// llScriptProfiler: exactly PROFILE_SCRIPT_MEMORY (1) starts recording the peak of this script's memory use,
-        /// anything else (PROFILE_NONE, or any other value: 2, 3, -1) stops it, as measured in Second Life on 2026-11-19
+        /// anything else (PROFILE_NONE, or any other value: 2, 3, -1) stops it, as measured in Second Life
         /// (a flag that merely has the memory bit set does not profile). The peak is kept after profiling stops and cleared
         /// when the script is reset. Phlox's memory is the VM's own accounting (MemoryInfo), not Mono's, so the numbers are
         /// not Second Life's.
@@ -9784,7 +9784,7 @@ namespace Halcyon.Scripting
             int sculptTypeMask = 0x0F;
 
             // PRIM_SCULPT_FLAG_ANIMESH is what a read adds for an animated mesh and is read only: it is neither stored in the sculpt type (a stored 33 is a sphere sculpt
-            // with a stray bit) nor does it turn an animation on or off, so what a read gave is what a write takes back (handoff brief 123 item B1b).
+            // with a stray bit) nor does it turn an animation on or off, so what a read gave is what a write takes back.
             typeBits &= ~ScriptBaseClass.PRIM_SCULPT_FLAG_ANIMESH;
             int sculptType = typeBits & sculptTypeMask;
             int sculptOptions = typeBits & ~sculptTypeMask;
@@ -9938,7 +9938,7 @@ namespace Halcyon.Scripting
                         }
                         break;
                     case (int)ScriptBaseClass.PRIM_CLICK_ACTION:
-                        // [ PRIM_CLICK_ACTION, integer action ]: what llSetClickAction sets, for each linked prim (brief 105 batch S1-2); 8 and 9 are resolved by the viewer
+                        // [ PRIM_CLICK_ACTION, integer action ]: what llSetClickAction sets, for each linked prim; 8 and 9 are resolved by the viewer
                         if (remain < 1)
                             return;
 
@@ -9954,7 +9954,7 @@ namespace Halcyon.Scripting
                         }
                         break;
                     case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:
-                        // [ PRIM_COLLISION_SOUND, string sound, float volume ]: what llCollisionSound sets, for each linked prim (brief 105 batch S1-1: LSLSystemAPI.LinkSound.cs)
+                        // [ PRIM_COLLISION_SOUND, string sound, float volume ]: what llCollisionSound sets, for each linked prim (LSLSystemAPI.LinkSound.cs)
                         if (remain < 2)
                             return;
 
@@ -9963,7 +9963,7 @@ namespace Halcyon.Scripting
                         SetCollisionSoundRule(links, collisionSound, collisionVolume);
                         break;
                     case (int)ScriptBaseClass.PRIM_DAMAGE:
-                        // [ PRIM_DAMAGE, float damage, integer damage_type ]: what llSetDamage sets and the type with it, for each linked prim (brief 123 item B6: LSLSystemAPI.Damage.cs). The part cuts the amount to -100 to 100.
+                        // [ PRIM_DAMAGE, float damage, integer damage_type ]: what llSetDamage sets and the type with it, for each linked prim (LSLSystemAPI.Damage.cs). The part cuts the amount to -100 to 100.
                         if (remain < 2)
                             return;
 
@@ -10896,7 +10896,7 @@ namespace Halcyon.Scripting
                     case (int)ScriptBaseClass.PRIM_GLTF_EMISSIVE:
                     case (int)ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
                     case (int)ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
-                        // Brief 17 stage f: the PBR rules, in LSLSystemAPI.PbrMaterials.cs. A malformed rule ends the call, as a short rule does.
+                        // The PBR rules, in LSLSystemAPI.PbrMaterials.cs. A malformed rule ends the call, as a short rule does.
                         if (!SetGltfPrimParam(code, rules, ref idx, links, ref materialUse))
                             return;
                         break;
@@ -10922,7 +10922,7 @@ namespace Halcyon.Scripting
                         break;
 
                     case (int)ScriptBaseClass.PRIM_SIT_FLAGS:
-                        // [ PRIM_SIT_FLAGS, integer flags ]: as llSetLinkSitFlags (brief 123 item B7, ADR scripting/0008 point 4)
+                        // [ PRIM_SIT_FLAGS, integer flags ]: as llSetLinkSitFlags (ADR scripting/0008 point 4)
                         if (remain < 1)
                             return;
                         SetSitFlagsOfLinks(links, rules.GetLSLIntegerItem(idx++));
@@ -12312,7 +12312,7 @@ namespace Halcyon.Scripting
                     case (int)ScriptBaseClass.PRIM_GLTF_EMISSIVE:
                     case (int)ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
                     case (int)ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
-                        // Brief 17 stage f: the PBR rules, in LSLSystemAPI.PbrMaterials.cs.
+                        // The PBR rules, in LSLSystemAPI.PbrMaterials.cs.
                         if (remain < 1)
                             return new LSL_List(res);
                         face = (int)rules.GetLSLIntegerItem(idx++);
@@ -12345,7 +12345,7 @@ namespace Halcyon.Scripting
                     case (int)ScriptBaseClass.PRIM_SIT_FLAGS:
                     case (int)ScriptBaseClass.PRIM_ALLOW_UNSIT:
                     case (int)ScriptBaseClass.PRIM_SCRIPTED_SIT_ONLY:
-                        // one answer for each prim the link names; a seated avatar is no prim and answers 0 (brief 123 item B7, ADR scripting/0008 point 4)
+                        // one answer for each prim the link names; a seated avatar is no prim and answers 0 (ADR scripting/0008 point 4)
                         GetSitFlagRule(parts, code, res);
                         break;
                 }
@@ -13434,7 +13434,7 @@ namespace Halcyon.Scripting
             return String.Empty;
         }
         /// <summary>
-        /// A statistic of the region (brief 123 item B2, batch S1-5), the stat numbers and units of the wiki. What Halcyon measures is answered from its own metrics (docs/metrics.md): <c>SIM_STAT_AGENT_COUNT</c> and
+        /// A statistic of the region, the stat numbers and units of the wiki. What Halcyon measures is answered from its own metrics (docs/metrics.md): <c>SIM_STAT_AGENT_COUNT</c> and
         /// <c>SIM_STAT_CHILD_AGENT_COUNT</c> (<c>halcyon.region.agents</c>), <c>SIM_STAT_ACTIVE_SCRIPT_COUNT</c> (<c>halcyon.region.scripts.active</c>), <c>SIM_STAT_UNACKED_BYTES</c>
         /// (<c>halcyon.region.udp.unacked</c>), <c>SIM_STAT_PACKETS_IN</c> and <c>_OUT</c> (the rates of <c>halcyon.region.udp.packets</c>), <c>SIM_STAT_FRAME_MS</c> and <c>SIM_STAT_OTHER_MS</c>
         /// (<c>halcyon.region.frame.duration</c> and the <c>other</c> phase of <c>halcyon.region.frame.phase.duration</c>, smoothed) and <c>SIM_STAT_SCRIPT_MS</c> (<c>halcyon.script.execution.time</c> over
@@ -13464,7 +13464,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// Changes the region's ground (brief 123 item B2, batch S1-5): the four detail textures or materials, the height range of each corner and the scale, rotation and offset of each slot, as the Terrain tab of
+        /// Changes the region's ground: the four detail textures or materials, the height range of each corner and the scale, rotation and offset of each slot, as the Terrain tab of
         /// the estate tools does and through the same code (<see cref="Scene.ApplyScriptTerrain"/>). The wiki's rules: the object's owner is the estate owner or an estate manager (a god too, as every estate command
         /// allows; an object deeded to a group never is), four calls in two minutes (the region's, a fifth is ignored), the answer is always 0 and there is no delay. Halcyon's: the whole call is decided before any
         /// of it is done, so a bad entry, a name no texture or material of the object's inventory has, a mixture of textures and materials (a viewer draws it grey), a material that fails the checks or a read that failed
@@ -13603,7 +13603,7 @@ namespace Halcyon.Scripting
             return UUID.Zero;
         }
         /// <summary>
-        /// Puts the parcel the object stands on up for sale, or takes it off (brief 123 item B2, batch S1-5; <b>SECURITY</b>: it puts someone's land on the market). The wiki's rules: the script is the parcel owner's and
+        /// Puts the parcel the object stands on up for sale, or takes it off (<b>SECURITY</b>: it puts someone's land on the market). The wiki's rules: the script is the parcel owner's and
         /// the owner granted it <c>PERMISSION_PRIVILEGED_LAND_ACCESS</c> (only the object's owner can grant it, as with <c>PERMISSION_DEBIT</c>, and a group cannot, so a parcel a group owns is never sold by script);
         /// <c>PARCEL_SALE_PRICE</c> must be above 0 unless <c>PARCEL_SALE_AGENT</c> names the one buyer; the answers are the <c>PARCEL_SALE_*</c> codes. Halcyon's: the listing is what the viewer's About Land makes
         /// (<c>ParcelFlags.ForSale</c>, the price and the named buyer on the parcel, sent to the viewers over it) and <b>no money moves here</b>: it moves when someone buys, through the economy
@@ -13865,8 +13865,8 @@ namespace Halcyon.Scripting
             // Returning kg/100.0 would break existing content in subtle ways 
             // (things that moved would barely move or stop moving).
             // For now, return the same number: Second Life's llGetMass is kg / 100 and every impulse, force and torque number is divided by it
-            // (measured, brief 74; ADR physics/0005, Amendment 2026-11-24 (units)). Changing the unit is one change here together with the
-            // inputs of llApplyImpulse, llApplyRotationalImpulse, llSetForce, llSetTorque and llPushObject (x 100): the owner's decision, with its
+            // (measured; ADR physics/0005, Amendment 2026-11-24 (units)). Changing the unit is one change here together with the
+            // inputs of llApplyImpulse, llApplyRotationalImpulse, llSetForce, llSetTorque and llPushObject (x 100): the decision, with its
             // blast radius, is in that ADR. llGetMassMKS (kilograms) is Second Life's too and stays.
             return kg;      // kg / 100.0;
         }
@@ -14050,7 +14050,7 @@ namespace Halcyon.Scripting
             for (int i = 0; i < commandList.Data.Length; i++)
             {
                 if (!(commandList.Data[i] is int))
-                    continue;   // a command is an integer; an entry of another type is skipped (it used to read as 0, which is STOP)
+                    continue;   // a command is an integer; an entry of another type is skipped (read as 0 it would be STOP)
                 ParcelMediaCommandEnum command = (ParcelMediaCommandEnum)commandList.GetLSLIntegerItem(i);
                 switch (command)
                 {
@@ -14189,7 +14189,7 @@ namespace Halcyon.Scripting
 
                     default:
                         // A number nobody documented: skipped, as a list entry the function has no case for. Not a shout per entry (a script's list is its own and may be long),
-                        // and never a parse of the script's own value. PARCEL_MEDIA_COMMAND_LOOP_SET (13) is batch S1-5's, with its constant and the parcel field it sets.
+                        // and never a parse of the script's own value. PARCEL_MEDIA_COMMAND_LOOP_SET (13) is known, with its constant and the parcel field it sets.
                         break;
                 }//end switch
             }//end for
@@ -14507,7 +14507,7 @@ namespace Halcyon.Scripting
         {
             try
             {
-                // Each byte that is not UTF-8 becomes a question mark, as in Second Life (brief 80); Uri.UnescapeDataString left it escaped.
+                // Each byte that is not UTF-8 becomes a question mark, as in Second Life; Uri.UnescapeDataString left it escaped.
                 return LslText.UnescapeUrl(url);
             }
             catch (Exception ex)
@@ -14712,7 +14712,7 @@ namespace Halcyon.Scripting
 
         public string llXorBase64StringsCorrect(string str1, string str2)
         {
-            // The decoded bytes are xored (brief 105 S1-2: it xored the text a UTF-8 reading made of them, so a byte above 0x7F was lost), the second string repeating; an empty argument leaves the
+            // The decoded bytes are xored (not the text a UTF-8 reading would make of them, which would lose a byte above 0x7F), the second string repeating; an empty argument leaves the
             // first string as it was. Decoded as llXorBase64 does (LSLSystemAPI.GapText.cs).
             if (String.IsNullOrEmpty(str1) || String.IsNullOrEmpty(str2))
                 return str1;
@@ -14861,7 +14861,7 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Whether a request's user agent is the viewer's own embedded browser, the only caller llSetContentType serves. Firestorm and the
         /// Cool VL Viewer both send <c>SecondLife/&lt;version&gt; (&lt;channel&gt;; &lt;skin&gt; skin)</c> (<c>LLViewerMedia::getCurrentUserAgent</c>
-        /// in each source), so that is the one test; another grid's viewer agent is no longer special (ADR 0039).
+        /// in each source), so that is the one test; another grid's viewer agent is not special (ADR 0039).
         /// </summary>
         internal static bool IsEmbeddedBrowser(string userAgent)
         {
@@ -15091,7 +15091,7 @@ namespace Halcyon.Scripting
                     case ScriptBaseClass.PARCEL_DETAILS_SEE_AVATARS:
                         ret = ret.Append(1); // currently always true in InWorldz
                         break;
-                    // The parcel's own fields (brief 123 item B2): nothing is stored for them, they are what the parcel already holds.
+                    // The parcel's own fields: nothing is stored for them, they are what the parcel already holds.
                     case ScriptBaseClass.PARCEL_DETAILS_FLAGS:
                         ret = ret.Append((int)land.Flags);
                         break;
@@ -15123,7 +15123,7 @@ namespace Halcyon.Scripting
 
         public string llStringTrim(string src, int type)
         {
-            // ASCII white space only, as in Second Life (brief 80): a no-break, an ideographic and a zero-width space stay.
+            // ASCII white space only, as in Second Life: a no-break, an ideographic and a zero-width space stay.
             if (type == (int)ScriptBaseClass.STRING_TRIM_HEAD) { return LslText.TrimStart(src); }
             if (type == (int)ScriptBaseClass.STRING_TRIM_TAIL) { return LslText.TrimEnd(src); }
             if (type == (int)ScriptBaseClass.STRING_TRIM) { return LslText.TrimEnd(LslText.TrimStart(src)); }
@@ -15577,7 +15577,6 @@ namespace Halcyon.Scripting
 
             string reqIdentifier = UUID.Random().ToString();
 
-            // was: UUID tid = tid = AsyncCommands.
             UUID tid = AsyncCommands.DataserverPlugin.RegisterRequest(m_localID, m_itemID, reqIdentifier);
 
             if (NotecardCache.IsCached(assetID))
@@ -15659,7 +15658,6 @@ namespace Halcyon.Scripting
 
             string reqIdentifier = UUID.Random().ToString();
 
-            // was: UUID tid = tid = AsyncCommands.
             UUID tid = AsyncCommands.DataserverPlugin.RegisterRequest(m_localID, m_itemID, reqIdentifier);
 
             if (NotecardCache.IsCached(assetID))
@@ -15855,7 +15853,7 @@ namespace Halcyon.Scripting
         }
 
         // llGetDisplayName, llRequestDisplayName, llGetUsername and llRequestUsername (docs/display-names.md): the display name as Second Life answers it and the user name in its lower case dotted form.
-        // Documented (the LSL wiki, 2026-11-20): a forced delay of 0.0 seconds for all four; the get functions answer an empty string for a key that is not an avatar in or known to the region; the
+        // Documented (the LSL wiki): a forced delay of 0.0 seconds for all four; the get functions answer an empty string for a key that is not an avatar in or known to the region; the
         // user name of an avatar whose last name is "Resident" is the first name alone ("joe", not "joe.resident"). The display name of an account with none is its legacy name, as the
         // GetDisplayNames capability gives it (DisplayNameRules.LegacyName: also without "Resident").
         /// <summary>The forced delay of the two name requests, in milliseconds. The wiki gives 0.0 seconds; Halcyon keeps 0.1 s as a bound on lookups of random ids (docs/display-names.md).</summary>
@@ -16139,8 +16137,8 @@ namespace Halcyon.Scripting
             {
                 MaterialChanges changes = (MaterialChanges)mask;
 
-                // A density outside the range is refused whole, with Second Life's message on the debug channel, and nothing changes (measured: 30000 against the maximum of 22587,
-                // brief 74). The other three values are brought into their ranges by the physics layer, as before (Second Life's answer to those was not measured).
+                // A density outside the range is refused whole, with Second Life's message on the debug channel, and nothing changes (measured: 30000 against the maximum of 22587).
+                // The other three values are brought into their ranges by the physics layer (Second Life's answer to those was not measured).
                 if ((changes & MaterialChanges.Density) != 0 && !(density >= Halcyon.Physics.Material.MIN_DENSITY && density <= Halcyon.Physics.Material.MAX_DENSITY))
                 {
                     ScriptShoutError("ERROR: Failed to set material properties.");
@@ -16157,8 +16155,8 @@ namespace Halcyon.Scripting
                         GravityMultiplier = gravityMultiplier,
                         MaterialPreset = MaterialDesc.NO_PRESET
                     },
-                    false,   // the calling prim alone, every masked value: the function takes no link number (brief 77; Second Life measured the density that way, brief 75)
-                             // Kept on purpose (brief 78, the owner): a gravity multiplier set from a child's script is stored and read back for that child, but the object falls as one
+                    false,   // the calling prim alone, every masked value: the function takes no link number (Second Life measured the density that way)
+                             // Kept on purpose (the owner): a gravity multiplier set from a child's script is stored and read back for that child, but the object falls as one
                              // body and the root's material drives the fall, so the child's multiplier does not change how it falls (ADR physics/0005, Amendment 2026-11-24 (calling prim)).
                     changes
                 );
@@ -16272,7 +16270,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// A program compiled by compiler-output version 1 (a 0.9.x script) holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128, brief 105 S1-2): a script saved
+        /// A program compiled by compiler-output version 1 (a 0.9.x script) holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128): a script saved
         /// on such a program goes on running on it (ADR 0047), so its number is read as it was written. 4 and 5 were the ban pair and are the allow pair now, which is why this cannot be told from the
         /// number alone. A program of the current compiler, or of none (a test's), is read as Second Life's.
         /// </summary>
@@ -16481,7 +16479,7 @@ namespace Halcyon.Scripting
 
         public int iwChar2Int(string src, int index)
         {
-            // The index is a code point and the answer its code point, as llOrd's (brief 80); an index below the start answers 0 (it threw).
+            // The index is a code point and the answer its code point, as llOrd's; an index below the start answers 0 (it threw).
             return llOrd(src, index);
         }
 
@@ -17616,7 +17614,7 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Tells the owner of the script, in the way the other script warnings reach an owner (ScriptShoutError: debug channel,
         /// sent to the owner only), that it just read old-format AES-CBC text, at most once an hour per script. Never the
-        /// key, vector, plaintext or ciphertext. Not the region log (ADR scripting/0002, the owner's answer 7).
+        /// key, vector, plaintext or ciphertext. Not the region log (ADR scripting/0002).
         /// </summary>
         private void NoticeOldAesDecrypt()
         {
@@ -18313,8 +18311,8 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// llGetEnvironment(position, rules): the sky and water values the rules ask for, in order, at the position (x and y both -1 is the region, else the parcel there; z picks the sky track) and now
-        /// (handoff brief 16 item 5). An unknown rule is an error on the debug channel and an empty list; a position with no parcel is an empty list. Read-only; any script may call it.
+        /// llGetEnvironment(position, rules): the sky and water values the rules ask for, in order, at the position (x and y both -1 is the region, else the parcel there; z picks the sky track) and now.
+        /// An unknown rule is an error on the debug channel and an empty list; a position with no parcel is an empty list. Read-only; any script may call it.
         /// </summary>
         public LSL_List llGetEnvironment(LSL_Vector pos, LSL_List args)
         {
@@ -18362,7 +18360,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// llStartObjectAnimation(name): starts an animation on the animated mesh object this script's prim belongs to (handoff brief 15 session 2). The animation is one in this prim's own
+        /// llStartObjectAnimation(name): starts an animation on the animated mesh object this script's prim belongs to. The animation is one in this prim's own
         /// inventory, else a built-in one; it is tracked on this prim, as Second Life does (the LSL wiki). On an object that is not animated mesh it does nothing. An animation that is not
         /// there, and a limit of the region's, are errors on the debug channel. Starting one that already runs changes nothing.
         /// </summary>
@@ -18397,7 +18395,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// llStopObjectAnimation(name or key): stops an animation of this prim (handoff brief 15 session 2). A name is looked up as <c>llStartObjectAnimation</c> does; a key is taken as it is.
+        /// llStopObjectAnimation(name or key): stops an animation of this prim. A name is looked up as <c>llStartObjectAnimation</c> does; a key is taken as it is.
         /// Stopping one that is not running, or on an object that is not animated mesh, does nothing.
         /// </summary>
         public void llStopObjectAnimation(string anim)
@@ -19742,7 +19740,7 @@ namespace Halcyon.Scripting
                 if (line >= m_Notecards[assetID].text.Length)
                     return "\n\n\n";
 
-                // The offset and the length are code points, as llStringLength counts (brief 80), so a cut never leaves half of an emoji.
+                // The offset and the length are code points, as llStringLength counts, so a cut never leaves half of an emoji.
                 data = m_Notecards[assetID].text[line];
                 int total = LslText.Length(data);
                 if (startOffset >= total)

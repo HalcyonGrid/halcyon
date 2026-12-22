@@ -3,7 +3,7 @@ using System;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The constants of a standing rider's crossing with its ride (ADR 0050, handoff brief 63d-c). Numbers are chosen, not measured, and each is one constant: widening the reach later is this number and a deeper band,
+    /// The constants of a standing rider's crossing with its ride (ADR 0050). Numbers are chosen, not measured, and each is one constant: widening the reach later is this number and a deeper band,
     /// which a minor may do; narrowing it would take a behaviour away.
     /// </summary>
     public static class RideAlong
@@ -15,13 +15,13 @@ namespace Halcyon.Region.Framework.Scenes
         public const float Reach = 4f;
 
         /// <summary>
-        /// The longest a ride keeps a rider outside the region that holds it, from the moment the rider is first outside the line (ADR 0050 point 3, the note of 2026-12-11), whatever the ride does: the strip a rider occupies
+        /// The longest a ride keeps a rider outside the region that holds it, from the moment the rider is first outside the line (ADR 0050 point 3), whatever the ride does: the strip a rider occupies
         /// past the edge, where only the copy of the neighbour's access data checks it, is bounded in time as it is in depth. A ride that is crossing is out of the scene long before this; the number is for one that is not. Once it
         /// is over the rider is let go: its own border check treats it as any avatar, and it crosses through the gate of the region entered or is kept inside.
         /// </summary>
         public static readonly TimeSpan OutsideLimit = TimeSpan.FromSeconds(5);
 
-        /// <summary>How long a ride that has stopped keeps a rider outside the line (ADR 0050 point 3, the note of 2026-12-11). A ride that crosses stops for about a tenth of a second at the border, which is well inside this.</summary>
+        /// <summary>How long a ride that has stopped keeps a rider outside the line (ADR 0050 point 3). A ride that crosses stops for about a tenth of a second at the border, which is well inside this.</summary>
         public static readonly TimeSpan StoppedFor = TimeSpan.FromSeconds(1);
 
         /// <summary>The speed of the ride's root, in metres a second, under which the ride has stopped (<see cref="StoppedFor"/>).</summary>

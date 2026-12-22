@@ -185,7 +185,7 @@ namespace Halcyon.AdminApi.Tokens
             {
                 // One read: the document, the user's marker and the token's record, pipelined with the server's clock. Every
                 // time a token is judged by, its issue, cap and last use, is on that clock, so a process whose own clock is
-                // behind or ahead neither keeps a token past its cap nor skips a write-back (review M4).
+                // behind or ahead neither keeps a token past its cap nor skips a write-back.
                 IBatch read = m_db.CreateBatch();
                 Task<RedisValue[]> reading = read.StringGetAsync(new[] { DocumentKey(hash), NotBeforeKey(userId), RecordKey(tokenId) });
                 Task<RedisResult> clock = read.ExecuteAsync("TIME");
@@ -277,10 +277,10 @@ namespace Halcyon.AdminApi.Tokens
             return Guard(async () =>
             {
                 // The marker only ever moves forward: two revocations at once, or one after the server's clock stepped back,
-                // must not write an older marker over a newer one and so bring tokens back (review M1). A compare-and-set
+                // must not write an older marker over a newer one and so bring tokens back. A compare-and-set
                 // without scripting: WATCH the key (a transaction condition), and retry if another writer got in first.
                 //
-                // Review F6: this process's own callers take turns (a gate per store), so contention is between processes and
+                // This process's own callers take turns (a gate per store), so contention is between processes and
                 // not between tasks: 200 callers at once used to lose the race 32 times over and report the store as down. A
                 // retry waits a short random time first, so processes that collided do not collide again in step.
                 if (!await m_markerGate.WaitAsync(MarkerGateTimeout))
@@ -407,7 +407,7 @@ namespace Halcyon.AdminApi.Tokens
             RedisKey redisKey = ThrottleKey(key);
             return Guard(async () =>
             {
-                // The shared store's counter (review M3): created with its window as expiry and counted in one transaction, so no
+                // The shared store's counter: created with its window as expiry and counted in one transaction, so no
                 // failure between two calls can leave it without one.
                 (long count, TimeSpan remaining) = await m_shared.IncrementAsync(redisKey, window);
                 return new ThrottleCount(count, remaining);
@@ -429,7 +429,7 @@ namespace Halcyon.AdminApi.Tokens
                 if (value.IsNull)
                     return 0L;
 
-                // A counter with no window would refuse for ever: it is dropped, not trusted (review M3).
+                // A counter with no window would refuse for ever: it is dropped, not trusted.
                 if (ttl == null)
                 {
                     await m_db.KeyDeleteAsync(redisKey);
@@ -491,7 +491,7 @@ namespace Halcyon.AdminApi.Tokens
         /// <summary>
         /// Runs a store operation so that whatever goes wrong inside it (the client library's errors, a reply shorter or of
         /// another type than expected, a null, a cancellation the library made) comes out as the one
-        /// <see cref="TokenStoreUnavailableException"/> the contract promises (review L1). The shared store's guard maps it to its
+        /// <see cref="TokenStoreUnavailableException"/> the contract promises. The shared store's guard maps it to its
         /// own exception, which is turned into this store's here. No caller can cancel these operations, so a cancellation is the
         /// store's failure too. The arguments are checked before this runs, so an <see cref="ArgumentException"/> here is a store
         /// reply that did not fit, not the caller's mistake.

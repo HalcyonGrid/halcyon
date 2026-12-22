@@ -84,7 +84,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// <summary>
         /// Removes the invitation and says whether <b>this call</b> removed it (one conditional delete: of any number of answers made at the same moment exactly one gets true), so that an invitation is
         /// answered once however many requests race for it. A provider that cannot delete conditionally (the remote XML-RPC service) answers true without removing it and leaves the removal to
-        /// <see cref="RemoveAgentToGroupInvite"/>, as before.
+        /// <see cref="RemoveAgentToGroupInvite"/>.
         /// </summary>
         bool TakeAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
 

@@ -76,6 +76,6 @@ namespace Halcyon.Region.Framework.Scenes
         at_rot_target =         1L << 31,
         on_damage =             1L << 32,
         final_damage =          1L << 33,
-        // The mask is a long since handoff brief 123 item B6 stage 3: the int had no bit left. It is held in memory only, so no stored or wire form carries these numbers.
+        // The mask is a long: an int has no bit left. It is held in memory only, so no stored or wire form carries these numbers.
     }
 }

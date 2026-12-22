@@ -5,7 +5,7 @@ using System.Text;
 namespace Halcyon.AdminApi.Operations
 {
     /// <summary>
-    /// The rules for the text of an alert (ADR 0037, review of brief 43 stage 1): at most <see cref="MaxLength"/> characters (what a viewer shows without cutting), and made of
+    /// The rules for the text of an alert (ADR 0037): at most <see cref="MaxLength"/> characters (what a viewer shows without cutting), and made of
     /// text only. A format character (the bidirectional overrides and isolates, zero-width space and joiners, the soft hyphen), a control character (a line break and a tab
     /// too), a line or paragraph separator, an unpaired surrogate, a private-use or an unassigned code point would let an alert read other than it is, or hide what it says,
     /// and is refused. A countdown puts the time left <b>first</b> and the operator's text after it (<see cref="CountdownMessageLength"/>), so no alert is cut where it matters.

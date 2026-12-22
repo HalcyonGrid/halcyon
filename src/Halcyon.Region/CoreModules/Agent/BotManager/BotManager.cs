@@ -486,7 +486,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         /// <summary>
         /// Rezzes the attachments on a thread of its own, as the bot is made (the rez takes a while). Nothing may escape the
-        /// thread: an exception on a raw thread ends the whole simulator, and this one now reads an asset for every
+        /// thread: an exception on a raw thread ends the whole simulator, and this one reads an asset for every
         /// attachment from a prim, so the asset store or the rez can throw.
         /// </summary>
         private void StartAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
@@ -755,7 +755,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                 return false;
 
             // Save a copy that also says each attachment's name (what botOutfitRemove matches); saving sp.Appearance itself
-            // would also change its owner, as it always has, which nothing needs.
+            // would also change its owner, which nothing needs.
             AvatarAppearance outfit = new AvatarAppearance(sp.Appearance);
             outfit.SetAttachments(outfit.GetAttachments().Select(a =>
             {

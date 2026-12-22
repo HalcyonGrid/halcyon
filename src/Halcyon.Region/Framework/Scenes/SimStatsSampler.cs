@@ -29,7 +29,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The numbers of <c>llGetSimStats</c> that are rates (handoff brief 123 item B2). The region's metrics are totals since it started (packets, frames, script seconds); a rate needs two readings, and a script may
+    /// The numbers of <c>llGetSimStats</c> that are rates. The region's metrics are totals since it started (packets, frames, script seconds); a rate needs two readings, and a script may
     /// ask at any moment, so the sampler keeps two: the reading a second or more ago (at least <see cref="WindowMs"/>) and the one before it, and a rate is the change since the older of the two, over the time
     /// between. The first sample after the region starts is the average since it started. A caller's reading costs a few field reads and one short lock, never a database or a scene walk, and takes no
     /// part in the frame loop (rule 14: the sampler reads the fields the metrics already publish).

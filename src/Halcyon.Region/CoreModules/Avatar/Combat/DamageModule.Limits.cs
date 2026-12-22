@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
     /// <summary>
-    /// The region's limits on what is applied (handoff brief 123 item B6 stage 4, ADR scripting/0010 point 13 and Amendment A6): <c>damage_limit</c> caps each event's amount before <c>on_damage</c> and again after
+    /// The region's limits on what is applied (ADR scripting/0010 point 13 and Amendment A6): <c>damage_limit</c> caps each event's amount before <c>on_damage</c> and again after
     /// it; <c>damage_throttle</c> caps what one source does to one target in any one second; healing is capped by <c>hal_heal_throttle</c> alone, when it is set, for the target from all its sources together. All of it on the region's frame.
     /// </summary>
     public sealed partial class DamageModule

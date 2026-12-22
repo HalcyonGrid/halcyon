@@ -16,7 +16,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The agent functions of handoff brief 105 batch S1-2 (docs/lsl-coverage.md): <c>llRequestUserKey</c>, <c>llIsFriend</c>, <c>llSetAgentRot</c> and <c>llMapBeacon</c>. Three of them are
+    /// The agent functions (docs/lsl-coverage.md): <c>llRequestUserKey</c>, <c>llIsFriend</c>, <c>llSetAgentRot</c> and <c>llMapBeacon</c>. Three of them are
     /// listed for the security review in the batch's report: a script loop must not become a flood to the user server (<see cref="ScriptRegionLimits"/>), a script may turn only the avatar that
     /// granted <c>PERMISSION_TRIGGER_ANIMATION</c>, and a map beacon shows a viewer something it did not ask for (to the owner, or in a touch event to the toucher: nobody else).
     /// </summary>

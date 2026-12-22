@@ -162,7 +162,7 @@ namespace Halcyon.Grid.UserServer
             // Worker threads must not take the operating system's culture (ADR 0025).
             Halcyon.Framework.Culture.SetDefaultCulture();
 
-            // Limits only the HttpWebRequest calls that remain; the calls between Halcyon processes go through GridKeyRequest.Pooled, which has no connection limit (handoff brief 123 item G5).
+            // Limits only the HttpWebRequest calls that remain; the calls between Halcyon processes go through GridKeyRequest.Pooled, which has no connection limit.
             ServicePointManager.DefaultConnectionLimit = 12;
 
             // Add the arguments supplied when running the application to the configuration
@@ -287,7 +287,7 @@ namespace Halcyon.Grid.UserServer
                 }),
                 Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
                 Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
-                // This process's log and its level (brief 43 stage 4): the console appender's lines, cleaned.
+                // This process's log and its level: the console appender's lines, cleaned.
                 Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.FindConsoleAppender()),
                 // The grid's login settings and default region and login lists: rows of gridsettings that every copy of this server reads, so these routes set no copy's memory (ADR 0037).
                 Halcyon.AdminApi.Grid.GridRoutes.UserServerGroup(Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("userserver", (int)Cfg.HttpPort),
@@ -314,7 +314,7 @@ namespace Halcyon.Grid.UserServer
                 new Halcyon.AdminApi.Grid.PasswordResetControl
                 {
                     Enabled = () => m_passwordResetSettings.Enabled,
-                    // Making or cancelling a code also clears the account's count of wrong tries (review M1 of item C3).
+                    // Making or cancelling a code also clears the account's count of wrong tries.
                     Issue = (user, held, by) => m_passwordResetIssuer.Issue(user, held, by),
                     Cancel = (user, held) => m_passwordResetIssuer.Cancel(user, held),
                 }));
@@ -331,7 +331,7 @@ namespace Halcyon.Grid.UserServer
         {
             Cfg = new UserConfig("USER SERVER", (Path.Combine(Util.configDir(), "UserServer_Config.xml")));
 
-            // The key it sends a region with every login is the grid's root secret (handoff brief 64): empty or "null" is not a start.
+            // The key it sends a region with every login is the grid's root secret: empty or "null" is not a start.
             if (!GridKeySettings.Enforce(m_log, Cfg.CheckGridKeys()))
                 Environment.Exit(1);
 
@@ -373,7 +373,7 @@ namespace Halcyon.Grid.UserServer
                 throw new InvalidOperationException("[UserServer] profile_cache_seconds is " + m_profileCacheSeconds
                     + "; it must be from 0 to " + UserDataCaching.MaxUserServerProfileSeconds + " (0 keeps no profile in memory).");
 
-            // The registry of messaging servers (brief 35 stage 3): a lease and the time a copy keeps the list it read. A messaging server registers every
+            // The registry of messaging servers: a lease and the time a copy keeps the list it read. A messaging server registers every
             // 60 seconds, so a lease under 90 seconds would drop a live one between renewals; that is a warning, not an error (tests use short ones).
             m_messageServerLeaseSeconds = defaultConfig.Configs["UserServer"]?.GetInt("message_server_lease_seconds", MessageServerDefaults.LeaseSeconds) ?? MessageServerDefaults.LeaseSeconds;
             if (m_messageServerLeaseSeconds < MessageServerDefaults.MinLeaseSeconds || m_messageServerLeaseSeconds > MessageServerDefaults.MaxLeaseSeconds)
@@ -449,7 +449,7 @@ namespace Halcyon.Grid.UserServer
                 }))
                 Environment.Exit(Halcyon.Data.SchemaGate.ExitCode);
 
-            // Two-factor login switched off over accounts that have a second factor in use (the owner's decision of 2026-12-11, ADR 0051 decision 12): no start, the sentence says how many and the way out. The
+            // Two-factor login switched off over accounts that have a second factor in use (ADR 0051 decision 12): no start, the sentence says how many and the way out. The
             // schema is at the level by now (the gate above), so the table is there.
             try
             {
@@ -481,8 +481,8 @@ namespace Halcyon.Grid.UserServer
             m_userDataBaseService.Initialize(this);
             RegisterInterface<UserDataBaseService>(m_userDataBaseService);
 
-            // Every account made from here on (the admin API, the console, the start-up script below) is dressed once in the library's default outfit
-            // (handoff brief 49). Set before the script runs. The library is read on first use; a bad setting stops the start.
+            // Every account made from here on (the admin API, the console, the start-up script below) is dressed once in the library's default outfit.
+            // Set before the script runs. The library is read on first use; a bad setting stops the start.
             string defaultOutfit = Halcyon.Data.DefaultOutfit.ParseSetting(m_configuration.Configs["Library"]);
             if (defaultOutfit == null)
             {
@@ -494,7 +494,7 @@ namespace Halcyon.Grid.UserServer
                 m_log.InfoFormat("[STARTUP]: New accounts are dressed with the library folder \"{0}\" ([Library] default_outfit)", defaultOutfit);
             }
 
-            // The look-alike policy of the account names (handoff brief 62, part B): [NamePolicy] Confusables = off, warn or refuse (the default), the skeletons kept in core upgrade 20's table. Every account made from
+            // The look-alike policy of the account names: [NamePolicy] Confusables = off, warn or refuse (the default), the skeletons kept in core upgrade 20's table. Every account made from
             // here on is checked and recorded by UserProfileManager.AddUser; the accounts and groups that have no skeleton recorded get it recorded, in the background, at every start.
             Halcyon.Framework.Names.NamePolicySettings namePolicy = Halcyon.Framework.Names.NamePolicySettings.From(m_configuration);
             Halcyon.Data.MySQL.MySQLNameStore nameStore = new Halcyon.Data.MySQL.MySQLNameStore(Cfg.DatabaseConnect);
@@ -545,10 +545,10 @@ namespace Halcyon.Grid.UserServer
             //
             // Get the minimum defaultLevel to access to the grid
             //
-            // The login level and message of the day are rows of gridsettings that every copy reads (brief 35 stage 4); default_loginLevel and the start-up message
+            // The login level and message of the day are rows of gridsettings that every copy reads; default_loginLevel and the start-up message
             // are what there is while no row exists. Nothing is written here: a restart must not reopen a grid an operator closed.
             m_loginService.UseGridSettings(new MySQLGridSettings(Cfg.DatabaseConnect), (int)Cfg.DefaultUserLevel, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
-            // The default region and login lists are rows of the same table, so every copy of the user server uses one list (ADR 0037, brief 43 stage 2); the files are what there is while no row exists.
+            // The default region and login lists are rows of the same table, so every copy of the user server uses one list (ADR 0037); the files are what there is while no row exists.
             m_loginService.UseSharedDefaultLocations(new MySQLGridSettings(Cfg.DatabaseConnect), TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
             // The sign-up modes are a row of the same table (ADR 0051 decision 2): [SignUp] modes is what there is while no row exists.
             m_signUpModes = new Halcyon.Data.MySQL.SignUpModesSetting(new MySQLGridSettings(Cfg.DatabaseConnect), m_signUpSettings.Modes, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
@@ -560,13 +560,13 @@ namespace Halcyon.Grid.UserServer
             StartTerms();
 
             // The throttles of sign-up (ADR 0051 decision 7) are counted in the grid's shared store when it has one, so that every copy of the user server counts together; with none they are counted in this process,
-            // which is right for the one copy such a grid runs. The browser session counts its refused exchanges there too (review L6 of item C4).
+            // which is right for the one copy such a grid runs. The browser session counts its refused exchanges there too.
             Halcyon.Security.IThrottleCounters signUpCounters = m_sharedStore != null
                 ? new Halcyon.AdminApi.Auth.TokenStoreThrottleCounters(new Halcyon.AdminApi.Tokens.RespTokenStore(m_sharedStore))
                 : new Halcyon.Security.MemoryThrottleCounters();
             m_throttleCounters = signUpCounters;
             StartWebSession(signUpCounters);
-            // A password change (the account page's, the operator's, a resident's reset) forgets the account's remembered computers (L4 of the C5 review), whatever this copy's switch says: the table is there since core upgrade 25 (L5 of item C3's review).
+            // A password change (the account page's, the operator's, a resident's reset) forgets the account's remembered computers, whatever this copy's switch says: the table is there since core upgrade 25.
             m_userDataBaseService.TwoFactorStore = new Halcyon.Data.MySQL.AccountTwoFactorStore(Cfg.DatabaseConnect);
             if (m_twoFactorSettings.Enabled)
             {
@@ -597,7 +597,7 @@ namespace Halcyon.Grid.UserServer
             m_passwordResetIssuer = new PasswordResetIssuer(m_passwordResetCodes, signUpCounters);
             if (m_passwordResetSettings.Enabled)
             {
-                // A reset ends the account's viewer session as `user log-off` does (review L4 of item C3); the remembered computers are deleted in the redeem's own transaction, whatever this copy's two-factor switch says (L5).
+                // A reset ends the account's viewer session as `user log-off` does; the remembered computers are deleted in the redeem's own transaction, whatever this copy's two-factor switch says (L5).
                 m_passwordReset = new PasswordResetService(m_userDataBaseService, m_passwordResetStore, m_passwordResetSettings, signUpCounters, Halcyon.Security.LoginGate.Shared,
                     user => m_loginService.LogOffAccount(m_userDataBaseService.ReadUserProfile(new LibreMetaverse.UUID(user), false), PasswordResetService.LogOffMessage) == Halcyon.AdminApi.Grid.LogoffResult.Done);
             }
@@ -673,7 +673,7 @@ namespace Halcyon.Grid.UserServer
                 : "[STARTUP]: Browser session: on; sign-in tokens live {0} s and sessions {1} h, kept in this process (no [SharedStore] is set; one copy of the user server only)",
                 m_webSessionSettings.SignInTokenSeconds, m_webSessionSettings.MaxHours, m_sharedStore?.Server);
 
-            // The sign-in page (brief 123 item C6) makes sessions of its own; with it off, the ones an earlier start made are ended for good (a second generation, raised here).
+            // The sign-in page makes sessions of its own; with it off, the ones an earlier start made are ended for good (a second generation, raised here).
             m_webSession.LoginThrottleIsOn = () => m_loginService.Throttle != null;
             m_webSession.LoginLevelAllows = m_loginService.LoginLevelAllows;
             if (m_webSessionSettings.SignInPage && m_loginService.Throttle == null)
@@ -692,7 +692,7 @@ namespace Halcyon.Grid.UserServer
 
         /// <summary>
         /// With the browser session off and a shared store, raises the sessions' generation by one (a single <c>INCR</c> of <c>halcyon:websessiongen:0</c>, no scan): every session made before is of an earlier generation,
-        /// so a switch turned off and on again does not bring back the sessions that were good before (review L3 of item C4). It says only that it did so, and a store that cannot be reached is one warning that names no key.
+        /// so a switch turned off and on again does not bring back the sessions that were good before. It says only that it did so, and a store that cannot be reached is one warning that names no key.
         /// </summary>
         private void EndBrowserSessionsLeftInTheSharedStore()
         {
@@ -788,7 +788,7 @@ namespace Halcyon.Grid.UserServer
             m_loginService.RegisterHandlers(m_httpServer);
 
             // The resident's own calls (ADR 0051 decision 11): each takes the resident from the browser session's value and asks the password again, through the login's gate and throttle. With no browser session there is no way
-            // to know who a resident is, so none of them is served (review M2 of item C1).
+            // to know who a resident is, so none of them is served.
             AccountInviteService residentInvites = null;
             AccountTermsService residentTerms = null;
             AccountPasswordService residentPassword = null;

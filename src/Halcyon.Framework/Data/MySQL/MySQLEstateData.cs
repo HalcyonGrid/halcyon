@@ -259,7 +259,7 @@ namespace Halcyon.Data.MySQL
                         cmd.ExecuteNonQuery();
                     }
 
-                    // An estate is named after its region the first time the region starts: a look-alike of another estate's name, or a reserved name, is logged and kept, never refused (handoff brief 62, part B).
+                    // An estate is named after its region the first time the region starts: a look-alike of another estate's name, or a reserved name, is logged and kept, never refused.
                     Halcyon.Framework.Names.NameGuard.Shared?.WarnAboutSet(Halcyon.Framework.Names.NameSet.Estate, es.EstateName, es.EstateID.ToString());
                     RememberFields(es);
                     return es;
@@ -429,7 +429,7 @@ namespace Halcyon.Data.MySQL
                 return;
             }
 
-            // A settings object this store did not hand out (none of the region's own): the whole row, as before.
+            // A settings object this store did not hand out (none of the region's own): the whole row.
             UpsertEstateSettings(es);
             RememberFields(es);
         }
@@ -460,7 +460,7 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>
         /// The statement that writes an estate's whole row: every column of <c>estate_settings</c> (the fields of <see cref="EstateSettings"/> are its columns), in the insert list and in the
-        /// update list but for the key, which is only in the first (handoff brief 123 item G4).
+        /// update list but for the key, which is only in the first.
         /// </summary>
         internal static string UpsertEstateSettingsSql(IReadOnlyList<string> fields)
         {
@@ -513,7 +513,7 @@ namespace Halcyon.Data.MySQL
         /// <summary>
         /// Saves one of the estate's lists: the entries this copy added since it was read are inserted (unless another writer already did) and the
         /// ones it removed are deleted, under the estate row's lock (the admin API's list writes take it too); an entry another writer added or
-        /// removed meanwhile stays as that writer left it. A list this store did not read is written whole, as before.
+        /// removed meanwhile stays as that writer left it. A list this store did not read is written whole.
         /// </summary>
         private void SaveList(EstateSettings es, string table, IEnumerable<UUID> current, Action writeWhole)
         {
@@ -730,7 +730,7 @@ namespace Halcyon.Data.MySQL
         }
 
 
-        #region The admin API's reads and writes (ADR 0037, brief 43 stage 3)
+        #region The admin API's reads and writes (ADR 0037)
 
         // These write only what they are asked to: one column or one list, never the whole estate row, so a region process that saved the estate's other settings a moment ago is not overwritten with
         // what this read some time earlier. A region that is running keeps the estate it loaded (its owner, its managers, the estate it is in) until it is taken offline and brought online again.
@@ -791,7 +791,7 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
-        /// Whether the grid knows a region: it has a place in the estate map (it has run) or a definition (<c>region_definitions</c>, brief 11). A region that is neither is a typo, and putting it in an estate would
+        /// Whether the grid knows a region: it has a place in the estate map (it has run) or a definition (<c>region_definitions</c>). A region that is neither is a typo, and putting it in an estate would
         /// leave a row for nothing.
         /// </summary>
         public bool RegionKnown(Guid regionId)

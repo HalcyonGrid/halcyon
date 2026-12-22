@@ -5,7 +5,7 @@ using ProtoBuf;
 namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
-    /// The body of <c>PUT /region2/access</c> and of the answer to <c>GET /region2/access/&lt;holder&gt;/&lt;started&gt;/&lt;sequence&gt;</c> (ADR 0050 point 4, handoff brief 63d-c stage C3): one region's snapshot of the access data of the
+    /// The body of <c>PUT /region2/access</c> and of the answer to <c>GET /region2/access/&lt;holder&gt;/&lt;started&gt;/&lt;sequence&gt;</c> (ADR 0050 point 4): one region's snapshot of the access data of the
     /// strip of land that faces a neighbour, as that neighbour keeps it in memory to answer "may this avatar stand there". Never stored and never logged (the lists name people). A push is always the whole snapshot,
     /// never a difference. Fields are added at new numbers and never renumbered; every field is optional on the wire, and a reader that does not know one skips it.
     /// <para>

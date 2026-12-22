@@ -6,7 +6,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>What a viewer may take back of the script permissions its avatar gave (handoff brief 123 item B9b, "Stop Animating Me").</summary>
+    /// <summary>What a viewer may take back of the script permissions its avatar gave ("Stop Animating Me").</summary>
     public partial class Scene
     {
         /// <summary>PERMISSION_TRIGGER_ANIMATION.</summary>

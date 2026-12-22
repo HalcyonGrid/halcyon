@@ -1,4 +1,4 @@
--- Core upgrade 24: the record of the terms an account accepted (ADR 0051 decisions 8 and 15, handoff brief 123 item C2; docs/getting-in.md "Terms").
+-- Core upgrade 24: the record of the terms an account accepted (ADR 0051 decisions 8 and 15; docs/getting-in.md "Terms").
 --
 -- A grid that asks for the terms (`[Terms] require` holds "signup", "login" or both) keeps what each account accepted. One new table, utf8mb4 with utf8mb4_unicode_520_ci written out from the start; nothing existing
 -- is changed (the website toolkit does not know it, so an account it makes has no row and, with "login" asked, is asked at its next login).

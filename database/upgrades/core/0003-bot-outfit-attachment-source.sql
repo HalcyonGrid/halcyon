@@ -1,4 +1,4 @@
--- Core upgrade 3: where a saved bot outfit's attachment comes from, and its name (brief 23 item 6; HalcyonGrid/phlox#9).
+-- Core upgrade 3: where a saved bot outfit's attachment comes from, and its name (HalcyonGrid/phlox#9).
 --
 -- Adds two columns to `botattachments`, both with a default, so every existing row keeps its meaning:
 --

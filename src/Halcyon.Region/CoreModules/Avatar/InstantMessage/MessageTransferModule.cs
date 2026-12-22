@@ -81,7 +81,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 if (m_Scenes.Count == 0)
                 {
                     // A forged IM (any sender, any dialog: an offer, a lure, a group notice, a calling card) needed no key at all: it needs the grid key, checked before the body is read, with the
-                    // body bounded, and is reachable only at /xmlrpc/<method> (handoff brief 64 stage a). The senders are doIMSending here and the instant-message bridge.
+                    // body bounded, and is reachable only at /xmlrpc/<method>. The senders are doIMSending here and the instant-message bridge.
                     scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("grid_instant_message", processXMLRPCGridInstantMessage, scene.GridSendKey));
                     scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("gridwide_host_ban", processGridwideHostBan, scene.GridSendKey));
                 }

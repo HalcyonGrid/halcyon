@@ -12,10 +12,10 @@ namespace Halcyon.Framework
     /// The callback is set on the one request, with <see cref="Apply"/>, and it is the runtime's own validation and nothing more; it is a callback, rather than none at all, for the connections' sake. An
     /// <see cref="HttpWebRequest"/> with no callback is sent through the runtime's one cached client, and the first request of the process to be sent that way fixes the settings (time-outs, proxy, redirects) the
     /// cached client has: a request with other settings gets a client of its own and shares nothing, and a script request that came first would take the cached client from the grid services' plain
-    /// <see cref="HttpWebRequest"/> calls (handoff brief 123 item G5). A request with a callback has a client of its own, as these requests always had, and leaves the cached client to the calls that share it.
+    /// <see cref="HttpWebRequest"/> calls. A request with a callback has a client of its own, as these requests always had, and leaves the cached client to the calls that share it.
     /// </para>
     /// <para>
-    /// It used to be the script HTTP module's <b>process-wide</b> <c>ServicePointManager.ServerCertificateValidationCallback</c>, which took every request of the process out of the shared client.
+    /// It is a request's own callback, not a <b>process-wide</b> <c>ServicePointManager.ServerCertificateValidationCallback</c>, which would take every request of the process out of the shared client.
     /// <c>InterregionSendersGuardTests</c> fails the build when anything in src/ sets the global callback again, or sets a request's callback anywhere but here.
     /// </para>
     /// </summary>

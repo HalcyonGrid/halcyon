@@ -15,7 +15,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
     /// <summary>
-    /// The region's damage: an inbox any thread posts to, and the region's frame, which alone changes an avatar's health, tells its viewer and runs a death (handoff brief 123 item B6, ADR scripting/0010).
+    /// The region's damage: an inbox any thread posts to, and the region's frame, which alone changes an avatar's health, tells its viewer and runs a death (ADR scripting/0010).
     /// One module for each region; it replaces <c>CombatModule</c>.
     /// <para>
     /// An event is applied on the frame, never on the thread that posted it, and each gate is asked again then: the target is a root avatar of this region (not a child, not provisional or held), it is not invulnerable
@@ -114,7 +114,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
             if (damage == null || m_scene == null)
                 return;
 
-            // An amount of 0 changes nothing and nobody is asked about it: it is not worth a slot, a post to a script or a place in the log (review of the damage build, H2).
+            // An amount of 0 changes nothing and nobody is asked about it: it is not worth a slot, a post to a script or a place in the log.
             if (damage.Amount == 0f)
                 return;
 

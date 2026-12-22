@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The answer to a request that matches no route of the pages (the host's <c>AnswerUnknownPaths</c>, owner decision of 2026-12-16: a <c>404</c> for every unknown page or file). A browser asks for
+    /// The answer to a request that matches no route of the pages (the host's <c>AnswerUnknownPaths</c>: a <c>404</c> for every unknown page or file). A browser asks for
     /// <c>/favicon.ico</c>, <c>/robots.txt</c> or a mistyped address; it gets a plain page in the layout of the other pages, and nothing about the request is repeated in it: no path, no query, no header, so there is
     /// nothing to encode and nothing for a stranger to plant. It carries the pages' security headers (<see cref="PageSecurity.Harden"/>) and may be kept by a cache for a minute, the same for everyone. Nothing is logged for it.
     /// </summary>

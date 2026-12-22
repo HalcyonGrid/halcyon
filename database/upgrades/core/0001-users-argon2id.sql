@@ -1,4 +1,4 @@
--- Core upgrade 1: Argon2id password storage (ADR 0021, brief 13).
+-- Core upgrade 1: Argon2id password storage (ADR 0021).
 --
 -- Adds three nullable columns to `users`. No existing column changes. `hc-database --upgrade` runs this on a
 -- database made before it existed and records it in `schema_version`; a database made from the current base

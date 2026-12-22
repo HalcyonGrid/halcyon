@@ -79,7 +79,7 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
-        /// A resident's text in this region's database is utf8mb4 since region upgrade 1 (brief 42). On a database that has not had it an
+        /// A resident's text in this region's database is utf8mb4 since region upgrade 1. On a database that has not had it an
         /// emoji in a prim's or a parcel's text is stored as a question mark (or the write is refused in a strict sql_mode): nothing refuses
         /// to start, the operator is told once. Any failure of the check is ignored; it must never fail a region.
         /// </summary>
@@ -165,7 +165,7 @@ namespace Halcyon.Data.MySQL
 
         public void Dispose() {}
 
-        // The prims insert and its update list: the damage, damage type and health columns are last in each (handoff brief 123 item B6 stage 1; the linkset data column came with brief 105 batch S2-1).
+        // The prims insert and its update list: the damage, damage type and health columns are last in each.
         internal const string PrimInsertPrefix =
             "INSERT INTO prims (" +
                 "UUID, CreationDate, " +
@@ -540,14 +540,14 @@ namespace Halcyon.Data.MySQL
             cmd.Parameters.AddValue("KeyframeAnimation" + numString, 
                 engine.MiscObjectSerializer.SerializeKeyframeAnimationToBytes(prim.KeyframeAnimation));
 
-            // Server-use flags (per-prim persistence storage): the sit flags (handoff brief 123 item B7, ADR scripting/0008 point 8) and any bit a later minor defines. The sit target bits are not written, as before: they are
+            // Server-use flags (per-prim persistence storage): the sit flags (ADR scripting/0008 point 8) and any bit a later minor defines. The sit target bits are not written: they are
             // derived on load. The column is a signed int, so the number goes in as its bit pattern (a high bit is not out of range) and comes back the same way.
             cmd.Parameters.AddValue("ServerFlags" + numString, unchecked((int)prim.ServerFlagsForTheDatabase));
 
             // The linkset's key-value store, on the root's row only (null on every other row).
             cmd.Parameters.AddValue(LinksetDataColumn.Name + numString, linksetData);
 
-            // How the group was rezzed (batch S1-4): the rezzer's key and the start string, on the root's row only (null on every other row).
+            // How the group was rezzed: the rezzer's key and the start string, on the root's row only (null on every other row).
             cmd.Parameters.AddValue(RezOriginColumns.RezzerName + numString, rezzerKey);
             cmd.Parameters.AddValue(RezOriginColumns.StartStringName + numString, startString);
 
@@ -633,11 +633,9 @@ namespace Halcyon.Data.MySQL
 
         public void RemoveObject(UUID obj, UUID regionUUID)
         {
-            // Formerly, this used to check the region UUID.
-            // That makes no sense, as we remove the contents of a prim
-            // unconditionally, but the prim dependent on the region ID.
-            // So, we would destroy an object and cause hard to detect
-            // issues if we delete the contents only. Deleting it all may
+            // The region UUID is not checked: the contents of a prim are removed
+            // unconditionally, so a check on the prim alone would destroy an object and cause hard to detect
+            // issues if only the contents were deleted. Deleting it all may
             // cause the loss of a prim, but is cleaner.
             // It's also faster because it uses the primary key.
             //
@@ -685,11 +683,9 @@ namespace Halcyon.Data.MySQL
 
         public void BulkRemoveObjects(IEnumerable<SceneObjectGroup> groups)
         {
-            // Formerly, this used to check the region UUID.
-            // That makes no sense, as we remove the contents of a prim
-            // unconditionally, but the prim dependent on the region ID.
-            // So, we would destroy an object and cause hard to detect
-            // issues if we delete the contents only. Deleting it all may
+            // The region UUID is not checked: the contents of a prim are removed
+            // unconditionally, so a check on the prim alone would destroy an object and cause hard to detect
+            // issues if only the contents were deleted. Deleting it all may
             // cause the loss of a prim, but is cleaner.
             // It's also faster because it uses the primary key.
             //
@@ -1175,7 +1171,7 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        /// <summary>The columns of <c>land</c>, all of them: a parcel's whole row is written, each parameter named as its column (handoff brief 123 item G4).</summary>
+        /// <summary>The columns of <c>land</c>, all of them: a parcel's whole row is written, each parameter named as its column.</summary>
         internal static readonly string[] LandColumns =
         {
             "UUID", "RegionUUID", "LocalLandID", "Bitmap", "Name", "Description", "OwnerUUID", "IsGroupOwned", "Area", "AuctionID",
@@ -1186,8 +1182,8 @@ namespace Halcyon.Data.MySQL
         };
 
         /// <summary>
-        /// The statement that writes a parcel's whole land row, keyed by the parcel's id. It used to be <c>replace into land</c>, which a region of 10.0.x still sends: that one deletes the row and
-        /// inserts it again, and knows no table of the privacy settings and leaves their rows alone. This one changes the columns it names, so a column a later minor adds to <c>land</c> keeps its value (ADR 0047).
+        /// The statement that writes a parcel's whole land row, keyed by the parcel's id. A region of 10.0.x still sends <c>replace into land</c>, which deletes the row and
+        /// inserts it again, and knows no table of the privacy settings so leaves their rows alone. This statement changes the columns it names, so a column a later minor adds to <c>land</c> keeps its value (ADR 0047).
         /// </summary>
         internal static readonly string UpsertLandSql = NamedColumnUpsert.Build("land", LandColumns, new[] { "UUID" });
 
@@ -1231,7 +1227,7 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        #region Parcel privacy: parcel_privacy (region upgrade 6, handoff brief 123 item P1, ADR 0047)
+        #region Parcel privacy: parcel_privacy (region upgrade 6, ADR 0047)
 
         // The settings a parcel's holder chooses for who may see and hear the avatars on it (LandData.SeeAVs, AnyAVSounds, GroupAVSounds) are kept in a table of their own, keyed by the parcel's id: land is
         // written a whole row at a time by a region of 10.0.x (replace into land), which a later column would be reset by, so it gains no column until 10.2 (the 10.1 writer names its columns). A parcel has a row only when a setting is off; a parcel with none is open in every way, which is how every parcel stored
@@ -1393,7 +1389,7 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        #region Extended (EEP) environments: region_environment and parcel_environment (region upgrade 2, brief 16)
+        #region Extended (EEP) environments: region_environment and parcel_environment (region upgrade 2)
 
         private const string RegionEnvironmentColumns =
             "region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source, script_overrides";
@@ -1531,7 +1527,7 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        #region Terrain PBR materials: region_terrain_materials (region upgrade 4, brief 61, ADR 0043)
+        #region Terrain PBR materials: region_terrain_materials (region upgrade 4, ADR 0043)
 
         public StoredTerrainMaterials LoadTerrainMaterials(UUID regionID)
         {
@@ -1603,7 +1599,7 @@ namespace Halcyon.Data.MySQL
 
         #endregion
 
-        #region Combat settings: regioncombat (region upgrade 8, handoff brief 123 item B6, ADR scripting/0010 point 13)
+        #region Combat settings: regioncombat (region upgrade 8, ADR scripting/0010 point 13)
 
         public RegionCombatSettings LoadRegionCombat(UUID regionID)
         {
@@ -1711,7 +1707,7 @@ namespace Halcyon.Data.MySQL
             return rs;
         }
 
-        /// <summary>The columns of <c>regionsettings</c>, all of them, and the parameter of each (handoff brief 123 item G4).</summary>
+        /// <summary>The columns of <c>regionsettings</c>, all of them, and the parameter of each.</summary>
         internal static readonly string[][] RegionSettingsColumns =
         {
             new[] { "regionUUID", "?RegionUUID" }, new[] { "block_terraform", "?BlockTerraform" }, new[] { "block_fly", "?BlockFly" },

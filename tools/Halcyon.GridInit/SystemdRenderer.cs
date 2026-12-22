@@ -12,7 +12,7 @@ namespace Halcyon.GridInit
     /// grid init prints the command). A unit names its configuration directory (<c>HALCYON_CONFIG_DIR</c>), its data directory (<c>HALCYON_DATA_DIR</c>, AGENTS.md rule 11), its secret file
     /// (<c>EnvironmentFile=</c>, read by systemd as root, so the account the process runs as needs no right to the secrets directory) and the executable in the release archive.
     ///
-    /// <para><b>Exit codes</b> (the owner's decision of 2026-11-16, <c>docs/containers.md</c> "Signals, shutdown and grace periods", <c>docs/service-host.md</c> "Exit codes"): a process exits 0 on SIGTERM
+    /// <para><b>Exit codes</b> (<c>docs/containers.md</c> "Signals, shutdown and grace periods", <c>docs/service-host.md</c> "Exit codes"): a process exits 0 on SIGTERM
     /// (<c>systemctl stop</c>), 63 on the restart command and 64 on the shutdown command. So every unit has <c>Restart=on-failure</c> (63 and every crash come back: a non-zero exit, a signal, a timeout),
     /// <c>SuccessExitStatus=64</c> (the shutdown command is a clean stop: not restarted, not "failed"), <c>RestartSec=10</c> with a backoff and <c>TimeoutStopSec</c> equal to the grace period the Compose test grid uses
     /// (60 for a region, which persists its objects, 30 for the others).</para>

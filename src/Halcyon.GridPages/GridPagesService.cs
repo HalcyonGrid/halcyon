@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The grid pages process on <see cref="ServiceProgram"/> (brief 39, ADR 0033 point 4). Scaling position: <b>stateless</b>. The process has no state of its
+    /// The grid pages process on <see cref="ServiceProgram"/> (ADR 0033 point 4). Scaling position: <b>stateless</b>. The process has no state of its
     /// own: content is configuration (a folder every copy mounts), read through a per-copy cache whose bound is <c>cache_seconds</c> (10), so an edit is seen by
     /// every copy within that time; the status is worked out on request from the services' own health endpoints and held per copy for at most
     /// <c>status_cache_seconds</c> (10); there is no timer and no job, so nothing has to run once; every address it hands out comes from a configured
@@ -93,7 +93,7 @@ namespace Halcyon.GridPages
             builder.ExemptFromToken(TokenExemptRoute.Exact(SignUpEndpoints.StatusPath, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
             // Password reset (ADR 0051 decision 9): the same kind of form. Without the account service token the page says "closed" and every post is refused; off on the user server (no route there) it says the same.
             builder.ExemptFromToken(TokenExemptRoute.Exact(PasswordResetEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
-            // The sign-in page (ADR 0051, the note of 2026-12-15): the same kind of form. While the user server says it is off, or when there is no account service token, it is the closed page and every post is refused.
+            // The sign-in page (ADR 0051): the same kind of form. While the user server says it is off, or when there is no account service token, it is the closed page and every post is refused.
             builder.ExemptFromToken(TokenExemptRoute.Exact(SignInEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
             // The browser session (ADR 0051 decisions 10 and 11): pages for a visitor who holds a cookie. The viewer posts its sign-in token to /session; /account and /account/sign-out answer a visitor with no usable cookie with the
             // plain page, never the host's 401. The host bounds a POST (one content type, 16 KiB) and the routes check the rest.
@@ -114,13 +114,13 @@ namespace Halcyon.GridPages
 
             if (!String.IsNullOrEmpty(settings.AccountServiceUrl) && !settings.PublicUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
-                // Review N6: the form's cookie is the __Host- one (and its token is bound to it) only when the pages know they are served over https. The keys are named, never what they are set to.
+                // The form's cookie is the __Host- one (and its token is bound to it) only when the pages know they are served over https. The keys are named, never what they are set to.
                 Log.Warn(LogTag + " [GridPages] account_service_url is set but public_url is not an https:// address: the sign-up form's cookie is then sent without the Secure attribute and without the __Host- prefix (and, when public_url is an http:// address, the browser session's cookie is sent without Secure too). Serve the pages over https and set public_url to that address.");
             }
 
             if (ChannelAdvice.IsPlainHttpToAPublicLookingHost(settings.AccountServiceUrl))
             {
-                // Review N4: the channel carries the bearer token, the sessions' values, passwords and new passwords. It belongs on a private network; the key is named, never its value.
+                // The channel carries the bearer token, the sessions' values, passwords and new passwords. It belongs on a private network; the key is named, never its value.
                 Log.Warn(LogTag + " [GridPages] account_service_url is a plain http:// address at a host that does not look private. The channel carries the account service token, the browser sessions' values and the residents' passwords, so use https:// or keep it on a private network.");
             }
 

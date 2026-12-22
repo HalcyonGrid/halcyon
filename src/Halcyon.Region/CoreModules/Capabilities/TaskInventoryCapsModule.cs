@@ -49,7 +49,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// The task (prim) inventory capabilities the current viewers use in place of the UDP and Xfer path
-    /// (brief 14 item 7; ADR 0022; the wire format is in docs/viewer-support.md):
+    /// (ADR 0022, the wire format is in docs/viewer-support.md):
     /// <list type="bullet">
     /// <item><c>RequestTaskInventory</c>: <c>GET {cap}?task_id={prim}[&amp;inventory_serial={n}]</c>. The answer is an LLSD map
     /// with <c>inventory_serial</c> and <c>contents</c>, the items as the Xfer file describes them; <c>304</c> if the viewer
@@ -57,7 +57,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
     /// <item><c>CreateTaskInventoryItem</c>: <c>POST</c> an LLSD map to make a new script or notecard in a prim. Replaces
     /// the UDP RezScript for a script made from nothing, and is the only way a viewer makes a notecard there.</item>
     /// </list>
-    /// The UDP messages stay (brief 19 decides their removal), and the two paths give the same answers: the same items, the same
+    /// The UDP messages stay, and the two paths give the same answers: the same items, the same
     /// fields, and the asset ID and description hidden from anyone who does not own the item.
     /// </summary>
     public class TaskInventoryCapsModule : INonSharedRegionModule

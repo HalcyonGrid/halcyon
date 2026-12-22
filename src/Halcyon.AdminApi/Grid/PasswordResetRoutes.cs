@@ -30,12 +30,12 @@ namespace Halcyon.AdminApi.Grid
     }
 
     /// <summary>
-    /// The operator's routes of password reset (ADR 0051 decisions 9 and 14, brief 123 item C3 stage 1), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice).
+    /// The operator's routes of password reset (ADR 0051 decisions 9 and 14), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice).
     /// <list type="bullet">
     /// <item><c>POST /v1/users/{id}/password-reset-code</c> (<c>users:write</c>, and every scope the account holds, as taking over an account asks): makes a code for the account and answers it once. A second call replaces the first. Refused
     /// for an account with an in-world god level, as <c>PUT /v1/users/{id}/password</c> is. Not idempotent (an idempotency record would hold the code).</item>
     /// <item><c>DELETE /v1/users/{id}/password-reset-code</c> (the same guards): removes the account's code. It works whether or not a channel is configured: it only removes, and an operator who switched the feature off
-    /// because codes leaked must be able to clear what is left (review L2 of item C3).</item>
+    /// because codes leaked must be able to clear what is left.</item>
     /// </list>
     /// With no channel configured the first answers <c>409 password_reset_off</c> and stores nothing. A store that cannot answer is <c>503</c> and says nothing of why. The audit line carries the account's id as <c>subject</c> and nothing of the code.
     /// </summary>

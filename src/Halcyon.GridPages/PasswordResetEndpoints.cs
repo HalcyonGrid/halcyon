@@ -9,11 +9,11 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// <c>/password-reset</c> (ADR 0051 decision 9, brief 123 item C3 stage 2): where a resident who was given a reset code by an operator sets a new password. It is a public form like <c>/signup</c> (the host lets <c>GET</c>,
+    /// <c>/password-reset</c> (ADR 0051 decision 9): where a resident who was given a reset code by an operator sets a new password. It is a public form like <c>/signup</c> (the host lets <c>GET</c>,
     /// <c>HEAD</c> and <c>POST</c> through as a <see cref="Halcyon.ServiceHost.TokenExemptionMode.PublicForm"/>) and follows its rules: the form token and the site check of ADR 4.6, the headers of ADR 4.7, no script, no
     /// query string read, nothing a visitor typed echoed and one fixed sentence for each kind of refusal.
     /// <list type="bullet">
-    /// <item>A <c>GET</c> asks the account service whether the feature is on (stage 1 made no options route: the question is a <c>password-reset/redeem</c> call with no fields, and the route's absence, a <c>404</c>, is "off").
+    /// <item>A <c>GET</c> asks the account service whether the feature is on (there is no options route: the question is a <c>password-reset/redeem</c> call with no fields, and the route's absence, a <c>404</c>, is "off").
     /// Off, or any failure to ask, is the one plain page "Password reset is closed.", <c>200</c>, no cookie.</item>
     /// <item>A <c>POST</c> that passes the token and site checks, and whose two passwords agree, is sent to <c>password-reset/redeem</c> with the browser's address. <b>The answer is one sentence per class</b>: <c>refused</c> is
     /// "That name and code cannot be used." for every reason there is, an unknown name and a wrong code alike, so the page tells a stranger nothing of whether a name exists; a bad new password names the password rule (decided by

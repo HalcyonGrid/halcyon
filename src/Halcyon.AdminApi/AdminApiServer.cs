@@ -245,7 +245,7 @@ namespace Halcyon.AdminApi
 
                 try
                 {
-                    // Before anything else: a token in the URL is refused, and revoked if it is one (brief 10 stage 3 item 5).
+                    // Before anything else: a token in the URL is refused, and revoked if it is one.
                     if (await QueryTokenGuard.RefuseAsync(context, m_tokenStore))
                         return;
                     await next();
@@ -263,7 +263,7 @@ namespace Halcyon.AdminApi
                 }
                 catch (Halcyon.Framework.Communications.AccountLookupFailedException)
                 {
-                    // An account could not be looked up (the database did not answer): the service is not available, which is not "no such account" (404) and not an error of the API's own (handoff brief 123 item L3).
+                    // An account could not be looked up (the database did not answer): the service is not available, which is not "no such account" (404) and not an error of the API's own.
                     m_log.WarnFormat("[ADMIN API]: An account lookup was not answered on {0} {1}.", context.Request.Method, context.Request.Path);
                     if (!context.Response.HasStarted)
                         await WriteError(context, StatusCodes.Status503ServiceUnavailable);

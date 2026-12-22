@@ -6,7 +6,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// What a script's transfer of an object (<c>llTransferOwnership</c>, brief 123 item B3, SECURITY) knows about the object at one moment: who owns it, what it and everything in it may be done with, whether
+    /// What a script's transfer of an object (<c>llTransferOwnership</c>, SECURITY) knows about the object at one moment: who owns it, what it and everything in it may be done with, whether
     /// it is still a plain object of the world, and its layout. The transfer reads the recipient's inventory, serialises the object and writes an asset, all slow and none of it under a lock, so it takes the fence
     /// before the slow part and again after, and goes on only if the object was allowed to be given at both moments and is the same object at both. The layout is the list of the object's prims with each prim's
     /// inventory serial; a serial only ever rises, so an item added and removed again in between is seen too, and what was serialised is known to be what the first fence described.

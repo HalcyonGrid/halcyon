@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// <c>maplab-manifest.json</c> (brief 107, decision 6): the lab as facts about the world, per region: its identity and place, its water, its land, its counts, and for each feature the objects that realise it with their
+    /// <c>maplab-manifest.json</c>: the lab as facts about the world, per region: its identity and place, its water, its land, its counts, and for each feature the objects that realise it with their
     /// identifiers, positions, sizes and the regions they reach. It says nothing about what any program should do with them. Everything about an object is read from the object, so the manifest and the archive agree.
     /// </summary>
     public static class LabManifest

@@ -8,10 +8,10 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// A standing rider (ADR 0050 points 2, 5, 6 and 10, handoff brief 63d-c stage C4): an avatar that stands on a physical link set rides it, and a ride that carries an avatar over a region line takes it along. This
+    /// A standing rider (ADR 0050 points 2, 5, 6 and 10): an avatar that stands on a physical link set rides it, and a ride that carries an avatar over a region line takes it along. This
     /// is the presence's side of it: which link set the avatar rides (the physics says; a jump on deck keeps it for <see cref="RideAlong.AirGrace"/>), where on it the avatar stands, the placing of an arrival on its
     /// ride, and whether the avatar may be where its ride has taken it, up to <see cref="RideAlong.Reach"/> outside the region (the neighbour's copy of its access data answers: <see cref="Scene.DecideOccupy(AccessAvatar, Vector3d, bool)"/>).
-    /// The ride itself, its crossing and its departure are not here (stage C5), and the model of a rider (momentum, the ride rule) is physics's (brief 79d).
+    /// The ride itself, its crossing and its departure are not here, and the model of a rider (momentum, the ride rule) is physics's.
     /// </summary>
     public partial class ScenePresence
     {
@@ -253,7 +253,7 @@ namespace Halcyon.Region.Framework.Scenes
             // The place is the one the character follows on the deck (as of the step it was carried at, whatever the deck has done since: a suspended character is not carried). Without one (a jump keeps its ride for the air grace
             // and follows no point in the air) the two poses give it for a character that is moving as it was (the deck is synced before the characters: a step of the deck apart, 0.28 m at 20 m/s, well inside the margin a
             // place may be outside the box by). For a character that is suspended they are metres apart, and no place is sent that could be off by more than that margin: the rider names no ride and arrives as a
-            // walker (review of A5, L1).
+            // walker.
             SceneObjectGroup deck = DeckOf(ride.Group);
             JoltPrim body = deck == null ? null : deck.RootPart.PhysActor;
             if (body == null || !body.IsPhysical)
@@ -377,7 +377,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Reads, on the scene thread (the heartbeat), what the copy's evaluation needs of this avatar that only a service knows (its account class), for as long as it rides and again every <see cref="RideAlong.FactsRefresh"/>: the ride's
-        /// crossing begins on the physics thread, where <see cref="AccessFacts"/> must never call one (ADR 0050 point 6 item 1, the note of 2026-12-11).
+        /// crossing begins on the physics thread, where <see cref="AccessFacts"/> must never call one (ADR 0050 point 6 item 1).
         /// </summary>
         internal void WarmAccessFacts()
         {
@@ -526,7 +526,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The bound in time on a rider's stay outside the line (ADR 0050 point 3, the note of 2026-12-11): at most <see cref="RideAlong.OutsideLimit"/> from the first time it is asked outside, and not past
+        /// The bound in time on a rider's stay outside the line (ADR 0050 point 3): at most <see cref="RideAlong.OutsideLimit"/> from the first time it is asked outside, and not past
         /// <see cref="RideAlong.StoppedFor"/> of a ride that has stopped. A ride that crosses is gone from the scene before either; for one that parks or only moves along the line, the rider is let go and meets the gate.
         /// </summary>
         private bool WithinTheTimeBound()

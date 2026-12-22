@@ -13,7 +13,7 @@ using LibreMetaverse;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// What scripts of one region share to keep a loop from becoming a flood to the user server (handoff brief 105 batch S1-2): the friends cache <c>llIsFriend</c> asks, the per-owner
+    /// What scripts of one region share to keep a loop from becoming a flood to the user server: the friends cache <c>llIsFriend</c> asks, the per-owner
     /// allowance <c>llRequestUserKey</c> spends, and the allowances of script thread time <c>llSignRSA</c> and <c>llVerifyRSA</c> spend. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
     /// </summary>
     internal sealed class ScriptRegionLimits
@@ -354,7 +354,7 @@ namespace Halcyon.Scripting
     /// user server by one caller at a time per owner, at most <see cref="QueriesPerSecond"/> times a second for the whole region; what cannot be asked is answered from the last list, or with no
     /// friends when there is none. A user server that fails is not asked again for <see cref="FailureBackoffMs"/>.
     /// <para>
-    /// **A call never waits for the user server** (the independent review of batch S1-2, finding B3: the question is a synchronous XML-RPC call, and the script thread is the region's only one): a
+    /// **A call never waits for the user server** (the question is a synchronous XML-RPC call, and the script thread is the region's only one): a
     /// list that is missing or stale is asked for on a pool thread (<see cref="Run"/>), and the call answers from what the cache holds at that moment: the stale list while it is refreshed, or no friends
     /// when no list has ever been read (the first call of an owner after the region started, or after the cache let the owner go), so a friend is answered FALSE by that call and TRUE by the next
     /// after the list arrived (the user server's own time, a few milliseconds when it is well).

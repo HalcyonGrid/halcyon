@@ -68,7 +68,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
         public void Initialize(IConfigSource config)
         {
-            // The same rule as the groups module (GroupsSettings, brief 38): on unless [Groups] Enabled = false.
+            // The same rule as the groups module (GroupsSettings): on unless [Groups] Enabled = false.
             if (!GroupsSettings.RunsFlexiGroups(config))
             {
                 m_groupMessagingEnabled = false;

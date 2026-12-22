@@ -15,7 +15,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// <c>llGiveAgentInventory</c>, <c>llTransferOwnership</c>, <c>llTeleportAgent</c> and <c>llTeleportAgentGlobalCoords</c> (brief 123 item B3, batch S1-6; SECURITY: what another resident receives and
+    /// <c>llGiveAgentInventory</c>, <c>llTransferOwnership</c>, <c>llTeleportAgent</c> and <c>llTeleportAgentGlobalCoords</c> (SECURITY: what another resident receives and
     /// where an avatar is moved). The permission table is in docs/lsl-coverage.md. The house style of <c>llDerezObject</c> holds: a refusal the wiki gives no message for is silent and the same whatever its
     /// reason, and no line logged or shouted carries a name or text the script chose. The four calls read and write inventories and move avatars through the scene, so they run as long calls, off the script's
     /// thread, and every path out of them lets the script go (<c>SysReturn</c>).

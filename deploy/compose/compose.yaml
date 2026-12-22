@@ -51,7 +51,7 @@ x-simulator-environment: &simulator-environment
   <<: *grid-environment
   HALCYON_PUBLIC_HOST: ${HALCYON_PUBLIC_HOST:-127.0.0.1}
   # The IPv4 address, or DNS name, viewers send UDP to, when it is not what the regions' host name resolves to for the regions themselves (the TLS overlay,
-  # compose.tls.yaml, needs it: server-to-server stays on 127.0.0.1): the regions' outside_ip (a name is resolved by each region when it registers). Empty (the default) leaves it unset, as before.
+  # compose.tls.yaml, needs it: server-to-server stays on 127.0.0.1): the regions' outside_ip (a name is resolved by each region when it registers). Empty (the default) leaves it unset.
   HALCYON_REGION_IP: ${HALCYON_REGION_IP:-}
   HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__STARTUP__ESTATE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
@@ -70,15 +70,15 @@ x-simulator-environment: &simulator-environment
   HALCYON__INVENTORYSERVICE__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8004
   HALCYON__INVENTORYSERVICE__CONTROL_URL: http://127.0.0.1:8005
   HALCYON__INVENTORYSERVICE__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
-  # The offline message service (brief 37): the regions call it on 127.0.0.1, which is the same namespace, with the token it
+  # The offline message service: the regions call it on 127.0.0.1, which is the same namespace, with the token it
   # was started with. No region waits for it: a region starts without it, and its module copes with it being away.
   HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: http://127.0.0.1:8008
   HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
-  # The grid pages (brief 39): each region offers this address's /destinations as the viewer's destination guide; the user server
+  # The grid pages: each region offers this address's /destinations as the viewer's destination guide; the user server
   # publishes the page addresses in get_grid_info from the same setting (an explicit [GridInfo] key always wins).
   HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
 
-# The map lab's regions (handoff brief 107, deploy/compose/maplab/README.md): what every one of them shares. They are ordinary regions of the grid, one process each, started by `up` with the rest.
+# The map lab's regions (deploy/compose/maplab/README.md): what every one of them shares. They are ordinary regions of the grid, one process each, started by `up` with the rest.
 x-lab-region: &lab-region
   <<: *halcyon-service
   image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_TAG:-dev}
@@ -259,7 +259,7 @@ services:
       <<: [*grid-environment, *admin-api-environment]
       HALCYON__ADMINAPI__LISTEN: "*:9701"
       TERM: dumb
-      # The test account both grids come with: Test User, at a fixed UUID (the seeded world of brief 32 is owned by it),
+      # The test account both grids come with: Test User, at a fixed UUID (the seeded world is owned by it),
       # with the password in HALCYON_TEST_PASSWORD. The command file runs once the server's console is up, before it
       # reports it has started, so `up --wait` returns with the account in place; "ensure user" makes the account only
       # when no account has that name, so a restart changes nothing (docs/containers.md).
@@ -490,7 +490,7 @@ services:
     stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
     depends_on: *region-dependencies
 
-  # ---- the map lab: the regions that are not the two test regions (handoff brief 107) -------------------------------------
+  # ---- the map lab: the regions that are not the two test regions -------------------------------------
   # Part of the grid like the two above: `up` starts them, each seeded from its own archive (artifacts/seed/lab-NN.oar, `mise run seed:build`) by the same rule as the test
   # regions (HALCYON_SEED set and not empty, an empty region, once), and empty under HALCYON_SEED=0 or a bare `docker compose up`. One process each, ports from 9002 (HTTP and
   # the viewers' UDP port) and 9704 (the admin API). deploy/compose/maplab/README.md says what each region is for.
@@ -572,7 +572,7 @@ services:
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9007"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9007/health/ready
       HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-06.oar}
-      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      # This region has parcels and an environment layer that an archive cannot carry: its land file, applied right after the archive, under the same conditions.
       HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-06.land.json}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
@@ -664,7 +664,7 @@ services:
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9008"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9008/health/ready
       HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-07.oar}
-      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      # This region has parcels and an environment layer that an archive cannot carry: its land file, applied right after the archive, under the same conditions.
       HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-07.land.json}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
@@ -680,7 +680,7 @@ services:
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9009"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9009/health/ready
       HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-08.oar}
-      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      # This region has parcels and an environment layer that an archive cannot carry: its land file, applied right after the archive, under the same conditions.
       HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-08.land.json}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro

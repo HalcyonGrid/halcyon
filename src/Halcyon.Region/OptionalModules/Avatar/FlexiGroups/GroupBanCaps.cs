@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
-    /// <c>GroupAPIv1</c> for one agent (handoff brief 20 session B item 5, <c>docs/groups.md</c> "The ban list"): the group's ban list, which is what the viewer uses this capability for (Firestorm
+    /// <c>GroupAPIv1</c> for one agent (<c>docs/groups.md</c> "The ban list"): the group's ban list, which is what the viewer uses this capability for (Firestorm
     /// <c>llgroupmgr.cpp</c>: <c>getGroupBanRequestCoro</c>, <c>postGroupBanRequestCoro</c>, <c>processGroupBanRequest</c>, and <c>llpanelgroupbulkban.cpp</c>, which limits a request to 100 ids "to match
     /// server cap" and a list to 500). <c>GET {cap}?group_id=</c> answers <c>{ group_id, ban_list: { id: { ban_date } } }</c>; <c>POST {cap}?group_id=</c> takes <c>{ ban_action, ban_ids }</c>, 1 to ban and
     /// 2 to lift, and answers the list as it is afterwards. Only an agent whose role holds the ban power may read or change a list, and every other reason to refuse (not a member, no such group)

@@ -1,4 +1,4 @@
--- Core upgrade 8: region definitions (handoff brief 11 stage 2, ADR 0020 point 2).
+-- Core upgrade 8: region definitions (ADR 0020 point 2).
 --
 -- A region definition is what a region process needs to start a region: its id, name, place on the map, addresses, ports, owner and limits, the
 -- attributes of the `<Regions><Root><Config .../>` document the website toolkit serves (docs/compatibility.md, row 3). The admin API's

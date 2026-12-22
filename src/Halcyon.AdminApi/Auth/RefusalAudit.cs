@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// The audit of refused attempts on the routes that take a token (review of brief 10 stage 4, F9): a request answered
+    /// The audit of refused attempts on the routes that take a token: a request answered
     /// <c>401</c> (no valid token), <c>403</c> (a token without the scope, or a command it may not run) or <c>409</c> (the
     /// console is busy) leaves one line in the log, so an operator sees someone knocking, or a scope that was never granted.
     ///

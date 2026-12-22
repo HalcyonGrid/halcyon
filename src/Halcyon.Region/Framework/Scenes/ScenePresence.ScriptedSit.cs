@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// Scripted sitting and the sit flags (handoff brief 123 item B7, ADR scripting/0008 points 5, 6 and 9). <c>llSitOnLink</c> seats an avatar that granted the script <c>HAL_PERMISSION_FORCE_SIT</c> and
+    /// Scripted sitting and the sit flags (ADR scripting/0008 points 5, 6 and 9). <c>llSitOnLink</c> seats an avatar that granted the script <c>HAL_PERMISSION_FORCE_SIT</c> and
     /// <b>marks</b> it as seated by a script; the mark is what makes <c>SIT_FLAG_ALLOW_UNSIT</c> hold it, against its own viewer's requests to leave and against nothing else. <c>SIT_FLAG_SCRIPTED_ONLY</c> keeps a
     /// viewer's sit and a bot's sit off a target. The mark crosses with the avatar in bit 2 of the presence flags of the crossing message.
     /// </summary>

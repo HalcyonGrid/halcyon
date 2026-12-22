@@ -76,7 +76,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         /// <summary>
         /// The type names of a PBR material and the glTF scene and binary (the viewer's <c>material</c>, <c>gltf</c> and <c>glbin</c>) that <c>NewFileAgentInventory</c> refuses in either of its two type fields
-        /// (handoff brief 17 stage b, ADR 0042 point 6): the viewer never uploads a material that way (the editor uses <c>UpdateMaterialAgentInventory</c>), and a type this capability does not know is stored as a
+        /// (ADR 0042 point 6): the viewer never uploads a material that way (the editor uses <c>UpdateMaterialAgentInventory</c>), and a type this capability does not know is stored as a
         /// texture, which would put a material's bytes on a texture item.
         /// </summary>
         public static bool IsMaterialUploadType(string type)
@@ -665,7 +665,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 IClientAPI client = m_Scene.TryGetClientOrNull(m_Caps.AgentID);
 
-                // Charge first, store second (handoff brief 117): an upload is stored only once it is paid for (the mesh upload's charge also notifies the user), and the charge goes back when the store did not
+                // Charge first, store second: an upload is stored only once it is paid for (the mesh upload's charge also notifies the user), and the charge goes back when the store did not
                 // complete the item. An item the store did not complete is logged and the viewer told, and nothing is sent as created.
                 IMoneyModule mm = m_Scene.RequestModuleInterface<IMoneyModule>();
                 bool meshUpload = meshCount > 0 || textureCount > 0;
@@ -917,7 +917,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     grp.UpdateGroupRotation(rotations[0], false);
                 }
 
-                // The counts are billed by the caller after the asset and the item are stored (final review of brief 36, item 1).
+                // The counts are billed by the caller after the asset and the item are stored.
                 meshCountOut = mesh_list.Count;
                 textureCountOut = texture_list.Count;
 
@@ -1222,7 +1222,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                     if (response.AssetId == UUID.Zero)
                     {
-                        // Nothing was saved (refused, or the store failed: the viewer has been told why). It used to be answered "complete" with a zero asset, which a
+                        // Nothing was saved (refused, or the store failed: the viewer has been told why), so the answer is not "complete" with a zero asset, which a
                         // viewer takes for a saved notecard or script.
                         return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(String.Empty), ["state"] = OSD.FromString("error") });
                     }

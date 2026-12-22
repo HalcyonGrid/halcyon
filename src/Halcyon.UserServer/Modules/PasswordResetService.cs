@@ -19,7 +19,7 @@ using log4net;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>password-reset/redeem</c> of the account service (ADR 0051 decisions 7 and 9, brief 123 item C3 stage 1, and the C3 security review's fixes): a resident who has the code an operator made for them sets a new password.
+    /// <c>password-reset/redeem</c> of the account service (ADR 0051 decisions 7 and 9, and the C3 security review's fixes): a resident who has the code an operator made for them sets a new password.
     /// The new password is hashed <b>first</b>, then <see cref="PasswordResetStore.Redeem"/> does everything that must happen together in <b>one transaction</b>: the code is checked, the issuer's take-over check is run again
     /// (the operator may no longer take the account over), the five password columns are written and the web login key cleared, the remembered computers are deleted (whatever this copy's two-factor switch says) and the code is
     /// deleted. A block or a delete that lands first wins, a failure leaves the code and the old password as they were. After the commit the account's cached profile, admin API tokens and browser sessions end and its viewer session
@@ -37,8 +37,8 @@ namespace Halcyon.Grid.UserServer.Modules
     /// </list>
     /// <b>The limits</b> are wrong tries an hour. <b>The address's limit</b> (<see cref="PasswordResetSettings.AttemptsPerAddressPerHour"/>) is read before the code is looked at and refuses every try from the address, a right code too: it
     /// bounds the work one address can ask for. <b>The account's limit</b> (<see cref="PasswordResetSettings.AttemptsPerAccountPerHour"/>) <b>refuses only a wrong code</b>, which is refused anyway: a stranger's wrong tries at a name
-    /// cannot keep its resident from using the right code (review M1 of item C3), so the limit's effect is that a wrong try over it is counted like any other and the try that reaches it is <b>logged for the operator</b> (the
-    /// account's id, never a name or an address). Every call does the same work whatever the counters say (review L3): the lookup, one read of the store, the compare, one hash. An account is counted by its id (an unknown name by a
+    /// cannot keep its resident from using the right code, so the limit's effect is that a wrong try over it is counted like any other and the try that reaches it is <b>logged for the operator</b> (the
+    /// account's id, never a name or an address). Every call does the same work whatever the counters say: the lookup, one read of the store, the compare, one hash. An account is counted by its id (an unknown name by a
     /// hash of the name with case and accents folded, as the database folds them, so that the counters tell nothing either); the counters never hold a name or an address. Making or cancelling a code clears the account's counter
     /// (<see cref="PasswordResetIssuer"/>). Nothing a stranger typed is logged: not a name, not a password, not a code, not an address. The log has the id of the account that was reset and the type of a failure.
     /// </summary>
@@ -126,7 +126,7 @@ namespace Halcyon.Grid.UserServer.Modules
         {
             AccountServiceAnswer answer = RedeemAsync(body).GetAwaiter().GetResult();
 
-            // A body with no fields is the grid pages' question "is password reset on?" (stage 1 has no options route: the route's presence is the answer). It is answered as any malformed call is, before anything is read,
+            // A body with no fields is the grid pages' question "is password reset on?" (there is no options route: the route's presence is the answer). It is answered as any malformed call is, before anything is read,
             // and is not an attempt, so every view of the page does not count as one.
             if (!IsTheQuestion(body))
                 LoginMetrics.RecordPasswordReset(answer.Outcome == "ok" ? "reset" : answer.Outcome);

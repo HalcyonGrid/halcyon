@@ -4,7 +4,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// How far an avatar that crossed a border has moved on by the time the region entered has it (ADR 0045 point 2, handoff brief 63c-3 item 1): its velocity times the time it was suspended in the region it
+    /// How far an avatar that crossed a border has moved on by the time the region entered has it (ADR 0045 point 2): its velocity times the time it was suspended in the region it
     /// left plus the time the region entered has held the update. The viewer extrapolates the same way, and the result is the same as simulating a steady motion.
     /// </summary>
     public static class CrossingMotion

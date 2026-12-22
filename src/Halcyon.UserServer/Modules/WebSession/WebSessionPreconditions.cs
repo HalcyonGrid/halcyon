@@ -102,7 +102,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>
         /// As <see cref="Problem()"/>, and says whether the problem is that a region <b>was found</b> on the pages' host name or under it (and not that the regions could not be read, or another condition is not met):
-        /// a session checked while that holds is ended, not only hidden (review L3 of item C4).
+        /// a session checked while that holds is ended, not only hidden.
         /// </summary>
         public string Problem(out bool regionOnPagesHost)
         {
@@ -153,7 +153,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>
         /// A host in one form: an IP address as the address itself (no brackets, an IPv6 address in its shortest form, an IPv4-mapped one as IPv4); a name in lower case with no trailing dot. The pages' host (<c>[::1]</c>
-        /// in a <see cref="Uri"/>) and a region's <c>serverIP</c> (<c>::1</c>) are then the same host, and so are <c>example.org.</c> and <c>example.org</c> (review N3 of item C4).
+        /// in a <see cref="Uri"/>) and a region's <c>serverIP</c> (<c>::1</c>) are then the same host, and so are <c>example.org.</c> and <c>example.org</c>.
         /// </summary>
         internal static string NormalHost(string host, out bool isAddress)
         {

@@ -14,7 +14,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>
-    /// <c>ReadOfflineMsgs</c> for one agent (handoff brief 20 session B item 4, <c>docs/offline-messages/viewer-capability.md</c>): <c>GET {cap}</c> answers <c>{ messages: [...] }</c>, the messages stored
+    /// <c>ReadOfflineMsgs</c> for one agent (<c>docs/offline-messages/viewer-capability.md</c>): <c>GET {cap}</c> answers <c>{ messages: [...] }</c>, the messages stored
     /// for the agent while they were away. The work is the offline module's (<see cref="OfflineMessageModule.ReadAsync"/>: claim from the built-in service, hand over, and <b>acknowledge only what was
     /// delivered</b>); this class is the HTTP side. It is asynchronous, because a claim is a call to another process and no HTTP thread waits for one, and it tells the module whether the answer got out
     /// (<see cref="OSHttpResponse.Completed"/>): the messages the answer carried are deleted at the service only when it was written, and are given back when it was not.

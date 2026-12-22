@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// What became of one forwarded message of a crossed script's events (handoff brief 109 Part 2): the status and the one word the endpoint answers with (<see cref="ScriptForwardOutcomes"/>). The sender goes on after
+    /// What became of one forwarded message of a crossed script's events: the status and the one word the endpoint answers with (<see cref="ScriptForwardOutcomes"/>). The sender goes on after
     /// <see cref="Taken"/> and <see cref="Stale"/> and stops forwarding for the script after any other answer.
     /// </summary>
     public enum ScriptForwardOutcome
@@ -73,7 +73,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The region entered's record of the crossings it acknowledged (handoff brief 109 Part 2, ADR 0045 point 8): one window for each script of an object that crossed in, holding the object, the crossing's identifier
+    /// The region entered's record of the crossings it acknowledged (ADR 0045 point 8): one window for each script of an object that crossed in, holding the object, the crossing's identifier
     /// (the post's nonce) and how far the script's sequence has got. A forwarded message is taken only for a script that has a window, with the crossing and the object the window names; each event is posted at most once and
     /// never behind a higher one. A window lasts <see cref="Seconds"/> from the acceptance (the region left forwards for a minute from its own unload, which is after the acceptance by the time its riders took) and a
     /// region holds at most <see cref="MaxItems"/> of them: over that a crossing is taken and not acknowledged, so nothing is forwarded for it, as for a region of the previous minor.

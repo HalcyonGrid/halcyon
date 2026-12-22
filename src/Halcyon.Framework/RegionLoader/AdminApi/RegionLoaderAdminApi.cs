@@ -42,7 +42,7 @@ using log4net;
 namespace Halcyon.Framework.RegionLoader.AdminApi
 {
     /// <summary>
-    /// Loads this process's region definitions from the admin API (<c>region_info_source = "adminapi"</c>, ADR 0020 point 2, handoff brief 11 stage 2):
+    /// Loads this process's region definitions from the admin API (<c>region_info_source = "adminapi"</c>, ADR 0020 point 2):
     /// <c>GET {adminapi_url}/v1/regions/by-port/{http_listener_port}</c> with <c>Authorization: Bearer {adminapi_token}</c>, a token with scope <c>region:self</c>
     /// made for this port (<c>POST /v1/regions/{id}/tokens</c>). The answer is <b>a list</b>: every definition assigned to this process (today one; several regions
     /// per process are coming back). A definition that is not <c>enabled</c> is skipped with an <c>Info</c> line, so a region taken offline stays offline across a

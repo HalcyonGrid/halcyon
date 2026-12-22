@@ -7,7 +7,7 @@ using System.Text;
 namespace Halcyon.Framework.Materials
 {
     /// <summary>
-    /// The encoder of one prim's override message (handoff brief 17 stage a, ADR 0042 point 4): the data of a <c>GenericStreamingMessage</c> of method 0x4175, LLSD notation
+    /// The encoder of one prim's override message (ADR 0042 point 4): the data of a <c>GenericStreamingMessage</c> of method 0x4175, LLSD notation
     /// <c>{'id':i&lt;local id&gt;,'te':[faces],'od':[one override map per face]}</c> with the viewer's short keys (<c>LLGLTFMaterial::applyOverrideLLSD</c>; the notation is
     /// <c>LLSDNotationFormatter</c>'s). Written with a <see cref="StringBuilder"/> and not a general LLSD writer, so the size is known.
     ///

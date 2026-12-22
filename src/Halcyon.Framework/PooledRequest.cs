@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace Halcyon.Framework
 {
     /// <summary>
-    /// One call from a region to another region or to a grid service, made through <see cref="GridKeyRequest.Pooled"/> so that calls share connections (handoff brief 123 item G5). It has the shape of the
+    /// One call from a region to another region or to a grid service, made through <see cref="GridKeyRequest.Pooled"/> so that calls share connections. It has the shape of the
     /// <see cref="HttpWebRequest"/> the senders were written against: set <see cref="Method"/>, <see cref="ContentType"/>, <see cref="Timeout"/> and <see cref="Headers"/>, write the body to
     /// <see cref="GetRequestStream"/>, and read the answer from <see cref="GetResponse"/> or <see cref="GetResponseAsync()"/>. An <see cref="HttpWebRequest"/> is the wrong tool for it: the runtime shares one
     /// client for all of them only while they all have the same redirect, time-out and proxy settings (the first request made in the process decides which), and a global certificate callback ends sharing

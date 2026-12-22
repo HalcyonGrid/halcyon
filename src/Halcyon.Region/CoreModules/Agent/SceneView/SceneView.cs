@@ -1133,11 +1133,11 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
 
                 part.SendFullUpdate(m_presence.ControllingClient, m_presence.GenerateClientFlags(part.UUID), PrimUpdateFlags.FullUpdate);
 
-                // An animated object's animations (handoff brief 15): a viewer that is sent the prim for the first time is told what runs on it.
+                // An animated object's animations: a viewer that is sent the prim for the first time is told what runs on it.
                 if (part.HasObjectAnimations())
                     part.SendObjectAnimationsTo(m_presence.ControllingClient);
 
-                // A prim's PBR overrides (handoff brief 17 stage e): the viewer never asks for them and the object update does not carry them, so a viewer that is sent the prim for the
+                // A prim's PBR overrides: the viewer never asks for them and the object update does not carry them, so a viewer that is sent the prim for the
                 // first time is sent them now, right after the update is queued and outside the per-viewer budget (a message for each prim it is sent anyway), when the prim has any. (The update leaves
                 // in the client's update queue, so on the wire the message may come first; a viewer keeps a message for an object it does not know and applies it when the object arrives.)
                 SendOverridesOfPart(part);

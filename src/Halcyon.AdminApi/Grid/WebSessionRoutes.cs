@@ -12,7 +12,7 @@ namespace Halcyon.AdminApi.Grid
     public sealed record WebSessionsEndedResponse(int Ended);
 
     /// <summary>
-    /// <c>DELETE /v1/users/{id}/web-sessions</c> (ADR 0051 decisions 10.5 and 14, brief 123 item C4 stage 1; <c>sessions:write</c>), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice):
+    /// <c>DELETE /v1/users/{id}/web-sessions</c> (ADR 0051 decisions 10.5 and 14; <c>sessions:write</c>), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice):
     /// ends every browser session of an account, as an operator does when a resident says a browser is not theirs. The user server's login service keeps the sessions and says how many it ended (none is not an error). The
     /// audit line carries the account's id as <c>subject</c> and nothing of a session. A store that cannot be reached is <c>503</c> and says nothing of why.
     /// </summary>

@@ -336,8 +336,8 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a URL that is <b>not a Halcyon process</b>: the one a script chose (<c>llSendRemoteData</c>), the external groups service, the legacy proxy helper. It is
-        /// made as it always was: an <see cref="HttpWebRequest"/> through the system's default proxy, with the certificate check of an outside request (<see cref="OutsideCertificateCheck"/>: only a certificate the system trusts is
-        /// accepted, a self-signed one is not), and no redirect followed. A call between Halcyon processes is <see cref="Send(XmlRpcRequest, string, int)"/> and shares connections (handoff brief 123 item G5); an outside call does not move.
+        /// made as one plain request: an <see cref="HttpWebRequest"/> through the system's default proxy, with the certificate check of an outside request (<see cref="OutsideCertificateCheck"/>: only a certificate the system trusts is
+        /// accepted, a self-signed one is not), and no redirect followed. A call between Halcyon processes is <see cref="Send(XmlRpcRequest, string, int)"/> and shares connections; an outside call does not move.
         /// <c>InterregionSendersGuardTests</c> holds the outside callers to this method.
         /// </summary>
         public static XmlRpcResponse SendOutside(this XmlRpcRequest request, string url, int timeout = 0)
@@ -376,7 +376,7 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a call to a region's interregion XML-RPC handler: the request carries <c>Authorization: Basic base64(key:key)</c>
-        /// (<see cref="Util.GenerateHttpAuthorization"/>), which the receiving region checks before it reads the body (handoff brief 64 stage a).
+        /// (<see cref="Util.GenerateHttpAuthorization"/>), which the receiving region checks before it reads the body.
         /// </summary>
         /// <param name="gridKey">The sender's <c>grid_send_key</c>; null or empty sends no header.</param>
         public static XmlRpcResponse SendWithGridKey(this XmlRpcRequest request, string url, int timeout, string gridKey)
@@ -387,7 +387,7 @@ namespace Halcyon.Framework
         private static XmlRpcResponse Send(XmlRpcRequest request, string url, int timeout, string authorization)
         {
             // Sent through the shared pooled client (GridKeyRequest.Pooled), which never follows a redirect: the call can carry the grid key in Authorization, and a redirect (from a compromised or misconfigured
-            // peer, or a proxy) could name another host. Calls to one peer share a connection whatever their time-outs (handoff brief 123 item G5).
+            // peer, or a proxy) could name another host. Calls to one peer share a connection whatever their time-outs.
             PooledRequest webRequest = new PooledRequest(url);
             webRequest.Method = "POST";
             webRequest.ContentType = "text/xml";

@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The routes (brief 39 decision 2). The six HTML paths are for viewers and browsers and are <b>URLs in other people's <c>[GridInfo]</c></b>, so they keep
+    /// The routes. The six HTML paths are for viewers and browsers and are <b>URLs in other people's <c>[GridInfo]</c></b>, so they keep
     /// their names for ever (a change is a breaking change with a release note). Every one is a plain <c>GET</c> or <c>HEAD</c> with no cookie, no redirect, no
     /// CORS header and no use of the query string; a request never names a file. They are declared exempt from the region token in
     /// <see cref="GridPagesService"/>, each for the endpoint mapped at its path (the host follows the router, so <c>/Terms/</c> is <c>/terms</c>); every other route that exists is the host's one <c>401</c>, the one JSON route (<see cref="ServicePath"/>)
@@ -68,7 +68,7 @@ namespace Halcyon.GridPages
             if (builtInLayout)
                 context.Response.Headers["Content-Security-Policy"] = PageLayout.ContentSecurityPolicy;
 
-            // The sign-in line (ADR 0051, the note of 2026-12-15): only while the user server says the sign-in page is on, only in the built-in layout (a document an operator wrote whole is theirs), and only a request that
+            // The sign-in line (ADR 0051): only while the user server says the sign-in page is on, only in the built-in layout (a document an operator wrote whole is theirs), and only a request that
             // carries a cookie costs a session check. With the switch off, nothing here changes a byte or a header.
             AccountBar bar = builtInLayout ? AccountBar.Of(context) : null;
             AccountBarState state = bar == null ? null : await bar.StateAsync(context, path);

@@ -208,9 +208,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 Request.Timeout = HttpTimeout;
                 Request.ReadWriteTimeout = HttpTimeout;
 
-                // The certificate check is this request's own (handoff brief 123 item G5): with HTTP_VERIFY_CERT TRUE only a certificate the system trusts is accepted, and FALSE is the only way to accept every
-                // certificate. It used to be a process-wide callback that read this header, which made every other HttpWebRequest of the region process open a connection of its own. The header still goes to the
-                // script's server, as it always did; nothing reads it.
+                // The certificate check is this request's own: with HTTP_VERIFY_CERT TRUE only a certificate the system trusts is accepted, and FALSE is the only way to accept every
+                // certificate. It is not a process-wide callback, which would make every other HttpWebRequest of the region process open a connection of its own. The header still goes to the
+                // script's server; nothing reads it.
                 OutsideCertificateCheck.Apply(Request, HttpVerifyCert);
                 if (!HttpVerifyCert)
                 {

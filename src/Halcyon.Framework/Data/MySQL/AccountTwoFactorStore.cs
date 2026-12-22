@@ -17,7 +17,7 @@ namespace Halcyon.Data.MySQL
     public sealed record RememberedComputer(Guid Id, string Viewer, long Created, long Expires, long LastUsed);
 
     /// <summary>
-    /// The three tables of two-factor login in the core database (core upgrade 25, ADR 0051 decisions 12 and 15, brief 123 item C5 stage 1): <c>account_two_factor</c> (the sealed key and its state), <c>account_recovery_codes</c>
+    /// The three tables of two-factor login in the core database (core upgrade 25, ADR 0051 decisions 12 and 15): <c>account_two_factor</c> (the sealed key and its state), <c>account_recovery_codes</c>
     /// (keyed hashes, each used once) and <c>account_remembered_computers</c> (hashes, a viewer name, a time). Every claim of "once" is <b>one conditional statement</b>, so that two copies of the user server cannot both win:
     /// a step of the clock (<see cref="AcceptStep"/>), a recovery code (<see cref="UseRecoveryCode"/>), the confirmation of the pending key (<see cref="Confirm"/>) and a lock (<see cref="Lock"/>). Times are the database's
     /// (<c>UNIX_TIMESTAMP()</c>). Binary columns are written with <c>UNHEX</c> and read with <c>HEX</c>. Nothing here logs a key, a hash or an id. The methods are virtual so that a test can stand in for the database.

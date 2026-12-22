@@ -750,7 +750,7 @@ namespace Halcyon
                                 break;
                             }
 
-                            // The same Scene method as PUT /v1/running-regions/{id}/debug (true is on, as before).
+                            // The same Scene method as PUT /v1/running-regions/{id}/debug (true is on).
                             m_sceneManager.CurrentScene.SetSceneSwitches(scriptingOn, collisionsOn, physicsOn);
 
                             m_console.Notice(

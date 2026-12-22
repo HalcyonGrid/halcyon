@@ -5,8 +5,7 @@ using Halcyon.Phlox.Util;
 namespace Halcyon.Phlox.VM
 {
     /// <summary>
-    /// Checks a runtime state that was read from somewhere other than this VM (the state that crosses with an object, from another region) against the script it is about to run on (review of
-    /// handoff brief 64b, item 10). The interpreter trusts its state: an instruction pointer past the code, a call frame that names no function of the script, a state number the script does not
+    /// Checks a runtime state that was read from somewhere other than this VM (the state that crosses with an object, from another region) against the script it is about to run on. The interpreter trusts its state: an instruction pointer past the code, a call frame that names no function of the script, a state number the script does not
     /// have, a queued event with the wrong number of arguments or a memory count that is not what the script holds throw exceptions the execution scheduler does not catch outside a tick (it catches
     /// only <see cref="VMException"/> there), and an exception that leaves the scheduler disables the script engine of the whole region; and a memory count that lies lets a script hold more than
     /// <see cref="MemoryInfo.MAX_MEMORY"/>. A state that fails any check is not used: the script starts as a new one (its state entry runs), as if the state had not been saved.

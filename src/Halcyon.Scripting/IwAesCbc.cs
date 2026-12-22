@@ -22,8 +22,8 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// Decrypts the whole buffer and checks the padding (the .NET 11 build of the old code read one CryptoStream.Read, which
-        /// held back the last block and never looked at the padding). False for anything that is not a whole number of
+        /// Decrypts the whole buffer and checks the padding (one CryptoStream.Read would hold back the last block and never look at the
+        /// padding). False for anything that is not a whole number of
         /// blocks, or whose padding is wrong.
         /// </summary>
         internal static bool TryDecrypt(byte[] ciphertext, byte[] key, byte[] iv, out byte[] plaintext)

@@ -50,7 +50,7 @@ namespace Halcyon.AdminApi.Grid
     }
 
     /// <summary>
-    /// The operator's routes of two-factor login (ADR 0051 decisions 12.8 and 14, brief 123 item C5 stage 1), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice).
+    /// The operator's routes of two-factor login (ADR 0051 decisions 12.8 and 14), in the user server's <c>users</c> group (a group is one path segment and a server refuses it given twice).
     /// <list type="bullet">
     /// <item><c>GET /v1/users/{id}/two-factor</c> (<c>users:read</c>): the state and the counts of <see cref="TwoFactorModel"/>.</item>
     /// <item><c>DELETE /v1/users/{id}/two-factor</c> (<c>users:write</c>, and every scope the account holds, as taking over an account asks): removes the key, the recovery codes and the remembered computers, ends the account's browser sessions and its admin API tokens. For the resident who lost the authenticator and every recovery code.</item>

@@ -32,7 +32,7 @@ using Halcyon.Framework;
 namespace Halcyon.Data
 {
     /// <summary>
-    /// The folders every account has: the one definition of the account skeleton (brief 27 item 2). A new account is
+    /// The folders every account has: the one definition of the account skeleton. A new account is
     /// made from it (<see cref="Create"/>), and a login adds any of <see cref="ViewerFolders"/> an older account lacks
     /// (<see cref="InventoryAccountMaintenance"/>). The viewer asks the server for these by type, and since Firestorm
     /// 6.6.16 can no longer create them itself (it has no UDP message for a new folder).

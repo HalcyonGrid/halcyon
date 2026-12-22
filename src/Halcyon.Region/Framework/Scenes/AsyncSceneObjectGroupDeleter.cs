@@ -131,8 +131,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Stores the objects, then deletes from the scene the ones whose copy was stored and restores the rest (review of brief 36,
-        /// A4 and the final review's items 2 and 6d). Every step has its own try: whatever fails, no object is left hidden from
+        /// Stores the objects, then deletes from the scene the ones whose copy was stored and restores the rest. Every step has its own try: whatever fails, no object is left hidden from
         /// the viewers and still in the scene (everything not known to be stored is restored), and none that was stored is left
         /// undeleted for want of another's failure. A failure is logged at Error with ids only, and the viewer is told once.
         /// </summary>

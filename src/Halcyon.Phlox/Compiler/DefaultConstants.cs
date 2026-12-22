@@ -77,7 +77,7 @@ namespace Halcyon.Phlox.Compiler
             {"AGENT_CROUCHING", new ConstantSymbol("AGENT_CROUCHING", SymbolTable.INT, "1024")},
             {"AGENT_BUSY", new ConstantSymbol("AGENT_BUSY", SymbolTable.INT, "2048")},
             {"AGENT_ALWAYS_RUN", new ConstantSymbol("AGENT_ALWAYS_RUN", SymbolTable.INT, "4096")},
-            {"AGENT_AUTOPILOT", new ConstantSymbol("AGENT_AUTOPILOT", SymbolTable.INT, "8192")},   // llGetAgentInfo: a click-to-walk is under way (brief 123 item B1)
+            {"AGENT_AUTOPILOT", new ConstantSymbol("AGENT_AUTOPILOT", SymbolTable.INT, "8192")},   // llGetAgentInfo: a click-to-walk is under way
             {"AGENT_AUTOMATED", new ConstantSymbol("AGENT_AUTOMATED", SymbolTable.INT, "16384")},   // llGetAgentInfo: the avatar is one of Halcyon's bots
             {"AGENT_BY_LEGACY_NAME", new ConstantSymbol("AGENT_BY_LEGACY_NAME", SymbolTable.INT, "1")},   // the sensor type AGENT under its other name: the filter is the "First Last" name
             {"AGENT_BY_USERNAME", new ConstantSymbol("AGENT_BY_USERNAME", SymbolTable.INT, "16")},   // the sensor type whose name filter is the account's username, "first.last"
@@ -200,7 +200,7 @@ namespace Halcyon.Phlox.Compiler
             {"INVENTORY_ANIMATION", new ConstantSymbol("INVENTORY_ANIMATION", SymbolTable.INT, "20")},
             {"INVENTORY_GESTURE", new ConstantSymbol("INVENTORY_GESTURE", SymbolTable.INT, "21")},
             {"INVENTORY_MATERIAL", new ConstantSymbol("INVENTORY_MATERIAL", SymbolTable.INT, "57")},
-            {"INVENTORY_SETTING", new ConstantSymbol("INVENTORY_SETTING", SymbolTable.INT, "56")},   // an environment settings item (brief 105 batch S1-2)
+            {"INVENTORY_SETTING", new ConstantSymbol("INVENTORY_SETTING", SymbolTable.INT, "56")},   // an environment settings item
             {"ATTACH_CHEST", new ConstantSymbol("ATTACH_CHEST", SymbolTable.INT, "1")},
             {"ATTACH_HEAD", new ConstantSymbol("ATTACH_HEAD", SymbolTable.INT, "2")},
             {"ATTACH_LSHOULDER", new ConstantSymbol("ATTACH_LSHOULDER", SymbolTable.INT, "3")},
@@ -262,10 +262,10 @@ namespace Halcyon.Phlox.Compiler
             {"ATTACH_GROIN", new ConstantSymbol("ATTACH_GROIN", SymbolTable.INT, "53")},
             {"ATTACH_HIND_LFOOT", new ConstantSymbol("ATTACH_HIND_LFOOT", SymbolTable.INT, "54")},
             {"ATTACH_HIND_RFOOT", new ConstantSymbol("ATTACH_HIND_RFOOT", SymbolTable.INT, "55")},
-            {"ATTACH_ANY_HUD", new ConstantSymbol("ATTACH_ANY_HUD", SymbolTable.INT, "-1")},   // every HUD point, for llGetAttachedListFiltered (brief 105 batch S1-2)
+            {"ATTACH_ANY_HUD", new ConstantSymbol("ATTACH_ANY_HUD", SymbolTable.INT, "-1")},   // every HUD point, for llGetAttachedListFiltered
             {"FILTER_INCLUDE", new ConstantSymbol("FILTER_INCLUDE", SymbolTable.INT, "1")},
             {"FILTER_FLAGS", new ConstantSymbol("FILTER_FLAGS", SymbolTable.INT, "2")},
-            {"BEACON_MAP", new ConstantSymbol("BEACON_MAP", SymbolTable.INT, "1")},   // llMapBeacon (brief 105 batch S1-2)
+            {"BEACON_MAP", new ConstantSymbol("BEACON_MAP", SymbolTable.INT, "1")},   // llMapBeacon
             {"LINKSETDATA_OK", new ConstantSymbol("LINKSETDATA_OK", SymbolTable.INT, "0")},
             {"LINKSETDATA_EMEMORY", new ConstantSymbol("LINKSETDATA_EMEMORY", SymbolTable.INT, "1")},
             {"LINKSETDATA_ENOKEY", new ConstantSymbol("LINKSETDATA_ENOKEY", SymbolTable.INT, "2")},
@@ -300,7 +300,7 @@ namespace Halcyon.Phlox.Compiler
             {"DATA_PAYINFO", new ConstantSymbol("DATA_PAYINFO", SymbolTable.INT, "8")},
             {"DATA_SIM_RELEASE", new ConstantSymbol("DATA_SIM_RELEASE", SymbolTable.INT, "128")},
             {"DATA_ACCOUNT_TYPE", new ConstantSymbol("DATA_ACCOUNT_TYPE", SymbolTable.INT, "11001")},
-            {"DATA_RESERVED_0", new ConstantSymbol("DATA_RESERVED_0", SymbolTable.INT, "9")},   // reserved by Second Life: asking for it raises no event, as for any number Halcyon does not know (brief 105 batch S1-2)
+            {"DATA_RESERVED_0", new ConstantSymbol("DATA_RESERVED_0", SymbolTable.INT, "9")},   // reserved by Second Life: asking for it raises no event, as for any number Halcyon does not know
             {"PAYMENT_INFO_ON_FILE", new ConstantSymbol("PAYMENT_INFO_ON_FILE", SymbolTable.INT, "1")},   // the bits of DATA_PAYINFO; Halcyon keeps no payment information and answers 0
             {"PAYMENT_INFO_USED", new ConstantSymbol("PAYMENT_INFO_USED", SymbolTable.INT, "2")},
             {"ANIM_ON", new ConstantSymbol("ANIM_ON", SymbolTable.INT, "1")},
@@ -330,7 +330,7 @@ namespace Halcyon.Phlox.Compiler
             {"CHANGED_REGION_RESTART", new ConstantSymbol("CHANGED_REGION_RESTART", SymbolTable.INT, "1024")},
             {"CHANGED_MEDIA", new ConstantSymbol("CHANGED_MEDIA", SymbolTable.INT, "2048")},
             {"CHANGED_ANIMATION", new ConstantSymbol("CHANGED_ANIMATION", SymbolTable.INT, "16384")},   // see https://jira.secondlife.com/browse/SVC-408 and comments
-            {"CHANGED_RENDER_MATERIAL", new ConstantSymbol("CHANGED_RENDER_MATERIAL", SymbolTable.INT, "4096")},   // a face's render material or its override changed (brief 123 item B1)
+            {"CHANGED_RENDER_MATERIAL", new ConstantSymbol("CHANGED_RENDER_MATERIAL", SymbolTable.INT, "4096")},   // a face's render material or its override changed
             {"TYPE_INVALID", new ConstantSymbol("TYPE_INVALID", SymbolTable.INT, "0")},
             {"TYPE_INTEGER", new ConstantSymbol("TYPE_INTEGER", SymbolTable.INT, "1")},
             {"TYPE_FLOAT", new ConstantSymbol("TYPE_FLOAT", SymbolTable.INT, "2")},
@@ -348,7 +348,7 @@ namespace Halcyon.Phlox.Compiler
             {"HTTP_VERBOSE_THROTTLE", new ConstantSymbol("HTTP_VERBOSE_THROTTLE", SymbolTable.INT, "4")},
             {"HTTP_CUSTOM_HEADER", new ConstantSymbol("HTTP_CUSTOM_HEADER", SymbolTable.INT, "5")},
             {"HTTP_PRAGMA_NO_CACHE", new ConstantSymbol("HTTP_PRAGMA_NO_CACHE", SymbolTable.INT, "6")},
-            {"HTTP_USER_AGENT", new ConstantSymbol("HTTP_USER_AGENT", SymbolTable.INT, "7")},   // llHTTPRequest: text added to the agent the region sends (brief 123 item B1)
+            {"HTTP_USER_AGENT", new ConstantSymbol("HTTP_USER_AGENT", SymbolTable.INT, "7")},   // llHTTPRequest: text added to the agent the region sends
             {"HTTP_ACCEPT", new ConstantSymbol("HTTP_ACCEPT", SymbolTable.INT, "8")},   // llHTTPRequest: a media type the script takes, given as often as needed
             {"HTTP_EXTENDED_ERROR", new ConstantSymbol("HTTP_EXTENDED_ERROR", SymbolTable.INT, "9")},   // llHTTPRequest: a request that fails to start is answered by an http_response with a status and a JSON body
             {"HTTP_BODY_TRUNCATED", new ConstantSymbol("HTTP_BODY_TRUNCATED", SymbolTable.INT, "0")},   // the key of the http_response metadata that says where a body was cut
@@ -411,7 +411,7 @@ namespace Halcyon.Phlox.Compiler
             { "PRIM_SCRIPTED_SIT_ONLY", new ConstantSymbol("PRIM_SCRIPTED_SIT_ONLY", SymbolTable.INT, "40")},
             { "PRIM_SIT_TARGET", new ConstantSymbol("PRIM_SIT_TARGET", SymbolTable.INT, "41")},
 
-            // Sit flags and scripted sitting (brief 123 item B7, batch S2-3, ADR scripting/0008 point 1): Second Life's names and values, and the two hal names of the permission and its refusal.
+            // Sit flags and scripted sitting (ADR scripting/0008 point 1): Second Life's names and values, and the two hal names of the permission and its refusal.
             // The experience codes SIT_NOT_EXPERIENCE (-1) and SIT_NO_EXPERIENCE_PERMISSION (-2) stay Delayed with experiences: no call answers -1, and -2 is HAL_SIT_NO_PERMISSION.
             {"PRIM_SIT_FLAGS", new ConstantSymbol("PRIM_SIT_FLAGS", SymbolTable.INT, "50")},
             {"SIT_FLAG_SIT_TARGET", new ConstantSymbol("SIT_FLAG_SIT_TARGET", SymbolTable.INT, "1")},
@@ -429,7 +429,7 @@ namespace Halcyon.Phlox.Compiler
             // granted permission"). Defined under their hal names alone.
             {"HAL_PERMISSION_FORCE_SIT", new ConstantSymbol("HAL_PERMISSION_FORCE_SIT", SymbolTable.INT, "131072")},
             {"HAL_SIT_NO_PERMISSION", new ConstantSymbol("HAL_SIT_NO_PERMISSION", SymbolTable.INT, "-2")},
-            // Game-controller input (brief 123 item B8, batch S2-4, ADR scripting/0009 points 1 and 11): all 79 names with Second Life's values. The eight names Second Life marks deprecated stay.
+            // Game-controller input (ADR scripting/0009 points 1 and 11): all 79 names with Second Life's values. The eight names Second Life marks deprecated stay.
             {"GAME_CONTROL_AXIS_LEFTX", new ConstantSymbol("GAME_CONTROL_AXIS_LEFTX", SymbolTable.INT, "0")},
             {"GAME_CONTROL_AXIS_LEFTY", new ConstantSymbol("GAME_CONTROL_AXIS_LEFTY", SymbolTable.INT, "1")},
             {"GAME_CONTROL_AXIS_RIGHTX", new ConstantSymbol("GAME_CONTROL_AXIS_RIGHTX", SymbolTable.INT, "2")},
@@ -509,9 +509,9 @@ namespace Halcyon.Phlox.Compiler
             {"GAME_CONTROL_AXIS_RIGHT_TRIGGER", new ConstantSymbol("GAME_CONTROL_AXIS_RIGHT_TRIGGER", SymbolTable.INT, "5")},
             {"GAME_CONTROL_BUTTON_SELECT", new ConstantSymbol("GAME_CONTROL_BUTTON_SELECT", SymbolTable.INT, "16")},
             {"GAME_CONTROL_BUTTON_HOME", new ConstantSymbol("GAME_CONTROL_BUTTON_HOME", SymbolTable.INT, "32")},
-            // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
+            // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets).
             {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
-            // Damage and health, brief 123 item B6 (Second Life's names and values; ADR scripting/0010 point 1)
+            // Damage and health (Second Life's names and values; ADR scripting/0010 point 1)
             {"COMBAT_LOG_ID", new ConstantSymbol("COMBAT_LOG_ID", SymbolTable.KEY, "45e0fcfa-2268-4490-a51c-3e51bdfe80d1")},
             {"COMBAT_CHANNEL", new ConstantSymbol("COMBAT_CHANNEL", SymbolTable.INT, "2147483646")},
             {"DAMAGEABLE", new ConstantSymbol("DAMAGEABLE", SymbolTable.INT, "32")},
@@ -538,9 +538,9 @@ namespace Halcyon.Phlox.Compiler
             {"PRIM_HEALTH", new ConstantSymbol("PRIM_HEALTH", SymbolTable.INT, "52")},
             {"REZ_DAMAGE", new ConstantSymbol("REZ_DAMAGE", SymbolTable.INT, "8")},
             {"REZ_DAMAGE_TYPE", new ConstantSymbol("REZ_DAMAGE_TYPE", SymbolTable.INT, "12")},
-            {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)
-            {"PRIM_PROJECTOR", new ConstantSymbol("PRIM_PROJECTOR", SymbolTable.INT, "42")},   // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance] (brief 123 item B1)
-            // [PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags] and its three flags (brief 123 item B5, batch S1-8).
+            {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action]
+            {"PRIM_PROJECTOR", new ConstantSymbol("PRIM_PROJECTOR", SymbolTable.INT, "42")},   // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance]
+            // [PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags] and its three flags.
             {"PRIM_REFLECTION_PROBE", new ConstantSymbol("PRIM_REFLECTION_PROBE", SymbolTable.INT, "44")},
             {"PRIM_REFLECTION_PROBE_BOX", new ConstantSymbol("PRIM_REFLECTION_PROBE_BOX", SymbolTable.INT, "1")},
             {"PRIM_REFLECTION_PROBE_DYNAMIC", new ConstantSymbol("PRIM_REFLECTION_PROBE_DYNAMIC", SymbolTable.INT, "2")},
@@ -685,7 +685,7 @@ namespace Halcyon.Phlox.Compiler
             {"REGION_FLAG_ALLOW_DIRECT_TELEPORT", new ConstantSymbol("REGION_FLAG_ALLOW_DIRECT_TELEPORT", SymbolTable.INT, "0x100000")},
             {"REGION_FLAG_RESTRICT_PUSHOBJECT", new ConstantSymbol("REGION_FLAG_RESTRICT_PUSHOBJECT", SymbolTable.INT, "0x400000")},
             {"EOF", new ConstantSymbol("EOF", SymbolTable.STRING, "\\n\\n\\n")},
-            // What the synchronous notecard functions answer for a notecard the region does not hold: a line feed, the control character NAK (21), a line feed (brief 105 batch S1-2).
+            // What the synchronous notecard functions answer for a notecard the region does not hold: a line feed, the control character NAK (21), a line feed.
             {"NAK", new ConstantSymbol("NAK", SymbolTable.STRING, "\\n\u0015\\n")},
             {"PI", new ConstantSymbol("PI", SymbolTable.FLOAT, "3.14159274")},
             {"TWO_PI", new ConstantSymbol("TWO_PI", SymbolTable.FLOAT, "6.28318548")},
@@ -744,7 +744,7 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_BODY_SHAPE_TYPE", new ConstantSymbol("OBJECT_BODY_SHAPE_TYPE", SymbolTable.INT, "26")},
             {"OBJECT_LAST_OWNER_ID", new ConstantSymbol("OBJECT_LAST_OWNER_ID", SymbolTable.INT, "27")},
             {"OBJECT_CLICK_ACTION", new ConstantSymbol("OBJECT_CLICK_ACTION", SymbolTable.INT, "28")},
-            // llGetObjectDetails details added by brief 105 batch S1-2 (Second Life's numbers)
+            // llGetObjectDetails details (Second Life's numbers)
             {"OBJECT_OMEGA", new ConstantSymbol("OBJECT_OMEGA", SymbolTable.INT, "29")},
             {"OBJECT_PRIM_COUNT", new ConstantSymbol("OBJECT_PRIM_COUNT", SymbolTable.INT, "30")},
             {"OBJECT_TOTAL_INVENTORY_COUNT", new ConstantSymbol("OBJECT_TOTAL_INVENTORY_COUNT", SymbolTable.INT, "31")},
@@ -759,7 +759,7 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_MASS", new ConstantSymbol("OBJECT_MASS", SymbolTable.INT, "43")},
             {"OBJECT_TEXT", new ConstantSymbol("OBJECT_TEXT", SymbolTable.INT, "44")},
             {"OBJECT_REZ_TIME", new ConstantSymbol("OBJECT_REZ_TIME", SymbolTable.INT, "45")},
-            // Rez and derez, brief 105 batch S1-4 (Second Life's numbers; REZ_DAMAGE and REZ_DAMAGE_TYPE are with the damage names above)
+            // Rez and derez (Second Life's numbers; REZ_DAMAGE and REZ_DAMAGE_TYPE are with the damage names above)
             {"REZ_PARAM", new ConstantSymbol("REZ_PARAM", SymbolTable.INT, "0")},
             {"REZ_FLAGS", new ConstantSymbol("REZ_FLAGS", SymbolTable.INT, "1")},
             {"REZ_POS", new ConstantSymbol("REZ_POS", SymbolTable.INT, "2")},
@@ -790,7 +790,7 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_PERMS", new ConstantSymbol("OBJECT_PERMS", SymbolTable.INT, "53")},
             {"OBJECT_PERMS_COMBINED", new ConstantSymbol("OBJECT_PERMS_COMBINED", SymbolTable.INT, "54")},
             {"OBJECT_VOLUME_DETECT", new ConstantSymbol("OBJECT_VOLUME_DETECT", SymbolTable.INT, "56")},
-            {"OBJECT_SELECT_COUNT", new ConstantSymbol("OBJECT_SELECT_COUNT", SymbolTable.INT, "37")},   // llGetObjectDetails: the agents selecting any prim of the object (brief 123 item B1)
+            {"OBJECT_SELECT_COUNT", new ConstantSymbol("OBJECT_SELECT_COUNT", SymbolTable.INT, "37")},   // llGetObjectDetails: the agents selecting any prim of the object
             {"OBJECT_LOCKED", new ConstantSymbol("OBJECT_LOCKED", SymbolTable.INT, "55")},   // llGetObjectDetails: whether the object is locked
             {"OBJECT_UNKNOWN_DETAIL", new ConstantSymbol("OBJECT_UNKNOWN_DETAIL", SymbolTable.INT, "-1")},
             {"IW_OBJECT_SCRIPT_MEMORY_USED", new ConstantSymbol("IW_OBJECT_SCRIPT_MEMORY_USED", SymbolTable.INT, "10001") },
@@ -926,14 +926,14 @@ namespace Halcyon.Phlox.Compiler
             {"CLICK_ACTION_PLAY", new ConstantSymbol("CLICK_ACTION_PLAY", SymbolTable.INT, "5")},
             {"CLICK_ACTION_OPEN_MEDIA", new ConstantSymbol("CLICK_ACTION_OPEN_MEDIA", SymbolTable.INT, "6")},
             {"CLICK_ACTION_ZOOM", new ConstantSymbol("CLICK_ACTION_ZOOM", SymbolTable.INT, "7")},
-            {"CLICK_ACTION_DISABLED", new ConstantSymbol("CLICK_ACTION_DISABLED", SymbolTable.INT, "8")},   // the viewer resolves these two: no touch is sent (brief 105 batch S1-2)
+            {"CLICK_ACTION_DISABLED", new ConstantSymbol("CLICK_ACTION_DISABLED", SymbolTable.INT, "8")},   // the viewer resolves these two: no touch is sent
             {"CLICK_ACTION_IGNORE", new ConstantSymbol("CLICK_ACTION_IGNORE", SymbolTable.INT, "9")},
             {"TEXTURE_BLANK", new ConstantSymbol("TEXTURE_BLANK", SymbolTable.KEY, "5748decc-f629-461c-9a36-a35a221fe21f")},
             {"TEXTURE_DEFAULT", new ConstantSymbol("TEXTURE_DEFAULT", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
             {"TEXTURE_PLYWOOD", new ConstantSymbol("TEXTURE_PLYWOOD", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
             {"TEXTURE_TRANSPARENT", new ConstantSymbol("TEXTURE_TRANSPARENT", SymbolTable.KEY, "8dcd4a48-2d37-4909-9f78-f7a9eb4ef903")},
             {"TEXTURE_MEDIA", new ConstantSymbol("TEXTURE_MEDIA", SymbolTable.KEY, "8b5fec65-8d8d-9dc5-cda8-8fdf2716e361")},
-            // The eleven baked layer texture ids: on a face one says "draw the bake of the avatar wearing this here", which a viewer resolves; the region stores the id as any texture id (brief 123 item B5, batch S1-9).
+            // The eleven baked layer texture ids: on a face one says "draw the bake of the avatar wearing this here", which a viewer resolves; the region stores the id as any texture id.
             {"IMG_USE_BAKED_HEAD", new ConstantSymbol("IMG_USE_BAKED_HEAD", SymbolTable.STRING, "5a9f4a74-30f2-821c-b88d-70499d3e7183")},
             {"IMG_USE_BAKED_UPPER", new ConstantSymbol("IMG_USE_BAKED_UPPER", SymbolTable.STRING, "ae2de45c-d252-50b8-5c6e-19f39ce79317")},
             {"IMG_USE_BAKED_LOWER", new ConstantSymbol("IMG_USE_BAKED_LOWER", SymbolTable.STRING, "24daea5f-0539-cfcf-047f-fbc40b2786ba")},
@@ -979,7 +979,7 @@ namespace Halcyon.Phlox.Compiler
 
             {"PRIM_MEDIA_CONTROLS_STANDARD", new ConstantSymbol("PRIM_MEDIA_CONTROLS_STANDARD", SymbolTable.INT, "0")},
             {"PRIM_MEDIA_CONTROLS_MINI", new ConstantSymbol("PRIM_MEDIA_CONTROLS_MINI", SymbolTable.INT, "1")},
-            // Second Life's media limits, for a script that checks its own values; Halcyon does not enforce them (brief 123 item B5, batch S1-10).
+            // Second Life's media limits, for a script that checks its own values; Halcyon does not enforce them.
             {"PRIM_MEDIA_MAX_HEIGHT_PIXELS", new ConstantSymbol("PRIM_MEDIA_MAX_HEIGHT_PIXELS", SymbolTable.INT, "2048")},
             {"PRIM_MEDIA_MAX_URL_LENGTH", new ConstantSymbol("PRIM_MEDIA_MAX_URL_LENGTH", SymbolTable.INT, "1024")},
             {"PRIM_MEDIA_MAX_WHITELIST_COUNT", new ConstantSymbol("PRIM_MEDIA_MAX_WHITELIST_COUNT", SymbolTable.INT, "64")},
@@ -1257,7 +1257,7 @@ namespace Halcyon.Phlox.Compiler
             // Passed to a float control (halSetAirPressureCoefficient, halSetAirSkinFriction, halSetLiquidDrag, halSetRollingResistance) it gives the override up; halGetRollingResistance answers it while none is set.
             { "HAL_DEFAULT", new ConstantSymbol("HAL_DEFAULT", SymbolTable.FLOAT, "-1.0") },
 
-            // The bits of halSetFluidModel / halGetFluidModel (ADR physics/0007 item 6, as amended by brief 81): one group of bits for the air and one for the liquid, each a single bit switching only its own effect. Bits are only ever
+            // The bits of halSetFluidModel / halGetFluidModel (ADR physics/0007 item 6): one group of bits for the air and one for the liquid, each a single bit switching only its own effect. Bits are only ever
             // added: a value and its meaning never change and are never reused, and there is no "all" or "none" constant (a script names the bits it means, so a later bit is on for old scripts).
             { "HAL_FLUID_AIR_WIND", new ConstantSymbol("HAL_FLUID_AIR_WIND", SymbolTable.INT, "1") },
             { "HAL_FLUID_AIR_DRAG", new ConstantSymbol("HAL_FLUID_AIR_DRAG", SymbolTable.INT, "2") },

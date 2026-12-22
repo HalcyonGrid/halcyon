@@ -43,7 +43,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The command lines of the owner's patched viewer (brief 51 stage C): <c>halcyon-wire viewer</c> prints or runs one, <c>run</c> starts one. **No password, account name or login option is ever on a line, in any mode, and no setting
+    /// The command lines of the owner's patched viewer: <c>halcyon-wire viewer</c> prints or runs one, <c>run</c> starts one. **No password, account name or login option is ever on a line, in any mode, and no setting
     /// that could start a login**: the viewer is started to its login screen and the owner logs in (the viewer's saved account too is the owner's click). The arguments are a closed set (the connection port, the allow-listed scenario settings,
     /// <c>--purge</c>, <c>--grid</c> with an id of the grid-label file for an unattended run, <c>--leap</c>), pinned by a test. The <c>--leap</c> value is one argument that the viewer cuts into words itself (its tokeniser knows a quote and a
     /// backslash), so every word is quoted for that, and the line printed for a shell is quoted for a shell.

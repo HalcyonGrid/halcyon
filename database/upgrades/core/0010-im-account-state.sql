@@ -1,7 +1,7 @@
--- Core upgrade 10: the instant-message bridge's view of an account's state (handoff brief 41, review of session B, finding 1b; ADR messaging/0001).
+-- Core upgrade 10: the instant-message bridge's view of an account's state (ADR messaging/0001).
 --
--- The bridge needs to know an avatar's name words and whether the grid's own rule calls the account blocked. It used to read `users.passwordHash`, `passwordSalt` and `email` for that and hand
--- them to `PasswordVerifier.IsBlocked`, which put a grant on password hashes in a process that talks to the XMPP server. This view computes the rule in the database instead, so the bridge's
+-- The bridge needs to know an avatar's name words and whether the grid's own rule calls the account blocked. Reading `users.passwordHash`, `passwordSalt` and `email` for that and handing
+-- them to `PasswordVerifier.IsBlocked` would put a grant on password hashes in a process that talks to the XMPP server. This view computes the rule in the database instead, so the bridge's
 -- account is granted `SELECT` on the view and on `im_links` and nothing on `users`:
 --
 --   UUID, username, lastname   the account's id and its two name words, as `users` holds them.

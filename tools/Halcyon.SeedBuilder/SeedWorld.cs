@@ -37,12 +37,12 @@ namespace Halcyon.SeedBuilder
             return new[] { BuildRegionA(content), BuildRegionB(content) };
         }
 
-        /// <summary>The names of the regions the crossing harness puts beside region A when it runs a release of an earlier minor there (brief 123 item A9), and the archives they are written to.</summary>
+        /// <summary>The names of the regions the crossing harness puts beside region A when it runs a release of an earlier minor there, and the archives they are written to.</summary>
         public const string RegionWestName = "Test Region West", RegionNorthName = "Test Region North", RegionSouthName = "Test Region South";
         public const string RegionWestArchive = "region-west.oar", RegionNorthArchive = "region-north.oar", RegionSouthArchive = "region-south.oar";
 
         /// <summary>
-        /// The ground of the regions west, north and south of region A, for the crossing harness's earlier neighbours (brief 123 item A9): <c>region-west.oar</c>, <c>region-north.oar</c> and <c>region-south.oar</c>. Each is the one height field of
+        /// The ground of the regions west, north and south of region A, for the crossing harness's earlier neighbours: <c>region-west.oar</c>, <c>region-north.oar</c> and <c>region-south.oar</c>. Each is the one height field of
         /// <see cref="TerrainModel"/> over the region's own place, so its ground is continuous with A's at the shared edge, and nothing else: the lanes of the harness's scenarios are level ground in A and in the neighbour (the lanes are in
         /// <c>tests/Halcyon.ViewerTests/CrossingPrevious.cs</c>, checked against A's objects by the tests of this project), and the region of an earlier release is given nothing that release might not read but the
         /// archive's terrain. They are not part of the seed world of a grid: <c>--previous-neighbours</c> writes them beside the others.
@@ -101,7 +101,7 @@ namespace Halcyon.SeedBuilder
             return b.Finish("region-b.oar", 1);
         }
 
-        // Item 1: the welcome sign, at the landing point (the avatar lands on 128, 128; the sign stands 8 m north of it, facing south).
+        // The welcome sign, at the landing point (the avatar lands on 128, 128; the sign stands 8 m north of it, facing south).
         private static void WelcomeSign(RegionBuilder b)
         {
             SceneObjectGroup sign = b.Add("Welcome sign", RegionBuilder.Box(), new Vector3(4f, 0.2f, 2.5f), new Vector3(128f, 136f, OnGround(2.5f)));
@@ -128,10 +128,10 @@ namespace Halcyon.SeedBuilder
                 + "Walk field: the flat area east of the path's end (x 104 to 204)");
         }
 
-        /// <summary>The hover text of the two tiles that meet at the border: what a fall through the path there means (brief 58).</summary>
+        /// <summary>The hover text of the two tiles that meet at the border: what a fall through the path there means.</summary>
         public const string TrenchText = "The path crosses the border over a trench 5 m deep: if you fall through at the crossing, you land in the trench.";
 
-        // Item 2: the border path, a line of flat prims from A's centre east over the seam and on into B, and a post on each side of the border. Under the path at the seam is a trench
+        // The border path, a line of flat prims from A's centre east over the seam and on into B, and a post on each side of the border. Under the path at the seam is a trench
         // (TerrainModel): the tiles are a bridge at the path height, so a fall through at the crossing drops the avatar 5 m to a floor where it is seen, and staying on the tiles shows the crossing holds.
         private static void BorderPath(RegionBuilder b, char side, float firstCentreX, int count, float markerX, string markerText, byte markerRed, byte markerGreen, byte markerBlue)
         {
@@ -156,7 +156,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.HoverText(post.RootPart, markerText, markerRed, markerGreen, markerBlue);
         }
 
-        // Item 3: a chair of six prims with a sit target on the root (the seat).
+        // A chair of six prims with a sit target on the root (the seat).
         private static void Chair(RegionBuilder b)
         {
             const float x = 120f, y = 122f;
@@ -178,7 +178,7 @@ namespace Halcyon.SeedBuilder
             chair.RootPart.SetSitTarget(true, new Vector3(0f, 0f, 0.5f), Quaternion.Identity, false);
         }
 
-        // Item 4: the Hello box says Hello when touched and every 60 seconds.
+        // The Hello box says Hello when touched and every 60 seconds.
         private static void HelloBox(RegionBuilder b, float x, float y)
         {
             SceneObjectGroup box = b.Add("Hello box", RegionBuilder.Box(), new Vector3(0.5f, 0.5f, 0.5f), new Vector3(x, y, OnGround(0.5f)));
@@ -187,7 +187,7 @@ namespace Halcyon.SeedBuilder
             b.AddScript(box.RootPart, "hello");
         }
 
-        // Item 7: the giver box holds a notecard and a full-permission object, and gives both on touch (checklist: give; task inventory).
+        // The giver box holds a notecard and a full-permission object, and gives both on touch (checklist: give; task inventory).
         private static void GiverBox(RegionBuilder b)
         {
             SceneObjectGroup box = b.Add("Giver box", RegionBuilder.Box(), new Vector3(0.6f, 0.6f, 0.6f), new Vector3(146f, 122f, OnGround(0.6f)));
@@ -198,7 +198,7 @@ namespace Halcyon.SeedBuilder
             b.AddScript(box.RootPart, "giver");
         }
 
-        // Item 8: a teleporter pad; touch shows the map at the other region's landing point (llMapDestination).
+        // A teleporter pad; touch shows the map at the other region's landing point (llMapDestination).
         private static void Teleporter(RegionBuilder b, string name, string script, float x, float y, string text, byte red, byte green, byte blue)
         {
             SceneObjectGroup pad = b.Add(name, RegionBuilder.Cylinder(), new Vector3(2f, 2f, 0.2f), new Vector3(x, y, OnGround(0.2f)));
@@ -207,7 +207,7 @@ namespace Halcyon.SeedBuilder
             b.AddScript(pad.RootPart, script);
         }
 
-        // Item 9: a no-copy cube with hover text that says so (the take and rez permission lines).
+        // A no-copy cube with hover text that says so (the take and rez permission lines).
         private static void NoCopyCube(RegionBuilder b)
         {
             SceneObjectGroup cube = b.Add("No-copy cube", RegionBuilder.Box(), new Vector3(1f, 1f, 1f), new Vector3(110f, 122f, OnGround(1f)));
@@ -216,7 +216,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.NoCopy(cube);
         }
 
-        // Item 5: one of each primitive type, then variants with a cut, a hollow, a twist and a taper. All solid (not phantom), so they also test the mesher and the physics shapes.
+        // One of each primitive type, then variants with a cut, a hollow, a twist and a taper. All solid (not phantom), so they also test the mesher and the physics shapes.
         private static void ShapeGallery(RegionBuilder b)
         {
             const float size = 2f;
@@ -257,7 +257,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.HoverText(piece.RootPart, name.Substring("Shape: ".Length), 220, 230, 255);
         }
 
-        // Item 6: ten panels of default textures; each shows one thing a face can have: repeats, an offset, a rotation, a colour, glow, transparency, full bright, a flip, shine.
+        // Ten panels of default textures; each shows one thing a face can have: repeats, an offset, a rotation, a colour, glow, transparency, full bright, a flip, shine.
         private static void TextureWall(RegionBuilder b)
         {
             (string name, UUID texture, Action<Primitive.TextureEntryFace> face)[] panels =
@@ -286,8 +286,8 @@ namespace Halcyon.SeedBuilder
         internal const int StackBoxes = 8;
         internal const float StackBoxSize = 0.3f;
 
-        // Item 10: a stack of eight physical boxes and a physical ball near the build area, and a physical ball 6 m from the border. The boxes are 0.3 m of wood, 16 kg each: a person can topple them (brief 79d,
-        // ADR physics/0008: an avatar is a body of 68 kg, and the old stack of five 1 m boxes weighed 3 tonnes and stood against a walk, a run and a flight; boxes of 0.5 m, 75 kg each, still stand against a
+        // A stack of eight physical boxes and a physical ball near the build area, and a physical ball 6 m from the border. The boxes are 0.3 m of wood, 16 kg each: a person can topple them (ADR physics/0008:
+        // an avatar is a body of 68 kg, and a stack of five 1 m boxes would weigh 3 tonnes and stand against a walk, a run and a flight; boxes of 0.5 m, 75 kg each, still stand against a
         // walk and a run and fall only to an avatar flying into them).
         private static void PhysicalObjects(RegionBuilder b)
         {
@@ -309,7 +309,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.Physical(borderBall);
         }
 
-        // Item 11: a mesh ramp with a physics shape, that an avatar can walk up and stand on (checklist: rez and edit mesh).
+        // A mesh ramp with a physics shape, that an avatar can walk up and stand on (checklist: rez and edit mesh).
         private static void MeshRamp(RegionBuilder b)
         {
             // 8 m long and 4 m wide, 3 m high at the east end: 0.375 of a metre of rise for each metre.

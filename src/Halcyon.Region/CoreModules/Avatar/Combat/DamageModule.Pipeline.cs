@@ -10,7 +10,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Combat
 {
     /// <summary>
-    /// The pipeline of a damage event (handoff brief 123 item B6 stage 3, ADR scripting/0010 point 7): the events for one target gather for a frame into a batch of at most <see cref="DamageRules.BatchSize"/>; the target's
+    /// The pipeline of a damage event (ADR scripting/0010 point 7): the events for one target gather for a frame into a batch of at most <see cref="DamageRules.BatchSize"/>; the target's
     /// own scripts are asked (<c>on_damage</c>) if the region lets scripts adjust damage; the batch settles when every script posted to has finished its handler or <see cref="DamageRules.SettleMilliseconds"/> after it was
     /// posted; then each gate is asked again, the amounts are applied, <c>final_damage</c> is posted and a death runs. One batch is open for a target at a time; the others wait, at most <see cref="DamageRules.MaxWaiting"/>.
     /// Everything here runs on the region's frame, and no lock is held across a post to the script engine or a send to a viewer.
@@ -65,7 +65,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
             }
 
             // What the target's own attachment or seat does to it is not queued behind the target's scripts: the scripts are not asked about it (point 7), so it has nothing to wait for, and a target that stalls its own
-            // handlers cannot hold it back (review of the damage build, H2).
+            // handlers cannot hold it back.
             if (!damage.TargetIsObject && IsOwnSource(scene, scene.GetScenePresence(key), damage))
             {
                 ApplyOwnSource(scene, key, damage);
@@ -309,7 +309,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Combat
         }
 
         /// <summary>
-        /// Settles the open batch: no script changes it from now; the region's limits (stage 4) are asked, each event is applied if its gates still hold, <c>final_damage</c> goes to the target's scripts for what was applied, and
+        /// Settles the open batch: no script changes it from now; the region's limits are asked, each event is applied if its gates still hold, <c>final_damage</c> goes to the target's scripts for what was applied, and
         /// the death runs, if one of the events took the avatar's health to 0 (the rest of the batch is for a life that ended and is dropped).
         /// </summary>
         private void Settle(Scene scene, UUID key, TargetQueue queue, long now)

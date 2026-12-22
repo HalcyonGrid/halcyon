@@ -137,7 +137,7 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <summary>Writes the region's terrain materials and overrides in one statement (insert or replace); never touches <c>regionsettings</c>.</summary>
         void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value);
 
-        /// <summary>Deletes the region's row (no set and no override: textures, as before).</summary>
+        /// <summary>Deletes the region's row (no set and no override: textures).</summary>
         void ClearTerrainMaterials(UUID regionID);
 
         /// <summary>The region's combat settings, or null when no row was ever stored (database region upgrade 8: <c>regioncombat</c>); null means every default and the "entirely damage-enabled" switch off. Throws when the table cannot be read.</summary>

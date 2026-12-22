@@ -345,11 +345,11 @@ namespace Halcyon.Framework
 
         public Vector3 Position;
         public Vector3 Velocity;
-        /// <summary>The avatar's own velocity, world frame (ADR 0050 point 9, handoff brief 63d-c stage C1): what its controls do not give it (a push, a fall, a jump's rise, a carried run, the speed of the floor it rides). Zero is none: a sender that does not know it (the previous minor) writes none.</summary>
+        /// <summary>The avatar's own velocity, world frame (ADR 0050 point 9): what its controls do not give it (a push, a fall, a jump's rise, a carried run, the speed of the floor it rides). Zero is none: a sender that does not know it (the previous minor) writes none.</summary>
         public Vector3 OwnVelocity;
         /// <summary>The floor's share of <see cref="OwnVelocity"/>, world frame, horizontal: what a riding floor gave it, standing on it or taken into the air from it.</summary>
         public Vector3 FloorVelocity;
-        /// <summary>The link set the avatar stands on, by its id: the ride it crosses with (ADR 0050 points 2 and 6, handoff brief 63d-c stage C4). Zero when it rides nothing; a sender that does not know it (the previous minor) writes none.</summary>
+        /// <summary>The link set the avatar stands on, by its id: the ride it crosses with (ADR 0050 points 2 and 6). Zero when it rides nothing; a sender that does not know it (the previous minor) writes none.</summary>
         public UUID StandingOnGroup;
         /// <summary>The avatar's place in the frame of the root of <see cref="StandingOnGroup"/>, metres: where on the deck it stands. Meaningful only with a ride.</summary>
         public Vector3 StandingOffset;
@@ -403,7 +403,7 @@ namespace Halcyon.Framework
         /// </summary>
         public List<long> AttachmentTransitStartedTimestamps;
 
-        /// <summary>For each of <see cref="SerializedAttachments"/>, how long its scripts had been stopped when the sender wrote the update: null when the sender does not say (handoff brief 109).</summary>
+        /// <summary>For each of <see cref="SerializedAttachments"/>, how long its scripts had been stopped when the sender wrote the update: null when the sender does not say.</summary>
         public List<double> AttachmentStoppedMilliseconds;
 
         public AgentLocomotionFlags LocomotionFlags;
@@ -418,7 +418,7 @@ namespace Halcyon.Framework
         public bool AvatarAsAPrim;
 
         /// <summary>
-        /// The authority epoch of a crossing or a teleport (ADR 0045 point 1, handoff brief 63c-2): the region that sends the update sets it to one more than the epoch it holds for the avatar. 0 means the update
+        /// The authority epoch of a crossing or a teleport (ADR 0045 point 1): the region that sends the update sets it to one more than the epoch it holds for the avatar. 0 means the update
         /// is from a region of the previous minor, which knows no epochs, and is a crossing of today's kind: it is never compared with an epoch the receiving region holds (ADR 0047 point 7).
         /// </summary>
         public uint AuthorityEpoch;
@@ -436,7 +436,7 @@ namespace Halcyon.Framework
         public bool AuthorityEpochTaken;
 
         /// <summary>
-        /// Optional (ADR 0045 point 2, handoff brief 63c-3): how long the avatar was suspended in the region it left, in milliseconds, from its physics being stopped to this update being sent. A <b>duration</b> and
+        /// Optional (ADR 0045 point 2): how long the avatar was suspended in the region it left, in milliseconds, from its physics being stopped to this update being sent. A <b>duration</b> and
         /// never a timestamp, so that no two clocks have to agree. The region entered moves the avatar on by its velocity times this and its own time since it received the update. 0 for none: an update of the previous minor.
         /// </summary>
         public float SuspendedMilliseconds;
@@ -703,9 +703,8 @@ namespace Halcyon.Framework
                 SatOnPrim = args["sat_on_prim"].AsUUID();
                 try
                 {
-                    // "sit_offset" previously used OSD.FromVector3(vec) was used to store the data.
-                    // Other Vector3 storage uses OSD.FromString(vec.ToString()).
-                    // If originating from old region code, that will still be the case
+                    // "sit_offset" is stored as OSD.FromString(vec.ToString()), as other Vector3 storage is.
+                    // A value written with OSD.FromVector3(vec) is not a string of that form,
                     // and the TryParse will trigger a format exception.
                     Vector3.TryParse(args["sit_offset"].ToString(), out SatOnPrimOffset);
                 }

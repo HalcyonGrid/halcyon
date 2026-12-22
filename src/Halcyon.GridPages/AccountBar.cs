@@ -14,7 +14,7 @@ namespace Halcyon.GridPages
     internal sealed record AccountBarState(string Html, bool SignedIn);
 
     /// <summary>
-    /// The sign-in line of the shared layout (ADR 0051, the note of 2026-12-15, brief 123 item C6): "Sign in" for a visitor with no session, "Signed in as &lt;name&gt;" and the sign-out button for one with a session. It is there
+    /// The sign-in line of the shared layout (ADR 0051): "Sign in" for a visitor with no session, "Signed in as &lt;name&gt;" and the sign-out button for one with a session. It is there
     /// <b>only while the user server says the sign-in page is on</b> (<see cref="SignInIsOnAsync"/>; with it off nothing is added to any page and no header changes, so every page is what it was). The switch is asked of the user server and
     /// kept for <see cref="OptionsLife"/> by each copy, so a page with no cookie costs no question of its own; only a request that carries a <c>halcyon_session</c> cookie of the right shape costs a session check (the same
     /// one the account page makes, and the same one-second memory of unknown cookies), and those are limited to <see cref="FreshChecksPerSecond"/> a second for the copy and stop for <see cref="CouldNotAskLife"/> after one that could not be answered.
@@ -31,7 +31,7 @@ namespace Halcyon.GridPages
 
         /// <summary>
         /// How many session checks of cookies the one-second memory does not hold one copy of the pages makes in a second for the layout's line. Past it the line is the "Sign in" link with no question, so a flood of requests with
-        /// made-up cookies costs the user server at most this many reads a second and no page waits on one (review L2 of item C6). A real visitor sends one cookie, which the memory and this limit never touch twice.
+        /// made-up cookies costs the user server at most this many reads a second and no page waits on one. A real visitor sends one cookie, which the memory and this limit never touch twice.
         /// </summary>
         public const int FreshChecksPerSecond = 50;
 

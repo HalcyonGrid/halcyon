@@ -10,7 +10,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Framework.Materials
 {
     /// <summary>
-    /// The one checker of a PBR material document (handoff brief 17 stage b, ADR 0042 point 3). A material asset (asset type 57) and the <c>gltf_json</c> of a face override are glTF 2.0 documents that every
+    /// The one checker of a PBR material document (ADR 0042 point 3). A material asset (asset type 57) and the <c>gltf_json</c> of a face override are glTF 2.0 documents that every
     /// observer's viewer parses with tinygltf built with its image loader, so nothing is stored that did not pass here, and what Halcyon's own paths store is Halcyon's rewrite (<see cref="ToAssetBytes"/>), never the
     /// bytes a client sent. The model is the EEP settings document check (<c>docs/environment.md</c>): the size first, on the bytes, before any parser; the depth; the viewer's own rules for what it reads; the rest dropped.
     ///

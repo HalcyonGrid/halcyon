@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.OfflineMessages
 {
     /// <summary>
-    /// The pure rules of the offline message service (brief 37 decisions 6, 13 and 15): which dialogs are stored, how long each class lives, how text
+    /// The pure rules of the offline message service: which dialogs are stored, how long each class lives, how text
     /// is cleaned on the way in, and how size is measured. No database and no state, so every rule is a unit test. Dialogs are named by
     /// <see cref="InstantMessageDialog"/> (the values come from the library), never by number.
     /// </summary>

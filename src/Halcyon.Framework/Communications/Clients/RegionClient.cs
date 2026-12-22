@@ -520,7 +520,7 @@ namespace Halcyon.Framework.Communications.Clients
         public const int CONTROLS_TIMEOUT = 2000;
 
         /// <summary>
-        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> to the region an avatar crossed into (ADR 0045 point 3, handoff brief 63c-2): the viewer's controls, a few hundred bytes, on the grid-key channel.
+        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> to the region an avatar crossed into (ADR 0045 point 3): the viewer's controls, a few hundred bytes, on the grid-key channel.
         /// Never blocks a caller's thread. Returns the HTTP status and the first word of the body, or 0 for no answer (a closed connection, a time-out). A region of the previous minor answers <c>400</c> (it reads the body as an agent update), a proxy or a region that routes by path <c>404</c>.
         /// Sent through <see cref="GridKeyRequest.Pooled"/>, so the messages of a window (up to 40 a second for 5 s) share a connection and no call opens a new one
         /// (<c>ControlsFollowTheAvatarTests.SeveralForwardedMessagesToOneRegionShareOneConnection</c> counts them, with a global certificate callback set as a region has one).
@@ -556,11 +556,11 @@ namespace Halcyon.Framework.Communications.Clients
             }
         }
 
-        /// <summary>How long a forwarded batch of a crossed script's events is waited for (handoff brief 109): a few events of a few KiB, on a connection the region already holds.</summary>
+        /// <summary>How long a forwarded batch of a crossed script's events is waited for: a few events of a few KiB, on a connection the region already holds.</summary>
         public const int SCRIPT_EVENTS_TIMEOUT = 5000;
 
         /// <summary>
-        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> to the region an object crossed into (handoff brief 109 Part 2): the events that reached one of its scripts in the region left after its state
+        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> to the region an object crossed into: the events that reached one of its scripts in the region left after its state
         /// was captured, on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Never blocks a caller's thread. Returns the HTTP status and the first word of the body, or 0 for no answer (a closed
         /// connection, a time-out). Only sent to a region that acknowledged the crossing in its answer (<see cref="ScriptForwarding.AcknowledgementHeader"/>): a region of the previous minor has no <c>PUT</c> route
         /// there and answers <c>404</c> (or <c>400</c> from a proxy that routes by path).
@@ -597,8 +597,8 @@ namespace Halcyon.Framework.Communications.Clients
         }
 
         /// <summary>
-        /// <c>DELETE</c> (the cancel) or <c>GET</c> (the query) <c>/agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender handle&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> to the region an avatar crossed into (ADR 0045 points 6 and 7,
-        /// handoff brief 63c-3), on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Returns the HTTP status and the first word of the body, or 0 for no answer. Only sent to a region that took the crossing's
+        /// <c>DELETE</c> (the cancel) or <c>GET</c> (the query) <c>/agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender handle&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> to the region an avatar crossed into (ADR 0045 points 6 and 7),
+        /// on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Returns the HTTP status and the first word of the body, or 0 for no answer. Only sent to a region that took the crossing's
         /// epoch: a region of the previous minor reads <c>GET /agent2/</c> as a wait for a presence and answers <c>400</c> to a <c>DELETE</c> it has no route for.
         /// </summary>
         public async Task<(int Status, string Word)> DoCrossingCallAsync(HttpMethod method, SimpleRegionInfo regInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch)

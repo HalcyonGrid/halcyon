@@ -5,7 +5,7 @@ using ProtoBuf;
 namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
-    /// The names two regions agree on for the events that reach a script after its object crossed (handoff brief 109 Part 2, ADR 0045 point 8, ADR 0047 point 7).
+    /// The names two regions agree on for the events that reach a script after its object crossed (ADR 0045 point 8, ADR 0047 point 7).
     /// </summary>
     public static class ScriptForwarding
     {
@@ -30,7 +30,7 @@ namespace Halcyon.Framework.Communications.Messages
     }
 
     /// <summary>
-    /// The body of <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> (handoff brief 109 Part 2): the events that reached one script of an object after the object's state was captured, in the order
+    /// The body of <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c>: the events that reached one script of an object after the object's state was captured, in the order
     /// they reached it, sent by the region left to the region entered. A message holds the events of <b>one script</b> (<see cref="Item"/>) of <b>one crossing</b> (<see cref="Crossing"/>). Fields are added at new numbers and never renumbered.
     /// <para>
     /// <b>Field 1 must never become length-delimited</b>: a region of the previous minor reads <c>/object2/</c> bodies as an <c>ObjectPostMessage</c>, whose field 1 is bytes (and the route has no <c>PUT</c> there).

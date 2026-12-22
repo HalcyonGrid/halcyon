@@ -46,7 +46,7 @@ namespace Halcyon.Region.Framework.Scenes
         Suspend,
         /// <summary>An avatar's crossing, the second part of <see cref="Prepare"/>: the awaited <c>PauseUpdatesAndFlush</c> of the viewer's circuit, the wait for its next queue-empty callback.</summary>
         Flush,
-        /// <summary>The region entered, an avatar on foot or in flight: from accepting the crossing's update (the character starts to be simulated) to the avatar becoming a root with the viewer's <c>CompleteAgentMovement</c> (handoff brief 63c-3).</summary>
+        /// <summary>The region entered, an avatar on foot or in flight: from accepting the crossing's update (the character starts to be simulated) to the avatar becoming a root with the viewer's <c>CompleteAgentMovement</c>.</summary>
         Provisional,
     }
 
@@ -142,7 +142,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The clock of one crossing (handoff brief 63): <see cref="EndPhase"/> says a phase just ended, and what has passed since the last mark is its duration;
+    /// The clock of one crossing: <see cref="EndPhase"/> says a phase just ended, and what has passed since the last mark is its duration;
     /// <see cref="Complete"/> or <see cref="Fail"/> ends the crossing and records its total. Every phase and the end are recorded as metrics
     /// (<see cref="RegionMeasurements"/>) and written as a debug line that carries the agent's id (or the object's) and nothing else about who it is. A timer
     /// for a scene with no measurements (a test) records nothing. The end is recorded once: a second call is ignored.

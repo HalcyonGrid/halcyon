@@ -9,7 +9,7 @@ using log4net;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The region left's side of what reaches a crossed script (handoff brief 109 Part 2, ADR 0045 point 8): a forwarding entry for each script that was unloaded because its object crossed to a region that acknowledged
+    /// The region left's side of what reaches a crossed script (ADR 0045 point 8): a forwarding entry for each script that was unloaded because its object crossed to a region that acknowledged
     /// forwarding, for <see cref="ScriptForwarding.ForwardingSeconds"/> (the time an <c>llHTTPRequest</c> is waited for). Every event that reaches the script while the entry lives is numbered from 1 within the crossing and sent, in
     /// that order, to the region entered: one message at a time for each script, so that they cannot arrive out of order, and no more than <see cref="MaxQueued"/> waiting. The first answer that is not <c>200</c> or
     /// <c>409</c> (a duplicate) ends the entry: the region entered is not there, or does not want them, and the events are dropped as they were before. Nothing is retried.

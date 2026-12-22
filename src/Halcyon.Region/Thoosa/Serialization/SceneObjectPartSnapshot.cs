@@ -113,8 +113,8 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         public LibreMetaverse.Vector3 Velocity;
 
         /// <summary>
-        /// This maps to the old angular velocity property on the prim which
-        /// now is used only to store omegas
+        /// This maps to the angular velocity property on the prim which
+        /// is used only to store omegas
         /// </summary>
         [ProtoMember(23)]
         public LibreMetaverse.Vector3 AngularVelocityTarget;
@@ -267,7 +267,7 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         [ProtoMember(64)]
         public ServerPrimFlags ServerFlags;
 
-        /// <summary>What a hit by the prim takes off (-100 to 100). Null while it is 0, so a prim without one writes nothing (handoff brief 123 item B6, ADR scripting/0010 point 4).</summary>
+        /// <summary>What a hit by the prim takes off (-100 to 100). Null while it is 0, so a prim without one writes nothing (ADR scripting/0010 point 4).</summary>
         [ProtoMember(65)]
         public float? Damage;
 

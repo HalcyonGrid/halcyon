@@ -97,7 +97,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
         private Timer m_purgeTimer;
 
-        // A role change is announced to the members through this, at most once a second for each group (review item 1).
+        // A role change is announced to the members through this, at most once a second for each group.
         private readonly CoalescedPushes m_pushes;
 
         public FlexiGroupsModule()
@@ -134,7 +134,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         public void Initialize(IConfigSource config)
         {
             // Groups are on unless [Groups] Enabled = false, and need no other setting: the store is the core database
-            // (GroupsSettings, brief 38). A store that cannot be opened stops the region with a message that says why.
+            // (GroupsSettings). A store that cannot be opened stops the region with a message that says why.
             m_groupsEnabled = GroupsSettings.RunsFlexiGroups(config);
             if (!m_groupsEnabled)
             {
@@ -491,7 +491,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     item.GroupID = item.Owner;
                     item.Owner = groupId;   // required by the Cassandra group storage
                     // A write the store did not complete throws (InventoryWriteFailedException), caught below: a notice must never point
-                    // at an item that is not there (issue #77), and that is now the store's doing and not a read-back's (brief 36).
+                    // at an item that is not there (issue #77), and that is now the store's doing and not a read-back's.
                     storage.CreateItem(groupId, item);
                     return true;
                 }
@@ -540,7 +540,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             }
             catch (InventoryStorageException e)
             {
-                // Seen by an operator when a recipient is told "item not found" (brief 33): ids and the reason, nothing of the notice.
+                // Seen by an operator when a recipient is told "item not found": ids and the reason, nothing of the notice.
                 m_log.WarnFormat("[INVENTORY] Could not fetch inventory item {0} for group {1}: {2}", itemId, groupId, e.Message);
                 item = null;
             }
@@ -1010,7 +1010,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         {
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
 
-            // A non-member may read a group's profile, as the viewer's group search shows it, and nothing else (brief 38, decision 8a).
+            // A non-member may read a group's profile, as the viewer's group search shows it, and nothing else (decision 8a).
             if (!IsMemberOrGod(remoteClient, groupID))
                 return new List<GroupRolesData>();
 
@@ -1154,7 +1154,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 return UUID.Zero;
             }
 
-            // Charge first, create second (handoff brief 117): a group is created only once it is paid for, and the charge goes back when it could not be created (a name that cannot be used
+            // Charge first, create second: a group is created only once it is paid for, and the charge goes back when it could not be created (a name that cannot be used
             // included: when creation is priced, such an attempt leaves a charge and its refund on the record). Where creation is free (the default) there is nothing to charge or give back.
             if (!mm.ApplyGroupCreationCharge(remoteClient.AgentId))
             {
@@ -1169,7 +1169,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             }
             catch (Exception e)
             {
-                // The store threw after the fee was taken (review F5(c)): no group was made that this code knows of, so the fee goes back, and the viewer is told as for any other failure.
+                // The store threw after the fee was taken: no group was made that this code knows of, so the fee goes back, and the viewer is told as for any other failure.
                 m_log.ErrorFormat("[GROUPS]: Creating a group failed after its fee was charged ({0}); the fee is refunded", e.GetType().Name);
                 mm.RefundCharge(remoteClient.AgentId, mm.GetEconomyData().PriceGroupCreate, "Group creation charge refunded");
                 remoteClient.SendCreateGroupReply(UUID.Zero, false, "Server error attempting to create group (try again later).");
@@ -1177,7 +1177,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             }
             if (groupID == UUID.Zero && (m_groupData as NativeGroupDataProvider)?.TakeNameRefusal() == true)
             {
-                // A look-alike of another group's name, or a reserved one (handoff brief 62, part B): one answer that says neither which rule nor which group. The fee goes back.
+                // A look-alike of another group's name, or a reserved one: one answer that says neither which rule nor which group. The fee goes back.
                 mm.RefundCharge(remoteClient.AgentId, mm.GetEconomyData().PriceGroupCreate, "Group creation charge refunded");
                 remoteClient.SendCreateGroupReply(UUID.Zero, false, "That group name cannot be used.");
                 return UUID.Zero;
@@ -1203,7 +1203,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         {
             if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: {0} called", System.Reflection.MethodBase.GetCurrentMethod().Name);
 
-            // The UDP handler asks the client's own cache of its groups first; this is the check that does not depend on it (brief 38, decision 8a).
+            // The UDP handler asks the client's own cache of its groups first; this is the check that does not depend on it (decision 8a).
             if (!MayReadNotices(remoteClient, groupID))
                 return new GroupNoticeData[0];
 
@@ -1697,7 +1697,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
             if (inviteInfo.Expired)
             {
-                // Past its life (decision 11 of brief 38): it makes no member, it is removed, and the one who answers is told why.
+                // Past its life: it makes no member, it is removed, and the one who answers is told why.
                 m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
                 if (accept)
                     remoteClient.SendAgentAlertMessage(InvitationExpired, false);
@@ -1884,7 +1884,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
         /// <summary>
         /// When the action that just failed did so because the group database could not be reached, tells the resident so and
-        /// returns true (decision 4 of brief 38: an error, not silence).
+        /// returns true (an error, not silence).
         /// </summary>
         private bool AlertIfUnavailable(IClientAPI remoteClient)
         {
@@ -2040,10 +2040,9 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             OnAgentDataUpdateRequest(remoteClient, dataForAgentID, UUID.Zero);
 
 
-            // What used to be sent here was an empty AgentGroupDataUpdate over UDP, to clear the list a core stub groups module had put in the viewer.
-            // The stub is gone, and the empty list was a hazard: it is not ordered against the real one below (event queue), so a viewer that handled it
-            // last showed no groups for ever (found by the two-process viewer test, brief 38). What it also did, refresh the client's own cache of its
-            // group powers, is asked for on its own.
+            // No empty AgentGroupDataUpdate is sent over UDP here: it is not ordered against the real one below (event queue), so a viewer that handled it
+            // last would show no groups for ever. The refresh of the client's own cache of its
+            // group powers is asked for on its own.
             remoteClient.RefreshGroupMembership();
 
             GroupMembershipData[] membershipData = m_groupData.GetAgentGroupMemberships(GetClientGroupRequestID(remoteClient), dataForAgentID).ToArray();
@@ -2100,7 +2099,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
         /// <summary>
         /// A role or its members changed (and only then: the role calls say so; run through <c>m_pushes</c>, at most once a second for each group): every online member in this process is sent their group data again, so that the powers their viewer shows
-        /// and keeps are the new ones without a relog (brief 38, decision 8b). A member in another process learns at their next group data update,
+        /// and keeps are the new ones without a relog (decision 8b). A member in another process learns at their next group data update,
         /// which is login and crossing into a region: that bound is documented in docs/groups.md, and a push across processes is a later design.
         /// </summary>
         internal void PushGroupData(UUID groupID)

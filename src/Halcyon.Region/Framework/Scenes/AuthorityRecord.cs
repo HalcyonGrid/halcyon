@@ -17,7 +17,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// What a region holds of one avatar's authority epoch (ADR 0045 point 1, handoff brief 63c-2): the epoch it last took or sent, and the region it came from. An epoch of 0 is "no record" (the avatar logged in
+    /// What a region holds of one avatar's authority epoch (ADR 0045 point 1): the epoch it last took or sent, and the region it came from. An epoch of 0 is "no record" (the avatar logged in
     /// here, or its chain of epochs ended). A record that nothing has touched for <see cref="Lifetime"/> is no record either: the epoch settles a late or repeated update, which has no meaning minutes later, and a
     /// stale record on a presence that stayed (a child presence of a region the avatar left) must never refuse a fresh chain.
     /// <para>

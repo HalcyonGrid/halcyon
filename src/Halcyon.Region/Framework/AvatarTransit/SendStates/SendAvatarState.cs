@@ -166,8 +166,8 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             //this avatar is now considered a child agent
             _avatar.ScenePresence.MakeChildAgent(_avatar.TransitArgs.DestinationRegion.RegionHandle);
 
-            // The region entered took the crossing's epoch, so it takes the viewer's controls for a few seconds (ADR 0045 point 3, handoff brief 63c-2). One that did not say so is of the previous minor, or took no new
-            // epoch: nothing is forwarded, and this crossing goes as it always did (ADR 0047 point 7).
+            // The region entered took the crossing's epoch, so it takes the viewer's controls for a few seconds (ADR 0045 point 3). One that did not say so is of the previous minor, or took no new
+            // epoch: nothing is forwarded, and this crossing goes without the controls (ADR 0047 point 7).
             if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing)
                 _avatar.ScenePresence.OpenControlsForwarding(_avatar.TransitArgs.DestinationRegion, _epoch, _flagsSent,
                     ControlsForwardingRules.WindowFor(_avatar.IsRide));   // a rider's window lasts as long as the region entered may hold it (ADR 0048 point 4)
@@ -241,7 +241,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             if (end == HandoffEnd.GaveUp)
                 GiveUp();   // counted before the tail: the crossing is not "completed"
 
-            // Every end where this region does not stay the avatar's root leaves what a crossing leaves: the attachments, the seat, the kill to the viewers here (ADR 0045 point 6, review of 63c-3).
+            // Every end where this region does not stay the avatar's root leaves what a crossing leaves: the attachments, the seat, the kill to the viewers here (ADR 0045 point 6).
             if (returned)
                 RunReturnedTail();
             else
@@ -548,12 +548,12 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             {
                 //mark the SOG in-transit. this along with the serialization below sends a disable to the script engine, but they are not cumulative 
                 att.StartTransit();
-                transitStarted.Add(att.TransitStartedTimestamp);   // the message says how long ago, as it is written: the receiving region gives the scripts' timers the time back (handoff brief 109)
+                transitStarted.Add(att.TransitStartedTimestamp);   // the message says how long ago, as it is written: the receiving region gives the scripts' timers the time back
 
                 //we are stopping the scripts as part of the serialization process here
                 //this means that later on, should the remote creation call fail, we need to re-enable them
                 //reenabling is done via EndTransit with success==false
-                byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(att, SerializationFlags.FromCrossing | SerializationFlags.StopScripts);   // no bytecode: the receiving region compiles the script from its asset (handoff brief 64 stage b, item 5)
+                byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(att, SerializationFlags.FromCrossing | SerializationFlags.StopScripts);   // no bytecode: the receiving region compiles the script from its asset
                 serializedAttachments.Add(sogBytes);
             }
 

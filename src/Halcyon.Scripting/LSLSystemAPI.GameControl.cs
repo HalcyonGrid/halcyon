@@ -13,7 +13,7 @@ using LSL_List = Halcyon.Phlox.Types.LSLList;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// Game-controller input as scripts see it (handoff brief 123 item B8, parity batch S2-4, ADR scripting/0009 points 3, 4 and 11): the three mode functions, which answer from the snapshot that rides with
+    /// Game-controller input as scripts see it (ADR scripting/0009 points 3, 4 and 11): the three mode functions, which answer from the snapshot that rides with
     /// the <c>game_control</c> event the script is running, and the hook that tells the region's module when a script holds <c>PERMISSION_GAME_CONTROL</c>. A function answers for the avatar of that event
     /// and nothing else: outside the event, in another kind of event, or for another avatar's key, it answers as Second Life does when there is no controller state (minus one, zero, an empty list).
     /// </summary>

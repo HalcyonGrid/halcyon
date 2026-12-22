@@ -129,7 +129,7 @@ namespace Halcyon.InventoryServer
 
             WornAttachments worn = new WornAttachments(settings.EffectiveCoreConnectionString);
 
-            // Group membership, for an item's group (brief 38): read from the core database on every check that needs it, never cached, so
+            // Group membership, for an item's group: read from the core database on every check that needs it, never cached, so
             // any copy answers any call and a member who leaves is refused at once. The core string must reach osgroupmembership.
             GroupMembership membership = new GroupMembership(settings.EffectiveCoreConnectionString);
 

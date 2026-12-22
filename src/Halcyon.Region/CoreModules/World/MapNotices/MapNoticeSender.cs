@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace Halcyon.Region.CoreModules.World.MapNotices
 {
     /// <summary>
-    /// One region's pending changes and the background sender of them (handoff brief 123 item M1). A region has one pending set of <see cref="MapChange"/>s; the first change after a quiet time opens a
+    /// One region's pending changes and the background sender of them. A region has one pending set of <see cref="MapChange"/>s; the first change after a quiet time opens a
     /// window of <see cref="MapNoticeSettings.Debounce"/> and the notice goes when it ends, with everything that was added in the meantime once each. Nothing is sent on the thread that made the
     /// change: <see cref="Add"/> and <see cref="NotePrim"/> take a lock for a few instructions and arm a timer, and the request is made by a task. Nothing is shared with another region but the
     /// <see cref="MapNoticeShared"/> client.

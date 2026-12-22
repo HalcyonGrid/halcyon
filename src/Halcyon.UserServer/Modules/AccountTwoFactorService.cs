@@ -8,7 +8,7 @@ using Halcyon.Framework.Communications.Services;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// <c>account/two-factor</c> of the account service (ADR 0051 decisions 11 and 12, brief 123 item C5 stage 1): what the account page calls to turn two-factor login on and off. The call is <c>{"action", "session",
+    /// <c>account/two-factor</c> of the account service (ADR 0051 decisions 11 and 12): what the account page calls to turn two-factor login on and off. The call is <c>{"action", "session",
     /// "address", "password", "code", "id"}</c>: <b>the resident is the account the session value belongs to</b> (<see cref="AccountCaller"/>), no field of the body names an account, and what a change asks is: the password
     /// again (through the login's gate and throttle) and, to turn off or to make new recovery codes, a code as well (a recovery code does for one).
     /// <list type="bullet">

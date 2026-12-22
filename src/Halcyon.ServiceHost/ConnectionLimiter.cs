@@ -12,12 +12,12 @@ namespace Halcyon.ServiceHost
     /// <c>/health/live</c> and the container's <c>--health-check</c> are refused like everyone else, the supervisor restarts a healthy
     /// process, and the outage-by-restart that ADR 0028 point 2 exists to prevent is a script of ten lines.
     /// <para>
-    /// The cap here is on the connections, as before, but the connection that is over it is not the one refused. A connection counts as
+    /// The cap here is on the connections, and the connection that is over it is not the one refused. A connection counts as
     /// <i>unproven</i> until a request on it has shown the service's token (<see cref="Prove"/>, called by the token guard), and when the open
     /// connections would exceed the cap the <b>oldest unproven one is closed</b> to make room, the newcomer's own if it is the only one. A
     /// stranger's sockets therefore only ever take the places that strangers' sockets held; a connection that has shown the token is never
     /// closed to make room; and a probe, which is a new connection that sends one request, is served (the oldest idle socket is closed for it).
-    /// What an attacker keeps is bounded by the same timeouts as before: a connection that has not sent its headers in
+    /// What an attacker keeps is bounded by the timeouts: a connection that has not sent its headers in
     /// <c>request_header_timeout_seconds</c> is closed by Kestrel itself (30 s), an idle keep-alive one after
     /// <c>keep_alive_timeout_seconds</c> (120 s), a slow body below Kestrel's minimum rate (240 B/s) after its grace period. Only when every
     /// place is held by a connection that has shown the token (a real overload by the regions) is anyone refused, the probes included, and

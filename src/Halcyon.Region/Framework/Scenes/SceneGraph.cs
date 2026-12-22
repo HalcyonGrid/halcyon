@@ -48,7 +48,7 @@ namespace Halcyon.Region.Framework.Scenes
     public delegate void ObjectDeleteDelegate(EntityBase obj);
 
     /// <summary>
-    /// This class used to be called InnerScene and may not yet truly be a SceneGraph.  The non scene graph components
+    /// This class may not yet truly be a SceneGraph.  The non scene graph components
     /// should be migrated out over time.
     /// </summary>
     public class SceneGraph
@@ -1144,8 +1144,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="agentId"></param>
         /// <returns>null if either the avatar wasn't in the scene, or
         /// they do not have a controlling client</returns>
-        /// <remarks>this used to be protected internal, but that
-        /// prevents CapabilitiesModule from accessing it</remarks>
+        /// <remarks>this is public, so that
+        /// CapabilitiesModule can access it</remarks>
         public IClientAPI GetControllingClient(UUID agentId)
         {
             ScenePresence presence = GetScenePresence(agentId);

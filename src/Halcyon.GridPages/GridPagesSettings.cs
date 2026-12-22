@@ -13,7 +13,7 @@ namespace Halcyon.GridPages
     public sealed record StatusServiceEntry(string Name, string HealthUrl);
 
     /// <summary>
-    /// What <c>gridpages.toml</c> says (brief 39 decision 6 and stage 1 item 1), read through Halcyon.Configuration (ADR 0016), so
+    /// What <c>gridpages.toml</c> says, read through Halcyon.Configuration (ADR 0016), so
     /// <c>HALCYON__GRIDPAGES__KEY</c> variables override the file. The keys every service has (<c>listen_address</c>, <c>port</c>, <c>token</c> or
     /// <c>token_file</c>, <c>token_previous</c>, <c>shutdown_drain_seconds</c>, <c>behind_tls_proxy</c>) come from <see cref="ServiceSettings"/>.
     /// The token and the connection string are secrets: only the environment or a file they name. There is no <c>enabled</c> key: a grid turns the

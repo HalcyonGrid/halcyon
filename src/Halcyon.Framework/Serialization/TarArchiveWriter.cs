@@ -41,7 +41,7 @@ namespace Halcyon.Framework.Serialization
 
         protected static ASCIIEncoding m_asciiEncoding = new ASCIIEncoding();
 
-        /// <summary>The names and the text of entries: UTF-8, so that a name with an accent, a script or an emoji in it is not written as question marks (brief 62).</summary>
+        /// <summary>The names and the text of entries: UTF-8, so that a name with an accent, a script or an emoji in it is not written as question marks.</summary>
         protected static readonly UTF8Encoding m_utf8Encoding = new UTF8Encoding(false);
 
         /// <summary>

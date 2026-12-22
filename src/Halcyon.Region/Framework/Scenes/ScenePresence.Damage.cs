@@ -9,7 +9,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>An avatar's health, its invulnerability after a death and impact damage (handoff brief 123 item B6, ADR scripting/0010 points 3, 10 and 15).</summary>
+    /// <summary>An avatar's health, its invulnerability after a death and impact damage (ADR scripting/0010 points 3, 10 and 15).</summary>
     public partial class ScenePresence
     {
         /// <summary>The value of the avatar's health when it was last changed, and when (the region's damage clock, milliseconds). Replaced whole, so a reader on another thread sees one consistent pair. Null is full health.</summary>
@@ -30,7 +30,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The clock time (milliseconds) until which the avatar can neither deal nor receive damage; 0 when it is not invulnerable.</summary>
         private long m_invulnerableUntil;
 
-        /// <summary>The clock time (milliseconds) until which the avatar's death action is taken to be on its way, and it takes nothing and dies no more; 0 when none (review of the damage build, L6).</summary>
+        /// <summary>The clock time (milliseconds) until which the avatar's death action is taken to be on its way, and it takes nothing and dies no more; 0 when none.</summary>
         private long m_deathActionUntil;
 
         /// <summary>The clock time (milliseconds) the avatar's update by a crossing was applied, or 0 for an avatar that did not arrive by one: impact damage waits a second after it.</summary>
@@ -135,7 +135,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The region's own impact damage (ADR scripting/0010 point 15 and Amendment A7), from a collision of a prim with the avatar: the physics thread asks, and a damage event is posted; nothing changes here. The prim's
-        /// whole link set counts, as it always did.
+        /// whole link set counts.
         /// </summary>
         private void HandleImpact(SceneObjectPart part)
         {
@@ -163,7 +163,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (arrived != 0 && m_scene.DamageClock() - arrived < DamageRules.CrossingGraceMilliseconds)
                 return;
 
-            // the object the avatar stands on or rides never hurts it by its speed: a boat does not kill the rider it carries (ADR 0050 records the ride; review of the damage build, M3)
+            // the object the avatar stands on or rides never hurts it by its speed: a boat does not kill the rider it carries (ADR 0050 records the ride)
             UUID root = part.ParentGroup?.RootPart?.UUID ?? part.UUID;
             JoltCharacter body = PhysicsActor;
             if (RidingGroupId == root || (body != null && body.RideRootUuid == root))

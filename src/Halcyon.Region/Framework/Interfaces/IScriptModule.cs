@@ -58,7 +58,7 @@ namespace Halcyon.Region.Framework.Interfaces
         bool PostScriptEvent(UUID itemID, string name, Object[] args);
 
         /// <summary>
-        /// An event that reached a script in the region its object left, forwarded here (handoff brief 109 Part 2): <paramref name="serializedEvent"/> is the engine's own serialization of the posted event (the
+        /// An event that reached a script in the region its object left, forwarded here: <paramref name="serializedEvent"/> is the engine's own serialization of the posted event (the
         /// region left's engine wrote it). The engine checks it and posts it to the script, or defers it until the script is loaded. False when it is not an event this engine takes.
         /// </summary>
         bool PostForwardedScriptEvent(UUID itemID, byte[] serializedEvent);

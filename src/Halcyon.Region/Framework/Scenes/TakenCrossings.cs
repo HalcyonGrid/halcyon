@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The crossings this region took and whose avatar became a root here (ADR 0045 point 6, handoff brief 63c-3, review round 2): remembered for <see cref="ProvisionalRules.TakenLifetime"/> after the avatar has
+    /// The crossings this region took and whose avatar became a root here (ADR 0045 point 6, review round 2): remembered for <see cref="ProvisionalRules.TakenLifetime"/> after the avatar has
     /// crossed or teleported on and after its presence has closed, so that the region left, which asks what became of its crossing for up to its whole decision window, is told <c>superseded</c> and never
     /// <c>unknown</c>. An <c>unknown</c> makes it take the avatar back, which would be a second root. Keyed by (avatar, sender, chain, epoch) as the tombstones are, in the region and not in the presence, because the
     /// presence may be gone. At most <see cref="ProvisionalRules.MaxTakenCrossings"/>, the oldest dropped. The one thing it cannot know is a crossing a region took and then lost the memory of by restarting.

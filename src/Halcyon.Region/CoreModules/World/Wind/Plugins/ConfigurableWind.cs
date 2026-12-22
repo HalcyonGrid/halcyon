@@ -44,7 +44,7 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
         private Vector2[] m_windSpeeds = new Vector2[16 * 16];
         //private Random m_rndnums = new Random(Environment.TickCount);
 
-        /// <summary>The defaults are Zephyr's, 1.5 and 0.4 m/s (a wind of 1.0 to 2.0): this plugin's field reaches every light object now, and a wind of 5 and 5 would slide a 6 kg box (brief 81, ADR physics/0007 item 6).</summary>
+        /// <summary>The defaults are Zephyr's, 1.5 and 0.4 m/s (a wind of 1.0 to 2.0): this plugin's field reaches every light object now, and a wind of 5 and 5 would slide a 6 kg box (ADR physics/0007 item 6).</summary>
         internal const float DefaultAvgStrength = ZephyrWind.DefaultAvgWindStrength;
         internal const float DefaultVarStrength = ZephyrWind.DefaultVarWindStrength;
 

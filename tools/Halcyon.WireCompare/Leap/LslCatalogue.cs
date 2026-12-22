@@ -34,7 +34,7 @@ namespace Halcyon.WireCompare.Leap
         public string Text { get; init; }
     }
 
-    /// <summary>One automatic check, read from its <c>check.json</c> (brief 66 stage 1). Every path is relative to the checks folder and has been shown to be a regular file inside it.</summary>
+    /// <summary>One automatic check, read from its <c>check.json</c>. Every path is relative to the checks folder and has been shown to be a regular file inside it.</summary>
     internal sealed class LslCheckSpec
     {
         public string Id { get; init; }
@@ -95,7 +95,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The catalogue of automatic checks: every <c>requests/&lt;NN-topic&gt;/check.json</c> of the checks folder (brief 66). **A closed schema**: an unknown key, a key twice, a wrong type, a value outside its pattern, a path that is not a plain
+    /// The catalogue of automatic checks: every <c>requests/&lt;NN-topic&gt;/check.json</c> of the checks folder. **A closed schema**: an unknown key, a key twice, a wrong type, a value outside its pattern, a path that is not a plain
     /// regular file inside the folder (a link, a <c>..</c>, a file of another kind) refuses **the whole catalogue**, naming the file and the key and never repeating a value.
     /// </summary>
     internal sealed class LslCatalogue
