@@ -541,7 +541,7 @@ They will be **removed on or after 11.0, and never in a 10.x release**; no versi
 ## What a list entry's type is
 
 `llGetListEntryType` says `TYPE_KEY` for an entry the script made a key (its type in the script is `key`) or a function of the host answers as a key, and `TYPE_STRING` for every string, whatever its text looks like (no automatic heuristic conversion; Second Life
-keeps a UUID-looking string a string: **Measured** on the beta grid, `17-gltf` and `08-lsl-json`). Which host functions answer keys in a list is in [the Phlox architecture](phlox/architecture.md#what-a-list-entrys-type-is); `llListFindList`, `llListSort`
+keeps a UUID-looking string a string: **Measured** on the beta grid, `17-gltf` and `08-lsl-json`). Which host functions answer keys in a list is in [the Phlox architecture](phlox/architecture.md#which-entries-of-a-list-are-keys); `llListFindList`, `llListSort`
 and the comparisons treat a key and a string of the same text as the same value (not measured).
 
 ## Halcyon's choices
