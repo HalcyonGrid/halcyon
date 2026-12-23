@@ -550,7 +550,9 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             }
 
             Vector3 clientAbsPosition = m_presence.AbsolutePosition;
-            List<KeyValuePair<double, SceneObjectGroup>> grps = new List<KeyValuePair<double, SceneObjectGroup>>();
+            List<SendEntry> grps = new List<SendEntry>();
+            Vector3 cameraPosition = m_presence.CameraPosition;
+            Vector3 cameraAtAxis = m_presence.CameraAtAxis;
             foreach (EntityBase sog in SOGs)
             {
                 SceneObjectGroup e = (SceneObjectGroup)sog;
@@ -564,7 +566,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                 if ((e).IsAttachment)
                 {
                     if (ParcelPrivacy.MaySeeAttachment(m_presence, e) && CheckWhetherAttachmentShouldBeSent(e))
-                        grps.Add(new KeyValuePair<double, SceneObjectGroup>(0, e));
+                        grps.Add(new SendEntry(SendBand.AttachedOrSeated, 0, e.LocalId, e));
                     continue;
                 }
 
@@ -619,14 +621,32 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                     !ShowEntityToClient(m_presence.CameraPosition, e, out distance))
                     continue;
 
-                grps.Add(new KeyValuePair<double, SceneObjectGroup>(distance, e));
+                bool seated = e.HasSittingAvatars;
+                Vector3 centre = Vector3.Zero;
+                float radius = 0f;
+                if (!seated)
+                {
+                    // the group's bounding sphere: the centre of its box and half the box's diagonal
+                    Box box = e.BoundingBox();
+                    if (box != null)
+                    {
+                        centre = box.Center;
+                        radius = box.Size.Length() / 2f;
+                    }
+                    else
+                    {
+                        centre = e.AbsolutePosition;
+                    }
+                }
+
+                grps.Add(new SendEntry(SendOrder.BandOf(cameraPosition, cameraAtAxis, centre, radius, false, seated), distance, e.LocalId, e));
             }
 
-            KeyValuePair<double, SceneObjectGroup>[] arry = grps.ToArray();
-            C5.Sorting.IntroSort<KeyValuePair<double, SceneObjectGroup>>(arry, 0, arry.Length, new DoubleComparer());
+            SendEntry[] arry = grps.ToArray();
+            C5.Sorting.IntroSort<SendEntry>(arry, 0, arry.Length, SendOrder.Comparer);
 
-            //Sort by distance here, so that we send the closest updates first
-            foreach (KeyValuePair<double, SceneObjectGroup> kvp in arry)
+            //Sorted by band (attached or seated, in front of the camera, the rest) and then by distance, so that we send the closest updates first; the client's queue keeps this order
+            foreach (SendEntry entry in arry)
             {
                 if (m_presence.Closed)
                 {
@@ -634,7 +654,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                     return;
                 }
 
-                SendGroupUpdate(kvp.Value, PrimUpdateFlags.FindBest);
+                SendGroupUpdate(entry.Group, PrimUpdateFlags.FindBest);
             }
         }
 
@@ -666,20 +686,6 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                 }
             }
             return hasBeenUpdated;
-        }
-
-        private class DoubleComparer : IComparer<KeyValuePair<double, SceneObjectGroup>>
-        {
-            public int Compare(KeyValuePair<double, SceneObjectGroup> x, KeyValuePair<double, SceneObjectGroup> y)
-            {
-                //ensure objects with avatars on them are shown first followed by everything else
-                if (x.Value.HasSittingAvatars && !y.Value.HasSittingAvatars)
-                {
-                    return -1;
-                }
-
-                return x.Key.CompareTo(y.Key);
-            }
         }
 
         /// <summary>

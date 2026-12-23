@@ -548,6 +548,8 @@ The viewer UDP connection. Throttle rates are bytes per second; the sample does 
 | --- | --- | --- |
 | `UseCulling` | `true` | Cull what a viewer cannot see when deciding which updates to send. |
 
+The objects a viewer is shown are sent in three bands, each nearest first: attachments and objects with a sitting avatar, then objects in front of the camera, then the rest. An object is in front of the camera when its bounding sphere (the centre of its bounding box and half the box's diagonal) holds the camera, or when the angle between the camera's at-axis and the direction to the box's centre, less the angle the sphere covers as seen from the camera, is at most 60 degrees. A viewer that has sent no camera direction yet has every object in front, so the order is distance alone. The order never withholds an object: what is sent is what the draw distance and the parcel rules select, and the viewer's queue keeps the order it was sent in. The 60 degrees is fixed and has no setting.
+
 ## [Cloud]
 
 | Key | Default | What it does |

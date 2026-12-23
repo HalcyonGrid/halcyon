@@ -96,12 +96,12 @@ namespace Halcyon.Region.Tests
             Land.UpdateLandObject(parcel.landData.LocalID, changed);
         }
 
-        /// <summary>A root avatar with a viewer at <paramref name="position"/>, fully in the region, as a logged-in resident is.</summary>
-        public Avatar AddAvatar(Vector3 position, string name = null)
+        /// <summary>A root avatar with a viewer at <paramref name="position"/>, fully in the region, as a logged-in resident is. With <paramref name="useCulling"/> its scene view picks what to send by the draw distance, as the region's does.</summary>
+        public Avatar AddAvatar(Vector3 position, string name = null, bool useCulling = false)
         {
             MockClientAPI viewer = new MockClientAPI { AgentId = UUID.Random(), Scene = Scene };
             ScenePresence presence = new ScenePresence(Scene, 256f, viewer) { UUID = viewer.AgentId, LocalId = m_nextLocalId++, IsChildAgent = false, Name = name ?? "Avatar " + m_nextLocalId };
-            typeof(ScenePresence).GetField("m_sceneView", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(presence, new SceneView(presence, false));
+            typeof(ScenePresence).GetField("m_sceneView", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(presence, new SceneView(presence, useCulling));
             presence.Appearance = new AvatarAppearance(viewer.AgentId);
             presence.AgentInRegion = AgentInRegionFlags.FullyInRegion;
             presence.RegisterToEvents();
