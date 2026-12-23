@@ -22,6 +22,8 @@ Section and key names are not case-sensitive. A value is looked up in layers, ea
    `-config_file`), `-config_master`, `-config_directory`, `-background`, `-console`, `-gui`, `-save_crashes`, `-crash_dir`,
    `-pidfile`, `-logconfig`, and the old names `-inifile`, `-inimaster`, `-inidirectory`. Nothing else can be set there.
 
+The sample, `bin/Halcyon.sample.toml`, is made to be the master file of layer 2 (the container images carry it as `/app/Halcyon.sample.toml`, and the Compose grid and the grids `halcyon-admin grid init` writes name it with `-config_master`): every example in it (a host, a URL, a connection string, a token, a name) is a comment, so that as a master file it gives each setting the default in the tables below. The few settings it does set are the ones whose default column says "the sample" (`startup_console_commands_file`, `shutdown_console_commands_file`, `OfflineMessageModule`, `OfflineMessageService`, `XmlRpcDebugEnabled`).
+
 A boolean may be written `true`/`false` (or, in a file that is still INI or on the command line, `yes`/`no`/`on`/`off`).
 A number that does not parse is reported and the default used. A `Halcyon.ini` is read with a warning through all of 10.x and is removed in 11.0:
 [configuration-migration.md](configuration-migration.md) explains the conversion (`Halcyon --convert-config`) and
@@ -123,7 +125,7 @@ Where this simulator listens and where the grid is.
 | `user_recv_key` | none | The key it expects from the user server. Optional, as above. |
 | `messaging_server_url` | `http://127.0.0.1:8006` | The messaging server; it uses the user server's keys. |
 | `asset_server_url` | none | The WHIP server, `whip://password@host:32700`. Leave unset and set `[Assets] LocalStoragePath` to keep assets on local disk (development). |
-| `shard` | `Production` | The value of `X-SecondLife-Shard` sent by `llHTTPRequest`. |
+| `shard` | `Production` | The value of `X-SecondLife-Shard` sent by `llHTTPRequest`, and of `llGetEnv("shard")`, which is `Halcyon` when it is unset. |
 | `user_agent` | not sent | The `User-Agent` `llHTTPRequest` sends. |
 | `remoteDataPort` | `0` | Port of a separate XML-RPC server for `llRemoteData` requests, started when the XML-RPC module is enabled. |
 | `proxy_url` | none | URL of a port proxy to register each region's port with. |
@@ -455,7 +457,7 @@ Which region module handles each kind of message. Setting a name other than the 
 | `InventoryTransferModule` | `InventoryTransferModule` | Inventory offers between users. |
 | `LureModule` | `LureModule` | Teleport offers. |
 | `PresenceModule` | `PresenceModule` | Presence reporting to the messaging server. |
-| `OfflineMessageModule` | `None` | `None` disables offline messages. With the module on, **exactly one** of `OfflineMessageService` and `OfflineMessageURL` must be set. |
+| `OfflineMessageModule` | `None` (the sample sets `OfflineMessageModule`) | `None` disables offline messages. With the module on, **exactly one** of `OfflineMessageService` and `OfflineMessageURL` must be set. |
 | `OfflineMessageService` | none (`http://127.0.0.1:8008` in the sample) | The base address of the built-in offline message service ([offline-messages/api.md](offline-messages/api.md)); the region calls JSON `store`, `claim` and `ack` under `/offline/v1/` with `Authorization: Bearer`. The packaged grid has it set (the sample), so a grid built from the sample and the Compose files has offline messages with no URL typed; a hand-written configuration with **neither** key stays off and the log says so once. Several copies: the address of the balancer. |
 | `OfflineMessageToken` | none | The service's token, **a secret**: set it in the environment (`HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`) or a `Halcyon.toml` of your own. `OfflineMessageService` without it: the module is off and one error names this key. Never logged, never in a URL. |
 | `OfflineMessageTimeoutSeconds` | `5` | How long a call to the service may take. A `store` is not retried (it is not idempotent), so a store that is slower than this tells the sender "Message not saved" and the row may still have been written. |
@@ -769,8 +771,8 @@ Groups, by the FlexiGroups module. **No setting is needed**: with no `[Groups]` 
 | `NativeProviderDBType` | `MySQL` | Database type for provider `Native`; `MySQL` is the only one, any other value stops the region. |
 | `NativeProviderConnString` | the core database | Its connection string. Unset or empty means `[Startup] core_connection_string`. |
 | `InviteTtlDays` | `90` | How long an invitation to join a group is good for, from the time it was sent (the same 90 days as the offline queue's system messages). An invitation older than this cannot be accepted ("This invitation has expired."), cannot be used to join, and is deleted: by the answer, and by a purge every region runs once at start-up and then daily (the same statement from any number of regions is safe). `0` keeps invitations for ever; a value that is negative, above 3650 (ten years) or unreadable means 90. |
-| `NoticeTtlDays` | `14` | How long a group notice is kept and shown, from when it was sent: 14 days is what the viewer's own notices dialog tells residents. `0` keeps notices for ever (a grid that wants them kept longer than 14 days sets `0` or a larger value). Above `0`, the notice list and a notice's detail ignore older notices and the same daily purge deletes them (the item a deleted notice carried stays in the group's inventory). A value that is negative or unreadable means the default, `14`; a value above 3650 (ten years) means 3650. A group also keeps at most 200 notices in all (the oldest goes when the 201st is added). The purge runs at start-up and then daily and deletes 500 rows at a time; the start-up log says which life is in force and whether it is the default, and the purge logs how many rows it removed. Notice ages are the database's clock. |
-| `XmlRpcDebugEnabled` | `true` with a `[Groups]` section, `false` without | Log group traffic on the console (chatty). |
+| `NoticeTtlDays` | `14` | How long a group notice is kept and shown, from when it was sent: 14 days is what the viewer's own notices dialog tells residents. `0` keeps notices for ever (a grid that kept them before 10.0 sets `0` or a larger value to keep them: see [upgrading.md](upgrading.md)). Above `0`, the notice list and a notice's detail ignore older notices and the same daily purge deletes them (the item a deleted notice carried stays in the group's inventory). A value that is negative or unreadable means the default, `14`; a value above 3650 (ten years) means 3650. A group also keeps at most 200 notices in all (the oldest goes when the 201st is added). The purge runs at start-up and then daily and deletes 500 rows at a time; the start-up log says which life is in force and whether it is the default, and the purge logs how many rows it removed. Notice ages are the database's clock. |
+| `XmlRpcDebugEnabled` | `true` with a `[Groups]` section, `false` without (the sample sets `false`) | Log group traffic on the console (chatty). |
 | `XmlRpcNoticesEnabled` | `true` | Group notices. |
 | `XmlRpcMessagingEnabled` | `true` | Group chat. |
 

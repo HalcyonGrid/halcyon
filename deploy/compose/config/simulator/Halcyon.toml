@@ -16,6 +16,9 @@ grid_server_url = "http://127.0.0.1:8001"
 user_server_url = "http://127.0.0.1:8002"
 messaging_server_url = "http://127.0.0.1:8006"
 
+# [SimulatorFeatures] MapImageServerURI and SearchServerURI stay unset: the grid has no map tile service and no search service, so the
+# regions announce neither to viewers. The same goes for [GridInfo] login (the regions' GridURL); the user server answers get_grid_info itself.
+
 # The user server reads this section (inventory storage is MySQL, the only kind); nothing to set.
 [Inventory]
 

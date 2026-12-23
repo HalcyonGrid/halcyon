@@ -103,6 +103,21 @@ namespace Halcyon.Configuration.Tests
         };
 
         /// <summary>
+        /// Examples the ini sample set live and the shipped sample shows commented out, so that the sample used as a master file (the Compose grid's) gives the
+        /// documented defaults and sets no address, token or connection string of its own. The values are still the ini sample's, in the comments.
+        /// </summary>
+        private static readonly HashSet<string> ExamplesCommentedOutOfTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Startup.storage_connection_string", "Startup.core_connection_string", "Startup.rdb_connection_template", "Startup.aperture_server_caps_token",
+            "Network.hostname", "Network.grid_server_url", "Network.user_server_url", "Network.messaging_server_url", "Network.asset_server_url", "Network.shard",
+            "Wind.wind_update_rate", "Trees.tree_density",
+            "GridInfo.login", "GridInfo.gridname", "GridInfo.gridnick",
+            "Profile.ProfileConnString",
+            "SimulatorFeatures.MapImageServerURI", "SimulatorFeatures.SearchServerURI",
+            "GuestModule.GuestRegionName",
+        };
+
+        /// <summary>
         /// Standalone mode is removed (ADR 0040): the sample's <c>[StandAlone]</c> section and its <c>[Modules]</c> section (which only chose the
         /// standalone user connector) are gone, and the library's three keys moved from <c>[StandAlone]</c> to <c>[Library]</c> with their values. The
         /// frozen ini sample is not edited.
@@ -149,7 +164,7 @@ namespace Halcyon.Configuration.Tests
 
                     IConfig other = toml.Configs[section.Name];
                     Assert.That(other, Is.Not.Null, name + ": section [" + section.Name + "]");
-                    string[] expected = section.GetKeys().Where(k => !RemovedFromTheSamples.Contains(section.Name + "." + k)).ToArray();
+                    string[] expected = section.GetKeys().Where(k => !RemovedFromTheSamples.Contains(section.Name + "." + k) && !ExamplesCommentedOutOfTheSamples.Contains(section.Name + "." + k)).ToArray();
                     Assert.That(other.GetKeys().Where(k => !AddedToTheSamples.Contains(section.Name + "." + k)), Is.EqualTo(expected), name + ": keys of [" + section.Name + "]");
                     foreach (string key in expected)
                     {

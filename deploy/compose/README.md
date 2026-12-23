@@ -313,7 +313,7 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
 - **Read-only root filesystems.** Every Halcyon container runs with `read_only: true`, `/tmp` as a tmpfs, `/config`
   mounted read-only from [config/](config/) and `/data` a named volume. Nothing is written anywhere else.
 - **Configuration.** The simulator reads `config/simulator/Halcyon.toml` on top of the sample that ships in the image
-  (`-config_master`), and each region is a file in `config/regions/`. Secrets and per-region values are
+  (`-config_master`; the sample's examples are comments, so what neither file nor the environment sets has its documented default), and each region is a file in `config/regions/`. Secrets and per-region values are
   `HALCYON__SECTION__KEY` environment variables. The grid servers' XML files stay XML (ADR 0018); a value that starts with
   `$` in them is read from the environment variable of that name, so the connection string and the key are in the
   compose file's environment and not in the XML.

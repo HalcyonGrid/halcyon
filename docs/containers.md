@@ -311,7 +311,7 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
 
 - **The simulator, the user server, Aperture, the inventory service and the offline message service** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
   top, so connection strings, keys and tokens need not be in a file. The Compose grid uses the sample that ships in the
-  image as the master file (`-config_master=/app/Halcyon.sample.toml`) and a short `Halcyon.toml` for what differs.
+  image as the master file (`-config_master=/app/Halcyon.sample.toml`) and a short `Halcyon.toml` for what differs. The sample sets no address, token or connection string (its examples are comments), so a setting that neither the `Halcyon.toml` nor the environment gives has its documented default: the regions announce no map tile or search address to a viewer unless one is set.
   Region definitions are `/config/Regions/*.toml`; a value that starts with `$` in them is read from that environment
   variable, which is how a region advertises the public host.
 - **The user, grid and messaging servers** keep their XML files in this release (ADR 0018), read from `/config`:
