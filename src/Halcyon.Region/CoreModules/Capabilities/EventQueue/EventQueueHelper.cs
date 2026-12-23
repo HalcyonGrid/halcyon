@@ -38,6 +38,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
     {
         private EventQueueHelper() {} // no construction possible, it's an utility class
 
+        private static byte[] uintToByteArray(uint value)
+        {
+            return new byte[] { (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value };
+        }
+
         private static byte[] ulongToByteArray(ulong uLongValue)
         {
             // Reverse endianness of RegionHandle
@@ -152,7 +157,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             info.Add("SimAccess", OSD.FromInteger(simAccess));
             info.Add("SimIP", OSD.FromBinary(regionExternalEndPoint.Address.GetAddressBytes()));
             info.Add("SimPort", OSD.FromInteger(regionExternalEndPoint.Port));
-            info.Add("TeleportFlags", OSD.FromULong(1L << 4)); // AgentManager.TeleportFlags.ViaLocation
+            info.Add("TeleportFlags", OSD.FromBinary(uintToByteArray(flags)));   // a U32 is four bytes, most significant first: the viewer keeps flying by IsFlying
 
             OSDArray infoArr = new OSDArray();
             infoArr.Add(info);
