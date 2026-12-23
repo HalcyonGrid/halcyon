@@ -326,6 +326,9 @@ namespace Halcyon.Region.Framework.Scenes
                     //This property doesn't work on rezzing, only on crossings or restarts
                     if ((fromStorage || fromCrossing) && sceneObject.RootPart.KeyframeAnimation != null)
                     {
+                        // A one-shot motion that ended was stored as playing by earlier regions, at a position past its keyframes: it is stopped, where the prim stands
+                        sceneObject.RootPart.KeyframeAnimation.RepairPosition();
+
                         if (sceneObject.RootPart.KeyframeAnimation.CurrentCommand == KeyframeAnimation.Commands.Play)
                         {
                             if (!fromStorage)

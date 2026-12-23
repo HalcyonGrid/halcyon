@@ -1992,11 +1992,13 @@ namespace Halcyon.Data.MySQL
                         prim.KeyframeAnimation.TimeList = new TimeSpan[0]; // repair it
                         prim.KeyframeAnimation.CurrentAnimationPosition = 0;
                     }
-                    else // Avoid reloading persisted data that has out-of-range errors (seen on IB5).
-                    if (prim.KeyframeAnimation.CurrentAnimationPosition >= prim.KeyframeAnimation.TimeList.Length)
+                    else
                     {
-                        m_log.ErrorFormat("[KeyframeAnimation]: Invalid current anim position {0} for '{1}' at {2}", prim.KeyframeAnimation.CurrentAnimationPosition, prim.Name, prim.AbsolutePosition);
-                        prim.KeyframeAnimation.CurrentAnimationPosition = 0;    // repair by starting over since it wrapped anyway
+                        // A one-shot motion that ended is stored by earlier regions as playing, past its last keyframe (before its first, in reverse): it is a stopped motion, and the prim stays where it is.
+                        // A loop or a ping-pong with a position outside the keyframes is put on the nearest one and runs on.
+                        int stored = prim.KeyframeAnimation.CurrentAnimationPosition;
+                        if (prim.KeyframeAnimation.RepairPosition())
+                            m_log.DebugFormat("[KeyframeAnimation]: Position {0} of {1} keyframes for '{2}' at {3} put back inside them", stored, prim.KeyframeAnimation.TimeList.Length, prim.Name, prim.AbsolutePosition);
                     }
                 }
             }

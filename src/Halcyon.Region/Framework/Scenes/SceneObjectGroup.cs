@@ -5280,6 +5280,8 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (animation != null)//This will happen if just the play command is being set
                     m_rootPart.KeyframeAnimation = animation;
+                else if (m_rootPart.KeyframeAnimation != null)
+                    m_rootPart.KeyframeAnimation.RepairPosition();   // a one-shot motion that ended is played again from its start
                 //Only have one at a time
                 m_scene.EventManager.OnFrame -= moveKeyframeMotion;
                 m_scene.EventManager.OnFrame += moveKeyframeMotion;
@@ -5292,8 +5294,8 @@ namespace Halcyon.Region.Framework.Scenes
                     m_rootPart.KeyframeAnimation.TimeLastTick = 0;
                     if (command == KeyframeAnimation.Commands.Stop)
                     {
-                        //Stop will reset the transformations while Pause does not
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition = 0;
+                        //Stop will reset the transformations while Pause does not, back to the motion's first keyframe (the last, in reverse)
+                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition = m_rootPart.KeyframeAnimation.StartPosition;
                         //Reset the time elapsed too so that we don't start in the middle of a move
                         m_rootPart.KeyframeAnimation.TimeElapsed = 0;
                     }
@@ -5311,7 +5313,9 @@ namespace Halcyon.Region.Framework.Scenes
                 if (m_scene.Frame % 2 != 0)
                     return;//Limit it to only running every two frames so that we don't send far too many updates
 
-                if (IsDeleted || m_rootPart.KeyframeAnimation == null || m_rootPart.KeyframeAnimation.TimeList.Length == 0)
+                // One animation for the whole frame: a script that sets a new motion meanwhile is taken up by the next frame
+                KeyframeAnimation animation = m_rootPart.KeyframeAnimation;
+                if (IsDeleted || animation == null || animation.TimeList == null || animation.TimeList.Length == 0)
                 {
                     //Remove it, as we don't have anything to do anymore
                     m_scene.EventManager.OnFrame -= moveKeyframeMotion;
@@ -5320,107 +5324,108 @@ namespace Halcyon.Region.Framework.Scenes
                 if (InTransit)
                     return;
 
-                if (m_rootPart.KeyframeAnimation.TimeLastTick == 0)
-                    m_rootPart.KeyframeAnimation.TimeLastTick = Environment.TickCount;
+                if (animation.TimeLastTick == 0)
+                    animation.TimeLastTick = Environment.TickCount;
 
-                // Range check added to avoid index out-of-range errors seen on Utopia Skye (and IB5, see R4198)
-                int animLen = m_rootPart.KeyframeAnimation.TimeList.Length;
-                if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition >= animLen)
+                // A position outside the keyframes is one a motion that ended, or content stored by an earlier region, left behind
+                if (animation.RepairPosition())
                 {
-                    m_log.ErrorFormat("[KeyframeAnimation]: Invalid current anim position {0} of {1} for '{2}' at {3}",
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition, animLen, m_rootPart.Name, m_rootPart.AbsolutePosition);
-                    m_rootPart.KeyframeAnimation.CurrentAnimationPosition = 0;    // repair by starting over since it wrapped anyway
-                    if (animLen < 1)
+                    m_log.DebugFormat("[KeyframeAnimation]: Position outside the keyframes for '{0}' at {1}", m_rootPart.Name, m_rootPart.AbsolutePosition);
+                    if (animation.CurrentCommand == KeyframeAnimation.Commands.Stop)
+                    {
+                        m_scene.EventManager.OnFrame -= moveKeyframeMotion;
+                        HasGroupChanged = true;
                         return;
+                    }
                 }
 
-                TimeSpan timeSpanForCurrentAnimation = m_rootPart.KeyframeAnimation.TimeList
-                    [m_rootPart.KeyframeAnimation.CurrentAnimationPosition];
+                TimeSpan timeSpanForCurrentAnimation = animation.TimeList[animation.CurrentAnimationPosition];
 
-                Vector3 positionTarget = m_rootPart.KeyframeAnimation.PositionList == null
-                                                ? Vector3.Zero
-                                                : m_rootPart.KeyframeAnimation.PositionList[
-                                                    m_rootPart.KeyframeAnimation.CurrentAnimationPosition];
-                Quaternion rotationTarget = m_rootPart.KeyframeAnimation.RotationList == null
-                                        ? Quaternion.Identity
-                                        : m_rootPart.KeyframeAnimation.RotationList[
-                                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition];
+                Vector3 positionTarget = animation.PositionAt(animation.CurrentAnimationPosition);
+                Quaternion rotationTarget = animation.RotationAt(animation.CurrentAnimationPosition);
 
                 //Add to time elapsed and figure out the progress of the move
                 int timeSinceEpoch = Environment.TickCount;
-                int timeSinceLastTick = timeSinceEpoch - m_rootPart.KeyframeAnimation.TimeLastTick;
-                m_rootPart.KeyframeAnimation.TimeElapsed += timeSinceLastTick;
-                m_rootPart.KeyframeAnimation.TimeLastTick = timeSinceEpoch;
-                float progress = Util.Clip(((float)m_rootPart.KeyframeAnimation.TimeElapsed) /
+                int timeSinceLastTick = timeSinceEpoch - animation.TimeLastTick;
+                animation.TimeElapsed += timeSinceLastTick;
+                animation.TimeLastTick = timeSinceEpoch;
+                float progress = Util.Clip(((float)animation.TimeElapsed) /
                     ((float)timeSpanForCurrentAnimation.TotalMilliseconds), 0f, 1f);
 
                 bool AllDoneMoving = false;
                 bool MadeItToCheckpoint = false;
 
-                bool isInReverse = m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Reverse;
-                if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.PingPong &&
-                    !m_rootPart.KeyframeAnimation.PingPongForwardMotion)
+                bool isInReverse = animation.CurrentMode == KeyframeAnimation.Modes.Reverse;
+                if (animation.CurrentMode == KeyframeAnimation.Modes.PingPong &&
+                    !animation.PingPongForwardMotion)
                     isInReverse = true;
 
                 //Determine whether we need to switch to the next checkpoint in the list
-                if (m_rootPart.KeyframeAnimation.TimeElapsed > timeSpanForCurrentAnimation.TotalMilliseconds)
+                if (animation.TimeElapsed > timeSpanForCurrentAnimation.TotalMilliseconds)
                 {
                     //The current move has finished, determine which transformation will need to be applied next
-                    if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Forward)
+                    if (animation.CurrentMode == KeyframeAnimation.Modes.Forward)
                     {
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition += 1;
-                        if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition ==
-                            m_rootPart.KeyframeAnimation.TimeList.Length)
+                        animation.CurrentAnimationPosition += 1;
+                        if (animation.CurrentAnimationPosition ==
+                            animation.TimeList.Length)
                         {
                             //All done moving...
                             AllDoneMoving = true;
                             m_scene.EventManager.OnFrame -= moveKeyframeMotion;
                         }
                     }
-                    else if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Reverse)
+                    else if (animation.CurrentMode == KeyframeAnimation.Modes.Reverse)
                     {
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition -= 1;
-                        if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition < 0)
+                        animation.CurrentAnimationPosition -= 1;
+                        if (animation.CurrentAnimationPosition < 0)
                         {
                             //All done moving...
                             AllDoneMoving = true;
                             m_scene.EventManager.OnFrame -= moveKeyframeMotion;
                         }
                     }
-                    else if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Loop)
+                    else if (animation.CurrentMode == KeyframeAnimation.Modes.Loop)
                     {
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition += 1;
-                        if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition ==
-                            m_rootPart.KeyframeAnimation.TimeList.Length)
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition = 0;
+                        animation.CurrentAnimationPosition += 1;
+                        if (animation.CurrentAnimationPosition ==
+                            animation.TimeList.Length)
+                            animation.CurrentAnimationPosition = 0;
                     }
-                    else if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.PingPong)
+                    else if (animation.CurrentMode == KeyframeAnimation.Modes.PingPong)
                     {
-                        if (m_rootPart.KeyframeAnimation.PingPongForwardMotion)
+                        if (animation.PingPongForwardMotion)
                         {
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition += 1;
-                            if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition ==
-                                m_rootPart.KeyframeAnimation.TimeList.Length)
+                            animation.CurrentAnimationPosition += 1;
+                            if (animation.CurrentAnimationPosition ==
+                                animation.TimeList.Length)
                             {
-                                m_rootPart.KeyframeAnimation.PingPongForwardMotion =
-                                    !m_rootPart.KeyframeAnimation.PingPongForwardMotion;
-                                m_rootPart.KeyframeAnimation.CurrentAnimationPosition = m_rootPart.KeyframeAnimation.TimeList.Length - 1;
+                                animation.PingPongForwardMotion =
+                                    !animation.PingPongForwardMotion;
+                                animation.CurrentAnimationPosition = animation.TimeList.Length - 1;
                             }
                         }
                         else
                         {
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition -= 1;
-                            if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition < 0)
+                            animation.CurrentAnimationPosition -= 1;
+                            if (animation.CurrentAnimationPosition < 0)
                             {
-                                m_rootPart.KeyframeAnimation.PingPongForwardMotion =
-                                    !m_rootPart.KeyframeAnimation.PingPongForwardMotion;
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition  = 0;
+                                animation.PingPongForwardMotion =
+                                    !animation.PingPongForwardMotion;
+                            animation.CurrentAnimationPosition  = 0;
                             }
                         }
                     }
-                    m_rootPart.KeyframeAnimation.TimeLastTick = Environment.TickCount;
-                    m_rootPart.KeyframeAnimation.TimeElapsed = 0;
+                    animation.TimeLastTick = Environment.TickCount;
+                    animation.TimeElapsed = 0;
                     MadeItToCheckpoint = true;
+
+                    if (AllDoneMoving)
+                    {
+                        // A motion that has run to its end is a stopped one, stored as such: a region that loads the prim does not run it again
+                        animation.Stop();
+                        HasGroupChanged = true;
+                    }
                 }
 
 
@@ -5431,7 +5436,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 //Now move and/or rotate the prim to the next position/angle
-                if (m_rootPart.KeyframeAnimation.PositionList != null && positionTarget != Vector3.Zero)
+                if (animation.PositionList != null && positionTarget != Vector3.Zero)
                 {
                     Vector3 _target_velocity = Vector3.Lerp(Vector3.Zero, positionTarget, progress);
                     if (MadeItToCheckpoint)
@@ -5441,17 +5446,17 @@ namespace Halcyon.Region.Framework.Scenes
                             if (AllDoneMoving)//If we're all done, make sure to kill the velocity so that it doesn't continue moving at all in the client
                                 m_rootPart.PhysActor.SetVelocity(Vector3.Zero, false);
                         }
-                        SetAbsolutePosition(m_rootPart.KeyframeAnimation.InitialPosition + positionTarget, false);
-                        m_rootPart.KeyframeAnimation.InitialPosition = m_rootPart.KeyframeAnimation.InitialPosition + positionTarget;
+                        SetAbsolutePosition(animation.InitialPosition + positionTarget, false);
+                        animation.InitialPosition = animation.InitialPosition + positionTarget;
                     }
                     else
                     {
                         if(m_rootPart.PhysActor != null)
                         {
-                            m_rootPart.PhysActor.SetVelocity(((m_rootPart.KeyframeAnimation.InitialPosition + _target_velocity) - AbsolutePosition) * -1f, false);
+                            m_rootPart.PhysActor.SetVelocity(((animation.InitialPosition + _target_velocity) - AbsolutePosition) * -1f, false);
                         }
                         if (!_target_velocity.ApproxEquals(Vector3.Zero, 0.001f))//Only send the update if we are actually moving
-                            SetAbsolutePosition(m_rootPart.KeyframeAnimation.InitialPosition + _target_velocity, false);
+                            SetAbsolutePosition(animation.InitialPosition + _target_velocity, false);
 
                         //If it is phantom, then an update never gets sent out for some reason
                         // even though SetAbsolutePosition is called. We also don't want to overdo
@@ -5461,18 +5466,18 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
 
-                if (m_rootPart.KeyframeAnimation.RotationList != null && rotationTarget != Quaternion.Identity)
+                if (animation.RotationList != null && rotationTarget != Quaternion.Identity)
                 {
-                    rotationTarget = m_rootPart.KeyframeAnimation.InitialRotation * rotationTarget;
+                    rotationTarget = animation.InitialRotation * rotationTarget;
                     if (MadeItToCheckpoint)
                     {
                         //Force set it to the right position, just to be sure
                         m_rootPart.UpdateRotation(rotationTarget);
-                        m_rootPart.KeyframeAnimation.InitialRotation = rotationTarget;
+                        animation.InitialRotation = rotationTarget;
                     }
                     else
                     {
-                        Quaternion newInterpolation = Quaternion.Slerp(m_rootPart.KeyframeAnimation.InitialRotation, rotationTarget, progress);
+                        Quaternion newInterpolation = Quaternion.Slerp(animation.InitialRotation, rotationTarget, progress);
                         newInterpolation = Quaternion.Normalize(newInterpolation);
                         m_rootPart.UpdateRotation(newInterpolation);
                     }
