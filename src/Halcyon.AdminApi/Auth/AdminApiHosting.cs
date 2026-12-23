@@ -124,8 +124,9 @@ namespace Halcyon.AdminApi.Auth
         /// <param name="terms">When given, <c>GET /v1/users/{id}/terms</c> (<c>users:read</c>, <see cref="Grid.UserTermsRoutes"/>) is served in the <c>users</c> group too: the user server holds the record of what an account accepted.</param>
         /// <param name="endWebSessions">When given, <c>DELETE /v1/users/{id}/web-sessions</c> (<c>sessions:write</c>, <see cref="Grid.WebSessionRoutes"/>) is served in the <c>users</c> group too: the login service keeps the browser sessions and says how many it ended.</param>
         /// <param name="passwordReset">When given, <c>POST</c> and <c>DELETE /v1/users/{id}/password-reset-code</c> (<c>users:write</c>, <see cref="Grid.PasswordResetRoutes"/>) are served in the <c>users</c> group too: the operator's code of the password reset.</param>
+        /// <param name="credentials">When given, <c>POST /v1/users/credentials:check</c> (<c>users:authenticate</c>, <see cref="CredentialsRoutes"/>) is served in the <c>users</c> group too: a website's password check, through the viewer login's own throttle.</param>
         /// <param name="logoff">When given, <c>POST /v1/users/{id}/logoff</c> (<c>sessions:write</c>, <see cref="Grid.LogoffRoutes"/>) is served in the <c>users</c> group too: the user server knows where an account is.</param>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null, Func<Guid, int> endWebSessions = null, Halcyon.Framework.Communications.Services.AccountTwoFactor twoFactor = null, Grid.PasswordResetControl passwordReset = null)
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null, Func<Guid, int> endWebSessions = null, Halcyon.Framework.Communications.Services.AccountTwoFactor twoFactor = null, Grid.PasswordResetControl passwordReset = null, CredentialsControl credentials = null)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
@@ -158,6 +159,10 @@ namespace Halcyon.AdminApi.Auth
                 // Password reset by the resident (ADR 0051 decisions 9 and 14): the operator's code, served where the accounts are and answering "off" on a grid with no channel configured.
                 if (passwordReset != null)
                     Grid.PasswordResetRoutes.Map(group, passwordReset);
+
+                // A website's password check (ADR 0052 point 4): the viewer login's own gate, throttle and two-factor rule behind a scope granted one by one.
+                if (credentials != null)
+                    CredentialsRoutes.Map(group, credentials);
             };
             // The look-alike policy of the names: the user layer's own guard when the process gave it one, the default (refuse) otherwise.
             MySQLNameStore nameStore = new MySQLNameStore(coreConnection);

@@ -6,6 +6,7 @@ using System.Text.Json;
 using Halcyon.Data;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Services;
 using Halcyon.Security;
 
 namespace Halcyon.Grid.UserServer.Modules
@@ -65,7 +66,7 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary>Whether the account cannot log in: blocked by either marker, or soft-deleted. A session is never made for it and one it had is over.</summary>
         public static bool IsBlockedOrDeleted(UserProfileData profile)
         {
-            return PasswordVerifier.IsBlocked(profile) || AccountRules.IsDeletedEmail(profile.ID.Guid, profile.Email);
+            return LoginService.IsBlockedOrDeleted(profile);
         }
 
         /// <summary>Whether a text has the shape of a value this service makes. A text that has not is never looked up.</summary>

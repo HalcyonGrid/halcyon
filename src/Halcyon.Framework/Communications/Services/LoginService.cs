@@ -1095,6 +1095,77 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
+        /// <summary>
+        /// The one function a sign-in on the grid pages and a website's password check (<c>POST /v1/users/credentials:check</c>, ADR 0052 point 4) both call, so that a fix to one is a fix to both. In this order: <see cref="CheckSignInPassword"/>
+        /// (the gate, the viewer throttle with its counters by account and by address, the password), the account read again from storage through <paramref name="users"/> (the cache lives for minutes), <see cref="IsBlockedOrDeleted"/>,
+        /// <see cref="LoginLevelAllows"/>, and <see cref="SecondFactorForSignIn"/>. Every reason to refuse is <see cref="SignInCheckOutcome.Refused"/> after the time of one password check, and a refusal that came before the account's row
+        /// was read spends the read of a row (an account that is not there), so a refusal costs what the read of a right password's does. An account that could not be read is <see cref="SignInCheckOutcome.Unavailable"/>. It does not
+        /// check a code, make a session or a token, count a login or write anything: what comes of the result is the caller's.
+        /// </summary>
+        /// <param name="users">The user layer the account is read from again; the page and the route pass the process's.</param>
+        public SignInCheck CheckSignIn(UserProfileManager users, string firstname, string lastname, string password, IPAddress address)
+        {
+            if (users == null)
+                throw new ArgumentNullException(nameof(users));
+
+            SignInPasswordResult result = CheckSignInPassword(firstname, lastname, password, address, out UserProfileData account);
+            if (result != SignInPasswordResult.Good)
+            {
+                // The rows a right password makes the answer read (the account's, then the second factor's) cost a little time that a wrong one does not: one read of a row that is not there is spent here, so a timer
+                // learns a little less. Only the account's row: it is the read every right password makes; the answer is the same whatever it finds.
+                SpendTheReadOfARow(users);
+                return new SignInCheck(result == SignInPasswordResult.LookupFailed ? SignInCheckOutcome.Unavailable : SignInCheckOutcome.Refused, account);
+            }
+
+            // The rest of what a viewer login refuses, after a right password. The account's row as the storage has it now.
+            UserProfileData fresh;
+            try
+            {
+                fresh = users.GetUserProfileFromStorage(account.ID);
+            }
+            catch (AccountLookupFailedException)
+            {
+                m_log.Warn("[LOGIN END]: The account of a sign-in could not be read after its password passed; the sign-in is refused.");
+                return new SignInCheck(SignInCheckOutcome.Unavailable, account);
+            }
+
+            if (fresh == null || IsBlockedOrDeleted(fresh) || !LoginLevelAllows(fresh))
+                return new SignInCheck(SignInCheckOutcome.Refused, fresh ?? account);
+
+            switch (SecondFactorForSignIn(fresh))
+            {
+                case SignInSecondFactor.None:
+                    return new SignInCheck(SignInCheckOutcome.Passed, fresh);
+                case SignInSecondFactor.Required:
+                    return new SignInCheck(SignInCheckOutcome.SecondFactorRequired, fresh);
+                default:
+                    return new SignInCheck(SignInCheckOutcome.Unavailable, fresh);
+            }
+        }
+
+        /// <summary>Whether the account cannot log in: blocked by either of the website toolkit's markers, or soft-deleted. A sign-in is never let through for it.</summary>
+        public static bool IsBlockedOrDeleted(UserProfileData account)
+        {
+            if (account == null)
+                throw new ArgumentNullException(nameof(account));
+            return PasswordVerifier.IsBlocked(account) || AccountRules.IsDeletedEmail(account.ID.Guid, account.Email);
+        }
+
+        /// <summary>The id of no account: a read for it finds nothing, and costs the storage the lookup a real one does.</summary>
+        private static readonly UUID s_noAccount = new UUID("00000000-0000-0000-0000-000000000001");
+
+        private static void SpendTheReadOfARow(UserProfileManager users)
+        {
+            try
+            {
+                users.GetUserProfileFromStorage(s_noAccount);
+            }
+            catch (AccountLookupFailedException)
+            {
+                // Nothing depends on it.
+            }
+        }
+
         /// <summary>Whether the grid's login level lets the account log in now (<see cref="MinLoginLevel"/>, the same rule the viewer login applies after the password).</summary>
         public bool LoginLevelAllows(UserProfileData account)
         {

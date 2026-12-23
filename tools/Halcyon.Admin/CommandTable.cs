@@ -15,6 +15,7 @@ namespace Halcyon.Admin
         /// <summary>Routes of the API that have no command, and why. The test fails for a route in neither list, and for an entry here that has gone from the API.</summary>
         public static readonly IReadOnlyDictionary<string, string> NoCommand = new Dictionary<string, string>
         {
+            ["POST /v1/users/credentials:check"] = "an operator checks no password by hand",
         };
 
         private const int MaxOffset = 100000;

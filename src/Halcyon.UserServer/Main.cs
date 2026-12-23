@@ -112,6 +112,7 @@ namespace Halcyon.Grid.UserServer
         /// <summary>[TwoFactor] (ADR 0051 decision 12): off unless <c>enabled</c>, and then the key it needs is read at start-up (no key, no start). The service exists only while it is on.</summary>
         private TwoFactorSettings m_twoFactorSettings;
         private Halcyon.Framework.Communications.Services.AccountTwoFactor m_twoFactor;
+        private Halcyon.Framework.Communications.Services.CredentialCheck m_credentialCheck;
         private Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch m_twoFactorWatch;
 
         /// <summary>[PasswordReset] (ADR 0051 decision 9): off unless <c>channels</c> names one. The store and the operator's code exist always (the admin routes answer "off" without a channel); the redeem service exists only while a channel is in force.</summary>
@@ -319,6 +320,13 @@ namespace Halcyon.Grid.UserServer
                     // Making or cancelling a code also clears the account's count of wrong tries.
                     Issue = (user, held, by) => m_passwordResetIssuer.Issue(user, held, by),
                     Cancel = (user, held) => m_passwordResetIssuer.Cancel(user, held),
+                },
+                // A website's password check (ADR 0052 point 4): the login's own gate, throttle and second factor (this copy's, read when asked), behind a scope granted one by one.
+                credentials: new Halcyon.AdminApi.Auth.CredentialsControl
+                {
+                    Enabled = () => m_credentialCheck.Enabled,
+                    Check = request => m_credentialCheck.Check(request),
+                    TrustedProxies = m_httpServer.TrustedProxies,
                 }));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
@@ -771,6 +779,8 @@ namespace Halcyon.Grid.UserServer
         {
             m_loginService = new UserLoginService(
                 m_userDataBaseService, new LibraryRootFolder(Cfg.LibraryXmlfile, Cfg.LibraryName), Cfg.MapServerURI, Cfg.ProfileServerURI, Cfg, Cfg.DefaultStartupMsg, new RegionProfileServiceProxy());
+            // A website's password check (ADR 0052 point 4) asks this login service's gate, throttle and second factor, whichever is set by the time it is asked.
+            m_credentialCheck = new Halcyon.Framework.Communications.Services.CredentialCheck(m_loginService, m_userDataBaseService);
         }
 
         protected virtual void PostInitializeModules()

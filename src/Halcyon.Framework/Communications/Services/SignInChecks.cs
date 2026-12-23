@@ -25,4 +25,26 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>The account's second factor cannot be looked at (a key that cannot be read, a store that does not answer, or this copy has the switch off while another copy's accounts have one): the sign-in is refused, never let in by the password alone.</summary>
         Unavailable,
     }
+
+    /// <summary>How <see cref="LoginService.CheckSignIn"/> came out: what the password and the account's state say, before any code of a second factor is looked at.</summary>
+    public enum SignInCheckOutcome
+    {
+        /// <summary>No: no such name, a wrong password, a blocked or deleted account, a login the grid's level refuses, a try a throttle or the gate refuses, counters that cannot be read. The caller gives them one answer.</summary>
+        Refused,
+
+        /// <summary>The account, or its second factor's state, could not be read (the user store did not answer, or this copy has the switch off over an account that has a second factor). Never "no such account", never a pass; nothing wrong was counted.</summary>
+        Unavailable,
+
+        /// <summary>The password is the account's, within every limit, the account may log in, and it has no second factor: the password is enough.</summary>
+        Passed,
+
+        /// <summary>As <see cref="Passed"/>, and the account has a confirmed second factor: a code or a recovery code must come before the sign-in counts.</summary>
+        SecondFactorRequired,
+    }
+
+    /// <summary>
+    /// What <see cref="LoginService.CheckSignIn"/> found. <paramref name="Account"/> is the account the name resolved to (null when none, or when the lookup failed): for a pass it is the row as storage has it now, for a refusal the row the
+    /// login found, for the caller's log and audit line only (an answer never tells it).
+    /// </summary>
+    public sealed record SignInCheck(SignInCheckOutcome Outcome, UserProfileData Account);
 }

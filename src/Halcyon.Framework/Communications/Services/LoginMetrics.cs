@@ -169,6 +169,39 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
+        /// <summary>
+        /// The outcomes of a website's password check (ADR 0052 point 4), a fixed list: <c>good</c> (a recovery code spent counts as good), <c>second_factor</c> (a right password and a missing or wrong code), <c>refused</c> (every other reason about
+        /// the account, said alike on purpose, and a field no visitor typed) and <c>unavailable</c> (an account or a second factor that could not be read).
+        /// </summary>
+        public static readonly string[] CredentialOutcomes = { "good", "second_factor", "refused", "unavailable" };
+
+        private static readonly TagList[] CredentialTags = Array.ConvertAll(CredentialOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
+
+        private static int s_complainedCredentials;
+
+        public static readonly Counter<long> CredentialChecks = Meter.CreateCounter<long>(
+            "halcyon.credentials.checks", "{check}", "Password checks of a website's account jobs, by outcome");
+
+        /// <summary>
+        /// Counts one password check under an outcome of <see cref="CredentialOutcomes"/>; a word that is not on the list is counted as <c>unavailable</c> (it is our fault, never a resident's), so no name, address, id or code
+        /// can become an attribute. Never throws (see <see cref="Record"/>).
+        /// </summary>
+        public static void RecordCredentialCheck(string outcome)
+        {
+            try
+            {
+                int index = Array.IndexOf(CredentialOutcomes, outcome);
+                if (index < 0)
+                    index = Array.IndexOf(CredentialOutcomes, "unavailable");
+                CredentialChecks.Add(1, CredentialTags[index]);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedCredentials, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Counting a password check failed ({0}).", e.GetType().Name);
+            }
+        }
+
         public static readonly Counter<long> Logouts = Meter.CreateCounter<long>(
             "halcyon.logouts", "{logout}", "Agents logged off");
 

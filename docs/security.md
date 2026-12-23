@@ -464,6 +464,19 @@ its `passwordHash` is a random placeholder. That is on purpose: the old hash is 
 needs to check a password should ask the account API (ADR 0020, not part of this release yet) or send the login to the grid.
 The same goes for a script that reads `passwordHash` to compare with a hash it computed.
 
+## The password check of a website
+
+A website may ask the grid whether a resident's name and password are right (`POST /v1/users/credentials:check`, [admin-api.md](admin-api.md#the-password-check), [ADR 0052](adr/0052-a-websites-account-jobs-through-the-admin-api.md) point 4). The route is a way to guess passwords, so what it is allowed to do is narrow, and a leaked token for it is bounded by these rules:
+
+- **The scope is granted one by one.** `users:authenticate` is in no role template, `administrator` included, and `last_holder` does not guard it. Only a website's own account holds it, given on purpose; an administrator cannot check passwords with their own login unless they were given it, and cannot take over an account that holds it (the takeover rule asks the caller to hold what the account holds).
+- **The check goes through the viewer login's limits**, not limits of its own: the same counters by account and address, the same gate of logins being checked at once and the same Argon2id cost, so a guess through a token costs what a guess through a viewer costs, and a leaked token gives no faster way in than the login screen. The address counted is the one the website passes, so a website that sends the same address for every resident (its own) puts all of them in one bucket; the API warns about that at most once an hour per token.
+- **Every refusal is one body**, `{"result": "refused"}`, after the time of one check: an unknown name, a wrong password, a blocked or deleted account, a try over a limit and a locked second factor are not told apart, so the answer cannot tell a token holder which names exist. A right password is the only thing the route reveals, and only for the resident whose password it is.
+- **A password alone is never enough for an account with a second factor**: the route answers `second_factor` and looks at a code only after the password is right, under the viewer's limits and lock.
+- **It gives no access**: no token, no session, no scope, and an administrator account is answered like any other with the answer `good` and nothing more.
+- **It is counted** in a rate class of its own (`rate_limit_authenticate_per_minute`, 120 per creator and minute, a check counted whatever its answer), audited (`op user.credentials-check`, one outcome word and the account's id, never the name, password, code or address) and measured (`halcyon.credentials.checks`, [metrics.md](metrics.md)). A request is not stored anywhere, and `Idempotency-Key` is ignored.
+
+**Ending a leaked token.** Revoke every token of the website's account with `POST /v1/tokens/revoke-all?user=<its account id>` (`tokens:admin`; it ends the service tokens the account made too). That alone does not stop the account logging in again, because its password still works. To take the scope away, on the server run `hc-database --access-remove users:authenticate --account "First Last" ...`; the removal revokes the account's tokens and the API's processes pick it up within about ten seconds. An administrator who does not hold `users:authenticate` cannot remove it, block the account or set its password through the API (the takeover rule), which is on purpose: the scope cannot be lifted off a website by anyone who could not also use it. Change the website account's password afterwards if it may have leaked too.
+
 ## What is never logged
 
 No password, login secret, hash, salt or placeholder is written to a log, an exception message or an error response; the tests

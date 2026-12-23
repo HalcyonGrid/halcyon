@@ -56,11 +56,14 @@ namespace Halcyon.AdminApi.Operations
         /// <summary>No <c>[PasswordReset] channels</c> is configured: no password reset code is made or removed (<c>409</c>).</summary>
         public const string PasswordResetOff = "password_reset_off";
 
+        /// <summary>The viewer login's throttle is off (<c>[Security] throttle_viewer_logins = false</c>), so the password check is off: with no throttle it would be unlimited (<c>409</c>).</summary>
+        public const string PasswordCheckOff = "password_check_off";
+
         /// <summary>Every code above, for the documentation test.</summary>
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound, ObjectNotFound,
-            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, WindDisabled, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning, PasswordResetOff,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, WindDisabled, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning, PasswordResetOff, PasswordCheckOff,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

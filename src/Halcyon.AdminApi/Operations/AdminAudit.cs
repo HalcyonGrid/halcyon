@@ -69,6 +69,25 @@ namespace Halcyon.AdminApi.Operations
             }
         }
 
+        /// <summary>
+        /// An audit line whose outcome is a word of the route's own closed set (the password check's <c>good</c>, <c>good-recovery-code</c>, <c>second-factor</c>, <c>refused</c> and <c>unavailable</c>, ADR 0052 point 4) in place of
+        /// <see cref="AuditOutcome"/>; the same line otherwise. <paramref name="target"/> is an account's id or <c>-</c>. The outcome is checked against the same closed character set as an operation and a target, so no request field can forge a line.
+        /// </summary>
+        public static void WriteWord(PrincipalDocument principal, string op, string target, string outcome)
+        {
+            try
+            {
+                string who = principal == null
+                    ? "user - token - kind -"
+                    : "user " + principal.UserId.ToString("D") + " token " + principal.TokenId + " kind " + principal.Kind.ToString().ToLowerInvariant();
+                m_log.Info("[ADMIN-API] " + who + " op " + Word(op) + " target " + Word(target) + " outcome " + Word(outcome) + " job -");
+            }
+            catch (Exception)
+            {
+                // An audit line is never worth failing an operation for.
+            }
+        }
+
         private static string Word(string value)
         {
             return value != null && s_word.IsMatch(value) ? value : "(invalid)";

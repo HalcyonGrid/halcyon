@@ -138,6 +138,7 @@ namespace Halcyon.Admin.Tests
                     Halcyon.AdminApi.Grid.WebSessionRoutes.Map(group, user => 0);
                     Halcyon.AdminApi.Grid.TwoFactorRoutes.Map(group, new Halcyon.AdminApi.Grid.TwoFactorControl { Read = user => null, Lacking = (user, held) => null, Reset = user => false, ForgetComputers = user => 0, ConfirmedAccounts = () => System.Array.Empty<System.Guid>() });
                     Halcyon.AdminApi.Grid.PasswordResetRoutes.Map(group, new Halcyon.AdminApi.Grid.PasswordResetControl { Enabled = () => true, Issue = (user, held, by) => null, Cancel = (user, held) => null });
+                    Halcyon.AdminApi.Auth.CredentialsRoutes.Map(group, new Halcyon.AdminApi.Auth.CredentialsControl { Enabled = () => true, Check = request => null });
                 }));
             // The grid's settings: the user server's (login, the two lists) and the grid server's (registration) are one group named grid, each serving its own routes; every route is described here.
             groups.Add(Halcyon.AdminApi.Grid.GridRoutes.Group("test-9000",

@@ -83,35 +83,15 @@ namespace Halcyon.Grid.UserServer.Modules
             if (String.IsNullOrEmpty(first) || last == null || first.Length > NameBound || last.Length > NameBound || password.Length > PasswordBound)
                 return Refused();
 
-            SignInPasswordResult result = m_login.CheckSignInPassword(first, AccountRules.StoredLastName(last), password, address, out UserProfileData account);
-            if (result != SignInPasswordResult.Good)
+            // One function for the page and a website's password check (LoginService.CheckSignIn): the gate, the viewer throttle, the password, the account read again, a blocked or deleted account, the grid's login level and the second factor's state.
+            // Every way it can say no is `refused` here, after the time of a password check.
+            SignInCheck check = m_login.CheckSignIn(m_users, first, AccountRules.StoredLastName(last), password, address);
+            switch (check.Outcome)
             {
-                // The rows a right password makes the answer read (the account's, then the second factor's) cost a little time that a wrong one does not: one read of a row that is not there is spent here, so a timer
-                // learns a little less. Only the account's row: it is the read every right password makes; the answer is the same whatever it finds.
-                SpendTheReadOfARow();
-                return Refused();
-            }
-
-            // The rest of what a viewer login refuses, after a right password, answered as every other refusal is. The account's row as the storage has it now: the cache lives for minutes.
-            UserProfileData fresh;
-            try
-            {
-                fresh = m_users.GetUserProfileFromStorage(account.ID);
-            }
-            catch (AccountLookupFailedException)
-            {
-                m_log.Warn("[WEBSESSION]: The account of a sign-in on the pages could not be read after its password passed; the sign-in is refused.");
-                return Refused();
-            }
-            if (fresh == null || WebSessionRules.IsBlockedOrDeleted(fresh) || !m_login.LoginLevelAllows(fresh))
-                return Refused();
-
-            switch (m_login.SecondFactorForSignIn(fresh))
-            {
-                case SignInSecondFactor.None:
-                    return OpenSession(fresh.ID.Guid);
-                case SignInSecondFactor.Required:
-                    string step = m_sessions.PutSignInStep(fresh.ID.Guid, WebSessionRules.SignInStepTries, binding);
+                case SignInCheckOutcome.Passed:
+                    return OpenSession(check.Account.ID.Guid);
+                case SignInCheckOutcome.SecondFactorRequired:
+                    string step = m_sessions.PutSignInStep(check.Account.ID.Guid, WebSessionRules.SignInStepTries, binding);
                     if (step == null)
                         return new AccountServiceAnswer(500, "error", null);
                     return new AccountServiceAnswer(200, "second_factor", new Dictionary<string, object> { ["step"] = step });
@@ -185,21 +165,6 @@ namespace Halcyon.Grid.UserServer.Modules
                     // NotOn (turned off between two reads: nothing is let in on a guess that it stays so), Unreadable and Unavailable.
                     m_log.ErrorFormat("[WEBSESSION]: The second factor of account {0} could not be checked on the pages ({1}); the sign-in is refused.", account.ID.Guid, check.Outcome);
                     return Refused();
-            }
-        }
-
-        /// <summary>The id of no account: a read for it finds nothing, and costs the storage the lookup a real one does.</summary>
-        private static readonly LibreMetaverse.UUID NoAccount = new LibreMetaverse.UUID("00000000-0000-0000-0000-000000000001");
-
-        private void SpendTheReadOfARow()
-        {
-            try
-            {
-                m_users.GetUserProfileFromStorage(NoAccount);
-            }
-            catch (AccountLookupFailedException)
-            {
-                // Nothing depends on it.
             }
         }
 

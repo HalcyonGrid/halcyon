@@ -255,22 +255,31 @@ namespace Halcyon.AdminApi.Operations
         /// A read: counted against the <see cref="RateClass.Read"/> limit of the administrator (429 past it), and nothing else (reads are not audited: they
         /// change nothing, and a poll every few seconds would drown the audit line of an operation).
         /// </summary>
-        public async Task<IResult> ReadAsync(HttpContext context, Func<Task<IResult>> read)
+        public Task<IResult> ReadAsync(HttpContext context, Func<Task<IResult>> read)
+        {
+            return CountedAsync(context, RateClass.Read, read);
+        }
+
+        /// <summary>
+        /// A route that is counted against a rate class and is neither an operation nor audited by this path (<see cref="ReadAsync"/>; the password check, which writes its own audit line with the outcomes of its own and ignores the
+        /// <c>Idempotency-Key</c>): 429 with <c>Retry-After</c> past the limit of <paramref name="rate"/>, the API's usual 503 while the store that holds the counts is away, otherwise <paramref name="work"/>.
+        /// </summary>
+        public async Task<IResult> CountedAsync(HttpContext context, RateClass rate, Func<Task<IResult>> work)
         {
             PrincipalDocument principal = context.Principal();
             if (principal == null)
-                throw new InvalidOperationException("A read route needs a token (RequireScope).");
+                throw new InvalidOperationException("A counted route needs a token (RequireScope).");
 
             try
             {
-                (bool allowed, TimeSpan retryAfter) = await Count(principal, RateClass.Read);
+                (bool allowed, TimeSpan retryAfter) = await Count(principal, rate);
                 if (!allowed)
                 {
                     context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                     return OperationErrors.Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many requests of this kind; try again after the time in Retry-After.");
                 }
 
-                return await read();
+                return await work();
             }
             catch (Exception e) when (IsStoreFailure(e))
             {
