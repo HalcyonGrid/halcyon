@@ -22,6 +22,6 @@ What the region did when a one-shot motion ended: it stopped moving the prim and
 
 ## Consequences
 
-- A region that restarts leaves every finished one-shot motion where it is, and runs loops and ping-pongs on. A motion cut off part way runs on to its end, as before.
+- A region that restarts leaves every finished one-shot motion where it is, and runs loops and ping-pongs on. A motion cut off part way runs on to its end from where it was in its keyframe: the region that loads it starts the motion's clock again, so the time it was down is not run on the motion.
 - Rows that earlier regions wrote with a finished motion still playing are repaired when they load, with no migration.
 - A region of 10.0.x that loads a row of this release finds a stopped motion and leaves it alone.

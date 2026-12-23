@@ -329,6 +329,10 @@ namespace Halcyon.Region.Framework.Scenes
                         // A one-shot motion that ended was stored as playing by earlier regions, at a position past its keyframes: it is stopped, where the prim stands
                         sceneObject.RootPart.KeyframeAnimation.RepairPosition();
 
+                        // The stored tick is the clock of the process that stored the motion: the first frame here starts the clock again, so the time
+                        // between is not run on the motion and it carries on from where it was in its keyframe
+                        sceneObject.RootPart.KeyframeAnimation.TimeLastTick = 0;
+
                         if (sceneObject.RootPart.KeyframeAnimation.CurrentCommand == KeyframeAnimation.Commands.Play)
                         {
                             if (!fromStorage)

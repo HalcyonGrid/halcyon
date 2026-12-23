@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Halcyon.Framework;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Testing;
@@ -208,7 +209,6 @@ namespace Halcyon.Region.Tests
                 for (int i = 0; i < 100 && animation.CurrentAnimationPosition < 1; i++)
                     Step(m_scene, 1);
                 Assert.That(animation.CurrentAnimationPosition, Is.EqualTo(1), "the setup: cut off with two keyframes to go");
-                animation.TimeLastTick = 0;   // as a pause leaves it, so the time the region was down does not count
 
                 SceneObjectGroup restarted = Restart(m_scene, group, Persisted(animation));
                 Step(m_scene, 20 + 8 * Keyframes);
@@ -228,7 +228,6 @@ namespace Halcyon.Region.Tests
                 SceneObjectGroup group = Prim();
                 KeyframeAnimation animation = Play(group, mode, Keyframes);
                 Step(m_scene, 12);   // part way, a loop never has an end
-                animation.TimeLastTick = 0;
 
                 SceneObjectGroup restarted = Restart(m_scene, group, Persisted(animation));
                 Vector3 before = restarted.AbsolutePosition;
@@ -236,6 +235,42 @@ namespace Halcyon.Region.Tests
 
                 Assert.That(restarted.RootPart.KeyframeAnimation.CurrentCommand, Is.EqualTo(KeyframeAnimation.Commands.Play), "a loop is still playing");
                 Assert.That((restarted.AbsolutePosition - before).Length(), Is.GreaterThan(0.05f), "and it moves");
+                AssertNoSign(log);
+            }
+        }
+
+        /// <summary>
+        /// A motion stored part way through its first keyframe: keyframes of ten seconds, a quarter of the first one run, and the clock of the process that
+        /// stored it some way from this one's.
+        /// </summary>
+        private static KeyframeAnimation StoredPartWay(SceneObjectGroup group, KeyframeAnimation.Modes mode, int storedTickFromNow)
+        {
+            KeyframeAnimation stored = Animation(group, mode, Keyframes);
+            stored.TimeList = Enumerable.Repeat(TimeSpan.FromSeconds(10), Keyframes).ToArray();
+            stored.CurrentCommand = KeyframeAnimation.Commands.Play;
+            stored.TimeElapsed = 2500;
+            stored.TimeLastTick = unchecked(Environment.TickCount + storedTickFromNow);
+            return stored;
+        }
+
+        [TestCase(KeyframeAnimation.Modes.Forward, -3600000, TestName = "AMotionStoredAnHourAgoCarriesOnFromWhereItWas")]
+        [TestCase(KeyframeAnimation.Modes.Forward, 3600000, TestName = "AMotionStoredByAHostWhoseClockWasAheadCarriesOnFromWhereItWas")]
+        [TestCase(KeyframeAnimation.Modes.Forward, int.MinValue, TestName = "AMotionStoredWithItsClockHalfAWrapAwayCarriesOnFromWhereItWas")]
+        [TestCase(KeyframeAnimation.Modes.Loop, -3600000, TestName = "ALoopStoredAnHourAgoCarriesOnFromWhereItWas")]
+        [TestCase(KeyframeAnimation.Modes.PingPong, 3600000, TestName = "APingPongStoredByAHostWhoseClockWasAheadCarriesOnFromWhereItWas")]
+        public void AMotionCutOffByARestartCarriesOnFromWhereItWas(KeyframeAnimation.Modes mode, int storedTickFromNow)
+        {
+            using (KeyframedMotionKit.Log log = new KeyframedMotionKit.Log())
+            {
+                SceneObjectGroup group = Prim();
+                SceneObjectGroup restarted = Restart(m_scene, group, Persisted(StoredPartWay(group, mode, storedTickFromNow)));
+                Step(m_scene, 8);
+
+                KeyframeAnimation animation = restarted.RootPart.KeyframeAnimation;
+                Assert.That(animation.CurrentAnimationPosition, Is.EqualTo(0), "the time the region was down is not run on the motion: it is still on its first keyframe");
+                Assert.That(restarted.AbsolutePosition.X, Is.GreaterThan(Along(0.25f).X + 0.001f), "it carries on from a quarter of the way along that keyframe");
+                Assert.That(restarted.AbsolutePosition.X, Is.LessThan(Along(0.5f).X), "and has not jumped ahead");
+                Assert.That(animation.CurrentCommand, Is.EqualTo(KeyframeAnimation.Commands.Play));
                 AssertNoSign(log);
             }
         }
