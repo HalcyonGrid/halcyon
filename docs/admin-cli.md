@@ -129,6 +129,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `user forget-computers USER` | `DELETE /v1/users/{id}/remembered-computers`: forgets the computers the account asked the grid to remember; the second factor stays | `users:write` |
 | `user password-stats` | `GET /v1/users/password-stats` | `users:read` |
 | `user passwd USER` | `PUT /v1/users/{id}/password` | `users:write` |
+| `user rename USER --first NAME [--last NAME] [--allow-reserved-name]` | `PUT /v1/users/{id}/name` (the user server): renames an account; a last name left out makes it a single-name account. A name another account has is refused, as is a look-alike of one or a reserved pattern (one message for both; `--allow-reserved-name` needs `names:override`). The old name stays reserved for the account, so nobody else can take it. Refused while the account is logged in (`agent logoff` first) or deleted; ends no token. Prints `changed`, the names as stored and the full name. See [Changes to an account](admin-api.md#changes-to-an-account) | `users:write` |
 | `user block USER`, `user unblock USER`, `user delete USER` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |
 | `region create --name N --location-x X --location-y Y --internal-port P --external-host H --owner-id USER [...]` | `POST /v1/regions` | `regions:write` |
 | `region list [--name N]`, `region show ID`, `region by-port PORT [--host H] [--xml]` | `GET /v1/regions...` | `regions:read` (`by-port` also `region:self`) |

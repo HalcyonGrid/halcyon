@@ -83,6 +83,48 @@ namespace Halcyon.Testing
             }
         }
 
+        public override bool ClaimNew(NameSet set, IReadOnlyList<string> keys, string ownerId, out IReadOnlyList<string> claimed)
+        {
+            lock (m_lock)
+            {
+                Touch();
+                claimed = Array.Empty<string>();
+                if (ClaimsFail)
+                    throw new InvalidOperationException("Table 'name_skeletons' doesn't exist.");
+                if (keys.Any(k => m_keys.TryGetValue((set, HashOf(k)), out string holder) && holder != ownerId))
+                    return false;
+
+                List<string> fresh = new List<string>();
+                foreach (string hash in keys.Select(HashOf).Distinct(StringComparer.Ordinal))
+                {
+                    if (m_keys.ContainsKey((set, hash)))
+                        continue;
+                    m_keys[(set, hash)] = ownerId;
+                    m_recorded[(set, hash)] = UnixNow();
+                    fresh.Add(hash);
+                }
+
+                claimed = fresh;
+                return true;
+            }
+        }
+
+        public override void ReleaseKeys(NameSet set, string ownerId, IReadOnlyList<string> hashes)
+        {
+            lock (m_lock)
+            {
+                Touch();
+                foreach (string hash in hashes.Distinct(StringComparer.Ordinal))
+                {
+                    if (m_keys.TryGetValue((set, hash), out string holder) && holder == ownerId)
+                    {
+                        m_keys.Remove((set, hash));
+                        m_recorded.Remove((set, hash));
+                    }
+                }
+            }
+        }
+
         public override void Release(NameSet set, string ownerId)
         {
             lock (m_lock)

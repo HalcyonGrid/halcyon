@@ -133,6 +133,7 @@ namespace Halcyon.Admin.Tests
                 group =>
                 {
                     AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable));
+                    AccountChangeRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable), new Halcyon.Framework.Names.NameGuard(new MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NamePolicySettings()));
                     Halcyon.AdminApi.Grid.LogoffRoutes.Map(group, (user, message) => Halcyon.AdminApi.Grid.LogoffResult.Done);
                     Halcyon.AdminApi.Grid.UserTermsRoutes.Map(group, user => null);
                     Halcyon.AdminApi.Grid.WebSessionRoutes.Map(group, user => 0);

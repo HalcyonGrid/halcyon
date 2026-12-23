@@ -179,6 +179,29 @@ namespace Halcyon.Framework.Names
         /// </summary>
         public NameVerdict Admit(NameSet set, string name, string ownerId, bool allowReserved = false)
         {
+            return AdmitWith(set, name, ownerId, allowReserved, keys => m_store.TryClaim(set, keys, ownerId));
+        }
+
+        /// <summary>
+        /// The claim of an account that already holds keys (a rename, ADR 0052 point 5): the check and the claim of <see cref="Admit"/>, except that a key the owner holds already is no clash (an account is no look-alike of its own
+        /// old name) and is not claimed again. <paramref name="claimed"/> is the hashes of the keys this call recorded: a refusal or failure afterwards passes them to <see cref="ReleaseKeys"/>, which frees those and
+        /// no others, so the old name's keys stay with the account.
+        /// </summary>
+        public NameVerdict AdmitAdditional(NameSet set, string name, string ownerId, out IReadOnlyList<string> claimed, bool allowReserved = false)
+        {
+            IReadOnlyList<string> recorded = Array.Empty<string>();
+            NameVerdict verdict = AdmitWith(set, name, ownerId, allowReserved, keys =>
+            {
+                bool ok = m_store.ClaimNew(set, keys, ownerId, out IReadOnlyList<string> fresh);
+                recorded = fresh ?? Array.Empty<string>();
+                return ok;
+            });
+            claimed = recorded;
+            return verdict;
+        }
+
+        private NameVerdict AdmitWith(NameSet set, string name, string ownerId, bool allowReserved, Func<IReadOnlyList<string>, bool> claim)
+        {
             if (!IsSkeletonSet(set))
                 throw new ArgumentOutOfRangeException(nameof(set), "Accounts and groups are kept in the table; regions and estates are compared in memory (CheckSet).");
             if (m_settings.Mode == ConfusablesMode.Off)
@@ -190,14 +213,21 @@ namespace Halcyon.Framework.Names
             else if (!allowReserved && IsReserved(name))
                 verdict = NameVerdict.Reserved;
             else
-                verdict = m_store.TryClaim(set, ConfusableSkeleton.Keys(name), ownerId) ? NameVerdict.Allowed : NameVerdict.Lookalike;
+                verdict = claim(ConfusableSkeleton.Keys(name)) ? NameVerdict.Allowed : NameVerdict.Lookalike;
 
             // A reserved name in warn mode is let through: it is claimed like any other, so its look-alikes are still seen.
             if (verdict == NameVerdict.Reserved && m_settings.Mode == ConfusablesMode.Warn && Fits(name))
-                m_store.TryClaim(set, ConfusableSkeleton.Keys(name), ownerId);
+                claim(ConfusableSkeleton.Keys(name));
 
             Report(set, verdict, ownerId);
             return verdict;
+        }
+
+        /// <summary>Forgets exactly these keys (hashes, as <see cref="AdmitAdditional"/> returned them) of the owner in the set: a rename that did not finish. The owner's other keys stay. Off: nothing was recorded.</summary>
+        public void ReleaseKeys(NameSet set, string ownerId, IReadOnlyList<string> claimed)
+        {
+            if (m_settings.Mode != ConfusablesMode.Off && claimed != null && claimed.Count > 0)
+                m_store.ReleaseKeys(set, ownerId, claimed);
         }
 
         /// <summary>Forgets what the owner holds in the set: a creation that did not finish, a group that is gone. Off: nothing was recorded.</summary>

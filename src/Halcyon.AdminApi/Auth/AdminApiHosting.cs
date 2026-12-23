@@ -131,9 +131,15 @@ namespace Halcyon.AdminApi.Auth
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
 
+            // The look-alike policy of the names: the user layer's own guard when the process gave it one, the default (refuse) otherwise.
+            MySQLNameStore nameStore = new MySQLNameStore(coreConnection);
+            NameGuard guard = users?.Names ?? new NameGuard(nameStore, new NamePolicySettings());
+
             Action<RouteGroupBuilder> accountRoutes = users == null ? null : group =>
             {
                 AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
+                // What an account is (ADR 0052 point 5): its name now, and the routes that share its rules after it.
+                AccountChangeRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection), guard);
                 if (logoff != null)
                     Grid.LogoffRoutes.Map(group, logoff);
                 if (terms != null)
@@ -164,10 +170,6 @@ namespace Halcyon.AdminApi.Auth
                 if (credentials != null)
                     CredentialsRoutes.Map(group, credentials);
             };
-            // The look-alike policy of the names: the user layer's own guard when the process gave it one, the default (refuse) otherwise.
-            MySQLNameStore nameStore = new MySQLNameStore(coreConnection);
-            NameGuard guard = users?.Names ?? new NameGuard(nameStore, new NamePolicySettings());
-
             List<AdminApiRouteGroup> groups = AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes)
                 .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection), guard) })
                 .ToList();

@@ -123,6 +123,12 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>The name looks like another of its set or matches a reserved pattern: one code and one message for both, that names neither the rule, the pattern nor the name that matched.</summary>
         public const string NameUnavailable = "name_unavailable";
 
+        /// <summary>An account change on a soft-deleted account (<c>409</c>, ADR 0052 point 5): undo the delete first.</summary>
+        public const string UserDeleted = "user_deleted";
+
+        /// <summary>A rename of an account that is logged in (<c>409</c>, ADR 0052 point 5): log it off first.</summary>
+        public const string UserOnline = "user_online";
+
         // The names routes.
         public const string PatternExists = "pattern_exists";
         public const string PatternListFull = "pattern_list_full";

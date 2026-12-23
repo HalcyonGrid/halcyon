@@ -261,6 +261,17 @@ namespace Halcyon.Framework.Communications
             return new AccountCreationResult { Outcome = AccountCreationOutcome.Created, FirstName = first, LastName = last };
         }
 
+        /// <summary>
+        /// The names of a new account, or of an account that is renamed (ADR 0052 point 5), read by the one rule: composed to NFC, 1 to 32 characters each from the identifier profile, a last name left out or empty the placeholder
+        /// <c>Resident</c>, and <c>Resident</c> in other letters refused. <see cref="AccountCreationOutcome.Created"/> when they pass (then <paramref name="firstName"/> and <paramref name="lastName"/> are what is stored), otherwise
+        /// <see cref="AccountCreationOutcome.BadFirstName"/> or <see cref="AccountCreationOutcome.BadLastName"/>. Nothing is looked up.
+        /// </summary>
+        public static AccountCreationOutcome ReadNames(string typedFirst, string typedLast, out string firstName, out string lastName)
+        {
+            AccountCreationResult bad = NormaliseNames(typedFirst, typedLast, out firstName, out lastName);
+            return bad == null ? AccountCreationOutcome.Created : bad.Outcome;
+        }
+
         /// <summary>The names composed to NFC and held to the rules; null when they pass.</summary>
         private static AccountCreationResult NormaliseNames(string typedFirst, string typedLastName, out string firstName, out string lastName)
         {

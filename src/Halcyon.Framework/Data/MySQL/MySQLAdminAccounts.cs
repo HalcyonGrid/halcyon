@@ -5,6 +5,8 @@ using System.Linq;
 using Halcyon.Security;
 using Halcyon.Data.SimpleDB;
 using Halcyon.Framework.Communications;
+using Halcyon.Framework.Names;
+using MySqlConnector;
 
 namespace Halcyon.Data.MySQL
 {
@@ -31,11 +33,26 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>The account has an in-world god level, and an API password change would let a <c>users:write</c> holder take over a god avatar: it is managed on the server until a scope for it exists. Nothing was written.</summary>
         GodAccount,
+
+        /// <summary>The account is soft-deleted: an account change (ADR 0052 point 5) changes nothing about it until the delete is undone (a password and an unblock). Nothing was written.</summary>
+        Deleted,
+
+        /// <summary>The account's agent row says it is logged in: a rename would split its name between regions until its next login. Nothing was written.</summary>
+        Online,
+
+        /// <summary>Another account has the name, by the column's collation (or took it between the check and the write: the unique key <c>usernames</c> is the backstop). Nothing was written, and no key stays claimed.</summary>
+        NameTaken,
+
+        /// <summary>The name's skeleton is another account's, or it matches a reserved pattern the override was not given for: one outcome for both. Nothing was written, and no key stays claimed.</summary>
+        NameUnavailable,
     }
 
     /// <summary>The result of one account change. <see cref="Lacking"/> and <see cref="LastHolderOf"/> are scope names, for the audit line, never for the answer's text of a refusal's reason.</summary>
     public sealed record AccountChange(AccountOutcome Outcome, bool Changed, string LastHolderOf, IReadOnlyList<string> Lacking)
     {
+        /// <summary>A rename that matched a reserved pattern and was let through because the override was asked for (the route writes its own audit line then).</summary>
+        public bool ReservedNameOverridden { get; init; }
+
         public static AccountChange Of(AccountOutcome outcome)
         {
             return new AccountChange(outcome, false, null, Array.Empty<string>());
@@ -179,6 +196,9 @@ namespace Halcyon.Data.MySQL
         /// <summary>The columns of the account that a write reads under lock.</summary>
         private sealed class Stored
         {
+            public Guid Id;
+            public string First;
+            public string Last;
             public string Hash;
             public string Salt;
             public string Hash2;
@@ -199,6 +219,12 @@ namespace Halcyon.Data.MySQL
             public bool Blocked
             {
                 get { return PasswordVerifier.IsBlocked(Hash, Salt, Email); }
+            }
+
+            /// <summary>The account is soft-deleted: <see cref="SoftDelete"/> leaves exactly this (<c>NoPass</c>, no Argon2id hash, no salt, the address that cannot receive mail).</summary>
+            public bool Deleted
+            {
+                get { return NoPass && String.IsNullOrEmpty(Hash2) && String.IsNullOrEmpty(Marker) && String.IsNullOrEmpty(Salt) && AccountRules.IsDeletedEmail(Id, Email); }
             }
 
             /// <summary>The Argon2id hash and its placeholder are both there, so <c>NoPass</c> can be undone by copying the placeholder back.</summary>
@@ -236,13 +262,16 @@ namespace Halcyon.Data.MySQL
                     HashSet<Guid> loginHolders = MySQLAdminAccess.LockLoginHolders(conn);
 
                     List<Dictionary<string, string>> rows = conn.QueryWithResults(
-                        "SELECT passwordHash, passwordSalt, passwordHash2, passwordMarker, email, godLevel FROM users WHERE UUID = ?id FOR UPDATE",
+                        "SELECT username, lastname, passwordHash, passwordSalt, passwordHash2, passwordMarker, email, godLevel FROM users WHERE UUID = ?id FOR UPDATE",
                         new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
                     if (rows.Count == 0)
                         return AccountChange.Of(AccountOutcome.NotFound);
 
                     Stored stored = new Stored
                     {
+                        Id = id,
+                        First = rows[0]["username"],
+                        Last = rows[0]["lastname"],
                         Hash = rows[0]["passwordHash"],
                         Salt = rows[0]["passwordSalt"],
                         Hash2 = rows[0]["passwordHash2"],
@@ -329,9 +358,7 @@ namespace Halcyon.Data.MySQL
             return Change(id, callerHeld, true, (conn, stored) =>
             {
                 PasswordResetStore.Remove(conn, id);
-                bool already = stored.NoPass && String.IsNullOrEmpty(stored.Hash2) && String.IsNullOrEmpty(stored.Marker) && String.IsNullOrEmpty(stored.Salt)
-                    && AccountRules.IsDeletedEmail(id, stored.Email);
-                if (already)
+                if (stored.Deleted)
                     return Done(false);
 
                 conn.QueryNoResults(
@@ -368,6 +395,119 @@ namespace Halcyon.Data.MySQL
                     new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id), ["?hash"] = hash, ["?salt"] = salt });
                 return Done(true);
             });
+        }
+
+        // ---- changes of what an account is (ADR 0052 point 5) ----
+
+        /// <summary>
+        /// The shared rules of an account change that is not about who may log in (a rename now; an email, a home, preferences and a partner after it): <see cref="Change"/>'s one locked read gives the order <c>404</c>
+        /// (<see cref="AccountOutcome.NotFound"/>), the takeover rule (<see cref="AccountOutcome.Escalation"/>, no scope named), and then <b>a soft-deleted account changes nothing</b> (<see cref="AccountOutcome.Deleted"/>) before
+        /// <paramref name="apply"/> runs. A blocked account and an account with an in-world god level may be changed: a block is about logging in, and none of these writes gives the caller a way into the account. Nothing here ends a
+        /// token or a session: no such change takes access away.
+        /// </summary>
+        private AccountChange Edit(Guid id, IEnumerable<string> callerHeld, Apply apply)
+        {
+            return Change(id, callerHeld, false, (conn, stored) => stored.Deleted ? AccountChange.Of(AccountOutcome.Deleted) : apply(conn, stored));
+        }
+
+        /// <summary>
+        /// Renames an account (<c>PUT /v1/users/{id}/name</c>, ADR 0052 point 5). <paramref name="firstName"/> and <paramref name="lastName"/> are read already (<c>AccountCreation.ReadNames</c>). In the locked read of <see cref="Edit"/>:
+        /// the same name is <see cref="AccountOutcome.Done"/> with nothing changed; an account that is logged in is <see cref="AccountOutcome.Online"/>; a change of case alone is stored with no look-alike or reserved check; any other
+        /// is checked as a new name is: <see cref="AccountOutcome.NameTaken"/> by the column's collation (and by its unique key, which settles a race), then the skeleton keys of <paramref name="names"/> claimed before the write
+        /// (<see cref="NameGuard.AdmitAdditional"/>) and <see cref="AccountOutcome.NameUnavailable"/> for a look-alike of another account's name or a reserved pattern (unless <paramref name="allowReservedName"/>, which the caller may
+        /// only pass when it holds <c>names:override</c>). <b>A refusal or failure after the claim releases only the keys this call claimed</b>; the old name's keys stay with the account. <c>display_names</c> is not touched.
+        /// </summary>
+        public AccountChange Rename(Guid id, IEnumerable<string> callerHeld, string firstName, string lastName, NameGuard names, bool allowReservedName)
+        {
+            if (names == null)
+                throw new ArgumentNullException(nameof(names));
+
+            // Every key claimed over the attempts of a deadlock retry: the release after a failure is by these.
+            List<string> claimed = new List<string>();
+            AccountChange change;
+            try
+            {
+                change = Edit(id, callerHeld, (conn, stored) => ApplyRename(conn, stored, firstName, lastName, names, allowReservedName, claimed));
+            }
+            catch
+            {
+                ReleaseClaimed(names, id, claimed);
+                throw;
+            }
+
+            if (change.Outcome != AccountOutcome.Done)
+                ReleaseClaimed(names, id, claimed);
+            return change;
+        }
+
+        private static void ReleaseClaimed(NameGuard names, Guid id, List<string> claimed)
+        {
+            if (claimed.Count == 0)
+                return;
+
+            try
+            {
+                names.ReleaseKeys(NameSet.Account, MySQLAdminAccess.Text(id), claimed);
+            }
+            catch (Exception e)
+            {
+                // The type only. The keys stay recorded for an account that did not take the name: the orphan report lists them, and an operator releases them.
+                log4net.LogManager.GetLogger(typeof(MySQLAdminAccounts)).WarnFormat("[ACCOUNTS]: The skeleton keys a rename claimed could not be released ({0}); halcyon-admin names orphans lists them.", e.GetType().Name);
+            }
+        }
+
+        private AccountChange ApplyRename(ISimpleDB conn, Stored stored, string firstName, string lastName, NameGuard names, bool allowReservedName, List<string> claimed)
+        {
+            if (String.Equals(stored.First, firstName, StringComparison.Ordinal) && String.Equals(stored.Last, lastName, StringComparison.Ordinal))
+                return Done(false);
+
+            // A logged-in avatar carries the name it logged in with from region to region: a rename now would split its name for everyone around it.
+            if (conn.QueryWithResults("SELECT agentOnline FROM agents WHERE UUID = ?id", new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(stored.Id) })
+                .Any(r => Int(r["agentOnline"]) != 0))
+                return AccountChange.Of(AccountOutcome.Online);
+
+            Dictionary<string, object> parms = new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(stored.Id), ["?first"] = firstName, ["?last"] = lastName };
+            const string write = "UPDATE users SET username = ?first, lastname = ?last WHERE UUID = ?id";
+
+            // A change of case alone is not a new name (ADR 0044): stored as asked, with no look-alike or reserved check and no new key.
+            // The same simple case folding a region's rename uses (RegionDefinitionRules.IsSameName): the names a rename may re-case are the ones that differ only by it.
+            if (RegionDefinitionRules.IsSameName(stored.First, firstName) && RegionDefinitionRules.IsSameName(stored.Last, lastName))
+            {
+                conn.QueryNoResults(write, parms);
+                return Done(true);
+            }
+
+            // The name in use, whatever its case, accents and width (the column's collation), is its own answer.
+            if (NameInUse(conn, parms))
+                return AccountChange.Of(AccountOutcome.NameTaken);
+
+            string canonical = AccountRules.CanonicalUserName(firstName, lastName);
+            bool overridden = allowReservedName && names.IsReserved(canonical);
+            string owner = MySQLAdminAccess.Text(stored.Id);
+            NameVerdict verdict = names.AdmitAdditional(NameSet.Account, canonical, owner, out IReadOnlyList<string> fresh, allowReservedName);
+            claimed.AddRange(fresh);
+            if (names.Refuses(verdict))
+            {
+                // Two renames to one name at once: the loser's claim fails because the winner's holds, and the winner's write is a moment behind. Taken is the true answer once it is there.
+                return AccountChange.Of(NameInUse(conn, parms) ? AccountOutcome.NameTaken : AccountOutcome.NameUnavailable);
+            }
+
+            try
+            {
+                conn.QueryNoResults(write, parms);
+            }
+            catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
+            {
+                // Another account took the name between the check and the write (the website writes this table too): the unique key `usernames` is the backstop.
+                return AccountChange.Of(AccountOutcome.NameTaken);
+            }
+
+            return new AccountChange(AccountOutcome.Done, true, null, Array.Empty<string>()) { ReservedNameOverridden = overridden };
+        }
+
+        private static bool NameInUse(ISimpleDB conn, Dictionary<string, object> parms)
+        {
+            return conn.QueryWithResults("SELECT UUID FROM users WHERE username = ?first AND lastname = ?last AND UUID <> ?id LIMIT 1", parms).Count > 0;
         }
 
         /// <summary>

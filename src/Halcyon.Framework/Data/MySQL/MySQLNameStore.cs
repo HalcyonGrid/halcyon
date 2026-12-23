@@ -123,6 +123,77 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
+        /// The claim of an account that already holds keys (a rename, ADR 0052 point 5): records the keys the owner does not hold yet, all or none (one statement), and says which it recorded in <paramref name="claimed"/> (their
+        /// hashes), so that a refusal or failure afterwards can release those and no others (<see cref="ReleaseKeys"/>). A key the owner holds already is no clash and is not recorded again; false when another owner holds one of the
+        /// keys, with nothing recorded.
+        /// </summary>
+        public virtual bool ClaimNew(NameSet set, IReadOnlyList<string> keys, string ownerId, out IReadOnlyList<string> claimed)
+        {
+            claimed = Array.Empty<string>();
+            if (!IsSkeletonSet(set))
+                throw new ArgumentOutOfRangeException(nameof(set));
+            if (keys == null || keys.Count == 0)
+                return true;
+
+            Dictionary<string, object> parms = KeyParameters(set, keys, ownerId, out string markers, false);
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> held = conn.QueryWithResults("SELECT skeleton_hash, owner_id FROM name_skeletons WHERE name_set = ?set AND skeleton_hash IN (" + markers + ")", parms);
+                if (held.Any(r => !string.Equals(r["owner_id"], ownerId, StringComparison.Ordinal)))
+                    return false;
+
+                HashSet<string> mine = new HashSet<string>(held.Select(r => r["skeleton_hash"]), StringComparer.Ordinal);
+                string[] fresh = keys.Select(HashOf).Distinct(StringComparer.Ordinal).Where(h => !mine.Contains(h)).OrderBy(h => h, StringComparer.Ordinal).ToArray();
+                if (fresh.Length == 0)
+                    return true;
+
+                Dictionary<string, object> insert = new Dictionary<string, object> { { "?set", (int)set }, { "?owner", ownerId } };
+                List<string> tuples = new List<string>();
+                for (int i = 0; i < fresh.Length; i++)
+                {
+                    insert["?h" + i.ToString(CultureInfo.InvariantCulture)] = fresh[i];
+                    tuples.Add("(?set, ?h" + i.ToString(CultureInfo.InvariantCulture) + ", ?owner, UNIX_TIMESTAMP())");
+                }
+
+                try
+                {
+                    conn.QueryNoResults("INSERT INTO name_skeletons (name_set, skeleton_hash, owner_id, recorded) VALUES " + string.Join(", ", tuples), insert);
+                }
+                catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
+                {
+                    // Another owner took a key between the read and the write: the primary key is the backstop, as for a creation.
+                    return false;
+                }
+
+                claimed = fresh;
+                return true;
+            }
+        }
+
+        /// <summary>Forgets these keys (by hash) of this owner and no others: what a rename that did not finish claimed. The owner's other keys, and any key another owner holds, stay.</summary>
+        public virtual void ReleaseKeys(NameSet set, string ownerId, IReadOnlyList<string> hashes)
+        {
+            if (!IsSkeletonSet(set))
+                throw new ArgumentOutOfRangeException(nameof(set));
+            if (hashes == null || hashes.Count == 0)
+                return;
+
+            Dictionary<string, object> parms = new Dictionary<string, object> { { "?set", (int)set }, { "?owner", ownerId } };
+            List<string> markers = new List<string>();
+            foreach (string hash in hashes.Distinct(StringComparer.Ordinal))
+            {
+                string name = "?h" + markers.Count.ToString(CultureInfo.InvariantCulture);
+                parms[name] = hash;
+                markers.Add(name);
+            }
+
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                conn.QueryNoResults("DELETE FROM name_skeletons WHERE name_set = ?set AND owner_id = ?owner AND skeleton_hash IN (" + string.Join(", ", markers) + ")", parms);
+            }
+        }
+
+        /// <summary>
         /// Records the keys of existing names, each owner's, leaving a key another owner holds as it is (the backfill: an existing conflict is not changed, only reported). At most <see cref="MaxBatch"/>
         /// owners. Returns how many rows were written.
         /// </summary>

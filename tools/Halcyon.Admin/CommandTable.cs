@@ -326,6 +326,19 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "user", Verb = "rename", Method = "PUT", Route = "/v1/users/{id}/name", Needs = "users:write", View = ViewSpec.Record("changed", "firstName", "lastName", "name"),
+                Summary = "Renames an account (the user server): a first name and an optional last name, read as user create reads them (a last name left out is Resident, a single-name account). A name that is another account's is refused, as is a look-alike of one or a reserved name (with one message for both); --allow-reserved-name lets a reserved pattern through and needs names:override. The old name's look-alike keys stay with the account, so nobody else can take the old name. Refused while the account is logged in (agent logoff first) or deleted. Ends no token. A region may keep showing the old name for a while.",
+                Params = new[]
+                {
+                    AccountId(),
+                    Body("firstName", ParamType.String, "The new first name, 1 to 32 characters: letters, marks and digits of any script (no space, no dot, no colon).", required: true, arg: "NAME", flag: "first"),
+                    Body("lastName", ParamType.String, "The new last name, 1 to 32 characters of the same kind (no space, no colon; a dot is allowed). Left out, the account is a single-name account: its last name is Resident.", arg: "NAME", flag: "last"),
+                    Body("allowReservedName", ParamType.Switch, "Rename although the name matches a reserved name pattern (names reserved-list). Needs the names:override scope and is audited on its own; it never lets a look-alike of an existing name through.", flag: "allow-reserved-name"),
+                },
+                Examples = new[] { "halcyon-admin user rename 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c --first Jane --last Doe" },
+            },
+            new CommandSpec
+            {
                 Group = "user", Verb = "block", Method = "POST", Route = "/v1/users/{id}/block", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Blocks an account (it cannot log in, to a viewer or the API) and revokes its tokens.",
                 Params = new[] { AccountId() },
