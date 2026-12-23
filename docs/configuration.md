@@ -377,6 +377,7 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `rate_limit_write_per_minute` | `60` | The same for operations that change something (cancelling a job, regions, sessions, moderation). |
 | `rate_limit_destructive_per_minute` | `6` | The same for destructive operations (a process shutdown or restart). |
 | `rate_limit_announce_per_minute` | `10` | The same for alerts, which reach every agent. |
+| `rate_limit_authenticate_per_minute` | `120` | The same for the password check of a website (`POST /v1/users/credentials:check`, scope `users:authenticate`): a budget of its own, so a website's sign-ins and its creator's other operations do not share one. `0` is no limit, the most is 100000. A check counts whatever its result. |
 
 ## [SharedStore]
 

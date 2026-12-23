@@ -92,6 +92,15 @@ namespace Halcyon.Security
         /// <summary>Making, revoking, retiring and clearing invitation codes (ADR 0051 decisions 5 and 14). Making one shows its code once, so this scope is a way in to the grid.</summary>
         public const string SignUpWrite = "signup:write";
 
+        /// <summary>
+        /// Checking a resident's password for a website, through the login's own limits (<c>POST /v1/users/credentials:check</c>, ADR 0052 point 4). <b>Granted one by one</b> (<see cref="GrantedOneByOne"/>): in no template, and
+        /// <c>last_holder</c> does not guard it. A login that holds it carries it like any scope it was granted.
+        /// </summary>
+        public const string UsersAuthenticate = "users:authenticate";
+
+        /// <summary>The grid's public figures (<c>GET /v1/grid/counts</c>, ADR 0052 point 6): nothing under it is secret. In <c>administrator</c>, not in <c>observer</c>.</summary>
+        public const string GridRead = "grid:read";
+
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
         public const string RegionSelf = "region:self";
 
@@ -129,23 +138,32 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> All = new[]
         {
             AuthLogin, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, SignUpRead, SignUpWrite, RegionSelf,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, SignUpRead, SignUpWrite, UsersAuthenticate, GridRead, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
             RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, SignUpRead, SignUpWrite,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, SignUpRead, SignUpWrite, UsersAuthenticate, GridRead,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>
         public static readonly IReadOnlyList<string> AccountGrantable = new[] { AuthLogin }.Concat(Grantable).ToArray();
 
         /// <summary>
-        /// <c>administrator</c>: every scope an account may hold, <b>as defined when it is applied</b>.
+        /// The scopes that are <b>granted one by one</b> (ADR 0052 point 3): a power that reveals or moves what an administrator's ordinary work does not need, so it is in no template and is
+        /// given on purpose, by someone who holds it (<c>PUT /v1/users/{id}/scopes/{scope}</c>) or on the server (<c>hc-database --access-grant</c>). Two rules of ADR 0036 change for these and for nothing else:
+        /// <c>administrator</c> leaves them out (<see cref="Administrator"/>), and <c>last_holder</c> does not guard them (<see cref="HasLastHolderGuard"/>), so an operator can take one away in an incident
+        /// without first granting it to someone else. Every one is a scope an account may hold (<see cref="AccountGrantable"/>).
         /// </summary>
-        public static readonly IReadOnlyList<string> Administrator = AccountGrantable;
+        public static readonly IReadOnlyList<string> GrantedOneByOne = new[] { UsersAuthenticate };
+
+        /// <summary>
+        /// <c>administrator</c>: every scope an account may hold, <b>as defined when it is applied</b>, less the scopes granted one by one (<see cref="GrantedOneByOne"/>): a scope added later is in it
+        /// unless it is put on that list.
+        /// </summary>
+        public static readonly IReadOnlyList<string> Administrator = AccountGrantable.Where(s => !GrantedOneByOne.Contains(s, StringComparer.Ordinal)).ToArray();
 
         /// <summary><c>observer</c>: logging in, and looking, not changing.</summary>
         public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead, DiagnosticsRead, JobsRead, ContentRead, EstatesRead, SignUpRead };
@@ -153,7 +171,7 @@ namespace Halcyon.Security
         /// <summary>The built-in templates, in code: they cannot be edited or deleted.</summary>
         public static readonly IReadOnlyList<RoleTemplate> BuiltInTemplates = new[]
         {
-            new RoleTemplate(AdministratorName, "Every scope an account may hold, as defined when it is applied.", Administrator, true),
+            new RoleTemplate(AdministratorName, "Every scope an account may hold, as defined when it is applied, less the scopes granted one by one.", Administrator, true),
             new RoleTemplate(ObserverName, "Logging in and looking: regions, users, access, diagnostics, jobs, content, estates and sign-up invitation codes (labels and counts), changing nothing.", Observer, true),
         };
 
@@ -270,6 +288,21 @@ namespace Halcyon.Security
         public static bool CanBeHeld(string scope)
         {
             return scope != null && AccountGrantable.Contains(scope, StringComparer.Ordinal);
+        }
+
+        /// <summary>True for a scope granted one by one (<see cref="GrantedOneByOne"/>), spelled exactly.</summary>
+        public static bool IsGrantedOneByOne(string scope)
+        {
+            return scope != null && GrantedOneByOne.Contains(scope, StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// True for a scope <c>last_holder</c> guards (ADR 0036 point 4): one an account may hold that is not granted one by one. A name no account may hold has no holder to protect, and a scope granted one by one
+        /// may be taken from its last holder or its last holder blocked (ADR 0052 point 3).
+        /// </summary>
+        public static bool HasLastHolderGuard(string scope)
+        {
+            return CanBeHeld(scope) && !IsGrantedOneByOne(scope);
         }
 
         /// <summary>True when the text has the shape of a scope name, so it is safe to write to a log or an answer; says nothing about whether the code knows it.</summary>

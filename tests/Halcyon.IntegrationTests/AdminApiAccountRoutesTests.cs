@@ -940,9 +940,37 @@ namespace Halcyon.IntegrationTests
             m_access.Grant(only, new[] { scope, AdminScopes.AuthLogin }, MySQLAdminAccess.NobodyGranted, null);   // a holder is an account that can log in
         }
 
+        private const string AuthenticateScope = "users:authenticate";
+
+        /// <summary>The scopes <c>last_holder</c> guards: every scope an account may hold but the ones granted one by one (ADR 0052 point 3).</summary>
         public static IEnumerable<string> EveryScope()
         {
-            return AllScopes;
+            return AllScopes.Where(s => s != AuthenticateScope);
+        }
+
+        [Test]
+        public async Task TheLastHolderOfTheScopeGrantedOneByOneCanBeBlockedAndThenDeleted()
+        {
+            Guid first = await Create(await Service(new[] { AdminScopes.UsersWrite }));
+            Guid second = await Create(await Service(new[] { AdminScopes.UsersWrite }));
+            try
+            {
+                string caller = (await Issue(m_reserve, PrincipalKind.User, AllScopes.Where(s => s != AdminScopes.AuthLogin))).Token;
+
+                MakeTheOnlyHolder(AuthenticateScope, first);
+                string token = (await Issue(first, PrincipalKind.User, new[] { AdminScopes.RegionsRead, AuthenticateScope })).Token;
+                (HttpStatusCode status, JsonElement block) = await Call(HttpMethod.Post, UserPath(first, "/block"), caller, new { });
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "a website's account is blocked in an incident with no other holder: " + block.GetRawText());
+                Assert.That(await IsValid(token), Is.False, "and its tokens are revoked as any block revokes them");
+
+                MakeTheOnlyHolder(AuthenticateScope, second);
+                (status, JsonElement delete) = await Call(HttpMethod.Delete, UserPath(second), caller);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "nor does a delete of the only holder need another: " + delete.GetRawText());
+            }
+            finally
+            {
+                m_access.Grant(m_reserve, AllScopes, MySQLAdminAccess.NobodyGranted, null);
+            }
         }
 
         [TestCaseSource(nameof(EveryScope))]

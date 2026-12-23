@@ -146,7 +146,8 @@ namespace Halcyon.Admin.Tests
                 new Halcyon.AdminApi.Grid.LocationListControl { Read = () => System.Array.Empty<string>(), Set = list => { } },
                 () => true, enabled => { },
                 new Halcyon.AdminApi.Grid.SignUpControl { Read = () => System.Array.Empty<string>(), Set = modes => { } },
-                new Halcyon.AdminApi.Grid.TermsControl { Read = () => new Halcyon.AdminApi.Grid.TermsModel(null, System.Array.Empty<string>()), Set = version => { } }));
+                new Halcyon.AdminApi.Grid.TermsControl { Read = () => new Halcyon.AdminApi.Grid.TermsModel(null, System.Array.Empty<string>()), Set = version => { } },
+                new Halcyon.AdminApi.Grid.GridCountsControl { Read = () => null }));
             groups.Add(RegionRoutes.Group(new MySQLRegionDefinitions(Unreachable)));
             groups.Add(Halcyon.AdminApi.Estates.EstateRoutes.Group(new Halcyon.AdminApi.Estates.EstateControl()));
             groups.Add(Halcyon.AdminApi.Names.NameRoutes.Group(new Halcyon.Data.MySQL.MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NameGuard(new Halcyon.Data.MySQL.MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NamePolicySettings())));

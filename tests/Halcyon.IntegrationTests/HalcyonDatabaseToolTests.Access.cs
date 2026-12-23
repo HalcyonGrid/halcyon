@@ -254,6 +254,29 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheScopeGrantedOneByOneIsNotInAdministratorIsGrantedOnPurposeAndItsLastHolderIsRemovedWithNoWarning()
+        {
+            string schema = "tool_access_one_by_one";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000007";
+            AddUser(schema, id, "Web", "Site", 0);
+
+            var applied = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Web Site"));
+            Assert.That(applied.ExitCode, Is.EqualTo(0), applied.Output);
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Not.Contain("users:authenticate"), "the template never grants it");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Contain("grid:read"));
+
+            var granted = RunTool(AccessArguments(schema, "--access-grant", "users:authenticate", "--account", "Web Site"));
+            Assert.That(granted.ExitCode, Is.EqualTo(0), granted.Output);
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Contain("users:authenticate"));
+
+            var removed = RunTool(AccessArguments(schema, "--access-remove", "users:authenticate", "--account", "Web Site"));
+            Assert.That(removed.ExitCode, Is.EqualTo(0), removed.Output);
+            Assert.That(removed.Output, Does.Not.Contain("last holder"), "no last_holder for a scope granted one by one: nothing is left behind that the API cannot grant again by an operator");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Not.Contain("users:authenticate"));
+        }
+
+        [Test]
         public void AnAccessCommandOnADatabaseThatHasNotHadTheUpgradeSaysToRunIt()
         {
             string schema = "tool_access_old";

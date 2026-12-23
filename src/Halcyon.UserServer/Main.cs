@@ -305,7 +305,9 @@ namespace Halcyon.Grid.UserServer
                     {
                         Read = () => new Halcyon.AdminApi.Grid.TermsModel(m_termsVersion.Current, m_termsSettings.Require),
                         Set = version => m_termsVersion.Set(version),
-                    }),
+                    },
+                    // The grid's counts (ADR 0052 point 6): read from the core database, kept 60 seconds by this process.
+                    new Halcyon.AdminApi.Grid.GridCountsControl { Read = new Halcyon.Data.MySQL.MySQLGridCounts(Cfg.DatabaseConnect).Read }),
             };
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>

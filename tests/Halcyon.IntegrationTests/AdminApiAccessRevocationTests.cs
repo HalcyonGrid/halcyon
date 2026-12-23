@@ -277,7 +277,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "god level alone gives nothing");
 
             string token = await Login(last);
-            Assert.That(await ScopesOf(await WhoAmI(m_users, token)), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+            Assert.That(await ScopesOf(await WhoAmI(m_users, token)), Is.EquivalentTo(AdminScopes.Administrator.Where(sc => sc != AdminScopes.AuthLogin)));
 
             // hc-database removes a scope; the running simulator, which the tool cannot reach, collects the recorded revocation within seconds.
             string account = "Console " + last;
@@ -328,7 +328,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "no auth:login, whatever else it holds");
             (exit, output) = HcDatabase("--access-grant", AdminScopes.AuthLogin, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
-            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Is.EquivalentTo(AdminScopes.Administrator.Where(sc => sc != AdminScopes.AuthLogin)));
         }
     }
 }

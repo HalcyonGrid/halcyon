@@ -1137,9 +1137,120 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        /// <summary>The scopes <c>last_holder</c> guards: every scope an account may hold but the ones granted one by one (ADR 0052 point 3).</summary>
         public static IEnumerable<string> EveryScope()
         {
-            return AllScopes;
+            return AllScopes.Where(s => s != AuthenticateScope);
+        }
+
+        private const string AuthenticateScope = "users:authenticate";
+
+        [Test]
+        public async Task ApplyingAdministratorGrantsEveryScopeButTheOneGrantedOneByOne()
+        {
+            Guid target = NewAccount();
+            string caller = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin));
+
+            (HttpStatusCode status, JsonElement answer) = await Call(HttpMethod.Post, "/v1/users/" + target + "/scopes:apply", caller, new { template = "administrator" });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), answer.GetRawText());
+            Assert.That(Held(target), Is.EquivalentTo(AllScopes.Where(s => s != AuthenticateScope)));
+            Assert.That(Held(target), Does.Not.Contain(AuthenticateScope));
+            Assert.That(Held(target), Does.Contain("grid:read"));
+            (status, JsonElement template) = await Call(HttpMethod.Get, "/v1/role-templates/administrator", caller);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), template.GetRawText());
+            Assert.That(Strings(template.GetProperty("scopes")), Is.EquivalentTo(AllScopes.Where(s => s != AuthenticateScope)));
+        }
+
+        [Test]
+        public async Task AnAdministratorGrantsAndRemovesTheScopeGrantedOneByOneOnlyWhenItHoldsIt()
+        {
+            Guid website = NewAccount();
+            string without = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin && s != AuthenticateScope));
+            string with = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin));
+
+            (HttpStatusCode status, JsonElement refused) = await Call(HttpMethod.Put, ScopePath(website, AuthenticateScope), without);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), refused.GetRawText());
+            Assert.That(Held(website), Does.Not.Contain(AuthenticateScope));
+
+            (status, JsonElement granted) = await Call(HttpMethod.Put, ScopePath(website, AuthenticateScope), with);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), granted.GetRawText());
+            Assert.That(Held(website), Is.EqualTo(new[] { AuthenticateScope }));
+
+            (status, JsonElement taken) = await Call(HttpMethod.Delete, ScopePath(website, AuthenticateScope), without);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), "nobody takes away what they could not give");
+            Assert.That(Held(website), Is.EqualTo(new[] { AuthenticateScope }));
+        }
+
+        [Test]
+        public async Task TheLastHolderOfTheScopeGrantedOneByOneLosesItByEveryRouteAndItsTokensAreRevoked()
+        {
+            Guid only = NewAccount();
+            try
+            {
+                MakeTheOnlyHolder(AuthenticateScope, only);
+                string caller = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin));
+                string token = (await Issue(only, PrincipalKind.User, new[] { AdminScopes.RegionsRead, AuthenticateScope })).Token;
+
+                (HttpStatusCode status, JsonElement one) = await Call(HttpMethod.Delete, ScopePath(only, AuthenticateScope), caller);
+
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "no last_holder: an operator can take the scope away in an incident without first giving it to someone else; " + one.GetRawText());
+                Assert.That(Held(only), Is.EqualTo(new[] { AdminScopes.AuthLogin }));
+                Assert.That(await IsValid(token), Is.False, "as any removal does, it revokes the account's tokens");
+                Assert.That(m_access.CountHolders(AuthenticateScope), Is.EqualTo(0));
+
+                // Removing every scope of the last holder is allowed too, and so is giving it again.
+                m_access.Grant(only, new[] { AuthenticateScope }, Guid.Empty, null);
+                (status, JsonElement all) = await Call(HttpMethod.Delete, "/v1/users/" + only + "/scopes", caller);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), all.GetRawText());
+                Assert.That(Held(only), Is.Empty);
+
+                (status, JsonElement again) = await Call(HttpMethod.Put, ScopePath(only, AuthenticateScope), caller);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), again.GetRawText());
+                Assert.That(Held(only), Is.EqualTo(new[] { AuthenticateScope }));
+            }
+            finally
+            {
+                m_access.Grant(m_reserve, AllScopes, Guid.Empty, null);
+            }
+        }
+
+        [Test]
+        public async Task TheLastHolderOfAnotherScopeStillCannotLoseItAndTheScopeGrantedOneByOneDoesNotChangeThat()
+        {
+            // An account that holds the scope granted one by one and another scope nobody else holds: removing both at once is refused for the other scope, by name.
+            Guid only = NewAccount();
+            try
+            {
+                MakeTheOnlyHolder(AdminScopes.RegionsWrite, only);
+                m_access.Grant(only, new[] { AuthenticateScope }, Guid.Empty, null);
+                string caller = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin));
+
+                (HttpStatusCode status, JsonElement all) = await Call(HttpMethod.Delete, "/v1/users/" + only + "/scopes", caller);
+
+                Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), all.GetRawText());
+                Assert.That(Error(all), Is.EqualTo("last_holder"));
+                Assert.That(all.GetProperty("message").GetString(), Does.Contain(AdminScopes.RegionsWrite).And.Not.Contain(AuthenticateScope));
+                Assert.That(Held(only), Is.EquivalentTo(new[] { AdminScopes.AuthLogin, AdminScopes.RegionsWrite, AuthenticateScope }), "nothing was removed");
+            }
+            finally
+            {
+                m_access.Grant(m_reserve, AllScopes, Guid.Empty, null);
+            }
+        }
+
+        [Test]
+        public async Task AnAccountThatHoldsTheScopeCannotBeManagedByACallerWithoutIt()
+        {
+            // The takeover rule counts it: an administrator (template, without it) cannot set the password of the website's account.
+            Guid website = NewAccount();
+            m_access.Grant(website, new[] { AdminScopes.AuthLogin, AuthenticateScope }, Guid.Empty, null);
+            string administrator = await Login(AdminScopes.Administrator.Where(s => s != AdminScopes.AuthLogin));
+
+            (HttpStatusCode status, JsonElement answer) = await Call(HttpMethod.Delete, "/v1/users/" + website + "/scopes", administrator);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), answer.GetRawText());
+            Assert.That(Held(website), Is.EquivalentTo(new[] { AdminScopes.AuthLogin, AuthenticateScope }));
         }
 
         [Test]

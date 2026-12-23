@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Halcyon.AdminApi.Operations;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Security;
 using LibreMetaverse;
@@ -43,6 +44,9 @@ namespace Halcyon.AdminApi.Auth
 
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>How long the password statistics are kept: one aggregate over the whole <c>users</c> table, run once in the window however many ask.</summary>
+        internal static readonly TimeSpan PasswordStatsWindow = TimeSpan.FromSeconds(5);
+
         /// <summary>Maps the account routes into <paramref name="group"/> (the <c>users</c> group, or a nested group of it).</summary>
         /// <param name="users">The process's user data layer: where an account is made (the console's <c>create user</c> goes through the same <see cref="UserProfileManager.AddUser(string, string, string, string, uint, uint)"/>) and its password hashed.</param>
         /// <param name="accounts">Reads, and the transactional writes that decide who can use an account.</param>
@@ -71,9 +75,9 @@ namespace Halcyon.AdminApi.Auth
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
 
             // Literal beside {id}: the literal wins, and "password-stats" is no account's id.
-            // A full-table aggregate: a read of the read rate class, and the answer is kept for PasswordStatsCache.Window, so a caller within its limit cannot make the database run it every time.
-            PasswordStatsCache stats = new PasswordStatsCache(passwordStats ?? users.GetPasswordStats, clock ?? TimeProvider.System);
-            group.MapGet("/password-stats", (HttpContext context, Halcyon.AdminApi.Operations.AdminOperations ops) => ops.ReadAsync(context, async () => (IResult)await Stats(stats)))
+            // A full-table aggregate: a read of the read rate class, and the answer is kept for PasswordStatsWindow (the read cache), so a caller within its limit cannot make the database run it every time.
+            ReadCache<PasswordStats> stats = new ReadCache<PasswordStats>(passwordStats ?? users.GetPasswordStats, clock ?? TimeProvider.System, PasswordStatsWindow);
+            group.MapGet("/password-stats", (HttpContext context, AdminOperations ops) => ops.ReadAsync(context, async () => (IResult)await Stats(stats)))
                 .RequireScope(Scopes.UsersRead)
                 .WithName("getPasswordStats")
                 .WithSummary("How many accounts are in each state of the password migration (ADR 0021 point 7): Argon2id, legacy-only (and how many of those have no salt), blocked, and the total. Five counts: nothing about any account. A read (rate-limited as one); the answer may be up to 5 seconds old.")
@@ -205,7 +209,7 @@ namespace Halcyon.AdminApi.Auth
             return TypedResults.Ok(new AccountListResult(rows.Take(take).Select(AccountView.Of).ToList(), skip, take, rows.Count > take ? skip + take : null));
         }
 
-        private static async Task<Results<Ok<PasswordStatsView>, JsonHttpResult<ApiError>>> Stats(PasswordStatsCache stats)
+        private static async Task<Results<Ok<PasswordStatsView>, JsonHttpResult<ApiError>>> Stats(ReadCache<PasswordStats> stats)
         {
             PasswordStats counts;
             try
@@ -222,65 +226,6 @@ namespace Halcyon.AdminApi.Auth
             if (counts == null)
                 return AuthRoutes.Error(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "The password statistics could not be read.");
             return TypedResults.Ok(new PasswordStatsView(counts.Argon2id, counts.LegacyOnly, counts.UnsaltedLegacy, counts.Blocked, counts.Total));
-        }
-
-        /// <summary>
-        /// The password statistics are one aggregate over the whole <c>users</c> table, so the answer is kept for <see cref="Window"/> and one caller at a time computes it (the rest wait for
-        /// that answer instead of each running their own). A failed or empty read is not kept. The bound on how stale an answer may be is <see cref="Window"/>, per process, so it holds
-        /// across copies of the user server (ADR 0032).
-        /// </summary>
-        internal sealed class PasswordStatsCache
-        {
-            public static readonly TimeSpan Window = TimeSpan.FromSeconds(5);
-
-            private readonly Func<PasswordStats> m_read;
-            private readonly TimeProvider m_clock;
-            private readonly System.Threading.SemaphoreSlim m_gate = new System.Threading.SemaphoreSlim(1, 1);
-            private readonly object m_lock = new object();
-            private PasswordStats m_value;
-            private DateTimeOffset m_at;
-
-            public PasswordStatsCache(Func<PasswordStats> read, TimeProvider clock)
-            {
-                m_read = read ?? throw new ArgumentNullException(nameof(read));
-                m_clock = clock ?? throw new ArgumentNullException(nameof(clock));
-            }
-
-            private PasswordStats Fresh()
-            {
-                lock (m_lock)
-                    return m_value != null && m_clock.GetUtcNow() - m_at < Window ? m_value : null;
-            }
-
-            public async Task<PasswordStats> GetAsync()
-            {
-                PasswordStats value = Fresh();
-                if (value != null)
-                    return value;
-
-                await m_gate.WaitAsync();
-                try
-                {
-                    value = Fresh();
-                    if (value != null)
-                        return value;
-
-                    value = await Task.Run(m_read);
-                    if (value != null)
-                    {
-                        lock (m_lock)
-                        {
-                            m_value = value;
-                            m_at = m_clock.GetUtcNow();
-                        }
-                    }
-                    return value;
-                }
-                finally
-                {
-                    m_gate.Release();
-                }
-            }
         }
 
         private static async Task<Results<Ok<AccountView>, JsonHttpResult<ApiError>>> Get(MySQLAdminAccounts accounts, string id)

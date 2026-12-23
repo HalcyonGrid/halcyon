@@ -1121,6 +1121,12 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "grid", Verb = "counts", Method = "GET", Route = "/v1/grid/counts", Needs = "grid:read",
+                View = ViewSpec.Record("asOf", "online", "accounts", "logins"),
+                Summary = "Shows the grid's public figures (point --url at the user server): the agents online (approximate: a viewer that crashed leaves its row until the account logs in or off), the accounts that are not soft-deleted, and the viewer logins of the last day, week and month with the distinct residents of each. Kept 60 seconds by the server; asOf says when it was read.",
+            },
+            new CommandSpec
+            {
                 Group = "grid", Verb = "registration", Method = "GET", Route = "/v1/grid/registration", Needs = "diagnostics:read",
                 View = ViewSpec.Record("enabled"),
                 Summary = "Shows whether regions may register with the grid server (point --url at the grid server).",
@@ -1321,7 +1327,7 @@ namespace Halcyon.Admin
             ("estate", "Estates: list, show, put a region in an estate, set the owner and the managers (the user server)"),
             ("sign-up", "Sign-up invitation codes (make, list, revoke, retire, clear) and the approval queue (applications, application, approve, reject) (the user server)"),
             ("names", "Look-alike names: the reserved name patterns, the report of names that conflict, the backfill of their skeletons, the display names that look like a name (the user server)"),
-            ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server)"),
+            ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server), and the public counts (user server)"),
             ("job", "Jobs: what long operations run as: list, show, cancel"),
             ("events", "The stream of job changes"),
             ("log", "The process's log: read it as it is written, and set its level (the simulator, the user server and the grid server)"),

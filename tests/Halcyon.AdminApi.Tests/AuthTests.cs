@@ -154,7 +154,7 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(plan.Skipped, Is.Empty);
             JsonElement details = body.RootElement.GetProperty("details");
-            Assert.That(TokenScopesOf(details), Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin)));
+            Assert.That(TokenScopesOf(details), Is.EquivalentTo(Scopes.Administrator.Where(s => s != Scopes.AuthLogin)));
         }
 
         [Test]
@@ -271,8 +271,8 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(Scopes.BuiltInTemplates, Has.Count.EqualTo(2));
             Assert.That(administrator.BuiltIn && observer.BuiltIn, Is.True);
-            Assert.That(administrator.Scopes, Is.EquivalentTo(Scopes.AccountGrantable),
-                "administrator applied equals what an account may hold");
+            Assert.That(administrator.Scopes, Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != "users:authenticate")),
+                "administrator applied equals what an account may hold, less the scope granted one by one");
             Assert.That(administrator.Scopes, Does.Contain(Scopes.AuthLogin).And.Contain(Scopes.AccessRead).And.Contain(Scopes.AccessWrite));
             Assert.That(observer.Scopes, Is.EquivalentTo(new[] { Scopes.AuthLogin, Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead, Scopes.ContentRead, Scopes.EstatesRead, Scopes.SignUpRead }));
             Assert.That(Scopes.Grantable, Does.Not.Contain(Scopes.AuthLogin), "no service token can be given auth:login");

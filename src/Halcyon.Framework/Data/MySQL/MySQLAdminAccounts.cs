@@ -259,8 +259,9 @@ namespace Halcyon.Data.MySQL
 
                     if (mayRemoveAHolder && !stored.Blocked && grants.Contains(AdminScopes.AuthLogin))
                     {
-                        // The account counts as a holder of everything it holds, today. After the change it will not, so each scope needs another holder that counts.
-                        foreach (string scope in grants.Where(AdminScopes.CanBeHeld).OrderBy(s => s, StringComparer.Ordinal))
+                        // The account counts as a holder of everything it holds, today. After the change it will not, so each scope needs another holder that counts
+                        // (a scope granted one by one has no last holder to protect: ADR 0052 point 3).
+                        foreach (string scope in grants.Where(AdminScopes.HasLastHolderGuard).OrderBy(s => s, StringComparer.Ordinal))
                         {
                             List<Guid> holders = new List<Guid>();
                             foreach (Dictionary<string, string> row in conn.QueryWithResults(

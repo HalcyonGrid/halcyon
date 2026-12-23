@@ -22,6 +22,9 @@ namespace Halcyon.AdminApi.Operations
 
         /// <summary>An alert reaches every agent: the spam route.</summary>
         Announce,
+
+        /// <summary>The password check of a website's account jobs: the guessing route, with a budget of its own (ADR 0052 point 3).</summary>
+        Authenticate,
     }
 
     /// <summary>
@@ -140,6 +143,7 @@ namespace Halcyon.AdminApi.Operations
                 case RateClass.Read: return m_settings.RateLimitReadPerMinute;
                 case RateClass.Write: return m_settings.RateLimitWritePerMinute;
                 case RateClass.Destructive: return m_settings.RateLimitDestructivePerMinute;
+                case RateClass.Authenticate: return m_settings.RateLimitAuthenticatePerMinute;
                 default: return m_settings.RateLimitAnnouncePerMinute;
             }
         }

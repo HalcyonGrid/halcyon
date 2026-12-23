@@ -207,7 +207,7 @@ namespace Halcyon.Database
             IEnumerable<string> affected = removing.Contains(AdminScopes.AuthLogin, StringComparer.Ordinal)
                 ? access.GrantsOf(userId).Select(g => g.Scope).Union(removing, StringComparer.Ordinal)
                 : removing;
-            foreach (string scope in affected.Where(AdminScopes.CanBeHeld).OrderBy(sc => sc, StringComparer.Ordinal))
+            foreach (string scope in affected.Where(AdminScopes.HasLastHolderGuard).OrderBy(sc => sc, StringComparer.Ordinal))
             {
                 if (access.HoldersOf(scope, 0, int.MaxValue / 2).Any(h => h.UserId == userId && h.Counts) && access.CountHolders(scope) == 1)
                     lastOf.Add(scope);
