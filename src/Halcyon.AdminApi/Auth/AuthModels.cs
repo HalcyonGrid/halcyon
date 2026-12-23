@@ -113,6 +113,9 @@ namespace Halcyon.AdminApi.Auth
         public const string TemplateNotFound = "template_not_found";
         public const string InvalidTemplateName = "invalid_template_name";
         public const string UnknownScope = "unknown_scope";
+
+        /// <summary>A role template that lists a scope granted one by one (<c>400</c>, ADR 0052 point 3): no template can hold it.</summary>
+        public const string ScopeGrantedOneByOne = "scope_granted_one_by_one";
         public const string LastHolder = "last_holder";
         public const string UserNotFound = "user_not_found";
         public const string TooManyTemplates = "too_many_templates";
@@ -128,6 +131,9 @@ namespace Halcyon.AdminApi.Auth
 
         /// <summary>A partnership of an account that has a partner other than the one asked for (<c>409</c>, ADR 0052 point 5): the answer names neither account.</summary>
         public const string PartnerTaken = "partner_taken";
+
+        /// <summary>An email change that cannot carry a website's block, on an account whose only password is a legacy hash (<c>409</c>, ADR 0052 point 5): the change would lose the password.</summary>
+        public const string PasswordWouldBeLost = "password_would_be_lost";
 
         /// <summary>A rename of an account that is logged in (<c>409</c>, ADR 0052 point 5): log it off first.</summary>
         public const string UserOnline = "user_online";

@@ -340,7 +340,7 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "user", Verb = "email", Method = "PUT", Route = "/v1/users/{id}/email", Needs = "users:write", View = ViewSpec.Record("changed"),
-                Summary = "Sets an account's email, or clears it with an empty value (--email \"\"): printable ASCII, one @, a dotted domain, at most 250 characters. Two accounts may share an address. An account the website blocked by its salt stays blocked. Refused for a deleted account. Ends no token; no region uses an email.",
+                Summary = "Sets an account's email, or clears it with an empty value (--email \"\"): printable ASCII, one @, a dotted domain, at most 250 characters. Two accounts may share an address. An account the website blocked by its salt stays blocked; one whose only password is a legacy hash is refused (password_would_be_lost) an address that is empty or longer than 32 characters, because it cannot stay blocked without losing the password: unblock it first. Refused for a deleted account. Ends no token; no region uses an email.",
                 Params = new[]
                 {
                     AccountId(),

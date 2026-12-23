@@ -94,7 +94,7 @@ namespace Halcyon.AdminApi.Auth
                 group.MapPut("/{name}", (string name, PutTemplateRequest body, HttpContext context) => PutTemplate(access, name, body, context))
                     .RequireScope(Scopes.AccessWrite)
                     .WithName("putRoleTemplate")
-                    .WithSummary("Creates a custom role template or replaces its description and scopes. Changes no account and revokes no token. The caller must hold every scope of the old list and of the new one (403 otherwise). At most 100 custom templates (409 too_many_templates).")
+                    .WithSummary("Creates a custom role template or replaces its description and scopes. Changes no account and revokes no token. The caller must hold every scope of the old list and of the new one (403 otherwise). At most 100 custom templates (409 too_many_templates). No template can hold a scope granted one by one (400 scope_granted_one_by_one).")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
                         StatusCodes.Status503ServiceUnavailable);
 
@@ -152,6 +152,14 @@ namespace Halcyon.AdminApi.Auth
                 return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest, "Give each scope once, by name.");
             if (scopes.Any(s => !AdminScopes.CanBeHeld(s)))
                 return UnknownScope();
+
+            // A scope granted one by one is given to an account on purpose and is in no template (ADR 0052 point 3): a template that held it would hand it to everyone it is applied to.
+            string oneByOne = scopes.FirstOrDefault(AdminScopes.IsGrantedOneByOne);
+            if (oneByOne != null)
+            {
+                return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.ScopeGrantedOneByOne,
+                    "The scope " + oneByOne + " is granted to an account one by one, so no template can hold it: leave it out and grant it to the account itself.");
+            }
 
             PrincipalDocument caller = context.Principal();
             StoredRoleTemplate before = await Task.Run(() => access.Template(name));

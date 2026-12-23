@@ -51,6 +51,12 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>One of the two accounts of a partnership has a partner other than the other: it is not free to take this one. Nothing was written, and the outcome names neither account.</summary>
         PartnerTaken,
+
+        /// <summary>
+        /// The account is blocked by the website's marker (its salt is its email) and its only credential is a legacy hash, and the new email cannot carry the marker (none, or over 32 characters): the block would become <c>NoPass</c> and the
+        /// password would be lost. Nothing was written.
+        /// </summary>
+        PasswordWouldBeLost,
     }
 
     /// <summary>
@@ -585,7 +591,8 @@ namespace Halcyon.Data.MySQL
             claimed.AddRange(fresh);
             if (names.Refuses(verdict))
             {
-                // Two renames to one name at once: the loser's claim fails because the winner's holds, and the winner's write is a moment behind. Taken is the true answer once it is there.
+                // Two renames cannot meet here (every account write takes the auth:login rows first, so one waits for the other's commit and sees its name above). An account made or registered at the same time takes no such lock: its claim
+                // can hold while its row is a moment behind. Taken is the true answer once the row is there.
                 return AccountChange.Of(NameInUse(conn, parms) ? AccountOutcome.NameTaken : AccountOutcome.NameUnavailable);
             }
 
@@ -632,7 +639,7 @@ namespace Halcyon.Data.MySQL
         /// Sets an account's email (<c>PUT /v1/users/{id}/email</c>, ADR 0052 point 5): <paramref name="email"/> is read already (printable ASCII, one <c>@</c>, a dotted domain, at most 250 characters, not the form of a deleted account's
         /// address), or empty to clear it. The same address is <see cref="AccountOutcome.Done"/> with nothing changed; two accounts may share one. <b>A website's block is kept:</b> the website blocks an account by setting its salt to its email, so
         /// a new email alone would unblock it; the salt follows the email when the address fits the salt column (1 to 32 characters), and otherwise the block is made the way <see cref="Block"/> makes it for an account that cannot carry the website's
-        /// marker (<c>NoPass</c>; an Argon2id hash that is the current credential is kept for the unblock, a legacy hash is not).
+        /// marker (<c>NoPass</c>, when an Argon2id hash that is the current credential is kept for the unblock). A legacy hash would be lost by that, so the change is <see cref="AccountOutcome.PasswordWouldBeLost"/> and nothing is written.
         /// </summary>
         public AccountChange SetEmail(Guid id, IEnumerable<string> callerHeld, string email)
         {
@@ -651,7 +658,7 @@ namespace Halcyon.Data.MySQL
                     else if (stored.Current)
                         sql = "UPDATE users SET email = ?email, passwordSalt = '', passwordHash = 'NoPass' WHERE UUID = ?id";
                     else
-                        sql = "UPDATE users SET email = ?email, passwordSalt = '', passwordHash = 'NoPass', passwordHash2 = NULL, passwordScheme = NULL, passwordMarker = NULL WHERE UUID = ?id";
+                        return AccountChange.Of(AccountOutcome.PasswordWouldBeLost);
                 }
 
                 conn.QueryNoResults(sql, parms);

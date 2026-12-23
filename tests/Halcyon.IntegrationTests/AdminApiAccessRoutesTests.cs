@@ -387,17 +387,19 @@ namespace Halcyon.IntegrationTests
         public async Task ATemplateListingScopesTheCallerLacksIsRefusedAndOneItHoldsIsStored()
         {
             // Reversed by the second amendment: a template steers what its next applier grants, so the writer must hold every scope it lists.
+            // Every scope a template may list: the one granted one by one is in none (refused before the caller's scopes are looked at).
+            string[] Listable = AllScopes.Where(sc => sc != AuthenticateScope).ToArray();
             string name = NewTemplateName();
             string writer = await Login(new[] { AdminScopes.AccessWrite });
             string full = await Login(AllScopes.Where(sc => sc != AdminScopes.AuthLogin));
 
-            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, writer, new { description = "", scopes = AllScopes });
+            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, writer, new { description = "", scopes = Listable });
             Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), body.GetRawText());
             Assert.That(m_access.Template(name), Is.Null);
 
-            (status, body) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, full, new { description = "", scopes = AllScopes });
+            (status, body) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, full, new { description = "", scopes = Listable });
             Assert.That(status, Is.EqualTo(HttpStatusCode.Created), body.GetRawText());
-            Assert.That(m_access.Template(name).Scopes, Is.EquivalentTo(AllScopes));
+            Assert.That(m_access.Template(name).Scopes, Is.EquivalentTo(Listable));
         }
 
         [Test]
@@ -644,6 +646,30 @@ namespace Halcyon.IntegrationTests
             string[] lines = m_log.Events.Select(e => e.RenderedMessage).Where(m => m.Contains(" op access.") && m.Contains(account.ToString("D"))).ToArray();
             Assert.That(lines.Any(l => l.Contains("scope (not a scope name)") && l.Contains("outcome skipped")), Is.True, "the skipped name is audited, as a placeholder");
             Assert.That(m_log.Text(), Does.Not.Contain("\n[ADMIN API]: forged").And.Not.Contain("x\n"), "the stored name never reached the log");
+        }
+
+        [Test]
+        public async Task NoTemplateCanHoldTheScopeGrantedOneByOneNotWhenItIsMadeNorWhenItIsChangedAndNothingIsStored()
+        {
+            string name = NewTemplateName();
+            string created = NewTemplateName();
+            m_access.PutTemplate(name, "ops", new[] { AdminScopes.RegionsRead });
+            string[] before = m_access.Template(name).Scopes.ToArray();
+            // The caller holds the scope too, so the takeover and escalation rules would let the template through: the refusal is the template rule's.
+            string writer = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin));
+
+            (HttpStatusCode status, JsonElement make) = await Call(HttpMethod.Put, "/v1/role-templates/" + created, writer, new { description = "", scopes = new[] { AdminScopes.RegionsRead, AuthenticateScope } });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), make.GetRawText());
+            Assert.That(Error(make), Is.EqualTo("scope_granted_one_by_one"));
+            Assert.That(m_access.Template(created), Is.Null, "no template was made");
+
+            (status, JsonElement change) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, writer, new { description = "ops", scopes = new[] { AuthenticateScope } });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), change.GetRawText());
+            Assert.That(Error(change), Is.EqualTo("scope_granted_one_by_one"));
+            Assert.That(m_access.Template(name).Scopes, Is.EqualTo(before), "the template is as it was");
+
+            (status, _) = await Call(HttpMethod.Put, "/v1/role-templates/" + created, writer, new { description = "", scopes = new[] { AdminScopes.RegionsRead } });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Created), "a template without it is made as ever");
         }
 
         [Test]

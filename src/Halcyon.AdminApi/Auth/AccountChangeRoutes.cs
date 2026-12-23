@@ -423,6 +423,8 @@ namespace Halcyon.AdminApi.Auth
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.UserDeleted, "The account is deleted, so nothing was changed. Undo the delete first (set a password, then unblock).");
                 case AccountOutcome.Online:
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.UserOnline, "The account is logged in, so its name was not changed. Log it off first (POST /v1/users/{id}/logoff).");
+                case AccountOutcome.PasswordWouldBeLost:
+                    return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.PasswordWouldBeLost, "The account is blocked and holds only a legacy password hash, which an address that is empty or longer than 32 characters cannot keep blocked without losing it, so nothing was changed. Unblock the account first, or set a password.");
                 case AccountOutcome.NameTaken:
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.NameTaken, "An account with that name exists already.");
                 case AccountOutcome.PartnerTaken:

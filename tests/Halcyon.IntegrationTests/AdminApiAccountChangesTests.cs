@@ -224,6 +224,18 @@ namespace Halcyon.IntegrationTests
             return Call(HttpMethod.Get, "/v1/users/" + id, token ?? m_reader);
         }
 
+        private Task<(HttpStatusCode Status, JsonElement Body)> Unblock(Guid id)
+        {
+            return Call(HttpMethod.Post, "/v1/users/" + id + "/unblock", m_writer, new { });
+        }
+
+        private PasswordOutcome ViewerLogin(Guid account, string password)
+        {
+            UserProfileData profile = m_data.GetUserByUUID(new UUID(account));
+            m_users.AuthenticatePassword(profile, LoginSecret.Prefix + LoginSecret.Md5Hex(password), out PasswordOutcome outcome);
+            return outcome;
+        }
+
         private async Task<Guid> Account(string first = null, string last = null)
         {
             (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Post, "/v1/users", m_writer, new { firstName = first ?? "Chg" + Letters(), lastName = last ?? "Name", password = Password });
@@ -608,7 +620,7 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task ChangingTheEmailOfAnAccountTheWebsiteBlockedWithItsSaltKeepsItBlocked()
+        public async Task ChangingTheEmailOfAnAccountTheWebsiteBlockedWithItsSaltKeepsItBlockedWhileTheAddressFitsTheSalt()
         {
             // The website's block: the salt is set to the email. An email change that left the salt alone would unblock the account.
             string suffix = Letters();
@@ -622,13 +634,69 @@ namespace Halcyon.IntegrationTests
             Assert.That((await Get(id)).Body.GetProperty("state").GetString(), Is.EqualTo("blocked"), "the new address still fits the salt column and carries the block");
             Assert.That(Rows("SELECT passwordSalt, email FROM users WHERE UUID = @id", ("@id", id.ToString())).Single().Values.Distinct().Count(), Is.EqualTo(1), "salt and email are one");
 
-            (HttpStatusCode longer, JsonElement b) = await Put("email", m_writer, id, new { email = "a-much-longer-address-than-32-" + suffix + "@example.org" });
-            Assert.That(longer, Is.EqualTo(HttpStatusCode.OK), b.GetRawText());
-            Assert.That((await Get(id)).Body.GetProperty("state").GetString(), Is.EqualTo("blocked"), "an address too long for the salt column is still blocked");
+            Assert.That((await Unblock(id)).Status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(ViewerLogin(id, Password), Is.EqualTo(PasswordOutcome.Accepted), "the old password signs in again after the unblock");
+        }
 
-            (HttpStatusCode cleared, JsonElement c) = await Put("email", m_writer, id, "{\"email\": null}");
-            Assert.That(cleared, Is.EqualTo(HttpStatusCode.OK), c.GetRawText());
-            Assert.That((await Get(id)).Body.GetProperty("state").GetString(), Is.EqualTo("blocked"), "and so is an account with no address");
+        [TestCase("a-much-longer-address-than-32-{0}@example.org", TestName = "ALegacyHashBlockedByTheWebsiteIsNotChangedToAnAddressTooLongForTheSalt")]
+        [TestCase(null, TestName = "ALegacyHashBlockedByTheWebsiteIsNotChangedToNoAddress")]
+        public async Task AnEmailThatCannotCarryTheWebsitesBlockIsRefusedWhenTheOnlyHashIsALegacyOneAndNothingChanges(string address)
+        {
+            string suffix = Letters();
+            Guid id = WebsiteAccountTests.RegisterLikeTheWebsite("Salt" + suffix, "Name", Password, "salt-" + suffix + "@example.org").Guid;
+            Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", ("@id", id.ToString()));
+            string before = Snapshot(id);
+
+            (HttpStatusCode status, JsonElement body) = await Put("email", m_writer, id, address == null ? "{\"email\": null}" : new { email = string.Format(address, suffix) });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), body.GetRawText());
+            Assert.That(Error(body), Is.EqualTo("password_would_be_lost"));
+            Assert.That(body.GetRawText(), Does.Not.Contain("example.org"), "the answer repeats no address");
+            Assert.That(Snapshot(id), Is.EqualTo(before), "nothing changed");
+            Assert.That(Rows("SELECT passwordHash2 FROM users WHERE UUID = @id", ("@id", id.ToString())).Single()["passwordHash2"], Is.Null);
+            Assert.That((await Get(id)).Body.GetProperty("state").GetString(), Is.EqualTo("blocked"));
+
+            Assert.That((await Unblock(id)).Status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(ViewerLogin(id, Password), Is.EqualTo(PasswordOutcome.Accepted), "the legacy password is still there");
+        }
+
+        [TestCase("a-much-longer-address-than-32-{0}@example.org", TestName = "AnArgon2idAccountBlockedByTheWebsitesSaltBecomesNoPassForAnAddressTooLong")]
+        [TestCase(null, TestName = "AnArgon2idAccountBlockedByTheWebsitesSaltBecomesNoPassForNoAddress")]
+        public async Task AnArgon2idHashIsKeptWhenTheWebsitesBlockCannotBeCarriedAndAnUnblockRestoresTheOldPassword(string address)
+        {
+            Guid id = await Account();
+            Dictionary<string, string> hashes = Rows("SELECT passwordHash2, passwordMarker FROM users WHERE UUID = @id", ("@id", id.ToString())).Single();
+            // An account made through the API has no address to carry the website's marker: the website's block is the salt set to a short email.
+            Sql("UPDATE users SET email = @e, passwordSalt = @e WHERE UUID = @id", ("@id", id.ToString()), ("@e", "salt-" + Letters() + "@example.org"));
+            Assert.That((await Get(id)).Body.GetProperty("state").GetString(), Is.EqualTo("blocked"));
+
+            (HttpStatusCode status, JsonElement body) = await Put("email", m_writer, id, address == null ? "{\"email\": null}" : new { email = string.Format(address, Letters()) });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
+            Dictionary<string, string> row = Rows("SELECT passwordHash, passwordSalt, passwordHash2, passwordMarker FROM users WHERE UUID = @id", ("@id", id.ToString())).Single();
+            Assert.That(row["passwordHash"], Is.EqualTo("NoPass"));
+            Assert.That(row["passwordHash2"], Is.EqualTo(hashes["passwordHash2"]), "the Argon2id hash is kept");
+            Assert.That(row["passwordMarker"], Is.EqualTo(hashes["passwordMarker"]));
+            Assert.That((await Get(id)).Body.GetProperty("state").GetString(), Is.EqualTo("blocked"));
+
+            Assert.That((await Unblock(id)).Status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(ViewerLogin(id, Password), Is.EqualTo(PasswordOutcome.Accepted), "the old password signs in again after the unblock");
+        }
+
+        [Test]
+        public async Task AnAccountWithAStaleArgon2idHashAndANewerLegacyOneIsTreatedAsALegacyAccount()
+        {
+            // The website reset the password after the upgrade: the legacy hash is the credential and the Argon2id columns are stale, so NoPass would lose it.
+            string suffix = Letters();
+            Guid id = WebsiteAccountTests.RegisterLikeTheWebsite("Salt" + suffix, "Name", Password, "salt-" + suffix + "@example.org").Guid;
+            Sql("UPDATE users SET passwordSalt = email, passwordHash2 = @h2, passwordScheme = 'argon2id', passwordMarker = @marker WHERE UUID = @id", ("@id", id.ToString()), ("@h2", "$argon2id$stale"), ("@marker", new string('a', 64)));
+            string before = Snapshot(id);
+
+            (HttpStatusCode status, JsonElement body) = await Put("email", m_writer, id, "{\"email\": null}");
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), body.GetRawText());
+            Assert.That(Error(body), Is.EqualTo("password_would_be_lost"));
+            Assert.That(Snapshot(id), Is.EqualTo(before));
         }
 
         [Test]

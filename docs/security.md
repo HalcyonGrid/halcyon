@@ -477,6 +477,8 @@ A website may ask the grid whether a resident's name and password are right (`PO
 
 **Ending a leaked token.** Revoke every token of the website's account with `POST /v1/tokens/revoke-all?user=<its account id>` (`tokens:admin`; it ends the service tokens the account made too). That alone does not stop the account logging in again, because its password still works. To take the scope away, on the server run `hc-database --access-remove users:authenticate --account "First Last" ...`; the removal revokes the account's tokens and the API's processes pick it up within about ten seconds. An administrator who does not hold `users:authenticate` cannot remove it, block the account or set its password through the API (the takeover rule), which is on purpose: the scope cannot be lifted off a website by anyone who could not also use it. Change the website account's password afterwards if it may have leaked too.
 
+**Before a rollback to 10.0.x**, end the website's password check the same way: revoke the account's tokens and remove `users:authenticate` with 10.1.0's `hc-database --access-remove`. A 10.0.x user server does not count a scope it does not know in the takeover rule, so while the grant is stored an administrator could take over the website's account.
+
 ## What is never logged
 
 No password, login secret, hash, salt or placeholder is written to a log, an exception message or an error response; the tests

@@ -141,6 +141,8 @@ namespace Halcyon.AdminApi.Tests
             string token = await Account(auth, "Cnt Burst", "grid:read");
 
             Task<HttpResponseMessage>[] calls = Enumerable.Range(0, 8).Select(_ => auth.Send(HttpMethod.Get, Path, token)).ToArray();
+            // The first caller is in the read (it holds the release); the others have had a moment to reach the route and wait for its answer. An answer a late caller finds kept is the same single read.
+            Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref runs) == 1, TimeSpan.FromSeconds(10)), Is.True, "a caller reached the read");
             await Task.Delay(500);
             release.Set();
             HttpResponseMessage[] answers = await Task.WhenAll(calls);
