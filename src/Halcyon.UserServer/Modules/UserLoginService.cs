@@ -730,6 +730,15 @@ namespace Halcyon.Grid.UserServer.Modules
             }
         }
 
+        /// <summary>
+        /// The region with this id, asked of the grid server as the login asks for a home region (by id, with the user server's grid server address and keys): null when the grid server knows no such region. The grid server not answering is an
+        /// exception, not an unknown region. For the admin API's home route (ADR 0052 point 5).
+        /// </summary>
+        public RegionProfileData FindRegion(UUID regionId)
+        {
+            return m_regionProfileService.RequestSimProfileData(regionId, m_config.GridServerURL, m_config.GridSendKey, m_config.GridRecvKey);
+        }
+
         protected override RegionInfo GetRegionInfo(UUID homeRegionId)
         {
             RegionProfileData profileData = m_regionProfileService.RequestSimProfileData(homeRegionId,

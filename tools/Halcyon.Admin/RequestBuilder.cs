@@ -163,6 +163,8 @@ namespace Halcyon.Admin
                     if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double decimalNumber) || !double.IsFinite(decimalNumber))
                         throw Bad(param, "must be a number such as 12.5");
                     return decimalNumber.ToString("R", CultureInfo.InvariantCulture);
+                case ParamType.Vector:
+                    return string.Join(",", Components(param, value).Select(n => n.ToString("R", CultureInfo.InvariantCulture)));
                 case ParamType.FileName:
                     if (!ContentFile.IsMatch(value) || value.Contains("..", StringComparison.Ordinal) || value.StartsWith('.') || value.EndsWith('.'))
                         throw Bad(param, "must be the name of a file in the process's content folder (archive list shows them): ASCII letters, digits, - _ and . only, never a path");
@@ -178,10 +180,40 @@ namespace Halcyon.Admin
             }
         }
 
+        /// <summary>The three numbers of <c>x,y,z</c>, each finite.</summary>
+        private static double[] Components(ParamSpec param, string value)
+        {
+            string[] parts = value.Split(',');
+            double[] numbers = new double[3];
+            if (parts.Length != 3)
+                throw Bad(param, "must be three numbers separated by commas, such as 128,64.5,25");
+            for (int i = 0; i < 3; i++)
+            {
+                if (!double.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i]) || !double.IsFinite(numbers[i]))
+                    throw Bad(param, "must be three numbers separated by commas, such as 128,64.5,25");
+            }
+
+            return numbers;
+        }
+
         private static void WriteProperty(Utf8JsonWriter body, ParamSpec param, List<string> values)
         {
+            if (param.EmptyIsNull && values[0].Length == 0)
+            {
+                body.WriteNull(param.Name);
+                return;
+            }
+
             switch (param.Type)
             {
+                case ParamType.Vector:
+                    double[] xyz = Components(param, values[0]);
+                    body.WriteStartObject(param.Name);
+                    body.WriteNumber("x", xyz[0]);
+                    body.WriteNumber("y", xyz[1]);
+                    body.WriteNumber("z", xyz[2]);
+                    body.WriteEndObject();
+                    break;
                 case ParamType.Integer:
                     body.WriteNumber(param.Name, long.Parse(Value(param, values[0]), CultureInfo.InvariantCulture));
                     break;

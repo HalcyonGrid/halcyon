@@ -50,6 +50,9 @@ namespace Halcyon.Admin
         /// <summary>A finite decimal number (terrain heights, in meters), sent as a JSON number.</summary>
         Number,
 
+        /// <summary>Three finite numbers separated by commas (<c>128,64.5,25</c>), sent as the JSON object <c>{"x": 128, "y": 64.5, "z": 25}</c> (a position, or a direction to face).</summary>
+        Vector,
+
         /// <summary>A file's name in the process's content folder (never a path): the server's rules, checked here first so that a mistake costs no request.</summary>
         FileName,
     }
@@ -79,6 +82,9 @@ namespace Halcyon.Admin
         public long Max { get; init; } = long.MaxValue;
 
         public string[] Choices { get; init; }
+
+        /// <summary>An empty value is sent as JSON <c>null</c> (<c>--email ""</c> clears the email), where any other value is sent as the string it is.</summary>
+        public bool EmptyIsNull { get; init; }
 
         /// <summary>For a secret read from the terminal: ask twice and compare (a password being chosen, not typed to log in).</summary>
         public bool Confirm { get; init; }

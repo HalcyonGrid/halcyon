@@ -87,7 +87,7 @@ namespace Halcyon.AdminApi.Auth
             group.MapGet("/{id}", (string id) => Get(accounts, id))
                 .RequireScope(Scopes.UsersRead)
                 .WithName("getAccount")
-                .WithSummary("One account by id.")
+                .WithSummary("One account by id, with its home (the region's id, the position and the look-at; a zero region id and zero numbers where none is stored), its partner (partnerId, null for none) and its preferences (imToEmail and listedInDirectory: the in-world defaults, messages to email on and listing off, when none are stored). A list of accounts has none of the three.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                     StatusCodes.Status503ServiceUnavailable);
 
@@ -228,13 +228,13 @@ namespace Halcyon.AdminApi.Auth
             return TypedResults.Ok(new PasswordStatsView(counts.Argon2id, counts.LegacyOnly, counts.UnsaltedLegacy, counts.Blocked, counts.Total));
         }
 
-        private static async Task<Results<Ok<AccountView>, JsonHttpResult<ApiError>>> Get(MySQLAdminAccounts accounts, string id)
+        private static async Task<Results<Ok<AccountDetailView>, JsonHttpResult<ApiError>>> Get(MySQLAdminAccounts accounts, string id)
         {
             if (!AccessRoutes.TryUserId(id, out Guid userId))
                 return AccessRoutes.BadUserId();
 
-            AccountRow row = await Task.Run(() => accounts.Find(userId));
-            return row == null ? AccessRoutes.UserNotFound() : TypedResults.Ok(AccountView.Of(row));
+            AccountDetail detail = await Task.Run(() => accounts.FindDetail(userId));
+            return detail == null ? AccessRoutes.UserNotFound() : TypedResults.Ok(AccountDetailView.Of(detail));
         }
 
         // ---- password ----

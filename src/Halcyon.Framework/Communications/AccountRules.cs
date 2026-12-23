@@ -284,6 +284,21 @@ namespace Halcyon.Framework.Communications
             return "deleted+" + userId.ToString("N") + "@deleted.invalid";
         }
 
+        /// <summary>
+        /// True for any address of the form <see cref="DeletedEmail"/> gives (<c>deleted+...@deleted.invalid</c>, in any case, whatever id it holds): the grid's own marker of a deleted account, which no change of an email may write, so that
+        /// a change cannot make an account look deleted, nor give one the marker of another.
+        /// </summary>
+        public static bool IsDeletedEmailForm(string email)
+        {
+            const string prefix = "deleted+";
+            const string suffix = "@deleted.invalid";
+            return email != null
+                && email.Length >= prefix.Length + suffix.Length
+                && email.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && email.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+                && email.IndexOf('@') == email.Length - suffix.Length;
+        }
+
         /// <summary>True for the address <see cref="DeletedEmail"/> gives.</summary>
         public static bool IsDeletedEmail(Guid userId, string email)
         {

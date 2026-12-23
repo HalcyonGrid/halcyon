@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Operations;
 using Halcyon.AdminApi.Tokens;
@@ -19,9 +20,33 @@ namespace Halcyon.AdminApi.Auth
     /// <summary>The answer of <c>PUT /v1/users/{id}/name</c>: whether the name changed, and the names as stored.</summary>
     public sealed record RenameAccountResult(bool Changed, string FirstName, string LastName, string Name);
 
+    /// <summary>A region as the grid server knows it, for a home: its id and its handle (the place on the grid's map, as every home column of an account holds it).</summary>
+    public sealed record HomeRegion(Guid Id, ulong Handle);
+
+    /// <summary>The body of <c>PUT /v1/users/{id}/email</c>: an address, or null to clear it. The route reads the body itself, so that an <c>email</c> left out is told from one that is null.</summary>
+    public sealed record SetEmailRequest(string Email);
+
+    /// <summary>The answer of a change whose value the answer does not repeat (<c>PUT /v1/users/{id}/email</c>): whether anything changed.</summary>
+    public sealed record ChangedResult(bool Changed);
+
+    /// <summary>A position or a direction in the body of <c>PUT /v1/users/{id}/home</c>: three numbers, none left out.</summary>
+    public sealed record HomeVector(double? X, double? Y, double? Z);
+
+    /// <summary>The body of <c>PUT /v1/users/{id}/home</c>: the region's id, a position in it (x and y from 0 to 256, z from 0 to 10000) and, if wanted, the direction faced (default 1, 0, 0).</summary>
+    public sealed record SetHomeRequest(Guid? RegionId, HomeVector Position, HomeVector LookAt = null);
+
+    /// <summary>The answer of <c>PUT /v1/users/{id}/home</c>: whether the home changed, and the home as stored (the look-at normalised).</summary>
+    public sealed record SetHomeResult(bool Changed, Guid RegionId, HomeVectorView Position, HomeVectorView LookAt);
+
+    /// <summary>The body of <c>PUT /v1/users/{id}/preferences</c>: at least one of the two; one left out is kept as stored.</summary>
+    public sealed record SetPreferencesRequest(bool? ImToEmail = null, bool? ListedInDirectory = null);
+
+    /// <summary>The answer of <c>PUT /v1/users/{id}/preferences</c>: whether anything changed, and both preferences as they are now.</summary>
+    public sealed record SetPreferencesResult(bool Changed, bool ImToEmail, bool ListedInDirectory);
+
     /// <summary>
-    /// The routes that change what an account is (ADR 0052 point 5), served by the user server in the <c>users</c> group beside <see cref="AccountRoutes"/>: <c>PUT /v1/users/{id}/name</c> now, and the email, the home, the
-    /// preferences and the partner as they come. <b>The shared rules are here and in <see cref="MySQLAdminAccounts"/>'s locked read, so that every such route is made the same way:</b>
+    /// The routes that change what an account is (ADR 0052 point 5), served by the user server in the <c>users</c> group beside <see cref="AccountRoutes"/>: <c>PUT /v1/users/{id}/name</c>, <c>/email</c>, <c>/home</c> and
+    /// <c>/preferences</c>, and the partner as it comes. <b>The shared rules are here and in <see cref="MySQLAdminAccounts"/>'s locked read, so that every such route is made the same way:</b>
     /// <list type="bullet">
     /// <item>Scope <c>users:write</c>, rate class <see cref="RateClass.Write"/>, the audit line of <see cref="AdminOperations"/> (<c>op</c>, the account's id as <c>target</c>, <c>outcome</c>; never a name, an address or a value).</item>
     /// <item>Check order: a malformed id or body is <c>400</c> (nothing counted); then, in the one locked read that <c>PUT /v1/users/{id}/password</c> also takes, the account's existence (<c>404 user_not_found</c>), the takeover rule
@@ -35,15 +60,22 @@ namespace Halcyon.AdminApi.Auth
     {
         public const string RenameOp = "user.rename";
         public const string RenameOverrideOp = "user.rename.override-reserved-name";
+        public const string EmailOp = "user.email";
+        public const string HomeOp = "user.home";
+        public const string PreferencesOp = "user.preferences";
 
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         private const string RenameBodyMessage = "Give firstName and, if wanted, lastName and allowReservedName.";
+        private const string EmailBodyMessage = "Give a JSON object with email only: an address of printable ASCII characters (one @ and a dotted domain, at most 250 characters), or null to clear it.";
+        private const string HomeBodyMessage = "Give regionId (a region's id), position (x and y from 0 to 256, z from 0 to 10000) and, if wanted, lookAt (three numbers, not all zero).";
+        private const string PreferencesBodyMessage = "Give imToEmail, listedInDirectory or both, each true or false.";
 
         /// <param name="users">The process's user data layer: the profile it holds is dropped after a change.</param>
         /// <param name="accounts">The locked read and the writes.</param>
         /// <param name="names">The look-alike policy a new name is checked by and whose keys it claims.</param>
-        public static void Map(RouteGroupBuilder group, UserProfileManager users, MySQLAdminAccounts accounts, NameGuard names)
+        /// <param name="homeRegion">The grid server's answer for a region by id (null when it knows none; it throws while the grid server does not answer): the user server's, asked as the login asks for a home region. Null here: the home route answers 503.</param>
+        public static void Map(RouteGroupBuilder group, UserProfileManager users, MySQLAdminAccounts accounts, NameGuard names, Func<Guid, HomeRegion> homeRegion = null)
         {
             if (users == null)
                 throw new ArgumentNullException(nameof(users));
@@ -60,7 +92,196 @@ namespace Halcyon.AdminApi.Auth
                 .Produces<RenameAccountResult>(StatusCodes.Status200OK)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
                     StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPut("/{id}/email", (string id, HttpContext context, AdminOperations ops) => SetEmail(users, accounts, id, context, ops))
+                .RequireScope(Scopes.UsersWrite)
+                .WithName("setAccountEmail")
+                .WithSummary("Sets an account's email, or clears it with null: printable ASCII, one @, a dotted domain, at most 250 characters (400 otherwise, and 400 for the form of a deleted account's address); two accounts may share one. The answer says whether it changed and does not repeat the address; the same address is changed false. An account the website blocked by its salt stays blocked. 409 user_deleted for a soft-deleted account; 404 user_not_found; 403 when the account holds a scope the caller lacks. Ends no token. No region uses an email. Rate class write.")
+                .Accepts<SetEmailRequest>("application/json")
+                .Produces<ChangedResult>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
+                    StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPut("/{id}/home", (string id, SetHomeRequest body, HttpContext context, AdminOperations ops) => SetHome(users, accounts, homeRegion, id, body, context, ops))
+                .RequireScope(Scopes.UsersWrite)
+                .WithName("setAccountHome")
+                .WithSummary("Sets an account's home: a region by id (the grid server is asked for it, as the login asks for a home region; 404 region_not_found when it knows none, 503 when it does not answer), a position in it (x and y from 0 to 256, z from 0 to 10000 metres) and an optional look-at (three finite numbers, not all zero; default 1, 0, 0; stored normalised). The numbers are kept to six significant digits. The answer is the home as stored; the same home is changed false. The columns written are the ones an in-world set home writes, and the later of the two wins. A region keeps its copy of the profile for up to five minutes, or while the resident stays in the region. 409 user_deleted for a soft-deleted account; 404 user_not_found; 403 when the account holds a scope the caller lacks. Ends no token. Rate class write.")
+                .Accepts<SetHomeRequest>("application/json")
+                .Produces<SetHomeResult>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
+                    StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPut("/{id}/preferences", (string id, SetPreferencesRequest body, HttpContext context, AdminOperations ops) => SetPreferences(users, accounts, id, body, context, ops))
+                .RequireScope(Scopes.UsersWrite)
+                .WithName("setAccountPreferences")
+                .WithSummary("Sets an account's preferences: imToEmail (instant messages go to its email) and listedInDirectory, at least one of the two. One left out keeps its stored value, or the in-world default (messages to email on, listing off) when the account has no stored preferences. The answer is both as they are now; the same values are changed false. A region asks the user server for them at each use, so a change is seen at once. 409 user_deleted for a soft-deleted account; 404 user_not_found; 403 when the account holds a scope the caller lacks. Ends no token. Rate class write.")
+                .Accepts<SetPreferencesRequest>("application/json")
+                .Produces<SetPreferencesResult>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
+                    StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
         }
+
+        // ---- email ----
+
+        private static async Task<IResult> SetEmail(UserProfileManager users, MySQLAdminAccounts accounts, string id, HttpContext context, AdminOperations ops)
+        {
+            if (!AccessRoutes.TryUserId(id, out Guid userId))
+                return AccessRoutes.BadUserId();
+
+            // Read by hand: an email left out is no email null, which clears it. Nothing here is logged or echoed.
+            (bool valid, string email) = await ReadEmail(context);
+            if (!valid)
+                return OperationErrors.BadRequest(EmailBodyMessage);
+
+            IReadOnlyList<string> held = AccessRoutes.Held(context.Principal());
+            return await Run(users, context, ops, userId, EmailOp, () => accounts.SetEmail(userId, held, email), change => new ChangedResult(change.Changed));
+        }
+
+        /// <summary>
+        /// The one member <c>email</c> of a JSON object: a string (the rule of a new account's email, and not the form of a deleted account's address) or null, which is an empty <c>Email</c> (clear it). Not valid for anything else: no JSON, no
+        /// object, a member left out, one it does not know, one given twice, an empty string, a value that is no address.
+        /// </summary>
+        private static async Task<(bool Valid, string Email)> ReadEmail(HttpContext context)
+        {
+            string email = null;
+            JsonDocument document;
+            try
+            {
+                document = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+            }
+            catch (JsonException)
+            {
+                return (false, null);
+            }
+
+            using (document)
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                    return (false, null);
+
+                bool seen = false;
+                try
+                {
+                    foreach (JsonProperty member in document.RootElement.EnumerateObject())
+                    {
+                        if (seen || !String.Equals(member.Name, "email", StringComparison.OrdinalIgnoreCase))
+                            return (false, null);
+                        seen = true;
+
+                        if (member.Value.ValueKind == JsonValueKind.Null)
+                        {
+                            email = String.Empty;
+                        }
+                        else if (member.Value.ValueKind == JsonValueKind.String)
+                        {
+                            email = member.Value.GetString();
+                            // IsValidEmail is true for none, which the route spells null; and the deleted form is the grid's own marker.
+                            if (String.IsNullOrEmpty(email) || !AccountRules.IsValidEmail(email) || AccountRules.IsDeletedEmailForm(email))
+                                return (false, null);
+                        }
+                        else
+                        {
+                            return (false, null);
+                        }
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    // A string that cannot be read as text (an unpaired surrogate).
+                    return (false, null);
+                }
+
+                return (seen, email);
+            }
+        }
+
+        // ---- home ----
+
+        private static Task<IResult> SetHome(UserProfileManager users, MySQLAdminAccounts accounts, Func<Guid, HomeRegion> homeRegion, string id, SetHomeRequest body, HttpContext context, AdminOperations ops)
+        {
+            if (!AccessRoutes.TryUserId(id, out Guid userId))
+                return Task.FromResult<IResult>(AccessRoutes.BadUserId());
+            float x = 0, y = 0, z = 0;
+            if (body == null || body.RegionId == null || body.RegionId.Value == Guid.Empty || !TryVector(body.Position, 256, 256, 10000, out x, out y, out z, direction: false))
+                return Task.FromResult<IResult>(OperationErrors.BadRequest(HomeBodyMessage));
+
+            float lookX = 1, lookY = 0, lookZ = 0;
+            if (body.LookAt != null && !TryVector(body.LookAt, 0, 0, 0, out lookX, out lookY, out lookZ, direction: true))
+                return Task.FromResult<IResult>(OperationErrors.BadRequest(HomeBodyMessage));
+
+            Guid regionId = body.RegionId.Value;
+            IReadOnlyList<string> held = AccessRoutes.Held(context.Principal());
+            HomeRegion region = null;
+            return Run(users, context, ops, userId, HomeOp, () =>
+            {
+                // The order of every account change first (404, 403, 409), and the grid server asked outside the write's locks: it can take its time-out.
+                AccountChange look = accounts.Precheck(userId, held);
+                if (look.Outcome != AccountOutcome.Done)
+                    return look;
+
+                if (homeRegion == null)
+                    throw new InvalidOperationException("This process has no grid server to ask.");
+                region = homeRegion(regionId);
+                if (region == null)
+                    return AccountChange.Of(AccountOutcome.RegionNotFound);
+
+                return accounts.SetHome(userId, held, new AccountHome(region.Handle, region.Id, x, y, z, lookX, lookY, lookZ));
+            }, change => new SetHomeResult(change.Changed, region.Id, new HomeVectorView(x, y, z), new HomeVectorView(lookX, lookY, lookZ)));
+        }
+
+        /// <summary>
+        /// Three numbers, none left out, finite, kept to six significant digits (what the home columns read back). A position is inside 0 to <paramref name="maxX"/>, 0 to <paramref name="maxY"/> and 0 to <paramref name="maxZ"/>; a
+        /// <paramref name="direction"/> is any three numbers that are not all zero, returned as the unit vector (scaled by the largest first, so that a very large or very small number is still a direction).
+        /// </summary>
+        private static bool TryVector(HomeVector vector, double maxX, double maxY, double maxZ, out float x, out float y, out float z, bool direction)
+        {
+            x = y = z = 0;
+            if (vector == null || vector.X == null || vector.Y == null || vector.Z == null)
+                return false;
+
+            double a = vector.X.Value, b = vector.Y.Value, c = vector.Z.Value;
+            if (!Double.IsFinite(a) || !Double.IsFinite(b) || !Double.IsFinite(c))
+                return false;
+
+            if (direction)
+            {
+                double largest = Math.Max(Math.Abs(a), Math.Max(Math.Abs(b), Math.Abs(c)));
+                if (largest == 0)
+                    return false;
+                a /= largest;
+                b /= largest;
+                c /= largest;
+                double length = Math.Sqrt(a * a + b * b + c * c);
+                a /= length;
+                b /= length;
+                c /= length;
+            }
+            else if (a < 0 || a > maxX || b < 0 || b > maxY || c < 0 || c > maxZ)
+            {
+                return false;
+            }
+
+            x = AccountHome.SixDigits((float)a);
+            y = AccountHome.SixDigits((float)b);
+            z = AccountHome.SixDigits((float)c);
+            return true;
+        }
+
+        // ---- preferences ----
+
+        private static Task<IResult> SetPreferences(UserProfileManager users, MySQLAdminAccounts accounts, string id, SetPreferencesRequest body, HttpContext context, AdminOperations ops)
+        {
+            if (!AccessRoutes.TryUserId(id, out Guid userId))
+                return Task.FromResult<IResult>(AccessRoutes.BadUserId());
+            if (body == null || (body.ImToEmail == null && body.ListedInDirectory == null))
+                return Task.FromResult<IResult>(OperationErrors.BadRequest(PreferencesBodyMessage));
+
+            IReadOnlyList<string> held = AccessRoutes.Held(context.Principal());
+            return Run(users, context, ops, userId, PreferencesOp, () => accounts.SetPreferences(userId, held, body.ImToEmail, body.ListedInDirectory),
+                change => new SetPreferencesResult(change.Changed, change.Preferences.ImToEmail, change.Preferences.ListedInDirectory));
+        }
+
+        // ---- name ----
 
         private static Task<IResult> Rename(UserProfileManager users, MySQLAdminAccounts accounts, NameGuard names, string id, RenameAccountRequest body, HttpContext context, AdminOperations ops)
         {
@@ -144,6 +365,8 @@ namespace Halcyon.AdminApi.Auth
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.UserOnline, "The account is logged in, so its name was not changed. Log it off first (POST /v1/users/{id}/logoff).");
                 case AccountOutcome.NameTaken:
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.NameTaken, "An account with that name exists already.");
+                case AccountOutcome.RegionNotFound:
+                    return OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.RegionNotFound, "The grid knows no region with that id, so nothing was changed.");
                 case AccountOutcome.NameUnavailable:
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.NameUnavailable, "That name cannot be used.");
                 default:

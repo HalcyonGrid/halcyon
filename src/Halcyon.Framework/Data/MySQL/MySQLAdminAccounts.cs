@@ -45,11 +45,36 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>The name's skeleton is another account's, or it matches a reserved pattern the override was not given for: one outcome for both. Nothing was written, and no key stays claimed.</summary>
         NameUnavailable,
+
+        /// <summary>The grid server knows no region with the id a home was to be set in. Nothing was written.</summary>
+        RegionNotFound,
     }
+
+    /// <summary>
+    /// An account's home as the <c>users</c> row holds it: the region's handle and id, the position and the look-at, which an in-world "set home" writes together (<c>UserProfileFields.Home</c>). The numbers are the six significant
+    /// digits the <c>float</c> columns read back (<see cref="SixDigits"/>), so that what a write answers, what a read shows and what a repeat compares are one value.
+    /// </summary>
+    public sealed record AccountHome(ulong RegionHandle, Guid RegionId, float X, float Y, float Z, float LookAtX, float LookAtY, float LookAtZ)
+    {
+        /// <summary>The value a <c>float</c> column reads back: the number to six significant digits, which is all the database's text form of a float holds.</summary>
+        public static float SixDigits(float value)
+        {
+            return float.Parse(value.ToString("G6", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>An account's preferences as a region asks for them (<c>get_user_preferences</c>): whether instant messages go to its email, and whether it is listed in the directory.</summary>
+    public sealed record AccountPreferences(bool ImToEmail, bool ListedInDirectory);
+
+    /// <summary>An account with what <c>GET /v1/users/{id}</c> shows besides <see cref="AccountRow"/>: its home, its partner (null for none) and its preferences (the in-world defaults when no row is stored).</summary>
+    public sealed record AccountDetail(AccountRow Row, AccountHome Home, Guid? PartnerId, AccountPreferences Preferences);
 
     /// <summary>The result of one account change. <see cref="Lacking"/> and <see cref="LastHolderOf"/> are scope names, for the audit line, never for the answer's text of a refusal's reason.</summary>
     public sealed record AccountChange(AccountOutcome Outcome, bool Changed, string LastHolderOf, IReadOnlyList<string> Lacking)
     {
+        /// <summary>The preferences after a preferences change, whether or not it changed anything (the answer of the route).</summary>
+        public AccountPreferences Preferences { get; init; }
+
         /// <summary>A rename that matched a reserved pattern and was let through because the override was asked for (the route writes its own audit line then).</summary>
         public bool ReservedNameOverridden { get; init; }
 
@@ -108,6 +133,58 @@ namespace Halcyon.Data.MySQL
                     new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
                 return rows.Count == 0 ? null : ToRow(rows[0]);
             }
+        }
+
+        /// <summary>
+        /// The account with this id as <c>GET /v1/users/{id}</c> shows it: <see cref="Find"/>'s row, its home (the regions' zero id and zero numbers where none is stored), its partner (null for none) and its preferences (the in-world defaults
+        /// when it has no <c>userpreferences</c> row). Null when there is no such account. A read: nothing is written, and the row is not locked.
+        /// </summary>
+        public AccountDetail FindDetail(Guid id)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                Dictionary<string, object> parms = new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) };
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT " + Columns + ", " + HomeColumns + ", partner FROM users WHERE UUID = ?id", parms);
+                if (rows.Count == 0)
+                    return null;
+
+                AccountRow row = ToRow(rows[0]);
+                if (row == null)
+                    return null;
+
+                List<Dictionary<string, string>> preferences = conn.QueryWithResults("SELECT recv_ims_via_email, listed_in_directory FROM userpreferences WHERE user_id = ?id", parms);
+                return new AccountDetail(row, ToHome(rows[0]), Guid.TryParse(rows[0]["partner"], out Guid partner) && partner != Guid.Empty ? partner : null, ToPreferences(preferences));
+            }
+        }
+
+        private const string HomeColumns = "homeRegion, homeRegionID, homeLocationX, homeLocationY, homeLocationZ, homeLookAtX, homeLookAtY, homeLookAtZ";
+
+        private static AccountHome ToHome(Dictionary<string, string> row)
+        {
+            return new AccountHome(
+                UInt64.TryParse(row["homeRegion"], NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong handle) ? handle : 0UL,
+                Guid.TryParse(row["homeRegionID"], out Guid region) ? region : Guid.Empty,
+                ReadFloat(row["homeLocationX"]), ReadFloat(row["homeLocationY"]), ReadFloat(row["homeLocationZ"]),
+                ReadFloat(row["homeLookAtX"]), ReadFloat(row["homeLookAtY"]), ReadFloat(row["homeLookAtZ"]));
+        }
+
+        private static float ReadFloat(string text)
+        {
+            return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) && float.IsFinite(value) ? AccountHome.SixDigits(value) : 0f;
+        }
+
+        /// <summary>The stored preferences, or the in-world defaults (<c>UserPreferencesData.GetDefaultPreferences</c>) when there is no row.</summary>
+        private static AccountPreferences ToPreferences(List<Dictionary<string, string>> rows)
+        {
+            if (rows.Count == 0)
+                return new AccountPreferences(true, false);
+
+            return new AccountPreferences(Flag(rows[0]["recv_ims_via_email"]), Flag(rows[0]["listed_in_directory"]));
+        }
+
+        private static bool Flag(string text)
+        {
+            return text == "1" || String.Equals(text, "true", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -243,6 +320,24 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        private const string StoredColumns = "username, lastname, passwordHash, passwordSalt, passwordHash2, passwordMarker, email, godLevel";
+
+        private static Stored ToStored(Guid id, Dictionary<string, string> row)
+        {
+            return new Stored
+            {
+                Id = id,
+                First = row["username"],
+                Last = row["lastname"],
+                Hash = row["passwordHash"],
+                Salt = row["passwordSalt"],
+                Hash2 = row["passwordHash2"],
+                Marker = row["passwordMarker"],
+                Email = row["email"],
+                GodLevel = Int(row["godLevel"]),
+            };
+        }
+
         private delegate AccountChange Apply(ISimpleDB conn, Stored stored);
 
         /// <summary>
@@ -262,23 +357,12 @@ namespace Halcyon.Data.MySQL
                     HashSet<Guid> loginHolders = MySQLAdminAccess.LockLoginHolders(conn);
 
                     List<Dictionary<string, string>> rows = conn.QueryWithResults(
-                        "SELECT username, lastname, passwordHash, passwordSalt, passwordHash2, passwordMarker, email, godLevel FROM users WHERE UUID = ?id FOR UPDATE",
+                        "SELECT " + StoredColumns + " FROM users WHERE UUID = ?id FOR UPDATE",
                         new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
                     if (rows.Count == 0)
                         return AccountChange.Of(AccountOutcome.NotFound);
 
-                    Stored stored = new Stored
-                    {
-                        Id = id,
-                        First = rows[0]["username"],
-                        Last = rows[0]["lastname"],
-                        Hash = rows[0]["passwordHash"],
-                        Salt = rows[0]["passwordSalt"],
-                        Hash2 = rows[0]["passwordHash2"],
-                        Marker = rows[0]["passwordMarker"],
-                        Email = rows[0]["email"],
-                        GodLevel = Int(rows[0]["godLevel"]),
-                    };
+                    Stored stored = ToStored(id, rows[0]);
 
                     // The grants are locked, so a scope granted to the account while this runs waits for the commit: the check below is about the account as it is written.
                     HashSet<string> grants = new HashSet<string>(MySQLAdminAccess.ReadGrants(conn, id, true).Select(g => g.Scope), StringComparer.Ordinal);
@@ -508,6 +592,110 @@ namespace Halcyon.Data.MySQL
         private static bool NameInUse(ISimpleDB conn, Dictionary<string, object> parms)
         {
             return conn.QueryWithResults("SELECT UUID FROM users WHERE username = ?first AND lastname = ?last AND UUID <> ?id LIMIT 1", parms).Count > 0;
+        }
+
+        /// <summary>
+        /// A look before the work of a change that must ask someone else first (the home route asks the grid server, which takes seconds and must not be done while the locks of a write are held): the same order as <see cref="Edit"/>,
+        /// <see cref="AccountOutcome.NotFound"/>, <see cref="AccountOutcome.Escalation"/>, <see cref="AccountOutcome.Deleted"/>, and <see cref="AccountOutcome.Done"/> when the account may be changed as far as this look can tell. Not a decision: the
+        /// write decides again under lock.
+        /// </summary>
+        public AccountChange Precheck(Guid id, IEnumerable<string> callerHeld)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT " + StoredColumns + " FROM users WHERE UUID = ?id", new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                if (rows.Count == 0)
+                    return AccountChange.Of(AccountOutcome.NotFound);
+
+                IReadOnlyList<string> lacking = AdminScopes.EscalationByTakingOver(callerHeld, MySQLAdminAccess.ReadGrants(conn, id, false).Select(g => g.Scope));
+                if (lacking.Count > 0)
+                    return new AccountChange(AccountOutcome.Escalation, false, null, lacking);
+
+                return ToStored(id, rows[0]).Deleted ? AccountChange.Of(AccountOutcome.Deleted) : Done(false);
+            }
+        }
+
+        /// <summary>
+        /// Sets an account's email (<c>PUT /v1/users/{id}/email</c>, ADR 0052 point 5): <paramref name="email"/> is read already (printable ASCII, one <c>@</c>, a dotted domain, at most 250 characters, not the form of a deleted account's
+        /// address), or empty to clear it. The same address is <see cref="AccountOutcome.Done"/> with nothing changed; two accounts may share one. <b>A website's block is kept:</b> the website blocks an account by setting its salt to its email, so
+        /// a new email alone would unblock it; the salt follows the email when the address fits the salt column (1 to 32 characters), and otherwise the block is made the way <see cref="Block"/> makes it for an account that cannot carry the website's
+        /// marker (<c>NoPass</c>; an Argon2id hash that is the current credential is kept for the unblock, a legacy hash is not).
+        /// </summary>
+        public AccountChange SetEmail(Guid id, IEnumerable<string> callerHeld, string email)
+        {
+            string wanted = email ?? String.Empty;
+            return Edit(id, callerHeld, (conn, stored) =>
+            {
+                if (String.Equals(stored.Email ?? String.Empty, wanted, StringComparison.Ordinal))
+                    return Done(false);
+
+                Dictionary<string, object> parms = new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id), ["?email"] = wanted };
+                string sql = "UPDATE users SET email = ?email WHERE UUID = ?id";
+                if (stored.SaltMarker && !stored.NoPass)
+                {
+                    if (wanted.Length >= 1 && wanted.Length <= 32)
+                        sql = "UPDATE users SET email = ?email, passwordSalt = ?email WHERE UUID = ?id";
+                    else if (stored.Current)
+                        sql = "UPDATE users SET email = ?email, passwordSalt = '', passwordHash = 'NoPass' WHERE UUID = ?id";
+                    else
+                        sql = "UPDATE users SET email = ?email, passwordSalt = '', passwordHash = 'NoPass', passwordHash2 = NULL, passwordScheme = NULL, passwordMarker = NULL WHERE UUID = ?id";
+                }
+
+                conn.QueryNoResults(sql, parms);
+                return Done(true);
+            });
+        }
+
+        /// <summary>
+        /// Sets an account's home (<c>PUT /v1/users/{id}/home</c>, ADR 0052 point 5) to <paramref name="home"/>, whose region the grid server has named already: the columns an in-world "set home" writes together
+        /// (<c>UserProfileFields.Home</c>), in one statement, so that the later of the two writes wins whole. The same home is <see cref="AccountOutcome.Done"/> with nothing changed.
+        /// </summary>
+        public AccountChange SetHome(Guid id, IEnumerable<string> callerHeld, AccountHome home)
+        {
+            return Edit(id, callerHeld, (conn, stored) =>
+            {
+                Dictionary<string, object> parms = new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) };
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT " + HomeColumns + " FROM users WHERE UUID = ?id", parms);
+                if (rows.Count > 0 && ToHome(rows[0]) == home)
+                    return Done(false);
+
+                parms["?homeRegion"] = home.RegionHandle;
+                parms["?homeRegionID"] = home.RegionId.ToString("D");
+                parms["?homeLocationX"] = home.X;
+                parms["?homeLocationY"] = home.Y;
+                parms["?homeLocationZ"] = home.Z;
+                parms["?homeLookAtX"] = home.LookAtX;
+                parms["?homeLookAtY"] = home.LookAtY;
+                parms["?homeLookAtZ"] = home.LookAtZ;
+                conn.QueryNoResults(
+                    "UPDATE users SET homeRegion = ?homeRegion, homeRegionID = ?homeRegionID, homeLocationX = ?homeLocationX, homeLocationY = ?homeLocationY, homeLocationZ = ?homeLocationZ, "
+                    + "homeLookAtX = ?homeLookAtX, homeLookAtY = ?homeLookAtY, homeLookAtZ = ?homeLookAtZ WHERE UUID = ?id", parms);
+                return Done(true);
+            });
+        }
+
+        /// <summary>
+        /// Sets an account's preferences (<c>PUT /v1/users/{id}/preferences</c>, ADR 0052 point 5). A member that is null is kept as stored, or takes the in-world default
+        /// (<c>UserPreferencesData.GetDefaultPreferences</c>: messages to email on, listing off) when the account has no <c>userpreferences</c> row. The row is read under lock, merged, and written by <b>one upsert that names its columns</b>;
+        /// a result that is what the account already has (the defaults, with no row) writes nothing. <see cref="AccountChange.Preferences"/> is the result either way.
+        /// </summary>
+        public AccountChange SetPreferences(Guid id, IEnumerable<string> callerHeld, bool? imToEmail, bool? listedInDirectory)
+        {
+            return Edit(id, callerHeld, (conn, stored) =>
+            {
+                Dictionary<string, object> parms = new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) };
+                AccountPreferences current = ToPreferences(conn.QueryWithResults("SELECT recv_ims_via_email, listed_in_directory FROM userpreferences WHERE user_id = ?id FOR UPDATE", parms));
+                AccountPreferences next = new AccountPreferences(imToEmail ?? current.ImToEmail, listedInDirectory ?? current.ListedInDirectory);
+                if (next == current)
+                    return Done(false) with { Preferences = next };
+
+                parms["?im"] = next.ImToEmail ? 1 : 0;
+                parms["?listed"] = next.ListedInDirectory ? 1 : 0;
+                conn.QueryNoResults(
+                    "INSERT INTO userpreferences (user_id, recv_ims_via_email, listed_in_directory) VALUES (?id, ?im, ?listed) "
+                    + "ON DUPLICATE KEY UPDATE recv_ims_via_email = VALUES(recv_ims_via_email), listed_in_directory = VALUES(listed_in_directory)", parms);
+                return Done(true) with { Preferences = next };
+            });
         }
 
         /// <summary>

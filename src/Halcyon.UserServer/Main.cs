@@ -327,6 +327,13 @@ namespace Halcyon.Grid.UserServer
                     Enabled = () => m_credentialCheck.Enabled,
                     Check = request => m_credentialCheck.Check(request),
                     TrustedProxies = m_httpServer.TrustedProxies,
+                },
+                // The home of an account (ADR 0052 point 5): the region is the grid server's, asked by id as the login asks for a home region.
+                homeRegion: id =>
+                {
+                    LibreMetaverse.UUID regionId = new LibreMetaverse.UUID(id);
+                    Halcyon.Data.RegionProfileData found = m_loginService.FindRegion(regionId);
+                    return found == null ? null : new Halcyon.AdminApi.Auth.HomeRegion(found.UUID.Guid, found.regionHandle);
                 }));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);

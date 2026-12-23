@@ -125,8 +125,9 @@ namespace Halcyon.AdminApi.Auth
         /// <param name="endWebSessions">When given, <c>DELETE /v1/users/{id}/web-sessions</c> (<c>sessions:write</c>, <see cref="Grid.WebSessionRoutes"/>) is served in the <c>users</c> group too: the login service keeps the browser sessions and says how many it ended.</param>
         /// <param name="passwordReset">When given, <c>POST</c> and <c>DELETE /v1/users/{id}/password-reset-code</c> (<c>users:write</c>, <see cref="Grid.PasswordResetRoutes"/>) are served in the <c>users</c> group too: the operator's code of the password reset.</param>
         /// <param name="credentials">When given, <c>POST /v1/users/credentials:check</c> (<c>users:authenticate</c>, <see cref="CredentialsRoutes"/>) is served in the <c>users</c> group too: a website's password check, through the viewer login's own throttle.</param>
+        /// <param name="homeRegion">Where <c>PUT /v1/users/{id}/home</c> asks the grid server for a region by id (as the login asks for a home region): null for an unknown region, an exception while the grid server does not answer. Without it the route answers 503.</param>
         /// <param name="logoff">When given, <c>POST /v1/users/{id}/logoff</c> (<c>sessions:write</c>, <see cref="Grid.LogoffRoutes"/>) is served in the <c>users</c> group too: the user server knows where an account is.</param>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null, Func<Guid, int> endWebSessions = null, Halcyon.Framework.Communications.Services.AccountTwoFactor twoFactor = null, Grid.PasswordResetControl passwordReset = null, CredentialsControl credentials = null)
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null, Func<Guid, int> endWebSessions = null, Halcyon.Framework.Communications.Services.AccountTwoFactor twoFactor = null, Grid.PasswordResetControl passwordReset = null, CredentialsControl credentials = null, Func<Guid, HomeRegion> homeRegion = null)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
@@ -139,7 +140,7 @@ namespace Halcyon.AdminApi.Auth
             {
                 AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
                 // What an account is (ADR 0052 point 5): its name now, and the routes that share its rules after it.
-                AccountChangeRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection), guard);
+                AccountChangeRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection), guard, homeRegion);
                 if (logoff != null)
                     Grid.LogoffRoutes.Map(group, logoff);
                 if (terms != null)

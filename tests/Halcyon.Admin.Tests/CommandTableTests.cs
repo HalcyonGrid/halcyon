@@ -125,6 +125,10 @@ namespace Halcyon.Admin.Tests
                 case ParamType.Switch:
                     Assert.That(types, Does.Contain("boolean"), where);
                     break;
+                case ParamType.Vector:
+                    // A request model of its own (three numbers): a reference to it, or the object itself.
+                    Assert.That(types.Length == 0 || types.Contains("object"), Is.True, where);
+                    break;
                 case ParamType.Guid:
                     Assert.That(format, Is.EqualTo("uuid"), where);
                     break;

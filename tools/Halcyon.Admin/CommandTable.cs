@@ -254,7 +254,7 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
-                Group = "user", Verb = "show", Method = "GET", Route = "/v1/users/{id}", Needs = "users:read", View = ViewSpec.Record("id", "firstName", "lastName", "email", "state", "created", "lastLogin"),
+                Group = "user", Verb = "show", Method = "GET", Route = "/v1/users/{id}", Needs = "users:read", View = ViewSpec.Record("id", "firstName", "lastName", "email", "state", "created", "lastLogin", "home", "partnerId", "preferences"),
                 Summary = "Shows one account.",
                 Params = new[] { AccountId() },
             },
@@ -336,6 +336,42 @@ namespace Halcyon.Admin
                     Body("allowReservedName", ParamType.Switch, "Rename although the name matches a reserved name pattern (names reserved-list). Needs the names:override scope and is audited on its own; it never lets a look-alike of an existing name through.", flag: "allow-reserved-name"),
                 },
                 Examples = new[] { "halcyon-admin user rename 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c --first Jane --last Doe" },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "email", Method = "PUT", Route = "/v1/users/{id}/email", Needs = "users:write", View = ViewSpec.Record("changed"),
+                Summary = "Sets an account's email, or clears it with an empty value (--email \"\"): printable ASCII, one @, a dotted domain, at most 250 characters. Two accounts may share an address. An account the website blocked by its salt stays blocked. Refused for a deleted account. Ends no token; no region uses an email.",
+                Params = new[]
+                {
+                    AccountId(),
+                    new ParamSpec { Name = "email", In = ParamIn.Body, Type = ParamType.String, Required = true, Arg = "ADDRESS", EmptyIsNull = true, Help = "The address, or an empty value to clear it." },
+                },
+                Examples = new[] { "halcyon-admin user email 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c --email jane@example.org" },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "home", Method = "PUT", Route = "/v1/users/{id}/home", Needs = "users:write", View = ViewSpec.Record("changed", "regionId", "position", "lookAt"),
+                Summary = "Sets an account's home: a region (the grid server is asked for it by id), a position in it and, if wanted, the direction faced on arriving (normalised; default 1,0,0). The numbers are kept to six significant digits. The columns written are the ones an in-world set home writes, and the later write wins. A region may keep the old home for up to five minutes, or while the resident stays in it. Refused for a deleted account.",
+                Params = new[]
+                {
+                    AccountId(),
+                    Body("regionId", ParamType.Guid, "The region's id (the grid server must know it).", required: true, arg: "REGION_ID", flag: "region"),
+                    Body("position", ParamType.Vector, "Where in the region: x,y,z in metres, x and y from 0 to 256, z from 0 to 10000.", required: true, arg: "X,Y,Z"),
+                    Body("lookAt", ParamType.Vector, "The direction faced on arriving: x,y,z, not all zero. Left out, 1,0,0.", arg: "X,Y,Z"),
+                },
+                Examples = new[] { "halcyon-admin user home 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c --region 7a1c0f0e-5b0a-4c4e-9d3b-0e5f6a7b8c9d --position 128,128,25" },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "preferences", Method = "PUT", Route = "/v1/users/{id}/preferences", Needs = "users:write", NeedsABodyProperty = true, View = ViewSpec.Record("changed", "imToEmail", "listedInDirectory"),
+                Summary = "Sets an account's preferences: whether instant messages go to its email, and whether it is listed in the directory. One left out keeps its stored value, or the in-world default (messages to email on, listing off) when none are stored. A region sees a change at once. Refused for a deleted account.",
+                Params = new[]
+                {
+                    AccountId(),
+                    Body("imToEmail", ParamType.OnOff, "on to send instant messages to the account's email, off not to.", arg: "on|off"),
+                    Body("listedInDirectory", ParamType.OnOff, "on to list the account in the directory, off not to.", arg: "on|off"),
+                },
+                Examples = new[] { "halcyon-admin user preferences 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c --im-to-email off" },
             },
             new CommandSpec
             {
