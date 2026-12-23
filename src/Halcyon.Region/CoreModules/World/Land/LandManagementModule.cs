@@ -81,6 +81,7 @@ namespace Halcyon.Region.CoreModules.World.Land
         #region IRegionModule Members
 
         private ConnectionFactory _connFactory;
+        private ConnectionFactory _storageFactory;
 
         // NOTE: RDB-related code is all grouped here and is copied in AvatarSearchModule (for now).
         // This needs to be factored. I'd like to see MySQLSimpleDB be extended to 
@@ -136,6 +137,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                 }
             }
             _connFactory = new ConnectionFactory("MySQL", connstr);
+            _storageFactory = new ConnectionFactory("MySQL", myConfig.GetString("storage_connection_string", String.Empty));
 
             CacheRdbHosts();
 
@@ -175,8 +177,11 @@ namespace Halcyon.Region.CoreModules.World.Land
 
             if (rdbHosts.Length == 0)
             {
-                // RDB not configured.  Fall back to core db.
-                return coreDb.QueryWithResults(query, parms);
+                // No region database host is registered: this region's own region database is the one to read (the core database holds none of the region tables).
+                using (ISimpleDB regionDb = _storageFactory.GetConnection())
+                {
+                    return regionDb.QueryWithResults(query, parms);
+                }
             }
 
             List<Dictionary<string, string>> finalList = new List<Dictionary<string, string>>();

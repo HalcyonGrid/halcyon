@@ -62,6 +62,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
         // Module vars
         //
         private ConnectionFactory _connFactory;
+        private ConnectionFactory _storageFactory;
 
 //        private IConfigSource profileConfig;
         private List<Scene> m_Scenes = new List<Scene>();
@@ -115,6 +116,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
                 }
             }
             _connFactory = new ConnectionFactory("MySQL", connstr);
+            _storageFactory = new ConnectionFactory("MySQL", myConfig.GetString("storage_connection_string", String.Empty));
 
             CacheRdbHosts();
 
@@ -302,26 +304,29 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
                                                                     List<UUID> regionsToInclude)
         {
             string[] rdbHosts = this.CheckAndRetrieveRdbHostList(coreDb);
+
+            List<ConnectionFactory> rdbFactories = new List<ConnectionFactory>();
             if (rdbHosts.Length == 0)
             {
-                // RDB not configured.  Fall back to core db.
-                return coreDb.QueryWithResults(query, parms);
+                // No region database host is registered: this region's own region database is the one to search (the core database holds none of the region tables).
+                rdbFactories.Add(_storageFactory);
             }
-
-            List<RDBConnectionQuery> rdbQueries = new List<RDBConnectionQuery>();
-            int whichDB = 0;
-            foreach (string host in rdbHosts)
+            else
             {
-                // Initialize the RDB connection and initial results lists
-
-                ConnectionFactory rdbFactory;
-                if ((++whichDB == 1) || String.IsNullOrWhiteSpace(_rdbConnectionTemplateDebug))
-                    rdbFactory = new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplate, host));
-                else  // Special debugging support for multiple RDBs on one machine ("rdb2", etc)
-                    rdbFactory = new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplateDebug, host, whichDB));
-                RDBConnectionQuery rdb = new RDBConnectionQuery(rdbFactory.GetConnection(), query, queryFlags, parms);
-                rdbQueries.Add(rdb);
+                int whichDB = 0;
+                foreach (string host in rdbHosts)
+                {
+                    if ((++whichDB == 1) || String.IsNullOrWhiteSpace(_rdbConnectionTemplateDebug))
+                        rdbFactories.Add(new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplate, host)));
+                    else  // Special debugging support for multiple RDBs on one machine ("rdb2", etc)
+                        rdbFactories.Add(new ConnectionFactory("MySQL", String.Format(_rdbConnectionTemplateDebug, host, whichDB)));
+                }
             }
+
+            // Initialize the RDB connection and initial results lists
+            List<RDBConnectionQuery> rdbQueries = new List<RDBConnectionQuery>();
+            foreach (ConnectionFactory rdbFactory in rdbFactories)
+                rdbQueries.Add(new RDBConnectionQuery(rdbFactory.GetConnection(), query, queryFlags, parms));
 
             List<Dictionary<string, string>> finalList = new List<Dictionary<string, string>>();
             int current = 0;

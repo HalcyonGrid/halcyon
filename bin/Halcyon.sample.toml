@@ -223,8 +223,9 @@
     # Region Database connection string used for lookups from Places Search
     #  along with parcel lookup from Places Search. Note that the actual server
     #  Data Source part is automatically added based on the host_name column
-    #  from the RdbHosts table as found on the
-    #  Inventory/inventory_connection_string server.
+    #  from the RdbHosts table of the core database. With no row in that table
+    #  this setting is not used: the lookups read the region's own region
+    #  database (storage_connection_string).
     #rdb_connection_template = "Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
 
 [SMTP]
