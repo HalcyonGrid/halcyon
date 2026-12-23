@@ -44,16 +44,26 @@ namespace Halcyon.AdminApi.Auth
     /// <summary>The answer of <c>PUT /v1/users/{id}/preferences</c>: whether anything changed, and both preferences as they are now.</summary>
     public sealed record SetPreferencesResult(bool Changed, bool ImToEmail, bool ListedInDirectory);
 
+    /// <summary>The body of <c>PUT /v1/users/{id}/partner</c>: the id of the other account.</summary>
+    public sealed record SetPartnerRequest(Guid? PartnerId);
+
+    /// <summary>The answer of <c>PUT /v1/users/{id}/partner</c>: whether anything changed, and the partner (the account asked for, also when the two were partners already).</summary>
+    public sealed record SetPartnerResult(bool Changed, Guid PartnerId);
+
+    /// <summary>The answer of <c>DELETE /v1/users/{id}/partner</c>: whether anything changed, and the partner the account had (null for none).</summary>
+    public sealed record EndPartnerResult(bool Changed, Guid? FormerPartnerId);
+
     /// <summary>
     /// The routes that change what an account is (ADR 0052 point 5), served by the user server in the <c>users</c> group beside <see cref="AccountRoutes"/>: <c>PUT /v1/users/{id}/name</c>, <c>/email</c>, <c>/home</c> and
-    /// <c>/preferences</c>, and the partner as it comes. <b>The shared rules are here and in <see cref="MySQLAdminAccounts"/>'s locked read, so that every such route is made the same way:</b>
+    /// <c>/preferences</c>, and <c>PUT</c> and <c>DELETE /v1/users/{id}/partner</c>, which change two accounts together (<see cref="MySQLAdminAccounts.SetPartner"/>, <see cref="MySQLAdminAccounts.EndPartner"/>). <b>The shared rules are here and in <see cref="MySQLAdminAccounts"/>'s locked read, so that every such route is made the same way:</b>
     /// <list type="bullet">
     /// <item>Scope <c>users:write</c>, rate class <see cref="RateClass.Write"/>, the audit line of <see cref="AdminOperations"/> (<c>op</c>, the account's id as <c>target</c>, <c>outcome</c>; never a name, an address or a value).</item>
     /// <item>Check order: a malformed id or body is <c>400</c> (nothing counted); then, in the one locked read that <c>PUT /v1/users/{id}/password</c> also takes, the account's existence (<c>404 user_not_found</c>), the takeover rule
     /// (<c>403 forbidden</c>, no scope named) and a soft-deleted account (<c>409 user_deleted</c>).</item>
     /// <item>A blocked account and an account with an in-world god level may be changed. The profile this process holds is dropped after a change (<see cref="UserProfileManager.ForgetProfile"/>). No token or session is ended.</item>
     /// <item>A database that cannot be reached is <c>503 unavailable</c> with nothing changed (<see cref="Run"/>).</item>
-    /// <item>A <c>PUT</c> sets a state: repeating it answers <c>changed: false</c>, and an <c>Idempotency-Key</c> is not needed.</item>
+    /// <item>A <c>PUT</c> or <c>DELETE</c> sets a state: repeating it answers <c>changed: false</c>, and an <c>Idempotency-Key</c> is not needed.</item>
+    /// <item>A route that changes two accounts applies the takeover rule to each row it changes, and the profile of each is dropped; the audit line's <c>target</c> is the account in the path and its <c>subject</c> the other.</item>
     /// </list>
     /// </summary>
     public static class AccountChangeRoutes
@@ -63,6 +73,8 @@ namespace Halcyon.AdminApi.Auth
         public const string EmailOp = "user.email";
         public const string HomeOp = "user.home";
         public const string PreferencesOp = "user.preferences";
+        public const string PartnerOp = "user.partner";
+        public const string PartnerEndOp = "user.partner-end";
 
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -70,6 +82,7 @@ namespace Halcyon.AdminApi.Auth
         private const string EmailBodyMessage = "Give a JSON object with email only: an address of printable ASCII characters (one @ and a dotted domain, at most 250 characters), or null to clear it.";
         private const string HomeBodyMessage = "Give regionId (a region's id), position (x and y from 0 to 256, z from 0 to 10000) and, if wanted, lookAt (three numbers, not all zero).";
         private const string PreferencesBodyMessage = "Give imToEmail, listedInDirectory or both, each true or false.";
+        private const string PartnerBodyMessage = "Give partnerId: the id of another account.";
 
         /// <param name="users">The process's user data layer: the profile it holds is dropped after a change.</param>
         /// <param name="accounts">The locked read and the writes.</param>
@@ -119,6 +132,46 @@ namespace Halcyon.AdminApi.Auth
                 .Produces<SetPreferencesResult>(StatusCodes.Status200OK)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
                     StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPut("/{id}/partner", (string id, SetPartnerRequest body, HttpContext context, AdminOperations ops) => SetPartner(users, accounts, id, body, context, ops))
+                .RequireScope(Scopes.UsersWrite)
+                .WithName("setAccountPartner")
+                .WithSummary("Records a partnership: the website's statement that both residents agreed (the website collects and keeps each one's consent; the grid keeps the partnership and who recorded it). Sets each account's partner to the other in one transaction, both rows or neither. 400 when partnerId is the account itself or no id; 404 user_not_found when either account is missing (one answer, not saying which); 403 under the takeover rule on either account; 409 user_deleted when either is soft-deleted; 409 partner_taken when either has a partner other than the other (naming neither). Two accounts already partners answer changed false; a pair with one row written is completed. Ends no token. A region keeps its copy of a profile for up to five minutes, or while the account stays in the region, so a partner rez, a parcel's partner access and the estate owner's partner follow within that time. Rate class write.")
+                .Accepts<SetPartnerRequest>("application/json")
+                .Produces<SetPartnerResult>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
+                    StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapDelete("/{id}/partner", (string id, HttpContext context, AdminOperations ops) => EndPartner(users, accounts, id, context, ops))
+                .RequireScope(Scopes.UsersWrite)
+                .WithName("endAccountPartnership")
+                .WithSummary("Ends a partnership on the word of one of the two: clears the account's partner and, when the partner's row points back, the partner's too, in one transaction. A partner whose row points at someone else is left alone; a partner that was deleted does not hold the account back. An account with no partner answers changed false and a null formerPartnerId. 404 user_not_found; 409 user_deleted for a soft-deleted account; 403 under the takeover rule on every row the call changes. Ends no token. A region keeps its copy of a profile for up to five minutes, or while the account stays in the region. Rate class write.")
+                .Produces<EndPartnerResult>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
+                    StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+        }
+
+        // ---- partner ----
+
+        private static Task<IResult> SetPartner(UserProfileManager users, MySQLAdminAccounts accounts, string id, SetPartnerRequest body, HttpContext context, AdminOperations ops)
+        {
+            if (!AccessRoutes.TryUserId(id, out Guid userId))
+                return Task.FromResult<IResult>(AccessRoutes.BadUserId());
+            if (body == null || body.PartnerId == null || body.PartnerId.Value == Guid.Empty || body.PartnerId.Value == userId)
+                return Task.FromResult<IResult>(OperationErrors.BadRequest(PartnerBodyMessage));
+
+            Guid partnerId = body.PartnerId.Value;
+            IReadOnlyList<string> held = AccessRoutes.Held(context.Principal());
+            return Run(users, context, ops, userId, PartnerOp, () => accounts.SetPartner(userId, partnerId, held), change => new SetPartnerResult(change.Changed, partnerId), subject: partnerId);
+        }
+
+        private static Task<IResult> EndPartner(UserProfileManager users, MySQLAdminAccounts accounts, string id, HttpContext context, AdminOperations ops)
+        {
+            if (!AccessRoutes.TryUserId(id, out Guid userId))
+                return Task.FromResult<IResult>(AccessRoutes.BadUserId());
+
+            IReadOnlyList<string> held = AccessRoutes.Held(context.Principal());
+            return Run(users, context, ops, userId, PartnerEndOp, () => accounts.EndPartner(userId, held), change => new EndPartnerResult(change.Changed, change.PartnerId));
         }
 
         // ---- email ----
@@ -321,13 +374,14 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>
         /// The one path of an account change: counted in the write rate class and audited as <paramref name="op"/> by <see cref="AdminOperations.RunAsync"/>, <paramref name="change"/> run off the request's thread, every refusal of
         /// <see cref="AccountOutcome"/> one answer (<c>404</c>, <c>403</c> naming no scope, <c>409 user_deleted</c>, and the route's own conflicts), the profile this process holds dropped after a change, and a database that fails
-        /// <c>503</c> with the exception's type in the log and nothing in the answer. <paramref name="answer"/> makes the success body from the change (and may write the route's own extra audit line).
+        /// <c>503</c> with the exception's type in the log and nothing in the answer. <paramref name="answer"/> makes the success body from the change (and may write the route's own extra audit line). <paramref name="subject"/> is the id of a
+        /// second account the request names, for the audit line.
         /// </summary>
-        internal static async Task<IResult> Run(UserProfileManager users, HttpContext context, AdminOperations ops, Guid userId, string op, Func<AccountChange> change, Func<AccountChange, object> answer)
+        internal static async Task<IResult> Run(UserProfileManager users, HttpContext context, AdminOperations ops, Guid userId, string op, Func<AccountChange> change, Func<AccountChange, object> answer, Guid? subject = null)
         {
             try
             {
-                return await ops.RunAsync(context, new OperationSpec(op, userId.ToString("D"), RateClass.Write, Idempotent: false), null, async () =>
+                return await ops.RunAsync(context, new OperationSpec(op, userId.ToString("D"), RateClass.Write, Idempotent: false, Subject: subject), null, async () =>
                 {
                     AccountChange result = await Task.Run(change);
                     OperationOutcome refusal = Refusal(result.Outcome);
@@ -336,8 +390,14 @@ namespace Halcyon.AdminApi.Auth
 
                     // A copy of the profile this process keeps (a region's, or a user server with profile_cache_seconds) must not outlive the change.
                     if (result.Changed)
+                    {
                         users.ForgetProfile(new UUID(userId));
-                    return OperationOutcome.Ok(answer(result));
+                        if (result.PartnerId != null)
+                            users.ForgetProfile(new UUID(result.PartnerId.Value));
+                    }
+
+                    // The other account of a change of two is learned by the change (an end of a partnership), and goes to the audit line as its subject.
+                    return OperationOutcome.Ok(answer(result), auditSubject: result.Changed ? result.PartnerId : null);
                 });
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
@@ -365,6 +425,8 @@ namespace Halcyon.AdminApi.Auth
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.UserOnline, "The account is logged in, so its name was not changed. Log it off first (POST /v1/users/{id}/logoff).");
                 case AccountOutcome.NameTaken:
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.NameTaken, "An account with that name exists already.");
+                case AccountOutcome.PartnerTaken:
+                    return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.PartnerTaken, "One of the two accounts has a partner already, so nothing was changed.");
                 case AccountOutcome.RegionNotFound:
                     return OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.RegionNotFound, "The grid knows no region with that id, so nothing was changed.");
                 case AccountOutcome.NameUnavailable:

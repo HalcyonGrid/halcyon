@@ -54,7 +54,7 @@ estates, regions, servers, page content, OAR clean-up).
 
 ## The features, and who provides each
 
-54 features. Counts: **20 Complete in Halcyon, 18 Partial, 11 Toolkit only, 5 Absent.**
+54 features. Counts: **20 Complete in Halcyon, 19 Partial, 10 Toolkit only, 5 Absent.**
 "Today" names the module or file, the setting, or the table. Evidence is by reading unless it says otherwise.
 
 ### Accounts and identity
@@ -89,8 +89,8 @@ estates, regions, servers, page content, OAR clean-up).
 
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
-| 19 | Profiles, interests, picks, notes | Complete | `OpenProfile` (`src/Halcyon.Region/Profile/OpenProfile.cs`), `AvatarProfilesModule`; `userpicks`, `usernotes`, `users`; and the `AgentProfile` and `UploadAgentProfileImage` capabilities the current viewers use (`AgentProfileModule`, [profiles.md](profiles.md)): the same data, the same rules. A profile does not hide from search (`allow_publish` is not stored) |
-| 20 | Partners | Toolkit only | `UserProfileData.Partner` is shown; it is set only by the toolkit's partner pages or SQL |
+| 19 | Profiles, interests, picks, notes | Complete | `OpenProfile` (`src/Halcyon.Region/Profile/OpenProfile.cs`), `AvatarProfilesModule`; `userpicks`, `usernotes`, `users`; and the `AgentProfile` and `UploadAgentProfileImage` capabilities the current viewers use (`AgentProfileModule`, [profiles.md](profiles.md), brief 20): the same data, the same rules. A profile does not hide from search (`allow_publish` is not stored) |
+| 20 | Partners | Partial | `UserProfileData.Partner` is shown, and partner rez, a parcel's partner access and the estate owner's partner read it. Halcyon records and ends a partnership through the admin API (`PUT` and `DELETE /v1/users/{id}/partner`, `halcyon-admin user partner` and `partner-end`, [admin-api.md](admin-api.md#partners), ADR 0052): a website says both residents agreed, and the grid sets or clears both accounts' `users.partner` in one transaction and records who did. Missing: a proposal and an acceptance inside the grid (the viewer's partner request goes to a web page that is not there) |
 | 21 | Classifieds | Complete | `OpenProfile` classified handlers; the fee goes through `AvatarCurrency` (needs a balance, row 37) |
 | 22 | Search: people, places, land for sale, classifieds, groups | Complete | `AvatarSearchModule` (core database plus each region's, through `RdbHosts`); `SearchServerURI` for a web search is unset |
 | 23 | Events | Partial | `AvatarSearchModule` reads `events` (search, details). No code or toolkit page writes the table, and nothing handles `EventNotificationAddRequest` or `EventGodDelete` |
@@ -141,7 +141,7 @@ estates, regions, servers, page content, OAR clean-up).
 | 43 | Message of the day | Partial | `default_startup_message` in `UserServer_Config.xml` is what there is while no row exists; `login text` and `PUT /v1/grid/login` store it in `gridsettings` (core upgrade 13), so every user server copy shows it within 5 seconds and a restart keeps it ([scaling.md](scaling.md)). Partial for what it does not have: it is one text for every viewer and language |
 | 44 | Grid info for viewers | Complete | `GridInfoServiceModule` in the user server serves `[GridInfo]` as `get_grid_info` |
 | 45 | Splash, welcome, about and help pages | Partial | The grid pages process serves them (a file in a content folder, else a built-in page) and `get_grid_info` carries `welcome`, `about` and `help` when `[GridPages] public_url` is set and the key is not set in `[GridInfo]`; a `[GridInfo]` URL always wins, so the toolkit's pages keep working. Not tried in a viewer (a hand check for the owner). Halcyon still serves an optional `http_loginform.html` to a browser that opens the login URL |
-| 46 | Grid status | Partial | `GET /status`, a page that names each configured service up or down and, when a database is set, prints two approximate counts, from the services' own health; `get_grid_info` carries `gridstatus` (brief 39). No feed |
+| 46 | Grid status | Partial | `GET /status`, a page that names each configured service up or down and, when a database is set, prints two approximate counts, from the services' own health; `get_grid_info` carries `gridstatus`. The admin API answers the grid's figures to a website (`GET /v1/grid/counts`, scope `grid:read`: the agents online, the accounts and the viewer logins of the last day, week and month, [admin-api.md](admin-api.md#the-grids-counts), ADR 0052). No feed |
 | 47 | Announcements | Partial | A viewer's estate and region messages; no grid-wide path |
 
 ### Mail

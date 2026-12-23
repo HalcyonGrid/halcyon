@@ -48,6 +48,9 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>The grid server knows no region with the id a home was to be set in. Nothing was written.</summary>
         RegionNotFound,
+
+        /// <summary>One of the two accounts of a partnership has a partner other than the other: it is not free to take this one. Nothing was written, and the outcome names neither account.</summary>
+        PartnerTaken,
     }
 
     /// <summary>
@@ -77,6 +80,12 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>A rename that matched a reserved pattern and was let through because the override was asked for (the route writes its own audit line then).</summary>
         public bool ReservedNameOverridden { get; init; }
+
+        /// <summary>
+        /// The other account of a partner change: the new partner after <see cref="MySQLAdminAccounts.SetPartner"/> (also when it was already so), and the former partner after <see cref="MySQLAdminAccounts.EndPartner"/> (null when there was none).
+        /// The route drops this account's profile too when something changed.
+        /// </summary>
+        public Guid? PartnerId { get; init; }
 
         public static AccountChange Of(AccountOutcome outcome)
         {
@@ -283,6 +292,9 @@ namespace Halcyon.Data.MySQL
             public string Email;
             public int GodLevel;
 
+            /// <summary>The account's partner as the row holds it; <see cref="Guid.Empty"/> for none (the column's default, or a value that is no id).</summary>
+            public Guid Partner;
+
             public bool NoPass
             {
                 get { return Hash == PasswordVerifier.NoPassMarker; }
@@ -320,7 +332,7 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        private const string StoredColumns = "username, lastname, passwordHash, passwordSalt, passwordHash2, passwordMarker, email, godLevel";
+        private const string StoredColumns = "username, lastname, passwordHash, passwordSalt, passwordHash2, passwordMarker, email, godLevel, partner";
 
         private static Stored ToStored(Guid id, Dictionary<string, string> row)
         {
@@ -335,6 +347,7 @@ namespace Halcyon.Data.MySQL
                 Marker = row["passwordMarker"],
                 Email = row["email"],
                 GodLevel = Int(row["godLevel"]),
+                Partner = Guid.TryParse(row["partner"], out Guid partner) ? partner : Guid.Empty,
             };
         }
 
@@ -696,6 +709,196 @@ namespace Halcyon.Data.MySQL
                     + "ON DUPLICATE KEY UPDATE recv_ims_via_email = VALUES(recv_ims_via_email), listed_in_directory = VALUES(listed_in_directory)", parms);
                 return Done(true) with { Preferences = next };
             });
+        }
+
+        // ---- a partnership: two accounts, one transaction (ADR 0052 point 5) ----
+
+        /// <summary>One of the two accounts of a pair write: its row as read under lock (null when there is no such account) and the scopes it holds that the caller lacks (the takeover rule's finding, empty for none).</summary>
+        private sealed class Side
+        {
+            public Stored Row;
+            public IReadOnlyList<string> Lacking = Array.Empty<string>();
+
+            public bool Exists
+            {
+                get { return Row != null; }
+            }
+        }
+
+        private delegate AccountChange ApplyPair(ISimpleDB conn, Side account, Side other);
+
+        /// <summary>The most times an end of a partnership looks again because the partner it read before taking its locks was no longer the account's when it had them.</summary>
+        private const int MaxLookAgains = 5;
+
+        private const string NoPartner = "00000000-0000-0000-0000-000000000000";
+
+        /// <summary>
+        /// The skeleton of a write that changes two accounts, for a partnership: under one transaction, <b>the <c>auth:login</c> rows first (as every account write takes them), then both <c>users</c> rows <c>FOR UPDATE</c> in id order</b>
+        /// (the order of the ids' text, whichever account the request names first), then the grants of each account that exists, locked in the same order; <paramref name="apply"/> then decides from what it was given and writes both rows or neither
+        /// (the transaction commits only on <see cref="AccountOutcome.Done"/>, so any other outcome, and an exception, takes everything back). Two partnerships at once take their rows in the one order and cannot wait for each other in a cycle;
+        /// a deadlock with another kind of write is retried, as the single-account writes' are.
+        /// </summary>
+        private AccountChange ChangePair(Guid id, Guid other, IEnumerable<string> callerHeld, ApplyPair apply)
+        {
+            if (id == other)
+                throw new ArgumentException("A pair is two accounts.", nameof(other));
+
+            IReadOnlyList<string> held = callerHeld as IReadOnlyList<string> ?? callerHeld.ToList();
+            Guid[] order = String.CompareOrdinal(MySQLAdminAccess.Text(id), MySQLAdminAccess.Text(other)) < 0 ? new[] { id, other } : new[] { other, id };
+            return MySQLAdminAccess.Retrying(() =>
+            {
+                using (ISimpleDB conn = m_connections.GetConnection())
+                using (ITransaction transaction = conn.BeginTransaction())
+                {
+                    MySQLAdminAccess.LockLoginHolders(conn);
+
+                    Dictionary<Guid, Side> sides = new Dictionary<Guid, Side>();
+                    foreach (Guid account in order)
+                    {
+                        List<Dictionary<string, string>> rows = conn.QueryWithResults(
+                            "SELECT " + StoredColumns + " FROM users WHERE UUID = ?id FOR UPDATE", new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(account) });
+                        sides[account] = new Side { Row = rows.Count == 0 ? null : ToStored(account, rows[0]) };
+                    }
+
+                    // The grants are locked, so a scope granted to either account while this runs waits for the commit: the checks are about the accounts as they are written.
+                    foreach (Guid account in order.Where(a => sides[a].Exists))
+                        sides[account].Lacking = AdminScopes.EscalationByTakingOver(held, MySQLAdminAccess.ReadGrants(conn, account, true).Select(g => g.Scope));
+
+                    AccountChange result = apply(conn, sides[id], sides[other]);
+                    if (result.Outcome == AccountOutcome.Done)
+                        transaction.Commit();
+                    return result;
+                }
+            });
+        }
+
+        private static void WritePartner(ISimpleDB conn, Guid id, Guid partner)
+        {
+            conn.QueryNoResults("UPDATE users SET partner = ?partner WHERE UUID = ?id",
+                new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id), ["?partner"] = partner == Guid.Empty ? NoPartner : MySQLAdminAccess.Text(partner) });
+        }
+
+        private static AccountChange Escalation(IEnumerable<string> lacking)
+        {
+            return new AccountChange(AccountOutcome.Escalation, false, null, lacking.Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList());
+        }
+
+        /// <summary>
+        /// Records a partnership (<c>PUT /v1/users/{id}/partner</c>, ADR 0052 point 5): each account's <c>users.partner</c> set to the other, in the one transaction of <see cref="ChangePair"/>. The order of the refusals is the order of every account
+        /// change, for both accounts: <see cref="AccountOutcome.NotFound"/> when either is missing (the same outcome for either, so that nothing says which), <see cref="AccountOutcome.Escalation"/> (the takeover rule on both),
+        /// <see cref="AccountOutcome.Deleted"/> for either, then <see cref="AccountOutcome.PartnerTaken"/> when either has a partner other than the other. Two accounts that are partners already are <see cref="AccountOutcome.Done"/> with nothing
+        /// changed; one row pointing at the other while the other's points at nobody is completed. <see cref="AccountChange.PartnerId"/> is <paramref name="partnerId"/>.
+        /// </summary>
+        public AccountChange SetPartner(Guid id, Guid partnerId, IEnumerable<string> callerHeld)
+        {
+            return ChangePair(id, partnerId, callerHeld, (conn, account, other) =>
+            {
+                if (!account.Exists || !other.Exists)
+                    return AccountChange.Of(AccountOutcome.NotFound);
+
+                IReadOnlyList<string> lacking = account.Lacking.Concat(other.Lacking).ToList();
+                if (lacking.Count > 0)
+                    return Escalation(lacking);
+
+                if (account.Row.Deleted || other.Row.Deleted)
+                    return AccountChange.Of(AccountOutcome.Deleted);
+
+                if ((account.Row.Partner != Guid.Empty && account.Row.Partner != partnerId) || (other.Row.Partner != Guid.Empty && other.Row.Partner != id))
+                    return AccountChange.Of(AccountOutcome.PartnerTaken);
+
+                bool changed = false;
+                if (account.Row.Partner != partnerId)
+                {
+                    WritePartner(conn, id, partnerId);
+                    changed = true;
+                }
+
+                if (other.Row.Partner != id)
+                {
+                    WritePartner(conn, partnerId, id);
+                    changed = true;
+                }
+
+                return Done(changed) with { PartnerId = partnerId };
+            });
+        }
+
+        /// <summary>
+        /// Ends a partnership on the word of one of the two (<c>DELETE /v1/users/{id}/partner</c>, ADR 0052 point 5): clears the account's <c>partner</c> and, when the partner's row points back, the partner's too, in the one transaction of
+        /// <see cref="ChangePair"/>. The account is judged as every account change judges it (<see cref="AccountOutcome.NotFound"/>, <see cref="AccountOutcome.Escalation"/>, <see cref="AccountOutcome.Deleted"/>); <b>the partner's row is
+        /// judged only when it is one this call changes</b>: the takeover rule applies to it then, and nothing is written when it fails. A partner that was deleted, or that no account has, does not hold the account back: the account is freed. A partner whose
+        /// row points at someone else is left alone. An account with no partner is <see cref="AccountOutcome.Done"/> with nothing changed. <see cref="AccountChange.PartnerId"/> is the former partner.
+        /// The partner is read before the locks are taken (a pair's rows are locked in id order, and the order needs both ids) and read again under them; when it is not the one first read, the call looks again.
+        /// </summary>
+        public AccountChange EndPartner(Guid id, IEnumerable<string> callerHeld)
+        {
+            IReadOnlyList<string> held = callerHeld as IReadOnlyList<string> ?? callerHeld.ToList();
+            for (int attempt = 0; attempt < MaxLookAgains; attempt++)
+            {
+                Guid partner = PartnerOf(id);
+                bool stale = false;
+                AccountChange change;
+                if (partner == Guid.Empty || partner == id)
+                {
+                    // No one to lock but the account itself (a row that points at itself is cleared, as a partner row no account has is).
+                    change = Edit(id, held, (conn, stored) =>
+                    {
+                        if (stored.Partner != Guid.Empty && stored.Partner != id)
+                        {
+                            stale = true;
+                            return Done(false);
+                        }
+
+                        if (stored.Partner == Guid.Empty)
+                            return Done(false);
+
+                        WritePartner(conn, id, Guid.Empty);
+                        return Done(true);
+                    });
+                }
+                else
+                {
+                    change = ChangePair(id, partner, held, (conn, account, other) =>
+                    {
+                        if (!account.Exists)
+                            return AccountChange.Of(AccountOutcome.NotFound);
+                        if (account.Lacking.Count > 0)
+                            return Escalation(account.Lacking);
+                        if (account.Row.Deleted)
+                            return AccountChange.Of(AccountOutcome.Deleted);
+
+                        if (account.Row.Partner != partner)
+                        {
+                            stale = true;
+                            return Done(false);
+                        }
+
+                        bool pointsBack = other.Exists && other.Row.Partner == id;
+                        if (pointsBack && other.Lacking.Count > 0)
+                            return Escalation(other.Lacking);
+
+                        WritePartner(conn, id, Guid.Empty);
+                        if (pointsBack)
+                            WritePartner(conn, partner, Guid.Empty);
+                        return Done(true) with { PartnerId = partner };
+                    });
+                }
+
+                if (!stale)
+                    return change;
+            }
+
+            throw new InvalidOperationException("The partner of the account kept changing while its partnership was ended.");
+        }
+
+        /// <summary>The account's partner as the row holds it now, read without a lock; <see cref="Guid.Empty"/> for none or for no such account.</summary>
+        private Guid PartnerOf(Guid id)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = conn.QueryWithResults("SELECT partner FROM users WHERE UUID = ?id", new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
+                return rows.Count > 0 && Guid.TryParse(rows[0]["partner"], out Guid partner) ? partner : Guid.Empty;
+            }
         }
 
         /// <summary>

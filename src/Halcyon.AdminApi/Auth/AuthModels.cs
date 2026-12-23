@@ -126,6 +126,9 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>An account change on a soft-deleted account (<c>409</c>, ADR 0052 point 5): undo the delete first.</summary>
         public const string UserDeleted = "user_deleted";
 
+        /// <summary>A partnership of an account that has a partner other than the one asked for (<c>409</c>, ADR 0052 point 5): the answer names neither account.</summary>
+        public const string PartnerTaken = "partner_taken";
+
         /// <summary>A rename of an account that is logged in (<c>409</c>, ADR 0052 point 5): log it off first.</summary>
         public const string UserOnline = "user_online";
 

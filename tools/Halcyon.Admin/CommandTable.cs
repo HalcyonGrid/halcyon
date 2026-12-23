@@ -375,6 +375,24 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "user", Verb = "partner", Method = "PUT", Route = "/v1/users/{id}/partner", Needs = "users:write", View = ViewSpec.Record("changed", "partnerId"),
+                Summary = "Records a partnership between two accounts: the website's statement that both residents agreed (the website keeps each one's consent; the grid keeps the partnership and who recorded it). Sets each account's partner to the other in one transaction. Two accounts that are partners already answer changed false; a pair with one row written is completed. Refused when either account has another partner (partner_taken, naming neither), is deleted, or holds a scope the token lacks. A region may keep the old partner for up to five minutes, or while the account stays in it.",
+                Params = new[]
+                {
+                    AccountId(),
+                    Body("partnerId", ParamType.Guid, "The other account's id.", required: true, arg: "PARTNER_ID", flag: "partner"),
+                },
+                Examples = new[] { "halcyon-admin user partner 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c --partner 9b2d6f1e-3c4a-4d5b-8e7f-0a1b2c3d4e5f" },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "partner-end", Method = "DELETE", Route = "/v1/users/{id}/partner", Needs = "users:write", View = ViewSpec.Record("changed", "formerPartnerId"),
+                Summary = "Ends a partnership on the word of one of the two: clears the account's partner and, when the partner's row points back, the partner's too, in one transaction. An account with no partner answers changed false. Refused for a deleted account or one that holds a scope the token lacks. A region may keep the old partner for up to five minutes, or while the account stays in it.",
+                Params = new[] { AccountId() },
+                Examples = new[] { "halcyon-admin user partner-end 6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c" },
+            },
+            new CommandSpec
+            {
                 Group = "user", Verb = "block", Method = "POST", Route = "/v1/users/{id}/block", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Blocks an account (it cannot log in, to a viewer or the API) and revokes its tokens.",
                 Params = new[] { AccountId() },
