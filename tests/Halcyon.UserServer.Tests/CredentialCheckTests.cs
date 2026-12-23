@@ -63,6 +63,9 @@ namespace Halcyon.UserServer.Tests
             public int Level;
             public bool LookupFails;
 
+            /// <summary>The account's password (every account's, in this fake).</summary>
+            public string RightPassword = Right;
+
             public CheckLogin() : base(null, null, null, null, null) { }
 
             protected override int MinLoginLevel { get { return Level; } }
@@ -77,7 +80,8 @@ namespace Halcyon.UserServer.Tests
             public override bool AuthenticateUser(UserProfileData profile, string password, out PasswordOutcome outcome)
             {
                 PasswordChecks++;
-                bool good = password == Right;
+                // As the verifier reads what it is given: "$1$" and an MD5 is the viewer's hashed form, anything else is hashed first.
+                bool good = LoginSecret.TryFrom(password, out string secret) && secret == LoginSecret.Md5Hex(RightPassword);
                 outcome = good ? PasswordOutcome.Accepted : PasswordOutcome.Rejected;
                 return good;
             }
@@ -245,6 +249,14 @@ namespace Halcyon.UserServer.Tests
                     Check(name: "Nobody Here", password: "not it");
                     break;
                 case "unreadable counters": m_login.Throttle = Limits(new DeadCounters()); break;
+                case "account over its ceiling":
+                    for (int i = 0; i < 30; i++)
+                        Check(password: "not it", address: Invented(i));
+                    break;
+                case "viewer pair over its limit":
+                    for (int i = 0; i < 3; i++)
+                        ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Here);
+                    break;
                 case "locked second factor":
                     byte[] key = TurnOnTwoFactor(m_alice);
                     code = CodeNow(key);
@@ -285,6 +297,8 @@ namespace Halcyon.UserServer.Tests
         [TestCase("throttled by account and address")]
         [TestCase("throttled by address")]
         [TestCase("unreadable counters")]
+        [TestCase("account over its ceiling")]
+        [TestCase("viewer pair over its limit")]
         [TestCase("locked second factor")]
         [TestCase("no throttle")]
         public void EveryReasonToRefuseIsTheSameRefusalAndCostsTheTimeOfOnePasswordCheckAndTheReadOfARow(string reason)
@@ -395,29 +409,14 @@ namespace Halcyon.UserServer.Tests
             return (string)response["message"];
         }
 
-        [Test]
-        public void GuessesThroughTheCheckAndInAViewerLoginAddUpWhicheverCameFirst()
+        private static readonly string ViewerRight = LoginSecret.Prefix + LoginSecret.Md5Hex(Right);
+
+        private static bool ViewerRefused(string answer)
         {
-            // Two wrong through the check and one in the viewer: the third failure of the pair, so the next try of the pair is refused whatever the password is.
-            Check(password: "wrong one");
-            Check(password: "wrong two");
-            string viewer = ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Here);
-            Assert.That(viewer, Does.Not.StartWith("Too many login attempts"), "the third failure is still answered as a wrong password");
-            m_login.PasswordChecks = 0;
-
-            AssertRefused(Check());
-            Assert.That(m_login.PasswordChecks, Is.Zero, "refused by the throttle before any password was looked at");
-
-            // And the other way: three failures through the check refuse a viewer login of the pair.
-            m_counters = new MemoryThrottleCounters(m_time);
-            m_login.Throttle = Limits(m_counters);
-            for (int i = 0; i < 3; i++)
-                Check(password: "wrong " + i);
-            Assert.That(ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Here), Does.StartWith("Too many login attempts"));
+            return answer.StartsWith("Too many login attempts", StringComparison.Ordinal);
         }
 
-        [Test]
-        public void GuessesThroughTheCheckAndOnTheSignInPageAddUp()
+        private WebSignInService BuildThePage(out Func<string, AccountServiceAnswer> signIn)
         {
             ResidentUsers residents = new ResidentUsers();
             foreach (KeyValuePair<UUID, UserProfileData> account in m_users.Profiles)
@@ -428,30 +427,191 @@ namespace Halcyon.UserServer.Tests
             WebSessionService sessions = new WebSessionService(settings, store, residents, conditions, m_time, m_counters);
             WebSignInService page = new WebSignInService(sessions, residents, m_login, m_factor, m_counters);
             string browser = new string('a', 64);
+            signIn = password => page.SignIn(JsonDocument.Parse(JsonSerializer.Serialize(new { first = "Alice", last = "Jones", password, address = Here, bind = browser })).RootElement.Clone());
+            return page;
+        }
 
-            AccountServiceAnswer Page(string password)
-            {
-                return page.SignIn(JsonDocument.Parse(JsonSerializer.Serialize(new { first = "Alice", last = "Jones", password, address = Here, bind = browser })).RootElement.Clone());
-            }
+        [Test]
+        public void WrongTriesThroughTheCheckNeverCountAgainstTheViewerLoginNorTheSignInPage()
+        {
+            BuildThePage(out Func<string, AccountServiceAnswer> page);
 
-            Check(password: "wrong one");
-            Assert.That(Page("wrong two").Outcome, Is.EqualTo("refused"));
-            Check(password: "wrong three");
+            for (int i = 0; i < 25; i++)
+                Check(password: "wrong " + i);
 
-            Assert.That(Page(Right).Outcome, Is.EqualTo("refused"), "three failures between them: the page's right password is refused too");
+            // The viewer's pair from the same address has all three of its tries: the check wrote nothing to it (the right password at the viewer is held by the integration tests, which have a login that can finish).
+            for (int i = 0; i < 3; i++)
+                Assert.That(ViewerRefused(ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Here)), Is.False, "viewer try " + i);
+            Assert.That(ViewerRefused(ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Here)), Is.True, "and the fourth is the viewer's own count");
+            Assert.That(page(Right).Outcome, Is.EqualTo("refused"), "the page shares the viewer's counters, which are now the viewer's own three");
+        }
+
+        [Test]
+        public void RouteFailuresStillReachTheChecksOwnPairLimit()
+        {
+            for (int i = 0; i < 3; i++)
+                Check(password: "wrong " + i);
+            ForgetTheCost();
+
             AssertRefused(Check());
+
+            Assert.That(m_login.PasswordChecks, Is.Zero, "refused by the check's own counters before any password was looked at");
             Assert.That(Check(address: There).Result, Is.EqualTo(CredentialResult.Good), "another address is another pair");
         }
 
         [Test]
-        public void ARightPasswordForgetsTheFailuresAsALoginDoes()
+        public void AViewerPairOverItsLimitMakesTheCheckRefuseARightPasswordFromThatAddressAndTheCheckAddsNothingToIt()
         {
+            for (int i = 0; i < 3; i++)
+                ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Here);
+            ForgetTheCost();
+
+            AssertRefused(Check());
+            AssertRefused(Check());
+
+            Assert.That(m_login.PasswordChecks, Is.Zero, "refused before the password was looked at");
+            Assert.That(Check(address: There).Result, Is.EqualTo(CredentialResult.Good), "another address is another pair");
+            Assert.That(ViewerAnswer(m_login, "Alice", "Jones", ViewerRight, Here), Does.StartWith("Too many login attempts"), "the viewer's own count is where it was left: one more try is the fourth");
+        }
+
+        [Test]
+        public void AViewerAddressOverItsLimitMakesTheCheckRefuseWhateverTheNameIs()
+        {
+            m_login.Throttle = Limits(m_counters, perName: 1000, perAddress: 3);
+            for (int i = 0; i < 3; i++)
+                ViewerAnswer(m_login, "Nobody", "Number" + i, "$1$" + new string('a', 32), Here);
+            ForgetTheCost();
+
+            AssertRefused(Check());
+            AssertRefused(Check(name: "Bob Jones"));
+
+            Assert.That(m_login.PasswordChecks, Is.Zero);
+            Assert.That(Check(address: There).Result, Is.EqualTo(CredentialResult.Good));
+        }
+
+        [Test]
+        public void ARightPasswordThroughTheCheckResetsOnlyItsOwnPairNeverTheViewers()
+        {
+            ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Here);
+            ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('b', 32), Here);
+
+            Assert.That(Check().Result, Is.EqualTo(CredentialResult.Good));
+            ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('c', 32), Here);
+
+            AssertRefused(Check());   // the viewer's pair is at its limit of three: the right password did not forget the two before
+
+            // The check's own pair is forgotten by its own right password, as a login's is.
             for (int round = 0; round < 3; round++)
             {
-                Check(password: "wrong one");
-                Check(password: "wrong two");
-                Assert.That(Check().Result, Is.EqualTo(CredentialResult.Good), "round " + round + ": two failures, then the right one");
+                Check(name: "Bob Jones", password: "wrong one");
+                Check(name: "Bob Jones", password: "wrong two");
+                Assert.That(Check(name: "Bob Jones").Result, Is.EqualTo(CredentialResult.Good), "round " + round);
             }
+        }
+
+        [Test]
+        public void ADeadCounterStoreRefusesTheCheckWhichFailsClosedAndWritesNothingToTheViewers()
+        {
+            m_login.Throttle = Limits(new DeadCounters());
+
+            AssertRefused(Check());
+            Assert.That(m_login.PasswordChecks, Is.Zero);
+        }
+
+        // ---- the ceiling per account ----
+
+        private static string Invented(int n)
+        {
+            return "198.51.100." + (n + 1);
+        }
+
+        private void ThirtyWrongFromThirtyAddresses(string name = "Alice Jones")
+        {
+            for (int i = 0; i < 30; i++)
+                Check(name: name, password: "wrong " + i, address: Invented(i));
+        }
+
+        [Test]
+        public void ThirtyWrongPasswordsFromThirtyInventedAddressesThenTheRightOneIsRefusedAndSpendsTheTimeOfACheck()
+        {
+            ThirtyWrongFromThirtyAddresses();
+            ForgetTheCost();
+
+            CredentialAnswer answer = Check(address: "203.0.113.200");
+
+            AssertRefused(answer);
+            Assert.That(m_login.PasswordChecks, Is.Zero, "the password was not looked at");
+            Assert.That(m_login.TimeSpent, Is.EqualTo(1), "the time of one password check was spent");
+            Assert.That(m_users.StorageReads, Is.GreaterThanOrEqualTo(1), "and the read of a row, as every refusal");
+        }
+
+        [Test]
+        public void TheCeilingIsOnlyThirtyNotTwentyNine()
+        {
+            for (int i = 0; i < 29; i++)
+                Check(password: "wrong " + i, address: Invented(i));
+
+            Assert.That(Check(address: "203.0.113.200").Result, Is.EqualTo(CredentialResult.Good));
+        }
+
+        [Test]
+        public void AccountOverTheCeilingStillLogsInToTheViewerAndTheSignInPageAndAnotherAccountIsUnaffected()
+        {
+            BuildThePage(out Func<string, AccountServiceAnswer> page);
+            ThirtyWrongFromThirtyAddresses();
+
+            Assert.That(page(Right).Outcome, Is.EqualTo("ok"), "the sign-in page never reads the ceiling");
+            for (int i = 0; i < 3; i++)
+                Assert.That(ViewerRefused(ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), "203.0.113.201")), Is.False, "the viewer is never refused because of the check: try " + i);
+            Assert.That(Check(name: "Bob Jones", address: "203.0.113.202").Result, Is.EqualTo(CredentialResult.Good), "another account is unaffected");
+        }
+
+        [Test]
+        public void ARightPasswordDoesNotLowerTheCeilingAndItLapsesAfterAnHour()
+        {
+            for (int i = 0; i < 29; i++)
+                Check(password: "wrong " + i, address: Invented(i));
+            Assert.That(Check(address: Invented(40)).Result, Is.EqualTo(CredentialResult.Good), "a right password in the middle");
+            Check(password: "wrong 30", address: Invented(41));
+
+            AssertRefused(Check(address: Invented(42)));
+
+            m_time.Advance(TimeSpan.FromMinutes(59));
+            AssertRefused(Check(address: Invented(43)));
+            m_time.Advance(TimeSpan.FromMinutes(2));
+            Assert.That(Check(address: Invented(44)).Result, Is.EqualTo(CredentialResult.Good), "the hour has passed");
+        }
+
+        [Test]
+        public void TheCeilingIsOfAccountsThroughTheCheckOnlyAWrongPasswordAtTheViewerOrThePageDoesNotCountToIt()
+        {
+            BuildThePage(out Func<string, AccountServiceAnswer> page);
+            for (int i = 0; i < 30; i++)
+            {
+                ViewerAnswer(m_login, "Alice", "Jones", "$1$" + new string('a', 32), Invented(i));
+                page("wrong " + i);
+            }
+
+            Assert.That(Check(address: "203.0.113.200").Result, Is.EqualTo(CredentialResult.Good));
+        }
+
+        // ---- what is typed is a password ----
+
+        [Test]
+        public void TheViewersHashedFormTypedIntoTheCheckIsAWrongPassword()
+        {
+            AssertRefused(Check(password: "$1$" + LoginSecret.Md5Hex(Right)));
+            Assert.That(m_login.PasswordChecks, Is.EqualTo(1), "it was looked at, and it was wrong");
+        }
+
+        [Test]
+        public void APasswordThatBeginsWithDollarOneDollarWorks()
+        {
+            string odd = "$1$" + LoginSecret.Md5Hex("the other");
+            m_login.RightPassword = odd;
+
+            Assert.That(Check(password: odd).Result, Is.EqualTo(CredentialResult.Good));
+            AssertRefused(Check(password: LoginSecret.Prefix + LoginSecret.Md5Hex(odd)));
         }
 
         [Test]

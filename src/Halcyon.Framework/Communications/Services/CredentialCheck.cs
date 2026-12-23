@@ -37,8 +37,9 @@ namespace Halcyon.Framework.Communications.Services
     /// The password check of a website's account jobs (<c>POST /v1/users/credentials:check</c>, ADR 0052 point 4): the sign-in page's check (<see cref="LoginService.CheckSignIn"/>, which is one function for both), then the code of the second
     /// factor by <see cref="AccountTwoFactor.Verify"/> when the account has one. <b>It is not a login</b>: no last login, no <c>LoginHistory</c> row, no token, no session and no terms; and a remembered computer is neither honoured nor made.
     /// <list type="bullet">
-    /// <item><b>The same counters and limits as the viewer login</b>: <see cref="LoginService.Throttle"/> (by account and by address) and <see cref="LoginService.Gate"/>, with the gate's slot taken under the visitor's address, and the second factor's own counters and lock.
-    /// A wrong password is counted and its answer is not held back by the name's slowing; a right one forgets the failures.</item>
+    /// <item><b>The viewer login's counters are read, never written</b>: <see cref="LoginService.Throttle"/> (by account and by address) refuses a name and address, or an address, that is over the viewer login's limit, as a viewer login would, and
+    /// <see cref="LoginService.Gate"/> is the same, with the gate's slot taken under the visitor's address. The check counts its own tries and failures in <see cref="LoginService.PasswordCheckThrottle"/> (the same limits, a purpose of its own), and a ceiling of wrong passwords per
+    /// account from every address in an hour; a right password forgets only its own pair, and never lowers the ceiling. The second factor's counters and lock are the viewer login's. A wrong password is counted and its answer is not held back by the name's slowing.</item>
     /// <item><b>One refusal.</b> Every reason is <see cref="CredentialResult.Refused"/> after the time of one password check (an unknown name spends it, a refusal also the read of a row). Two things are fast on purpose and say nothing about an account: a field past
     /// its bound, or a name the rule reads as no name; a full gate is fast too, as in the sign-in page.</item>
     /// <item><b>A code is checked only after a right password</b>, so it is never spent on a check that would fail. A missing (or empty) code is no guess and counts nothing; a wrong one counts against the second factor's limits.</item>
@@ -69,10 +70,10 @@ namespace Halcyon.Framework.Communications.Services
             m_users = users ?? throw new ArgumentNullException(nameof(users));
         }
 
-        /// <summary>Whether the check is on: only while the viewer login's throttle is (<c>[Security] throttle_viewer_logins</c>). With none, the check would be unlimited, so it is off, as the sign-in page is.</summary>
+        /// <summary>Whether the check is on: only while the viewer login's throttle is (<c>[Security] throttle_viewer_logins</c>), whose counters it reads and beside which it counts its own. With none, the check would be unlimited, so it is off, as the sign-in page is.</summary>
         public bool Enabled
         {
-            get { return m_login.Throttle != null; }
+            get { return m_login.PasswordCheckThrottle != null; }
         }
 
         public CredentialAnswer Check(CredentialRequest request)
@@ -90,7 +91,7 @@ namespace Halcyon.Framework.Communications.Services
                 || (request.Code != null && request.Code.Length > CodeBound))
                 return new CredentialAnswer(CredentialResult.Refused);
 
-            SignInCheck check = m_login.CheckSignIn(m_users, first, last, request.Password, request.Address);
+            SignInCheck check = m_login.CheckSignIn(m_users, first, last, request.Password, request.Address, SignInCounters.OwnBesideViewer);
             Guid? account = check.Account?.ID.Guid;
             switch (check.Outcome)
             {

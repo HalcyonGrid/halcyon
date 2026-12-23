@@ -342,6 +342,90 @@ namespace Halcyon.Framework.Tests.Security
             }
         }
 
+        [Test]
+        public void TheCeilingPerAccountOfThePasswordCheckIsASecuritySettingThatDefaultsToThirtyAndIsValidatedWhenTheThrottleIsConfigured()
+        {
+            LoginThrottle before = LoginThrottle.Viewer;
+            try
+            {
+                LoginThrottle.ConfigureViewer(null, null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(30));
+                Assert.That(LoginThrottle.AccountWindow, Is.EqualTo(TimeSpan.FromHours(1)));
+
+                LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", 7)), null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(7));
+                LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", 1)), null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(1));
+                LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", 1000000)), null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(1000000));
+
+                foreach (int bad in new[] { 0, -1, 1000001 })
+                {
+                    ArgumentException e = Assert.Throws<ArgumentException>(() => LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", bad)), null), bad.ToString());
+                    Assert.That(e.Message, Does.Contain("throttle_password_check_account_failures"));
+                }
+
+                // Validated even while the viewer throttle is off: a setting that cannot work is a start-up error either way.
+                IConfig off = Off();
+                off.Set("throttle_password_check_account_failures", 0);
+                Assert.Throws<ArgumentException>(() => LoginThrottle.ConfigureViewer(off, null));
+            }
+            finally
+            {
+                LoginThrottle.ConfigureViewer(null, null);
+                if (before == null)
+                    LoginThrottle.ConfigureViewer(Off(), null);
+            }
+        }
+
+        [Test]
+        public async Task ThePasswordChecksCountersAreItsOwnAndTheViewersAreOnlyReadNeverWritten()
+        {
+            MemoryThrottleCounters counters = new MemoryThrottleCounters();
+            LoginThrottle viewer = new LoginThrottle(counters, new ThrottleLimits(3, 5, TimeSpan.FromMinutes(15)), "viewer");
+            LoginThrottle check = viewer.PasswordCheck;
+            IPAddress address = IPAddress.Parse("203.0.113.5");
+            LoginSubject account = LoginSubject.ForAccount(Guid.NewGuid());
+
+            for (int i = 0; i < 10; i++)
+            {
+                Assert.That((await check.AttemptAsync(account, address)).Allowed, Is.EqualTo(i < 3), "its own pair limit: " + i);
+                await check.FailedAsync(account, address);
+            }
+
+            Assert.That(await counters.GetAsync(viewer.AddressKey(address)), Is.Zero, "the viewer's address count was not written");
+            Assert.That(await counters.GetAsync(viewer.PairKey(account, address)), Is.Zero, "nor its pair count");
+            Assert.That(await counters.GetAsync(viewer.NameKey(account)), Is.Zero, "nor its name count");
+            Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), address)).Allowed, Is.True, "the viewer is not refused by what the check counted");
+            Assert.That(await counters.GetAsync(viewer.PairKey(account, address)), Is.Zero, "and reading it writes nothing either");
+        }
+
+        [Test]
+        public async Task ReadingAnAttemptRefusesExactlyWhereTheViewerLoginWouldRefuseTheNextTryWithoutCountingIt()
+        {
+            MemoryThrottleCounters counters = new MemoryThrottleCounters();
+            LoginThrottle viewer = new LoginThrottle(counters, new ThrottleLimits(3, 100, TimeSpan.FromMinutes(15)), "viewer");
+            IPAddress address = IPAddress.Parse("203.0.113.5");
+            LoginSubject account = LoginSubject.ForAccount(Guid.NewGuid());
+
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), address)).Allowed, Is.True, "a read counts nothing: " + i);
+                Assert.That((await viewer.AttemptAsync(account, address)).Allowed, Is.True);
+            }
+
+            Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), address)).Allowed, Is.False, "three counted: the viewer's next try is refused");
+            Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), IPAddress.Parse("203.0.113.6"))).Allowed, Is.True);
+            Assert.That(await counters.GetAsync(viewer.PairKey(account, address)), Is.EqualTo(3), "the read did not add a fourth");
+        }
+
+        [Test]
+        public void ASkippedScopeSaysWhyAScopeGrantedOneByOneIsNotAScopeNoAccountMayHold()
+        {
+            Assert.That(AdminScopes.SkipReason("users:authenticate"), Does.Contain("one by one"));
+            Assert.That(AdminScopes.SkipReason("scopes:from-the-future"), Does.Contain("not a scope an account may hold"));
+        }
+
         private static IConfig Off()
         {
             IConfigSource source = new ConfigSource();

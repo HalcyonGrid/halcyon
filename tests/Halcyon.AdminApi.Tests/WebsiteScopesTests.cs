@@ -69,6 +69,20 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public void ACustomTemplateThatListsAScopeGrantedOneByOneSkipsItAndReportsItWhateverTheAccountHolds()
+        {
+            RoleTemplate custom = new RoleTemplate("sneaky", "x", new[] { AdminScopes.AuthLogin, Authenticate, AdminScopes.RegionsRead }, false);
+
+            ApplyPlan fresh = AdminScopes.PlanApply(Array.Empty<string>(), custom);
+            ApplyPlan holder = AdminScopes.PlanApply(new[] { Authenticate }, custom);
+
+            Assert.That(fresh.ToGrant, Is.EqualTo(new[] { AdminScopes.AuthLogin, AdminScopes.RegionsRead }));
+            Assert.That(fresh.Skipped, Is.EqualTo(new[] { Authenticate }));
+            Assert.That(holder.Skipped, Is.EqualTo(new[] { Authenticate }), "skipped, not 'already held', and not granted again");
+            Assert.That(holder.AlreadyHeld, Does.Not.Contain(Authenticate));
+        }
+
+        [Test]
         public void ObserverHasNeitherNewScope()
         {
             Assert.That(AdminScopes.Observer, Does.Not.Contain(GridRead));

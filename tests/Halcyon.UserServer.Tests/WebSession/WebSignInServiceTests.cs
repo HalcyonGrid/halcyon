@@ -37,6 +37,9 @@ namespace Halcyon.UserServer.Tests.WebSession
             public bool LookupFails;
             public int TimeSpent;
 
+            /// <summary>The account's password (every account's, in this fake).</summary>
+            public string RightPassword = Right;
+
             /// <summary>The lookup reads a name as the user table does (the first and last name each by <see cref="NameFold"/>: case and accents do not matter) instead of by its lower-case spelling.</summary>
             public bool ByCollation;
 
@@ -56,7 +59,8 @@ namespace Halcyon.UserServer.Tests.WebSession
             public override bool AuthenticateUser(UserProfileData profile, string password, out PasswordOutcome outcome)
             {
                 PasswordChecks++;
-                bool good = password == Right;
+                // As the verifier reads what it is given: "$1$" and an MD5 is the viewer's hashed form, anything else is hashed first.
+                bool good = LoginSecret.TryFrom(password, out string secret) && secret == LoginSecret.Md5Hex(RightPassword);
                 outcome = good ? PasswordOutcome.Accepted : PasswordOutcome.Rejected;
                 return good;
             }
@@ -419,6 +423,18 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(right.Outcome, Is.EqualTo("refused"), "the limit was reached by the sum of the tries");
             Assert.That(m_login.PasswordChecks, Is.EqualTo(checks), "the right password was never looked at");
             Assert.That(m_login.CheckAccountPassword(alice, Right, here), Is.False, "and the viewer's check feels the page's tries as well");
+        }
+
+        [Test]
+        public void TheViewersHashedFormTypedIntoThePageIsAWrongPasswordAndAPasswordThatBeginsWithDollarOneDollarWorks()
+        {
+            Assert.That(SignIn(password: LoginSecret.Prefix + LoginSecret.Md5Hex(Right)).Outcome, Is.EqualTo("refused"), "typed, it is a password like any other, and it is wrong");
+
+            string odd = LoginSecret.Prefix + LoginSecret.Md5Hex("the other");
+            m_login.RightPassword = odd;
+
+            Assert.That(SignIn(password: odd).Outcome, Is.EqualTo("ok"), "a password that begins with $1$ works");
+            Assert.That(SignIn(password: LoginSecret.Prefix + LoginSecret.Md5Hex(odd)).Outcome, Is.EqualTo("refused"));
         }
 
         [Test]

@@ -228,6 +228,25 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void ACustomTemplateThatListsAScopeGrantedOneByOneIsAppliedWithoutItAndSaysItWasSkipped()
+        {
+            string schema = "tool_access_skip_one_by_one";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000009";
+            AddUser(schema, id, "Direct", "Write", 0);
+            // Only a direct database write can put it there: the route refuses such a template.
+            Execute("INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES ('sneaky', 'x', UTC_TIMESTAMP(), UTC_TIMESTAMP())", schema);
+            Execute("INSERT INTO adminapi_role_template_scopes (template, scope) VALUES ('sneaky', 'auth:login'), ('sneaky', 'regions:read'), ('sneaky', 'users:authenticate')", schema);
+
+            var result = RunTool(AccessArguments(schema, "--access-apply", "sneaky", "--account", "Direct Write"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("2 granted").And.Contain("1 skipped"));
+            Assert.That(result.Output, Does.Contain("users:authenticate via sneaky outcome skipped").And.Contain("granted one by one"));
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "auth:login", "regions:read" }), "the scope was not granted");
+        }
+
+        [Test]
         public void ARemovalRecordsTheRevocationWarnsOfALastHolderAndGrantingBackRestores()
         {
             string schema = "tool_access_remove";

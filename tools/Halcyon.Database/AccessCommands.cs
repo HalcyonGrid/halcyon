@@ -149,7 +149,7 @@ namespace Halcyon.Database
             foreach (string scope in held.Concat(plan.AlreadyHeld).Distinct(StringComparer.Ordinal))
                 Audit(output, "access.grant", userId, scope, template.Name, "already held");
             foreach (string scope in plan.Skipped)
-                Audit(output, "access.grant", userId, scope, template.Name, "skipped: not a scope an account may hold");
+                Audit(output, "access.grant", userId, scope, template.Name, "skipped: " + AdminScopes.SkipReason(scope));
 
             output.WriteLine("Applied the template {0} to account {1}: {2} granted, {3} already held{4}.", template.Name, userId, granted.Count,
                 held.Concat(plan.AlreadyHeld).Distinct(StringComparer.Ordinal).Count(), plan.Skipped.Count == 0 ? string.Empty : ", " + plan.Skipped.Count + " skipped");

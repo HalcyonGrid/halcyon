@@ -102,6 +102,7 @@ namespace Halcyon.IntegrationTests
         private MySQLAdminAccess m_access;
         private string m_token;
         private bool m_checkOn = true;
+        private AdminApiSettings m_api;
 
         private static Argon2Settings Cheap()
         {
@@ -150,7 +151,7 @@ namespace Halcyon.IntegrationTests
             m_store = new MemoryTokenStore();
             m_idempotency = new WatchedIdempotency();
             AdminAccounts accounts = AdminAccounts.From(m_users, null, AdminApiHosting.GrantsFrom(HalcyonDatabase.CoreConnectionString));
-            AdminApiSettings api = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitAuthenticatePerMinute = 0 };
+            AdminApiSettings api = m_api = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitAuthenticatePerMinute = 100000 };
             List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup> { AuthRoutes.Group(new AdminLogin(accounts, api) { FailureFloor = TimeSpan.Zero }), TokenRoutes.Group() };
             groups.AddRange(AdminApiHosting.AccessGroups(accounts, HalcyonDatabase.CoreConnectionString, m_users, credentials: m_control));
             m_server = new AdminApiServer(api, groups, null, m_store, idempotencyStore: m_idempotency);
@@ -222,10 +223,10 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>An account made as the website toolkit makes one (a legacy hash).</summary>
-        private static Resident Register(int godLevel = 0)
+        private static Resident Register(int godLevel = 0, string password = Password)
         {
             string last = WebsiteAccountTests.UniqueSurname();
-            Guid id = WebsiteAccountTests.RegisterLikeTheWebsite("Chk", last, Password, "chk-" + last + "@example.org", godLevel).Guid;
+            Guid id = WebsiteAccountTests.RegisterLikeTheWebsite("Chk", last, password, "chk-" + last + "@example.org", godLevel).Guid;
             return new Resident { Id = id, First = "Chk", Last = last };
         }
 
@@ -282,11 +283,18 @@ namespace Halcyon.IntegrationTests
             return text;
         }
 
+        private static bool ViewerLetsIn(string answer)
+        {
+            return !answer.StartsWith("Too many login attempts", StringComparison.Ordinal) && !answer.StartsWith("Could not authenticate", StringComparison.Ordinal);
+        }
+
         private static string ViewerLogin(LoginService login, Resident who, string password, string address)
         {
             Hashtable data = new Hashtable { { "first", who.First }, { "last", who.Last }, { "start", "last" }, { "version", "Test Viewer 1.0" }, { "passwd", LoginSecret.Prefix + LoginSecret.Md5Hex(password) } };
-            XmlRpcRequest request = new XmlRpcRequest("login_to_simulator", new ArrayList { data, "unused", new Uri("http://localhost:8002/") });
-            return (string)((Hashtable)login.XmlRpcLoginMethod(request, new IPEndPoint(IPAddress.Parse(address), 40000)).Value)["message"];
+            XmlRpcRequest request = new XmlRpcRequest("login_to_simulator", new ArrayList { data, new IPEndPoint(IPAddress.Parse(address), 40000), new Uri("http://localhost:8002/") });
+            // A login that gets past the throttle and the password has no refusal to quote: a message of another kind, or none at all. A step after the password that fails (a region
+            // lookup, say, when other fixtures share the database) answers the blank response, whose value is null: that login got past the password too.
+            return (login.XmlRpcLoginMethod(request, new IPEndPoint(IPAddress.Parse(address), 40000)).Value as Hashtable)?["message"] as string ?? String.Empty;
         }
 
         private byte[] TurnOnTwoFactor(Resident who, out string[] recovery)
@@ -369,7 +377,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task EveryReasonToRefuseIsOneAnswerByteForByte()
         {
-            Resident wrong = Register(), blocked = Register(), deleted = Register(), leveled = Register(), locked = Register(), throttled = Register();
+            Resident wrong = Register(), blocked = Register(), deleted = Register(), leveled = Register(), locked = Register(), throttled = Register(), ceiling = Register(), viewerPair = Register();
             Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", ("@id", blocked.Id.ToString()));
             Sql("UPDATE users SET email = @mail WHERE UUID = @id", ("@id", deleted.Id.ToString()), ("@mail", AccountRules.DeletedEmail(deleted.Id)));
             byte[] key = TurnOnTwoFactor(locked, out _);
@@ -378,6 +386,11 @@ namespace Halcyon.IntegrationTests
             string address = NextAddress();
             for (int i = 0; i < 5; i++)
                 await ResultOf(throttled.Name, "wrong " + i, address);
+            for (int i = 0; i < 30; i++)
+                await ResultOf(ceiling.Name, "wrong " + i, NextAddress());
+            string viewerAddress = NextAddress();
+            for (int i = 0; i < 5; i++)
+                ViewerLogin(m_login, viewerPair, "viewer wrong " + i, viewerAddress);
 
             List<(string Reason, string Text)> answers = new List<(string, string)>
             {
@@ -387,6 +400,8 @@ namespace Halcyon.IntegrationTests
                 ("deleted", await TextOf(deleted.Name, Password, NextAddress())),
                 ("locked second factor", await TextOf(locked.Name, Password, NextAddress(), Totp.Code(key, DateTimeOffset.UtcNow.ToUnixTimeSeconds()))),
                 ("throttled", await TextOf(throttled.Name, Password, address)),
+                ("over the ceiling of the account", await TextOf(ceiling.Name, Password, NextAddress())),
+                ("viewer pair over its limit", await TextOf(viewerPair.Name, Password, viewerAddress)),
                 ("name past its bound", await TextOf(new string('a', 300) + " Jones", Password, NextAddress())),
                 ("password past its bound", await TextOf(wrong.Name, new string('p', 300), NextAddress())),
                 ("no name", await TextOf("not@a.name", Password, NextAddress())),
@@ -415,20 +430,128 @@ namespace Halcyon.IntegrationTests
         // ---- one set of counters, in Valkey ----
 
         [Test]
-        public async Task GuessesThroughTheRouteAndInAViewerLoginAddUpAndSoDoesASecondCopyOfTheUserServer()
+        public async Task ManyWrongRouteCallsNamingAnAddressLeaveAViewerLoginAndTheSignInPageFromItWithTheRightPasswordWorking()
         {
             Resident who = Register();
             string address = NextAddress();
 
-            await ResultOf(who.Name, "wrong one", address);
-            await ResultOf(who.Name, "wrong two", address);
-            Assert.That(ViewerLogin(m_login, who, "wrong three", address), Does.Not.StartWith("Too many login attempts"));
-            Assert.That(ViewerLogin(m_otherCopy, who, "wrong four", address), Does.Not.StartWith("Too many login attempts"), "another copy on the same Valkey: the fourth failure");
-            await ResultOf(who.Name, "wrong five", address);
+            for (int i = 0; i < 25; i++)
+                await ResultOf(who.Name, "wrong " + i, address);
 
-            Assert.That(await TextOf(who.Name, Password, address), Is.EqualTo("{\"result\":\"refused\"}"), "five failures between them: the right password of this pair is refused");
-            Assert.That(ViewerLogin(m_login, who, Password, address), Does.StartWith("Too many login attempts"), "and the viewer is refused by the same count");
+            Assert.That(ViewerLetsIn(ViewerLogin(m_login, who, Password, address)), Is.True, "the viewer login from the address the check was told");
+            Assert.That(ViewerLetsIn(ViewerLogin(m_otherCopy, who, Password, address)), Is.True, "and from a second copy on the same Valkey");
+            SignInCheck page = m_login.CheckSignIn(m_users, who.First, who.Last, Password, IPAddress.Parse(address));
+            Assert.That(page.Outcome, Is.EqualTo(SignInCheckOutcome.Passed), "and the sign-in page, which shares the viewer's counters");
+        }
+
+        [Test]
+        public async Task RouteFailuresStillReachTheRoutesOwnPairLimitInValkeyAndASecondCopySeesThem()
+        {
+            Resident who = Register();
+            string address = NextAddress();
+            for (int i = 0; i < 5; i++)
+                await ResultOf(who.Name, "wrong " + i, address);
+
+            Assert.That(await TextOf(who.Name, Password, address), Is.EqualTo("{\"result\":\"refused\"}"), "five failures: the right password of this pair is refused by the check's own counter");
+            Assert.That(m_otherCopy.CheckSignIn(m_users, who.First, who.Last, Password, IPAddress.Parse(address)).Outcome, Is.EqualTo(SignInCheckOutcome.Passed), "the page of a second copy is not");
+            Assert.That(new CredentialCheck(m_otherCopy, m_users).Check(new CredentialRequest(who.Name, Password, null, IPAddress.Parse(address))).Result, Is.EqualTo(CredentialResult.Refused), "the check of a second copy shares the check's own counters");
             Assert.That(await ResultOf(who.Name, Password, NextAddress()), Is.EqualTo("good"), "another address is another pair");
+        }
+
+        [Test]
+        public async Task AViewerPairOverItsLimitMakesTheRouteRefuseARightPasswordFromThatAddressAndTheRouteAddsNothingToIt()
+        {
+            Resident who = Register();
+            string address = NextAddress();
+            for (int i = 0; i < 5; i++)
+                ViewerLogin(m_login, who, "viewer wrong " + i, address);
+
+            Assert.That(await TextOf(who.Name, Password, address), Is.EqualTo("{\"result\":\"refused\"}"));
+            Assert.That(await ResultOf(who.Name, Password, NextAddress()), Is.EqualTo("good"), "another address is another pair");
+            Assert.That(ViewerLogin(m_login, who, Password, address), Does.StartWith("Too many login attempts"), "the viewer's own count is where it was left");
+        }
+
+        [Test]
+        public async Task AViewerAddressOverItsLimitMakesTheRouteRefuseWhateverTheName()
+        {
+            Resident who = Register();
+            string address = NextAddress();
+            m_login.Throttle = new LoginThrottle(m_countersA, new ThrottleLimits(1000, 4, TimeSpan.FromMinutes(15)) { DelayMax = TimeSpan.Zero }, "viewer");
+            Resident other = Register();
+            for (int i = 0; i < 4; i++)
+                ViewerLogin(m_login, other, "viewer wrong " + i, address);
+
+            Assert.That(await TextOf(who.Name, Password, address), Is.EqualTo("{\"result\":\"refused\"}"), "the address is over the viewer's limit");
+            Assert.That(await ResultOf(who.Name, Password, NextAddress()), Is.EqualTo("good"));
+        }
+
+        [Test]
+        public async Task ARightPasswordThroughTheRouteDoesNotResetTheViewersPair()
+        {
+            Resident who = Register();
+            string address = NextAddress();
+            for (int i = 0; i < 4; i++)
+                ViewerLogin(m_login, who, "viewer wrong " + i, address);
+
+            Assert.That(await ResultOf(who.Name, Password, address), Is.EqualTo("good"), "four viewer failures: not yet over the limit of five");
+            ViewerLogin(m_login, who, "viewer wrong 5", address);
+
+            Assert.That(await TextOf(who.Name, Password, address), Is.EqualTo("{\"result\":\"refused\"}"), "the right password through the route did not forget the viewer's four");
+        }
+
+        // ---- the ceiling per account ----
+
+        [Test]
+        public async Task ThirtyWrongCallsFromThirtyInventedAddressesThenTheRightPasswordIsRefusedAndTheViewerLoginAndTheOtherAccountAreNot()
+        {
+            Resident who = Register(), other = Register();
+            for (int i = 0; i < 30; i++)
+                await ResultOf(who.Name, "wrong " + i, NextAddress());
+
+            Assert.That(await TextOf(who.Name, Password, NextAddress()), Is.EqualTo("{\"result\":\"refused\"}"), "over the ceiling: refused, right password or not");
+            Assert.That(await TextOf(who.Name, Password, NextAddress()), Is.EqualTo("{\"result\":\"refused\"}"), "and a right password does not lower it");
+            Assert.That(ViewerLetsIn(ViewerLogin(m_login, who, Password, NextAddress())), Is.True, "the viewer login with the right password still works");
+            Assert.That(m_login.CheckSignIn(m_users, who.First, who.Last, Password, IPAddress.Parse(NextAddress())).Outcome, Is.EqualTo(SignInCheckOutcome.Passed), "so does the sign-in page");
+            Assert.That(await ResultOf(other.Name, Password, NextAddress()), Is.EqualTo("good"), "another account is unaffected");
+            Assert.That(new CredentialCheck(m_otherCopy, m_users).Check(new CredentialRequest(who.Name, Password, null, IPAddress.Parse(NextAddress()))).Result, Is.EqualTo(CredentialResult.Refused), "a second copy on the same Valkey sees the same ceiling");
+        }
+
+        // ---- what is typed is a password ----
+
+        [Test]
+        public async Task TheViewersHashedFormTypedIntoTheRouteIsRefusedAndAPasswordThatBeginsWithDollarOneDollarPassesTheRouteAndThePage()
+        {
+            Resident plain = Register(password: "secret");
+            string hashed = LoginSecret.Prefix + LoginSecret.Md5Hex("secret");
+
+            Assert.That(await TextOf(plain.Name, hashed, NextAddress()), Is.EqualTo("{\"result\":\"refused\"}"), "md5(\"secret\") typed as $1$ and the digest is not the password");
+            Assert.That(m_login.CheckSignIn(m_users, plain.First, plain.Last, hashed, IPAddress.Parse(NextAddress())).Outcome, Is.EqualTo(SignInCheckOutcome.Refused), "nor on the page");
+            Assert.That(await ResultOf(plain.Name, "secret", NextAddress()), Is.EqualTo("good"));
+            Assert.That(ViewerLetsIn(ViewerLogin(m_login, plain, "secret", NextAddress())), Is.True, "the viewer login itself is unchanged: its own hashed form still works");
+
+            string odd = "$1$" + new string('a', 29);
+            Resident dollar = Register(password: odd);
+
+            Assert.That(await ResultOf(dollar.Name, odd, NextAddress()), Is.EqualTo("good"), "a password that begins with $1$ passes the route");
+            Assert.That(m_login.CheckSignIn(m_users, dollar.First, dollar.Last, odd, IPAddress.Parse(NextAddress())).Outcome, Is.EqualTo(SignInCheckOutcome.Passed), "and the page");
+            Assert.That(await TextOf(dollar.Name, LoginSecret.Prefix + LoginSecret.Md5Hex(odd), NextAddress()), Is.EqualTo("{\"result\":\"refused\"}"));
+        }
+
+        [Test]
+        public async Task ARateClassOfZeroTurnsTheCheckOffAs409OnTheRealStack()
+        {
+            m_api.RateLimitAuthenticatePerMinute = 0;
+            try
+            {
+                (HttpStatusCode status, string text) = await Post("this is not json");
+
+                Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict));
+                Assert.That(JsonDocument.Parse(text).RootElement.GetProperty("error").GetString(), Is.EqualTo("password_check_off"));
+            }
+            finally
+            {
+                m_api.RateLimitAuthenticatePerMinute = 100000;
+            }
         }
 
         [Test]
@@ -470,11 +593,15 @@ namespace Halcyon.IntegrationTests
             Assert.That(Rows("SELECT lastLogin FROM users WHERE UUID = @id", ("@id", admin.Id.ToString())).Single()["lastLogin"], Is.EqualTo(before["lastLogin"]), "not a login");
             Assert.That(long.Parse(Rows("SELECT COUNT(*) AS n FROM LoginHistory WHERE user_id = @id", ("@id", admin.Id.ToString())).Single()["n"]), Is.EqualTo(history), "no LoginHistory row");
 
-            // Counted in the viewer counters, not the admin login's: failures through the route refuse the viewer login of the same pair.
+            // Read from the viewer counters, not the admin login's: a viewer login's failures refuse the check of the same pair, and the check's own failures refuse nothing of the viewer's.
             string pair = NextAddress();
             for (int i = 0; i < 5; i++)
-                await ResultOf(admin.Name, "wrong " + i, pair);
-            Assert.That(ViewerLogin(m_login, admin, Password, pair), Does.StartWith("Too many login attempts"));
+                ViewerLogin(m_login, admin, "viewer wrong " + i, pair);
+            Assert.That(await TextOf(admin.Name, Password, pair), Is.EqualTo("{\"result\":\"refused\"}"));
+            string own = NextAddress();
+            for (int i = 0; i < 6; i++)
+                await ResultOf(admin.Name, "wrong " + i, own);
+            Assert.That(ViewerLetsIn(ViewerLogin(m_login, admin, Password, own)), Is.True);
         }
 
         [Test]

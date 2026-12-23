@@ -876,6 +876,15 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
+        /// The throttle of a website's password check (<see cref="LoginThrottle.PasswordCheck"/> of <see cref="Throttle"/>): the viewer login's counter store and limits under a purpose of its own, with the ceiling per account.
+        /// Null when <see cref="Throttle"/> is, and the check is then off.
+        /// </summary>
+        public LoginThrottle PasswordCheckThrottle
+        {
+            get { return Throttle?.PasswordCheck; }
+        }
+
+        /// <summary>
         /// Counts a viewer login attempt. Fails open: viewer logins do not depend on the admin API's store (ADR 0019 point 5), so a
         /// store that cannot be reached lets the attempt through, with a warning that names no account.
         /// </summary>
@@ -888,14 +897,14 @@ namespace Halcyon.Framework.Communications.Services
         /// As above; with <paramref name="failClosedFor"/> (the account page's password check) a counter that cannot be read refuses the attempt instead of letting it through, because a page reached with a stolen session
         /// is a place to guess a password, and a viewer login is not the same case. <paramref name="unreadable"/> says that is why it was refused. The line is said at most once a minute.
         /// </summary>
-        private ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address, string failClosedFor, out bool unreadable)
+        private ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address, string failClosedFor, out bool unreadable, LoginThrottle own = null)
         {
             unreadable = false;
             if (throttle == null)
                 return ThrottleDecision.Allow;
             try
             {
-                return BoundedWait.Run(throttle.AttemptAsync(() => Task.FromResult(subject()), address), ThrottleTimeout);
+                return BoundedWait.Run(own == null ? throttle.AttemptAsync(() => Task.FromResult(subject()), address) : AttemptBeside(throttle, own, subject, address), ThrottleTimeout);
             }
             catch (AccountLookupFailedException)
             {
@@ -920,6 +929,18 @@ namespace Halcyon.Framework.Communications.Services
                 }
                 return new ThrottleDecision(false, TimeSpan.Zero);
             }
+        }
+
+        /// <summary>
+        /// A website's password check counts a try: the viewer login's counters are only read (an address or a name and address over the viewer's limit refuses the try, as it would refuse a viewer login), never written, and the
+        /// try is counted in the check's own (<paramref name="own"/>), which refuses over the same limits.
+        /// </summary>
+        private static async Task<ThrottleDecision> AttemptBeside(LoginThrottle viewer, LoginThrottle own, Func<LoginSubject> subject, IPAddress address)
+        {
+            ThrottleDecision read = await viewer.ReadAttemptAsync(() => Task.FromResult(subject()), address);
+            if (!read.Allowed)
+                return read;
+            return await own.AttemptAsync(read.Subject, address);
         }
 
         private long m_lastFailClosedLogMs = Environment.TickCount64 - 120000;
@@ -1072,17 +1093,19 @@ namespace Halcyon.Framework.Communications.Services
         /// counters that cannot be read, and no throttle at all, refuse the try (a public form is a place to guess: the viewer's own login fails open, this does not); an account that could not be looked up is <see cref="SignInPasswordResult.LookupFailed"/>
         /// and counts nothing. A right password forgets the failures, as a login does. A wrong password is counted but its answer is <b>not held back</b> by the name's slowing (the viewer login's is), so every refusal takes the time of one check. <paramref name="account"/> is the account found, or null.
         /// </summary>
-        public SignInPasswordResult CheckSignInPassword(string firstname, string lastname, string password, IPAddress address, out UserProfileData account)
+        public SignInPasswordResult CheckSignInPassword(string firstname, string lastname, string password, IPAddress address, out UserProfileData account, SignInCounters counters = SignInCounters.SharedWithViewer)
         {
             account = null;
             // A public password form with no throttle is unlimited by address and account, so with none (<c>[Security] throttle_viewer_logins = false</c>) every try is refused; the page is off then as well.
-            if (Throttle == null)
+            LoginThrottle throttle = Throttle;
+            if (throttle == null)
                 return SignInPasswordResult.Refused;
+            LoginThrottle own = counters == SignInCounters.OwnBesideViewer ? throttle.PasswordCheck : null;
 
             Lazy<UserProfileData> lookup = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
             try
             {
-                bool good = CheckPassword(lookup, firstname, lastname, password ?? String.Empty, address ?? IPAddress.None, "sign-in", failClosed: true, holdBack: false);
+                bool good = CheckPassword(lookup, firstname, lastname, password ?? String.Empty, address ?? IPAddress.None, own == null ? "sign-in" : "website password check", failClosed: true, holdBack: false, own: own);
                 account = lookup.IsValueCreated ? lookup.Value : null;
                 return good && account != null ? SignInPasswordResult.Good : SignInPasswordResult.Refused;
             }
@@ -1103,12 +1126,15 @@ namespace Halcyon.Framework.Communications.Services
         /// check a code, make a session or a token, count a login or write anything: what comes of the result is the caller's.
         /// </summary>
         /// <param name="users">The user layer the account is read from again; the page and the route pass the process's.</param>
-        public SignInCheck CheckSignIn(UserProfileManager users, string firstname, string lastname, string password, IPAddress address)
+        /// <param name="password">What the visitor typed. It is always a password: it is hashed into the form the viewer sends (<see cref="LoginSecret.Prefix"/> and its MD5) before it is compared, so the viewer's own hashed form typed into a form is a wrong password and a password that begins with <c>$1$</c> works.</param>
+        /// <param name="counters">Whose counters the try counts in: the viewer login's, shared (the page), or the check's own beside them (<see cref="SignInCounters.OwnBesideViewer"/>, the route).</param>
+        public SignInCheck CheckSignIn(UserProfileManager users, string firstname, string lastname, string password, IPAddress address, SignInCounters counters = SignInCounters.SharedWithViewer)
         {
             if (users == null)
                 throw new ArgumentNullException(nameof(users));
 
-            SignInPasswordResult result = CheckSignInPassword(firstname, lastname, password, address, out UserProfileData account);
+            string secret = LoginSecret.Prefix + LoginSecret.Md5Hex(password ?? String.Empty);
+            SignInPasswordResult result = CheckSignInPassword(firstname, lastname, secret, address, out UserProfileData account, counters);
             if (result != SignInPasswordResult.Good)
             {
                 // The rows a right password makes the answer read (the account's, then the second factor's) cost a little time that a wrong one does not: one read of a row that is not there is spent here, so a timer
@@ -1198,7 +1224,7 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
-        private bool CheckPassword(Lazy<UserProfileData> account, string firstname, string lastname, string password, IPAddress address, string what, bool page = false, bool failClosed = false, bool holdBack = true)
+        private bool CheckPassword(Lazy<UserProfileData> account, string firstname, string lastname, string password, IPAddress address, string what, bool page = false, bool failClosed = false, bool holdBack = true, LoginThrottle own = null)
         {
             LoginGate gate = Gate;
             IDisposable slot = gate.TryEnter(address, out GateRefusal refusal);
@@ -1224,11 +1250,18 @@ namespace Halcyon.Framework.Communications.Services
             try
             {
                 bool unreadable;
-                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, () => UnknownNameKey(firstname, lastname)), address, page || failClosed ? what : null, out unreadable);
+                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, () => UnknownNameKey(firstname, lastname)), address, page || failClosed ? what : null, out unreadable, own);
                 if (!throttled.Allowed)
                 {
                     if (!unreadable)
                         m_log.WarnFormat("[LOGIN]: Refusing a {1} from {0}: too many attempts for that name or from that address.", address, what);
+                    SpendTheTimeOfACheck();
+                    return false;
+                }
+
+                // The password check only: the account's wrong passwords through the check, from every address, in the hour. Over it the account is refused whatever the password is.
+                if (own != null && CeilingReached(own, throttled.Subject, what))
+                {
                     SpendTheTimeOfACheck();
                     return false;
                 }
@@ -1256,17 +1289,21 @@ namespace Halcyon.Framework.Communications.Services
                 slot.Dispose();
             }
 
+            // A website's password check forgets and counts in its own counters; the viewer login's are never written by it, and a right password never lowers the ceiling.
+            LoginThrottle counted = own ?? throttle;
             if (good)
             {
-                ThrottleSucceeded(throttle, throttled.Subject, address);
+                ThrottleSucceeded(counted, throttled.Subject, address);
                 if (page)
                     PageThrottle(throttle, () => throttle.PageSucceededAsync(throttled.Subject));
             }
             else
             {
-                ThrottleFailed(throttle, throttled.Subject, address, holdBack);
+                ThrottleFailed(counted, throttled.Subject, address, holdBack);
                 if (page)
                     PageThrottle(throttle, () => throttle.PageFailedAsync(throttled.Subject));
+                if (own != null)
+                    PageThrottle(own, () => own.AccountFailedAsync(throttled.Subject));
             }
             return good;
         }
@@ -1288,6 +1325,23 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
+        /// <summary>Whether the account's wrong passwords through the password check are at the ceiling. A counter that cannot be read counts as the ceiling (the check fails closed), with the one line of <see cref="ThrottleAttempt(LoginThrottle, Func{LoginSubject}, IPAddress, string, out bool, LoginThrottle)"/>.</summary>
+        private bool CeilingReached(LoginThrottle own, LoginSubject subject, string what)
+        {
+            try
+            {
+                if (!BoundedWait.Run(own.AccountFailuresAtCeilingAsync(subject), ThrottleTimeout))
+                    return false;
+                m_log.WarnFormat("[LOGIN]: Refusing a {0}: too many wrong passwords for that account through the check.", what);
+                return true;
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[LOGIN]: The login throttle cannot count ({0}); every {1} is refused until it can.", e.GetType().Name, what);
+                return true;
+            }
+        }
+
         private void PageThrottle(LoginThrottle throttle, Func<Task> work)
         {
             try
@@ -1296,7 +1350,7 @@ namespace Halcyon.Framework.Communications.Services
             }
             catch (Exception e)
             {
-                m_log.WarnFormat("[LOGIN]: The login throttle cannot count a password on the account page ({0}).", e.GetType().Name);
+                m_log.WarnFormat("[LOGIN]: The login throttle cannot count a wrong password ({0}).", e.GetType().Name);
             }
         }
 

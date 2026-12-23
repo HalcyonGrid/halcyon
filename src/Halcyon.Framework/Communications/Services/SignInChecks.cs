@@ -13,6 +13,19 @@ namespace Halcyon.Framework.Communications.Services
         LookupFailed,
     }
 
+    /// <summary>Whose counters a try of <see cref="LoginService.CheckSignIn"/> counts in.</summary>
+    public enum SignInCounters
+    {
+        /// <summary>The viewer login's (<see cref="LoginService.Throttle"/>), shared: tries on the sign-in page and in the viewer add up, and a right password forgets the pair's failures.</summary>
+        SharedWithViewer,
+
+        /// <summary>
+        /// The check's own (<see cref="LoginService.PasswordCheckThrottle"/>), beside the viewer login's: those are read, never written (a name and address, or an address, over the viewer login's limit refuses the try), the try, its failures and the
+        /// ceiling per account are counted in the check's own, and a right password forgets only the check's own pair. A website's password check.
+        /// </summary>
+        OwnBesideViewer,
+    }
+
     /// <summary>What a sign-in on the grid pages must do about the second factor of an account whose password has passed (<see cref="LoginService.SecondFactorForSignIn"/>).</summary>
     public enum SignInSecondFactor
     {

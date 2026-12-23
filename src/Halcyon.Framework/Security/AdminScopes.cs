@@ -182,7 +182,8 @@ namespace Halcyon.Security
 
         /// <summary>
         /// Applying a template grants each scope on its list that the account does not hold, and nothing else: it never removes one
-        /// (there is no "un-apply") and records no membership. A scope an account may not hold is skipped and reported. The result is in scope order.
+        /// (there is no "un-apply") and records no membership. A scope an account may not hold, and a scope granted one by one (<see cref="GrantedOneByOne"/>: the routes refuse a template that lists one, so it can be there only by a direct
+        /// write to the database), is skipped and reported (<see cref="SkipReason"/>). The result is in scope order.
         /// </summary>
         public static ApplyPlan PlanApply(IEnumerable<string> held, RoleTemplate template)
         {
@@ -192,7 +193,7 @@ namespace Halcyon.Security
             List<string> skipped = new List<string>();
             foreach (string scope in template.Scopes.Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal))
             {
-                if (!CanBeHeld(scope))
+                if (!CanBeGrantedByATemplate(scope))
                     skipped.Add(scope);
                 else if (already.Contains(scope))
                     alreadyHeld.Add(scope);
@@ -282,6 +283,18 @@ namespace Halcyon.Security
         public static bool CanBeRemoved(string scope)
         {
             return CanBeHeld(scope) || IsRemoved(scope);
+        }
+
+        /// <summary>True for a scope a template may grant: one an account may hold that is not granted one by one.</summary>
+        public static bool CanBeGrantedByATemplate(string scope)
+        {
+            return CanBeHeld(scope) && !IsGrantedOneByOne(scope);
+        }
+
+        /// <summary>Why <see cref="PlanApply"/> skipped a scope, in words for an audit line or a tool's output.</summary>
+        public static string SkipReason(string scope)
+        {
+            return IsGrantedOneByOne(scope) ? "granted one by one, never by a template" : "not a scope an account may hold";
         }
 
         /// <summary>True for a scope an account may hold (<see cref="AccountGrantable"/>).</summary>

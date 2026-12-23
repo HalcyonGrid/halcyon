@@ -408,6 +408,45 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await Post(auth, website, Good())).Status, Is.EqualTo(HttpStatusCode.OK), "counted nothing");
         }
 
+        [TestCase("010.0.0.1")]
+        [TestCase("1.2.3.04")]
+        [TestCase("203.0.113.007")]
+        [TestCase("01.2.3.4")]
+        [TestCase("1.02.3.4")]
+        [TestCase("::ffff:010.0.0.1")]
+        public async Task AnIPv4PartWithALeadingZeroIs400NamingTheFieldNeverTheValueAndNothingIsCounted(string address)
+        {
+            Probe probe = new Probe();
+            using AuthFixture auth = Fixture(probe, s => s.RateLimitAuthenticatePerMinute = 1);
+            string website = await Website(auth);
+
+            (HttpStatusCode status, string text, _) = await Post(auth, website, Good(address));
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), address);
+            using JsonDocument body = JsonDocument.Parse(text);
+            Assert.That(body.RootElement.GetProperty("error").GetString(), Is.EqualTo("invalid_request"));
+            Assert.That(body.RootElement.GetProperty("message").GetString(), Does.Contain("address"));
+            Assert.That(text, Does.Not.Contain(address), "the value is never echoed");
+            Assert.That(probe.Calls, Is.Zero);
+            Assert.That((await Post(auth, website, Good())).Status, Is.EqualTo(HttpStatusCode.OK), "counted nothing");
+        }
+
+        [TestCase("0.0.0.1", "0.0.0.1")]
+        [TestCase("10.0.0.1", "10.0.0.1")]
+        [TestCase("100.100.100.100", "100.100.100.100")]
+        [TestCase("203.0.113.0", "203.0.113.0")]
+        public async Task AnIPv4PartThatIsASingleZeroOrHasNoLeadingZeroStaysAccepted(string given, string counted)
+        {
+            Probe probe = new Probe();
+            using AuthFixture auth = Fixture(probe);
+            string website = await Website(auth);
+
+            (HttpStatusCode status, _, _) = await Post(auth, website, Good(given));
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), given);
+            Assert.That(probe.Seen.Single().Address, Is.EqualTo(IPAddress.Parse(counted)));
+        }
+
         [TestCase("203.0.113.7", "203.0.113.7")]
         [TestCase("127.0.0.1", "127.0.0.1")]
         [TestCase("10.1.2.3", "10.1.2.3")]
@@ -561,14 +600,30 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public async Task ZeroIsNoLimit()
+        public async Task ZeroTurnsTheCheckOffAs409BeforeTheBodyIsReadNorAnythingIsLookedUpAsWithTheViewerThrottleOff()
         {
             Probe probe = new Probe();
             using AuthFixture auth = Fixture(probe, s => s.RateLimitAuthenticatePerMinute = 0);
             string website = await Website(auth);
 
-            for (int i = 0; i < 30; i++)
-                Assert.That((await Post(auth, website, Good())).Status, Is.EqualTo(HttpStatusCode.OK));
+            (HttpStatusCode status, string text, _) = await Post(auth, website, "this is not json");
+            (HttpStatusCode valid, string validText, _) = await Post(auth, website, Good());
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), "before the body is read: a body that is no JSON is no 400");
+            Assert.That(JsonDocument.Parse(text).RootElement.GetProperty("error").GetString(), Is.EqualTo("password_check_off"));
+            Assert.That(valid, Is.EqualTo(HttpStatusCode.Conflict), validText);
+            Assert.That(JsonDocument.Parse(validText).RootElement.GetProperty("error").GetString(), Is.EqualTo("password_check_off"));
+            Assert.That(probe.Calls, Is.Zero, "nobody was asked about");
+        }
+
+        [Test]
+        public async Task AClassOfOneIsStillOnAndOnlyZeroIsOff()
+        {
+            Probe probe = new Probe();
+            using AuthFixture auth = Fixture(probe, s => s.RateLimitAuthenticatePerMinute = 1);
+            string website = await Website(auth);
+
+            Assert.That((await Post(auth, website, Good())).Status, Is.EqualTo(HttpStatusCode.OK));
         }
 
         // ---- no idempotency, nothing stored ----

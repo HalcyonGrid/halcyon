@@ -127,7 +127,7 @@ namespace Halcyon.IntegrationTests
             (HttpStatusCode loginStatus, JsonElement login) = await Call(m_users, HttpMethod.Post, "/v1/auth/login", null, new { name = "NoConsole " + last, password = Password });
             Assert.That(loginStatus, Is.EqualTo(HttpStatusCode.OK), login.ToString() + m_grid.UserServer.OutputTail());
             string adminToken = login.GetProperty("token").GetString();
-            (HttpStatusCode madeStatus, JsonElement made) = await Call(m_users, HttpMethod.Post, "/v1/tokens", adminToken, new { label = "every scope there is", scopes = AdminScopes.Grantable });
+            (HttpStatusCode madeStatus, JsonElement made) = await Call(m_users, HttpMethod.Post, "/v1/tokens", adminToken, new { label = "every scope a template gives", scopes = AdminScopes.Grantable.Where(s => !AdminScopes.GrantedOneByOne.Contains(s)).ToArray() });
             Assert.That(madeStatus, Is.EqualTo(HttpStatusCode.Created), made.ToString());
             string everything = made.GetProperty("token").GetString();
 

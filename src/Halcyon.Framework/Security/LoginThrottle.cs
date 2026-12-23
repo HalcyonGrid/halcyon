@@ -156,6 +156,13 @@ namespace Halcyon.Security
 
         private const int MaxLimit = 1000000;
 
+        /// <summary>The wrong passwords a website's password check takes for one account in an hour, from every address together (<c>[Security] throttle_password_check_account_failures</c>, default <see cref="LoginThrottle.DefaultAccountFailures"/>).</summary>
+        /// <exception cref="ArgumentException">The value is out of range (1 to 1000000); the message names the key.</exception>
+        public static int PasswordCheckAccountFailures(IConfig security)
+        {
+            return security == null ? LoginThrottle.DefaultAccountFailures : Read(security, "throttle_password_check_account_failures", LoginThrottle.DefaultAccountFailures, 1, MaxLimit);
+        }
+
         private static int Read(IConfig security, string key, int fallback, int min, int max)
         {
             int value = security.GetInt(key, fallback);
@@ -271,20 +278,44 @@ namespace Halcyon.Security
     {
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>The wrong passwords per account an hour that a website's password check takes by default.</summary>
+        public const int DefaultAccountFailures = 30;
+
+        /// <summary>How long the ceiling per account (<see cref="AccountFailures"/>) counts: one hour, whatever the window of the pair and address limits is.</summary>
+        public static readonly TimeSpan AccountWindow = TimeSpan.FromHours(1);
+
         private readonly IThrottleCounters m_counters;
         private readonly string m_purpose;
+        private LoginThrottle m_passwordCheck;
 
         /// <param name="purpose">Keeps one throttle's counters apart from another's (<c>admin</c>, <c>viewer</c>).</param>
-        public LoginThrottle(IThrottleCounters counters, ThrottleLimits limits, string purpose)
+        /// <param name="accountFailures">The ceiling of wrong passwords per account an hour (<see cref="AccountWindow"/>) that <see cref="PasswordCheck"/>, the throttle of a website's password check, applies; this throttle itself never counts or reads it.</param>
+        public LoginThrottle(IThrottleCounters counters, ThrottleLimits limits, string purpose, int accountFailures = DefaultAccountFailures)
         {
             m_counters = counters ?? throw new ArgumentNullException(nameof(counters));
             Limits = limits ?? throw new ArgumentNullException(nameof(limits));
             if (String.IsNullOrEmpty(purpose) || purpose.Any(c => !(c >= 'a' && c <= 'z')))
                 throw new ArgumentException("A purpose is a lower-case word.", nameof(purpose));
+            if (accountFailures < 1)
+                throw new ArgumentOutOfRangeException(nameof(accountFailures), "A ceiling is at least one.");
             m_purpose = purpose;
+            AccountFailures = accountFailures;
         }
 
         public ThrottleLimits Limits { get; }
+
+        /// <summary>The wrong passwords per account an hour that <see cref="AccountFailuresAtCeilingAsync"/> allows before it says the account is at its ceiling.</summary>
+        public int AccountFailures { get; }
+
+        /// <summary>
+        /// The throttle of a website's password check (<c>POST /v1/users/credentials:check</c>) that sits beside this one: the same counter store and the same limits, a purpose of its own (<c>passwordcheck</c>), so that its tries and failures
+        /// are counted where this throttle never reads them and nothing it counts can refuse a viewer login or the sign-in page, and with the ceiling per account that only it has. The check reads this throttle's counters
+        /// (<see cref="ReadAttemptAsync"/>) and never writes them.
+        /// </summary>
+        public LoginThrottle PasswordCheck
+        {
+            get { return System.Threading.LazyInitializer.EnsureInitialized(ref m_passwordCheck, () => new LoginThrottle(m_counters, Limits, "passwordcheck", AccountFailures)); }
+        }
 
         /// <summary>Counts one attempt to log in as <paramref name="name"/> from <paramref name="address"/>, and says whether it may go ahead.</summary>
         /// <exception cref="Exception">Whatever the counters throw (the token store down): the caller decides whether to fail open or closed.</exception>
@@ -310,6 +341,26 @@ namespace Halcyon.Security
             (long Count, TimeSpan RetryAfter) pair = await m_counters.IncrementAsync(PairKey(subject, address), Limits.Window);
             if (pair.Count > Limits.PerNameAndAddress)
                 return new ThrottleDecision(false, pair.RetryAfter, subject);
+
+            return new ThrottleDecision(true, TimeSpan.Zero, subject);
+        }
+
+        /// <summary>
+        /// Whether <see cref="AttemptAsync(Func{Task{LoginSubject}}, IPAddress)"/> would refuse the next try, <b>without counting it</b>: the address's failures are at <see cref="ThrottleLimits.PerAddress"/>, or the pair's count
+        /// is at <see cref="ThrottleLimits.PerNameAndAddress"/> (the next try would be counted over it). Nothing is written. A refusal by the address carries no subject (the account is not looked up for it), as a counted attempt's does.
+        /// </summary>
+        /// <exception cref="Exception">Whatever the counters throw: the caller decides whether to fail open or closed.</exception>
+        public async Task<ThrottleDecision> ReadAttemptAsync(Func<Task<LoginSubject>> resolveSubject, IPAddress address)
+        {
+            if (resolveSubject == null)
+                throw new ArgumentNullException(nameof(resolveSubject));
+
+            if (await m_counters.GetAsync(AddressKey(address)) >= Limits.PerAddress)
+                return new ThrottleDecision(false, Limits.Window);
+
+            LoginSubject subject = await resolveSubject();
+            if (await m_counters.GetAsync(PairKey(subject, address)) >= Limits.PerNameAndAddress)
+                return new ThrottleDecision(false, Limits.Window, subject);
 
             return new ThrottleDecision(true, TimeSpan.Zero, subject);
         }
@@ -348,6 +399,25 @@ namespace Halcyon.Security
         internal string PageKey(LoginSubject subject)
         {
             return m_purpose + ":page:" + SubjectHash(subject);
+        }
+
+        // ---- the password check's ceiling: wrong passwords per account, from every address, in an hour ----
+
+        /// <summary>Whether the account's wrong passwords through the check (<see cref="AccountFailedAsync"/>) have reached <see cref="AccountFailures"/> in <see cref="AccountWindow"/>, from any addresses.</summary>
+        public async Task<bool> AccountFailuresAtCeilingAsync(LoginSubject subject)
+        {
+            return await m_counters.GetAsync(AccountKey(subject)) >= AccountFailures;
+        }
+
+        /// <summary>Counts a wrong password through the check against the account alone. A right password does not lower it, and only the check counts or reads it.</summary>
+        public Task AccountFailedAsync(LoginSubject subject)
+        {
+            return m_counters.IncrementAsync(AccountKey(subject), AccountWindow);
+        }
+
+        internal string AccountKey(LoginSubject subject)
+        {
+            return m_purpose + ":account:" + SubjectHash(subject);
         }
 
         /// <summary>The account logged in from <paramref name="address"/>: forget that pair's count (not the address's failures, and not the name's, which others made).</summary>
@@ -422,6 +492,8 @@ namespace Halcyon.Security
         /// </summary>
         public static void ConfigureViewer(IConfig security, IThrottleCounters counters)
         {
+            // Read first, so that a setting that cannot work is a start-up error whether or not the viewer throttle is on.
+            int accountFailures = ThrottleLimits.PasswordCheckAccountFailures(security);
             if (!ViewerThrottleEnabled(security))
             {
                 if (s_viewer != null || counters != null)
@@ -430,7 +502,7 @@ namespace Halcyon.Security
                 return;
             }
 
-            s_viewer = new LoginThrottle(counters ?? new MemoryThrottleCounters(), ThrottleLimits.ForViewer(security), "viewer");
+            s_viewer = new LoginThrottle(counters ?? new MemoryThrottleCounters(), ThrottleLimits.ForViewer(security), "viewer", accountFailures);
         }
     }
 }

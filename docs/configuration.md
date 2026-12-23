@@ -211,6 +211,7 @@ A region reads none of it (ADR 0040).
 | `throttle_viewer_logins` | `true` | Throttle viewer logins, and the user server's old web login page (deprecated in 10.1), by the same counters; see [security.md](security.md#throttled-logins). `false` also removes the limit, and the refusal when the counters cannot be read, on the password the signed-in account page asks again. |
 | `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. Twice this number is also the most wrong passwords the signed-in account page takes for one account, from every address together, in the window ([security.md](security.md#the-signed-in-account-page)). |
 | `throttle_viewer_address_failures` | `120` | Failed viewer logins from one address, whatever the name, in the window, before that address is refused. |
+| `throttle_password_check_account_failures` | `30` | The most wrong passwords a website's password check (`POST /v1/users/credentials:check`) takes for one account, from every address together, in one hour (the window is an hour whatever `throttle_window_minutes` is). Over it the check refuses that account, a right password included, until the hour has passed. A right password does not lower it, and viewer logins and the sign-in page never read it. 1 to 1000000. See [security.md](security.md#the-password-check-of-a-website). |
 | `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts the login: the user server). |
 | `throttle_admin_address_failures` | `30` | |
 | `throttle_window_minutes` | `15` | How long a failure counts, for all four limits. 1 to 1440. |
@@ -377,7 +378,7 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `rate_limit_write_per_minute` | `60` | The same for operations that change something (cancelling a job, regions, sessions, moderation). |
 | `rate_limit_destructive_per_minute` | `6` | The same for destructive operations (a process shutdown or restart). |
 | `rate_limit_announce_per_minute` | `10` | The same for alerts, which reach every agent. |
-| `rate_limit_authenticate_per_minute` | `120` | The same for the password check of a website (`POST /v1/users/credentials:check`, scope `users:authenticate`): a budget of its own, so a website's sign-ins and its creator's other operations do not share one. `0` is no limit, the most is 100000. A check counts whatever its result. |
+| `rate_limit_authenticate_per_minute` | `120` | The same for the password check of a website (`POST /v1/users/credentials:check`, scope `users:authenticate`): a budget of its own, so a website's sign-ins and its creator's other operations do not share one. `0` turns the password check off (`409 password_check_off`), because with no limit it would be an unlimited way to guess passwords; the most is 100000. A check counts whatever its result. |
 
 ## [SharedStore]
 

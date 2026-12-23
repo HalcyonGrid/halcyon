@@ -1044,7 +1044,11 @@ namespace Halcyon.IntegrationTests
             switch (route)
             {
                 case "apply administrator": Assert.That(Held(target), Is.EquivalentTo(AdminScopes.Administrator)); break;
-                case "apply a template of every scope": Assert.That(Held(target), Is.EqualTo(AllScopes)); break;
+                case "apply a template of every scope":
+                    // A scope granted one by one on a stored template (only a direct write can put it there) is skipped, and the answer says so.
+                    Assert.That(Held(target), Is.EqualTo(AllScopes.Where(s => !AdminScopes.GrantedOneByOne.Contains(s))));
+                    Assert.That(Strings(answer.GetProperty("skipped")), Is.EqualTo(AdminScopes.GrantedOneByOne.ToArray()));
+                    break;
                 case "grant one scope": Assert.That(Held(target), Is.EqualTo(new[] { AdminScopes.TokensAdmin })); break;
                 case "remove one scope": Assert.That(Held(target), Is.EqualTo(AllScopes.Where(s => s != AdminScopes.TokensAdmin))); break;
                 default: Assert.That(Held(target), Is.Empty); break;

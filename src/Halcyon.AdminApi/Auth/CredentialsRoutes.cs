@@ -41,7 +41,7 @@ namespace Halcyon.AdminApi.Auth
     /// or scope, even for an account that may log in to the API, and it is no login (no last login, no history row, no terms).
     /// <list type="bullet">
     /// <item>Scope <c>users:authenticate</c>, granted one by one; rate class <see cref="RateClass.Authenticate"/>, counted whatever the result, and counting nothing for a request the route cannot use.</item>
-    /// <item>The viewer login's throttle off: <c>409 password_check_off</c>, before the body is read.</item>
+    /// <item>The viewer login's throttle off, or the rate class <c>0</c>: <c>409 password_check_off</c>, before the body is read.</item>
     /// <item>An <c>Idempotency-Key</c> is ignored, and nothing of the request is kept: not in the idempotency record, not in a log. The audit line (<c>op user.credentials-check</c>) says the outcome and the account's id or <c>-</c>, never a name, a password, a code or an address.</item>
     /// <item>An address that is the caller's own is accepted and counted, with a log warning at most once an hour per token: every visitor then shares one count.</item>
     /// </list>
@@ -60,7 +60,7 @@ namespace Halcyon.AdminApi.Auth
         private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
         private const string BodyMessage = "Give a JSON object with name, password and address (strings) and, if wanted, code (a string), and no other member.";
-        private const string AddressMessage = "address must be the visitor's address, an IPv4 or IPv6 address as text: not unspecified, multicast or broadcast.";
+        private const string AddressMessage = "address must be the visitor's address, an IPv4 or IPv6 address as text, with no leading zero in a part of an IPv4 address: not unspecified, multicast or broadcast.";
 
         /// <param name="clock">Only for tests: the clock of the hour between two warnings.</param>
         public static void Map(RouteGroupBuilder group, CredentialsControl control, TimeProvider clock = null)
@@ -74,7 +74,7 @@ namespace Halcyon.AdminApi.Auth
             group.MapPost("/credentials:check", (HttpContext context, AdminOperations ops) => Check(control, warned, time, context, ops))
                 .RequireScope(Scopes.UsersAuthenticate)
                 .WithName("checkCredentials")
-                .WithSummary("Checks a resident's password for a website, through the viewer login's own gate, throttle (by account and by address) and two-factor rule: the body is { name, password, code?, address }, name the text the visitor typed (First Last, First.Last, or one word for a single-name account), address the visitor's. 200 result good (userId, firstName and lastName as stored, recoveryCode true when a recovery code was spent), second_factor (the password is right and the account has a second factor: send the code with the password again) or refused (every other reason about the account, in one answer: an unknown name, a wrong password, a blocked or deleted account, a limit, a locked second factor, a field no visitor typed). 400 for a body or an address it cannot use (nothing counted); 409 password_check_off while [Security] throttle_viewer_logins is false; 503 when the account could not be looked up. Gives no access to the account, is no login, ignores an Idempotency-Key and stores nothing of the request. Scope users:authenticate (granted one by one), rate class authenticate.")
+                .WithSummary("Checks a resident's password for a website, through the viewer login's own gate and two-factor rule, reading the viewer login's throttle counters (by account and by address) and never writing them, with counters of its own and a ceiling of wrong passwords per account an hour from every address together: the body is { name, password, code?, address }, name the text the visitor typed (First Last, First.Last, or one word for a single-name account), address the visitor's. 200 result good (userId, firstName and lastName as stored, recoveryCode true when a recovery code was spent), second_factor (the password is right and the account has a second factor: send the code with the password again) or refused (every other reason about the account, in one answer: an unknown name, a wrong password, a blocked or deleted account, a limit, a locked second factor, a field no visitor typed). 400 for a body or an address it cannot use (nothing counted); 409 password_check_off while [Security] throttle_viewer_logins is false or the rate class is 0; 503 when the account could not be looked up. Gives no access to the account, is no login, ignores an Idempotency-Key and stores nothing of the request. Scope users:authenticate (granted one by one), rate class authenticate.")
                 .Accepts<CredentialsCheckRequest>("application/json")
                 .Produces<CredentialsCheckAnswer>(StatusCodes.Status200OK)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
@@ -87,6 +87,10 @@ namespace Halcyon.AdminApi.Auth
             if (!control.Enabled())
                 return OperationErrors.Error(StatusCodes.Status409Conflict, OperationErrors.PasswordCheckOff,
                     "The password check is off: [Security] throttle_viewer_logins is false, so a check would be unlimited.");
+            // A rate class of 0 is "no limit" everywhere else; for the password check it would be an unlimited oracle, so it is off.
+            if (ops.LimitOf(RateClass.Authenticate) == 0)
+                return OperationErrors.Error(StatusCodes.Status409Conflict, OperationErrors.PasswordCheckOff,
+                    "The password check is off: [AdminApi] rate_limit_authenticate_per_minute is 0, so a check would be unlimited.");
 
             // The body is read by hand, so that nothing is bound, kept or echoed before the switch has been asked, and so that a member the route does not take (firstName, lastName) is a 400.
             CredentialsCheckRequest body = await ReadBody(context);
@@ -236,6 +240,9 @@ namespace Halcyon.AdminApi.Auth
                 return false;
             if (parsed.AddressFamily == AddressFamily.InterNetwork && (text.Count(c => c == '.') != 3 || text.Contains(':')))
                 return false;
+            // A part of an IPv4 address with a leading zero is read as octal by some software and as decimal by other: one spelling, one counter, so there is no such spelling here.
+            if (HasLeadingZeroPart(text))
+                return false;
             if (parsed.AddressFamily != AddressFamily.InterNetwork && parsed.AddressFamily != AddressFamily.InterNetworkV6)
                 return false;
 
@@ -249,6 +256,20 @@ namespace Halcyon.AdminApi.Auth
 
             address = parsed;
             return true;
+        }
+
+        private static bool HasLeadingZeroPart(string text)
+        {
+            if (!text.Contains('.'))
+                return false;
+            string dotted = text.Substring(text.LastIndexOf(':') + 1);
+            foreach (string part in dotted.Split('.'))
+            {
+                if (part.Length > 1 && part[0] == '0')
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>

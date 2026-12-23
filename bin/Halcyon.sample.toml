@@ -269,6 +269,9 @@
     #throttle_window_minutes = 15
     # The most the answer to a failed login is held back as failures against its name pile up; 0 switches it off.
     #throttle_slowing_max_seconds = 3
+    # The most wrong passwords a website's password check (POST /v1/users/credentials:check) takes for one account in an hour, from every
+    #  address together; over it that account is refused through the check until the hour has passed (1 to 1000000).
+    #throttle_password_check_account_failures = 30
     # At most this many logins (viewer and admin API together) checking a password or waiting for a hash slot at once; more are
     #  refused at once as "busy" (default: eight per processor, at least 4).
     #login_max_pending = 64

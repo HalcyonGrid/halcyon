@@ -331,7 +331,7 @@ namespace Halcyon.AdminApi.Auth
             foreach (string scope in result.granted)
                 Audit(caller, "access.grant", userId, scope, template.Name, "granted");
             foreach (string scope in plan.Skipped)
-                Audit(caller, "access.grant", userId, scope, template.Name, "skipped: not a scope an account may hold");
+                Audit(caller, "access.grant", userId, scope, template.Name, "skipped: " + AdminScopes.SkipReason(scope));
             return TypedResults.Ok(new ApplyResult(userId, template.Name, result.granted, result.alreadyHeld.Concat(plan.AlreadyHeld).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList(),
                 plan.Skipped, GrantNote));
         }
