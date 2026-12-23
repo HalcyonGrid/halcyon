@@ -3469,7 +3469,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 (sop.RegionHandle, (ushort)(sop.ParentGroup.GetTimeDilation() * (float)ushort.MaxValue), sop.LocalId, sop.Shape,
                 position, velocity, acceleration, rotation, angularVelocity, update.Flags, sop.UUID, sop.OwnerID,
                 sop.Text, color, sop.ParentID, sop.ParticleSystem, sop.ClickAction, (byte)sop.Material, sop.TextureAnimation, sop.ParentGroup.IsAttachment,
-                sop.AttachmentPoint, sop.FromItemID, update.WithoutSound ? UUID.Zero : sop.Sound, sop.SoundGain, sop.SoundOptions, sop.SoundRadius);
+                sop.AttachmentPoint, sop.FromItemID, update.WithoutSound ? UUID.Zero : sop.Sound, sop.SoundGain, sop.SoundOptions, sop.SoundRadius, sop.MediaUrl);
         }
 
         // Normalize a floating point value to be the same value as the (16-bit) terse update would encode,
@@ -3485,7 +3485,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             Vector3 pos, Vector3 velocity, Vector3 acceleration, Quaternion rotation, Vector3 rotational_velocity,
             uint flags,
             UUID objectID, UUID ownerID, string text, byte[] textColor, uint parentID, byte[] particleSystem,
-            byte clickAction, byte material, byte[] textureanim, bool attachment, uint AttachPoint, UUID AssetId, UUID SoundId, double SoundGain, byte SoundFlags, double SoundRadius)
+            byte clickAction, byte material, byte[] textureanim, bool attachment, uint AttachPoint, UUID AssetId, UUID SoundId, double SoundGain, byte SoundFlags, double SoundRadius, string mediaUrl)
         {
             if (rotation.X == rotation.Y && rotation.Y == rotation.Z && rotation.Z == rotation.W && rotation.W == 0)
                 rotation = Quaternion.Identity;
@@ -3505,6 +3505,9 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             objectData.PSBlock = particleSystem;
             objectData.ClickAction = clickAction;
             objectData.Material = material;
+
+            // The prim's media version string (x-mv:NNNNNNNNNN/agent), raised on each media change: a viewer fetches the prim's media again when it differs from the one it holds. Empty for a prim with no media.
+            objectData.MediaURL = Util.StringToBytes256(mediaUrl);
 
             if (attachment)
             {
