@@ -1,0 +1,6 @@
+# Where lsl_definitions.yaml in this folder comes from. The file is a verbatim copy; nothing is downloaded at build time.
+repository: https://github.com/secondlife/lsl-definitions
+file: lsl_definitions.yaml
+commit: 680dd394246e35e014c55ead55dc192022c837d9
+date: 2026-12-03
+licence: MIT, Copyright (c) 2025 Linden Research, Inc.

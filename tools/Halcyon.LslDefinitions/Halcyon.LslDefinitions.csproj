@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The generator of the Second Life LSL name inventory (docs/lsl-coverage.md): reads lsl_definitions.yaml of Linden Lab's secondlife/lsl-definitions (MIT; a verbatim copy at the commit recorded in
+    upstream/SOURCE.txt, fetched by hand) and writes the files built from it, checked in: tests/Fixtures/lsl-second-life-names.tsv, the list the parity guard reads.
+    It downloads nothing and runs no code from the file: the YAML is read as data. Not packed and not in the release archives; YamlDotNet is used here only and is not shipped.
+    `mise run lsl-definitions:build` writes the files, `mise run lsl-definitions:check` compares them.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Halcyon.LslDefinitions</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+</Project>

@@ -1,28 +1,38 @@
 # LSL coverage: Second Life's LSL against Halcyon's
 
-The answer to "is X supported?" for every name in Second Life's LSL: the **inventory** (every function, constant and event of Second Life's current LSL, with the state of each in Halcyon) and the functions added to close its gaps.
+The answer to "is X supported?" for every name in Second Life's LSL: the **inventory** (every function, constant and event of Second Life's current LSL, with the state of each in Halcyon), the record of the **LSL gap check** of 2026-11-21 that came before it, and the functions that pass added.
 
 Levels as elsewhere: **Documented** (the Second Life LSL wiki), **Recalled** (not read), **Measured** (run in Second Life). **Measured** means run on the Second Life **beta grid** (check request `63-lsl-gap`, which asked for what the wiki does not say); a row says where it is Measured, and anything not so marked was not run in Second Life. No wiki text is copied; behaviour is restated.
 
 ## How the inventory is made
 
-The names, signatures, types, values and the deprecated mark of Second Life's LSL are those of the keyword file a current viewer ships (names only; no text from it is copied), checked against the wiki's function, constant and event indexes (**Documented**, names only). The result is the committed data file `tests/Fixtures/lsl-second-life-names.tsv` (one line per name: kind, name, deprecated, source, signature or type and value), and it is compared with Halcyon's tables (`Defaults.SystemMethods`, `DefaultConstants`, `SupportedEventList`) by **the parity guard**, `LslNameParityGuardTests`, on every test run. The guard fails when a name in the file is not in one of three states:
+The names, signatures, types, values and the deprecated mark of Second Life's LSL are those of `lsl_definitions.yaml` in Linden Lab's [`secondlife/lsl-definitions`](https://github.com/secondlife/lsl-definitions) (MIT licence), at the commit recorded in `tools/Halcyon.LslDefinitions/upstream/SOURCE.txt` (a verbatim copy of the file is committed beside it). The generator, `tools/Halcyon.LslDefinitions` (`mise run lsl-definitions:build`; `mise run lsl-definitions:check` compares), writes the committed data file `tests/Fixtures/lsl-second-life-names.tsv` from that copy alone: every name that is not marked private, one line each (kind, name, deprecated, source, signature or type and value), with a header naming the repository, the commit, its date and the licence, and no value for a string constant. A test regenerates it from the committed copy and compares byte for byte, so the file is never edited by hand. To take a newer upstream version, copy its file over the committed one, record its commit and date in `SOURCE.txt` and run the build task. The data is compared with Halcyon's tables (`Defaults.SystemMethods`, `DefaultConstants`, `SupportedEventList`) by **the parity guard**, `LslNameParityGuardTests`, on every test run. The guard fails when a name in the file is not in one of three states:
 
 - **Implemented**: the name is in the tables and its engine method does something. A method whose whole body shouts "not implemented" (a **stub**, listed below) does not count, except a deprecated name.
-- **Delayed**: the name needs a subsystem or server feature Halcyon does not have; the group says which and what would unblock it. Only experiences and pathfinding are Delayed.
+- **Delayed**: the name needs a subsystem or server feature Halcyon does not have; the group says which and what would unblock it. The groups are listed [below](#delayed-the-only-names-allowed-to-stay-missing).
 - **Excluded (deprecated)**: Second Life deprecates the name and Halcyon has not implemented it: no work and no Delayed row. A deprecated name Halcyon already implements stays implemented ([below](#deprecated-names-halcyon-has-why-second-life-deprecated-them-and-whether-the-reason-applies-here)).
 
 The guard also holds every implemented function's return type and argument types, every implemented event's argument types and every implemented constant's type and value to Second Life's (the test's pin list of differences is empty; [below](#what-the-inventory-found)).
 
-| Inventory of 2026-11-29 (no name is Planned now) | Second Life | In Halcyon's tables | Missing | Excluded (deprecated) | Delayed | Planned then | Halcyon only |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Functions | 519 | 481 | 38 | 1 | 24 | 13 (+1 stub) | 151 |
-| Constants | 1019 | 742 | 277 | 1 | 77 | 199 | 170 |
-| Events | 43 | 36 | 7 | 0 | 3 | 4 | 1 |
+| Inventory | Second Life | In Halcyon's tables | Missing | Excluded (deprecated) | Delayed | Halcyon only |
+| --- | --- | --- | --- | --- | --- | --- |
+| Functions | 522 | 494 | 28 | 1 | 27 | 151 |
+| Constants | 1080 | 977 | 103 | 1 | 102 | 173 |
+| Events | 43 | 40 | 3 | 0 | 3 | 1 |
 
-Of the names Second Life deprecates (21 functions, 24 constants and 1 event in the keyword file), Halcyon implements 20 functions, 23 constants and the event. **Planned: no names**: a name is implemented, Delayed or Excluded, and nothing else.
+Of the names Second Life deprecates (21 functions, 24 constants and 1 event), Halcyon implements 20 functions, 23 constants and the event. **Planned: no names**: a name is implemented, Delayed or Excluded, and nothing else.
 
-## Functions of table entries 549 to 574
+**What the file leaves out.** The definitions file marks some names private (7 functions and 14 constants: internal or deprecated names) and the inventory leaves them out. `default` is the state keyword and not a constant, and the file does not list it as one. The file holds 14 constants that a viewer's keyword file and the wiki's indexes lack: the nine HDR sky rules, the three tonemapper values (the group "HDR sky settings" below) and `REZ_FLAG_DIE_ON_NO_REZZER` and `STATUS_DIE_ON_NO_REZZER` (the group "Die without the rezzer" below). The file marks 21 functions, 24 constants and 1 event deprecated; Halcyon implements 20 functions, 23 constants and the event, and the other two are Excluded.
+
+### The gap check of 2026-11-21 (history)
+
+| | Second Life | Halcyon before | Missing before | Added then | Missing then | Halcyon only |
+| --- | --- | --- | --- | --- | --- | --- |
+| Functions | 519 | 549 | 109 | 29 | 80 | 139 |
+| Constants | 1015 | 828 | 349 | 0 | 349 | 162 |
+| Events | 43 | 36 | 8 | 0 | 8 | 1 |
+
+## Added in this pass (function table 549 to 574)
 
 Each is a Phlox table entry (the next free numbers), `ISystemAPI`, a shim and its map entry, a method of `LSLSystemAPI` in a partial file (`LSLSystemAPI.Gap*.cs`) and tests through the real compiler and VM (`LslGap*FunctionTests`). **None has a forced delay** (the wiki and the keyword file give 0). Every error is a fixed phrase on the debug channel that never echoes an argument; a key is read with `TryParse`; no loop runs by a script-chosen count without a bound.
 
@@ -909,6 +919,10 @@ Every place in `LSLSystemAPI*.cs` that tells a script that something "is not imp
 | Parcel media loop duration | Constants (1): `PARCEL_MEDIA_COMMAND_LOOP_SET` | The wiki says it may not be functional, no viewer behaviour for the command is documented, and its only honest home is a stored value of its own (a table keyed by parcel, with a region upgrade) that nothing would act on. | Evidence that a viewer acts on the command (or a script need the query alone would serve); then a table of its own keyed by parcel id (ADR 0047), sent to the viewers in the media command and answered by `llParcelMediaQuery`. |
 | Region fly-over block | Constants (1): `REGION_FLAG_BLOCK_FLYOVER` | The bit `llGetRegionFlags` reports when the region blocks flying over parcels that deny entry; Halcyon has no region or estate setting that blocks fly-over, so the bit would never be set. | A region or estate rule that blocks flying over a parcel, enforced in the avatar's movement; then `llGetRegionFlags` reports it and the constant is added. |
 | Mail to an owner | Functions (1): `llTargetedEmail`<br>Constants (2): `TARGETED_EMAIL_OBJECT_OWNER`, `TARGETED_EMAIL_ROOT_CREATOR` | `llTargetedEmail` mails the address of the object's owner or its root prim's creator. The grid has no mail service by design: `llEmail` does nothing unless an operator turns on an SMTP relay (off by default), and the way to reach a resident outside the world is the instant-message bridge. A function that took the call and sent nothing would drop mail without a word, and one that mailed through an operator's relay would send to an address no script may see on the strength of a rule the wiki leaves open (whether the address must be verified). | A grid mail service that mails only addresses their owners confirmed (or the bridge taking a script's message for its owner), with the wiki's limits (20 seconds' delay, 500 messages an hour per owner, 4096 bytes in all); then the function and its two constants are added. |
+| HDR sky settings | Constants (12): `SKY_AMBIENT_SKY_SATURATION`, `SKY_COLORGRADE_LUT`, `SKY_HDR_MAX`, `SKY_HDR_MIN`, `SKY_HDR_OFFSET`, `SKY_HDR_TONEMAPPER`, `SKY_HDR_TONEMAPPER_AMOUNT`, `SKY_SUN_BRIGHTNESS`, `SKY_TONEMAPPER_ACES`, `SKY_TONEMAPPER_LUT`, `SKY_TONEMAPPER_PBR_NEUTRAL`, `SKY_VERSION` | Rules of `llSetEnvironment` and `llGetEnvironment` for the sky's HDR exposure, tonemapper and colour-grading fields (and the values of the tonemapper field); Halcyon's sky settings have none of these fields, so a set would be dropped and a get would answer a made-up number. | The HDR exposure, tonemapper and colour-grading fields in the sky settings (stored, sent to the viewers in the environment and read and set by the two functions), and a viewer that renders them. |
+| Die without the rezzer | Constants (2): `REZ_FLAG_DIE_ON_NO_REZZER`, `STATUS_DIE_ON_NO_REZZER` | Second Life's rule for when a rezzer counts as gone (what "not present" means, and when it is checked). The first is a rez flag of `llRezObjectWithParams`, the second an `llSetStatus` flag (off by default); both delete the object when the rezzing object or agent is not present. Halcyon stores the rezzer, but the rule that decides "not present" is not settled. | That rule, read from the wiki or measured. |
+
+Four more groups (Attachment slots, Floating by attachment, Parcel entry for objects and Touch pass-on states) are described in [the small constants and options](#the-small-constants-and-options-and-what-moved-with-them).
 
 ### Excluded (deprecated in Second Life, not implemented)
 
@@ -943,7 +957,7 @@ Things the inventory found while comparing, **reported and not changed** (a scri
 3. **`llXorBase64Strings` returns the empty string** and shouts that it is deprecated (unchanged: the owner's decision); **`llXorBase64StringsCorrect` now XORs the decoded bytes** (batch S1-2; it XORed text before and changed any byte that is not valid text).
 4. **`llModifyLand` took its brush number as a radius in metres: it reads a size class since batch S1-2** (0, 1 and 2 are a 2, 4 and 8 m footprint, a radius of 1, 2 and 4 m; the deprecated 1, 2, 3 are the numbers Second Life documents as incorrect and give what it documents for them).
 5. **`llRemoteDataSetRegion`**: an engine method exists, the table entry does not ([above](#excluded-deprecated-in-second-life-not-implemented)).
-6. **The wiki and the keyword file differ** in a few names ([above](#how-the-inventory-is-made)).
+6. **Private names are left out**: the definitions file marks 7 functions and 14 constants private, and the inventory does not list them ([above](#how-the-inventory-is-made)).
 
 ## Deprecated names Halcyon has: why Second Life deprecated them and whether the reason applies here
 
@@ -1013,7 +1027,7 @@ and the comparisons treat a key and a string of the same text as the same value 
 
 ## Tests
 
-`LslNameParityGuardTests` (20 tests, in `tests/Halcyon.Scripting.Tests/`, with the verdict lists in `LslParityVerdicts.cs` and the data in `tests/Fixtures/lsl-second-life-names.tsv`) is the guard described at the top: every Second Life name implemented, Delayed or Excluded; no Delayed name already built; the signatures, types and values of what is implemented; and the stubs. **Red first**: the guard was run against empty verdict lists and failed on every missing name (5 red) before the lists were written.
+`LslNameParityGuardTests` (20 tests, in `tests/Halcyon.Scripting.Tests/`, with the verdict lists in `LslParityVerdicts.cs` and the data in `tests/Fixtures/lsl-second-life-names.tsv`, which `tools/Halcyon.LslDefinitions` generates and `tests/Halcyon.LslDefinitions.Tests` regenerates and compares) is the guard described at the top: every Second Life name implemented, Delayed or Excluded; no Delayed name already built; the signatures, types and values of what is implemented; and the stubs. **Red first**: the guard was run against empty verdict lists and failed on every missing name (5 red) before the lists were written.
 
 `LslGapTextFunctionTests` (30), `LslGapListFunctionTests` (39), `LslGapHashFunctionTests` (42), `LslGapObjectFunctionTests` (20) and `LslGapEnvironmentFunctionTests` (14) in `tests/Halcyon.Scripting.Tests/` (one case per documented behaviour and per error path, the extreme integers, hostile keys and names, no delay); the shared harness is `LslGapFixture`. `FunctionTables` (Phlox) holds the table, the shim map and `ISystemAPI` together; `LslSyntaxDocumentTests` the editor's file; the golden corpus holds `programs/lsl_gap_functions`. Further tests hold `llGetRegionTimeOfDay`'s uptime rule (a fake clock and a chosen start time), `llListSortStrided`'s flag and its sort (the random-list property test against the old exchange sort as the reference, stability, 30000 stride-1 records in under 100 ms), `llName2Key`'s composed form, `llXorBase64`'s whitespace, and the SHA-224 vectors (padding boundaries 55 to 128 bytes and inputs of 1000 and 100000 bytes, literals computed with `python3 -I` `hashlib`).
 

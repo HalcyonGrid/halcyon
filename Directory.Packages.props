@@ -66,6 +66,11 @@
   </ItemGroup>
 
 
+  <ItemGroup Label="Tools">
+    <!-- YAML reader for tools/Halcyon.LslDefinitions only (not shipped). 18.1.2 released 2026-12-20, MIT, no dependencies; the YamlDotNet/YamlDotNet repository is active and not archived. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+
   <ItemGroup Label="Packaging">
     <!-- For the projects published to NuGet (eng/Package.props). -->
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />

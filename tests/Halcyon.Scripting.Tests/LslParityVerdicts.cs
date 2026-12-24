@@ -103,6 +103,20 @@ namespace Halcyon.Scripting.Tests
                 "llTargetedEmail",
                 "TARGETED_EMAIL_OBJECT_OWNER TARGETED_EMAIL_ROOT_CREATOR",
                 ""),
+            new ParityGroup(
+                "HDR sky settings",
+                "SKY_SUN_BRIGHTNESS, SKY_AMBIENT_SKY_SATURATION, SKY_HDR_OFFSET, SKY_HDR_MAX, SKY_HDR_MIN, SKY_HDR_TONEMAPPER, SKY_HDR_TONEMAPPER_AMOUNT, SKY_VERSION and SKY_COLORGRADE_LUT are rules of llSetEnvironment and llGetEnvironment for the sky's HDR exposure, tonemapper and colour-grading fields, and SKY_TONEMAPPER_PBR_NEUTRAL, SKY_TONEMAPPER_ACES and SKY_TONEMAPPER_LUT are the values of the tonemapper field; Halcyon's sky settings have none of these fields, so a set would be dropped and a get would answer a made-up number.",
+                "The HDR exposure, tonemapper and colour-grading fields in the sky settings (stored, sent to the viewers in the environment and read and set by the two functions), and a viewer that renders them.",
+                "",
+                "SKY_AMBIENT_SKY_SATURATION SKY_COLORGRADE_LUT SKY_HDR_MAX SKY_HDR_MIN SKY_HDR_OFFSET SKY_HDR_TONEMAPPER SKY_HDR_TONEMAPPER_AMOUNT SKY_SUN_BRIGHTNESS SKY_TONEMAPPER_ACES SKY_TONEMAPPER_LUT SKY_TONEMAPPER_PBR_NEUTRAL SKY_VERSION",
+                ""),
+            new ParityGroup(
+                "Die without the rezzer",
+                "Second Life's rule for when a rezzer counts as gone (what 'not present' means, and when it is checked). REZ_FLAG_DIE_ON_NO_REZZER is a rez flag of llRezObjectWithParams and STATUS_DIE_ON_NO_REZZER an llSetStatus flag (off by default); both delete the object when the rezzing object or agent is not present, and Halcyon stores the rezzer but the rule that decides 'not present' is not settled.",
+                "That rule, read from the wiki or measured.",
+                "",
+                "REZ_FLAG_DIE_ON_NO_REZZER STATUS_DIE_ON_NO_REZZER",
+                ""),
         };
     }
 }

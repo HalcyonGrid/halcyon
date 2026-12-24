@@ -47,7 +47,7 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// <b>The parity guard</b> (<c>docs/lsl-coverage.md</c>): <c>tests/Fixtures/lsl-second-life-names.tsv</c> lists every function, constant and event of Second Life's current LSL with its
+    /// <b>The parity guard</b> (<c>docs/lsl-coverage.md</c>): <c>tests/Fixtures/lsl-second-life-names.tsv</c> (generated from Linden Lab's <c>lsl_definitions.yaml</c> by <c>tools/Halcyon.LslDefinitions</c>) lists every function, constant and event of Second Life's current LSL with its
     /// signature, type and value, and whether Second Life marks it deprecated. Every name in it must be in exactly one of three states: <b>Implemented</b> (in Phlox's tables, and not a stub that only shouts "not
     /// implemented"), <b>Delayed</b> (<see cref="LslParityVerdicts.Delayed"/>: a named missing subsystem, and what unblocks it), <b>Excluded</b> (Second Life deprecates it and Halcyon has not implemented it: no work,
     /// a deprecated name Halcyon already implements stays implemented). A name Second Life adds fails here until it is built or listed; a name built fails here until its Delayed line is removed, so the list cannot go stale.
@@ -58,7 +58,7 @@ namespace Halcyon.Scripting.Tests
         private const string FixturePath = "tests/Fixtures/lsl-second-life-names.tsv";
 
         private const int FunctionsInTheInventory = 522;
-        private const int ConstantsInTheInventory = 1066;
+        private const int ConstantsInTheInventory = 1080;
         private const int EventsInTheInventory = 43;
 
         /// <summary>The deprecated names Second Life has and Halcyon has not implemented: Excluded, no work.</summary>
@@ -183,7 +183,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Of(all, 'E').Count(), Is.EqualTo(EventsInTheInventory));
             Assert.That(all.Select(n => n.Kind), Is.All.AnyOf('F', 'C', 'E'));
             Assert.That(all.GroupBy(n => n.Kind + n.Name).Where(g => g.Count() > 1).Select(g => g.Key), Is.Empty, "a name twice");
-            Assert.That(all.Select(n => n.Source), Is.All.AnyOf("kw", "wiki"));
+            Assert.That(all.Select(n => n.Source), Is.All.EqualTo("defs"));
             foreach (SecondLifeName f in Of(all, 'F'))
                 Assert.That(f.Signature, Does.Match(@"^(void|integer|float|string|key|vector|rotation|list) " + f.Name + @"\(.*\)$"), f.Name);
         }
