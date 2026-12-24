@@ -12919,7 +12919,9 @@ namespace Halcyon.Scripting
         //  be returned.
         //  If fewer than 6 characters are supplied, then
         //  the answer will reflect a partial
-        //  accumulation.
+        //  accumulation: the missing characters count as
+        //  padding. A character outside Base64 gives zero.
+        //  The function never throws.
         //  <para>
         //  The 6-bit segments are
         //  extracted left-to-right in big-endian mode,
@@ -12942,51 +12944,53 @@ namespace Halcyon.Scripting
             int number = 0;
             int digit;
 
-            
+            //    Require a well-formed base64 string
 
-            //    Require a well-fromed base64 string
-
+            if (str == null)
+                return 0;
             if (str.Length > 8)
                 return 0;
 
             //    The loop is unrolled in the interests
             //    of performance and simple necessity.
             //
-            //    MUST find 6 digits to be well formed
-            //      -1 == invalid
-            //       0 == padding
+            //    A digit's table value:
+            //      -1 == invalid, which answers 0
+            //       0 == padding, which ends the read with the value so far
+            //    A character the string does not have counts as padding, and a
+            //    character the table does not hold (above 0xFF) as invalid.
 
-            if ((digit = c2itable[str[0]]) <= 0)
+            if ((digit = Base64Digit(str, 0)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 26;
 
-            if ((digit = c2itable[str[1]]) <= 0)
+            if ((digit = Base64Digit(str, 1)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 20;
 
-            if ((digit = c2itable[str[2]]) <= 0)
+            if ((digit = Base64Digit(str, 2)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 14;
 
-            if ((digit = c2itable[str[3]]) <= 0)
+            if ((digit = Base64Digit(str, 3)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 8;
 
-            if ((digit = c2itable[str[4]]) <= 0)
+            if ((digit = Base64Digit(str, 4)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 2;
 
-            if ((digit = c2itable[str[5]]) <= 0)
+            if ((digit = Base64Digit(str, 5)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
@@ -12995,6 +12999,15 @@ namespace Halcyon.Scripting
             // ignore trailing padding
 
             return number;
+        }
+
+        /// <summary>The table value of the character at <paramref name="index"/> (see <see cref="c2itable"/>): 0 past the end of the string (padding), -1 for a character outside the table.</summary>
+        private static int Base64Digit(string str, int index)
+        {
+            if (index >= str.Length)
+                return 0;
+            char c = str[index];
+            return c < c2itable.Length ? c2itable[c] : -1;
         }
 
         public float llGetGMTclock()
