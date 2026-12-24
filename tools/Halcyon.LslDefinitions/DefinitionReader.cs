@@ -25,6 +25,7 @@ namespace Halcyon.LslDefinitions
                 {
                     Name = entry.Key,
                     Return = Text(entry.Value, "return") ?? throw new FormatException("Function " + entry.Key + " has no return type."),
+                    Tooltip = Tooltip(entry.Value),
                     Deprecated = Flag(entry.Value, "deprecated"),
                     Private = Flag(entry.Value, "private"),
                 };
@@ -39,6 +40,7 @@ namespace Halcyon.LslDefinitions
                     Name = entry.Key,
                     Type = Text(entry.Value, "type") ?? throw new FormatException("Constant " + entry.Key + " has no type."),
                     Value = Text(entry.Value, "value"),
+                    Tooltip = Tooltip(entry.Value),
                     Deprecated = Flag(entry.Value, "deprecated"),
                     Private = Flag(entry.Value, "private"),
                 });
@@ -46,7 +48,7 @@ namespace Halcyon.LslDefinitions
 
             foreach (KeyValuePair<string, YamlMappingNode> entry in Section(root, "events"))
             {
-                LslEvent e = new LslEvent { Name = entry.Key, Deprecated = Flag(entry.Value, "deprecated") };
+                LslEvent e = new LslEvent { Name = entry.Key, Tooltip = Tooltip(entry.Value), Deprecated = Flag(entry.Value, "deprecated"), Private = Flag(entry.Value, "private") };
                 ReadArguments(entry.Key, entry.Value, e.Arguments);
                 set.Events.Add(e);
             }
@@ -79,11 +81,13 @@ namespace Halcyon.LslDefinitions
                     throw new FormatException(owner + ": an argument is not a one-entry mapping.");
                 foreach (KeyValuePair<YamlNode, YamlNode> arg in one.Children)
                 {
+                    YamlScalarNode argName = arg.Key as YamlScalarNode ?? throw new FormatException(owner + ": an argument's name is not text.");
                     YamlMappingNode argBody = arg.Value as YamlMappingNode ?? throw new FormatException(owner + ": an argument has no body.");
                     into.Add(new LslArgument
                     {
-                        Name = ((YamlScalarNode)arg.Key).Value,
-                        Type = Text(argBody, "type") ?? throw new FormatException(owner + ": argument " + ((YamlScalarNode)arg.Key).Value + " has no type."),
+                        Name = argName.Value,
+                        Type = Text(argBody, "type") ?? throw new FormatException(owner + ": argument " + argName.Value + " has no type."),
+                        Tooltip = Tooltip(argBody),
                     });
                 }
             }
@@ -94,6 +98,13 @@ namespace Halcyon.LslDefinitions
             if (body.Children.TryGetValue(new YamlScalarNode(key), out YamlNode node) && node is YamlScalarNode scalar)
                 return scalar.Value;
             return null;
+        }
+
+        // A tooltip as YAML gives it (a plain scalar folded onto one line, a block keeping its line breaks) with the ends trimmed; an empty one is none.
+        private static string Tooltip(YamlMappingNode body)
+        {
+            string text = Text(body, "tooltip")?.Trim();
+            return string.IsNullOrEmpty(text) ? null : text;
         }
 
         // `deprecated` is either true or a mapping naming what replaces it; `private` is true. Absent or false is not set.

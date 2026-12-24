@@ -36,3 +36,4 @@ Not libraries:
 | [f-stop.txt](f-stop.txt) | Aperture, `src/Halcyon.Aperture`, imported from f-stop: MIT |
 | [DefaultTerrain.txt](DefaultTerrain.txt) | Second Life viewer artwork, animations and default terrain data in `bin/assets` and `bin/data`: Creative Commons Attribution-Share Alike 3.0, with Linden Lab's notice (also `bin/data/LICENSE-README-IMPORTANT.txt`) |
 | [Prototype.txt](Prototype.txt) | `bin/data/prototype.js`: MIT |
+| [lsl-definitions.txt](lsl-definitions.txt) | The Second Life tooltip text in the script editor's keyword file (`src/Halcyon.Scripting/LslSyntax/SecondLifeLslText.g.cs`, which the region serves) and the parity inventory (`tests/Fixtures/lsl-second-life-names.tsv`), generated from Linden Research's `secondlife/lsl-definitions` (`lsl_definitions.yaml`, copied to `tools/Halcyon.LslDefinitions/upstream/`): MIT, Copyright (c) 2025 Linden Research, Inc. |

@@ -139,7 +139,7 @@ description = "Check that the checked-in default outfit files are what a regener
 run = "dotnet run --project tools/Halcyon.StarterOutfit -- --parameters deploy/starter-outfit/outfit.toml --bin bin --check"
 
 [tasks."lsl-definitions:build"]
-description = "Regenerate the files built from Linden Lab's lsl_definitions.yaml (tests/Fixtures/lsl-second-life-names.tsv, the parity guard's name inventory) from the committed copy in tools/Halcyon.LslDefinitions/upstream/ (secondlife/lsl-definitions at the commit recorded in SOURCE.txt). To take a newer upstream version, copy its lsl_definitions.yaml over the committed one by hand, update SOURCE.txt (commit and date) and run this; nothing is downloaded at build time. --definitions FILE and --source FILE after the task name use other files"
+description = "Regenerate the files built from Linden Lab's lsl_definitions.yaml (tests/Fixtures/lsl-second-life-names.tsv, the parity guard's name inventory, and src/Halcyon.Scripting/LslSyntax/SecondLifeLslText.g.cs, the script editor's tooltip text) from the committed copy in tools/Halcyon.LslDefinitions/upstream/ (secondlife/lsl-definitions at the commit recorded in SOURCE.txt). To take a newer upstream version, copy its lsl_definitions.yaml over the committed one by hand, update SOURCE.txt (commit and date) and run this; nothing is downloaded at build time. --definitions FILE and --source FILE after the task name use other files"
 run = "dotnet run --project tools/Halcyon.LslDefinitions --"
 
 [tasks."lsl-definitions:check"]

@@ -358,6 +358,7 @@ namespace Halcyon.Scripting.Tests
                 string type = m.Groups[1].Value;
                 ConstantSymbol ours = DefaultConstants.Constants[c.Name];
                 string ourType = ours.Type.Name.ToLowerInvariant();
+                // NULL_KEY, the TEXTURE_* ids and COMBAT_LOG_ID are string in Second Life and key here; both are text. docs/lsl-coverage.md, "Second Life's string constants that Halcyon types as a key", says where a script sees it.
                 bool textType = type == "string" && (ourType == "string" || ourType == "key");
                 if (!textType && ourType != type)
                 {

@@ -70,6 +70,47 @@ namespace Halcyon.LslDefinitions.Tests
             Assert.That(set.Events.Single(e => e.Name == "touch_start").Arguments.Select(a => a.Type + " " + a.Name), Is.EqualTo(new[] { "integer num_detected" }));
         }
 
+        [Test]
+        public void TooltipsAreReadForFunctionsConstantsEventsAndTheirArguments()
+        {
+            LslDefinitionSet set = Sample();
+
+            Assert.That(set.Functions.Single(f => f.Name == "llSecond").Tooltip, Is.EqualTo("Second."));
+            Assert.That(set.Functions.Single(f => f.Name == "llSecond").Arguments.Select(a => a.Tooltip), Is.EqualTo(new[] { "A.", "B." }));
+            Assert.That(set.Constants.Single(c => c.Name == "ZED").Tooltip, Is.EqualTo("Last by name."));
+            Assert.That(set.Constants.Single(c => c.Name == "NULLISH").Tooltip, Is.Null, "no tooltip in the file");
+            Assert.That(set.Events.Single(e => e.Name == "touch_start").Tooltip, Is.EqualTo("Touched."));
+            Assert.That(set.Events.Single(e => e.Name == "touch_start").Arguments.Single().Tooltip, Is.EqualTo("How many."));
+        }
+
+        [Test]
+        public void ATooltipIsTheTextYamlGivesWithTheEndsTrimmedAndAnEmptyOneIsNone()
+        {
+            LslDefinitionSet set = DefinitionReader.Parse("functions:\n  llA:\n    return: void\n    tooltip: First line\n      second line.\n  llB:\n    return: void\n    tooltip: ''\n  llC:\n    return: void\n    tooltip: |\n      One.\n      Two.\nconstants: {}\nevents: {}\n");
+
+            Assert.That(set.Functions.Single(f => f.Name == "llA").Tooltip, Is.EqualTo("First line second line."), "a plain scalar is folded by YAML");
+            Assert.That(set.Functions.Single(f => f.Name == "llB").Tooltip, Is.Null);
+            Assert.That(set.Functions.Single(f => f.Name == "llC").Tooltip, Is.EqualTo("One.\nTwo."), "a literal block keeps its line breaks; only the trailing one is trimmed");
+        }
+
+        [Test]
+        public void AnArgumentWhoseNameIsNotTextIsRefused()
+        {
+            Assert.Throws<FormatException>(() => DefinitionReader.Parse("functions:\n  llA:\n    return: void\n    arguments:\n    - [x]:\n        type: integer\nconstants: {}\nevents: {}\n"));
+        }
+
+        [Test]
+        public void APrivateEventIsReadAndLeftOutOfBothOutputs()
+        {
+            string yaml = "functions: {}\nconstants: {}\nevents:\n  secret_event:\n    private: true\n    tooltip: Hidden.\n  touch:\n    tooltip: Touched.\n";
+            LslDefinitionSet set = DefinitionReader.Parse(yaml);
+            UpstreamSource source = UpstreamSource.Parse(SampleDefinitions.Source);
+
+            Assert.That(set.Events.Single(e => e.Name == "secret_event").Private, Is.True);
+            Assert.That(NameFixtureWriter.Render(set, source), Does.Not.Contain("secret_event").And.Contain("touch"));
+            Assert.That(SecondLifeTextWriter.Render(set, source), Does.Not.Contain("secret_event").And.Contain("touch"));
+        }
+
         [TestCase("constants:\n  A:\n    type: integer\nevents: {}\n", "functions")]
         [TestCase("functions: {}\nevents: {}\n", "constants")]
         [TestCase("functions: {}\nconstants: {}\n", "events")]

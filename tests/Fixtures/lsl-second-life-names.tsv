@@ -2,7 +2,7 @@
 # The definitions are Linden Research's (MIT, Copyright (c) 2025 Linden Research, Inc.). Private names are left out.
 # Names, types and numeric values only. Columns, tab separated: kind (F function, C constant, E event), name, D if Second Life marks it deprecated (- if not), source (defs: the definitions file), signature.
 # Function signature: "return name(type argument, ...)"; event: "name(type argument, ...)"; constant: "type = value" (a string constant has no value here, a text value would need escaping and the guard reads names).
-# Guard: tests/Halcyon.Scripting.Tests/LslNameParityGuardTests.cs. Regenerate when Second Life adds a name; every name must be implemented, delayed, excluded (deprecated) or planned there.
+# Guard: tests/Halcyon.Scripting.Tests/LslNameParityGuardTests.cs. Regenerate when Second Life adds a name; every name must be implemented, delayed or excluded (deprecated) there.
 F	llAbs	-	defs	integer llAbs(integer val)
 F	llAcos	-	defs	float llAcos(float val)
 F	llAddToLandBanList	-	defs	void llAddToLandBanList(key avatar, float hours)

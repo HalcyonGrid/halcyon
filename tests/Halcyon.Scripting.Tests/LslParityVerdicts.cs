@@ -112,8 +112,8 @@ namespace Halcyon.Scripting.Tests
                 ""),
             new ParityGroup(
                 "Die without the rezzer",
-                "Second Life's rule for when a rezzer counts as gone (what 'not present' means, and when it is checked). REZ_FLAG_DIE_ON_NO_REZZER is a rez flag of llRezObjectWithParams and STATUS_DIE_ON_NO_REZZER an llSetStatus flag (off by default); both delete the object when the rezzing object or agent is not present, and Halcyon stores the rezzer but the rule that decides 'not present' is not settled.",
-                "That rule, read from the wiki or measured.",
+                "Second Life's rule for when a rezzer counts as gone. REZ_FLAG_DIE_ON_NO_REZZER is a rez flag of llRezObjectWithParams and STATUS_DIE_ON_NO_REZZER an llSetStatus flag (off by default); both delete the object when its rezzer is gone. The wiki (STATUS_DIE_ON_NO_REZZER, revision 1219242) says the object is deleted when the object whose script rezzed it leaves the region (delete, take, return, detach, logout, a border crossing), and leaves open how soon, whether an avatar teleporting away from its worn rezzer counts, whether the rezzer is the whole linkset or the script's prim, where a no-copy child lands and what a region restart does.",
+                "The result of the Second Life check request 138-die-on-no-rezzer.",
                 "",
                 "REZ_FLAG_DIE_ON_NO_REZZER STATUS_DIE_ON_NO_REZZER",
                 ""),

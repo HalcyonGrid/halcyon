@@ -36,6 +36,13 @@ namespace Halcyon.LslDefinitions.Tests
         }
 
         [Test]
+        public void TheHeaderNamesTheGuardsThreeStatesAndNoOther()
+        {
+            string header = string.Join("\n", Lines().Where(l => l.StartsWith("#")));
+            Assert.That(header, Does.Contain("implemented, delayed or excluded (deprecated)").And.Not.Contain("planned"));
+        }
+
+        [Test]
         public void FunctionsThenConstantsThenEventsEachByNameIgnoringCaseWithoutPrivateNames()
         {
             Assert.That(Data().Select(l => l.Split('\t')[0] + " " + l.Split('\t')[1]), Is.EqualTo(new[]

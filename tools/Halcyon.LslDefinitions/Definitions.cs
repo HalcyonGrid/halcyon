@@ -54,6 +54,9 @@ namespace Halcyon.LslDefinitions
         public string Name { get; set; }
 
         public string Type { get; set; }
+
+        /// <summary>The argument's tooltip, or null when the file has none.</summary>
+        public string Tooltip { get; set; }
     }
 
     /// <summary>A library function as the definitions file holds it.</summary>
@@ -62,6 +65,9 @@ namespace Halcyon.LslDefinitions
         public string Name { get; set; }
 
         public string Return { get; set; }
+
+        /// <summary>The tooltip, or null when the file has none.</summary>
+        public string Tooltip { get; set; }
 
         public List<LslArgument> Arguments { get; } = new List<LslArgument>();
 
@@ -79,6 +85,9 @@ namespace Halcyon.LslDefinitions
 
         public string Value { get; set; }
 
+        /// <summary>The tooltip, or null when the file has none.</summary>
+        public string Tooltip { get; set; }
+
         public bool Deprecated { get; set; }
 
         public bool Private { get; set; }
@@ -89,9 +98,14 @@ namespace Halcyon.LslDefinitions
     {
         public string Name { get; set; }
 
+        /// <summary>The tooltip, or null when the file has none.</summary>
+        public string Tooltip { get; set; }
+
         public List<LslArgument> Arguments { get; } = new List<LslArgument>();
 
         public bool Deprecated { get; set; }
+
+        public bool Private { get; set; }
     }
 
     /// <summary>What the definitions file holds, in the file's order.</summary>

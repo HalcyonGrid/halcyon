@@ -26,6 +26,7 @@ namespace Halcyon.LslDefinitions
             return new[]
             {
                 new GeneratedFile(NameFixturePath, NameFixtureWriter.Render(set, source)),
+                new GeneratedFile(SecondLifeTextWriter.Path, SecondLifeTextWriter.Render(set, source)),
             };
         }
     }
