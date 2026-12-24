@@ -148,8 +148,6 @@ namespace Halcyon.Scripting.LslSyntax
             ["PARCEL_SALE_OBJECTS"] = "Option used with llSetParcelForSale. A sale in this region transfers the land and not the objects on it, so TRUE is refused with PARCEL_SALE_ERROR_BAD_PARAMS.",
             // Temporary objects are not counted apart: the answer is 0 (LSLSystemAPI.llGetParcelPrimCount).
             ["PARCEL_COUNT_TEMP"] = "Used with llGetParcelPrimCount. The region does not count temporary (temp-on-rez) objects apart, so the answer is 0.",
-            // The parcel's setting is not read: the answer is always 1 (LSLSystemAPI.llGetParcelDetails).
-            ["PARCEL_DETAILS_SEE_AVATARS"] = "Flag used with llGetParcelDetails for the avatar visibility setting of the parcel. The answer is always 1 (TRUE).",
             // An avatar's render weight, hover height and character time are not tracked (always 0), and the account level has two values (LSLSystemAPI.GetAgentDetails, AddAgentDetail).
             ["OBJECT_RENDER_WEIGHT"] = "Flag used with llGetObjectDetails to get the render weight of an avatar. The region receives no report of it from viewers, so the answer is always 0.",
             ["OBJECT_HOVER_HEIGHT"] = "Flag used with llGetObjectDetails to get the dynamic hover height of an avatar. The region does not track it, so the answer is always 0.0.",

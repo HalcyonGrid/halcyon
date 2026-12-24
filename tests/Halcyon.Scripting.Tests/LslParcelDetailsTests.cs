@@ -80,6 +80,28 @@ namespace Halcyon.Scripting.Tests
             Assert.That(run.ScriptState.Globals[1], Is.EqualTo(expected), "the routing is the constant's number");
         }
 
+        [TestCase(true, 1)]
+        [TestCase(false, 0)]
+        public void TheSeeAvatarsDetailIsTheParcelsSettingOfAvatarsOnOtherParcelsSeeingAndChattingWithThoseOnIt(bool seeAvs, int expected)
+        {
+            m_data.SeeAVs = seeAvs;
+
+            Interpreter run = Run("list r; integer c; default { state_entry() { r = llGetParcelDetails(<10., 10., 20.>, [PARCEL_DETAILS_SEE_AVATARS]); c = PARCEL_DETAILS_SEE_AVATARS; } }");
+
+            Assert.That(((LSLList)run.ScriptState.Globals[0]).Data, Is.EqualTo(new object[] { expected }));
+            Assert.That(run.ScriptState.Globals[1], Is.EqualTo(6), "the constant's number");
+        }
+
+        [Test]
+        public void TheSeeAvatarsDetailFollowsTheSettingWhenItChangesBetweenCalls()
+        {
+            m_data.SeeAVs = false;
+            Assert.That(Details("PARCEL_DETAILS_SEE_AVATARS"), Is.EqualTo(new object[] { 0 }));
+
+            m_data.SeeAVs = true;
+            Assert.That(Details("PARCEL_DETAILS_SEE_AVATARS"), Is.EqualTo(new object[] { 1 }));
+        }
+
         [Test]
         public void ThePrimCapacityAndUseAreTheOwnersAcrossTheRegion()
         {

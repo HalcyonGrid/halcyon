@@ -15102,7 +15102,7 @@ namespace Halcyon.Scripting
                         ret = ret.Append(new LSL_Key(land.GlobalID));
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_SEE_AVATARS:
-                        ret = ret.Append(1); // currently always true in InWorldz
+                        ret = ret.Append(land.SeeAVs ? 1 : 0); // About Land, Options: avatars on other parcels can see and chat with avatars on this parcel
                         break;
                     // The parcel's own fields: nothing is stored for them, they are what the parcel already holds.
                     case ScriptBaseClass.PARCEL_DETAILS_FLAGS:
