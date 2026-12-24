@@ -14843,7 +14843,9 @@ namespace Halcyon.Scripting
             httpHeaders["X-SecondLife-Owner-Key"] = m_host.ObjectOwner.ToString();
             httpHeaders["User-Agent"] = HttpUserAgent(config);
 
-            UUID reqId = httpScriptMod.StartHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, url, param, httpHeaders, body, World.RegionInfo.RegionID);
+            UUID reqId = httpScriptMod.StartHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, url, param, httpHeaders, body, World.RegionInfo.RegionID, out string throttleNotice);
+            // A throttle that refused the request says so, unless the script set HTTP_VERBOSE_THROTTLE to FALSE (the module leaves the line out then).
+            if (throttleNotice != null) ScriptShoutError(throttleNotice);
             if (reqId == UUID.Zero) ScriptSleep(ERROR_DELAY);
 
             return reqId.ToString();

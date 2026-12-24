@@ -258,6 +258,12 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
 
         public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body, UUID regionId)
         {
+            return StartHttpRequest(sogId, localID, itemID, url, parms, headers, body, regionId, out _);
+        }
+
+        public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body, UUID regionId, out string throttleNotice)
+        {
+            throttleNotice = null;
             // The options list is read first: a script that asked for the extended error (HTTP_EXTENDED_ERROR) is answered for every way the request can fail to start, and the flag may be anywhere in the list.
             HttpRequestOptions options = HttpRequestOptions.Parse(parms, headers);
             HttpFailure failure = options.Failure;
@@ -271,7 +277,10 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
 
             //if there are already too many requests globally, reject this one
             if (failure == null && RequestQueueFreeSpacePercentage == 0.0f)
+            {
                 failure = new HttpFailure(420, "Throttled", "the region has too many requests waiting");
+                throttleNotice = ThrottleNotice(options, failure, MAX_REQUEST_QUEUE_SIZE);
+            }
 
             if (failure != null)
                 return Failed(sogId, localID, itemID, options.ExtendedError, failure, regionId);
@@ -307,7 +316,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 //if there are already too many requests for this script running, reject this one
                 if (!TryIncrementObjectQueue(sogId))
                 {
-                    return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the object has too many requests waiting"), regionId);
+                    HttpFailure busy = new HttpFailure(420, "Throttled", "the object has too many requests waiting");
+                    throttleNotice = ThrottleNotice(options, busy, MAX_SINGLE_OBJECT_QUEUE_SIZE);
+                    return Failed(sogId, localID, itemID, options.ExtendedError, busy, regionId);
                 }
 
                 prio = GetObjectPriority(sogId);
@@ -321,7 +332,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                     else
                     {
                         DecrementObjectQueue(sogId);
-                        return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the region has too many slow requests waiting"), regionId);
+                        HttpFailure slow = new HttpFailure(420, "Throttled", "the region has too many slow requests waiting");
+                        throttleNotice = ThrottleNotice(options, slow, MAX_SLOW_REQUEST_QUEUE_SIZE);
+                        return Failed(sogId, localID, itemID, options.ExtendedError, slow, regionId);
                     }
                 }
 
@@ -338,6 +351,17 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             }
 
             return reqID;
+        }
+
+        /// <summary>
+        /// The line a script's debug channel gets when a throttle refuses its request: what the limit is and how big, in Halcyon's words. Null when the script turned <c>HTTP_VERBOSE_THROTTLE</c> off; the option
+        /// is on unless the list gives it.
+        /// </summary>
+        private static string ThrottleNotice(HttpRequestOptions options, HttpFailure failure, int limit)
+        {
+            if (options.VerboseThrottle == false)
+                return null;
+            return "llHTTPRequest refused: " + failure.Detail + " (the limit is " + limit + ")";
         }
 
         /// <summary>
@@ -451,8 +475,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 UpdatePriorityTimestamp(req.SogID);
             }
 
-            //also if this request was low priority, maintain the counts
-            --m_numLowPriorityQueued;
+            // A request queued as slow gives its place in the slow queue back; any other request never took one.
+            if (req.IsLowPriority)
+                --m_numLowPriorityQueued;
         }
 
         private void UpdatePriorityTimestamp(UUID sogId)

@@ -132,8 +132,6 @@ namespace Halcyon.Scripting.LslSyntax
             ["PAYMENT_INFO_USED"] = "Flag of the DATA_PAYINFO answer of llRequestAgentData for payment information that was ever used. Halcyon keeps no payment information, so it is never set.",
             // The event goes to the scripts of the prim that was resized, root or child (SceneObjectPart.TriggerScriptChangedEvent, EventRouter.changed).
             ["CHANGED_SCALE"] = "Prim scale has changed. The scripts of the prim that was resized receive this event, the root prim or a child.",
-            // HTTP_VERBOSE_THROTTLE is read and never used: a throttled request is only the null key, or status 420 with HTTP_EXTENDED_ERROR (ScriptsHttpRequests).
-            ["HTTP_VERBOSE_THROTTLE"] = "Accepted and without effect: a request refused for exceeding the rate limit returns NULL_KEY (or, with HTTP_EXTENDED_ERROR, is answered by http_response with status 420) and says nothing on DEBUG_CHANNEL.",
             // No count of custom headers is held; the region's own headers and Content-Type are refused (HttpRequestOptions.ScriptCanChangeHeader) and a repeated header joins its values.
             ["HTTP_CUSTOM_HEADER"] = "Adds custom HTTP headers to the request, each as the header name and its value. A header given more than once has its values joined by a comma and a space. The Content-Type header (use HTTP_MIMETYPE) and the headers the region sets itself cannot be set this way.",
             // The header is sent only when the option is given a non-zero value (HttpRequestOptions.Parse).

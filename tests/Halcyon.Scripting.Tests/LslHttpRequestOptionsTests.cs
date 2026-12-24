@@ -28,6 +28,17 @@ namespace Halcyon.Scripting.Tests
                 return UUID.Random();
             }
 
+            /// <summary>What a throttle says: set it and the module refuses the request with it (the null key), as the module does for a refused request with HTTP_VERBOSE_THROTTLE on.</summary>
+            public string Notice;
+            public int Offered;
+
+            public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body, UUID regionId, out string throttleNotice)
+            {
+                Offered++;
+                throttleNotice = Notice;
+                return Notice != null ? UUID.Zero : StartHttpRequest(sogId, localID, itemID, url, parameters, headers, body, regionId);
+            }
+
             public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail, UUID regionId)
             {
                 Failed.Add(detail);
@@ -86,6 +97,40 @@ namespace Halcyon.Scripting.Tests
             Assert.That(module.Started, Is.Empty, "nothing started");
             Assert.That(module.Failed.Count, Is.EqualTo(4));
             Assert.That(module.Failed.All(d => d.Length > 0), Is.True);
+        }
+
+        [Test]
+        public void ARequestAThrottleRefusedSaysSoOnTheDebugChannelOncePerRequestAndTheScriptGetsTheNullKey()
+        {
+            module.Notice = "llHTTPRequest refused: the object has too many requests waiting (the limit is 10)";
+
+            object[] g = Run(Host(), "string a; string b; default { state_entry() { a = (string)llHTTPRequest(\"http://example.org/\", [], \"\"); b = (string)llHTTPRequest(\"http://example.org/\", [HTTP_VERBOSE_THROTTLE, TRUE], \"\"); } }").ScriptState.Globals;
+
+            Assert.That(g[0].ToString(), Is.EqualTo(UUID.Zero.ToString()));
+            Assert.That(g[1].ToString(), Is.EqualTo(UUID.Zero.ToString()));
+            Assert.That(Say.Debug, Is.EqualTo(new[] { module.Notice, module.Notice }));
+        }
+
+        [Test]
+        public void ARequestNothingRefusedSaysNothingOnTheDebugChannel()
+        {
+            object[] g = Run(Host(), "string a; default { state_entry() { a = (string)llHTTPRequest(\"http://example.org/\", [], \"\"); } }").ScriptState.Globals;
+
+            Assert.That(g[0].ToString(), Is.Not.EqualTo(UUID.Zero.ToString()));
+            Assert.That(module.Offered, Is.EqualTo(1));
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void AThrottleThatDoesNotSpeakLeavesTheDebugChannelEmptyAndTheAnswerTheSame()
+        {
+            module.Notice = null;
+
+            object[] g = Run(Host(), "string a; default { state_entry() { a = (string)llHTTPRequest(\"http://example.org/\", [HTTP_VERBOSE_THROTTLE, FALSE], \"\"); } }").ScriptState.Globals;
+
+            Assert.That(module.Started[0], Is.EqualTo(new[] { "4", "0" }), "the option reaches the module");
+            Assert.That(g[0].ToString(), Is.Not.EqualTo(UUID.Zero.ToString()));
+            Assert.That(Say.Debug, Is.Empty);
         }
     }
 }
