@@ -1536,7 +1536,7 @@ The physics has no wall at the edge: the edge is this check on the object's posi
 2. **It hangs there until something wakes it.** A sleeping body is woken by a script, by a collision, or by the wind rule (`JoltPrim.WakeIfTheWindPushesHarderThanWhatHolds`, ADR physics/0007 item 6). That rule weighs the wind's push against the friction the body would have resting on the ground, which a body in mid-air does not have. So in a wind strong enough it falls again from rest, and in calm air it stays in the sky.
 3. **It is never returned.** The count that returns an object to its owner after 100 failed crossings (`SceneObjectGroup.CrossingFailure`, above) counts only a crossing whose sending failed (`Scene.CrossPrimGroupIntoNewRegion`). An edge with no region beyond it puts the object back every time without counting. `STATUS_DIE_AT_EDGE` and `STATUS_RETURN_AT_EDGE` still act there.
 
-**Not fixed.** The crossing code is to be rebuilt, and until then its glitches are documented, not patched (owner). Under consideration (owner): an edge with no region beyond it becomes a hard boundary in the physics, so that a physical object bounces off it instead of trying a crossing and being reset.
+This is a known limit.
 
 ## Known limits
 
