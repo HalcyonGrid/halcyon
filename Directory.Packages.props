@@ -38,7 +38,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Admin API">
-    <!-- OpenAPI document generation for the admin API (ADR 0019, 0031). 11.0.1 released 2026-12-08, the servicing release of the shared framework it matches (11.0.0). -->
+    <!-- OpenAPI document generation for the admin API (ADR 0019, 0031). 11.0.1 released 2026-12-08, the servicing release of the shared framework it matches (11.0.1). -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <!-- The RESP token store (ADR 0019 point 4): Valkey, Garnet or Redis. 3.5.0 released 2026-12-02, MIT; seredis/StackExchange.Redis (the repository moved from StackExchange/) is active. -->
     <PackageVersion Include="StackExchange.Redis" Version="3.5.0" />

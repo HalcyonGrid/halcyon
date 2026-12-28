@@ -8,11 +8,11 @@
 # Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
 # halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-imbridge, halcyon-tools. The simulator runs only as a grid region.
 
-# The SDK matches mise.toml and global.json (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
+# The SDK matches mise.toml and global.json (11.0.101). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
 # time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;
 # docs/containers.md says how to update them.
-ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:65f3c7c6a25a239ab3e6719f2896147e7b68242ff2d8818dd70498bde6ef8bea
-ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649
+ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:62902a8f21a98ade71a906ba685357939da9c385528ca7b36a3708f04e676e7f
 
 
 # The build stage always runs on the machine doing the build (BUILDPLATFORM) and publishes for the image's platform

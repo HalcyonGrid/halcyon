@@ -32,7 +32,7 @@ name: halcyon-devgrid
 
 # The runtime image every Halcyon image is built on (deploy/docker/Dockerfile, RUNTIME_IMAGE): the same digest. The test
 # in tests/Halcyon.DevGrid.Tests checks the two agree.
-x-runtime-image: &runtime-image ${HALCYON_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649}
+x-runtime-image: &runtime-image ${HALCYON_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:62902a8f21a98ade71a906ba685357939da9c385528ca7b36a3708f04e676e7f}
 
 # The processes run as you, so the files they write under run/ are yours and your build output is readable to them.
 x-dev-service: &dev-service

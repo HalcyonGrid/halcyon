@@ -20,7 +20,7 @@ namespace Halcyon.IntegrationTests
     [Category("Integration")]
     public sealed class CompilerContainerTests
     {
-        private const string RuntimeImage = "mcr.microsoft.com/dotnet/runtime:11.0.0";
+        private const string RuntimeImage = "mcr.microsoft.com/dotnet/runtime:11.0.1";
         private const string ValidSource = "integer answer = 6 * 7; default { state_entry() { } }";
         private string runnerOutput;
 

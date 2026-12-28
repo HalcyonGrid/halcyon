@@ -9,7 +9,7 @@ BouncyCastle.Cryptography 2.7.0 (Argon2id password hashing, ADR 0021)
 MailKit 5.0.0 and MimeKit.Core 5.0.0
   Copyright (c) .NET Foundation and Contributors (Jeffrey Stedfast)
 
-Microsoft.AspNetCore.OpenApi 11.0.0 and Microsoft.OpenApi 3.11.0 (the admin API's OpenAPI document, ADR 0019)
+Microsoft.AspNetCore.OpenApi 11.0.1 and Microsoft.OpenApi 3.11.0 (the admin API's OpenAPI document, ADR 0019)
   Copyright (c) Microsoft Corporation
 
 StackExchange.Redis 3.4.35 (the admin API's RESP token store, ADR 0019)
@@ -33,8 +33,8 @@ Pfim 0.11.4
 Utf8StringInterpolation 1.3.1 and ZLogger 2.6.2
   Copyright (c) Cysharp, Inc.
 
-ASP.NET Core and the .NET runtime 11.0.0 (in self-contained builds), Microsoft.Data.Sqlite 11.0.0, Microsoft.Extensions.* 11.0.0 and 10.0.15,
-Microsoft.AspNetCore.WebUtilities and Microsoft.Net.Http.Headers 11.0.0, Microsoft.Bcl.AsyncInterfaces 10.0.15, Microsoft.NET.StringTools 17.11.4,
+ASP.NET Core and the .NET runtime 11.0.1 (in self-contained builds), Microsoft.Data.Sqlite 11.0.1, Microsoft.Extensions.* 11.0.1, 11.0.0 and 10.0.15,
+Microsoft.AspNetCore.WebUtilities and Microsoft.Net.Http.Headers 11.0.1, Microsoft.Bcl.AsyncInterfaces 10.0.15, Microsoft.NET.StringTools 17.11.4,
 System.Configuration.ConfigurationManager 4.5.0, System.IO.Hashing 8.0.0 and 10.0.13, System.Threading.RateLimiting 10.0.15 and the other System.* packages
 (their third-party notices: dotnet-notices.txt, aspnetcore-notices.txt)
   Copyright (c) Microsoft Corporation

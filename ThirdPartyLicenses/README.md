@@ -22,10 +22,10 @@ The list is the packages the shipped programs (the ten the release workflow [`cd
 | MySqlConnector | 3.0.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | BouncyCastle.Cryptography | 2.7.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | MailKit, MimeKit.Core | 5.0.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
-| Microsoft.AspNetCore.OpenApi, Microsoft.OpenApi | 11.0.0, 3.11.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
+| Microsoft.AspNetCore.OpenApi, Microsoft.OpenApi | 11.0.1, 3.11.0 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | StackExchange.Redis, RESPite | 3.4.35 | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
 | MessagePack, ZLogger, Utf8StringInterpolation, OggVorbisEncoder, Pfim | various | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt) |
-| Microsoft.Data.Sqlite, Microsoft.Extensions.*, System.*, and the .NET runtime and ASP.NET Core in self-contained builds | 11.0.0 and others | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt), [dotnet-notices.txt](dotnet-notices.txt), [aspnetcore-notices.txt](aspnetcore-notices.txt) |
+| Microsoft.Data.Sqlite, Microsoft.Extensions.*, System.*, and the .NET runtime and ASP.NET Core in self-contained builds | 11.0.1 and others | MIT | [MIT-and-BSD-packages.txt](MIT-and-BSD-packages.txt), [dotnet-notices.txt](dotnet-notices.txt), [aspnetcore-notices.txt](aspnetcore-notices.txt) |
 
 Not libraries:
 

@@ -1,5 +1,5 @@
 Notices for third-party code in ASP.NET Core, which the self-contained builds of the web-hosted programs (the grid servers, Aperture, the grid
-pages and the admin API) carry, as shipped in the ASP.NET Core 11.0.0 runtime pack and in Microsoft.AspNetCore.OpenApi 11.0.0 (the same file),
+pages and the admin API) carry, as shipped in the ASP.NET Core 11.0.1 runtime pack and in Microsoft.AspNetCore.OpenApi 11.0.1 (the same file),
 unchanged. ASP.NET Core itself is MIT, Copyright (c) Microsoft Corporation, whose text is in MIT-and-BSD-packages.txt.
 
 --------------------------------------------------------------------------------
