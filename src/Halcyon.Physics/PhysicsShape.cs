@@ -121,6 +121,28 @@ namespace Halcyon.Physics
         /// </summary>
         public float MassVolume { get; internal set; }
 
+        private Vector3[] _innerPoints;
+
+        /// <summary>A point inside each solid piece of the shape, in the shape's frame (m): the middle of a box or a sphere, the mean of the corners of each hull. Computed once.</summary>
+        internal Vector3[] InnerPoints
+        {
+            get
+            {
+                if (_innerPoints != null) return _innerPoints;
+                if (_hullPoints == null || _hullPoints.Count == 0) return _innerPoints = new[] { Vector3.Zero };
+
+                Vector3[] points = new Vector3[_hullPoints.Count];
+                for (int i = 0; i < points.Length; i++)
+                {
+                    Vector3 sum = Vector3.Zero;
+                    foreach (Vector3 corner in _hullPoints[i]) sum += corner;
+                    points[i] = sum / _hullPoints[i].Length;
+                }
+
+                return _innerPoints = points;
+            }
+        }
+
         private bool? _isRound;
         private float _roundRadius;
         private readonly Dictionary<int, AirFace[]> _airFaces = new Dictionary<int, AirFace[]>();

@@ -684,6 +684,9 @@ namespace Halcyon.Physics
             get { return System.Threading.Volatile.Read(ref _stepSerial); }
         }
 
+        /// <summary>How many times a body has been put back on the ground it was in (a test reads that ordinary motion never needs it). Simulation thread only.</summary>
+        internal int PutBackOnTheGround;
+
         private void StepWorld(float timeStep)
         {
             try

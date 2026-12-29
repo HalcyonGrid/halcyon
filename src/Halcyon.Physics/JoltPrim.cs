@@ -1570,6 +1570,8 @@ namespace Halcyon.Physics
                     return;
                 }
 
+                if (IsFreeDynamic && KeepOutOfTheGround()) isSleeping = false;
+
                 _wasSleeping = isSleeping;
 
                 VelocityStatus velChanged;

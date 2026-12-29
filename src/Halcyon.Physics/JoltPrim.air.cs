@@ -533,7 +533,7 @@ namespace Halcyon.Physics
         /// liquid's buoyancy off, not under the model). The part of the shape that is under the surface is Jolt's own answer: the velocity its buoyancy call gives the body at rest, for a neutral
         /// buoyancy, a gravity of 1 and a time of 1, is that part.
         /// </summary>
-        private float SeaLift()
+        internal float SeaLift()
         {
             if (!UnderSeaModel || _properties.Buoyancy != 0f || !(_displacedVolume > 0f) || !Has(FluidBits.LiquidBuoyancy)) return 0f;
 

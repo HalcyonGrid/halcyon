@@ -104,6 +104,9 @@ namespace Halcyon.Physics
         private readonly ObjectLayerPairFilterTable m_pairFilter;
         private readonly BroadPhaseLayerInterfaceTable m_broadPhaseInterface;
         private readonly ObjectVsBroadPhaseLayerFilterTable m_objectVsBroadPhase;
+        private readonly OnlyTheTerrain m_onlyTheTerrain;
+        private readonly List<CollideShapeResult> m_terrainHits = new List<CollideShapeResult>();
+        private float[] m_samples;   // kept from one terrain to the next, and what Ground reads: the simulation thread's
         private BodyID m_terrain;
         private bool m_hasTerrain;
         private bool m_disposed;
@@ -214,6 +217,7 @@ namespace Halcyon.Physics
             physicsSettings.PenetrationSlop = limits.PenetrationSlop;
             System.Settings = physicsSettings;
 
+            m_onlyTheTerrain = new OnlyTheTerrain(this);
             m_tempAllocator = TempAllocator.CreateImplWithMallocFallback(TempAllocatorBytes);
             m_jobs = new JobSystemThreadPool(new JobSystemThreadPoolConfig { numThreads = JobThreads });
         }
@@ -261,7 +265,8 @@ namespace Halcyon.Physics
             // A Jolt height field has Y as its height and lies in its local X/Z plane, a row per
             // local Z. Turned by HeightFieldToWorld, a row runs along world Y at one world x, and
             // a column is one world y.
-            float[] samples = new float[padded * padded];
+            if (m_samples == null || m_samples.Length != padded * padded) m_samples = new float[padded * padded];
+            float[] samples = m_samples;
             for (int row = 0; row < padded; row++)
             {
                 int x = Math.Clamp(row - TerrainApron, 0, size - 1);
@@ -286,7 +291,15 @@ namespace Halcyon.Physics
 
             m_terrain = replacement;
             m_hasTerrain = true;
+
+            for (int row = 0; row < padded; row++)
+                for (int column = 0; column < padded; column++)
+                    samples[row * padded + column] = shape.GetPosition((uint)column, (uint)row).Y;   // as the field stored it
+            Ground = new TerrainSurface(samples, padded, -TerrainApron);
         }
+
+        /// <summary>The surface of the terrain, as the height field has it. Null while there is none.</summary>
+        internal TerrainSurface Ground { get; private set; }
 
         public bool IsTerrain(BodyID body)
         {
@@ -394,6 +407,11 @@ namespace Halcyon.Physics
         /// </remarks>
         public void Overlap(Shape shape, Vector3 position, Quaternion rotation, ICollection<CollideShapeResult> results)
         {
+            Overlap(shape, position, rotation, results, null);
+        }
+
+        private void Overlap(Shape shape, Vector3 position, Quaternion rotation, ICollection<CollideShapeResult> results, BodyFilter only)
+        {
             CollideShapeSettings settings = new CollideShapeSettings
             {
                 ActiveEdgeMode = ActiveEdgeMode.CollideWithAll,
@@ -407,8 +425,42 @@ namespace Halcyon.Physics
 
             // An ordinary System.Numerics transform, as JoltPhysicsSharp 2.25 and later take it. JoltPhysicsSharp 2.23 transposed the matrix on this call path (a pure translation ended up at
             // the origin), so a transpose was handed to it; OverlapFindsWhatIsThere fails if the binding changes this again.
-            System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, transform, settings, Vector3.Zero, CollisionCollectorType.AllHit, results);
+            System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, transform, settings, Vector3.Zero, CollisionCollectorType.AllHit, results, bodyFilter: only);
             GC.KeepAlive(shape);
+            GC.KeepAlive(only);
+        }
+
+        /// <summary>
+        /// Whether a shape placed at a position and rotation (of its centre of mass) meets the terrain's surface. One that is wholly under it does not. Simulation thread only.
+        /// </summary>
+        public bool MeetsTerrain(Shape shape, Vector3 position, Quaternion rotation)
+        {
+            if (!m_hasTerrain) return false;
+
+            m_terrainHits.Clear();
+            Overlap(shape, position, rotation, m_terrainHits, m_onlyTheTerrain);
+            return m_terrainHits.Count > 0;
+        }
+
+        /// <summary>Lets a query meet the terrain's body and no other.</summary>
+        private sealed class OnlyTheTerrain : BodyFilter
+        {
+            private readonly JoltWorld m_world;
+
+            public OnlyTheTerrain(JoltWorld world)
+            {
+                m_world = world;
+            }
+
+            protected override bool ShouldCollide(BodyID bodyID)
+            {
+                return m_world.IsTerrain(bodyID);
+            }
+
+            protected override bool ShouldCollideLocked(Body body)
+            {
+                return m_world.IsTerrain(body.ID);
+            }
         }
 
         /// <summary>
@@ -493,6 +545,7 @@ namespace Halcyon.Physics
             System.Dispose();
             m_jobs.Dispose();
             m_tempAllocator.Dispose();
+            m_onlyTheTerrain.Dispose();
             m_objectVsBroadPhase.Dispose();
             m_broadPhaseInterface.Dispose();
             m_pairFilter.Dispose();
