@@ -34,6 +34,7 @@ using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
@@ -550,7 +551,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             if (lookupAgent)
             {
                 // Non-cached user agent lookup.
-                upd = m_Scenes[0].CommsManager.UserService.GetUserAgent(toAgentID,true);
+                IUserService users = m_Scenes[0].CommsManager.UserService;
+                upd = users.ReadUserAgent(toAgentID, out bool answered);
 
                 if (upd != null)
                 {
@@ -572,7 +574,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 }
                 else
                 {
-                    m_log.ErrorFormat("[GRID INSTANT MESSAGE]: Unable to deliver an instant message to {0} (user lookup failed).", toAgentID.ToString());
+                    LogUnlessOffline(users, toAgentID, answered);
                     HandleUndeliveredMessage(im, result);
                     return;
                 }
@@ -647,6 +649,21 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                     m_log.WarnFormat("[GRID INSTANT MESSAGE]: Unable to find user {0}", toAgentID);
                 HandleUndeliveredMessage(im, result);
             }
+        }
+
+        /// <summary>
+        /// A recipient with no session row is logged only when that is not simply an account that is offline: when a lookup was not answered, or there is no such account.
+        /// </summary>
+        private static void LogUnlessOffline(IUserService users, UUID recipient, bool answered)
+        {
+            UserProfileData account = null;
+            if (answered)
+                account = users.LookUpUserProfile(recipient, out answered);
+
+            if (!answered)
+                m_log.ErrorFormat("[GRID INSTANT MESSAGE]: Unable to deliver an instant message to {0} (user lookup failed).", recipient);
+            else if (account == null)
+                m_log.ErrorFormat("[GRID INSTANT MESSAGE]: Unable to deliver an instant message to {0} (no such account).", recipient);
         }
 
         /// <summary>

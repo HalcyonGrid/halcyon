@@ -94,6 +94,12 @@ namespace Halcyon.Framework.Communications
         UserAgentData GetUserAgent(UUID uuid, bool forceRefresh);
         UserAgentData GetUserAgent(UUID uuid);
 
+        /// <summary>
+        /// The agent's row as it stands, asked past the cache: null with <paramref name="answered"/> true when the account has no row (it has never logged in, or is no account), and with it false when the
+        /// lookup was not answered. <see cref="GetUserAgent(UUID, bool)"/> says null to both.
+        /// </summary>
+        UserAgentData ReadUserAgent(UUID uuid, out bool answered);
+
         void ClearUserAgent(UUID avatarID);
         List<AvatarPickerAvatar> GenerateAgentPickerRequestResponse(UUID QueryID, string Query);
 

@@ -76,7 +76,6 @@ namespace Halcyon.Region.Communications.OGS1
         public void StoreWebLoginKey(UUID agentID, UUID webLoginKey) {}
         public void AddNewUserProfile(UserProfileData user) {}
         public void AddNewUserAgent(UserAgentData agent) {}
-        public UserAgentData ReadAgentByUUID(UUID user) { throw new NotSupportedException("a region does not read the user server's agents table"); }
         public bool EndAgentSession(UUID user, UUID session, int logoutTime) { throw new NotSupportedException("a region does not write the user server's agents table"); }
         public bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place) { throw new NotSupportedException("a region does not write the user server's agents table"); }
         public bool UpdateAgentLocation(UUID user, UUID session, UUID region, ulong regionHandle, bool markOnline) { throw new NotSupportedException("a region does not write the user server's agents table"); }
@@ -103,41 +102,7 @@ namespace Halcyon.Region.Communications.OGS1
         {
             try
             {
-                Hashtable param = new Hashtable();
-                param["avatar_uuid"] = userId.ToString();
-                List<object> parameters = new List<object>();
-                parameters.Add(param);
-
-                string methodName = "get_agent_by_uuid";
-                XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
-                XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(GetUserServerURL(userId), methodName), 6000);
-
-                Hashtable respData = (Hashtable)resp.Value;
-                if (respData.Contains("error_type"))
-                {
-                    //m_log.Warn("[GRID]: " +
-                    //           "Error sent by user server when trying to get agent: (" +
-                    //           (string) respData["error_type"] +
-                    //           "): " + (string)respData["error_desc"]);
-                    return null;
-                }
-                UUID sessionid = UUID.Zero;
-
-                UserAgentData userAgent = new UserAgentData();
-                userAgent.Handle = Convert.ToUInt64((string)respData["handle"]);
-                UUID.TryParse((string)respData["sessionid"], out sessionid);
-                userAgent.SessionID = sessionid;
-
-                if ((string)respData["agent_online"] == "TRUE")
-                {
-                    userAgent.AgentOnline = true;
-                }
-                else
-                {
-                    userAgent.AgentOnline = false;
-                }
-
-                return userAgent;
+                return ReadAgentFrom(AskForAgentByUuid(userId), strict: false);
             }
             catch (Exception e)
             {
@@ -147,6 +112,51 @@ namespace Halcyon.Region.Communications.OGS1
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// An agent's row from the user server, with "no session row" told from a lookup that failed: null only when the user server answers <c>unknown_user</c>; the call failing or any other answer than
+        /// a row is thrown.
+        /// </summary>
+        public virtual UserAgentData ReadAgentByUUID(UUID userId)
+        {
+            return ReadAgentFrom(AskForAgentByUuid(userId), strict: true);
+        }
+
+        protected virtual Hashtable AskForAgentByUuid(UUID userId)
+        {
+            Hashtable param = new Hashtable();
+            param["avatar_uuid"] = userId.ToString();
+            List<object> parameters = new List<object>();
+            parameters.Add(param);
+
+            XmlRpcRequest req = new XmlRpcRequest("get_agent_by_uuid", parameters);
+            XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(GetUserServerURL(userId), "get_agent_by_uuid"), 6000);
+
+            return (Hashtable)resp.Value;
+        }
+
+        private static UserAgentData ReadAgentFrom(Hashtable respData, bool strict)
+        {
+            if (respData == null)
+                throw new InvalidOperationException("the user server gave no answer to get_agent_by_uuid");
+            if (respData.Contains("error_type"))
+            {
+                string kind = Convert.ToString(respData["error_type"]);
+                if (strict && kind != "unknown_user")
+                    throw new InvalidOperationException("the user server answered get_agent_by_uuid with " + kind + ": " + respData["error_desc"]);
+                return null;
+            }
+
+            UUID sessionid = UUID.Zero;
+
+            UserAgentData userAgent = new UserAgentData();
+            userAgent.Handle = Convert.ToUInt64((string)respData["handle"]);
+            UUID.TryParse((string)respData["sessionid"], out sessionid);
+            userAgent.SessionID = sessionid;
+            userAgent.AgentOnline = (string)respData["agent_online"] == "TRUE";
+
+            return userAgent;
         }
 
         public virtual UserProfileData GetUserByName(string firstName, string lastName)

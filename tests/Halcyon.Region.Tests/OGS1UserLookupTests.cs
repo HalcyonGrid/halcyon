@@ -19,12 +19,15 @@ namespace Halcyon.Region.Tests
         {
             public Func<Hashtable> Answer;
             public Func<Hashtable> NameAnswer;
+            public Func<Hashtable> AgentAnswer;
 
             public Plugin() : base(null, null) { }
 
             protected override Hashtable AskForUserByUuid(UUID avatarID) { return Answer(); }
 
             protected override Hashtable AskForUserByName(string name) { return NameAnswer(); }
+
+            protected override Hashtable AskForAgentByUuid(UUID userId) { return AgentAnswer(); }
         }
 
         private static Hashtable Error(string kind) { return new Hashtable { ["error_type"] = kind, ["error_desc"] = "x" }; }
@@ -95,6 +98,24 @@ namespace Halcyon.Region.Tests
 
             Assert.That(() => new Plugin { NameAnswer = () => throw new System.Net.WebException("timed out") }.ReadUserByName("Ada", "Resident"), Throws.TypeOf<System.Net.WebException>());
             Assert.That(() => new Plugin { NameAnswer = () => null }.ReadUserByName("Ada", "Resident"), Throws.InvalidOperationException, "no answer at all is a failure");
+        }
+
+        [Test]
+        public void ALookupOfAnAgentTellsNoSessionRowFromAFailure()
+        {
+            Assert.That(new Plugin { AgentAnswer = () => Error("unknown_user") }.ReadAgentByUUID(UUID.Random()), Is.Null, "no row");
+
+            foreach (string kind in new[] { "lookup_failed", "access_denied" })
+                Assert.That(() => new Plugin { AgentAnswer = () => Error(kind) }.ReadAgentByUUID(UUID.Random()), Throws.InvalidOperationException, kind);
+
+            Assert.That(() => new Plugin { AgentAnswer = () => throw new System.Net.WebException("timed out") }.ReadAgentByUUID(UUID.Random()), Throws.TypeOf<System.Net.WebException>());
+            Assert.That(new Plugin { AgentAnswer = () => Error("lookup_failed") }.GetAgentByUUID(UUID.Random()), Is.Null, "the nullable call says null to all of them");
+
+            UUID session = UUID.Random();
+            Hashtable row = new Hashtable { ["handle"] = "7", ["sessionid"] = session.ToString(), ["agent_online"] = "TRUE" };
+            UserAgentData read = new Plugin { AgentAnswer = () => row }.ReadAgentByUUID(UUID.Random());
+
+            Assert.That((read.Handle, read.SessionID, read.AgentOnline), Is.EqualTo((7UL, session, true)));
         }
 
         [Test]

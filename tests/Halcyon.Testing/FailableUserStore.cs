@@ -29,6 +29,9 @@ namespace Halcyon.Testing
         /// <summary>Only the reads by an account's id fail; the reads by name succeed (a database that goes away between two reads of one login).</summary>
         public volatile bool FailById;
 
+        /// <summary>Only the reads of an agent's row fail.</summary>
+        public volatile bool FailAgents;
+
         /// <summary>Every call, by the interface method's name.</summary>
         public readonly List<string> Calls = new List<string>();
 
@@ -90,7 +93,7 @@ namespace Halcyon.Testing
                         throw Away();
                     return ByName((string)args[0], (string)args[1]);
                 case "ReadAgentByUUID":
-                    if (ByIdFails)
+                    if (ByIdFails || FailAgents)
                         throw Away();
                     return AgentOf((UUID)args[0]);
                 case "ReadPickerResults":
@@ -104,7 +107,7 @@ namespace Halcyon.Testing
                 case "GetUserByName":
                     return Fail ? null : ByName((string)args[0], (string)args[1]);
                 case "GetAgentByUUID":
-                    return ByIdFails ? null : AgentOf((UUID)args[0]);
+                    return ByIdFails || FailAgents ? null : AgentOf((UUID)args[0]);
                 case "GeneratePickerResults":
                     return Fail ? new List<AvatarPickerAvatar>() : new List<AvatarPickerAvatar>(Pickers);
 

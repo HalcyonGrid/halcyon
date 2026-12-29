@@ -801,6 +801,29 @@ namespace Halcyon.Framework.Communications
             return GetUserAgent(uuid, false);
         }
 
+        public UserAgentData ReadUserAgent(UUID uuid, out bool answered)
+        {
+            answered = true;
+            UserAgentData agent;
+            try
+            {
+                agent = m_storage.ReadAgentData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of the agent of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            if (agent != null)
+                ReplaceAgentData(agent);
+            else
+                RemoveAgentData(uuid);
+
+            return agent;
+        }
+
         /// <summary>
         /// The agent's row as <see cref="GetUserAgent(UUID, bool)"/> reads it, and whether a null is an answer: <paramref name="answered"/> is false when the user server's database could not be read, which is not "the agent
         /// has no session row" (the nullable call says null to both, and removes what it had cached). Only the user server's own storage can tell them apart; a region's asks the user server for the row.
