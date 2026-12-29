@@ -23,6 +23,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// A root whose record changed in content is also told to its neighbours at once (the <c>parcel_privacy</c> map of its child agent update).
         /// </para>
         /// <para>
+        /// A presence that crossed the border, teleported or came back is <b>settled</b> (<see cref="ScenePresence.SettlePrivacy"/>): what it was is no guide to what is drawn, so each of its pairs is compared with what the
+        /// viewer was really sent (<see cref="ISceneView.HasDrawn"/>). An avatar that left is compared too while a viewer still has it from this region, by the zone its new region reports: the viewers of a pair that is
+        /// hidden now are sent its kill here, because the region entered never shows it to them and so never takes it over. A pair that may see each other is sent nothing.
+        /// </para>
+        /// <para>
         /// The sweep never blocks a caller: a thread that cannot take the privacy lock at once (another thread is sweeping, or this one is already inside the sweep, being asked by something the sweep sent) only marks
         /// the work to do, and the thread that holds the lock runs another round before it leaves. So a caller that holds a lock of its own (the sending of a terse update runs inside the presence's position lock)
         /// can never take part in a cycle of locks.
@@ -67,9 +72,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         private static bool MayObserve(ScenePresence presence)
         {
-            // A held avatar's client is the region's stand-in: it is sent nothing and so is never an observer (ADR 0048). A root that is not yet fully in the region is shown the scene by its arrival.
-            return !(presence.IsBot || presence.IsHeld || presence.IsDeleted || presence.Closed || presence.IsInTransit || presence.ControllingClient == null
-                || (!presence.IsChildAgent && !presence.IsFullyInRegion));
+            return MayBeHiddenFrom(presence) && (presence.IsChildAgent || presence.IsFullyInRegion);   // a root that is not yet fully in the region is shown the scene by its arrival
+        }
+
+        /// <summary>Whether the presence has a viewer that can be sent a kill: a held avatar's client is the region's stand-in, which is sent nothing (ADR 0048), and one in transit is settled when the transit ends.</summary>
+        private static bool MayBeHiddenFrom(ScenePresence presence)
+        {
+            return !(presence.IsBot || presence.IsHeld || presence.IsDeleted || presence.Closed || presence.IsInTransit || presence.ControllingClient == null);
         }
 
         private static bool MaySubject(ScenePresence presence)
@@ -85,17 +94,16 @@ namespace Halcyon.Region.Framework.Scenes
             UUID[] was = new UUID[count];
             UUID[] now = new UUID[count];
             bool any = false;
+            PrivacySettling[] settling = new PrivacySettling[count];
             List<ScenePresence> toldToNeighbours = null;
 
             for (int i = 0; i < count; i++)
             {
-                if (all[i].TakePrivacyChange(out PrivacyRecord before, out PrivacyRecord after))
-                {
-                    changed[i] = true;
-                    any = true;
-                    if (!all[i].IsChildAgent && !all[i].IsBot)
-                        (toldToNeighbours ??= new List<ScenePresence>()).Add(all[i]);
-                }
+                changed[i] = all[i].TakePrivacyChange(out PrivacyRecord before, out PrivacyRecord after);
+                settling[i] = all[i].TakePrivacySettling(after, out bool tellNeighbours);
+                any |= changed[i] || settling[i] != PrivacySettling.None;
+                if ((changed[i] || tellNeighbours) && !all[i].IsChildAgent && !all[i].IsBot)
+                    (toldToNeighbours ??= new List<ScenePresence>()).Add(all[i]);
                 was[i] = before?.Zone ?? UUID.Zero;
                 now[i] = after?.Zone ?? UUID.Zero;
             }
@@ -107,22 +115,29 @@ namespace Halcyon.Region.Framework.Scenes
             for (int o = 0; o < count; o++)
             {
                 ScenePresence observer = all[o];
+                bool hiding = MayBeHiddenFrom(observer);
                 bool observing = MayObserve(observer);
-                for (int s = 0; s < count && observing; s++)
+                for (int s = 0; s < count && hiding; s++)
                 {
-                    if (s == o || !(changed[o] || changed[s]) || !MaySubject(all[s]))
-                        continue;
-
-                    bool before = was[o] == was[s];
-                    bool after = now[o] == now[s];
-                    if (before == after)
+                    PrivacySettling settled = settling[o] > settling[s] ? settling[o] : settling[s];
+                    if (s == o || !(changed[o] || changed[s] || settled != PrivacySettling.None))
                         continue;
 
                     try
                     {
-                        if (before)
-                            observer.SceneView.HideAvatar(all[s]);
-                        else
+                        bool drawn = observer.SceneView.HasDrawn(all[s], out bool drawnAsItIs);
+                        bool isHere = MaySubject(all[s]);
+                        if (!isHere && !(drawn && all[s].IsChildAgent && !all[s].IsInTransit))
+                            continue;   // not here, nor left behind in this viewer
+
+                        bool before = was[o] == was[s] && (changed[o] || changed[s]) && isHere && observing;
+                        bool after = now[o] == now[s];
+                        if (!after)
+                        {
+                            if (before || drawn)
+                                observer.SceneView.HideAvatar(all[s]);
+                        }
+                        else if (isHere && observing && ((was[o] != was[s]) || (settled == PrivacySettling.Whole && !drawnAsItIs)))
                             observer.SceneView.ShowAfterPrivacyChange(all[s]);
                     }
                     catch (Exception e)

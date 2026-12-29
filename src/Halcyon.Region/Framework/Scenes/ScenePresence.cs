@@ -1401,6 +1401,7 @@ namespace Halcyon.Region.Framework.Scenes
                 ContinueSitAsRootAgent(m_controllingClient, part, m_requestedSitTargetOffset);
             }
 
+            NoteBecameRoot();
             return m_posInfo.Parent;
         }
 
@@ -1452,7 +1453,7 @@ namespace Halcyon.Region.Framework.Scenes
             //if we have attachments to rez, do it up
             RezAttachmentsFromUpdate();
 
-            RefreshPrivacy();   // a new root's zone is looked at before anything of the others is sent to it (ADR 0049 point 1)
+            SettlePrivacy(arriving: true);   // a new root's zone is looked at before anything of the others is sent to it, and what its viewer saw from next door and may not see from here is killed (ADR 0049 points 1, 4)
             List<ScenePresence> AnimAgents = m_scene.GetScenePresences();
             foreach (ScenePresence p in AnimAgents)
             {
@@ -1577,10 +1578,15 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
-        private void ClearSceneView()
+        /// <param name="killedAs">The local id under which every viewer here was sent this avatar's kill, or 0 when none was.</param>
+        private void ClearSceneView(uint killedAs = 0)
         {
             foreach (ScenePresence sp in Scene.GetScenePresences())
+            {
                 sp.SceneView.ClearFromScene(this);
+                if (killedAs != 0)
+                    sp.SceneView.ForgetDrawn(killedAs);
+            }
             SceneView.ClearScene();
         }
 
@@ -5253,15 +5259,16 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.Error("[SCENE PRESENCE]: ChildAgentPositionUpdate is NOT child agent - refused.");
                 return;
             }
+            // The zone the root region says its avatar is in (ADR 0049 point 6): none is the open zone, as an update of a region of the previous minor says.
+            PrivacyRecord reported = PrivacyRecord.FromReport(cAgentData.ParcelPrivacy);
             if (IsInTransit)
             {
+                ReportPrivacy(reported);   // the region entered may tell it before this region has ended its part of the crossing, and tells it once
                 m_log.Info("[SCENE PRESENCE]: ChildAgentPositionUpdate while in transit - ignored.");
                 return;
             }
 
-            // The zone the root region says its avatar is in (ADR 0049 point 6): none is the open zone, as an update of a region of the previous minor says. A change is applied at once: this region shows
-            // the viewer what its zone allows from this moment.
-            ReportPrivacy(cAgentData.ParcelPrivacy == null ? null : PrivacyRecord.FromReport(cAgentData.ParcelPrivacy));
+            bool seated = false;
             if (cAgentData.Position != NO_POSITION) // if valid, use it.
             {
                 lock (m_posInfo)
@@ -5272,14 +5279,21 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         m_log.InfoFormat("[SCENE PRESENCE]: ChildAgentPositionUpdate move to {0} refused for agent already sitting at {1}.",
                                         cAgentData.Position.ToString(), cAgentData.Position.ToString());
-                        return;
+                        seated = true;
                     }
-                    AbsolutePosition = new Vector3(cAgentData.Position.X + shiftx, cAgentData.Position.Y + shifty, cAgentData.Position.Z);
+                    else
+                        AbsolutePosition = new Vector3(cAgentData.Position.X + shiftx, cAgentData.Position.Y + shifty, cAgentData.Position.Z);
                 }
+            }
+            if (seated)
+            {
+                ReportPrivacy(reported);   // outside the position's lock: it sends to viewers
+                return;
             }
 
             // Do this after updating the position!
             m_DrawDistance = cAgentData.Far;    // update the SP draw distance *before* checking culling
+            ReportPrivacy(reported);    // a change of zone is applied at once, from where the avatar is now: this region shows the viewer what its zone allows from this moment
             if (m_sceneView != null && m_sceneView.UseCulling)
             {
                 //Check for things that may have just entered the draw distance of the user
@@ -5875,7 +5889,7 @@ namespace Halcyon.Region.Framework.Scenes
             
             m_closed = true;
 
-            ClearSceneView();
+            ClearSceneView(m_localId);
             SceneView.ClearAllTracking();
             m_sceneView = null; // free the reference
             m_controllingClient = null;

@@ -143,6 +143,15 @@ namespace Halcyon.Region.Framework.Interfaces
         void ShowAfterPrivacyChange(ScenePresence avatar);
 
         /// <summary>
+        /// Whether this region has sent this viewer <paramref name="avatar"/>'s full update and no kill since: the viewer has the avatar drawn from this region, or had it until the next region took it over. An avatar that
+        /// left the region goes on being drawn by the viewers here until the region entered shows it, or a kill comes. <paramref name="current"/> is false when it was sent under a local id the avatar no longer has.
+        /// </summary>
+        bool HasDrawn(ScenePresence avatar, out bool current);
+
+        /// <summary>The viewer was sent the kill of an avatar by another way than <see cref="HideAvatar"/>: it is drawn no more.</summary>
+        void ForgetDrawn(uint localId);
+
+        /// <summary>
         /// Tell *ALL* agents about this agent
         /// </summary>
         void SendInitialFullUpdateToAllClients();

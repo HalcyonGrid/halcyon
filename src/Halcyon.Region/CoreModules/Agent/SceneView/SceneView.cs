@@ -144,6 +144,9 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
         private List<UUID> m_presencesInView = new List<UUID>();
         // Raised by every hide (ADR 0049 point 4): a send that checked the rule and queued its update while a hide went by looks again once it is done, and takes back what it queued.
         private int m_hideEpoch;
+        // The avatars this region sent the viewer and did not kill since, with the local id each was sent under (HasDrawn). Not m_presencesInView, which the draw distance's check starts again from nothing whenever an
+        // avatar comes or goes: what the viewer has drawn does not change with that.
+        private readonly Dictionary<UUID, uint> m_drawn = new Dictionary<UUID, uint>();
         private bool[,] m_TerrainCulling = new bool[16, 16];
 
         public bool UseCulling { get; set; }
@@ -296,6 +299,11 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
 
             // The avatar's id and every prim of its attachments (a viewer kills an avatar's attachments with it, and an explicit kill also clears its cache): a HUD was never sent to anyone else.
             List<uint> ids = new List<uint> { avatar.LocalId };
+            lock (m_drawn)
+            {
+                if (m_drawn.Remove(avatar.UUID, out uint sentUnder) && sentUnder != avatar.LocalId)
+                    ids.Add(sentUnder);   // the avatar came back as a root with a new id since
+            }
             foreach (SceneObjectGroup attachment in avatar.GetAttachments())
             {
                 if (attachment.IsAttachedHUD)
@@ -332,6 +340,39 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                 return;
 
             SendPresenceToUs(avatar);
+        }
+
+        private void NoteDrawn(ScenePresence avatar)
+        {
+            if (m_presence.IsHeld)
+                return;   // sent to the region's stand-in, so to no viewer
+            lock (m_drawn)
+                m_drawn[avatar.UUID] = avatar.LocalId;
+        }
+
+        public bool HasDrawn(ScenePresence avatar, out bool current)
+        {
+            lock (m_drawn)
+            {
+                bool drawn = m_drawn.TryGetValue(avatar.UUID, out uint sentUnder);
+                current = drawn && sentUnder == avatar.LocalId;
+                return drawn;
+            }
+        }
+
+        public void ForgetDrawn(uint localId)
+        {
+            lock (m_drawn)
+            {
+                foreach (KeyValuePair<UUID, uint> drawn in m_drawn)
+                {
+                    if (drawn.Value == localId)
+                    {
+                        m_drawn.Remove(drawn.Key);
+                        return;
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -421,6 +462,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             if (!ParcelPrivacy.MaySee(otherClient, m_presence))
                 return;   // the other viewer may not see this avatar (ADR 0049 point 2)
 
+            observerView?.NoteDrawn(m_presence);
             //if (ShowEntityToClient(otherClient.AbsolutePosition, m_presence))
                 m_presence.SendAvatarData(otherClient.ControllingClient, false);
             observerView?.ThinkAgainIfAHideWentBy(epoch, m_presence);

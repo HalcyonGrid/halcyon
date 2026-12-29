@@ -4311,6 +4311,8 @@ namespace Halcyon.Region.Framework.Scenes
                         //be seen by the SP. Kill it
                         m_log.DebugFormat("[SCENE]: Sending kill for {0} to {1}", localID, client.Name);
                         client.ControllingClient.SendKillObject(m_regionHandle, localID);
+                        if (part == null)
+                            client.SceneView?.ForgetDrawn(localID);
                     }
 
                 });
@@ -5155,6 +5157,8 @@ namespace Halcyon.Region.Framework.Scenes
                 // Not Implemented:
                 //TODO: Do we need to pass the message on to one of our neighbors?
             }
+            else
+                childAgentUpdate.ReportPrivacyAheadOfTheHandOff(PrivacyRecord.FromReport(cAgentData.ParcelPrivacy), cAgentData.RegionHandle);
 
             return true;
         }
@@ -7501,6 +7505,12 @@ namespace Halcyon.Region.Framework.Scenes
         internal bool AvatarIsInTransit(UUID uuid)
         {
             return m_transitController?.AvatarIsInTransit(uuid) ?? false;
+        }
+
+        /// <summary>Whether the avatar is on its way out of this region to the one of this handle.</summary>
+        internal bool AvatarIsInTransitTo(UUID uuid, ulong regionHandle)
+        {
+            return m_transitController?.AvatarIsInTransitTo(uuid, regionHandle) ?? false;
         }
 
         internal bool AvatarIsInTransitOnPrim(UUID uuid)

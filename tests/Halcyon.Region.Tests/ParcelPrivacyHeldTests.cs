@@ -141,5 +141,36 @@ namespace Halcyon.Region.Tests
             Assert.That(m_client.AvatarDataSentOf(m_outside.Id), Is.EqualTo(0), "the avatar's viewer is not sent the avatars outside the parcel");
             Assert.That(m_client.AvatarDataSentOf(m_inside.Id), Is.EqualTo(1), "it is sent the avatar on its parcel");
         }
+
+        [Test]
+        public void AHoldOnAClosedParcelTellsTheNeighboursTheZoneAtOnceSoThatTheRegionLeftHidesTheRider()
+        {
+            List<AgentPosition> told = new List<AgentPosition>();
+            m_scene.OutgoingChildAgentUpdateForTest = (update, presence) =>
+            {
+                if (presence.UUID == m_client.AgentId)
+                    told.Add(update);
+            };
+
+            Accept(5);
+
+            Assert.That(told.Count, Is.EqualTo(1));
+            Assert.That(told[0].ParcelPrivacy?.Zone, Is.EqualTo(m_world.Land.GetLandObject(60f, 128f).landData.GlobalID));
+        }
+
+        [Test]
+        public void TheTakeoverOnAClosedParcelHidesTheAvatarsTheViewerSawFromNextDoor()
+        {
+            m_rider.SceneView.SendPresenceToUs(m_outside.Presence);
+            Assert.That(m_client.AvatarDataSentOf(m_outside.Id), Is.EqualTo(1), "the setup: the open child agent is shown the avatar outside the parcel");
+            Accept(5);
+
+            m_client.RaiseCompleteMovement();
+            WaitFor(() => m_client.AvatarDataSentOf(m_inside.Id) > 0);
+            Thread.Sleep(100);
+
+            Assert.That(m_client.WireOf(m_outside.LocalId).Last().Kind, Is.EqualTo("Kill"), "the avatar on the closed parcel does not go on drawing the one outside");
+            Assert.That(m_client.WireOf(m_inside.LocalId).Last().Kind, Is.Not.EqualTo("Kill"));
+        }
     }
 }

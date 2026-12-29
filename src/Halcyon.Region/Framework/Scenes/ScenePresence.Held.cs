@@ -555,6 +555,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             // Shown to the other viewers as any root (the avatar's own client is the stand-in: nothing reaches its viewer, ADR 0048 context, viewers point 6).
             AgentInRegion = AgentInRegionFlags.FullyInRegion;
+            SettlePrivacy(arriving: true);   // the region left is told the zone now, not at the takeover: the viewers there still have the avatar drawn
             SceneView.SendInitialFullUpdateToAllClients();
             SendAnimPack();
         }
@@ -745,6 +746,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             // What the scene view sent to the stand-in was sent to nobody: the viewer is sent the scene from the start.
             ClearSceneView();
+            SettlePrivacy(arriving: true);   // the viewer still has what it saw from next door before the hold: what the avatar's zone hides is killed
             m_scene.EventManager.TriggerOnMakeRootAgent(this);   // the modules that keep a root's viewer (neighbours' child agents, wind, the map, offline messages) learn of it now, with its viewer
 
             viewer.MoveAgentIntoRegion(m_regionInfo, AbsolutePosition, Velocity);
@@ -915,7 +917,7 @@ namespace Halcyon.Region.Framework.Scenes
                 // No module was told of a root at the hold (OnMakeRootAgent waits for the takeover), so none is told of a child, and nothing announces a leave. Only what recorded the location the hold reported
                 // forgets it, so that a later arrival here is reported again; the region left states its own (it keeps the avatar).
                 m_scene.ForgetRootAgentScene(UUID);
-                ClearSceneView();
+                ClearSceneView(m_localId);
 
                 if (viewer == null)
                 {
@@ -927,6 +929,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
+            SettlePrivacy();
             foreach (GridInstantMessage im in kept)
                 viewer.SendInstantMessage(im);
 
@@ -1267,7 +1270,7 @@ namespace Halcyon.Region.Framework.Scenes
                 if (!IsBot)
                     m_scene.CommsManager.UserService.UnmakeLocalUser(m_uuid);
                 m_scene.ForgetRootAgentScene(UUID);
-                ClearSceneView();
+                ClearSceneView(m_localId);
 
                 // What went with the entry is the region entered's now; a message that reached the stand-in after it was copied is not lost with it.
                 foreach (GridInstantMessage im in kept)
@@ -1280,6 +1283,8 @@ namespace Halcyon.Region.Framework.Scenes
             m_log.InfoFormat("[CROSSING]: {0} went on with its vehicle: {1}", UUID, viewer != null ? "a child here again, holding the viewer's circuit" : "no circuit of the viewer here: the presence is removed");
             if (viewer == null)
                 m_scene.RemoveClient(UUID);
+            else
+                SettlePrivacy();
         }
 
         /// <summary>
