@@ -89,7 +89,7 @@ namespace Halcyon.Region.Framework.Scenes
             FlushPendingAssetUpdates();
             bool persisted = PerformBackup(true);
             PerformCleanup();
-            SendReturnGridMessages();
+            SendReturnGridMessages(false);
             return persisted;
         }
 

@@ -359,6 +359,25 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
+        /// <summary>The region sends its last notices as it stops, and closes its modules right after.</summary>
+        [Test]
+        public void AMessageBeingStoredWhenTheModuleClosesIsStored()
+        {
+            StartService();
+            bool answered = false;
+            m_http.RespondAsync = async (seen, cancel) =>
+            {
+                await Task.Delay(300, cancel);
+                answered = true;
+                return (HttpStatusCode.OK, "{\"stored\":true,\"id\":3}");
+            };
+
+            m_transfer.Undelivered(Im(UUID.Zero, UUID.Random(), "Your object Chair was returned", (byte)InstantMessageDialog.MessageFromObject));
+            m_module.Close();
+
+            Assert.That(answered, Is.True);
+        }
+
         [Test]
         public async Task AFailedCallIsOneWarningWithTheAgentAndTheTypeNeverTheUrlOrTheTokenAndTheSenderIsToldNotSaved()
         {

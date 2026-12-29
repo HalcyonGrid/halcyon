@@ -81,7 +81,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         private LegacyOfflineClient m_legacy;
         private bool m_ampersandAsEntity;
         private IMessageTransferModule m_transfer;
-        private readonly ConcurrentDictionary<Task, byte> m_running = new ConcurrentDictionary<Task, byte>();
+        private readonly ConcurrentDictionary<Task, bool> m_running = new ConcurrentDictionary<Task, bool>();   // true: it stores a message, which the module waits for when it closes
         private readonly RootWaiters m_rootWaiters = new RootWaiters();
         // One retrieval at a time for a client: a repeated packet while one is in flight does nothing. The value is the client, so a new login of the same agent (another client) is served.
         private readonly ConcurrentDictionary<UUID, IClientAPI> m_retrieving = new ConcurrentDictionary<UUID, IClientAPI>();
@@ -287,8 +287,24 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 m_capsHooks.Clear();
             }
 
+            WaitForStores();
             m_service?.Dispose();
             m_legacy?.Dispose();
+        }
+
+        /// <summary>A region that stops sends its last messages just before this (the notices of returned objects), so what is being stored gets the time one call may take.</summary>
+        private void WaitForStores()
+        {
+            Task[] stores = m_running.Where(r => r.Value).Select(r => r.Key).ToArray();
+            try
+            {
+                if (!Task.WaitAll(stores, ServiceTimeout))
+                    m_log.WarnFormat("{0} {1} offline messages were still being stored when the region stopped.", Tag, stores.Count(s => !s.IsCompleted));
+            }
+            catch (AggregateException)
+            {
+                // Each task logs its own failure.
+            }
         }
 
         private void OnMakeRootAgent(ScenePresence presence)
@@ -451,9 +467,9 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
         // ---- tracking what is running (for an orderly stop and for tests) ----
 
-        internal void Track(Task task)
+        internal void Track(Task task, bool stores = false)
         {
-            m_running[task] = 0;
+            m_running[task] = stores;
             task.ContinueWith(t =>
             {
                 // Nothing awaits a tracked task, so its failure is observed here: once, by the type of the exception, never its text. (Logged before it counts as finished.)
@@ -1032,9 +1048,9 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             }
 
             if (m_kind == Kind.Service && IsStoredByTheService(im))
-                Track(ChainStore(im));
+                Track(ChainStore(im), stores: true);
             else if (m_kind == Kind.Legacy && IsStoredByThePage(im))
-                Track(StoreInPageAsync(im));
+                Track(StoreInPageAsync(im), stores: true);
         }
 
         /// <summary>
@@ -1044,9 +1060,9 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         private void HeldMessageToStore(GridInstantMessage im)
         {
             if (m_kind == Kind.Service && IsStoredByTheService(im))
-                Track(ChainStore(im, tellTheSender: false));
+                Track(ChainStore(im, tellTheSender: false), stores: true);
             else if (m_kind == Kind.Legacy && IsStoredByThePage(im))
-                Track(StoreInPageAsync(im, tellTheSender: false));
+                Track(StoreInPageAsync(im, tellTheSender: false), stores: true);
         }
 
         /// <summary>

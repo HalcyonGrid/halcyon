@@ -65,6 +65,10 @@ Order of the checks: the list and the sizes (no database), the sender's hour (a 
 **A region's own messages** ("your object was returned") carry the empty id as their sender, in every region of the grid. The hourly limit does not count them, since it would be one limit for the whole grid. The limit for one recipient
 holds: an owner who is away is told of the first `max_per_sender_per_agent` messages about returns, and the region logs each later one as not kept. The returned objects are in the owner's Lost And Found folder either way.
 
+A region sends each owner few of them. It tells the first return at once and collects those that follow for 5 minutes, then for 10, 20, 40 and at most 60 minutes while returns go on; when none has come for a while, the next is told at once again. One
+message holds everything collected: how many objects, and for each reason the place of the first and the names of the objects, each name once with its number. What does not fit in 1000 bytes is counted as "and N more". What a region has collected is in
+its memory only: it is sent when the region stops, and lost if the region crashes (the message, not the objects).
+
 **Making room.** The messages fall in three classes: *plain* (`MessageFromAgent`), *object* (`MessageFromObject`) and *system* (friend and inventory offers and answers, `TaskInventoryOffered`, group invitation, group notice).
 
 - A **system** message is refused (`mailbox_full`) when the recipient already holds `max_per_agent / 2` of them (at least one), full box or not. So a crowd of throwaway senders can neither fill a mailbox with friend

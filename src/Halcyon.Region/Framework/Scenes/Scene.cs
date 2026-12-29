@@ -207,7 +207,7 @@ namespace Halcyon.Region.Framework.Scenes
         private int m_incrementsof15seconds = 0;
         private volatile bool m_backingup = false;
 
-        private Dictionary<UUID, ReturnInfo> m_returns = new Dictionary<UUID, ReturnInfo>();
+        private readonly ReturnNotices m_returns = new ReturnNotices();
 
         protected ModuleLoader m_moduleLoader;
         protected StorageManager m_storageManager;
@@ -1757,29 +1757,6 @@ namespace Halcyon.Region.Framework.Scenes
             ForEachScenePresence(delegate(ScenePresence presence) { whatToDo(presence); });
         }
 
-        private void AddGridReturnNotificationForUser(UUID userId, int count, Vector3 location, string objectName, string reason)
-        {
-            lock (m_returns)
-            {
-                ReturnInfo retInfo = null;
-                if (m_returns.TryGetValue(userId, out retInfo))
-                {
-                    retInfo.count++;
-                }
-                else
-                {
-                    retInfo = new ReturnInfo();
-                    retInfo.count = 1;
-                    retInfo.location = location;
-                    retInfo.objectName = objectName;
-                    retInfo.reason = reason;
-
-                    m_returns.Add(userId, retInfo);
-                }
-            }
-        }
-
-
         private void RemoveSinglePotentialReturnWorker(SceneObjectGroup group)
         {
             //find the index
@@ -2023,42 +2000,42 @@ namespace Halcyon.Region.Framework.Scenes
                 DeRezObject(null, group.RootPart.LocalId, group.RootPart.GroupID, DeRezAction.Return, UUID.Zero);
 
                 UUID NotifyID = (group.OwnerID == group.GroupID) ? group.RootPart.LastOwnerID : group.OwnerID;
-                this.AddGridReturnNotificationForUser(NotifyID, 1, group.AbsolutePosition, group.Name, "parcel auto return");
+                AddReturn(NotifyID, group.Name, group.AbsolutePosition, "parcel auto return");
             }
         }
 
-        private void SendReturnGridMessages()
+        /// <summary>Tells owners of the objects returned to them (<see cref="ReturnNotices"/>).</summary>
+        /// <param name="all">Also what is still being collected, and waits a little until the messages are handed over: the region stops.</param>
+        private void SendReturnGridMessages(bool all)
         {
-            lock (m_returns)
+            IMessageTransferModule transfer = null;
+            List<Task> sends = new List<Task>();
+            foreach (KeyValuePair<UUID, string> each in m_returns.Take(RegionInfo.RegionName, all))
             {
-                foreach (KeyValuePair<UUID, ReturnInfo> ret in m_returns)
-                {
-                    UUID transaction = UUID.Random();
+                transfer = transfer ?? RequestModuleInterface<IMessageTransferModule>();
+                if (transfer == null) return;
 
-                    GridInstantMessage msg = new GridInstantMessage();
-                    msg.fromAgentID = new Guid(UUID.Zero.ToString()); // From server
-                    msg.toAgentID = new Guid(ret.Key.ToString());
-                    msg.imSessionID = new Guid(transaction.ToString());
-                    msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
-                    msg.fromAgentName = "Server";
-                    msg.dialog = (byte)19; // Object msg
-                    msg.fromGroup = false;
-                    msg.offline = (byte)1; //yes, store for fetching missed IMs on login
-                    msg.ParentEstateID = RegionInfo.EstateSettings.ParentEstateID;
-                    msg.Position = Vector3.Zero;
-                    msg.RegionID = RegionInfo.RegionID.Guid;
-                    msg.binaryBucket = new byte[0];
-                    if (ret.Value.count > 1)
-                        msg.message = string.Format("Your {0} objects were returned from {1} in region {2} due to {3}", ret.Value.count, ret.Value.location.ToString(), RegionInfo.RegionName, ret.Value.reason);
-                    else
-                        msg.message = string.Format("Your object {0} was returned from {1} in region {2} due to {3}", ret.Value.objectName, ret.Value.location.ToString(), RegionInfo.RegionName, ret.Value.reason);
-
-                    IMessageTransferModule tr = RequestModuleInterface<IMessageTransferModule>();
-                    if (tr != null)
-                        tr.SendInstantMessage(msg, delegate(bool success) { });
-                }
-                m_returns.Clear();
+                GridInstantMessage msg = new GridInstantMessage();
+                msg.fromAgentID = Guid.Empty; // From server
+                msg.toAgentID = each.Key.Guid;
+                msg.imSessionID = Guid.NewGuid();
+                msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
+                msg.fromAgentName = "Server";
+                msg.dialog = (byte)19; // Object msg
+                msg.fromGroup = false;
+                msg.offline = (byte)1; //yes, store for fetching missed IMs on login
+                msg.ParentEstateID = RegionInfo.EstateSettings.ParentEstateID;
+                msg.Position = Vector3.Zero;
+                msg.RegionID = RegionInfo.RegionID.Guid;
+                msg.binaryBucket = new byte[0];
+                msg.message = each.Value;
+                TaskCompletionSource sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                sends.Add(sent.Task);
+                transfer.SendInstantMessage(msg, delegate(bool success) { sent.TrySetResult(); });
             }
+
+            if (all && !Task.WaitAll(sends.ToArray(), TimeSpan.FromSeconds(5)))
+                m_log.WarnFormat("[SCENE]: {0} messages about returned objects were not handed over within 5 seconds.", sends.FindAll(s => !s.IsCompleted).Count);
         }
 
         /// <summary>
@@ -2078,7 +2055,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 // Now check for temp objects and auto-return
                 this.PerformCleanup();
-                this.SendReturnGridMessages();
+                this.SendReturnGridMessages(forceBackup);
             }
             finally
             {
@@ -2093,24 +2070,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void AddReturn(UUID agentID, string objectName, Vector3 location, string reason)
         {
-            lock (m_returns)
-            {
-                if (m_returns.ContainsKey(agentID))
-                {
-                    ReturnInfo info = m_returns[agentID];
-                    info.count++;
-                    m_returns[agentID] = info;
-                }
-                else
-                {
-                    ReturnInfo info = new ReturnInfo();
-                    info.count = 1;
-                    info.objectName = objectName;
-                    info.location = location;
-                    info.reason = reason;
-                    m_returns[agentID] = info;
-                }
-            }
+            m_returns.Add(agentID, objectName, location, reason);
         }
 
         #endregion

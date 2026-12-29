@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Net;
 using System.Reflection;
@@ -91,17 +90,7 @@ namespace Halcyon.Region.Tests
         private Dictionary<UUID, int> Returns()
         {
             FieldInfo field = typeof(Scene).GetField("m_returns", BindingFlags.Instance | BindingFlags.NonPublic);
-            IDictionary returns = (IDictionary)field.GetValue(m_scene);
-            Dictionary<UUID, int> result = new Dictionary<UUID, int>();
-            lock (returns)
-            {
-                foreach (DictionaryEntry e in returns)
-                {
-                    object info = e.Value;
-                    result[(UUID)e.Key] = (int)info.GetType().GetField("count").GetValue(info);
-                }
-            }
-            return result;
+            return ((ReturnNotices)field.GetValue(m_scene)).Waiting();
         }
 
         private static bool Gone(SceneObjectGroup group)
@@ -325,6 +314,41 @@ namespace Halcyon.Region.Tests
                 Assert.That(p.Y, Is.InRange(0f, 256f));
             }
             Assert.That(m_begun, Is.EqualTo(0));
+        }
+
+        /// <summary>The first return is told at the next backup, those that follow are collected, and a region that stops tells the rest and waits until the message is handed over.</summary>
+        [Test]
+        public void ReturnsAreToldInBatchesAndTheRestWhenTheRegionStops()
+        {
+            List<string> told = new List<string>();
+            IMessageTransferModule transfer = Substitute.For<IMessageTransferModule>();
+            transfer.When(t => t.SendInstantMessage(Arg.Any<GridInstantMessage>(), Arg.Any<MessageResultNotification>())).Do(call =>
+            {
+                GridInstantMessage message = call.Arg<GridInstantMessage>();
+                MessageResultNotification result = call.Arg<MessageResultNotification>();
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    Thread.Sleep(200);
+                    lock (told) told.Add(message.message);
+                    result(true);
+                });
+            });
+            m_scene.RegisterModuleInterface<IMessageTransferModule>(transfer);
+
+            m_scene.AddReturn(m_owner, "Chair", new Vector3(1f, 2f, 3f), "parcel auto return");
+            m_scene.Backup(false);
+            for (int i = 0; i < 3; i++) m_scene.AddReturn(m_owner, "Lamp", new Vector3(1f, 2f, 3f), "parcel auto return");
+            m_scene.Backup(false);
+            Assert.That(Returns()[m_owner], Is.EqualTo(3), "collected");
+
+            m_scene.Backup(true);
+
+            lock (told)
+            {
+                Assert.That(told, Has.Count.EqualTo(2));
+                Assert.That(told, Has.Some.StartsWith("Your object Chair was returned"));
+                Assert.That(told, Has.Some.StartsWith("Your 3 objects were returned").And.Some.EndsWith("3 x Lamp"));
+            }
         }
 
         [Test]
