@@ -39,14 +39,16 @@ namespace Halcyon.Physics.Tests
             for (int i = 0; i < 60; i++)
             {
                 Vector3 at = new Vector3(100f + (float)random.NextDouble() * 2f, 100f + (float)random.NextDouble() * 2f, 21f + 0.7f * i);
-                BodyCreationSettings settings = new BodyCreationSettings(new BoxShape(new Vector3(0.25f)), at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+                using BoxShape box = new BoxShape(new Vector3(0.25f));
+                using BodyCreationSettings settings = new BodyCreationSettings(box, at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
                 boxes.Add(world.Bodies.CreateAndAddBody(settings, Activation.Activate));
             }
 
+            using Shape capsule = JoltWorld.CreateUprightCapsule(0.5f, 0.2f);
             CharacterVirtualSettings character = new CharacterVirtualSettings
             {
                 Up = Vector3.UnitZ,
-                Shape = JoltWorld.CreateUprightCapsule(0.5f, 0.2f),
+                Shape = capsule,
                 MaxSlopeAngle = 1.1f,
                 CharacterPadding = 0.02f,
             };
@@ -139,14 +141,16 @@ namespace Halcyon.Physics.Tests
             for (int i = 0; i < 60; i++)
             {
                 Vector3 at = new Vector3(100f + (float)random.NextDouble() * 2f, 100f + (float)random.NextDouble() * 2f, 21f + 0.7f * i);
-                BodyCreationSettings settings = new BodyCreationSettings(new BoxShape(new Vector3(0.25f)), at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+                using BoxShape box = new BoxShape(new Vector3(0.25f));
+                using BodyCreationSettings settings = new BodyCreationSettings(box, at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
                 boxes.Add(world.Bodies.CreateAndAddBody(settings, Activation.Activate));
             }
 
+            using Shape capsule = JoltWorld.CreateUprightCapsule(0.5f, 0.2f);
             CharacterVirtualSettings character = new CharacterVirtualSettings
             {
                 Up = Vector3.UnitZ,
-                Shape = JoltWorld.CreateUprightCapsule(0.5f, 0.2f),
+                Shape = capsule,
                 MaxSlopeAngle = 1.1f,
                 CharacterPadding = 0.02f,
             };
@@ -212,7 +216,8 @@ namespace Halcyon.Physics.Tests
                     for (int i = 0; i < boxes; i++)
                     {
                         Vector3 at = new Vector3(60f + 8f * (i % 20) + (float)random.NextDouble(), 60f + 8f * ((i / 20) % 20) + (float)random.NextDouble(), 20.3f + 0.55f * (i / 400) + 1f * (i % 3));
-                        BodyCreationSettings settings = new BodyCreationSettings(new BoxShape(new Vector3(0.25f)), at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+                        using BoxShape box = new BoxShape(new Vector3(0.25f));
+                        using BodyCreationSettings settings = new BodyCreationSettings(box, at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
                         world.Bodies.CreateAndAddBody(settings, Activation.Activate);
                     }
 
@@ -261,7 +266,8 @@ namespace Halcyon.Physics.Tests
                         for (int i = 0; i < bodies; i++)
                         {
                             Vector3 at = new Vector3(60f + 8f * (i % 10) + (float)random.NextDouble(), 60f + 8f * (i / 10) + (float)random.NextDouble(), 20.3f + 1.1f * (i % 3));
-                            BodyCreationSettings settings = new BodyCreationSettings(new BoxShape(new Vector3(0.25f)), at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer) { AllowSleeping = false };
+                            using BoxShape box = new BoxShape(new Vector3(0.25f));
+                            using BodyCreationSettings settings = new BodyCreationSettings(box, at, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer) { AllowSleeping = false };
                             world.Bodies.CreateAndAddBody(settings, Activation.Activate);
                         }
 

@@ -57,6 +57,8 @@ namespace Halcyon.Physics.Tests.Spike79
                 id = Bodies.CreateAndAddBody(s, motion == MotionType.Dynamic ? Activation.Activate : Activation.DontActivate);
             }
 
+            GC.KeepAlive(shape);
+
             if (motion == MotionType.Dynamic)
             {
                 BodyLockInterface locks = World.System.BodyLockInterface;

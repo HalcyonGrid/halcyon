@@ -94,7 +94,7 @@ namespace Halcyon.Physics.Tests
 
         private BodyID Drop(Shape shape, Vector3 where)
         {
-            BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+            using BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
             // As physical prims will have it (use_ccd); without it a 1 cm box falls through the
             // ground, moving more than its own size in a step.
             settings.MotionQuality = MotionQuality.LinearCast;
@@ -103,7 +103,7 @@ namespace Halcyon.Physics.Tests
 
         private BodyID Place(Shape shape, Vector3 where)
         {
-            BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
+            using BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
             return m_world.Bodies.CreateAndAddBody(settings, Activation.DontActivate);
         }
 

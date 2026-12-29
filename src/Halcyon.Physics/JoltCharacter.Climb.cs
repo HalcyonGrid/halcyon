@@ -169,6 +169,7 @@ namespace Halcyon.Physics
             float halfHeight = this.CylinderHalfHeight;
             if (_climbCapsule == null || _climbCapsuleHalfHeight != halfHeight || _climbCapsuleRadius != _radius)
             {
+                _climbCapsule?.Dispose();
                 _climbCapsule = JoltWorld.CreateUprightCapsule(halfHeight, _radius);
                 _climbCapsuleHalfHeight = halfHeight;
                 _climbCapsuleRadius = _radius;

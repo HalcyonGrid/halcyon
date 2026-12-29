@@ -79,8 +79,9 @@ namespace Halcyon.Physics.Tests
 
         private BodyID AddBox(Vector3 position, float halfExtent, MotionType motion = MotionType.Dynamic)
         {
-            BodyCreationSettings settings = new BodyCreationSettings(
-                new BoxShape(new Vector3(halfExtent)), position, Quaternion.Identity, motion,
+            using BoxShape shape = new BoxShape(new Vector3(halfExtent));
+            using BodyCreationSettings settings = new BodyCreationSettings(
+                shape, position, Quaternion.Identity, motion,
                 motion == MotionType.Static ? JoltWorld.StaticLayer : JoltWorld.MovingLayer);
 
             return m_world.Bodies.CreateAndAddBody(settings, Activation.Activate);
@@ -334,11 +335,13 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void CompoundBodyWithTwoPartsRests()
         {
-            StaticCompoundShapeSettings compound = new StaticCompoundShapeSettings();
-            compound.AddShape(Vector3.Zero, Quaternion.Identity, new BoxShape(new Vector3(0.5f, 0.5f, 0.25f)), 1);
-            compound.AddShape(new Vector3(1f, 0f, 0f), Quaternion.Identity, new SphereShape(0.25f), 2);
+            using StaticCompoundShapeSettings compound = new StaticCompoundShapeSettings();
+            using BoxShape boxPart = new BoxShape(new Vector3(0.5f, 0.5f, 0.25f));
+            using SphereShape spherePart = new SphereShape(0.25f);
+            compound.AddShape(Vector3.Zero, Quaternion.Identity, boxPart, 1);
+            compound.AddShape(new Vector3(1f, 0f, 0f), Quaternion.Identity, spherePart, 2);
 
-            BodyCreationSettings settings = new BodyCreationSettings(
+            using BodyCreationSettings settings = new BodyCreationSettings(
                 compound, new Vector3(150f, 60f, Height(150f, 60f) + 5f), Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
             BodyID linkset = m_world.Bodies.CreateAndAddBody(settings, Activation.Activate);
 
@@ -353,8 +356,9 @@ namespace Halcyon.Physics.Tests
         {
             Vector3 centre = new Vector3(100f, 100f, Height(100f, 100f) + 3f);
 
-            BodyCreationSettings sensor = new BodyCreationSettings(
-                new BoxShape(new Vector3(2f)), centre, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
+            using BoxShape volume = new BoxShape(new Vector3(2f));
+            using BodyCreationSettings sensor = new BodyCreationSettings(
+                volume, centre, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
             sensor.IsSensor = true;
             BodyID sensorId = m_world.Bodies.CreateAndAddBody(sensor, Activation.DontActivate);
 
@@ -378,10 +382,11 @@ namespace Halcyon.Physics.Tests
         {
             const float halfHeight = 0.6f, radius = 0.3f;
 
+            using Shape capsule = JoltWorld.CreateUprightCapsule(halfHeight, radius);
             CharacterVirtualSettings settings = new CharacterVirtualSettings
             {
                 Up = Vector3.UnitZ,
-                Shape = JoltWorld.CreateUprightCapsule(halfHeight, radius),
+                Shape = capsule,
                 MaxSlopeAngle = MathF.PI / 4f,
                 Mass = 80f,
                 MaxStrength = 500f,
@@ -430,10 +435,11 @@ namespace Halcyon.Physics.Tests
             BodyID box = AddBox(where, 0.5f, MotionType.Static);
 
             List<CollideShapeResult> near = new List<CollideShapeResult>();
-            m_world.Overlap(new SphereShape(1f), where, Quaternion.Identity, near);
+            using SphereShape probe = new SphereShape(1f);
+            m_world.Overlap(probe, where, Quaternion.Identity, near);
 
             List<CollideShapeResult> far = new List<CollideShapeResult>();
-            m_world.Overlap(new SphereShape(1f), where + new Vector3(10f, 0f, 0f), Quaternion.Identity, far);
+            m_world.Overlap(probe, where + new Vector3(10f, 0f, 0f), Quaternion.Identity, far);
 
             Assert.That(near, Has.Count.GreaterThan(0));
             Assert.That(near.TrueForAll(hit => hit.BodyID2 == box), Is.True, "only the box is within a metre of that point");
@@ -446,7 +452,7 @@ namespace Halcyon.Physics.Tests
             // Guards JoltWorld.CastShape the way OverlapFindsWhatIsThere guards Overlap (ADR physics/0009 section 3): a capsule swept along +X at a box a known distance away
             // finds the box at the fraction of that distance, one swept past it (at another height, in the other direction, or too short to reach) finds nothing.
             Vector3 centre = new Vector3(40f, 200f, Height(40f, 200f) + 30f);
-            Shape capsule = JoltWorld.CreateUprightCapsule(0.5f, 0.2f);
+            using Shape capsule = JoltWorld.CreateUprightCapsule(0.5f, 0.2f);
             BodyID box = AddBox(centre + new Vector3(3f, 0f, 0f), 0.5f, MotionType.Static);     // its near face is 2.5 m from the capsule's axis
 
             List<ShapeCastResult> hits = new List<ShapeCastResult>();
@@ -478,8 +484,9 @@ namespace Halcyon.Physics.Tests
         private BodyID AddBarAndProbe(out Vector3 barCentre, out Shape probe, out Vector3 probeCentre)
         {
             barCentre = new Vector3(100f, 100f, Height(100f, 100f) + 30f);
-            BodyID bar = m_world.Bodies.CreateAndAddBody(
-                new BodyCreationSettings(new BoxShape(new Vector3(3f, 0.2f, 0.2f)), barCentre, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer), Activation.DontActivate);
+            using BoxShape shape = new BoxShape(new Vector3(3f, 0.2f, 0.2f));
+            using BodyCreationSettings settings = new BodyCreationSettings(shape, barCentre, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
+            BodyID bar = m_world.Bodies.CreateAndAddBody(settings, Activation.DontActivate);
             probe = new BoxShape(new Vector3(2f, 0.05f, 0.05f));
             probeCentre = barCentre + new Vector3(2.8f, 1.2f, 0f);
             return bar;
@@ -539,7 +546,8 @@ namespace Halcyon.Physics.Tests
                 Vector3 where = new Vector3(150f, 70f, Height(150f, 70f) - depth);
 
                 List<CollideShapeResult> hits = new List<CollideShapeResult>();
-                m_world.Overlap(new SphereShape(0.5f), where, Quaternion.Identity, hits);
+                using SphereShape sphere = new SphereShape(0.5f);
+                m_world.Overlap(sphere, where, Quaternion.Identity, hits);
 
                 bool touchesTerrain = depth > -0.5f && depth < 0.5f;
                 Assert.That(hits.Exists(hit => m_world.IsTerrain(hit.BodyID2)), Is.EqualTo(touchesTerrain),
@@ -550,8 +558,9 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void BodyUserDataRoundTrips()
         {
-            BodyCreationSettings settings = new BodyCreationSettings(
-                new BoxShape(new Vector3(0.5f)), new Vector3(10f, 10f, 100f), Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+            using BoxShape shape = new BoxShape(new Vector3(0.5f));
+            using BodyCreationSettings settings = new BodyCreationSettings(
+                shape, new Vector3(10f, 10f, 100f), Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
             settings.UserData = 0xC0FFEE;
 
             BodyID body = m_world.Bodies.CreateAndAddBody(settings, Activation.Activate);
@@ -564,15 +573,15 @@ namespace Halcyon.Physics.Tests
         {
             // Guards the P/Invokes in JoltWorld that the binding lacks: sub-shape count, user
             // data, and which sub-shape a ray hit's sub-shape id is in.
-            MutableCompoundShape compound;
-            using (MutableCompoundShapeSettings settings = new MutableCompoundShapeSettings())
-            {
-                compound = new MutableCompoundShape(settings);
-            }
+            using MutableCompoundShapeSettings settings = new MutableCompoundShapeSettings();
+            using MutableCompoundShape compound = new MutableCompoundShape(settings);
+            using BoxShape large = new BoxShape(new Vector3(0.5f));
+            using SphereShape sphere = new SphereShape(0.5f);
+            using BoxShape small = new BoxShape(new Vector3(0.25f));
 
-            compound.AddShape(new Vector3(-2f, 0f, 0f), Quaternion.Identity, new BoxShape(new Vector3(0.5f)), 111u);
-            compound.AddShape(new Vector3(2f, 0f, 0f), Quaternion.Identity, new SphereShape(0.5f), 222u);
-            compound.AddShape(new Vector3(0f, 0f, 2f), Quaternion.Identity, new BoxShape(new Vector3(0.25f)), 333u);
+            compound.AddShape(new Vector3(-2f, 0f, 0f), Quaternion.Identity, large, 111u);
+            compound.AddShape(new Vector3(2f, 0f, 0f), Quaternion.Identity, sphere, 222u);
+            compound.AddShape(new Vector3(0f, 0f, 2f), Quaternion.Identity, small, 333u);
 
             Assert.That(JoltWorld.GetCompoundSubShapeCount(compound), Is.EqualTo(3u));
             Assert.That(JoltWorld.GetCompoundSubShapeUserData(compound, 0), Is.EqualTo(111u));
@@ -584,8 +593,8 @@ namespace Halcyon.Physics.Tests
             Assert.That(JoltWorld.GetCompoundSubShapeUserData(compound, 0), Is.EqualTo(222u), "indexes shift down after a removal");
 
             Vector3 origin = new Vector3(60f, 60f, Height(60f, 60f) + 40f);
-            BodyID body = m_world.Bodies.CreateAndAddBody(
-                new BodyCreationSettings(compound, origin, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer), Activation.DontActivate);
+            using BodyCreationSettings creation = new BodyCreationSettings(compound, origin, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
+            BodyID body = m_world.Bodies.CreateAndAddBody(creation, Activation.DontActivate);
 
             // Down onto the sphere (now index 0), then onto the small box (index 1).
             List<RayHit> hits = new List<RayHit>();

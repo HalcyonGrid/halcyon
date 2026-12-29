@@ -51,6 +51,14 @@ namespace Halcyon.Physics
     ///   callbacks, where the old native filter shader's logic goes.
     /// - Not thread-safe by itself. The simulation thread owns it; other threads queue commands
     ///   for that thread, as the engine has always worked.
+    /// - An object of the binding (a shape, the settings of a shape or a body, a character) owns
+    ///   native memory that its finaliser frees, and the binding passes its handle to a native call
+    ///   without keeping the object alive: a garbage collection during the call may free what the
+    ///   call is using. So the code that makes one ends it, with a using that spans the calls it is
+    ///   passed to, or keeps it in a field and disposes it there; a method here that is lent one
+    ///   keeps it alive to the end of the call with GC.KeepAlive. Disposing gives up our reference
+    ///   only: Jolt counts references to a shape, and a body, a compound, a decorated shape and a
+    ///   character each hold their own.
     /// </remarks>
     public sealed class JoltWorld : IDisposable
     {
@@ -265,11 +273,11 @@ namespace Halcyon.Physics
                 }
             }
 
-            HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)padded);
-            HeightFieldShape shape = new HeightFieldShape(settings);
+            using HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)padded);
+            using HeightFieldShape shape = new HeightFieldShape(settings);
 
             Vector3 origin = new Vector3(-TerrainApron, -TerrainApron, 0f);
-            BodyCreationSettings body = new BodyCreationSettings(shape, origin, HeightFieldToWorld, MotionType.Static, StaticLayer);
+            using BodyCreationSettings body = new BodyCreationSettings(shape, origin, HeightFieldToWorld, MotionType.Static, StaticLayer);
 
             BodyID replacement = Bodies.CreateAndAddBody(body, Activation.DontActivate);
 
@@ -286,11 +294,12 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// A capsule standing upright in this Z-up world, for avatars.
+        /// A capsule standing upright in this Z-up world, for avatars. The caller disposes it.
         /// </summary>
         public static Shape CreateUprightCapsule(float halfHeightOfCylinder, float radius)
         {
-            return new RotatedTranslatedShape(Vector3.Zero, YUpToZUp, new CapsuleShape(halfHeightOfCylinder, radius));
+            using CapsuleShape capsule = new CapsuleShape(halfHeightOfCylinder, radius);
+            return new RotatedTranslatedShape(Vector3.Zero, YUpToZUp, capsule);
         }
 
         /// <summary>
@@ -399,6 +408,7 @@ namespace Halcyon.Physics
             // An ordinary System.Numerics transform, as JoltPhysicsSharp 2.25 and later take it. JoltPhysicsSharp 2.23 transposed the matrix on this call path (a pure translation ended up at
             // the origin), so a transpose was handed to it; OverlapFindsWhatIsThere fails if the binding changes this again.
             System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, transform, settings, Vector3.Zero, CollisionCollectorType.AllHit, results);
+            GC.KeepAlive(shape);
         }
 
         /// <summary>
@@ -425,7 +435,9 @@ namespace Halcyon.Physics
             // CastShapeFindsWhatIsInTheWayAtTheRightFraction fails if the binding changes this again.
             Vector3 offset = Vector3.Zero;
 
-            return System.NarrowPhaseQuery.CastShape(shape, ref transform, ref displacement, settings, ref offset, CollisionCollectorType.AllHitSorted, results);
+            bool hit = System.NarrowPhaseQuery.CastShape(shape, ref transform, ref displacement, settings, ref offset, CollisionCollectorType.AllHitSorted, results);
+            GC.KeepAlive(shape);
+            return hit;
         }
 
         // CompoundShape queries that JoltPhysicsSharp 2.23 does not wrap; libjoltc exports them.
@@ -442,7 +454,9 @@ namespace Halcyon.Physics
 
         public static uint GetCompoundSubShapeCount(CompoundShape compound)
         {
-            return JPH_CompoundShape_GetNumSubShapes(compound.Handle);
+            uint count = JPH_CompoundShape_GetNumSubShapes(compound.Handle);
+            GC.KeepAlive(compound);
+            return count;
         }
 
         /// <summary>The user data a sub-shape was added with.</summary>
@@ -453,6 +467,7 @@ namespace Halcyon.Physics
             Quaternion rotation;
             uint userData;
             JPH_CompoundShape_GetSubShape(compound.Handle, index, &subShape, &position, &rotation, &userData);
+            GC.KeepAlive(compound);
             return userData;
         }
 
@@ -462,7 +477,9 @@ namespace Halcyon.Physics
         public static unsafe uint GetCompoundSubShapeIndex(CompoundShape compound, uint subShapeID)
         {
             uint remainder;
-            return JPH_CompoundShape_GetSubShapeIndexFromID(compound.Handle, subShapeID, &remainder);
+            uint index = JPH_CompoundShape_GetSubShapeIndexFromID(compound.Handle, subShapeID, &remainder);
+            GC.KeepAlive(compound);
+            return index;
         }
 
         public void Dispose()

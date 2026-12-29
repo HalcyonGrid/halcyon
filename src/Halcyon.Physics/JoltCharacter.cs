@@ -696,7 +696,7 @@ namespace Halcyon.Physics
         private void CreateController()
         {
             float halfHeight = this.CylinderHalfHeight;
-            Shape capsule = JoltWorld.CreateUprightCapsule(halfHeight, _radius);
+            using Shape capsule = JoltWorld.CreateUprightCapsule(halfHeight, _radius);
 
             CharacterVirtualSettings settings = new CharacterVirtualSettings
             {
@@ -716,7 +716,7 @@ namespace Halcyon.Physics
             _character.OnContactAdded += OnControllerContact;
             _character.OnContactPersisted += OnControllerContact;
 
-            BodyCreationSettings inner = new BodyCreationSettings(capsule, PhysUtil.OmvVectorToJolt(_position), System.Numerics.Quaternion.Identity, MotionType.Kinematic, JoltWorld.MovingLayer);
+            using BodyCreationSettings inner = new BodyCreationSettings(capsule, PhysUtil.OmvVectorToJolt(_position), System.Numerics.Quaternion.Identity, MotionType.Kinematic, JoltWorld.MovingLayer);
             inner.UserData = BodyOwnerId;
             // A sleeping body would lose its contacts with volume-detect prims while the avatar stands in them.
             inner.AllowSleeping = false;
@@ -757,7 +757,7 @@ namespace Halcyon.Physics
 
         private void DoZDepenetration(bool inContact = false)
         {
-            Shape capsule = JoltWorld.CreateUprightCapsule(this.CylinderHalfHeight, _radius);
+            using Shape capsule = JoltWorld.CreateUprightCapsule(this.CylinderHalfHeight, _radius);
             float zdepen = inContact ? CalculateContactZOffset(_position, capsule) : CalculateDepenetrationZOffset(_position, capsule);
 
             if (zdepen > 0.0f)
@@ -2917,6 +2917,8 @@ namespace Halcyon.Physics
                 InformCollidersOfRemoval();
                 _scene.RemoveCharacterSync(this);
                 DestroyController();
+                _climbCapsule?.Dispose();
+                _climbCapsule = null;
                 _scene.UnregisterBody(this);
 
                 _disposed = true;
