@@ -4044,8 +4044,8 @@ namespace Halcyon.Physics
             _position = _position + (_velocity * (elapsed / 1000.0f));
             SetBodyPose();
 
-            EnsureObjectAboveGround();
-            if (TryRezDepenetrate() != PenetrationStatus.Ok)
+            PutArrivalOnTheGround();
+            if (TryRezDepenetrate(false) != PenetrationStatus.Ok)
             {
                 //back out we're slammed into something
                 _position = oldPos;

@@ -200,7 +200,7 @@ namespace Halcyon.Physics.Commands
                     rootPrim.SuspendPhysicsSync(_primaryShapeData.ObjectReceivedOn);
                 }
 
-                rootPrim.DynamicsPostcheck();
+                rootPrim.DynamicsPostcheck((_flags & JoltScene.AddPrimShapeFlags.FromCrossing) != 0);
 
                 rootPrim.SetInitialVelocities(rootVelocity, rootAngularVelocity);
 

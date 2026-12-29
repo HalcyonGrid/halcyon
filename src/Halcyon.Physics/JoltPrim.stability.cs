@@ -86,9 +86,13 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Tests for the violation of limits that can only be determined after the actor has been built
+        /// Tests for the violation of limits that can only be determined after the actor has been built, and sees to it that the actor does not start in the ground or in something else
         /// </summary>
-        internal void DynamicsPostcheck()
+        /// <param name="arrived">
+        /// Whether the object comes from a neighbour. It goes on from the pose it had there, on the ground as it was: it is moved only if it is in the ground here, and then onto it and no higher. Any other
+        /// object that touches the ground starts 0.1 m over it.
+        /// </param>
+        internal void DynamicsPostcheck(bool arrived = false)
         {
             if (HasDynActor && _isPhysical)
             {
@@ -97,9 +101,10 @@ namespace Halcyon.Physics
 
                 if (_isPhysical)    //the above can disable the physical flag, so recheck here
                 {
-                    EnsureObjectAboveGround();
+                    if (arrived) PutArrivalOnTheGround();
+                    else EnsureObjectAboveGround();
 
-                    PenetrationStatus penStatus = TryRezDepenetrate();
+                    PenetrationStatus penStatus = TryRezDepenetrate(!arrived);
 
                     switch (penStatus)
                     {
@@ -115,6 +120,12 @@ namespace Halcyon.Physics
                     }
                 }
             }
+        }
+
+        /// <summary>Puts an object that arrived in the ground on it (<see cref="KeepOutOfTheGround"/>); one that is only in contact with it stays where it is.</summary>
+        private void PutArrivalOnTheGround()
+        {
+            if (KeepOutOfTheGround()) _position = PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_body));
         }
 
         public float GetTerrainHeightAt(float x, float y)
@@ -276,15 +287,16 @@ namespace Halcyon.Physics
         /// Attempts to push an object up out of the ground to prevent
         /// physics explosions
         /// </summary>
+        /// <param name="ground">Whether the ground counts as something the object is in: not for one that arrived lying on it.</param>
         /// <returns></returns>
-        private PenetrationStatus TryRezDepenetrate()
+        private PenetrationStatus TryRezDepenetrate(bool ground)
         {
             const float PUSH_FACTOR_START = 0.01f;
             float pushFactor = PUSH_FACTOR_START;
             bool foundOverlap = false;
             bool foundCriticalOverlap = false;
 
-            RunDepenetrateCycle(ref pushFactor, ref foundOverlap, ref foundCriticalOverlap);
+            RunDepenetrateCycle(ground, ref pushFactor, ref foundOverlap, ref foundCriticalOverlap);
 
             if (!foundOverlap && !foundCriticalOverlap)
             {
@@ -299,7 +311,7 @@ namespace Halcyon.Physics
             return PenetrationStatus.AcceptablePenetration;
         }
 
-        private void RunDepenetrateCycle(ref float pushFactor, ref bool foundOverlap, ref bool foundCriticalOverlap)
+        private void RunDepenetrateCycle(bool ground, ref float pushFactor, ref bool foundOverlap, ref bool foundCriticalOverlap)
         {
             const int MAX_ITERATIONS = 6;
             const int MAX_OVERLAPS = 32;
@@ -327,7 +339,7 @@ namespace Halcyon.Physics
 
                 foreach (var oshape in overlapping)
                 {
-                    if (oshape.BodyID2 != _body)
+                    if (oshape.BodyID2 != _body && (ground || !_scene.World.IsTerrain(oshape.BodyID2)))
                     {
                         iterOverlaps++;
                         foundOverlap = true;
