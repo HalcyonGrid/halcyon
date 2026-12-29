@@ -778,9 +778,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return "Busy";
             }
 
+            sog.OriginalEnteringScenePosition = sog.AbsolutePosition;   // where it stood in the region left, for what arrives to be measured from
+
             if (message.Pos.HasValue)
             {
-                sog.OriginalEnteringScenePosition = sog.AbsolutePosition;
                 sog.AbsolutePosition = Util.GetValidRegionXYZ(message.Pos.Value);
             }
 

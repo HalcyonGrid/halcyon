@@ -236,6 +236,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     {
                         if (!isAttachment)
                         {
+                            sog.OriginalEnteringScenePosition = sog.AbsolutePosition;   // where it stood in the region left, for what arrives to be measured from
                             sog.OffsetForNewRegion(posInOtherRegion);
                         }
 

@@ -157,6 +157,18 @@ namespace Halcyon.Region.Framework.Scenes
         #region Entity Methods
 
         /// <summary>
+        /// The offset between the region an object left and this one, from where it stood there and where it stands here: a whole number of region widths on X and Y, and nothing on Z. The object also
+        /// takes a step as it crosses, which is its own movement and no part of the offset; a step is far shorter than half a region.
+        /// </summary>
+        private static Vector3 RegionOffset(Vector3 left, Vector3 arrived)
+        {
+            return new Vector3(
+                (float)Math.Round((arrived.X - left.X) / Constants.RegionSize) * Constants.RegionSize,
+                (float)Math.Round((arrived.Y - left.Y) / Constants.RegionSize) * Constants.RegionSize,
+                0f);
+        }
+
+        /// <summary>
         /// Add an object into the scene that has come from __storage__
         /// </summary>
         /// <param name="sceneObject"></param>
@@ -337,10 +349,8 @@ namespace Halcyon.Region.Framework.Scenes
                         {
                             if (!fromStorage)
                             {
-                                //Offset the initial position so that it is in the new region's coordinates
-                                // (only if we are actually crossing from a different region)
-                                Vector3 regionOffset = sceneObject.AbsolutePosition - sceneObject.OriginalEnteringScenePosition;
-                                sceneObject.RootPart.KeyframeAnimation.InitialPosition += regionOffset;
+                                // The initial position is put in this region's coordinates
+                                sceneObject.RootPart.KeyframeAnimation.InitialPosition += RegionOffset(sceneObject.OriginalEnteringScenePosition, sceneObject.AbsolutePosition);
                             }
 
                             sceneObject.AddKeyframedMotion(null, KeyframeAnimation.Commands.Play);
