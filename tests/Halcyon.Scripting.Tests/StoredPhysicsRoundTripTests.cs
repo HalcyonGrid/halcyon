@@ -286,7 +286,8 @@ namespace Halcyon.Scripting.Tests
                 Assert.That(Math.Abs((all[label].AbsolutePosition - starts[label]).X), Is.LessThan(0.5f), label + ": still out of the air");
             // the controls did what each object is for: the boat and the hovering object hung, the others moved
             Assert.That(Math.Abs((all["control/boat"].AbsolutePosition - starts["control/boat"]).Z), Is.LessThan(0.5f), "the boat hangs by llSetBuoyancy(1.0)");
-            Assert.That(Math.Abs((all["control/hover"].AbsolutePosition - starts["control/hover"]).Z), Is.LessThan(0.5f), "the object hovers by llSetForce");
+            // gravity has it for one step before the force does, so it starts at 0.14 m/s down, and only the air's buoyancy (0.02 m/s2) stops it, some 0.55 m lower
+            Assert.That(Math.Abs((all["control/hover"].AbsolutePosition - starts["control/hover"]).Z), Is.LessThan(1f), "the object hovers by llSetForce");
             Assert.That((all["control/vehicle"].AbsolutePosition - starts["control/vehicle"]).X, Is.GreaterThan(5f), "the vehicle's motor drives it");
             Assert.That((all["control/block"].AbsolutePosition - starts["control/block"]).Z, Is.LessThan(-20f), "the block falls");
         }

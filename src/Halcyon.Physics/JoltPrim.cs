@@ -173,6 +173,12 @@ namespace Halcyon.Physics
 
         private float _mass;
 
+        /// <summary><see cref="_mass"/> as other threads read it (<see cref="Mass"/>): the whole object's, also while its body is being made anew.</summary>
+        private volatile float _wholeMass;
+
+        /// <summary>The body is being made anew and not all of its parts are in it yet. Simulation thread only.</summary>
+        private bool _partsMissing;
+
         /// <summary>
         /// The mass of this prim's own shape at its own density (see <see cref="OwnMass"/>), set by <see cref="ComputeMassProperties"/> for the root and for every part in its compound.
         /// </summary>
@@ -356,28 +362,6 @@ namespace Halcyon.Physics
         internal LibreMetaverse.Vector3 MassSpaceInertiaTensor
         {
             get { return _massSpaceInertiaTensor; }
-        }
-
-        /// <summary>
-        /// Whether the body may fall asleep. PhysX's vehicles set a sleep threshold of zero to stay
-        /// awake; that is this, false.
-        /// </summary>
-        internal void SetAllowSleeping(bool allow)
-        {
-            if (!_hasBody) return;
-
-            BodyLockInterface locks = _scene.World.System.BodyLockInterface;
-            BodyLockWrite bodyLock;
-            locks.LockWrite(_body, out bodyLock);
-            try
-            {
-                if (bodyLock.Succeeded)
-                    bodyLock.Body.AllowSleeping = allow;
-            }
-            finally
-            {
-                locks.UnlockWrite(bodyLock);
-            }
         }
 
         private BodyInterface Bodies
@@ -632,6 +616,8 @@ namespace Halcyon.Physics
                 _hasBody = true;
                 _isSensor = false;
                 _dampingOff = false;   // a new body has Jolt's defaults
+                _bodyMaySleep = true;
+                _nowhereSteps = 0;
                 _scene.RegisterBody(this);
             }
             else
@@ -736,18 +722,23 @@ namespace Halcyon.Physics
                 _childShapes = new Dictionary<JoltPrim, RelatedShapes>();
             }
 
-            this.AssignActor(actor, shape, isPhysical, flags);     //reassign member vars and remove old actor if exists
-            
-            if (newChildShapes != null)
+            _partsMissing = newChildShapes.Count > 0;
+            try
             {
+                this.AssignActor(actor, shape, isPhysical, flags);     //reassign member vars and remove old actor if exists
+
                 foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in newChildShapes)
                 {
                     this.CombineChildShape(kvp.Value.ChildShape, kvp.Key, kvp.Key.Position, kvp.Key.Rotation, true);
                 }
-
-                UpdateMassAndInertia();
-                ReportLeftOutChildren();
             }
+            finally
+            {
+                _partsMissing = false;
+            }
+
+            UpdateMassAndInertia();
+            ReportLeftOutChildren();
 
             //make sure this is the last step so that all of our child shapes have been registered
             if (_properties.WantsCollisionNotification) this.EnableCollisionEventsSync();
@@ -1221,7 +1212,7 @@ namespace Halcyon.Physics
             { 
                 if (HasDynActor)
                 {
-                    return _mass;
+                    return _wholeMass;
                 }
                 else
                 {
@@ -1572,6 +1563,7 @@ namespace Halcyon.Physics
                 if (IsFreeDynamic && KeepOutOfTheGround()) isSleeping = false;
 
                 _wasSleeping = isSleeping;
+                if (!isSleeping) LetTheBodySleepIfItIsStill();
 
                 VelocityStatus velChanged;
                 LibreMetaverse.Vector3 posDiff;
@@ -2576,6 +2568,8 @@ namespace Halcyon.Physics
                 System.Numerics.Vector3 wouldHaveCentre;
                 if (!physical && ComputeMassProperties(out wouldHave, out wouldHaveCentre, true))
                     _mass = wouldHave.Mass;
+
+                if (!_partsMissing) _wholeMass = _mass;
             }
 
             _refusedSinceRecalc = null;
