@@ -77,6 +77,8 @@ A region is **restarted, never migrated**, and its residents lose it while it re
 
 Each region of 10.1.0 starts a job pool of its own for its physics and holds up to 8 threads for it (half the processors the process may use); they cost only their stacks when idle. A reverse proxy or a firewall that filters by method between regions must allow `PUT` on `/agent2/<agent id>/<region handle>/controls` and on `/object2/<object id>/<region handle>/scriptevents`, and `GET` and `DELETE` on `/agent2/<agent id>/<region handle>/crossing/...`. A region tells a map tile service what changed only with `[MapNotices] base_url` and a key set ([map-change-notices.md](map-change-notices.md)); it sends nothing otherwise.
 
+Scripts always cross with their object. Delete `[Startup] AllowScriptCrossing` from your settings: a region of 10.1.0 ignores it, whatever its value, and warns once.
+
 ### 5. While regions of the previous minor still run
 
 What a mixed window loses or shows differently is listed in [the release notes](release-notes/10.1.0.md#while-regions-of-the-previous-minor-still-run) ([ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) point 4). **A script that uses a name new in 10.1.0 does not compile on a 10.0.x region**, so it does not run there; it runs again on a 10.1.0 region. **An object saved by a 10.0.x region loses what that region does not know**: the time an item came to a prim, a prim's reflection probe, sit flags, damage and health, a timed entry of a parcel's pass or ban list; an avatar that crosses through such a region loses its animation overrides and its health. A parcel's privacy settings are not obeyed by a 10.0.x region. Keep the mixed window short, and move a region to 10.1.0 only after the services.

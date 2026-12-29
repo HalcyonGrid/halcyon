@@ -35,7 +35,7 @@ The time between steps 3 and 5, when the avatar's physics is suspended in the so
 
 An **object** (`Scene.CrossPrimGroupIntoNewRegion`, from `SceneObjectGroup.TestForAndBeginCrossing` when its physics reports it past the edge): the checks (`PrecheckCrossing`: every avatar sitting on it must be `Established` and
 have no connection still being made), the group is removed from the scene graph, **its seated avatars are marked in transit** (`BeginCrossSittingAvatars`), the group is sent to the neighbour with `SendCreateObject` (the
-`/object2/` interregion endpoint; scripts cross only when `[Startup] AllowScriptCrossing` is true, as in Second Life), and then each seated avatar goes through the avatar transit above as a **seated** avatar
+`/object2/` interregion endpoint; the object's scripts cross with it), and then each seated avatar goes through the avatar transit above as a **seated** avatar
 (`CrossSittingAgentToNewRegion`, with the object as `RideOnGroup`), which waits for the object to exist in the neighbour first. Since ADR 0048 the neighbour holds each rider of an acknowledged crossing from the acceptance of the rider's update (a root on its seat, its scripts told, its viewer's circuit parked until the viewer takes it over), so the controls the region left forwards reach the vehicle's script (the vehicle goes on at the next edge with its held rider inside its own message: the section below). If the object fails to cross, it is put back (`ForcePositionInRegion`) and counted
 (`SceneObjectGroup.CrossingFailure`); after **100** failures it is returned to its owner.
 

@@ -105,6 +105,8 @@ namespace Halcyon.Simulator.Tests
         [TestCase("StandAlone", "default_location_y", "1000")]
         [TestCase("Network", "default_location_x", "1000")]
         [TestCase("Network", "default_location_y", "1000")]
+        [TestCase("Startup", "AllowScriptCrossing", "false")]
+        [TestCase("Startup", "AllowScriptCrossing", "true")]
         [TestCase("Startup", "use_aperture_server", "false")]
         [TestCase("Startup", "use_aperture_server", "true")]
         [TestCase("Network", "console_port", "9100")]

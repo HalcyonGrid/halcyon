@@ -195,7 +195,6 @@ namespace Halcyon.Region.Framework.Scenes
         public float m_maxNonphys = 256;
         public float m_maxPhys = 10;
         public bool m_clampPrimSize = false;
-        public bool m_allowScriptCrossings = false;
         public bool m_useFlySlow = false;
         public bool m_usePreJump = false;
         public bool m_seeIntoRegionFromNeighbor;
@@ -585,7 +584,6 @@ namespace Halcyon.Region.Framework.Scenes
                 if (RegionInfo.ClampPrimSize)
                     m_clampPrimSize = true;
 
-                m_allowScriptCrossings = startupConfig.GetBoolean("AllowScriptCrossing", m_allowScriptCrossings);
                 m_dontPersistBefore =
                   startupConfig.GetLong("MinimumTimeBeforePersistenceConsidered", DEFAULT_MIN_TIME_FOR_PERSISTENCE);
                 m_dontPersistBefore *= 10000000;

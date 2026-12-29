@@ -222,12 +222,10 @@ namespace Halcyon.IntegrationTests.Viewer
             m_blockX = TestGrid.UniqueRegionXBlock(6) + 2;   // two unused locations on each side
             m_nameA = "Measure A " + m_blockX;
             m_nameB = NeighbourName;
-            // Script crossing is on (a vehicle's script goes with it, as it does on the grids this is meant to match).
-            m_regionB = await StartNeighbour(config => config.Configs["Startup"].Set("AllowScriptCrossing", true));
+            m_regionB = await StartNeighbour(config => { });
             m_regionA = await World.StartRegion(m_nameA, m_blockX, config =>
             {
                 config.Configs["Startup"].Set("seed_oar", Path.Combine(m_seedDirectory, "region-a.oar"));
-                config.Configs["Startup"].Set("AllowScriptCrossing", true);
             });
             await AfterTheRegionsStart();
         }

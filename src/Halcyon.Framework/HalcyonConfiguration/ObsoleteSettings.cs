@@ -34,6 +34,7 @@ namespace Halcyon.Configuration
         /// <summary>The obsolete settings. A <c>Value</c> of null means any value of the key; otherwise only that value is obsolete.</summary>
         private static readonly (string Section, string Key, string Value, string Reason)[] Settings =
         {
+            ("Startup", "AllowScriptCrossing", null, "scripts always cross with their object"),
             ("Startup", "asset_database", null, "assets are always read and written through Chattel (see [Assets])"),
             ("Startup", "AssetCache", null, "the simulator keeps no asset cache"),
             ("Startup", "clientstack_plugin", null, "there is one client stack and it is not loaded by name"),

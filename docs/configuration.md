@@ -84,7 +84,6 @@ How the process starts and the settings that belong to no one module.
 | `ClampPrimSize` | `false` | Clamp prims to the size maximums (also on for a region whose file sets `clamp_prim_size`). The sample notes this is not applied consistently. |
 | `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
 | `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is written in the next sweep whatever else is happening. |
-| `AllowScriptCrossing` | `false` | Let scripts keep running when their object crosses into another region. |
 | `StrictAccessControl` | `true` | `false` skips the region access check (`Scene.AuthorizeUserInRegion`) for agents and for objects entering the region. Leave it `true`. |
 | `enableflyslow` | `false` | Allow the slower flying speed some viewers can select. |
 | `enableprejump` | `false` | Allow the viewer's pre-jump animation. |
@@ -580,8 +579,8 @@ Commented out in the sample under `#[Sun]`.
 | `enabled` | `true` | The wind module. |
 | `wind_plugin` | `ZephyrWind` | Which wind model: `ZephyrWind`, `ConfigurableWind` or `SimpleRandomWind`. |
 | `wind_update_rate` | `150` | How often wind updates, in frames (about 50 a second). |
-| `strength`, `avg_strength`, `avg_direction`, `var_strength`, `var_direction`, `rate_change`, `rate_change_aloft`, `rate_change_flutter` | per model | Parameters of the chosen model; `strength` is read by `SimpleRandomWind` (`ZephyrWind` and `ConfigurableWind` read `avg_strength`), the others by `ConfigurableWind` and `ZephyrWind` (`rate_change_*` by `ZephyrWind` only). Defaults: `SimpleRandomWind` strength 1 (each component is -1 to 1 times it, so at most 1.42 m/s); `ConfigurableWind` **avg_strength 1.5, var_strength 0.4** (the same as `ZephyrWind`), avg_direction 0, var_direction 30, rate_change 1; `ZephyrWind` **avg_strength 1.5, var_strength 0.4** (a wind of 1.0 to 2.0 m/s: it moves light and falling objects), avg_direction 0, var_direction 30, rate_change_aloft 1, rate_change_flutter 64. |
-| `avg_water_strength`, `var_water_strength` | `0.2`, `0.2` | `ZephyrWind` only: the speed of the sea's currents in m/s, a mean and a variation (the current is `avg + var x` an offset of at most about 1, so 0 to about 0.4 m/s by default). Objects in the sea drift with them. |
+| `strength`, `avg_strength`, `avg_direction`, `var_strength`, `var_direction`, `rate_change`, `rate_change_aloft`, `rate_change_flutter` | per model | Parameters of the chosen model; `strength` is read by `SimpleRandomWind` (`ZephyrWind` and `ConfigurableWind` read `avg_strength`), the others by `ConfigurableWind` and `ZephyrWind` (`rate_change_*` by `ZephyrWind` only). Defaults: `SimpleRandomWind` strength 1 (each component is -1 to 1 times it, so at most 1.42 m/s); `ConfigurableWind` **avg_strength 1.5, var_strength 0.4** (the same as `ZephyrWind`: it was 5 and 5, up to 11.7 m/s, before its field reached the objects), avg_direction 0, var_direction 30, rate_change 1; `ZephyrWind` **avg_strength 1.5, var_strength 0.4** (a wind of 1.0 to 2.0 m/s: it moves light and falling objects, see [upgrading](upgrading.md)), avg_direction 0, var_direction 30, rate_change_aloft 1, rate_change_flutter 64. |
+| `avg_water_strength`, `var_water_strength` | `0.2`, `0.2` | `ZephyrWind` only: the speed of the sea's currents in m/s, a mean and a variation (the current is `avg + var x` an offset of at most about 1, so 0 to about 0.4 m/s by default). They were fixed at 1 and 2 (0 to 3 m/s); objects in the sea drift with them. The direction of the current has no setting: it runs a little north of east on average and swings through most directions. A value set here is kept. |
 
 ## [Trees]
 
@@ -964,9 +963,10 @@ Ignored settings do no harm and are not an error, except where noted.
 | Setting | What happens |
 | --- | --- |
 | `[Startup] physics`, `meshing` | One warning at start-up; Jolt and Meshmerizer are the only choices (ADR physics/0003). |
-| `[Startup] use_aperture_server` | One warning at start-up, whatever the value. Aperture is always used (ADR 0027); `false` does not make the simulator serve textures and meshes itself. Delete the line, and set `aperture_server_caps_token`. The key is ignored with this warning until 11.0 (through all of 10.x). |
-| `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; nothing reads them (they named DLLs or caches). |
-| `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which do not exist (there is no XML-RPC remote admin: ADR 0019, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and the typed routes for the operator's tasks ([there is no remote console](admin-api.md#there-is-no-remote-console)). `"rest"` gets the local console. The keys are not read at all from 11.0. |
+| `[Startup] AllowScriptCrossing` | One warning at start-up, whatever the value. Scripts always cross with their object. |
+| `[Startup] use_aperture_server` | One warning at start-up, whatever the value. Aperture is always used now (ADR 0027, amendment of 2026-11-16); `false` no longer makes the simulator serve textures and meshes itself. Delete the line, and set `aperture_server_caps_token`. The key is ignored with this warning until 11.0 (through all of 10.x). |
+| `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; they used to name DLLs or caches and select nothing now. |
+| `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which are removed with the XML-RPC remote admin (ADR 0019, breaking, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and the typed routes for the operator's tasks ([there is no remote console](admin-api.md#there-is-no-remote-console)). `"rest"` gets the local console. The keys are not read at all in the release after this one. |
 | `ssl_public_certificate`, `ssl_private_certificate` in `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml` | One warning each when a grid server reads its file, naming the file. They were the JWT signing and verifying certificates. Delete them. |
 | `[Startup] Stats_URI` | Ignored with one warning until 11.0 (ADR 0038). It named a path at which the simulator served its statistics as JSON; there is no such JSON, no path made from the simulator's secret and no console `show stats`. Statistics are exported as metrics over OTLP (`[Metrics] otlp_endpoint`, [metrics.md](metrics.md)). |
 | `[Statistics.Binary]` (the whole section: `enabled`, `collect_packet_headers`, `packet_headers_period_seconds`, `region_stats_period_seconds`, `stats_dir`) | Ignored with one warning for the section, however many keys it holds (no compatibility alias). It wrote each packet's time, circuit code, type and size to binary files that nothing read; there is no writer and no console `debug packet`. Delete the section; the rest of `[Statistics]` is read as usual. |
@@ -1191,8 +1191,8 @@ The receiving region also **believes less of a body that passes**: the arriving 
 
 - Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`,
   `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[MediaOnAPrim]`, `[RenderMaterials]`,
-  `[AvatarFactory]`, `[BotSettings]` (a commented block), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
-- Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
+  `[AvatarFactory]`, `[BotSettings]` (a commented block now), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
+- Individual keys: in `[Startup]` `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,
   `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `XmlRpcHubURI`,
   `XmlRpcRouterModule` (and `config_file`, `config_master` and `config_directory`); in `[Network]` `proxy_url`,

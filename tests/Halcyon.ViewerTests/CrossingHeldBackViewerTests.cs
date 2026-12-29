@@ -57,16 +57,13 @@ namespace Halcyon.IntegrationTests.Viewer
             m_regionB = await World.StartRegion(m_nameB, blockX + 1, config =>
             {
                 config.Configs["Startup"].Set("seed_oar", Path.Combine(m_seedDirectory, "region-b.oar"));
-                config.Configs["Startup"].Set("AllowScriptCrossing", true);
             });
             m_regionA = await World.StartRegion(m_nameA, blockX, config =>
             {
                 config.Configs["Startup"].Set("seed_oar", Path.Combine(m_seedDirectory, "region-a.oar"));
-                config.Configs["Startup"].Set("AllowScriptCrossing", true);
             });
             m_regionC = await World.StartRegion(m_nameC, blockX + 2, config =>
             {
-                config.Configs["Startup"].Set("AllowScriptCrossing", true);
             });
         }
 
