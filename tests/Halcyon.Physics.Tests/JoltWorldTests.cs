@@ -311,25 +311,31 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void DestroyingAnAwakeBodyRemovesItsContactsOnTheNextStep()
         {
-            List<BodyID> removed = new List<BodyID>();
+            // Jolt names the one contact of a box on several triangles after one of them, and may name it after another in a later step: the new one is added and the old one removed in the same step. So the
+            // contacts that live are counted, by the two sub-shapes that name them.
+            HashSet<(uint, uint, uint, uint)> live = new HashSet<(uint, uint, uint, uint)>();
+            m_world.System.OnContactAdded += (PhysicsSystem system, in Body body1, in Body body2, in ContactManifold manifold, ref ContactSettings settings) =>
+            {
+                lock (live) live.Add((body1.ID.ID, manifold.SubShapeID1.Value, body2.ID.ID, manifold.SubShapeID2.Value));
+            };
             m_world.System.OnContactRemoved += (PhysicsSystem system, ref SubShapeIDPair pair) =>
             {
-                lock (removed)
-                {
-                    removed.Add(pair.Body1ID);
-                    removed.Add(pair.Body2ID);
-                }
+                lock (live) live.Remove((pair.Body1ID.ID, pair.SubShapeID1, pair.Body2ID.ID, pair.SubShapeID2));
             };
 
             BodyID box = AddBox(new Vector3(120f, 120f, Height(120f, 120f) + 0.51f), 0.5f);
-            Step(5);
+            for (int i = 0; i < 5; i++)
+            {
+                Step(1);
+                Assert.That(live, Is.Not.Empty, "in contact with the ground after every step");
+            }
+
             Assert.That(m_world.Bodies.IsActive(box), Is.True);
-            Assert.That(removed, Is.Empty);
 
             m_world.Bodies.RemoveAndDestroyBody(box);
             Step(1);
 
-            Assert.That(removed, Does.Contain(box));
+            Assert.That(live, Is.Empty, "every contact of the destroyed body is removed");
         }
 
         [Test]
