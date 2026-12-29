@@ -79,6 +79,8 @@ Each region of 10.1.0 starts a job pool of its own for its physics and holds up 
 
 Scripts always cross with their object. Delete `[Startup] AllowScriptCrossing` from your settings: a region of 10.1.0 ignores it, whatever its value, and warns once.
 
+A region receives script mail only while `[SMTP] enabled` is `true`. If yours has an `inbound_storage_connection` and `enabled` is `false` or not set, set it to `true` to go on receiving; that also lets scripts send, through the server the section names.
+
 ### 5. While regions of the previous minor still run
 
 What a mixed window loses or shows differently is listed in [the release notes](release-notes/10.1.0.md#while-regions-of-the-previous-minor-still-run) ([ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) point 4). **A script that uses a name new in 10.1.0 does not compile on a 10.0.x region**, so it does not run there; it runs again on a 10.1.0 region. **An object saved by a 10.0.x region loses what that region does not know**: the time an item came to a prim, a prim's reflection probe, sit flags, damage and health, a timed entry of a parcel's pass or ban list; an avatar that crosses through such a region loses its animation overrides and its health. A parcel's privacy settings are not obeyed by a 10.0.x region. Keep the mixed window short, and move a region to 10.1.0 only after the services.

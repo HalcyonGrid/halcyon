@@ -78,14 +78,15 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
             {
                 if ((SMTPConfig = m_Config.Configs["SMTP"]) == null)
                 {
-                    m_log.ErrorFormat("[InboundEmail]: SMTP not configured");
+                    m_log.InfoFormat("[InboundEmail]: SMTP not configured");
                     m_Enabled = false;
                     return;
                 }
 
-                if (!SMTPConfig.GetBoolean("inbound", true))
+                // "enabled" is the switch of script email as a whole, "inbound" that of receiving it
+                if (!SMTPConfig.GetBoolean("enabled", false) || !SMTPConfig.GetBoolean("inbound", true))
                 {
-                    m_log.WarnFormat("[InboundEmail]: Inbound email module disabled in configuration");
+                    m_log.InfoFormat("[InboundEmail]: Inbound email module disabled in configuration");
                     m_Enabled = false;
                     return;
                 }

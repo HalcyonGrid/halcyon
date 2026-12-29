@@ -489,14 +489,14 @@ Mail for `llEmail`.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `enabled` | `false` | Send and receive script email. |
+| `enabled` | `false` | Send and receive script email. While it is `false` the region does neither, whatever the other keys say. |
 | `SMTP_SERVER_HOSTNAME` | none | The mail server. |
 | `SMTP_SERVER_PORT` | `25` | Its port. |
 | `SMTP_SERVER_LOGIN` | none | Its login. |
 | `SMTP_SERVER_PASSWORD` | none | Its password. |
 | `host_domain_header_from` | none | The domain used in the `From` header. |
-| `inbound` | `true` | Accept inbound mail for objects. |
-| `inbound_storage_connection` | none | Connection string for the store of inbound mail. |
+| `inbound` | `true` | Accept inbound mail for objects. A grid that only sends sets it to `false`. |
+| `inbound_storage_connection` | none | Connection string for the store of inbound mail. Needed while `enabled` and `inbound` are `true`. |
 
 ## [ClientStack.LindenUDP]
 
