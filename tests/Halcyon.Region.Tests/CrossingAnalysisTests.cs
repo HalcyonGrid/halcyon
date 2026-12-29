@@ -112,6 +112,20 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void ABurstOfSpeedThatIsOverBeforeHalfASecondIsSeenAsABurstAndNotAsAChange()
+        {
+            List<CrossingSample> track = Steady(3.0, 0.1);
+            Assert.That(CrossingAnalysis.Analyse(track, true, A, B).SpeedBurst, Is.EqualTo(0).Within(1e-9), "a steady crossing has none");
+
+            int first = track.FindIndex(s => s.Region == B);
+            track[first] = track[first] with { Vx = 6.0 };
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.SpeedBurst, Is.EqualTo(3.0).Within(1e-9));
+            Assert.That(a.SpeedChange, Is.EqualTo(0).Within(1e-9));
+        }
+
+        [Test]
         public void ABounceBackIsTwoPassesAndABackwardsStepAndARepeatedUpdateAreCounted()
         {
             List<CrossingSample> track = Steady(6.0, 0.25);

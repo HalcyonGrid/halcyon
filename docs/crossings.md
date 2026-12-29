@@ -46,7 +46,7 @@ The character a crossing makes in the region entered is given the avatar's state
 
 | --- | --- |
 | flying | yes: `AddToPhysicalScene(isFlying)` |
-| velocity | yes: the character starts at the presence's velocity |
+| velocity | yes: the character starts at the presence's velocity. It is the whole speed the avatar had, a run's included, so running does not double it; the walk the viewer's controls ask for, when they arrive, is doubled |
 | rotation, height, constant forces | yes |
 | always run | yes (`AddToPhysicalScene` takes it from the presence) |
 | the air brakes (the stop control), the flying flag from the controls, force fly and no fly | no, and need not be: `HandleAgentUpdate` sets them from the controls on the avatar's first update after the crossing (`m_newPhysActorNeedsUpdate` forces that update) |
@@ -401,6 +401,8 @@ every number is within `PreviousGuard` (the largest pop is 0.71 m, the 40 m/s ve
 **The ride platform.** Seated, a rider crosses cleanly both ways. Standing on the deck, the platform and its rider cross cleanly **into** the earlier region (`A to 10.0.2 west`, 3 of 3 clean). **Out of** the earlier region the platform itself crosses cleanly (a pop of 0.04 m) but its rider is not carried: of 3 sessions, 2 ended `rider: no updates` and 1 `rider left behind`, and the same fixture
 with 10.0.1 on the north side (one session) ended `rider stopped at the line`. This is what an earlier region does with a rider that stands on a platform it sends across, and it is the outcome the fixture guards: seated clean both ways; standing clean into the earlier region, and into this build's region one of those three outcomes, never a harness failure. When the earlier release is no longer the neighbour of any region of a grid, this guard goes with it.
 
+**Running into the earlier region.** A 10.0.x region takes a runner's whole speed for the walk its keys ask for and doubles it, until the viewer's controls arrive. The avatar enters at twice its running speed (6.3 m/s for a run of 3.16) and is back to its own after about 0.7 s: half a second after the border it is still 1.8 m/s too fast. Whether a crossing shows it depends on how soon the controls arrive: the runs in the table above show none, and with a client that keeps its connection to the neighbour across the border, as the target viewers do (LibreMetaverse 3.5.1), 17 of 18 did. This build cannot change what an earlier region does with an arrival, so the fixture allows that burst for a run or a jump **into** the earlier region (`PreviousGuard.IntoTheEarlierRegion`), and holds the same **out of** it, into this build's region, to no burst at all.
+
 **The first object crossing of a region process is slow, and the fixtures warm it.** In a freshly started 10.0.2 region the first object crossing in either direction was outside the limits that the rest of the session keeps: the receipt-to-add of the object took 262 to 292 ms, the first vehicle crossing at 40 m/s out of A had its first update 0.31 to 0.37 s after the border (the limit is 0.17 s), the seated avatar's `prepare` in A was about 300 ms, and the first crossing back had a pop of 2.7 to 3.2 m (limit 1.77 m); the second to fourth crossings in the same processes were within the limits (pops 0.24 to 0.69 m, first updates 0.00 to 0.03 s, receipt-to-add 1 to 3 ms). All of them were `clean`. It looks like the cold start of the region's first object crossing (code and caches); it was measured in 10.0.2 regions only, and the build's own fresh region was not compared. Each fixture makes one vehicle crossing each way, unrecorded
 and written only to the test output ("warm-up"), before it measures.
 
@@ -456,6 +458,7 @@ because a seated avatar's own position is relative to the seat; its update times
   vehicle's own steady pop is about 0.5 m, because it sends an update a second;
 - **dip**: the height held away from the border minus the lowest height in the window;
 - **speed change**: the horizontal speed the viewer has 0.5 s after the border minus 0.5 s before it;
+- **speed burst** (`speed_burst` in `runs.csv`): the fastest horizontal speed the viewer is given in the second after the border, minus the speed 0.5 s before it, so a burst that is over within half a second is seen; guarded at 0.3 m/s on foot;
 - **border to first update**: from the border to the first update sent by the region entered (about zero when that region spoke first);
 - **longest gap**: the longest time between two updates in the window. A body moving steadily is sent no updates (the viewer extrapolates), so for an avatar on foot this is the steady rhythm and says nothing; for a vehicle the steady rhythm is one a second (and a vehicle that turns or changes speed is sent when a viewer's extrapolation of it would be 0.1 m or 0.02 rad off, at most 16 times a second: item 1 of "Known limits");
 - **out of order and repeated updates**, **border passes** (more than one is a bounce back) and the outcome.

@@ -434,7 +434,7 @@ namespace Halcyon.Physics
             if (_pushGoingOn || (_pushedSinceLastMove && _movesSincePush <= PUSH_MEMORY)) return false;
             if (_cForces != LibreMetaverse.Vector3.Zero) return false;
             // at a walk or slower: a run is a jump
-            float key = (float)Math.Sqrt(_vTarget.X * _vTarget.X + _vTarget.Y * _vTarget.Y) * (_running ? 2f : 1f);
+            float key = (float)Math.Sqrt(_vTarget.X * _vTarget.X + _vTarget.Y * _vTarget.Y) * (RunDoublesTheTarget ? 2f : 1f);
             return key <= CLIMB_WALK_SHARE * Halcyon.Framework.AvatarBody.ClimbSpeed(_hipHeight, Settings.Instance.Gravity);
         }
 

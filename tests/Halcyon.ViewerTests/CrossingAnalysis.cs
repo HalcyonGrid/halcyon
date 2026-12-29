@@ -42,6 +42,9 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The horizontal speed the viewer had 0.5 s before the body passed the border, 0.5 s after, and the second minus the first.</summary>
         public double SpeedBefore, SpeedAfter, SpeedChange;
 
+        /// <summary>The fastest horizontal speed the viewer was given in the second after the body passed the border, minus <see cref="SpeedBefore"/>: a burst of speed too short for <see cref="SpeedChange"/> to see. 0 when it never went faster.</summary>
+        public double SpeedBurst;
+
         /// <summary>The longest time between two updates that arrived in the window.</summary>
         public double LongestGapInWindow;
 
@@ -56,9 +59,9 @@ namespace Halcyon.IntegrationTests.Viewer
         public string Describe()
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "updates {0} ({1} in window), border at t={2:0.00}, border to first new-region update {3:0.000} s, last old to first new {4:0.000} s, pop {5:0.00} m (horizontal {6:0.00}, vertical {7:0.00}; steady {8:0.00}), dip {9:0.00} m, speed {10:0.00} to {11:0.00} ({12:+0.00;-0.00}), longest gap in window {13:0.000} s, out of order {14}, duplicates {15}, border passes {16}, z {17:0.0} to {18:0.0}, ends at {19:0.0},{20:0.0},{21:0.0}",
+                "updates {0} ({1} in window), border at t={2:0.00}, border to first new-region update {3:0.000} s, last old to first new {4:0.000} s, pop {5:0.00} m (horizontal {6:0.00}, vertical {7:0.00}; steady {8:0.00}), dip {9:0.00} m, speed {10:0.00} to {11:0.00} ({12:+0.00;-0.00}, burst {22:0.00}), longest gap in window {13:0.000} s, out of order {14}, duplicates {15}, border passes {16}, z {17:0.0} to {18:0.0}, ends at {19:0.0},{20:0.0},{21:0.0}",
                 Updates, UpdatesInWindow, BorderTime, BorderToFirstUpdate, LastOldToFirstNew, MaxPop, MaxHorizontalPop, MaxVerticalPop, SteadyMaxPop, Dip, SpeedBefore, SpeedAfter, SpeedChange, LongestGapInWindow,
-                OutOfOrder, Duplicates, BorderPasses, LowestZ, HighestZ, FinalX, FinalY, FinalZ);
+                OutOfOrder, Duplicates, BorderPasses, LowestZ, HighestZ, FinalX, FinalY, FinalZ, SpeedBurst);
         }
 
         private static double Horizontal(CrossingSample s) { return Math.Sqrt(s.Vx * s.Vx + s.Vy * s.Vy); }
@@ -185,6 +188,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 a.SpeedBefore = Horizontal(InForce(series, a.BorderTime - 0.5));
                 a.SpeedAfter = Horizontal(InForce(series, a.BorderTime + 0.5));
                 a.SpeedChange = a.SpeedAfter - a.SpeedBefore;
+                a.SpeedBurst = Math.Max(0.0, series.Where(s => s.T >= a.BorderTime && s.T <= a.BorderTime + 1.0).Select(Horizontal).DefaultIfEmpty(0.0).Max() - a.SpeedBefore);
             }
 
             return a;

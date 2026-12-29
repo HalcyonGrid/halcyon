@@ -12,15 +12,22 @@ namespace Halcyon.IntegrationTests.Viewer
         internal static class PreviousGuard
         {
             // walk: baseline 0 ms (6) and corrected 63a2 (8): largest pop 0.21 m, speed change 0.00 m/s, border to first update 0.088 s
-            public static readonly Guard.Limits Walk = new Guard.Limits(0.62, 0.35, 0.30, 0.23, double.NaN, 1.1, 1.95);
+            public static readonly Guard.Limits Walk = new Guard.Limits(0.62, 0.35, 0.30, 0.23, double.NaN, 1.1, 1.95, Burst: 0.30);
             // run: largest pop 0.46 m, speed change 0.00 m/s, first update 0.070 s
-            public static readonly Guard.Limits Run = new Guard.Limits(0.99, 0.35, 0.30, 0.21, double.NaN, 2.3, 3.9);
+            public static readonly Guard.Limits Run = new Guard.Limits(0.99, 0.35, 0.30, 0.21, double.NaN, 2.3, 3.9, Burst: 0.30);
             // fly: largest pop 0.90 m, speed change 0.00 m/s, first update 0.065 s
             public static readonly Guard.Limits Fly = new Guard.Limits(1.65, 0.35, 0.30, 0.20, double.NaN, 14.4, 16.4);
             // fly boosted (63a2 only): largest pop 0.91 m, speed change 0.00 m/s, first update 0.064 s
             public static readonly Guard.Limits FlyBoosted = new Guard.Limits(1.67, 0.35, 0.30, 0.20, double.NaN, 14.4, 16.4);
             // jump (63a2 only): largest pop 0.97 m, speed change 0.00 m/s, first update 0.053 s
-            public static readonly Guard.Limits Jump = new Guard.Limits(1.76, 0.35, 0.30, 0.18, double.NaN, 2.3, 3.9);
+            public static readonly Guard.Limits Jump = new Guard.Limits(1.76, 0.35, 0.30, 0.18, double.NaN, 2.3, 3.9, Burst: 0.30);
+            /// <summary>
+            /// A runner that enters a 10.0.x region: that region gives the new character the run's whole speed as the walk its keys ask for and doubles it for the run, until the viewer's controls arrive (docs/crossings.md "Crossings with an older neighbour"). The avatar is
+            /// lifted 0.1 m as it is made, and has the double speed from the air to the ground and slows from there: 1.80 m/s over its speed half a second after the border, and 3.16 (its own speed once more) at the most. The limits are the rule's: 1.5 times the first plus the floor,
+            /// and the second plus the floor for the fastest a run of the cruise range can be given. Nothing in this build can change it; into this build's region the limits of <see cref="Run"/> and <see cref="Jump"/> hold.
+            /// </summary>
+            public static Guard.Limits IntoTheEarlierRegion(Guard.Limits onFoot) { return onFoot with { SpeedChange = 3.00, Burst = 4.20 }; }
+
             // vehicle 5 m/s (63a2 only): largest pop 0.11 m, speed change 0.01 m/s, first update 0.018 s, gap 0.97 s
             public static readonly Guard.Limits Vehicle5 = new Guard.Limits(0.47, 0.35, 0.32, 0.13, 1.76);
             // vehicle 10 m/s: largest pop 0.24 m, speed change 0.18 m/s, first update 0.115 s, gap 1.00 s

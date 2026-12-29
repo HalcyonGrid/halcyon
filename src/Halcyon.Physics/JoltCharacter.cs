@@ -315,6 +315,18 @@ namespace Halcyon.Physics
         private bool _brakes;
         private bool _running;
 
+        /// <summary>
+        /// The target is the velocity the character was made with (an arrival's, until the controls give one): it is the whole speed the avatar had, a run's included, and running does not double it.
+        /// A command of the controls (<see cref="Velocity"/>) is a walk, which running doubles.
+        /// </summary>
+        private bool _targetIsTheSeed;
+
+        /// <summary>Whether running doubles the target now: see <see cref="_targetIsTheSeed"/>.</summary>
+        private bool RunDoublesTheTarget
+        {
+            get { return _running && !_targetIsTheSeed; }
+        }
+
         private bool _disposed = false;
 
         private CharacterRideOnBehavior _rideOnBehavior;
@@ -392,6 +404,7 @@ namespace Halcyon.Physics
             _lastSync = _scene.CharacterTicks();
 
             _vTarget = initialVelocity;
+            _targetIsTheSeed = true;
             _velocity = initialVelocity;
             if (_vTarget != LibreMetaverse.Vector3.Zero)
             {
@@ -1072,6 +1085,7 @@ namespace Halcyon.Physics
                 }
 
                 _vTarget = value;
+                _targetIsTheSeed = false;
             }
         }
 
@@ -1280,7 +1294,7 @@ namespace Halcyon.Physics
 
                 LibreMetaverse.Vector3 baseTarget = _vTarget;
 
-                if (_running && !_flying)
+                if (RunDoublesTheTarget && !_flying)
                 {
                     baseTarget *= 2.0f;
                 }
@@ -2695,7 +2709,7 @@ namespace Halcyon.Physics
                 if (_climbPhase == CLIMB_RISE || _climbPhase == CLIMB_OVER) return _climbOwnVelocity;
 
                 LibreMetaverse.Vector3 target = _vTarget;
-                if (_running && !_flying) target *= 2f;
+                if (RunDoublesTheTarget && !_flying) target *= 2f;
                 return _vForces + _vGravity + target;
             }
         }

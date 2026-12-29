@@ -48,17 +48,17 @@ namespace Halcyon.IntegrationTests.Viewer
             // The walk, run and jump cruise ranges are the gait of the whole slider range (walk 1.22 to 1.85 m/s, run and jump 2.44 to 3.69; they were 3.84 and 7.68 ), the avatar of a test wearing whatever shape the viewer sent; the viewer run has to re-baseline them.
             // The gap is guarded for the vehicles only: a walker or a flier gets no updates while it moves steadily, a vehicle one a second. The cruise speed (walk 3.84, run and jump 7.68, fly and boosted fly 15.36 m/s) is a range of about +-5 per cent either side.
 
-            /// <summary>The limits of one scenario: the largest pop (m), the largest dip (m), the largest change of speed across the border (m/s, either way), the longest from the border to the first update of the new region (s) and, for a vehicle (whose updates keep coming), the longest gap between updates in the window (s), and the speed the body is going at 0.5 s before the border (m/s, a range: it catches a body that goes at twice its speed in one direction). NaN is not guarded.</summary>
-            public sealed record Limits(double Pop, double Dip, double SpeedChange, double FirstUpdate, double Gap, double CruiseMin = double.NaN, double CruiseMax = double.NaN);
+            /// <summary>The limits of one scenario: the largest pop (m), the largest dip (m), the largest change of speed across the border (m/s, either way), the longest from the border to the first update of the new region (s) and, for a vehicle (whose updates keep coming), the longest gap between updates in the window (s), and the speed the body is going at 0.5 s before the border (m/s, a range: it catches a body that goes at twice its speed in one direction), and the largest burst of speed in the second after the border (m/s over the speed before it; guarded on foot, where the recorded crossings have none). NaN is not guarded.</summary>
+            public sealed record Limits(double Pop, double Dip, double SpeedChange, double FirstUpdate, double Gap, double CruiseMin = double.NaN, double CruiseMax = double.NaN, double Burst = double.NaN);
 
             // fly: 16 crossings; largest pop 1.85 m, dip 0.00 m, speed change 1.54 m/s, border to first update 0.061 s, gap 3.568 s
             public static readonly Limits Fly = new Limits(3.10, 0.35, 2.65, 0.20, double.NaN, 14.4, 16.4);
             // fly boosted: 16 crossings; largest pop 1.31 m, dip 0.00 m, speed change 1.08 m/s, border to first update 0.057 s, gap 5.274 s
             public static readonly Limits FlyBoosted = new Limits(2.30, 0.35, 1.95, 0.19, double.NaN, 14.4, 16.4);
             // jump: 16 crossings of the baseline; largest pop 0.80 m, dip 0.00 m, speed change 0.00 m/s (8 crossings; 3.84 m/s when the run state is lost at the border), border to first update 0.065 s, gap 1.583 s
-            public static readonly Limits Jump = new Limits(1.50, 0.35, 0.30, 0.20, double.NaN, 2.3, 3.9);
+            public static readonly Limits Jump = new Limits(1.50, 0.35, 0.30, 0.20, double.NaN, 2.3, 3.9, Burst: 0.30);
             // run: 16 crossings of the baseline; largest pop 0.43 m, dip 0.00 m, speed change 0.00 m/s (8 crossings; 3.84 m/s when the run state is lost at the border), border to first update 0.084 s, gap 3.636 s
-            public static readonly Limits Run = new Limits(0.95, 0.35, 0.30, 0.23, double.NaN, 2.3, 3.9);
+            public static readonly Limits Run = new Limits(0.95, 0.35, 0.30, 0.23, double.NaN, 2.3, 3.9, Burst: 0.30);
             // vehicle 10 m/s: 16 crossings; largest pop 0.28 m, dip 0.00 m, speed change 0.18 m/s, border to first update 0.120 s, gap 0.997 s
             public static readonly Limits Vehicle10 = new Limits(0.75, 0.35, 0.60, 0.29, 1.80);
             // vehicle 20 m/s: 16 crossings; largest pop 0.52 m, dip 0.00 m, speed change 0.70 m/s, border to first update 0.039 s, gap 0.994 s
@@ -70,7 +70,7 @@ namespace Halcyon.IntegrationTests.Viewer
             // vehicle 20 m/s at 30 degrees: 16 crossings; largest pop 0.42 m, dip 0.00 m, speed change 0.35 m/s, border to first update 0.051 s, gap 0.999 s
             public static readonly Limits VehicleAngled = new Limits(0.95, 0.35, 0.85, 0.18, 1.80);
             // walk: 16 crossings; largest pop 0.23 m, dip 0.00 m, speed change 0.00 m/s, border to first update 0.077 s, gap 4.923 s
-            public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN, 1.1, 1.95);
+            public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN, 1.1, 1.95, Burst: 0.30);
 
             /// <summary>
             /// A standing rider on the ride platform (ADR 0050). Two kinds of number: the acceptance of the stage, which is not a baseline's: the rider is on the deck within <see cref="StandingPlaceMetres"/> of where it stood
@@ -104,6 +104,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 if (a.MaxPop > limits.Pop) broken.Add(who + ": pop " + F(a.MaxPop) + " m is over " + F(limits.Pop));
                 if (a.Dip > limits.Dip) broken.Add(who + ": dip " + F(a.Dip) + " m is over " + F(limits.Dip));
                 if (Math.Abs(a.SpeedChange) > limits.SpeedChange) broken.Add(who + ": the speed changed by " + F(a.SpeedChange) + " m/s, limit " + F(limits.SpeedChange));
+                if (a.SpeedBurst > limits.Burst) broken.Add(who + ": a burst of " + F(a.SpeedBurst) + " m/s over the speed before the border, limit " + F(limits.Burst));
                 if (a.BorderToFirstUpdate > limits.FirstUpdate) broken.Add(who + ": " + F(a.BorderToFirstUpdate, "0.000") + " s from the border to the first update of the new region is over " + F(limits.FirstUpdate, "0.000"));
                 if (a.LongestGapInWindow > limits.Gap) broken.Add(who + ": a gap of " + F(a.LongestGapInWindow, "0.000") + " s is over " + F(limits.Gap, "0.000"));
                 if (a.OutOfOrder > 0) broken.Add(who + ": " + a.OutOfOrder + " updates out of order");
@@ -1035,16 +1036,16 @@ namespace Halcyon.IntegrationTests.Viewer
                 File.WriteAllText(Path.Combine(directory, "table.md"), Table(runs));
                 File.WriteAllText(Path.Combine(directory, "runs.txt"), string.Join("\n", runs.Select(Line)));
 
-                StringBuilder csv = new StringBuilder("scenario,direction,repetition,outcome,load,updates,pop,pop_horizontal,pop_vertical,steady_pop,dip,speed_before,speed_after,speed_change,border_to_first_update,last_old_to_first_new,longest_gap_in_window,out_of_order,duplicates,border_passes,lowest_z,latency_ms,viewer_arrival_ms,not_simulated_ms\n");
+                StringBuilder csv = new StringBuilder("scenario,direction,repetition,outcome,load,updates,pop,pop_horizontal,pop_vertical,steady_pop,dip,speed_before,speed_after,speed_change,speed_burst,border_to_first_update,last_old_to_first_new,longest_gap_in_window,out_of_order,duplicates,border_passes,lowest_z,latency_ms,viewer_arrival_ms,not_simulated_ms\n");
                 foreach (CrossingRun r in runs)
                 {
                     CrossingAnalysis a = r.Avatar;
                     csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},", r.Scenario, Frame.Side == CrossingSide.East ? (r.East ? "east" : "west") : (r.East ? "out" : "in"), r.Repetition, r.Outcome.Replace(',', ';'), F(r.Load));
                     if (a != null)
-                        csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15}", a.Updates, F(a.MaxPop, "0.000"), F(a.MaxHorizontalPop, "0.000"), F(a.MaxVerticalPop, "0.000"), F(a.SteadyMaxPop, "0.000"), F(a.Dip, "0.000"),
-                            F(a.SpeedBefore), F(a.SpeedAfter), F(a.SpeedChange), F(a.BorderToFirstUpdate, "0.000"), F(a.LastOldToFirstNew, "0.000"), F(a.LongestGapInWindow, "0.000"), a.OutOfOrder, a.Duplicates, a.BorderPasses, F(a.LowestZ));
+                        csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15},{16}", a.Updates, F(a.MaxPop, "0.000"), F(a.MaxHorizontalPop, "0.000"), F(a.MaxVerticalPop, "0.000"), F(a.SteadyMaxPop, "0.000"), F(a.Dip, "0.000"),
+                            F(a.SpeedBefore), F(a.SpeedAfter), F(a.SpeedChange), F(a.SpeedBurst), F(a.BorderToFirstUpdate, "0.000"), F(a.LastOldToFirstNew, "0.000"), F(a.LongestGapInWindow, "0.000"), a.OutOfOrder, a.Duplicates, a.BorderPasses, F(a.LowestZ));
                     else
-                        csv.Append(",,,,,,,,,,,,,,,");
+                        csv.Append(",,,,,,,,,,,,,,,,");
                     csv.AppendFormat(CultureInfo.InvariantCulture, ",{0},{1},{2}\n", F(r.LatencyMilliseconds, "0"), F(r.PhaseMilliseconds("viewer_arrival"), "0.0"), F(r.NotSimulatedMilliseconds, "0.0"));
 
                     string name = (r.Scenario + "-" + (r.East ? "east" : "west") + "-" + r.Repetition).Replace(' ', '_').Replace('/', '_');

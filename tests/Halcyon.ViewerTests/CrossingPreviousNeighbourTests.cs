@@ -83,16 +83,26 @@ namespace Halcyon.IntegrationTests.Viewer
         public async Task Walking() { AssertWithin(await Measure(Walk), PreviousGuard.Walk); }
 
         [Test]
-        public async Task Running() { AssertWithin(await Measure(Run), PreviousGuard.Run); }
+        public async Task Running() { AssertRunnersWithin(await Measure(Run), PreviousGuard.Run); }
 
         [Test]
-        public async Task JumpingIntoTheBorder() { AssertWithin(await Measure(Jump), PreviousGuard.Jump); }
+        public async Task JumpingIntoTheBorder() { AssertRunnersWithin(await Measure(Jump), PreviousGuard.Jump); }
 
         [Test]
         public async Task Flying() { AssertWithin(await Measure(Fly), PreviousGuard.Fly); }
 
         [Test]
         public async Task FlyingWithTheBoost() { AssertWithin(await Measure(FlyFast), PreviousGuard.FlyBoosted); }
+
+        /// <summary>A run into this build's region is held to the guard's limits; a run into the earlier region has that region's own burst of speed (<see cref="PreviousGuard.IntoTheEarlierRegion"/>).</summary>
+        private static void AssertRunnersWithin(List<CrossingRun> runs, Guard.Limits limits)
+        {
+            Assert.Multiple(() =>
+            {
+                AssertWithin(runs.Where(r => r.East).ToList(), PreviousGuard.IntoTheEarlierRegion(limits));
+                AssertWithin(runs.Where(r => !r.East).ToList(), limits);
+            });
+        }
 
         // ---- on a vehicle -----------------------------------------------------------------------------------------------------------------------------------------------
 

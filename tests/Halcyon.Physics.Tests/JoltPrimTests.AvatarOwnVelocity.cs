@@ -38,6 +38,50 @@ namespace Halcyon.Physics.Tests
             return avatar;
         }
 
+        /// <summary>
+        /// The velocity a runner arrives with is its run's: the character goes on at it, and does not double it as it doubles the walk a key gives (<c>ScenePresence.AddToPhysicalScene</c> tells the character that it runs). The controls'
+        /// own command, when it comes, is a walk, and is doubled.
+        /// </summary>
+        [Test]
+        public void ARunnerThatArrivesKeepsItsSpeedAndDoesNotDoubleIt()
+        {
+            const float Walk = 1.58f, Run = 2f * Walk;
+            JoltCharacter runner = AddArrivingAvatar(new Vector3(60f, 128f, Ground + StandingCentre + 0.05f), new Vector3(Run, 0f, 0f), Vector3.Zero, Vector3.Zero);
+            runner.SetAlwaysRun = true;
+
+            for (int i = 0; i < 20; i++)
+            {
+                Seconds(0.05f);
+                Assert.That(runner.Velocity.X, Is.EqualTo(Run).Within(0.1f), "before the viewer's controls arrive, step " + i);
+            }
+
+            runner.Velocity = new Vector3(Walk, 0f, 0f);
+            for (int i = 0; i < 20; i++)
+            {
+                Seconds(0.05f);
+                Assert.That(runner.Velocity.X, Is.EqualTo(Run).Within(0.1f), "the key held on, step " + i);
+            }
+        }
+
+        /// <summary>A flier with Always Run on that arrives where flying is off (<c>ScenePresence.PostProcessMakeRootAgent</c> ends the flight) is not sent on at twice the speed of its flight.</summary>
+        [Test]
+        public void AFlierWithTheRunOnThatArrivesWhereItMayNotFlyIsNotSentOnAtTwiceItsSpeed()
+        {
+            const float Flight = 15f;
+            JoltCharacter flier = AddArrivingAvatar(new Vector3(60f, 128f, Ground + StandingCentre + 0.05f), new Vector3(Flight, 0f, 0f), Vector3.Zero, Vector3.Zero);
+            flier.Flying = true;
+            flier.SetAlwaysRun = true;
+            flier.Flying = false;
+
+            float fastest = 0f;
+            for (int i = 0; i < 20; i++)
+            {
+                Seconds(0.05f);
+                fastest = Math.Max(fastest, flier.Velocity.X);
+            }
+            Assert.That(fastest, Is.LessThan(Flight + 0.5f));
+        }
+
         /// <summary>A push on the ground: one that was given as an impulse to a standing avatar (a reference for what the model does with it), and one that arrived with it.</summary>
         [TestCase(6f)]
         [TestCase(3f)]
