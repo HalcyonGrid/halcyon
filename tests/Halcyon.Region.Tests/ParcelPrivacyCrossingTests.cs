@@ -391,6 +391,69 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public async Task AnAvatarTakenBackAfterItBecameAChildIsHereAsItWasAndMayLeaveAgain(
+            [Values(TransitType.OutboundCrossing, TransitType.OutboundTeleport)] TransitType how, [Values] bool flying)
+        {
+            Resident still = Stand("Stella Still", m_a, s_openInA);
+            Resident walker = Stand("Test User", m_a, s_openInA);
+            ScenePresence presence = walker.InA.Presence;
+            presence.AddToPhysicalScene(flying);
+            SceneObjectPart hat = m_a.Wear(walker.InA).RootPart;
+            const int Forward = (int)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS;
+            presence.RegisterControlEventsToScript(-1, 0, Forward, 1, 0, hat.LocalId, UUID.Random(), true);
+            IEventQueue working = m_a.Scene.RequestModuleInterface<IEventQueue>();
+            m_a.Scene.UnregisterModuleInterface<IEventQueue>(working);
+            m_a.Scene.RegisterModuleInterface(NSubstitute.Substitute.For<IEventQueue>());   // the viewer cannot be told to leave: false
+
+            await Assert.ThrowsAsync<AvatarTransitException>(async () => await Leave(walker, m_a, InfoOf(m_b), s_westEdgeOfB, how));
+
+            Assert.That(presence.IsChildAgent, Is.False, "a root here again");
+            Assert.Multiple(() =>
+            {
+                Assert.That(presence.PhysicsActor, Is.Not.Null, "it has a body, so it can walk");
+                Assert.That(presence.PhysicsActor?.Flying, Is.EqualTo(flying));
+                Assert.That(presence.IsFullyInRegion, Is.True, "the others are sent its updates");
+                Assert.That(presence.CanExitRegion, Is.True);
+                Assert.That(presence.RemotePresences.HasPresenceOnRegion(InfoOf(m_b).RegionHandle), Is.True, "the neighbour's connection to its viewer is the one it had");
+                Assert.That(presence.ScriptedControlCount, Is.EqualTo(1), "its attachment's script holds the controls it held");
+                Assert.That(typeof(ScenePresence).GetField("IgnoredControls", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(presence), Is.EqualTo((ScriptControlled)Forward));
+                Assert.That(walker.InA.Viewer.AvatarDataSent.Any(sent => sent.Avatar == walker.Id && sent.LocalId == presence.LocalId), Is.True, "its own viewer knows its new local id");
+                Assert.That(still.InA.Viewer.AvatarDataSent.Any(sent => sent.Avatar == walker.Id && sent.LocalId == presence.LocalId), Is.True, "and so does another's");
+                Assert.That(walker.Draws(still) && still.Draws(walker), Is.True);
+            });
+
+            m_a.Scene.UnregisterModuleInterface<IEventQueue>(m_a.Scene.RequestModuleInterface<IEventQueue>());
+            m_a.Scene.RegisterModuleInterface(working);
+            Assert.That(Settle(() => !presence.RemotePresences.HasConnectionsEstablishing()), Is.True);
+            await Move(walker, m_b, s_westEdgeOfB, how);
+            Assert.That(walker.Root, Is.SameAs(walker.InB), "the next crossing or teleport is made");
+        }
+
+        [Test]
+        public void ARiderTakenBackAfterItsRideHasGoneStandsWhereItsSeatWasWithoutTheSeatsControls()
+        {
+            Resident rider = Stand("Test User", m_a, s_openInA);
+            ScenePresence presence = rider.InA.Presence;
+            SceneObjectPart seat = SceneUtil.RandomSOP("seat", 4242);
+            seat.Shape.PCode = (byte)PCode.Prim;
+            seat.GroupPosition = s_openInA;
+            m_a.Scene.AddNewSceneObject(new SceneObjectGroup(seat), false);
+            presence.SetAgentPositionInfo(false, new Vector3(0f, 0f, 0.5f), seat, seat.GetWorldPosition());
+            presence.RegisterControlEventsToScript(-1, 0, (int)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS, 1, 0, seat.LocalId, UUID.Random(), true);
+
+            presence.MakeChildAgent(InfoOf(m_b).RegionHandle);
+            presence.TakeBackAsRoot(presence.AbsolutePosition);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(presence.PhysicsActor, Is.Not.Null);
+                Assert.That(Vector3.Distance(presence.AbsolutePosition, s_openInA), Is.LessThan(1.5f));
+                Assert.That(presence.ScriptedControlCount, Is.EqualTo(0));
+                Assert.That(presence.CanExitRegion, Is.True);
+            });
+        }
+
+        [Test]
         public void AReportThatComesWhileTheAvatarIsStillInTransitIsNotLost()
         {
             Resident friend = Stand("Test Friend", m_b, s_openInB);

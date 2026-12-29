@@ -242,6 +242,21 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Takes up the presences of a root that was made a child agent for a transit that failed (<see cref="GetEstablishedRemotePresenceList"/>, read before it was). The viewer is still connected to those regions: a
+        /// presence established anew would close each of its circuits there and open another.
+        /// </summary>
+        internal void ResumePresences(IEnumerable<AvatarRemotePresence> presences)
+        {
+            if (_sp.IsBot || _closed) return;
+
+            lock (_remotePresences)
+            {
+                foreach (AvatarRemotePresence presence in presences)
+                    _remotePresences.TryAdd(presence.PresenceInfo.RegionInfo.RegionHandle, presence);
+            }
+        }
+
+        /// <summary>
         /// Called by the surrounding region manager when there is a region state change
         /// </summary>
         /// <param name="neighbor"></param>

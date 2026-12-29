@@ -1314,6 +1314,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public SceneObjectPart MakeRootAgent(Vector3 pos)
         {
+            m_rootBefore = null;        // what the root was before it left is for a take-back of that crossing only (TakeBackAsRoot has read it)
             StopControlsForwarding();   // a crossing that is taken back, or an avatar that arrives: nothing more of this avatar's is forwarded
             ClearKeptControls();        // what was kept belongs to the crossing it was kept in: an avatar that returns and crosses out again must not carry the earlier snapshot over what it holds now
             GameControlModule?.ResumeAfterTransit(UUID);   // a controller state kept while the avatar was in transit that the scripts have not had is posted now (ADR scripting/0009 point 7.1)
@@ -1670,6 +1671,7 @@ namespace Halcyon.Region.Framework.Scenes
             DumpDebug("MakeChildAgent", "n/a");
             m_log.Info("[SCENE]: " + Scene.RegionInfo.RegionName + ": MakeChildAgent...");
 
+            RememberTheRoot();
             m_animations.Clear(m_scene.AvatarIsInTransitOnPrim(UUID));
 
             // Clear controls in the child SP. (They'll be set again if the root agent returns, if needed.

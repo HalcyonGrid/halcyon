@@ -393,7 +393,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                 if (!_avatar.ScenePresence.IsChildAgent || AvatarReturned())
                     SkippedRollback("the avatar is a root here");
                 else
-                    _avatar.ScenePresence.MakeRootAgent(restorePos);
+                    _avatar.ScenePresence.TakeBackAsRoot(restorePos);
             });
 
             if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing)
