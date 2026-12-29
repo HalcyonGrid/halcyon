@@ -62,6 +62,19 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void TheViewerDrawingFromElsewhereIsToldTheOffsetThatReachesTheLandingPlace()
+        {
+            // The telehub's object has been moved and turned since the telehub was connected: the viewer draws from where it is now.
+            Telehub hub = new Telehub { TelehubLoc = new Vector3(100f, 100f, 30f), TelehubRot = Quaternion.Identity };
+            Vector3 from = new Vector3(110f, 95f, 32f);
+            Vector3 offset = new Vector3(5f, 0f, 1f);
+
+            Vector3 told = hub.ViewerFrameOffset(offset, from, QuarterTurn);
+
+            AssertSame(from + told * QuarterTurn, hub.SpawnRegionPosition(offset));
+        }
+
+        [Test]
         public void TheViewersOwnFormulaGivesBackTheRegionPosition()
         {
             Quaternion[] rotations = { Quaternion.Identity, QuarterTurn, Quaternion.CreateFromEulers(0.3f, -0.4f, 2.1f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)System.Math.PI) };

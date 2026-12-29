@@ -1546,7 +1546,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
                         telehub = new Telehub();
                     telehub.RegionID = client.Scene.RegionInfo.RegionID;
                     telehub.TelehubLoc = part.AbsolutePosition;
-                    telehub.TelehubRot = part.ParentGroup.Rotation;
+                    telehub.TelehubRot = part.GetWorldRotation();
                     telehub.ObjectUUID = part.UUID;
                     telehub.Name = part.Name;
                     m_scene.StorageManager.EstateDataStore.AddTelehub(telehub);
@@ -1567,9 +1567,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
             }
             else
             {
-                // The viewer draws a spawn point at the telehub's position plus the offset turned by the telehub's rotation, so it is given the stored (world frame) offsets turned back by it.
-                List<Vector3> spawnPoints = telehub.SpawnPos.ConvertAll(telehub.ViewerFrameOffset);
-                client.SendTelehubInfo(telehub.TelehubLoc, telehub.EffectiveRotation, spawnPoints, telehub.ObjectUUID, telehub.Name);
+                // The viewer draws the spawn points from the telehub object's present position and rotation when it knows the object, so those are what is sent and what the offsets are worked out from.
+                // A visitor still lands at the stored place plus the stored offset. With the object not in the scene, the stored position and rotation stand in.
+                SceneObjectPart part = m_scene.GetSceneObjectPart(telehub.ObjectUUID);
+                Vector3 position = part?.AbsolutePosition ?? telehub.TelehubLoc;
+                Quaternion rotation = part?.GetWorldRotation() ?? telehub.EffectiveRotation;
+                List<Vector3> spawnPoints = telehub.SpawnPos.ConvertAll(offset => telehub.ViewerFrameOffset(offset, position, rotation));
+                client.SendTelehubInfo(position, rotation, spawnPoints, telehub.ObjectUUID, telehub.Name);
             }
         }
 

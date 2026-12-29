@@ -65,7 +65,7 @@ namespace Halcyon.Framework
         public Vector3 TelehubLoc;
 
         /// <summary>
-        ///     Rotation of the av
+        ///     Rotation of the telehub's object in the region when it was connected
         /// </summary>
         public Quaternion TelehubRot;
 
@@ -81,10 +81,19 @@ namespace Halcyon.Framework
             return TelehubLoc + offset;
         }
 
-        /// <summary>The offset the viewer's telehub window is told for a stored one: the viewer draws <c>hub position + offset * hub rotation</c>, so it is given <c>offset * conjugate(hub rotation)</c>.</summary>
+        /// <summary>The offset the viewer's telehub window is told for a stored one, when it draws the telehub at <see cref="TelehubLoc"/> turned by <see cref="EffectiveRotation"/>.</summary>
         public Vector3 ViewerFrameOffset(Vector3 offset)
         {
-            return offset * Quaternion.Conjugate(EffectiveRotation);
+            return ViewerFrameOffset(offset, TelehubLoc, EffectiveRotation);
+        }
+
+        /// <summary>
+        ///     The offset the viewer's telehub window is told for a stored one. The viewer draws <c>position + told offset * rotation</c>, where the position and rotation are those of the telehub's object
+        ///     when it knows it (and those in the message otherwise), so it is told <c>(landing place - position) * conjugate(rotation)</c>.
+        /// </summary>
+        public Vector3 ViewerFrameOffset(Vector3 offset, Vector3 drawnFrom, Quaternion drawnRotation)
+        {
+            return (SpawnRegionPosition(offset) - drawnFrom) * Quaternion.Conjugate(drawnRotation);
         }
 
         public string BuildFromList(List<Vector3> SpawnPos)
