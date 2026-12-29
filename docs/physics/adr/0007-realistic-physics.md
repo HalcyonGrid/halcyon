@@ -262,7 +262,7 @@ waterline; the faces alone left a block bobbing). A floating body is **not allow
 risk is the one S2 found for a long thin body spinning at the limit: a 1 m rod tunnelled a 0.1 m wall in 1 of 8 starts at 100 as at Second Life's 62.8. 200 rad/s needs two collision
 steps (6 of 8 tunnelled at one step), which cost about 50% more of Jolt's step for free bodies and more with contacts; that is the owner's option, not the default.
 
-**Rolling resistance**: a torque of **C_rr N r** against a body's rolling, N the contact's normal force and r the distance from the centre of mass to the contact, for every contact a
+**Rolling resistance**: a torque of **C_rr N r** against a body's rolling, N the contact's normal force (the weight, less what the sea lifts the body with) and r the distance from the centre of mass to the contact, for every contact a
 round body rolls on. C_rr belongs to the pair and is the **larger** of the two sides' values (the softer surface deforms; a modelling choice, **unsourced**): metal 0.0012 (hardened
 steel on steel, sourced), rubber 0.012 (tyres on concrete, sourced), glass 0.001, stone 0.002, wood 0.005, plastic 0.005, flesh 0.05, terrain 0.05 (all **unsourced**). Under it a
 rolling body stops in (1 + I / (m r^2)) v^2 / (2 C_rr g): 1.4 times v^2 / (2 C_rr g) for a solid ball, 5/3 for a hollow one, because it carries the energy of its spin too. 79a tests

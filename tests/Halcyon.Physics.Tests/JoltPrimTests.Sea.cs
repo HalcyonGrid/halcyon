@@ -67,6 +67,32 @@ namespace Halcyon.Physics.Tests
             Assert.That(Fluid.Seawater(SeaSurfaceHeight, null).VelocityAt(new System.Numerics.Vector3(1f, 1f, 1f)), Is.EqualTo(System.Numerics.Vector3.Zero), "still without a field");
         }
 
+        /// <summary>
+        /// A block on the shore, half in the sea, stays asleep while the current's largest push on it is less than what holds it, and what presses it on the ground is its weight less the water's it
+        /// displaces: that of the half that is under the surface. A 0.5 m block of 1200 kg/m^3 weighs 1470 N and presses with 842; with 214, what the water of the whole block would leave, a current of
+        /// 1.3 m/s (253 N at most) would wake it at every look.
+        /// </summary>
+        [Test]
+        public void ABlockHalfInTheSeaSleepsUnderTheWeightTheSeaLeavesIt()
+        {
+            MakeASea(1.3f);
+            m_scene.RegionSettings.WaterHeight = Ground + 0.25;
+            JoltPrim block = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(128f, 128f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), true, Dense(1200f));
+            WaitFor(block);
+            Seconds(10f);
+
+            int awake = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                Step(1);
+                bool sleeping = false;
+                RunSync(scene => sleeping = block.IsSleeping);
+                if (!sleeping) awake++;
+            }
+
+            Assert.That(awake, Is.Zero, "awake for " + awake + " of 400 steps");
+        }
+
         // ---- floating and sinking ----
 
         /// <summary>

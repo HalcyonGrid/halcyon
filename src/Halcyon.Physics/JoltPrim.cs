@@ -1756,7 +1756,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// A torque of C_rr N r against the body's rolling, N the contact's normal force (the weight times the normal's share against gravity) and r the distance from the centre of mass to the contact, as an
+        /// A torque of C_rr N r against the body's rolling, N the contact's normal force (the weight, less the sea's lift, times the normal's share against gravity) and r the distance from the centre of mass to the contact, as an
         /// angular impulse for the next step, about the axes the body rolls on (its spin without the part about the contact's normal) and never more than the spin there is (a body stops rolling; it
         /// does not roll back). A ball that rolls stops in (1 + I / (m r^2)) v^2 / (2 C_rr g).
         /// </summary>
@@ -1786,7 +1786,8 @@ namespace Halcyon.Physics
             if (rate < 1e-3f) return;
 
             float weightFactor = Math.Abs(_properties.Material.GravityMultiplier - _properties.Buoyancy);
-            float normalForce = _mass * Math.Abs(Settings.Instance.Gravity) * weightFactor * share;
+            float weight = _mass * Math.Abs(Settings.Instance.Gravity) * weightFactor;
+            float normalForce = Math.Max(0f, weight - SeaLift()) * share;   // a body the sea lifts off does not press on what it touches
             float inertia = (_massSpaceInertiaTensor.X + _massSpaceInertiaTensor.Y + _massSpaceInertiaTensor.Z) / 3f;
             if (!(inertia > 0f)) return;
 

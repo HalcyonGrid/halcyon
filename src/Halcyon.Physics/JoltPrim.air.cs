@@ -528,14 +528,72 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// The force the sea lifts the body with, N: what <see cref="ApplySea"/>'s buoyancy comes to, rho_sea V_submerged g, and 0 where it applies none (out of the sea, a scripted buoyancy, the
+        /// liquid's buoyancy off, not under the model). The part of the shape that is under the surface is Jolt's own answer: the velocity its buoyancy call gives the body at rest, for a neutral
+        /// buoyancy, a gravity of 1 and a time of 1, is that part.
+        /// </summary>
+        private float SeaLift()
+        {
+            if (!UnderSeaModel || _properties.Buoyancy != 0f || !(_displacedVolume > 0f) || !Has(FluidBits.LiquidBuoyancy)) return 0f;
+
+            Fluid sea = _scene.Sea;
+            WorldBounds bounds = GetWorldBounds();
+            if (bounds.Center.Z - bounds.Extents.Z >= sea.SurfacePoint.Z) return 0f;
+
+            System.Numerics.Vector3 gravity = _scene.World.System.Gravity;
+            return sea.Density * _displacedVolume * gravity.Length() * SubmergedPart(sea);
+        }
+
+        /// <summary>The part of the body's shape that is under the fluid's surface, 0 to 1. The body is left as it was.</summary>
+        private float SubmergedPart(Fluid sea)
+        {
+            System.Numerics.Vector3 surface = sea.SurfacePoint, normal = sea.SurfaceNormal, still = System.Numerics.Vector3.Zero, down = -System.Numerics.Vector3.UnitZ;
+            float part = 0f;
+
+            float factor = _gravityFactor;   // Jolt scales the call by the body's gravity factor
+            bool wrapped = Math.Abs(factor - 1f) > 1e-4f;
+            if (wrapped) Bodies.SetGravityFactor(_body, 1f);
+            try
+            {
+                BodyLockInterface locks = _scene.World.System.BodyLockInterface;
+                BodyLockWrite bodyLock;
+                locks.LockWrite(_body, out bodyLock);
+                try
+                {
+                    if (bodyLock.Succeeded)
+                    {
+                        Body body = bodyLock.Body;
+                        System.Numerics.Vector3 velocity = body.GetLinearVelocity(), spin = body.GetAngularVelocity();
+                        body.SetLinearVelocity(still);
+                        body.SetAngularVelocity(still);
+                        body.ApplyBuoyancyImpulse(surface, normal, 1f, 0f, 0f, still, down, 1f);
+                        part = body.GetLinearVelocity().Z;
+                        body.SetLinearVelocity(velocity);
+                        body.SetAngularVelocity(spin);
+                    }
+                }
+                finally
+                {
+                    locks.UnlockWrite(bodyLock);
+                }
+            }
+            finally
+            {
+                if (wrapped) Bodies.SetGravityFactor(_body, factor);
+            }
+
+            return Math.Clamp(part, 0f, 1f);
+        }
+
         /// <summary>Whether the body is asleep (not active in Jolt).</summary>
         internal bool IsSleeping
         {
             get { return HasActor && !Bodies.IsActive(_body); }
         }
 
-        /// <summary>The weight this body presses on what it rests on, N: its own weight (the trim and the air's buoyancy in the gravity factor; a scripted buoyancy's whole vertical rule), less the sea's push when it is in the sea.</summary>
-        private float RestingWeight(Fluid sea)
+        /// <summary>The weight this body presses on what it rests on, N: its own weight (the trim and the air's buoyancy in the gravity factor; a scripted buoyancy's whole vertical rule), less the sea's lift.</summary>
+        private float RestingWeight()
         {
             float factor;
             if (!WantsGravity) factor = 0f;
@@ -543,9 +601,7 @@ namespace Halcyon.Physics
             else factor = Math.Abs(_properties.Material.GravityMultiplier - _properties.Buoyancy);
 
             float g = Math.Abs(Settings.Instance.Gravity);
-            float weight = _mass * g * factor;
-            if (_inSea && Has(FluidBits.LiquidBuoyancy)) weight = Math.Max(0f, weight - sea.Density * _displacedVolume * g);
-            return weight;
+            return Math.Max(0f, _mass * g * factor - SeaLift());
         }
 
         /// <summary>
@@ -585,7 +641,7 @@ namespace Halcyon.Physics
             float? own;
             lock (_properties) own = _properties.RollingResistance;
             float mu = RollsOnContacts ? (own ?? Material.CombineRollingResistance(material, Material.GROUND)) : Material.CombineStaticFriction(material, Material.GROUND);
-            if (_scene.WindSleepRule && push <= mu * RestingWeight(sea)) return false;
+            if (_scene.WindSleepRule && push <= mu * RestingWeight()) return false;
 
             Bodies.ActivateBody(_body);
             _windAtCheck = new System.Numerics.Vector3(float.NaN);   // looked at afresh when it sleeps again

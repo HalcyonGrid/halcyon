@@ -184,6 +184,59 @@ namespace Halcyon.Physics.Tests
             }
         }
 
+        /// <summary>
+        /// What presses a ball on the ground under water is its weight less the water's it displaces, all of it or the part of the ball that is under the surface, so the resistance is a share of that:
+        /// on a floor of flesh (C_rr 0.05) a ball of 1150 kg/m^3 rolls 1.4 v^2 / (2 C_rr g (1 - s 1025 / 1150)), s the part submerged. The liquid's drag is off, which would stop it much sooner.
+        /// </summary>
+        [TestCase(1f, 0.7f)]
+        [TestCase(0.5f, 1.5f)]
+        [TestCase(0f, 1.5f)]
+        public void ABallInTheSeaIsHeldBackByTheWeightItPressesWith(float submerged, float v0)
+        {
+            const float radius = 0.1f, density = 1150f;
+            float floor = Ground + 1f;
+            m_scene.RegionSettings.WaterHeight = submerged == 1f ? floor + 10f : submerged == 0.5f ? floor + radius : floor - 0.5f;
+            AddRollingFloor();
+            JoltPrim ball = AddPhysicalSphere(new Vector3(105f, 150f, floor + radius + 0.002f), 2f * radius, Dense(density));
+            ball.SetFluidModel(FluidBits.LiquidDrag | FluidBits.AirDrag | FluidBits.AirWind, false);
+            WaitFor(ball);
+            Seconds(1.5f);
+            Vector3 start = PositionOf(ball);
+
+            // Jolt's own damping stands in for the air's drag while that is off: 0.02 and 0.05 a second, the share of a rolling ball's speed RollingDistance takes
+            SetVelocities(ball, new Vector3(v0, 0f, 0f), new Vector3(0f, v0 / radius, 0f));
+            RollUntilStopped(ball, 60f);
+
+            float expected = RollingDistance(0.4f, v0, 0.05f * (1f - submerged * 1025f / density), 0.02f, 0.05f);
+            TestContext.Out.WriteLine("rolled " + (PositionOf(ball).X - start.X) + " m of " + expected);
+            Assert.That(PositionOf(ball).X - start.X, Is.EqualTo(expected).Within(expected * 0.05f));
+        }
+
+        /// <summary>A ball lighter than the water it is in presses on nothing it touches: rolling, and pushed against the floor at every step, it spins as one whose rolling resistance is 0 does.</summary>
+        [Test]
+        public void ABallTheSeaLiftsHasNoRollingResistance()
+        {
+            const float radius = 0.1f;
+            float floor = Ground + 1f;
+            m_scene.RegionSettings.WaterHeight = floor + 10f;
+            AddRollingFloor();
+            JoltPrim ball = AddPhysicalSphere(new Vector3(105f, 150f, floor + radius), 2f * radius, Dense(100f));
+            JoltPrim free = AddPhysicalSphere(new Vector3(105f, 152f, floor + radius), 2f * radius, Dense(100f));
+            free.RollingResistanceOverride = 0f;
+            foreach (JoltPrim each in new[] { ball, free })
+            {
+                each.SetFluidModel(FluidBits.LiquidDrag, false);
+                WaitFor(each);
+            }
+
+            for (int i = 0; i < 10; i++)
+            {
+                foreach (JoltPrim each in new[] { ball, free }) SetVelocities(each, new Vector3(0.05f, 0f, -0.5f), new Vector3(0f, 0.5f, 0f));
+                Step(1);
+                Assert.That(SpinOf(ball).Length(), Is.EqualTo(SpinOf(free).Length()).Within(1e-3f), "step " + i);
+            }
+        }
+
         /// <summary>A cube is not round: no rolling resistance acts on it, and a spinning cube on the ground is slowed by its friction alone, as before.</summary>
         [Test]
         public void ACubeHasNoRollingResistance()
