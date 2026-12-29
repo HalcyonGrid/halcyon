@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -3945,7 +3946,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //
                     itemId = item.ID;
                 }
-                return this.DoDeserializeGroup(item.ID, rezAsset.FullID, rezAsset.Data);
+                return this.DoDeserializeGroup(item.ID, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
             }
 
             // else asset could not be loaded
@@ -4006,7 +4007,12 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     if (!attachment)
                     {
-                        CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data);
+                        CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
+                        if (obj == null)
+                        {
+                            TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                            return null;
+                        }
 
                         //rez coalesced object
                         success = this.RezCoalescedObject(remoteClient, itemID, obj, RayEnd,
@@ -4022,7 +4028,12 @@ namespace Halcyon.Region.Framework.Scenes
                 else
                 {
                     //rez single group
-                    SceneObjectGroup group = this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data);
+                    SceneObjectGroup group = this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
+                    if (group == null)
+                    {
+                        TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                        return null;
+                    }
 
                     group.DisableUpdates = !allowUpdates;
 
@@ -4137,14 +4148,26 @@ namespace Halcyon.Region.Framework.Scenes
 
             if ((unpackedGroup==null) && item.ContainsMultipleItems)
             {
-                CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data);
+                CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
+                if (obj == null)
+                {
+                    TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                    return false;
+                }
+
                 //restore (rez) coalesced object
                 success = this.RestoreCoalescedObject(remoteClient, userInfo, obj, itemID, item, groupID);
             }
             else
             {
                 //rez single group
-                SceneObjectGroup group = (unpackedGroup == null) ? this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data) : unpackedGroup;
+                SceneObjectGroup group = (unpackedGroup == null) ? this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name) : unpackedGroup;
+                if (group == null)
+                {
+                    TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                    return false;
+                }
+
                 Vector3 pos = group.RootPart.GroupPositionNoUpdate;
                 bool attachment = group.IsAttachment;
                 uint attachPoint = group.AttachmentPoint;
@@ -4228,25 +4251,50 @@ namespace Halcyon.Region.Framework.Scenes
             return success;
         }
 
-        private SceneObjectGroup DoDeserializeGroup(UUID itemId, UUID assetId, byte[] bytes)
+        /// <summary>The object an object asset holds, or null, with a warning that names the item and the asset, when the asset cannot be read.</summary>
+        private SceneObjectGroup DoDeserializeGroup(UUID itemId, UUID assetId, byte[] bytes, UUID sourceItemId, string itemName)
         {
-            SceneObjectGroup grp;
+            SceneObjectGroup grp = null;
             ISerializationEngine engine;
 
-            if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+            try
             {
-                grp = engine.InventoryObjectSerializer.DeserializeGroupFromInventoryBytes(bytes);
+                if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+                {
+                    grp = engine.InventoryObjectSerializer.DeserializeGroupFromInventoryBytes(bytes);
+                }
+                else
+                {
+                    string xmlData = Utils.BytesToString(bytes);
+                    grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
+                }
             }
-            else
+            catch (Exception e)
             {
-                string xmlData = Utils.BytesToString(bytes);
-                grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
+                m_log.WarnFormat("[SCENE]: Reading object asset {0} failed: {1}", assetId, e.GetType().Name);
+                grp = null;
+            }
+
+            if (grp?.RootPart == null)
+            {
+                WarnDamagedObjectAsset(sourceItemId, itemName, assetId);
+                return null;
             }
 
             SceneObjectSerializer.WarnAboutRepeatedParts(assetId, grp);
             ResetGroupAfterDeserialization(itemId, grp);
 
             return grp;
+        }
+
+        private static void WarnDamagedObjectAsset(UUID itemId, string itemName, UUID assetId)
+        {
+            m_log.WarnFormat("[SCENE]: Item '{0}' ({1}) cannot be rezzed: its object asset {2} is damaged and cannot be read.", itemName, itemId, assetId);
+        }
+
+        private static void TellDamagedObjectAsset(IClientAPI client, string itemName, UUID assetId)
+        {
+            client?.SendAgentAlertMessage("'" + itemName + "' cannot be rezzed: its object asset " + assetId + " is damaged and cannot be read.", false);
         }
 
         /// <summary>
@@ -4266,19 +4314,34 @@ namespace Halcyon.Region.Framework.Scenes
             return Utils.BytesToString(bytes).Contains("<ColObjectMember", StringComparison.Ordinal);
         }
 
-        private CoalescedObject DoDeserializeCoalesced(UUID itemId, UUID assetId, byte[] bytes)
+        /// <summary>The objects a coalesced object asset holds, or null, with a warning that names the item and the asset, when the asset or one of them cannot be read.</summary>
+        private CoalescedObject DoDeserializeCoalesced(UUID itemId, UUID assetId, byte[] bytes, UUID sourceItemId, string itemName)
         {
-            CoalescedObject cobj;
+            CoalescedObject cobj = null;
             ISerializationEngine engine;
 
-            if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+            try
             {
-                cobj = engine.InventoryObjectSerializer.DeserializeCoalescedObjFromInventoryBytes(bytes);
+                if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+                {
+                    cobj = engine.InventoryObjectSerializer.DeserializeCoalescedObjFromInventoryBytes(bytes);
+                }
+                else
+                {
+                    string xmlData = Utils.BytesToString(bytes);
+                    cobj = CoalescedSceneObjectSerializer.FromXmlFormat(itemId, xmlData);
+                }
             }
-            else
+            catch (Exception e)
             {
-                string xmlData = Utils.BytesToString(bytes);
-                cobj = CoalescedSceneObjectSerializer.FromXmlFormat(itemId, xmlData);
+                m_log.WarnFormat("[SCENE]: Reading object asset {0} failed: {1}", assetId, e.GetType().Name);
+                cobj = null;
+            }
+
+            if (cobj == null || cobj.Groups.Count() == 0 || cobj.Groups.Any(g => g?.RootPart == null))
+            {
+                WarnDamagedObjectAsset(sourceItemId, itemName, assetId);
+                return null;
             }
 
             foreach (var grp in cobj.Groups)
@@ -4449,7 +4512,13 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (item.ContainsMultipleItems)
                     {
-                        cobj = this.DoDeserializeCoalesced(item.ItemID, rezAsset.FullID, rezAsset.Data);
+                        cobj = this.DoDeserializeCoalesced(item.ItemID, rezAsset.FullID, rezAsset.Data, item.ItemID, item.Name);
+                        if (cobj == null)
+                        {
+                            reason = "damaged";
+                            return null;
+                        }
+
                         foreach (var subGrp in cobj.Groups)
                         {
                             totalLandImpact += subGrp.LandImpact;
@@ -4464,7 +4533,13 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     else
                     {
-                        grp = this.DoDeserializeGroup(item.ItemID, rezAsset.FullID, rezAsset.Data);
+                        grp = this.DoDeserializeGroup(item.ItemID, rezAsset.FullID, rezAsset.Data, item.ItemID, item.Name);
+                        if (grp == null)
+                        {
+                            reason = "damaged";
+                            return null;
+                        }
+
                         totalLandImpact = grp.LandImpact;
                         isTemp = (grp.RootPart.GetEffectiveObjectFlags() & PrimFlags.TemporaryOnRez) != 0;
                         allGroups.Add(grp);

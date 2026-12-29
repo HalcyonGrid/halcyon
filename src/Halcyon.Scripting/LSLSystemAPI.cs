@@ -3410,6 +3410,9 @@ namespace Halcyon.Scripting
                             case "rez":
                                 errtext = "The object failed to rez";
                                 break;
+                            case "damaged":
+                                errtext = "The object asset " + inv.Value.AssetID + " of item '" + inv.Value.Name + "' is damaged and cannot be read.";
+                                break;
                         }
                         string spos = Convert.ToInt16(pos.X).ToString() + "," + Convert.ToInt16(pos.Y).ToString() + "," + Convert.ToInt16(pos.Z).ToString();
                         ScriptShoutError("Object '" + m_host.ParentGroup.Name + "' is unable to create object '" + inventory + "' at <" + spos + ">. " + errtext);
@@ -4619,7 +4622,7 @@ namespace Halcyon.Scripting
                 if (World.RezObject(m_host, item, true, new Vector3((float)pos.X, (float)pos.Y, (float)pos.Z),
                         Quaternion.Identity, Vector3.Zero, 0, out reason) == null)
                 {
-                    ScriptShoutError("llGodLikeRezObject: could not rez asset " + assetId + " (" + reason + ").");
+                    ScriptShoutError("llGodLikeRezObject: could not rez asset " + assetId + " of item '" + item.Name + "' (" + (reason == "damaged" ? "the asset is damaged and cannot be read" : reason) + ").");
                 }
             }
             catch (Exception e)

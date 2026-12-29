@@ -91,7 +91,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="assetUuid">The uuid of the asset for which to gather referenced assets</param>
         /// <param name="assetType">The type of the asset for the uuid given</param>
         /// <param name="assetUuids">The assets gathered</param>        
-        public void GatherAssetUuids(UUID assetUuid, AssetType assetType, IDictionary<UUID, int> assetUuids)
+        public void GatherAssetUuids(UUID assetUuid, AssetType assetType, IDictionary<UUID, int> assetUuids, string itemName = null)
         {
             assetUuids[assetUuid] = 1;
 
@@ -105,7 +105,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
             else if (AssetType.Object == assetType)
             {
-                GetSceneObjectAssetUuids(assetUuid, assetUuids);
+                GetSceneObjectAssetUuids(assetUuid, assetUuids, itemName);
             }
             else if (AssetType.Material == assetType)
             {
@@ -224,7 +224,7 @@ namespace Halcyon.Region.Framework.Scenes
                         try
                         {
                             if ((tii.AssetID != UUID.Zero) && (!assetUuids.ContainsKey(tii.AssetID)))
-                                GatherAssetUuids(tii.AssetID, (AssetType)tii.Type, assetUuids);
+                                GatherAssetUuids(tii.AssetID, (AssetType)tii.Type, assetUuids, tii.Name);
                         }
                         catch (Exception)
                         {
@@ -339,7 +339,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         /// <param name="sceneObject"></param>
         /// <param name="assetUuids"></param>
-        protected void GetSceneObjectAssetUuids(UUID sceneObjectUuid, IDictionary<UUID, int> assetUuids)
+        protected void GetSceneObjectAssetUuids(UUID sceneObjectUuid, IDictionary<UUID, int> assetUuids, string itemName = null)
         {
             AssetBase objectAsset = GetAsset(sceneObjectUuid);
 
@@ -352,26 +352,41 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 }
 
-                if (m_inventorySerializer.IsValidGroup(objectAsset.Data))
+                sog = null;
+                try
                 {
-                    sog = m_inventorySerializer.DeserializeGroupFromInventoryBytes(objectAsset.Data);
-                }
-                else
-                {
-                    string xml = Utils.BytesToString(objectAsset.Data);
-                    sog = SceneObjectSerializer.FromOriginalXmlFormat(xml);
-                    if (sog == null)
+                    if (m_inventorySerializer.IsValidGroup(objectAsset.Data))
                     {
-                        // in some case it may have been saved as XML2
-                        sog = SceneObjectSerializer.FromXml2Format(xml);
-                        if (sog != null)
-                            m_log.InfoFormat("[ARCHIVER]: Was able to recover asset {0} as XML2 format.", objectAsset.FullID);
+                        sog = m_inventorySerializer.DeserializeGroupFromInventoryBytes(objectAsset.Data);
                     }
+                    else
+                    {
+                        string xml = Utils.BytesToString(objectAsset.Data);
+                        sog = SceneObjectSerializer.FromOriginalXmlFormat(xml);
+                        if (sog == null)
+                        {
+                            // in some case it may have been saved as XML2
+                            sog = SceneObjectSerializer.FromXml2Format(xml);
+                            if (sog != null)
+                                m_log.InfoFormat("[ARCHIVER]: Was able to recover asset {0} as XML2 format.", objectAsset.FullID);
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    m_log.WarnFormat("[ARCHIVER]: Reading object asset {0} failed: {1}", objectAsset.FullID, e.GetType().Name);
+                    sog = null;
+                }
+
+                if (sog?.RootPart == null)
+                {
+                    m_log.WarnFormat("[ARCHIVER]: Object asset {0}{1} is damaged and cannot be read: what it refers to is not gathered.", objectAsset.FullID,
+                        itemName == null ? string.Empty : " of item '" + itemName + "'");
+                    return;
                 }
 
                 SceneObjectSerializer.WarnAboutRepeatedParts(objectAsset.FullID, sog);
-                if (sog != null)
-                    GatherAssetUuids(sog, assetUuids);
+                GatherAssetUuids(sog, assetUuids);
             }
         }
     }

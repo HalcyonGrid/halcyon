@@ -380,7 +380,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                 group = LoadAttachmentObject(item);
                 if (group == null)
                 {
-                    refusal = "'" + item.Name + "' does not hold an object that can be attached.";
+                    refusal = "'" + item.Name + "' does not hold an object that can be attached (asset " + item.AssetID + ").";
                     return null;
                 }
 
