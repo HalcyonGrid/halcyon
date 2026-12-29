@@ -1729,8 +1729,7 @@ namespace Halcyon.Scripting
             if ((scale.X < SceneObjectPart.MIN_PART_SCALE) || (scale.Y < SceneObjectPart.MIN_PART_SCALE) || (scale.Z < SceneObjectPart.MIN_PART_SCALE))
                 return;
 
-            JoltPrim physActor = part.ParentGroup.RootPart.PhysActor;
-            if (physActor != null && physActor.IsPhysical)
+            if (IsStillPhysical(part.ParentGroup.RootPart))
             {
                 if (scale.X > World.m_maxPhys)
                     scale = scale.WithX(World.m_maxPhys);
@@ -2482,7 +2481,16 @@ namespace Halcyon.Scripting
             if (group == null || !part.IsRootPart() || part.IsAttachment || group.IsSelected)
                 return false;
 
-            return part.PhysActor != null && part.PhysActor.IsPhysical;
+            return IsStillPhysical(part);
+        }
+
+        /// <summary>
+        /// Whether the object of a root part is physical: it has a dynamic body, and its physics status is still on. Turning the status off only queues the change for the physics thread, so the body
+        /// is dynamic for a moment after a script has been told the object is not physical; the status is what the script has set.
+        /// </summary>
+        private static bool IsStillPhysical(SceneObjectPart root)
+        {
+            return root.PhysActor != null && root.PhysActor.IsPhysical && (root.Flags & PrimFlags.Physics) != 0;
         }
 
         // Capped movemment if distance > 10m (http://wiki.secondlife.com/wiki/LlSetPos)
