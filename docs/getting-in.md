@@ -227,7 +227,7 @@ An account made through a form also takes one place of the login gate's share fo
 1. **A new grid:** `halcyon-admin grid init` writes the secret (`ACCOUNT_SERVICE_TOKEN`) and sets it on the user server and the grid pages, with the user server's private address on the pages. **An existing grid:**
    make 32 or more random characters, set `HALCYON__ACCOUNTSERVICE__TOKEN` on every user server copy and `HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN` on every grid pages copy to it (the environment, or a file named by
    `token_file` and `account_service_token_file`; **never a settings file**, which stops the start), and set `HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL` to the user server's **private** address, for example
-   `http://userserver:8002`. Restart one copy at a time ([the 10.1.0 release notes](release-notes/10.1.0.md)).
+   `http://userserver:8002`, or `http://127.0.0.1:8002` where the two share a host or a network namespace (as on the Compose grids). Restart one copy at a time ([the 10.1.0 release notes](release-notes/10.1.0.md)).
 2. **Choose the ways in** with `halcyon-admin grid set-sign-up --mode invite` (repeat `--mode`; `invite`, `open` and `approval`, never `open` with `approval`), or `[SignUp] modes` in `Halcyon.toml` while you want the setting
    to survive a restart with no row. Every copy follows the row within 5 seconds. `--mode ""` closes sign-up whatever the file says. For `invite` and `approval`, run the database upgrade (core upgrades 22 and 23) first; then make codes
    with `halcyon-admin sign-up invite`, or read the queue with `halcyon-admin sign-up applications`.
