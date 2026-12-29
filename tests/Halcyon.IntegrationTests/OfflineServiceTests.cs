@@ -661,6 +661,24 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        /// <summary>What a region says itself, "your object was returned", has the empty id for a sender in every region of the grid: the hour of one sender does not hold it, and the share of one mailbox does.</summary>
+        [Test]
+        public async Task TheRegionsOwnMessagesShareNoHourlyRateAndKeepToOneSendersShareOfAMailbox()
+        {
+            using (Service service = new Service(s => { s.MaxPerSenderPerHour = 2; s.MaxPerSenderPerAgent = 3; }))
+            {
+                string grid = Guid.Empty.ToString();
+                for (int i = 0; i < 6; i++)
+                    Assert.That((await service.Store(Message(CreateAccount(), from: grid, dialog: (int)InstantMessageDialog.MessageFromObject)))["stored"].GetValue<bool>(), Is.True, "owner " + i);
+
+                string agent = CreateAccount();
+                for (int i = 0; i < 3; i++)
+                    Assert.That((await service.Store(Message(agent, from: grid, dialog: (int)InstantMessageDialog.MessageFromObject)))["stored"].GetValue<bool>(), Is.True, "return " + i);
+                Assert.That((await service.Store(Message(agent, from: grid, dialog: (int)InstantMessageDialog.MessageFromObject)))["reason"].GetValue<string>(), Is.EqualTo("rate_limited"));
+                Assert.That(Rows(agent), Is.EqualTo(3));
+            }
+        }
+
         [Test]
         public async Task TheHourlyRateOfASenderCountsEveryAttemptAndSurvivesDelivery()
         {

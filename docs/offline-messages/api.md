@@ -62,6 +62,9 @@ reason, which the region turns into a line for the sender:
 
 Order of the checks: the list and the sizes (no database), the sender's hour (a refused attempt still counts), the recipient, the caps.
 
+**A region's own messages** ("your object was returned") carry the empty id as their sender, in every region of the grid. The hourly limit does not count them, since it would be one limit for the whole grid. The limit for one recipient
+holds: an owner who is away is told of the first `max_per_sender_per_agent` messages about returns, and the region logs each later one as not kept. The returned objects are in the owner's Lost And Found folder either way.
+
 **Making room.** The messages fall in three classes: *plain* (`MessageFromAgent`), *object* (`MessageFromObject`) and *system* (friend and inventory offers and answers, `TaskInventoryOffered`, group invitation, group notice).
 
 - A **system** message is refused (`mailbox_full`) when the recipient already holds `max_per_agent / 2` of them (at least one), full box or not. So a crowd of throwaway senders can neither fill a mailbox with friend
@@ -142,7 +145,7 @@ exception types, never a message's text, a name, SQL, a connection string or the
 | messages waiting for one recipient (claimed ones count) | `max_per_agent` | 200 |
 | of which the system class (friend and inventory offers, invitations, notices) | half of `max_per_agent`, at least 1 | 100 |
 | messages one sender may have waiting for one recipient | `max_per_sender_per_agent` | 20 |
-| store attempts one sender may make in a fixed one-hour window | `max_per_sender_per_hour` | 60 |
+| store attempts one sender may make in a fixed one-hour window (not for a region's own messages, below) | `max_per_sender_per_hour` | 60 |
 | text, in UTF-8 bytes | `max_message_bytes` | 2048 (a viewer sends at most 1024; the headroom is a notice's `Subject|Message`; at most 65535, what the text column holds) |
 | decoded bucket, in bytes | `max_bucket_bytes` | 2048 |
 | a claim's lease | `claim_lease_seconds` | 120 |

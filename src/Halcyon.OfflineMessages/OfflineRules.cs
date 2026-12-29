@@ -113,6 +113,15 @@ namespace Halcyon.OfflineMessages
             return IsPlain(dialog) || IsSystem(dialog);
         }
 
+        /// <summary>
+        /// Whether a message is a region's own, sent by nobody: "your object was returned". Every region of the grid sends these under the one empty id, so what is a sender's share would be the whole
+        /// grid's. A viewer cannot send under it: a region takes the sender from the viewer's circuit.
+        /// </summary>
+        public static bool IsFromTheGrid(Guid from)
+        {
+            return from == Guid.Empty;
+        }
+
         private static bool IsRemovedControl(char c)
         {
             // The non-characters go too: U+FFFE and U+FFFF cannot be written by an XML writer, and the answer of ReadOfflineMsgs is XML.

@@ -1083,6 +1083,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 using (CancellationTokenSource timeout = new CancellationTokenSource(ServiceTimeout))
                 {
                     StoreAnswer answer = await m_service.StoreAsync(im, timeout.Token).ConfigureAwait(false);
+                    if (!answer.Stored && (!tellTheSender || im.fromAgentID == Guid.Empty))   // nobody is told, so the log is
+                        m_log.InfoFormat("{0} An offline message from {1} for {2} was not kept: {3}", Tag, im.fromAgentID, im.toAgentID, answer.Reason);
                     notice = answer.Stored ? "Message saved." : answer.Reason == "mailbox_full" ? "Message not saved: their mailbox is full."
                         : answer.Reason == "rate_limited" ? "Message not saved: too many messages sent, try later." : "Message not saved";
                 }

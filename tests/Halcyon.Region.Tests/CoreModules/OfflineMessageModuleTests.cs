@@ -339,6 +339,26 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_client.InstantMessages.Single().message, Is.EqualTo(expected));
         }
 
+        /// <summary>A region's own message has no sender to tell that it was not kept: the log says so, with the recipient and the reason. A person is told, and the log says nothing.</summary>
+        [Test]
+        public async Task ARegionsOwnMessageThatIsNotKeptIsLogged([Values] bool fromAPerson)
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":false,\"reason\":\"rate_limited\"}");
+                UUID owner = UUID.Random();
+
+                m_transfer.Undelivered(Im(fromAPerson ? m_client.AgentId : UUID.Zero, owner, "Your object Chair was returned", (byte)InstantMessageDialog.MessageFromObject));
+                await Quiet();
+
+                string[] lines = log.Lines(Level.Info).Where(l => l.Contains("was not kept")).ToArray();
+                Assert.That(lines, Has.Length.EqualTo(fromAPerson ? 0 : 1));
+                if (!fromAPerson)
+                    Assert.That(lines[0], Does.Contain(owner.ToString()).And.Contain("rate_limited").And.Not.Contain("Chair"));
+            }
+        }
+
         [Test]
         public async Task AFailedCallIsOneWarningWithTheAgentAndTheTypeNeverTheUrlOrTheTokenAndTheSenderIsToldNotSaved()
         {

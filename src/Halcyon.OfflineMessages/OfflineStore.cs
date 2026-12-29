@@ -219,8 +219,8 @@ namespace Halcyon.OfflineMessages
             using (MySqlConnection connection = await OpenAsync(cancellationToken))
             {
                 // The attempt counts whether or not the rest succeeds: a refused store is an attempt too.
-                long attempts = await CountAttemptAsync(connection, from, cancellationToken);
-                if (attempts > m_settings.MaxPerSenderPerHour)
+                // The hour is a person's: the regions of the grid would share one among them. What they leave for one recipient is bounded below, as anybody's.
+                if (!OfflineRules.IsFromTheGrid(from) && await CountAttemptAsync(connection, from, cancellationToken) > m_settings.MaxPerSenderPerHour)
                     return Refused(StoreRefusal.RateLimited);
 
                 using (MySqlCommand recipient = Command(connection, "SELECT 1 FROM users WHERE UUID = @to LIMIT 1"))
