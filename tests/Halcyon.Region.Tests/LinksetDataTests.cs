@@ -704,6 +704,7 @@ namespace Halcyon.Region.Tests
             // about the work and not about the wall clock, which on a loaded machine says nothing about the code (the probe asserted 45 ms and was the one test of the budget that could fail on load): the
             // clock is simulated and each reading is 3 ms later than the last, the cost of a name, and the pattern has no match timeout of its own, so that only the call's budget can end the call. The scan
             // reads the clock once at the start and once for each name, so with a budget of 10 ms the call ends at the fifth reading, after three names, and not after 200.
+            // It may end sooner: a match gets no more real time than the budget has left, 5 ms and then 2, and a loaded machine can take a thread away for that long.
             LinksetPattern slow = Pat("^(a+)+$");
             LinksetData d = new LinksetData();
             for (int i = 0; i < 200; i++)
@@ -717,13 +718,13 @@ namespace Halcyon.Region.Tests
             {
                 readings = 0;
                 bool counted = d.TryCountFound(slow, out int count);
-                Assert.That(readings, Is.EqualTo(5), "count: the start, then a name each, the fourth reading of a name is past the 10 ms");
+                Assert.That(readings, Is.InRange(2, 5), "count: the start, then a name each, the fourth reading of a name is past the 10 ms");
                 readings = 0;
                 bool found = d.TryFindKeys(slow, 0, 0, out string[] keys);
-                Assert.That(readings, Is.EqualTo(5), "find");
+                Assert.That(readings, Is.InRange(2, 5), "find");
                 readings = 0;
                 bool deleted = d.TryDeleteFound(slow, "", out int n, out _, out _);
-                Assert.That(readings, Is.EqualTo(5), "delete");
+                Assert.That(readings, Is.InRange(2, 5), "delete");
 
                 Assert.That((counted, found, deleted), Is.EqualTo((false, false, false)), "over the budget: the empty answer");
                 Assert.That(d.Count, Is.EqualTo(200), "nothing deleted");
