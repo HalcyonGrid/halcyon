@@ -49,6 +49,30 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
+        /// A body that comes to rest while the wind blows falls asleep and stays asleep as it does in still air, when the wind is under what holds it: the wind's push is not given to a body that has just
+        /// fallen asleep, which would wake it at once.
+        /// </summary>
+        [Test]
+        public void ABodyThatComesToRestInAWindFallsAsleep([Values("box", "plate", "ball")] string kind)
+        {
+            SetWind(2f, 0f);
+            Vector3 at = new Vector3(100.3f, 100.4f, Ground + 0.6f);
+            JoltPrim body = kind == "ball" ? AddPhysicalSphere(at, 0.5f, Material.WOOD)
+                : AddPhysicalBox(at, kind == "box" ? new Vector3(0.5f, 0.5f, 0.5f) : new Vector3(1f, 1f, 0.02f));
+            WaitFor(body);
+            Seconds(15f);
+
+            int awake = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                Step(1);
+                if (!IsAsleep(body)) awake++;
+            }
+
+            Assert.That(awake, Is.Zero, "awake for " + awake + " of 200 steps");
+        }
+
+        /// <summary>
         /// A gale of 20 m/s pushes a light box (6 kg: the push 1/2 rho Cp A v^2 is 72 N against the 34 N that hold it) and not a wooden one (75 kg, 400 N held): the light one wakes and slides or tips, the wooden
         /// one sleeps on.
         /// </summary>

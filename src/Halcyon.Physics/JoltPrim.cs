@@ -1562,8 +1562,7 @@ namespace Halcyon.Physics
                 }
 
                 bool isSleeping = !Bodies.IsActive(_body);
-                if (isSleeping) KeepFloatingBodyAwake();
-                if (isSleeping && WakeIfTheWindPushesHarderThanWhatHolds()) isSleeping = false;
+                if (isSleeping && (KeepFloatingBodyAwake() || WakeIfTheWindPushesHarderThanWhatHolds())) isSleeping = false;
                 if ((isSleeping && _wasSleeping) || _suspended)
                 {
                     //actor is still asleep, ignore
@@ -1603,7 +1602,7 @@ namespace Halcyon.Physics
                 {
                     UpdateDynamicForVelocityTargets(timeStep);
                     ApplyRollingResistance(timeStep);
-                    ApplyAir(timeStep);
+                    if (!isSleeping) ApplyAir(timeStep);   // a body that has just fallen asleep is held against the wind and the current (the sleep rule has looked): their push would wake it again
                     UpdateDynamicForPIDTargets(timeStep, frameNum);   //inside JoltPrim.pid.cs
                     UpdateDynamicForVehicleDynamics(timeStep, frameNum);
                 }

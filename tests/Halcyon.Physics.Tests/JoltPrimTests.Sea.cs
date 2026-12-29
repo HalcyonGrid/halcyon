@@ -93,6 +93,27 @@ namespace Halcyon.Physics.Tests
             Assert.That(awake, Is.Zero, "awake for " + awake + " of 400 steps");
         }
 
+        /// <summary>A block that lies on the sea's floor in a current too weak to move it falls asleep, wherever it lies and whatever part of it is under the surface.</summary>
+        [TestCase(0.35f)]
+        [TestCase(3f)]
+        public void ABlockOnTheSeasFloorSleepsInACurrentThatDoesNotMoveIt(float depth)
+        {
+            MakeASea(0.3f);
+            m_scene.RegionSettings.WaterHeight = Ground + depth;
+            JoltPrim block = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(120.4f, 120.7f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), true, Dense(1200f));
+            WaitFor(block);
+            Seconds(10f);
+
+            int awake = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                Step(1);
+                if (!IsAsleep(block)) awake++;
+            }
+
+            Assert.That(awake, Is.Zero, "awake for " + awake + " of 200 steps");
+        }
+
         // ---- floating and sinking ----
 
         /// <summary>

@@ -650,14 +650,14 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// A body asleep in the sea that has not been still for <see cref="SEA_QUIET_STEPS"/> steps is woken: Jolt sleeps a body at 3 cm/s, which is above what a floating body settles at (spike S5's
-        /// raft slept 3.6 mm high). Called for a sleeping body.
+        /// raft slept 3.6 mm high). Called for a sleeping body; returns whether it woke it.
         /// </summary>
-        private void KeepFloatingBodyAwake()
+        private bool KeepFloatingBodyAwake()
         {
-            if (_inSea && _seaQuietSteps < SEA_QUIET_STEPS && IsFreeDynamic && _properties.Buoyancy == 0f && !IsVehicle && Has(FluidBits.LiquidBuoyancy))
-            {
-                Bodies.ActivateBody(_body);
-            }
+            if (!_inSea || _seaQuietSteps >= SEA_QUIET_STEPS || !IsFreeDynamic || _properties.Buoyancy != 0f || IsVehicle || !Has(FluidBits.LiquidBuoyancy)) return false;
+
+            Bodies.ActivateBody(_body);
+            return true;
         }
     }
 }
