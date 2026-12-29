@@ -206,7 +206,7 @@ namespace Halcyon.Physics.Tests
             Action work = region.Job(job);
             int times = job == "terrain" ? 150 : 1500;
 
-            long[] megabytes = new long[4];
+            long[] megabytes = new long[6];
             for (int round = 0; round < megabytes.Length; round++)
             {
                 for (int i = 0; i < times; i++) work();
@@ -218,10 +218,13 @@ namespace Halcyon.Physics.Tests
             }
 
             Console.WriteLine(job + ": private memory after each " + times + ": " + string.Join(", ", megabytes) + " MB");
-            // The allocators keep some of what they were given back, which the first two rounds fill.
-            long grown = megabytes[3] - megabytes[1];
-            Console.WriteLine(grown <= 8 ? "done" : "grown by " + grown + " MB");
-            return grown <= 8 ? 0 : 1;
+            // A leak grows every round alike. The allocators grow too, by a step in one round or another and not again, so the middle one of the growths is what tells.
+            long[] growths = new long[megabytes.Length - 1];
+            for (int i = 0; i < growths.Length; i++) growths[i] = megabytes[i + 1] - megabytes[i];
+            Array.Sort(growths);
+            long grown = growths[growths.Length / 2];
+            Console.WriteLine(grown <= 2 ? "done" : "grown by " + grown + " MB a round");
+            return grown <= 2 ? 0 : 1;
         }
 
         /// <summary>A physics scene stepped by its caller, and the work the jobs repeat in it.</summary>
