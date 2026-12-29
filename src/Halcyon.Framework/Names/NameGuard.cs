@@ -42,7 +42,7 @@ namespace Halcyon.Framework.Names
         public static NamePolicySettings From(IConfigSource source)
         {
             IConfig policy = source?.Configs[SectionName];
-            string text = policy?.GetString("Confusables", "refuse");
+            string text = policy?.GetString("Confusables", "refuse") ?? "refuse";   // no section, no policy: the default, not a wrong value
             if (!Parse(text, out ConfusablesMode mode))
             {
                 log4net.LogManager.GetLogger(typeof(NamePolicySettings)).WarnFormat("[NAMES]: [NamePolicy] Confusables must be off, warn or refuse; it is read as refuse");
