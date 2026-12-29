@@ -62,7 +62,7 @@ namespace Halcyon.Scripting
             switch (param)
             {
                 case ScriptBaseClass.OBJECT_OMEGA:
-                    ret.Add(new LSL_Vector(part.AngularVelocity));
+                    ret.Add(new LSL_Vector(Omega(part)));
                     return true;
                 case ScriptBaseClass.OBJECT_PRIM_COUNT:
                     ret.Add(group.PartCount);

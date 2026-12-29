@@ -2807,7 +2807,14 @@ namespace Halcyon.Scripting
 
         public LSL_Vector llGetOmega()
         {
-            return m_host.AngularVelocity;
+            return Omega(m_host.ParentGroup.RootPart);   // a child prim answers for the root (the wiki)
+        }
+
+        /// <summary>The omega a prim answers with: the spin of the body while its object is physical (radians per second, in the region's frame), otherwise the one llTargetOmega set on the prim.</summary>
+        private static Vector3 Omega(SceneObjectPart part)
+        {
+            SceneObjectPart root = part.ParentGroup.RootPart;
+            return root.PhysActor?.IsPhysical == true ? root.PhysicalAngularVelocity : part.AngularVelocity;
         }
 
         public float llGetTimeOfDay()
