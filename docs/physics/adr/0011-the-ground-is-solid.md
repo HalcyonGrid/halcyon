@@ -21,9 +21,12 @@ The terrain is a heightmap, and Jolt collides with it as a height field: a surfa
 
 **A triangle of the terrain gives a contact only if it pushes the body off that triangle** (`JoltScene.PushesOffTheGround`): one whose direction is more than 84 degrees from the triangle's normal is refused. Such a contact pushes a plate down by its top, or back from the edge of the next triangle on the same slope, which stops it. Nothing real is lost: at an edge or a corner the direction out of the ground lies between the normals of the triangles that meet there, so one of them has it near its own normal and gives the contact. This takes away most of what the guarantee would have to repair; the guarantee does not rest on it.
 
+**Two triangles that meet in one plane are one surface** (Jolt's `EnhancedInternalEdgeRemoval`, on the terrain's body). A body on one triangle also comes near the edges of its neighbours, and a contact with such an edge is not one with the ground's surface: it leans to the side, or stands under the front of a ball, where the ball's own turning runs down into it and is thrown back up. All the cells are cut along the same diagonal, so the pushes add up to one side. Jolt leaves out a contact with an edge or a corner of a triangle when the triangle beside it has given a contact already. Balls, boxes and cars then move on the terrain as they do on a flat prim.
+
 ## Consequences
 
 - A physical object cannot be pushed, thrown or dropped into the ground, nor moved into it by a script's force or target.
 - The look costs a step 0.2 to 1.0 ms for 1000 awake bodies, and 2 ms on steep short hills where some are being put back (`TheCostOfTheGroundAndOfTheSeasLift`, explicit; a first figure, from a busy machine). Sleeping bodies cost nothing. The rule for contacts costs up to 0.4 ms for as many bodies on a slope.
 - A body that lands so hard, turning, that a corner is deeper than the limit is put back at once, and does not bounce from that corner.
 - An avatar has its own rule (`JoltCharacter.CheckAvatarNotBelowGround`): every third frame, one whose middle is under the land's height is put over it.
+- A thin plate with next to no friction (0.05) that comes to lie across a short, steep hollow can go on trembling there by some millimetres and stay awake: its corner touches two triangles that face each other, and Jolt takes now the one and now the other for the seam. With the friction of any of the stock materials it comes to rest.

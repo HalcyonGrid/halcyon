@@ -284,6 +284,9 @@ namespace Halcyon.Physics
             Vector3 origin = new Vector3(-TerrainApron, -TerrainApron, 0f);
             using BodyCreationSettings body = new BodyCreationSettings(shape, origin, HeightFieldToWorld, MotionType.Static, StaticLayer);
 
+            // Where two triangles meet in one plane there is no edge. Without this a ball on one of them also touches the edge of the next, which pushes it aside, and up against its spin.
+            body.EnhancedInternalEdgeRemoval = true;
+
             BodyID replacement = Bodies.CreateAndAddBody(body, Activation.DontActivate);
 
             if (m_hasTerrain)

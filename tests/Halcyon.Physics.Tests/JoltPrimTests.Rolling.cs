@@ -72,8 +72,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A floor of the soft kind (flesh, C_rr 0.05) 100 m long: the region's terrain is a height field whose triangle edges slow a small fast ball (spike S2: a pre-existing finding, not the
-        /// rolling resistance's), so the distances are measured on a slab of a prim.
+        /// A floor of the soft kind (flesh, C_rr 0.05) 100 m long, a slab of a prim, so that the distances depend on nothing of the terrain's.
         /// </summary>
         private void AddRollingFloor()
         {
