@@ -93,8 +93,6 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
 
             if (windConfig != null)
             {
-                // Uses strength value if avg_strength not specified
-                m_avgStrength = windConfig.GetFloat("strength", DefaultAvgStrength);
                 m_avgStrength = windConfig.GetFloat("avg_strength", DefaultAvgStrength);
 
                 m_avgDirection = windConfig.GetFloat("avg_direction", 0.0F);

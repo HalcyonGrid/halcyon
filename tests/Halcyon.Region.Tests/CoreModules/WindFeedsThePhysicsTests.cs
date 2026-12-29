@@ -97,6 +97,52 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(own.WindParamGet("varStrength"), Is.EqualTo(5f));
         }
 
+        /// <summary>Still air is a wind of zero at every height, on level ground and on rough: not a number would go into the velocity of whatever the wind touches.</summary>
+        [Test]
+        public void AZephyrWindOfZeroIsStillAir([Values] bool rough)
+        {
+            Scene scene = SceneHelper.CreateFullScene(FreePort(), 1000, 1000);
+            try
+            {
+                if (rough)
+                {
+                    for (int x = 0; x < 256; x++)
+                        for (int y = 0; y < 256; y++)
+                            scene.Heightmap[x, y] = 25.0 + (x * 7 + y * 13) % 11;
+                    scene.PhysicsScene.SetTerrain(scene.Heightmap.GetFloatsSerialized(), scene.Heightmap.IncrementRevisionNumber());
+                }
+
+                ZephyrWind plugin = new ZephyrWind();
+                plugin.Initialize();
+                plugin.WindConfig(scene, WindSection(("avg_strength", "0"), ("var_strength", "0"), ("avg_water_strength", "0"), ("var_water_strength", "0")));
+                plugin.WindUpdate(0);
+
+                float water = (float)scene.RegionInfo.RegionSettings.WaterHeight;
+                foreach (float height in new[] { water - 1f, water + 1f, 400f })   // the sea, the wind at the ground, the wind aloft
+                {
+                    Assert.That(plugin.WindSpeed(100f, 100f, height), Is.EqualTo(Vector3.Zero), "at " + height + " m");
+                    Assert.That(plugin.WindLLClientArray(new Vector3(100f, 100f, height)), Is.All.EqualTo(Vector2.Zero), "what a viewer at " + height + " m is sent");
+                }
+            }
+            finally
+            {
+                scene.Close();
+            }
+        }
+
+        /// <summary><c>strength</c> is SimpleRandomWind's: the sample sets it, and the two other plugins go by <c>avg_strength</c> alone.</summary>
+        [Test]
+        public void TheStrengthOfSimpleRandomWindIsNotTheOtherPlugins()
+        {
+            ZephyrWind zephyr = new ZephyrWind();
+            zephyr.WindConfig(null, WindSection(("strength", "10")));
+            ConfigurableWind configurable = new ConfigurableWind();
+            configurable.WindConfig(null, WindSection(("strength", "10")));
+
+            Assert.That(zephyr.WindParamGet("avgStrength"), Is.EqualTo(ZephyrWind.DefaultAvgWindStrength));
+            Assert.That(configurable.WindParamGet("avgStrength"), Is.EqualTo(ConfigurableWind.DefaultAvgStrength));
+        }
+
         /// <summary>The defaults of ConfigurableWind and ZephyrWind are one number each, so that they cannot part again.</summary>
         [Test]
         public void ConfigurableWindAndZephyrShareTheirDefaults()
