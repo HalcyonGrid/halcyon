@@ -67,10 +67,10 @@ namespace Halcyon.IntegrationTests.Viewer
                     Assert.That(features.ContainsKey(absent), Is.False, absent);
 
                 OSDMap extras = (OSDMap)features["OpenSimExtras"];
-                Assert.That(extras["GridName"].AsString(), Is.EqualTo("Halcyon Grid"), "from [GridInfo] gridname in the sample");
-                Assert.That(extras["GridNick"].AsString(), Is.EqualTo("halcyon"));
-                Assert.That(extras.ContainsKey("search-server-url"), Is.True);
-                Assert.That(extras.ContainsKey("map-server-url"), Is.True);
+                Assert.That(extras["GridName"].AsString(), Is.EqualTo(ViewerWorld.GridName), "from [GridInfo] gridname");
+                Assert.That(extras["GridNick"].AsString(), Is.EqualTo(ViewerWorld.GridNick));
+                foreach (string absent in new[] { "search-server-url", "map-server-url" })
+                    Assert.That(extras.ContainsKey(absent), Is.False, absent + ": this world sets no such server, and none is announced");
                 Assert.That(extras["destination-guide-url"].AsString(), Is.EqualTo(ViewerWorld.GridPagesPublicUrl + "/destinations"),
                     "[GridPages] public_url is set in this world and [SimulatorFeatures] DestinationGuideURI is not");
 
