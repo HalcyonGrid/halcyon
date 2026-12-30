@@ -75,16 +75,17 @@ namespace Halcyon.IntegrationTests.Viewer
             /// <summary>
             /// A standing rider on the ride platform (ADR 0050). Two kinds of number: the acceptance of the stage, which is not a baseline's: the rider is on the deck within <see cref="StandingPlaceMetres"/> of where it stood
             /// 2 s after the border, its own dip is at most <see cref="StandingDip"/> (the 0.35 m of every guard here), none of its updates arrives out of order, and it is never left behind (the crossing's outcome is "clean": within 2.5 m of the deck at the end, not fallen,
-            /// not stopped at the line); and the limits of the rider's own updates (pop, speed change, border to first update, longest gap), which are the rule above applied to the 16-crossing east baseline of the rider (<c>StandingOnThePlatform</c> with
+            /// not stopped at the line); and the limits of the rider's own updates (pop, mean speed change, border to first update, longest gap), which are the rule above applied to the 16-crossing east baseline of the rider (<c>StandingOnThePlatform</c> with
             /// <c>HALCYON_CROSSING_LATENCY_REPETITIONS=16</c>, 2026-12-09; the load of each run is in docs/crossings.md "A standing rider crosses with its ride"). The limits are those of the rider, the dip also that of the platform. NaN is not guarded.
+            /// The rider's speed is guarded by <see cref="CrossingAnalysis.MeanSpeedChange"/>, the mean of a second against the mean of the second before: a standing rider's speed swings about the deck's (1.6 to 2.5 m/s on a deck at 2 m/s), and two moments of it differ by up to 0.8 m/s with no border near.
             /// </summary>
             public const double StandingPlaceMetres = 0.5, StandingDip = 0.35;
 
-            // standing rider, platform 2 m/s: 16 clean east crossings of 16 (2026-12-10, after the displacement carry; 16 clean of 16 on 2026-12-09 less the analysis's artefact); the rider's largest pop 0.11 m, dip 0.00 m, speed change 0.32 m/s, border to first update 0.069 s, longest gap 0.069 s; its place error at most 0.06 m. The limits are those of the baseline of 2026-12-09 (largest pop 0.12 m, speed change 0.21 m/s, first update 0.010 s, gap 0.224 s), unchanged: this baseline is inside them
-            public static readonly Limits Standing2 = new Limits(0.50, StandingDip, 0.65, 0.12, 0.65);
-            // standing rider, platform 10 m/s: 16 clean east crossings of 16 (2026-12-10, with the displacement carry, 1-minute load 0.22 to 2.95); the rider's largest pop 0.46 m, dip 0.00 m, speed change 2.99 m/s, border to first update 0.062 s, longest gap 0.062 s; its place error 0.01 to 0.44 m (the acceptance's 0.5 m is met)
-            public static readonly Limits Standing10 = new Limits(0.99, StandingDip, 4.79, 0.19, 0.40);
-            // standing rider, platform 20 m/s: 16 clean east crossings of 16 (2026-12-11, 1-minute load 2.82 to 3.96 at the crossings, up to 13 in the run from other builds); the rider's largest pop 1.02 m, dip 0.00 m, speed change 4.61 m/s (either way), border to first update 0.077 s, longest gap 0.077 s; its place error 0.00 / 0.21 / 0.52 m (one crossing over the 0.5 m of the acceptance, which is not relaxed), nothing out of order.
+            // standing rider, platform 2 m/s: 16 clean east crossings of 16 (2026-12-10, after the displacement carry; 16 clean of 16 on 2026-12-09 less the analysis's artefact); the rider's largest pop 0.11 m, dip 0.00 m, speed change 0.32 m/s, border to first update 0.069 s, longest gap 0.069 s; its place error at most 0.06 m. The limits are those of the baseline of 2026-12-09 (largest pop 0.12 m, speed change 0.21 m/s, first update 0.010 s, gap 0.224 s), this baseline is inside them; the speed's is the rule applied to the largest mean speed change of 41 east crossings, 0.30 m/s
+            public static readonly Limits Standing2 = new Limits(0.50, StandingDip, 0.75, 0.12, 0.65);
+            // standing rider, platform 10 m/s: 16 clean east crossings of 16 (2026-12-10, with the displacement carry, 1-minute load 0.22 to 2.95); the rider's largest pop 0.46 m, dip 0.00 m, speed change 2.99 m/s, border to first update 0.062 s, longest gap 0.062 s; its place error 0.01 to 0.44 m (the acceptance's 0.5 m is met). The speed's limit is the rule applied to the largest mean speed change of 20 east crossings, 1.06 m/s
+            public static readonly Limits Standing10 = new Limits(0.99, StandingDip, 1.89, 0.19, 0.40);
+            // standing rider, platform 20 m/s: 16 clean east crossings of 16 (2026-12-11, 1-minute load 2.82 to 3.96 at the crossings, up to 13 in the run from other builds); the rider's largest pop 1.02 m, dip 0.00 m, speed change 4.61 m/s (either way), border to first update 0.077 s, longest gap 0.077 s; its place error 0.00 / 0.21 / 0.52 m (one crossing over the 0.5 m of the acceptance, which is not relaxed), nothing out of order. The speed's limit is from the change between two moments, which is wider than the mean's
             public static readonly Limits Standing20 = new Limits(1.83, StandingDip, 7.22, 0.22, 0.42);
         }
 
@@ -143,7 +144,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     if (s.Rider.Dip > Guard.StandingDip) broken.Add(who + ": the rider's dip " + F(s.Rider.Dip) + " m is over " + F(Guard.StandingDip));
                     if (s.Rider.OutOfOrder > 0) broken.Add(who + ": " + s.Rider.OutOfOrder + " of the rider's updates out of order");
                     if (s.Rider.MaxPop > limits.Pop) broken.Add(who + ": the rider's pop " + F(s.Rider.MaxPop) + " m is over " + F(limits.Pop));
-                    if (Math.Abs(s.Rider.SpeedChange) > limits.SpeedChange) broken.Add(who + ": the rider's speed changed by " + F(s.Rider.SpeedChange) + " m/s, limit " + F(limits.SpeedChange));
+                    if (Math.Abs(s.Rider.MeanSpeedChange) > limits.SpeedChange) broken.Add(who + ": the rider's mean speed changed by " + F(s.Rider.MeanSpeedChange) + " m/s, limit " + F(limits.SpeedChange));
                     if (s.Rider.BorderToFirstUpdate > limits.FirstUpdate) broken.Add(who + ": " + F(s.Rider.BorderToFirstUpdate, "0.000") + " s from the border to the rider's first update of the new region is over " + F(limits.FirstUpdate, "0.000"));
                     if (s.Rider.LongestGapInWindow > limits.Gap) broken.Add(who + ": a gap of " + F(s.Rider.LongestGapInWindow, "0.000") + " s between the rider's updates is over " + F(limits.Gap, "0.000"));
                 }

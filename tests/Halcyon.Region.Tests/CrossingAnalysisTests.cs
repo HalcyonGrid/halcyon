@@ -112,6 +112,40 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void ASpeedThatSwingsAboutASteadyOneIsNoChangeOfTheMeanWhereverInTheSwingTheBorderFalls()
+        {
+            double widest = 0;
+            for (double phase = 0; phase < 2 * Math.PI; phase += 0.1)
+            {
+                List<CrossingSample> track = Steady(2.0, 0.05).Select(s => s with { Vx = 2.04 + 0.42 * Math.Sin(2 * Math.PI * s.T / 0.3 + phase) }).ToList();
+                CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+                widest = Math.Max(widest, Math.Abs(a.SpeedChange));
+                Assert.That(a.MeanSpeedChange, Is.EqualTo(0).Within(0.1), "at phase " + phase);
+            }
+            Assert.That(widest, Is.GreaterThan(0.65), "two moments of the same track differ by most of the swing");
+        }
+
+        [Test]
+        public void AChangeOfSpeedThatLastsIsTheChangeOfTheMean()
+        {
+            List<CrossingSample> track = Steady(10.0, 0.1).Select(s => s.Region == B ? s with { Vx = 4.0 } : s).ToList();
+
+            Assert.That(CrossingAnalysis.Analyse(track, true, A, B).MeanSpeedChange, Is.EqualTo(-6.0).Within(1e-9));
+        }
+
+        [Test]
+        public void AStopOfHalfASecondAfterTheBorderIsHalfTheSpeedInTheMean()
+        {
+            List<CrossingSample> track = Steady(2.0, 0.1);
+            double border = track.First(s => s.Region == B).T;
+            track = track.Select(s => s.Region == B && s.T < border + 0.45 ? s with { Vx = 0.0 } : s).ToList();
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.MeanSpeedChange, Is.EqualTo(-1.0).Within(0.01));
+        }
+
+        [Test]
         public void ABurstOfSpeedThatIsOverBeforeHalfASecondIsSeenAsABurstAndNotAsAChange()
         {
             List<CrossingSample> track = Steady(3.0, 0.1);

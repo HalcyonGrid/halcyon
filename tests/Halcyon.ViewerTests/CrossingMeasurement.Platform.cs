@@ -644,12 +644,12 @@ namespace Halcyon.IntegrationTests.Viewer
         internal string StandingTable(IEnumerable<CrossingRun> runs)
         {
             StringBuilder text = new StringBuilder();
-            text.AppendLine("| scenario | direction | runs | outcomes | metres from its place 2 s after the border | its own dip m | its updates out of order | its updates in the window | its pop m | its speed before m/s | its speed change m/s | its border to first update s | its longest gap s | the platform's pop m | the platform's border to first update s | load |");
-            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            text.AppendLine("| scenario | direction | runs | outcomes | metres from its place 2 s after the border | its own dip m | its updates out of order | its updates in the window | its pop m | its speed before m/s | its speed change m/s | its mean speed change m/s | its border to first update s | its longest gap s | the platform's pop m | the platform's border to first update s | load |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             foreach (IGrouping<(string, bool), CrossingRun> group in runs.Where(r => m_standing.ContainsKey(r)).GroupBy(r => (r.Scenario, r.East)))
             {
                 StandingStats[] stats = group.Select(r => m_standing[r]).ToArray();
-                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} | {14} | {15} |\n", group.Key.Item1, group.First().Direction, group.Count(),
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} | {14} | {15} | {16} |\n", group.Key.Item1, group.First().Direction, group.Count(),
                     string.Join(", ", group.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(CrossingAnalysis.Spread(stats.Select(s => s.OnTheDeck.PlaceError))),
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.Dip))),
@@ -658,6 +658,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.MaxPop))),
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.SpeedBefore))),
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.SpeedChange))),
+                    Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.MeanSpeedChange))),
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.BorderToFirstUpdate)), "0.000"),
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.LongestGapInWindow)), "0.000"),
                     Cell(CrossingAnalysis.Spread(group.Where(r => r.Avatar != null).Select(r => r.Avatar.MaxPop))),

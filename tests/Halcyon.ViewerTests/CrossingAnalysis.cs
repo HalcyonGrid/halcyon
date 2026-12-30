@@ -42,6 +42,12 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The horizontal speed the viewer had 0.5 s before the body passed the border, 0.5 s after, and the second minus the first.</summary>
         public double SpeedBefore, SpeedAfter, SpeedChange;
 
+        /// <summary>The seconds on each side of the border over which <see cref="MeanSpeedChange"/> takes its means.</summary>
+        public const double MeanSpeedSeconds = 1.0;
+
+        /// <summary>The mean horizontal speed the viewer had in the second after the body passed the border, minus the mean of the second before it (each speed weighs the time it was in force): the change of a body whose speed swings about a steady one, where <see cref="SpeedChange"/> reads two moments of the swing.</summary>
+        public double MeanSpeedChange;
+
         /// <summary>The fastest horizontal speed the viewer was given in the second after the body passed the border, minus <see cref="SpeedBefore"/>: a burst of speed too short for <see cref="SpeedChange"/> to see. 0 when it never went faster.</summary>
         public double SpeedBurst;
 
@@ -188,10 +194,24 @@ namespace Halcyon.IntegrationTests.Viewer
                 a.SpeedBefore = Horizontal(InForce(series, a.BorderTime - 0.5));
                 a.SpeedAfter = Horizontal(InForce(series, a.BorderTime + 0.5));
                 a.SpeedChange = a.SpeedAfter - a.SpeedBefore;
+                a.MeanSpeedChange = MeanSpeed(series, a.BorderTime, a.BorderTime + MeanSpeedSeconds) - MeanSpeed(series, a.BorderTime - MeanSpeedSeconds, a.BorderTime);
                 a.SpeedBurst = Math.Max(0.0, series.Where(s => s.T >= a.BorderTime && s.T <= a.BorderTime + 1.0).Select(Horizontal).DefaultIfEmpty(0.0).Max() - a.SpeedBefore);
             }
 
             return a;
+        }
+
+        /// <summary>The mean horizontal speed in force from one time to another, each speed weighing the time it was in force.</summary>
+        private static double MeanSpeed(IReadOnlyList<CrossingSample> series, double from, double to)
+        {
+            double metres = 0, t = from, speed = Horizontal(InForce(series, from));
+            foreach (CrossingSample s in series.Where(s => s.T > from && s.T < to))
+            {
+                metres += speed * (s.T - t);
+                t = s.T;
+                speed = Horizontal(s);
+            }
+            return (metres + speed * (to - t)) / (to - from);
         }
 
         /// <summary>The smallest, middle and largest of a list of numbers (NaN values are left out), for a table of repeated crossings.</summary>
