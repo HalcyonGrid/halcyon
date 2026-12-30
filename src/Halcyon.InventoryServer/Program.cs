@@ -61,6 +61,9 @@ namespace Halcyon.InventoryServer
             if (HealthCheckCommand.IsRequested(args))
                 return HealthCheckCommand.Run(args);
 
+            // Before a request is sent: the runtime would keep memory for each one.
+            HttpClientMetrics.TurnOff();
+
             XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
             m_log.InfoFormat("[INVENTORY SERVER]: Halcyon.InventoryServer {0} starting", Halcyon.VersionInfo.BuildVersion);
 

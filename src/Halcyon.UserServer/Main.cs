@@ -155,6 +155,9 @@ namespace Halcyon.Grid.UserServer
                 return;
             }
 
+            // Before a request is sent: the runtime would keep memory for each one.
+            Halcyon.Framework.Metrics.HttpClientMetrics.TurnOff();
+
             // Please note that if you are changing something in this function you should check to see if you need to change the other server's Main functions as well.
 
             // Under any circumstance other than an explicit exit the exit code should be 1.

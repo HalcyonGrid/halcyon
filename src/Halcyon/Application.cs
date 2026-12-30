@@ -114,6 +114,9 @@ namespace Halcyon
                 return;
             }
 
+            // Before a request is sent: the runtime would keep memory for each one.
+            Halcyon.Framework.Metrics.HttpClientMetrics.TurnOff();
+
             // A one-off tool, not a start-up: converts old configuration files to TOML (ADR 0016).
             if (Halcyon.Configuration.ConfigConvertCommand.IsRequested(args))
             {

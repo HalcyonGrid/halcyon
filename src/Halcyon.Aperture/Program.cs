@@ -52,6 +52,9 @@ namespace Halcyon.Aperture {
 				return HealthCheckCommand.Run(args);
 			}
 
+			// Before a request is sent: the runtime would keep memory for each one.
+			HttpClientMetrics.TurnOff();
+
 			// First line, hook the appdomain to the crash reporter
 			AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
 

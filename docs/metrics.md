@@ -73,6 +73,8 @@ none of the last two.
 | `Microsoft.AspNetCore.Server.Kestrel` | Kestrel's connections: active and queued connections, connection duration, TLS handshakes |
 <!-- /builtin-meters -->
 
+The runtime's meter of the requests a process **sends**, `System.Net.Http`, is not exported, and it is off in every Halcyon process: on .NET 11 the runtime keeps about 3.6 kB of it for good for each HTTP client a process makes, and a script's `llHTTPRequest` makes one for each request ([dotnet/runtime#136418](https://github.com/dotnet/runtime/issues/136418)).
+
 The simulator and the grid servers serve through the older HTTP server, which records the same `http.server.request.duration` under
 `Halcyon.Http` (below), so one dashboard reads both.
 

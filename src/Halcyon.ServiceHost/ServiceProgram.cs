@@ -46,6 +46,9 @@ namespace Halcyon.ServiceHost
             if (HealthCheckCommand.IsRequested(args))
                 return HealthCheckCommand.Run(args);
 
+            // Before a request is sent: the runtime would keep memory for each one.
+            HttpClientMetrics.TurnOff();
+
             string tag = definition.LogTag;
             IDictionary environment = context.Environment ?? Environment.GetEnvironmentVariables();
 
