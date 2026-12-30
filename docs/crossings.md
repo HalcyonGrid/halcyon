@@ -18,7 +18,7 @@ An avatar on foot or flying (the avatar crossing; file names are under `src/Halc
    (`Suspend()`), the capability traffic paused, and the UDP updates paused and flushed** (`Connection/AvatarConnection.TransitStateChange`; the flush is immediate when the circuit's task queue is empty, and otherwise ends when the queue has emptied). From here nobody simulates the avatar until the neighbour has accepted the crossing's update and started the avatar's character (step 5). The viewer keeps sending its `AgentUpdate` to this region, and from here on the region **keeps** the latest of them (the control flags, the body and head rotation and the camera's axes) on the presence instead of dropping it; it does not apply them, since the physics is suspended (`ScenePresence.Controls.cs`).
 4. **Child presence** (`SendStates/SendAvatarState`). If the avatar has no presence in the neighbour yet it is made (`EstablishPresenceOnRegionLocked`); normally it has one already.
 5. **Child agent update** (`SendChildAgentUpdate2`). The avatar's state (`AgentData`: position in the neighbour, velocity, controls, appearance, animations, the seat), its **attachments serialized with their scripts stopped**
-   (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes, since handoff brief 64 stage b), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
+   (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
    a PUT). The state carries the **authority epoch** (below), the controls it carries are the freshest kept in step 3, and **the time the avatar was suspended** (`SuspendedMilliseconds`, protobuf field 43: a duration from the physics suspend to the send, never a timestamp) and **the avatar's animation overrides** (`AnimationOverrides`, protobuf field 44, written only when there is one: a script's `llSetAnimationOverride`, which Second Life keeps over a region change; a region of 10.0.x ignores it, [row 177](compatibility.md)). The neighbour (`Scene.IncomingChildAgentDataUpdate2`) first checks the epoch, then authorizes the avatar (region and parcel access), applies the state to the child agent (`ChildAgentDataUpdate2`) and **answers at once**, with the epoch it took in a response header; it then, on another thread,
    **starts the avatar's character** (the provisional root, "The provisional root" below) when the update carries an epoch, and then
    **releases the avatar** with a call to the departing region (`ScenePresence.ConfirmHandoff(false)`; the address is the one the neighbour resolves for the region, not the callback address in the message), which is what the source waits for.
@@ -520,7 +520,7 @@ public static readonly Limits VehicleAngled = new Limits(0.95, 0.35, 0.85, 0.18,
 public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN);
 ```
 
-A 400 ms delay put into the source's handoff, as a test of the guard, made a walk fail with a pop of 1.6 m (limit 0.65) and 0.48 s from the border to the first update (limit 0.22); it was taken out again. The pop of an avatar or a
+A 400 ms delay put into the source's handoff, as a test of the guard, made a walk fail with a pop of 1.6 m (limit 0.65) and 0.48 s from the border to the first update (limit 0.22). The pop of an avatar or a
 vehicle in flight carries the harness's own scheduling noise (60 ms of the viewer's clock is 1.8 m at 30 m/s), which is why the flying limits are wide. **Speed change** is guarded for running and jumping at the floor, 0.3 m/s, over a baseline of 0.00. A guard also holds **the speed at the border to a range of about 5 per cent
 either side of the speed the region gives**: 3.4 to 4.3 m/s for walking, 7.1 to 8.3 for running and jumping, 14.4 to 16.4 for flying with or without the boost. It is what would have caught a flier going at twice its speed in one direction.
 The limits of the flying scenarios (pop, speed change) come from runs in which a flier going west went at 30.7 m/s (a bug since fixed) and had larger pops; they were not tightened when the speed came back to 15.36 m/s.
@@ -627,7 +627,7 @@ A load of 13 to 17 once left a region's HTTP server stalled and the world broken
 
 ### The cost of the harness additions
 
-The guards' ten tests run in 19.8 minutes (one fixture of four tests each at most 6 minutes; the world starts in about a minute per fixture; the characterisations' additions do not touch the guards' path but for a recorder field and the quiet wait, which a guard does not call). The characterisations, on a quiet machine, 3 crossings each way per cell: the stop 25.7 minutes for the open-air and
+The guards' ten tests run in 19.8 minutes (one fixture of four tests each at most 6 minutes; the world starts in about a minute per fixture; **unchanged**: the additions do not touch the guards' path but for a recorder field and the quiet wait, which a guard does not call). The characterisations, on a quiet machine, 3 crossings each way per cell: the stop 25.7 minutes for the open-air and
 border placements (72 crossings at three delays) and 11.1 for the timed one (36), the turn 24.8 minutes (48 crossings), the attachments 4.1 (6 crossings, each wearing 10 attachments first), the 250 ms row 9.0 (18). About 20 to 25 seconds a crossing on foot, 35 to 50 for a vehicle, 25 more to wear the attachments. None of them is in the viewer run (`[Explicit]`: `CrossingSmoothnessTargetsTests` is listed in the runner's `EXPLICIT_TESTS` with its three tests).
 
 ## The provisional root
@@ -958,7 +958,8 @@ The regions' debug lines (the object's or item's id and a time only) give the sc
 
 ### A sitter who cannot leave does not force its object back
 
-`SceneObjectGroup.TestForAndBeginCrossing` checks each sitter outside the `ForEachSittingAvatar` lambda, so that a `return` leaves the method: one sitter who cannot leave yet (`!CanExitRegion`, or its connections still being established) refuses the crossing once, no transit starts and the object is put back once (`JoltPrim.CrossingFailure`: to 255 minus its half-size; `SeatedCrossingRefusalTests`).
+`SceneObjectGroup.TestForAndBeginCrossing` checked each sitter in a `ForEachSittingAvatar` lambda, and its `return` left only the lambda: a sitter who could not leave yet (`!CanExitRegion`, or its connections still being established) got the object forced back into the region (`JoltPrim.CrossingFailure`: to 255 minus its half-size), and the crossing started anyway,
+failed `PrecheckCrossing` and forced it back a second time. A ridden object was snapped back 1 to 2 m at the border, again and again, for as long as the check failed. The check is now read out of the lambda: one sitter who cannot leave refuses the crossing once, no transit starts and the object is put back once (`SeatedCrossingRefusalTests`).
 
 ## An avatar's own velocity crosses (ADR 0050 point 9)
 
@@ -1489,7 +1490,7 @@ Measured with `TheFirstLoadOfACrossedScriptInARegionWithAndWithoutItsProgramGotR
 | program on the region's disk, not prepared | 0.6 ms | 0.6, 0.6, 0.6, 0.8, 2.0 |
 | program on the region's disk, prepared | 0.4 ms | 0.4 in all five |
 
-The gain is the time between the receipt and the load, as far as the program's work goes: the 22 to 68 ms from the receipt to the add measured for the first object crossing into a region process (above, "A rider is held from the acceptance"), when the program is cold; it is nothing when the program is already on the disk (a read of a few hundred microseconds). In the dev grid's log the first crossing of the 63d platform's script compiled in 23 ms: preparing it overlaps that compile (and the read of the asset) with the building of the object, and how much of the 162 ms goes is for a run of the fixture to say. An **attachment** gets no such head start (it is built into the region when the avatar's viewer completes the arrival, not when the update is received). Not measured on a grid: the first seated crossing of the 63d fixture, which shows it as `[CROSSING]: <item> script running <ms> after its start was requested`.
+The gain is the time between the receipt and the load, as far as the program's work goes: the 22 to 68 ms from the receipt to the add measured for the first object crossing into a region process (above, "A rider is held from the acceptance"), when the program is cold; it is nothing when the program is already on the disk (a read of a few hundred microseconds). In the dev grid's log the first crossing of the ride platform's script compiled in 23 ms: preparing it overlaps that compile (and the read of the asset) with the building of the object, and how much of the 162 ms goes is for a run of the fixture to say. An **attachment** gets no such head start (it is built into the region when the avatar's viewer completes the arrival, not when the update is received). Not measured on a grid: the first seated crossing of the seated platform fixture, which shows it as `[CROSSING]: <item> script running <ms> after its start was requested`.
 
 ### The cost of a script is the region's it is in
 
@@ -1501,7 +1502,7 @@ It does not start. `RegionLoaderFileSystem` reads every `*.toml` (and the older 
 
 ## Against v0.9.45
 
-On 2026-12-04 every crossing fixture above was run on the last release of the old line, v0.9.45, and on `master` on the same machine, interleaved fixture by fixture, through the same harness: ten crossings each way per smoothness scenario, three for the platform and the targets, with the guards reporting instead of asserting (`HALCYON_CROSSING_GUARDS=report`). The crossing scripts timed themselves in chat, because v0.9.45 writes no `[CROSSING]` lines of today's form. The harness is the one described above.
+Every crossing fixture above was run on the last release of the old line, v0.9.45, and on `master` on the same machine, interleaved fixture by fixture, through the same harness: ten crossings each way per smoothness scenario, three for the platform and the targets, with the guards reporting instead of asserting (`HALCYON_CROSSING_GUARDS=report`). The crossing scripts timed themselves in chat, because v0.9.45 writes no `[CROSSING]` lines of today's form. The harness is the one described above.
 
 | What | v0.9.45 | Halcyon 10 |
 | --- | --- | --- |

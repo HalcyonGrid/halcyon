@@ -248,7 +248,7 @@ The questions as put:
 
 ## Evidence
 
-Read at `58ecfb927` on `release-10.1.0`:
+Read in the code of 10.1.0 as it was before these routes:
 
 - `src/Halcyon.UserServer/Modules/WebSession/WebSignInService.cs` (the sign-in page's checks, the bounds, the read of a row spent on a refusal), `src/Halcyon.Framework/Communications/Services/LoginService.cs` (`CheckSignInPassword`, `CheckPassword`, `LoginLevelAllows`, `SecondFactorForSignIn`), `src/Halcyon.Framework/Communications/Services/SignInChecks.cs` (the result enums), `src/Halcyon.Framework/Security/LoginThrottle.cs` (`Viewer`, `AddressPart`, `ThrottleLimits`), `src/Halcyon.AdminApi/Auth/AdminLogin.cs` (the admin login's own counters and its second-factor check).
 - `src/Halcyon.AdminApi/Auth/AccountRoutes.cs`, `src/Halcyon.Framework/Data/MySQL/MySQLAdminAccounts.cs` (the locked read, the takeover rule), `src/Halcyon.Framework/Security/AdminScopes.cs` (`EscalationByTakingOver`, the templates), `src/Halcyon.AdminApi/Operations/AdminOperations.cs` and `ProcessNames.cs` (rate classes; the idempotency record is per process).

@@ -40,7 +40,7 @@ other (its two ends are two cells apart); in it every region has a neighbour eas
 cells (05 and 0b) meet the others at two **four-way corners** (at the global points x 1021, y 1001 and x 1022, y 1001, in cell coordinates).
 The table in `tools/Halcyon.SeedBuilder/LabRegions.cs` holds both properties, and `MapLabTests` computes them.
 
-All thirteen are built. 09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
+09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
 
 ## Finding an object in a database
 
@@ -314,7 +314,7 @@ hovercraft are thinner than a metre and never do. If a steady stream of `Prim` n
 **Nothing is physical in the archive**, so nothing falls before its script runs; the script makes it physical (buoyancy 1 first). A vehicle's motors act with no avatar on it (a vehicle is simulated whenever it is
 a free physical prim with a vehicle type: the physics tests `AVehicleLinearMotorMovesItInTheMotorsDirection` and `AVehicleHoverHoldsItsHeight` run with none).
 
-**Hand proof** (needs a viewer; the dynamics are not tested by a machine): see [what to look at](#hand-proof-what-the-owner-or-controller-must-do), item 6.
+**Hand proof** (needs a viewer; the dynamics are not tested by a machine): see [what to look at](#hand-proof), item 6.
 
 ## PBR terrain: `region-lab-0d`
 

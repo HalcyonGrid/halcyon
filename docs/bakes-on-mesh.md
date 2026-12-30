@@ -88,9 +88,3 @@ relog of the first restores them for the second; a row stored with six bakes loa
 remember a slot that is not baked; an empty texture entry leaves the bakes as they were; a bake uploaded through `UploadBakedTexture` is used in slot 40. `SimulatorFeaturesTests` and `SimulatorFeaturesModuleTests` pin
 the key. `AvatarBakeSlotTests` in the framework tests hold the slot list, change detection over all 45 entries, the packed and hash-table forms, the hand-over to the next region (`AgentData`) and the old six-bake and 21-texture shapes. What a viewer draws is
 checked by hand in a viewer.
-
-## Owner decisions
-
-1. **No switch.** Halcyon announces `BakesOnMeshEnabled` always; there is no `[SimulatorFeatures]` setting to withhold it. A grid that wants it off has no way to say so. (Recommended: keep it so, as the feature has no cost
-   for a viewer that does not use it. Adding a setting is a few lines and would make the region ignore entries 29 and up.)
-2. **The Universal wearable is not stored** ("Known limits"). Recommended: leave it unless a grid reports an empty Current Outfit folder after a relog.

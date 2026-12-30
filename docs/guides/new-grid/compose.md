@@ -14,10 +14,10 @@ This guide runs a whole grid on one Linux machine from Halcyon's container image
 `grid init` is a command of `halcyon-admin`, which is in the release archive. Download the Linux archive of the release you want from the [releases page](https://github.com/HalcyonGrid/halcyon/releases), check it, and unpack it:
 
 ```sh
-curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.0.2/halcyon-10.0.2-linux-x64.tar.gz
-curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.0.2/SHA256SUMS
+curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.0/halcyon-10.1.0-linux-x64.tar.gz
+curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.0/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
-tar xzf halcyon-10.0.2-linux-x64.tar.gz
+tar xzf halcyon-10.1.0-linux-x64.tar.gz
 cd halcyon
 ```
 

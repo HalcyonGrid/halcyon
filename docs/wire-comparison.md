@@ -636,7 +636,7 @@ take the avatar further from the start than `radius_m` (a walk out and back is j
 
 The **course** is a few plain pieces **rezzed for the run and deleted after it**, so that nothing is left in the world: the wall (10 m wide, 0.5 m thick, 3 m high, 6 m in front of the start), the seat (a 0.5 m cube with a sit target, 2 m in front), a ramp (20 degrees, 8 m long) and a step (0.4 m), each at a fixed offset in the avatar's frame at the start. This
 chapter **describes** the course and does not build it. **The rezzer is not built either**: the driver's scenarios need no step that places a piece (the kit has no course step), the rezzer is two LSL scripts that must be tested on a grid with a viewer, and a first run does not need it. Without it the owner places the pieces by hand, 6 m (the wall) and 2 m (the seat) in
-front of the avatar's start, and takes them down after. A later stage may add the rezzer (a worn box that rezzes the pieces and deletes them again, heard only from its owner) and `course` steps for the driver.
+front of the avatar's start, and takes them down after. The rezzer would be a worn box that rezzes the pieces and deletes them again, heard only from its owner, with `course` steps for the driver.
 
 ### The contract with the viewer patch, as the driver speaks it
 

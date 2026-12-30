@@ -184,7 +184,7 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 | `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read`, `content:read`, `estates:read`, `signup:read` |
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, less the scopes granted one by one (`users:authenticate`: [below](#scopes-granted-one-by-one)). **A scope added by a later release reaches nobody until someone applies the template again** (or grants
-it): re-apply `administrator` after an upgrade that adds scopes; the release notes say so. (The remote console's two scopes, `console:execute` and `console:read`, are gone with the console: [there is no remote console](#there-is-no-remote-console).)
+it): re-apply `administrator` after an upgrade that adds scopes; the release notes say so. (There are no console scopes: [there is no remote console](#there-is-no-remote-console).)
 
 **Who gets access on the day this lands.** The upgrade (core upgrade 7) granted every scope that existed at that release, `auth:login` and, that once,
 the two console scopes (core upgrade 15 deletes those two again), to every account whose god level is 250 or more, so an existing grid's administrators keep what they had (the
@@ -700,9 +700,7 @@ agent is the shadow of one elsewhere, a bot is the bot manager's). The audit lin
 
 ### The grid's settings
 
-The `grid` routes (`grid:write`; the reads `diagnostics:read`) change what an operator changes while the grid runs. **Every value is shared**: it is a row of the `gridsettings` table (core upgrade 13, the table the login
-level and the message of the day were already in), so every copy of the service behind a balancer agrees and a restart keeps it; **no route sets one copy's memory** (AGENTS.md rule 13). Nothing new was needed: no new table,
-no new core upgrade (the `signup_modes` row of 10.1 is one more name in the same table).
+The `grid` routes (`grid:write`; the reads `diagnostics:read`) change what an operator changes while the grid runs. **Every value is shared**: it is a row of the `gridsettings` table (core upgrade 13), so every copy of the service behind a balancer agrees and a restart keeps it; **no route sets one copy's memory** (AGENTS.md rule 13).
 
 | Setting | Row | Read by | Staleness bound |
 | --- | --- | --- | --- |

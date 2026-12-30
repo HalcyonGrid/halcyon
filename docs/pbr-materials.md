@@ -342,7 +342,7 @@ override. So the region sends **each prim's whole override set** after a change 
   prim that changes every interval cannot keep the others waiting), holds each prim once per viewer (so it is never longer than the prims that viewer has been sent), and goes with the viewer; a prim that was deleted or that the viewer no longer has when
   its turn comes is skipped and costs no message, and a prim that is unlinked while it waits is told as the prim it is. A 255-prim linkset whose overrides all change is told to a viewer over eight intervals (two seconds). **The bound is per prim *and* per
   viewer**, which is what a per-object limit would not give: the one object of 255 prims cannot cost a viewer 255 messages in an interval. Why the shared class: the two messages want the same thing (a state per prim, told to the viewers that have it,
-  bounded in rate and in queue length) and differ only in the message built when a prim's turn comes, which is the one action each passes in; neither needed to bend, and animated mesh's own tests pass as they were.
+  bounded in rate and in queue length) and differ only in the message built when a prim's turn comes, which is the one action each passes in.
 - **A first send** is outside the budget, and **paced by the viewer's circuit** ([row 372](compatibility.md)). In the place animated mesh sends a prim's animations to a viewer that is sent the prim (`SceneView.SendPartUpdate`: it arrives, the prim comes into its draw distance, a worn attachment is shown) the
   region asks the circuit to send the prim's override set **after the object update**, **only if it has any**, so a viewer that arrives, or logs back in, draws the override as the owner saw it. The circuit (`LLClientView`) keeps the request in a list and sends it **after the prim updates of a pull, a few messages at a time, oldest first, and never before the prim's own update has left**; the message is made then, from the prim as it is then, and a prim asked for twice while it waits is one message. A kill of the prim takes the message with its update. **This replaced the message going into the outgoing queue at once**, which put a region of thousands of override prims (about 1.5 KB each) into the queue in a second: past its 6 MiB the queue drops every packet, reliable ones included and for good, and the region's prim updates, made only when the Task queue has run empty, waited behind all of it for minutes at a child agent's throttle. **The order on the wire** is now the object, then its message (it was the message first, **Measured** with `PbrOverrideTests`); a viewer keeps a message for an object it does not know, by region and local id, and applies it when the object arrives (**Documented**, `llgltfmateriallist.cpp`, `cacheFullUpdateGLTFOverride`, `applyCacheMiscExtras`; LibreMetaverse's `Simulator.GLTFMaterialOverrides` does the same), so either order is drawn; the new one shows the base material for a moment first. That message is one for each prim the viewer is sent anyway and is not part of the budget. A prim with no override sends nothing.
 - **The refusal echo** of a refused `ModifyMaterialParams` entry (`GltfMaterialService.SendAsItIs`) sends the asker the prim's object update **and its override message** (an empty set for a prim with none, which clears the viewer's predicted
@@ -451,26 +451,8 @@ The other limits are not settings: 30 reads of the agent's inventory for a reque
 - **A message lost in the network is resent by the reliable channel, not by the region**; a viewer that misses one (it was out of view when the prim changed) is told the whole set the next time the prim is sent to it, which is when it sees the prim again.
 - **A prim that goes out of a viewer's view and comes back is told again on the first send** even if nothing changed (a message for each prim it is sent anyway).
 - **Only the prim is addressed, never a link set**: each prim of a linkset is its own message; a 255-prim linkset is up to 255 messages over several intervals.
-- **Terrain PBR is its own section** ([Terrain](#terrain), handoff brief 61). **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
+- **Terrain PBR is its own section** ([Terrain](#terrain)). **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
 - **Real-viewer checks are the owner's** (a hand check in a viewer): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
-
-## Owner decisions
-
-The open questions of [ADR 0042](adr/0042-pbr-materials.md) and where they stand (the owner accepted the ADR as written on 2026-11-20; nothing below was changed by building):
-
-1. **The asset rule (point 5)**: built as written (stage d).
-2. **A script naming a material by key only when the object already holds it (point 7)**: built as written (stage f), then **withdrawn** on 2026-11-23: the check `17-gltf` showed Second Life accepts any key (the cases `prm-key-foreign`, `lsrm-key-foreign`, `lslrm-key-foreign`, `prm-key-of-a-texture`), and the owner's rule is to align; a key is taken as it is (see "What a script sees").
-3. **A new material item gets the blank material (point 6)**: built as written (stage c).
-4. **No switch to turn PBR off**: none; there is no `Enabled` key, and the cost for a viewer that does not use PBR is nil (it is sent no override messages for objects that have none).
-5. **The document limits (8 KiB read, 2048 written)**: built as written (stage b). Raise only if a real viewer's document is measured above 8 KiB.
-6. **Terrain PBR**: built by brief 61 ([ADR 0043](adr/0043-terrain-pbr.md), the section [Terrain](#terrain)).
-7. **`PBRMaterialSwatchEnabled` announced**: announced (stage d).
-
-Built in stage e and worth the owner's eye (neither changes an ADR decision): **an override that a replaced or removed material takes with it is sent** (the viewer would otherwise keep it, above), and **the first send is sent as the object update is queued, so it may arrive before the object** (the viewer keeps it: see "Telling the viewers").
-
-Built in stage f and worth the owner's eye (none changes an ADR decision; each is a reading of what the wiki leaves open, and the check `17-gltf` asks Second Life about it): **a script's get returns the glTF default for a value that is not overridden** (a texture as `NULL_KEY`); **`NULL_KEY`
-is an override to no image and `""` no override**; **a value beyond a range is clamped, not refused**; **an override on a face with no material is an error**; **clearing the colour factor or the alpha alone clears both** (they are stored as one value); **a script's key is accepted only
-when the object holds it** (above). Two functions and a constant beyond the brief's list were added under the 2026-11-20 general approval: `llIsLinkGLTFMaterial` and `INVENTORY_MATERIAL`.
 
 ## Terrain
 
@@ -558,7 +540,7 @@ rate limited before any read, at most four asset reads and no inventory read. A 
 ### Known limits of terrain PBR
 
 - **Cool VL Viewer re-reads the overrides only when a handshake changed its terrain ids or heights** (**Documented**, `llviewerregion.cpp`, the `RegionInfo` handler: it calls `GET ModifyRegion` only `if (changed)`). Firestorm GETs on every handshake. So a **transform-only** POST is followed by a handshake with the same ids and heights, and a Cool VL Viewer in view may keep the old transforms; the extra handshake does not make a Cool VL Viewer that held `ModifyRegion` late fetch; and the `texturecommit`
-  handshake of a material change can reach it before the POST. **This was left as recorded**: the candidate fix (a handshake with four null ids and the real heights after an effective POST, which Cool VL Viewer counts as a change and Firestorm ignores) leans on two viewers' internals and is built only if the owner's real-viewer check shows the limit.
+  handshake of a material change can reach it before the POST. The candidate fix (a handshake with four null ids and the real heights after an effective POST, which Cool VL Viewer counts as a change and Firestorm ignores) leans on two viewers' internals and is not limit.
 - **A filtered archive load trusts the creator data the archive itself supplies.** The whitelist of a filtered load is checked against the creators the archive's own assets and objects name (the same trust model as the filtering of objects), so a filtered load is not a security boundary against a hostile archive: an operator who loads an archive they do not trust has already given it the region.
 - **Classifying an id loads the whole asset** (see "What `texturedetail` does"): no metadata-only lookup exists in Chattel or WHIP. A real fix is a WHIP extension that answers an asset's type and size without its body; nothing here depends on it.
 - **The map tile is made from the legacy textures** and misrepresents a region whose manager chose PBR.
