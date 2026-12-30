@@ -1502,6 +1502,12 @@ namespace Halcyon.Scripting
         /// </summary>
         private readonly Dictionary<uint, Dictionary<UUID, bool>> _loadedByPrim = new Dictionary<uint, Dictionary<UUID, bool>>();
 
+        /// <summary>The entries of <see cref="_loadedByPrim"/> kept only because the region forwards for a script that is unloaded, oldest first. The region forwards for every script for the same time, so those whose time is over are at the front. Under the same lock.</summary>
+        private readonly Queue<(uint LocalId, UUID ItemId)> _keptForForwarding = new Queue<(uint LocalId, UUID ItemId)>();
+
+        /// <summary>The prims the engine holds scripts of, for a reply.</summary>
+        internal int PrimsWithScripts { get { lock (_loadedByPrim) return _loadedByPrim.Count; } }
+
         /// <summary>The scripts of the prim that a reply is for: those loaded here, and those this region still forwards for (their object crossed and they were unloaded). An entry that is neither is dropped.</summary>
         internal List<UUID> ScriptsOfPrim(uint localId)
         {
@@ -1546,11 +1552,33 @@ namespace Halcyon.Scripting
                 if (!_loadedByPrim.TryGetValue(localId, out Dictionary<UUID, bool> held))
                     return;
                 if (forwarding)
+                {
                     held[itemId] = false;
+                    _keptForForwarding.Enqueue((localId, itemId));
+                }
                 else
+                {
                     held.Remove(itemId);
+                }
                 if (held.Count == 0)
                     _loadedByPrim.Remove(localId);
+
+                DropThoseNoLongerForwarded();
+            }
+        }
+
+        /// <summary>Drops the kept entries whose script the region no longer forwards for, so that a region objects cross out of all day does not keep one for each. Caller holds the lock.</summary>
+        private void DropThoseNoLongerForwarded()
+        {
+            while (_keptForForwarding.TryPeek(out (uint LocalId, UUID ItemId) oldest) && (Forwarder == null || !Forwarder.IsForwarding(oldest.ItemId)))
+            {
+                _keptForForwarding.Dequeue();
+                // Loaded again since (the object came back): the entry is the script's own.
+                if (!_loadedByPrim.TryGetValue(oldest.LocalId, out Dictionary<UUID, bool> held) || !held.TryGetValue(oldest.ItemId, out bool loaded) || loaded)
+                    continue;
+                held.Remove(oldest.ItemId);
+                if (held.Count == 0)
+                    _loadedByPrim.Remove(oldest.LocalId);
             }
         }
 

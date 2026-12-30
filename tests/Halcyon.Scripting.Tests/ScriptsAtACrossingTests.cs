@@ -474,6 +474,25 @@ namespace Halcyon.Scripting.Tests
             Assert.That(_left.Scene.ScriptEventForwarder.IsForwarding(_item), Is.False, "the script is here: what reaches it is its own");
         }
 
+        [Test]
+        public void ARegionKeepsNothingOfAScriptThatCrossedOnceItNoLongerForwardsForIt()
+        {
+            Left(Events);
+            byte[] state = Leave(out double stopped);
+            Enter(Events, state, stopped);
+            Unload();
+            Assert.That(_left.Engine.Scheduler.PrimsWithScripts, Is.EqualTo(1), "the setup: a reply for the prim finds the script while the region forwards for it");
+
+            _left.Scene.ScriptEventForwarder.Remove(_item);   // as when its time is over
+            _item = UUID.Random();
+            _left.RezObject(_item, _asset, Events);
+            _left.StartScripts(ScriptStartFlags.None);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_left), 20000), Is.True);
+            Unload();
+
+            Assert.That(_left.Engine.Scheduler.PrimsWithScripts, Is.EqualTo(0), "objects cross out all day: the next script that goes takes with it what was kept for the last");
+        }
+
         // ---- the timer: late by the time the script was stopped ----------------------------------------------------------------------------------------------------------
 
         private const string Timer = "default { state_entry() { llSetTimerEvent(1.5); llRegionSay(7, \"started\"); } timer() { llRegionSay(7, \"tick\"); } }";
