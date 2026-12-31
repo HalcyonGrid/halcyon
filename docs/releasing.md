@@ -95,10 +95,11 @@ The CD trigger is a push of a tag that matches `v*.*.*`. It does not look at the
 
 Written from `cd.yaml` and `deploy/docker/docker-bake.hcl`. Nothing runs until a version tag is pushed.
 
+**It publishes only what CI has passed.** The first job, "CI passed on these files" (`eng/ci_passed.sh`), looks for a successful "CI passed" check on the tagged commit, or on a parent of it that has the same files, and the archives and the images both wait for it. The parent is the usual case: when nothing else has reached the branch meanwhile, the merge commit of a release's pull request has the files of the pull request's last commit, which CI has tested. If the job fails, let CI pass on the tagged commit (re-run what failed), then re-run the workflow. CD runs no tests itself.
+
 **To the draft GitHub release** (named `Halcyon <version>`, created as a draft with generated notes, a prerelease if the tag has a suffix; the owner reviews it and publishes it):
 
 - **Archives**, built on a Linux and a Windows runner: `halcyon-<version>-linux-x64.tar.gz` and `halcyon-<version>-win-x64.zip`. Each holds self-contained, Release builds of the simulator (`Halcyon`), the user, grid and messaging servers, Aperture, the inventory, offline message and grid pages services, and the two command-line tools `halcyon-admin` and `hc-database`, with the run-time data they read (`bin/assets`, `bin/inventory`, `bin/data`, `database`), `ThirdPartyLicenses`, the sample configuration `Halcyon.sample.toml`, `LICENSE` and `README.md`. The instant-message bridge is in neither the archives nor the images (it is shelved and built from source).
-- **The unit tests** run on both runners before the publish step, with the filter `Category!=Integration&Category!=Containers`.
 - **`halcyon-seed-<version>.tar.gz`**, from the Linux runner: the Compose test grid's seed world (`mise run seed:build`), kept so that the rolling-upgrade test can seed the previous release's grid with its own world.
 - **`SHA256SUMS`**, a checksum of every `halcyon-*` file on the release, made after both runners finish.
 
