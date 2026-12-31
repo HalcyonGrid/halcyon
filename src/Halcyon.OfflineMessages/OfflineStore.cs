@@ -88,7 +88,7 @@ namespace Halcyon.OfflineMessages
     }
 
     /// <summary>
-    /// The service's MySQL access (brief 37 stage 2, ADR offline-messages/0001). There is no cache and no state in memory: every fact is a row of
+    /// The service's MySQL access (ADR offline-messages/0001). There is no cache and no state in memory: every fact is a row of
     /// <c>offlines</c> or <c>offlinesenderrate</c>, and every comparison of time is the database's own clock (<c>UNIX_TIMESTAMP()</c>), so copies need
     /// no synchronised clocks. Statements are parameterised and carry the command timeout; a deadlock is retried a bounded number of times. The
     /// connection is MySqlConnector's, which connects as utf8mb4 like the shared data layer (never <c>ISimpleDB</c>, whose <c>SET NAMES utf8</c> would
@@ -219,8 +219,8 @@ namespace Halcyon.OfflineMessages
             using (MySqlConnection connection = await OpenAsync(cancellationToken))
             {
                 // The attempt counts whether or not the rest succeeds: a refused store is an attempt too.
-                long attempts = await CountAttemptAsync(connection, from, cancellationToken);
-                if (attempts > m_settings.MaxPerSenderPerHour)
+                // The hour is a person's: the regions of the grid would share one among them. What they leave for one recipient is bounded below, as anybody's.
+                if (!OfflineRules.IsFromTheGrid(from) && await CountAttemptAsync(connection, from, cancellationToken) > m_settings.MaxPerSenderPerHour)
                     return Refused(StoreRefusal.RateLimited);
 
                 using (MySqlCommand recipient = Command(connection, "SELECT 1 FROM users WHERE UUID = @to LIMIT 1"))

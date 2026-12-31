@@ -97,8 +97,8 @@ namespace Halcyon.Region.Communications.OGS1
             serversInfo = servers_info;
             httpServer = httpServe;
 
-            // Respond to Grid Services requests. It was unauthenticated: now it needs the grid key, checked before the body is read and with the body bounded, and it is
-            // reachable only at /xmlrpc/<method> (handoff brief 64 stage a: InterregionXmlRpc). The ping, "check", is gone: nothing in this repository sent it (the follow-up to brief 64).
+            // Respond to Grid Services requests. It needs the grid key, checked before the body is read and with the body bounded, and it is
+            // reachable only at /xmlrpc/<method> (InterregionXmlRpc). There is no ping handler.
             httpServer.AddStreamHandler(InterregionXmlRpc.Handler("land_data", LandData, servers_info.GridSendKey));
         }
 
@@ -170,7 +170,7 @@ namespace Halcyon.Region.Communications.OGS1
                 if (regionInfo.PublicURI != null) GridParams["public_uri"] = regionInfo.PublicURI;
 
                 // Package into an XMLRPC Request
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(GridParams);
 
                 // Send Request
@@ -246,7 +246,7 @@ namespace Halcyon.Region.Communications.OGS1
             GridParams["UUID"] = regionInfo.RegionID.ToString();
 
             // Package into an XMLRPC Request
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(GridParams);
 
             // Send Request
@@ -403,7 +403,7 @@ namespace Halcyon.Region.Communications.OGS1
             Hashtable requestData = new Hashtable();
             requestData["region_UUID"] = Region_UUID.ToString();
             requestData["authkey"] = serversInfo.GridSendKey;
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(requestData);
 
             string methodName = "simulator_data_request";
@@ -430,7 +430,7 @@ namespace Halcyon.Region.Communications.OGS1
 // this happens all the time normally and pollutes the log 
 //                m_log.WarnFormat("[OGS1 GRID SERVICES]: Error received from grid server: {0}", responseData["error"]);
 
-                // This lookup is by id, so there is no handle to record the answer under (it used to write an entry for handle 0).
+                // This lookup is by id, so there is no handle to record the answer under.
                 return null;
             }
 
@@ -467,7 +467,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable requestData = new Hashtable();
                 requestData["region_handle"] = regionHandle.ToString();
                 requestData["authkey"] = serversInfo.GridSendKey;
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(requestData);
 
                 string methodName = "simulator_data_request";
@@ -572,7 +572,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable requestData = new Hashtable();
                 requestData["region_name_search"] = regionName;
                 requestData["authkey"] = serversInfo.GridSendKey;
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(requestData);
 
                 string methodName = "simulator_data_request";
@@ -680,7 +680,7 @@ namespace Halcyon.Region.Communications.OGS1
             param["ymin"] = minY;
             param["xmax"] = maxX;
             param["ymax"] = maxY;
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
             
             try
@@ -721,7 +721,7 @@ namespace Halcyon.Region.Communications.OGS1
         /// <returns></returns>
         public XmlRpcResponse ExpectUser(XmlRpcRequest request)
         {            
-            Hashtable requestData = (Hashtable) request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable) request.Params[0];
             AgentCircuitData agentData = new AgentCircuitData();
             agentData.SessionID = new UUID((string) requestData["session_id"]);
             agentData.SecureSessionID = new UUID((string) requestData["secure_session_id"]);
@@ -821,7 +821,7 @@ namespace Halcyon.Region.Communications.OGS1
         {
             m_log.Debug("[CONNECTION DEBUGGING]: LogOff User Called");
             
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             string message = (string)requestData["message"];
             UUID agentID = UUID.Zero;
             UUID RegionSecret = UUID.Zero;
@@ -845,7 +845,7 @@ namespace Halcyon.Region.Communications.OGS1
             hash["y"] = y.ToString();
             hash["land_id"] = localLandID.ToString();
 
-            IList paramList = new ArrayList();
+            List<object> paramList = new List<object>();
             paramList.Add(hash);
 
             try
@@ -937,7 +937,7 @@ namespace Halcyon.Region.Communications.OGS1
         public XmlRpcResponse LandData(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             LandData landData = null;
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             ulong regionHandle = Convert.ToUInt64(requestData["region_handle"]);
             uint x = Convert.ToUInt32(requestData["x"]);
             uint y = Convert.ToUInt32(requestData["y"]);
@@ -993,7 +993,7 @@ namespace Halcyon.Region.Communications.OGS1
             hash["name"] = name;
             hash["maxNumber"] = maxNumber.ToString();
 
-            IList paramList = new ArrayList();
+            List<object> paramList = new List<object>();
             paramList.Add(hash);
 
             Hashtable result = XmlRpcSearchForRegionByName(paramList);
@@ -1037,7 +1037,7 @@ namespace Halcyon.Region.Communications.OGS1
             return regionInfo;
         }
 
-        private Hashtable XmlRpcSearchForRegionByName(IList parameters)
+        private Hashtable XmlRpcSearchForRegionByName(List<object> parameters)
         {
             try
             {

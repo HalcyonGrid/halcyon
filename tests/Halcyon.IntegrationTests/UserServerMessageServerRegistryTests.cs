@@ -21,7 +21,7 @@ namespace Halcyon.IntegrationTests
     {
         public static async Task<IContainer> StartValkey(int hostPort)
         {
-            IContainer valkey = new ContainerBuilder("valkey/valkey:9.1")
+            IContainer valkey = new ContainerBuilder("valkey/valkey:9.2")
                 .WithCommand("valkey-server", "--maxmemory-policy", "noeviction")
                 .WithPortBinding(hostPort, 6379)
                 .WithLabel("halcyon.integration-tests", "valkey")
@@ -100,7 +100,7 @@ namespace Halcyon.IntegrationTests
     }
 
     /// <summary>
-    /// Two user servers, two messaging servers and one Valkey (ADR 0032, ADR 0034, docs/scaling.md "The registry of messaging servers", brief 35 stage 3): each messaging
+    /// Two user servers, two messaging servers and one Valkey (ADR 0032, ADR 0034, docs/scaling.md "The registry of messaging servers"): each messaging
     /// server registers through its own copy, and every notice, handled by either copy, reaches both. The grid has a real region, so a login (through copy B) is real.
     /// </summary>
     [TestFixture]

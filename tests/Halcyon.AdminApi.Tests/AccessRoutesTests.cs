@@ -15,7 +15,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The access routes (ADR 0036, brief 44 stage B) that need no database: what each route needs to be reached, the OpenAPI document and the
+    /// The access routes (ADR 0036) that need no database: what each route needs to be reached, the OpenAPI document and the
     /// docs. The routes against MySQL, with the no-escalation table, are <c>AdminApiAccessRoutesTests</c> in the integration tests.
     /// </summary>
     [TestFixture]
@@ -29,7 +29,7 @@ namespace Halcyon.AdminApi.Tests
 
         private static readonly Guid Someone = Guid.NewGuid();
 
-        /// <summary>Every route of stage B: the method, the path as a client writes it, the scope it needs, and the path as OpenAPI writes it.</summary>
+        /// <summary>Every route: the method, the path as a client writes it, the scope it needs, and the path as OpenAPI writes it.</summary>
         public static readonly (string Method, string Path, string Scope, string OpenApiPath)[] Routes =
         {
             ("GET", "/v1/role-templates", Scopes.AccessRead, "/v1/role-templates"),
@@ -132,8 +132,26 @@ namespace Halcyon.AdminApi.Tests
                 Assert.That(row, Does.Contain("`" + scope + "`"), "the row of " + method + " " + path + " names its scope");
             }
 
-            foreach (string code in new[] { "template_not_found", "invalid_template_name", "unknown_scope", "last_holder", "user_not_found", "too_many_templates" })
+            foreach (string code in new[] { "template_not_found", "invalid_template_name", "unknown_scope", "scope_granted_one_by_one", "last_holder", "user_not_found", "too_many_templates" })
                 Assert.That(docs, Does.Contain("`" + code + "`"), code);
+        }
+
+        [Test]
+        public async Task ATemplateThatListsAScopeGrantedOneByOneIsRefusedBeforeAnythingIsReadOrWritten()
+        {
+            // The refusal is of the request alone: the database behind these groups does not answer, and the answer is still 400 (no template can hold the scope).
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups());
+            auth.Accounts.Grant(auth.Accounts.Add("Tpl", "Writer", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.AccessWrite);
+            string token = await auth.TokenFor("Tpl Writer");
+
+            foreach (string[] scopes in new[] { new[] { Scopes.UsersAuthenticate }, new[] { Scopes.RegionsRead, Scopes.UsersAuthenticate } })
+            {
+                using HttpResponseMessage refused = await auth.Send(HttpMethod.Put, "/v1/role-templates/website-checks", token, new { description = "", scopes });
+                string body = await refused.Content.ReadAsStringAsync();
+                Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), body);
+                Assert.That(body, Does.Contain("scope_granted_one_by_one"));
+                Assert.That(body, Does.Contain(Scopes.UsersAuthenticate), "the message names the scope: it is no secret and says what to remove");
+            }
         }
 
         [Test]

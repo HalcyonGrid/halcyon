@@ -10,7 +10,7 @@ using StackExchange.Redis;
 namespace Halcyon.SharedStore.Tests
 {
     /// <summary>
-    /// One exception type (ADR 0034 point 5, review L1): whatever the client library throws, a wrapped operation throws
+    /// One exception type (ADR 0034 point 5): whatever the client library throws, a wrapped operation throws
     /// <see cref="SharedStoreUnavailableException"/>, with a fixed message, no inner exception, and nothing the library said in a log.
     /// No server needed.
     /// </summary>

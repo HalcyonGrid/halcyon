@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.SharedStore.Tests
 {
-    /// <summary>Bounded inputs (ADR 0034 point 5, review L2 and L3): every key is built from a namespace and one checked id; values and lifetimes have limits.</summary>
+    /// <summary>Bounded inputs (ADR 0034 point 5): every key is built from a namespace and one checked id; values and lifetimes have limits.</summary>
     [TestFixture]
     public sealed class SharedKeysTests
     {
@@ -34,13 +34,45 @@ namespace Halcyon.SharedStore.Tests
                 .OrderBy(n => n).ToArray();
 
             Assert.That(SharedKeys.All.Select(n => n.Name).OrderBy(n => n), Is.EqualTo(declared));
-            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
+            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens", "websession", "websessiongen", "websessionof", "websignin", "websigninstep", "websigninused" }));
+        }
+
+        [Test]
+        public void TheBrowserSessionsGenerationIsOneKeyOfItsOwnNamespaceWithNoHyphen()
+        {
+            // The generation replaces a scan of the keyspace. One key, named as the messaging servers' index is (an index-style single key).
+            Assert.That(SharedKeys.WebSessionGeneration.Key("0").ToString(), Is.EqualTo("halcyon:websessiongen:0"));
+            Assert.That(SharedKeys.WebSessionGeneration.Name, Does.Not.Contain("-"));
+            Assert.That(SharedKeys.WebSessionGeneration.Rule, Is.EqualTo(SharedKeyRule.Hex));
+            Assert.That(SharedKeys.All, Does.Contain(SharedKeys.WebSessionGeneration));
+            Assert.That(SharedKeys.WebSession.Prefix, Is.Not.EqualTo(SharedKeys.WebSessionGeneration.Prefix));
+        }
+
+        [Test]
+        public void TheBrowserSessionsHaveTheirOwnHexNamespacesAndNoneIsTheBridgesOrTheProbes()
+        {
+            // ADR 0051 decision 10: the sign-in token, its used mark, the session and the account's index; keys are hashes and ids, never the value a browser holds.
+            string hash = new string('a', 64);
+            Guid account = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+
+            Assert.That(SharedKeys.WebSignIn.Key(hash).ToString(), Is.EqualTo("halcyon:websignin:" + hash));
+            Assert.That(SharedKeys.WebSignInUsed.Key(hash).ToString(), Is.EqualTo("halcyon:websigninused:" + hash));
+            Assert.That(SharedKeys.WebSession.Key(hash).ToString(), Is.EqualTo("halcyon:websession:" + hash));
+            Assert.That(SharedKeys.WebSessionOf.Key(account).ToString(), Is.EqualTo("halcyon:websessionof:0f8fad5b-d9cb-469f-a165-70867728950e"));
+            foreach (SharedKeyNamespace ns in new[] { SharedKeys.WebSignIn, SharedKeys.WebSignInUsed, SharedKeys.WebSession, SharedKeys.WebSessionOf })
+            {
+                Assert.That(ns.Rule, Is.EqualTo(SharedKeyRule.Hex));
+                Assert.That(ns.Prefix, Does.Not.StartWith(SharedKeys.ImRate.Prefix).And.Not.StartWith(SharedKeys.Probe.Prefix));
+            }
+            Assert.Catch<ArgumentException>(() => SharedKeys.WebSession.Key("Zm9vYmFy"), "a key is built from a hash, never the value the browser holds");
+            Assert.That(SharedKeys.WebSignInMaxValueBytes, Is.GreaterThan(100).And.LessThan(SharedKeys.DefaultMaxValueBytes));
+            Assert.That(SharedKeys.WebSessionMaxValueBytes, Is.GreaterThan(100).And.LessThan(SharedKeys.DefaultMaxValueBytes));
         }
 
         [Test]
         public void TheMessagingServerRegistryHasItsOwnNamespacesAndNoneIsTheInstantMessageBridgesOrTheProbes()
         {
-            // The bridge's Valkey user is limited to halcyon:imrate:* and halcyon:probe:* and must not be widened (brief 35 stage 3, ACL note): the registry's keys are in neither.
+            // The bridge's Valkey user is limited to halcyon:imrate:* and halcyon:probe:* and must not be widened (ACL note): the registry's keys are in neither.
             string hash = new string('a', 32);
 
             Assert.That(SharedKeys.MessageServer.Key(hash).ToString(), Is.EqualTo("halcyon:msgsrv:" + hash));
@@ -52,6 +84,18 @@ namespace Halcyon.SharedStore.Tests
             }
             Assert.Catch<ArgumentException>(() => SharedKeys.MessageServer.Key("http://127.0.0.1:8006"), "a key is built from a hash, never a URI");
             Assert.That(SharedKeys.MessageServerMaxValueBytes, Is.GreaterThan(3 * 256).And.LessThan(SharedKeys.DefaultMaxValueBytes));
+        }
+
+        [Test]
+        public void TheUserServersListOfHeldSessionsIsHalcyonHeldAndAnAgentsId()
+        {
+            // ADR 0048 point 5: halcyon:held:<agent id>, in neither the bridge's ACL (imrate, probe) nor another namespace's.
+            Guid agent = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+
+            Assert.That(SharedKeys.Held.Key(agent).ToString(), Is.EqualTo("halcyon:held:0f8fad5b-d9cb-469f-a165-70867728950e"));
+            Assert.That(SharedKeys.Held.Rule, Is.EqualTo(SharedKeyRule.Hex));
+            Assert.That(SharedKeys.Held.Prefix, Does.Not.StartWith(SharedKeys.ImRate.Prefix).And.Not.StartWith(SharedKeys.Probe.Prefix));
+            Assert.Catch<ArgumentException>(() => SharedKeys.Held.Key("1099511628032000 other"), "a key is built from an id, never free text");
         }
 
         [Test]

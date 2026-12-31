@@ -49,10 +49,12 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
 
         private Object SenseLock = new Object();
 
-        private const int AGENT = 1;
+        private const int AGENT = 1;   // also AGENT_BY_LEGACY_NAME
+        private const int AGENT_BY_USERNAME = 0x10;
         private const int ACTIVE = 2;
         private const int PASSIVE = 4;
         private const int SCRIPTED = 8;
+        private const int DAMAGEABLE = 0x20;   // narrows the others to what damage can reach (ADR scripting/0010 point 12); alone it finds nothing
 
         private double maximumRange = 96.0;
         private int maximumToReturn = 16;
@@ -192,6 +194,28 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
             SensorSweep(ts);
         }
 
+        /// <summary>Whether a sensor of this type looks for agents: <c>AGENT</c> (which is <c>AGENT_BY_LEGACY_NAME</c>) or <c>AGENT_BY_USERNAME</c>, and not <c>SCRIPTED</c>.</summary>
+        public static bool SelectsAgents(int type)
+        {
+            return (type & (AGENT | AGENT_BY_USERNAME)) != 0 && (type & SCRIPTED) == 0;
+        }
+
+        /// <summary>
+        /// Whether an agent passes the sensor's name filter. No filter passes everyone. <c>AGENT</c> (<c>AGENT_BY_LEGACY_NAME</c>) compares the filter with the legacy "First Last" name exactly;
+        /// <c>AGENT_BY_USERNAME</c> compares it with the account's username (lower case <c>first.last</c>, the first name alone for "Resident"; <see cref="Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNameRules.UserName"/>),
+        /// without regard to case; a sensor given both types finds the agent by either name. The wiki marks the username type reserved and says only that it finds agents by username.
+        /// </summary>
+        public static bool AgentNameMatches(string filter, int type, string legacyName, string firstName, string lastName)
+        {
+            if (string.IsNullOrEmpty(filter))
+                return true;
+            bool byUsername = (type & AGENT_BY_USERNAME) != 0;
+            bool byLegacy = (type & AGENT) != 0 || !byUsername;
+            if (byLegacy && filter == legacyName)
+                return true;
+            return byUsername && string.Equals(filter, Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNameRules.UserName(firstName, lastName), StringComparison.OrdinalIgnoreCase);
+        }
+
         private void SensorSweep(SenseRepeatClass ts)
         {
             if (ts.host == null)
@@ -202,7 +226,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
             List<SensedEntity> sensedEntities = new List<SensedEntity>();
 
             // Is the sensor type is AGENT and not SCRIPTED then include agents
-            if ((ts.type & AGENT) != 0 && (ts.type & SCRIPTED) == 0)
+            if (SelectsAgents(ts.type))
             {
                sensedEntities.AddRange(doAgentSensor(ts));
             }
@@ -395,7 +419,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                     }
 
                     // If any of the objects attributes match any in the requested scan type
-                    if (((ts.type & objtype) != 0))
+                    if (((ts.type & objtype) != 0) && ((ts.type & DAMAGEABLE) == 0 || Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsDamageable(m_CmdManager.m_ScriptEngine.World, (SceneObjectGroup)ent)))
                     {
                         // Right type too, what about the other params , key and name ?
                         if (ts.arc < Math.PI)
@@ -494,6 +518,10 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
             Vector3 toRegionPos;
             double dis;
 
+            // The sweep's zone is read now, once (ADR 0049 point 8): the zone of the script's object (an attachment's is its wearer's; a bot looks with its own), and each avatar costs one comparison. An avatar of
+            // another zone is not detected, and is not looked at again below (so a name that matches it does not end the sweep either).
+            ScriptPrivacy.Viewpoint view = ScriptPrivacy.From(SensePoint);
+
             foreach (ScenePresence presence in Presences)
             {
                 bool keep = true;
@@ -501,7 +529,10 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                 if (presence.IsDeleted || presence.IsInTransit)
                     continue;
 
-                if (presence.IsChildAgent)
+                if (!view.Sees(presence))
+                    continue;
+
+                if (presence.IsChildAgent && !presence.IsProvisionalRoot)
                     keep = false;
                 toRegionPos = presence.AbsolutePosition;
 
@@ -515,8 +546,12 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                     if (attached && presence.UUID == GetOwnerID(SensePoint))
                         keep = false;
 
+                    // DAMAGEABLE narrows the agents to those damage can reach
+                    if (keep && (ts.type & DAMAGEABLE) != 0 && !Halcyon.Region.CoreModules.Avatar.Combat.DamageRules.IsDamageable(m_CmdManager.m_ScriptEngine.World, presence))
+                        keep = false;
+
                     // check the name if needed
-                    if (keep && nameSearch && ts.name != presence.Name)
+                    if (keep && nameSearch && !AgentNameMatches(ts.name, ts.type, presence.Name, presence.Firstname, presence.Lastname))
                         keep = false;
 
                     // Are they in the required angle of view
@@ -558,7 +593,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                 }
 
                 // If this is a search by name and we have just found it then no more to do 
-                if (nameSearch && ts.name == presence.Name)
+                if (nameSearch && AgentNameMatches(ts.name, ts.type, presence.Name, presence.Firstname, presence.Lastname))
                     return sensedEntities;
             }
             return sensedEntities;

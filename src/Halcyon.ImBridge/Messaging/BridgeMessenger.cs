@@ -16,7 +16,7 @@ using log4net;
 namespace Halcyon.ImBridge.Messaging
 {
     /// <summary>
-    /// How a text IM crosses the bridge, both ways (brief 41 stage 1 item 4, decisions 9 to 12; docs/in-world-messaging.md sections 6 and 9).
+    /// How a text IM crosses the bridge, both ways (docs/in-world-messaging.md sections 6 and 9).
     /// <para>
     /// <b>To the phone</b> (<see cref="AvatarToPhoneAsync"/>, called for an IM that reached <c>SaveMessage</c>, so the avatar is not logged in: "the viewer wins"): only a plain text
     /// IM (dialog <c>MessageFromAgent</c>, not from a group) for an avatar with an <i>active</i> link whose account is not blocked; it becomes a <c>chat</c> message from the sender's
@@ -27,8 +27,7 @@ namespace Halcyon.ImBridge.Messaging
     /// <b>From the phone</b> (<see cref="HandleStanzaAsync"/>): the sender is the link, found by the account in the <c>from</c> attribute (bare, lowercase; the resource and the case of
     /// what the phone sent do not matter, and an address on another domain is no one's), never anything in the stanza body. After the link, the account state (60-second cache), the
     /// rate, the recipient (the contact's local part is a name, tried at each of up to three splits at a dot, or an avatar id), the recipient's mute list and where the avatar is, it
-    /// is delivered as a <c>grid_instant_message</c> from the linked avatar with the avatar's own name. Not online: the phone is told, and nothing is stored (stage 2 stores it
-    /// through the offline upstream). A stanza of <c>type='error'</c> is never answered (two of them would loop); every <c>iq get</c> or <c>set</c> is; a presence is accepted
+    /// is delivered as a <c>grid_instant_message</c> from the linked avatar with the avatar's own name. Not online: the message is stored through the offline upstream and the phone is told. A stanza of <c>type='error'</c> is never answered (two of them would loop); every <c>iq get</c> or <c>set</c> is; a presence is accepted
     /// without answer or error. A phone's messages are handled one after another per account, so they arrive in the order sent.
     /// </para>
     /// <para>
@@ -88,7 +87,7 @@ namespace Halcyon.ImBridge.Messaging
             m_pairing = new PairingService(settings, store, grid, invites ?? new InviteClient(new ImBridgeSettings()), m_rates, m_accounts, send, time, nameGenerator);
         }
 
-        /// <summary>Presence for friends (stage 2 item 2): the answers to a phone's subscribe and probe, and the poll that sends a change.</summary>
+        /// <summary>Presence for friends: the answers to a phone's subscribe and probe, and the poll that sends a change.</summary>
         internal PresenceRelay Presence { get { return m_presence; } }
 
         /// <summary>The account-state cache (60 seconds, ADR messaging/0001 point 7), shared with the pairing commands.</summary>
@@ -179,7 +178,7 @@ namespace Halcyon.ImBridge.Messaging
         }
 
         /// <summary>
-        /// The contact address of an avatar, unique and stable (review of session B, finding 8). An ordinary name is <c>first.last</c>, lowercase. A name the address cannot hold
+        /// The contact address of an avatar, unique and stable. An ordinary name is <c>first.last</c>, lowercase. A name the address cannot hold
         /// (a character outside <c>a-z 0-9 - _</c> was dropped: 'Zoë Ley' and 'Zo Ley' would both be <c>zo.ley</c>) is the avatar's id, the one address that can be resolved back to the
         /// avatar because the dropped characters are gone. A name whose address has no single dot (a word that holds a dot, so <c>a.b.c</c> could be split in two ways) keeps the
         /// readable form and gets <c>-</c> and four base32 characters of a hash of the avatar's id. A reply to a contact is resolved by <see cref="ResolveAsync"/>, which accepts
@@ -479,10 +478,10 @@ namespace Halcyon.ImBridge.Messaging
         }
 
         /// <summary>
-        /// A phone's message to an avatar who is not online (stage 2 item 1): stored through the same upstream the regions' offline messages go to, one message for each part in order,
+        /// A phone's message to an avatar who is not online: stored through the same upstream the regions' offline messages go to, one message for each part in order,
         /// from the linked avatar's own id and name (so the avatar has it at the next login as an IM from them), and the phone is told it was stored. The first part the upstream does
         /// not take ends it ("Not delivered.": no reason, a full mailbox is not news for a stranger); a part that was stored before it stays stored. With no upstream there is nothing to
-        /// store it in, and the phone is told the avatar is not online (stage 1). The bridge keeps no copy: the upstream is the only store (ADR messaging/0001 point 10).
+        /// store it in, and the phone is told the avatar is not online. The bridge keeps no copy: the upstream is the only store (ADR messaging/0001 point 10).
         /// </summary>
         private async Task StoreForLoginAsync(string phone, string contact, Guid sender, string senderName, AvatarName recipient, IReadOnlyList<string> parts, int from, uint now, bool truncated,
             CancellationToken token)

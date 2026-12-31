@@ -16,7 +16,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Scripting.Tests
 {
-    /// <summary>The numbers and the wire of chat relayed between regions (handoff brief 110 part 2): who a speaker reaches, and what a message may be.</summary>
+    /// <summary>The numbers and the wire of chat relayed between regions: who a speaker reaches, and what a message may be.</summary>
     [TestFixture]
     public class ChatRelayRulesTests
     {
@@ -202,7 +202,7 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// The endpoint of chat relayed from a neighbouring region (handoff brief 110 part 2; ADR 0045 point 8): <c>POST /chat/</c> on a real region's HTTP server and a raw socket, checked in the order the ADR gives:
+    /// The endpoint of chat relayed from a neighbouring region (ADR 0045 point 8): <c>POST /chat/</c> on a real region's HTTP server and a raw socket, checked in the order the ADR gives:
     /// the key from the headers before the body, the body bound refused unread as 413, the key again in the handler, and the sender a registered neighbour by handle. A hostile or wrong neighbour cannot make
     /// the region deliver what it should not, deliver without limit, or take the claimed range for its own.
     /// </summary>
@@ -675,7 +675,7 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// The sending side (handoff brief 110 part 2): one ordered, bounded queue per neighbour, the oldest message dropped and counted when it is full, a neighbour that answers 404 left alone for 60 s (ADR 0047), one
+    /// The sending side: one ordered, bounded queue per neighbour, the oldest message dropped and counted when it is full, a neighbour that answers 404 left alone for 60 s (ADR 0047), one
     /// request per message per neighbour. The network is a recorder here (the real HTTP is in the end-to-end tests).
     /// </summary>
     [TestFixture]
@@ -935,7 +935,7 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// Chat across a real border, in two processes that talk over the loopback HTTP (handoff brief 110 part 2): the operator's switch, no double delivery between regions of one process, the order, the metrics.
+    /// Chat across a real border, in two processes that talk over the loopback HTTP: the operator's switch, no double delivery between regions of one process, the order, the metrics.
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -1124,7 +1124,7 @@ namespace Halcyon.Scripting.Tests
         }
     }
 
-    /// <summary>A line whose JSON is longer than the receiver's bound (review of handoff brief 110, finding 4): the sender cuts it until it fits, so that a line heard here is not refused next door.</summary>
+    /// <summary>A line whose JSON is longer than the receiver's bound: the sender cuts it until it fits, so that a line heard here is not refused next door.</summary>
     [TestFixture]
     [NonParallelizable]
     public class ChatRelayBodyFitTests
@@ -1178,7 +1178,7 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// One speaker cannot fill a neighbour's lane, and avatar chat is not lost to object chat (review of handoff brief 110, finding 2). All channels share one queue and one receiver limit, so five prims
+    /// One speaker cannot fill a neighbour's lane, and avatar chat is not lost to object chat. All channels share one queue and one receiver limit, so five prims
     /// shouting on a channel nobody listens to once made half of an avatar's lines vanish across the border.
     /// </summary>
     [TestFixture]
@@ -1344,7 +1344,7 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// A region that leaves a process and one that comes back (review of handoff brief 110, finding 1). The chat module is shared by the regions of a process and is not told when one closes (the simulator's
+    /// A region that leaves a process and one that comes back. The chat module is shared by the regions of a process and is not told when one closes (the simulator's
     /// <c>CloseRegion</c> tells no module), so a region that was closed must not be taken for a region of this process, and a region that returns must not be spoken for by its dead scene.
     /// </summary>
     [TestFixture]
@@ -1427,7 +1427,7 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// How fast one queue sends (handoff brief 110 part 2: "measure the rate a queue sustains"). An explicit measurement, not a test of a number: it prints messages a second for one queue over the loopback,
+    /// How fast one queue sends ("measure the rate a queue sustains"). An explicit measurement, not a test of a number: it prints messages a second for one queue over the loopback,
     /// against an endpoint with no rate limit (the real one takes <see cref="ChatRelayRules.InboundPerSecond"/> a second from one neighbour). The figure goes in docs/crossings.md.
     /// </summary>
     [TestFixture]

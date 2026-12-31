@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.CoreModules.Avatar.DisplayNames;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -8,7 +11,7 @@ using Caps = Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNamesModule.D
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The events a viewer reads a display name change from, in the shape its handlers read (handoff brief 20 item 1): <c>SetDisplayNameReply</c> (<c>LLSetDisplayNameReply</c>: a body with
+    /// The events a viewer reads a display name change from, in the shape its handlers read: <c>SetDisplayNameReply</c> (<c>LLSetDisplayNameReply</c>: a body with
     /// <c>status</c>, <c>reason</c> and <c>content</c>, whose <c>error_tag</c> names one of the viewer's own notifications) and <c>DisplayNameUpdate</c> (<c>LLDisplayNameUpdate</c>: <c>agent_id</c>,
     /// <c>old_display_name</c> and the <c>agent</c> record), and the record itself (<c>LLAvatarName::fromLLSD</c>).
     /// </summary>
@@ -115,6 +118,42 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(body["old_display_name"].AsString(), Is.EqualTo("Ada Lovelace"));
             Assert.That(((OSDMap)body["agent"])["display_name"].AsString(), Is.EqualTo("The Countess"));
             Assert.That(((OSDMap)body["agent"])["id"].AsUUID(), Is.EqualTo(after.Id));
+        }
+
+        [Test]
+        public void TheUpdateOfANameChangeIsSentOnlyToTheViewersThatMaySeeTheAvatarThatChanged()
+        {
+            using PrivacyWorld world = new PrivacyWorld();
+            world.MakeParcel(0, 0, 64, 256, seeAvs: false);   // a closed parcel in the west
+            RecordingEventQueue queue = new RecordingEventQueue();
+            world.Scene.RegisterModuleInterface<IEventQueue>(queue);
+            PrivacyWorld.Avatar changer = world.AddAvatar(new Vector3(30f, 128f, 30f), "changer");
+            PrivacyWorld.Avatar sameParcel = world.AddAvatar(new Vector3(40f, 128f, 30f), "same parcel");
+            PrivacyWorld.Avatar outside = world.AddAvatar(new Vector3(150f, 128f, 30f), "outside");
+            PrivacyWorld.Avatar child = world.AddChildAgent("child");   // an avatar of a neighbouring region: it is on no parcel of this one and its zone is the open one
+
+            Caps caps = new Caps(world.Scene, Settings, null, changer.Id, null, null);
+            caps.Announce(new Caps.ChangeResult { Status = 200, Before = "Ada Lovelace", After = new AgentNames { Id = changer.Id, First = "Ada", Last = "Lovelace", StoredDisplayName = "The Countess", NextChangeAt = 1, Now = 1_700_000_000 } });
+
+            List<UUID> told = queue.Enqueued.Where(e => ((OSDMap)e.Event)["message"].AsString() == "DisplayNameUpdate").Select(e => e.Agent).ToList();
+            Assert.That(told, Is.EquivalentTo(new[] { changer.Id, sameParcel.Id }), "a viewer that may not see the avatar is not told its new name (the update carries its id, its old name and its record)");
+            Assert.That(told, Does.Not.Contain(outside.Id).And.Not.Contain(child.Id));
+        }
+
+        [Test]
+        public void TheUpdateOfANameChangeGoesToEveryViewerWhenNoParcelIsClosed()
+        {
+            using PrivacyWorld world = new PrivacyWorld();
+            RecordingEventQueue queue = new RecordingEventQueue();
+            world.Scene.RegisterModuleInterface<IEventQueue>(queue);
+            PrivacyWorld.Avatar changer = world.AddAvatar(new Vector3(30f, 128f, 30f), "changer");
+            PrivacyWorld.Avatar other = world.AddAvatar(new Vector3(150f, 128f, 30f), "other");
+            PrivacyWorld.Avatar child = world.AddChildAgent("child");
+
+            Caps caps = new Caps(world.Scene, Settings, null, changer.Id, null, null);
+            caps.Announce(new Caps.ChangeResult { Status = 200, Before = "Ada Lovelace", After = new AgentNames { Id = changer.Id, First = "Ada", Last = "Lovelace", StoredDisplayName = "The Countess", NextChangeAt = 1, Now = 1_700_000_000 } });
+
+            Assert.That(queue.Enqueued.Select(e => e.Agent), Is.EquivalentTo(new[] { changer.Id, other.Id, child.Id }));
         }
     }
 }

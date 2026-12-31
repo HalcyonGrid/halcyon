@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// What the tool prints of the server's text (brief 62 review): a terminal escape or a bidirectional override is replaced by a question mark, and the four harmless format characters that real text
+    /// What the tool prints of the server's text: a terminal escape or a bidirectional override is replaced by a question mark, and the four harmless format characters that real text
     /// needs (zero-width joiner and non-joiner, the left-to-right and right-to-left marks) pass, so an emoji family and an Arabic line with a number in it are printed as they were sent.
     /// </summary>
     [TestFixture]

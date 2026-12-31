@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The name and the description a viewer sends for an object are held to 63 and 127 code points (brief 70, decision 3; <c>docs/unicode.md</c>): Second Life's limits are in UTF-8 bytes, Halcyon's
+    /// The name and the description a viewer sends for an object are held to 63 and 127 code points (decision 3, <c>docs/unicode.md</c>): Second Life's limits are in UTF-8 bytes, Halcyon's
     /// count what a person counts. The cut never falls inside a surrogate pair, and a name that fits is kept as it is.
     /// </summary>
     [TestFixture]

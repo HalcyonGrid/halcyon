@@ -69,6 +69,36 @@ namespace Halcyon.Region.Framework.Interfaces
 
 
         /// <summary>
+        /// The viewer's controls, forwarded to the region an avatar has just crossed into (ADR 0045 point 3). Returns the HTTP status of the answer and the one word of its body, or 0 for none.
+        /// A region of the previous minor has no such endpoint: it answers 400 (it reads the body as an agent update), a 404 is a proxy: neither is "epoch unknown".
+        /// </summary>
+        System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message);
+
+        /// <summary>
+        /// The events that reached a script after its object crossed, forwarded to the region the object entered. Returns the HTTP status and the one word of the answer, or 0 for none.
+        /// Only sent to a region that acknowledged the crossing (<see cref="Halcyon.Framework.Communications.Messages.ScriptForwarding.AcknowledgementHeader"/>); a region of the previous minor has no such route.
+        /// </summary>
+        System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedScriptEvents(SimpleRegionInfo regionInfo, UUID objectId, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message);
+
+        /// <summary>
+        /// A cancel or a query of a crossing to the region an avatar crossed into (ADR 0045 points 6 and 7): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which this region
+        /// (<paramref name="senderHandle"/>) sent. Only for a region that took the crossing's epoch. Returns the HTTP status and the one word of the answer, or 0 for none.
+        /// </summary>
+        System.Threading.Tasks.Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch);
+
+        /// <summary>
+        /// The rider query (ADR 0048 point 4): asks the region <paramref name="regionInfo"/> where the rider of this session is, or whether it holds it. <paramref name="hops"/> counts the regions the question has passed through.
+        /// Returns the HTTP status and the body of the answer (<see cref="Halcyon.Region.Framework.Scenes.RiderAnswer.Read"/> reads it), or 0 for none. Only for a region that took a held rider entry.
+        /// </summary>
+        System.Threading.Tasks.Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops);
+
+        /// <summary>
+        /// An avatar on foot whose viewer is late, held, crosses on alone (ADR 0048 point 12): its entry is sent to the region it has reached the border of, which makes it a held avatar there or says no. Never throws; a
+        /// region of the previous minor, or one that cannot be reached, is a reply that is not <see cref="Halcyon.Framework.Communications.Messages.HeldAvatarReply.Taken"/>.
+        /// </summary>
+        System.Threading.Tasks.Task<Halcyon.Framework.Communications.Messages.HeldAvatarReply> SendHeldAvatar(SimpleRegionInfo regionInfo, Halcyon.Framework.Communications.Messages.HeldRiderEntry entry);
+
+        /// <summary>
         /// Short child agent update, mostly for position.
         /// </summary>
         /// <param name="regionHandle"></param>
@@ -120,8 +150,9 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <param name="regionHandle"></param>
         /// <param name="sog"></param>
         /// <param name="isLocalCall"></param>
+        /// <param name="heldRiders">Optional (ADR 0048 point 3): the vehicle's held riders, sent with the object; the ones the region entered took are in <see cref="HeldRiderCarriage.Taken"/> on return.</param>
         /// <returns></returns>
-        bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion, bool isAttachment);
+        bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion, bool isAttachment, HeldRiderCarriage heldRiders = null);
 
         #endregion Objects
 

@@ -33,7 +33,7 @@ using Halcyon.Framework;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The region's side of the notecard record (handoff brief 48, ADR inventory/0004): the keeper, what a save does with its answer, and the item a copy makes.</summary>
+    /// <summary>The region's side of the notecard record (ADR inventory/0004): the keeper, what a save does with its answer, and the item a copy makes.</summary>
     public partial class Scene
     {
         public const string NotecardTooLargeAlert = "That notecard is too large to save.";

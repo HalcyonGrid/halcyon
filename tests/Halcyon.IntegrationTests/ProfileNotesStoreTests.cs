@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>The note table's per-owner row limit (brief 20 session A review, item 3), against the real MySQL the integration tests share.</summary>
+    /// <summary>The note table's per-owner row limit, against the real MySQL the integration tests share.</summary>
     [TestFixture]
     [Category("Integration")]
     public class ProfileNotesStoreTests

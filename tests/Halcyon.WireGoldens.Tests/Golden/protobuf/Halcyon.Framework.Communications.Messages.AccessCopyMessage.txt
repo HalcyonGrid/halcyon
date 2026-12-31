@@ -1,0 +1,235 @@
+Halcyon.Framework.Communications.Messages.AccessCopyMessage
+=== Null
+written byte[0]
+read back
+AccessCopyMessage
+  RegionHandle = UInt64 0
+  StartedUtcTicks = Int64 0
+  Sequence = Int64 0
+  FacingX = Int32 0
+  FacingY = Int32 0
+  BandX = Int32 0
+  BandY = Int32 0
+  BandWidth = Int32 0
+  BandHeight = Int32 0
+  Region = null
+  Parcels = null
+  CellParcel = null
+  CellGround = null
+written again byte[0]
+=== Empty
+written byte[16]
+0000: 52 0a 42 00 4a 00 52 00 5a 00 62 00 62 00 6a 00
+read back
+AccessCopyMessage
+  RegionHandle = UInt64 0
+  StartedUtcTicks = Int64 0
+  Sequence = Int64 0
+  FacingX = Int32 0
+  FacingY = Int32 0
+  BandX = Int32 0
+  BandY = Int32 0
+  BandWidth = Int32 0
+  BandHeight = Int32 0
+  Region = AccessRegionRulesMessage
+    StrictAccessControlOff = Boolean False
+    BypassPermissions = Boolean False
+    ProductAccess = Int32 0
+    PublicAccess = Boolean False
+    EstateOwner = Guid 00000000-0000-0000-0000-000000000000
+    MasterAvatar = Guid 00000000-0000-0000-0000-000000000000
+    EstateOwnerPartner = Guid 00000000-0000-0000-0000-000000000000
+    EstateManagers = byte[0] 
+    EstateAccess = byte[0] 
+    EstateGroups = byte[0] 
+    EstateBans = byte[0] 
+    Blacklist = byte[0] 
+  Parcels = null
+  CellParcel = Int32[][0]
+  CellGround = Single[][0]
+written again byte[16]
+0000: 52 0a 42 00 4a 00 52 00 5a 00 62 00 62 00 6a 00
+=== Full
+written byte[439]
+0000: 08 a7 90 df c0 4a 10 c6 a7 f1 9e 90 ff ff ff ff 01 18 b3 df c1 fe ea fe ff ff ff 01 20 93 4f 28
+0020: fd 5e 30 cc c8 ff ff ff ff ff ff ff 01 38 d7 c0 ff ff ff ff ff ff ff 01 40 e2 b8 ff ff ff ff ff
+0040: ff ff 01 48 ed b0 ff ff ff ff ff ff ff 01 52 79 08 01 10 01 18 99 91 ff ff ff ff ff ff ff 01 20
+0060: 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 10 32 12 09 00 00 00 00 00 00 00 40
+0080: 11 80 00 00 00 00 00 00 11 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 12 42 08 13
+00a0: 32 51 70 8f ae cd ec 4a 05 14 33 52 71 90 52 06 15 34 53 72 91 b0 5a 07 16 35 54 73 92 b1 d0 62
+00c0: 08 17 36 55 74 93 b2 d1 f0 5a 6e 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1a 12
+00e0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1b 18 01 20 01 28 01 32 08 1f 3e 5d 7c 9b
+0100: ba d9 f8 3a 14 8c b3 de d3 b2 f6 ff ff ff 01 f9 ea ae b3 8d f6 ff ff ff 01 42 08 23 42 61 80 9f
+0120: be dd fc 4a 14 c0 92 a0 d2 9d f5 ff ff ff 01 ad ca f0 b1 f8 f4 ff ff ff 01 5a 6a 0a 12 09 00 00
+0140: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 28 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+0160: 00 00 29 18 01 20 01 28 01 32 06 2d 4c 6b 8a a9 c8 3a 14 82 c1 c4 8e a9 f2 ff ff ff 01 ef f8 94
+0180: ee 83 f2 ff ff ff 01 42 06 31 50 6f 8e ad cc 4a 14 b6 a0 86 8d 94 f1 ff ff ff 01 a3 d8 d6 ec ee
+01a0: f0 ff ff ff 01 62 06 dd d6 06 c7 e6 06 6a 08 00 80 8f 42 00 00 92 42
+read back
+AccessCopyMessage
+  RegionHandle = UInt64 20000000039
+  StartedUtcTicks = Int64 -30000000058
+  Sequence = Int64 -40000000077
+  FacingX = Int32 -5066
+  FacingY = Int32 -6079
+  BandX = Int32 -7092
+  BandY = Int32 -8105
+  BandWidth = Int32 -9118
+  BandHeight = Int32 -10131
+  Region = AccessRegionRulesMessage
+    StrictAccessControlOff = Boolean True
+    BypassPermissions = Boolean True
+    ProductAccess = Int32 -14183
+    PublicAccess = Boolean True
+    EstateOwner = Guid 00000000-0000-4000-8000-000000000010
+    MasterAvatar = Guid 00000000-0000-4000-8000-000000000011
+    EstateOwnerPartner = Guid 00000000-0000-4000-8000-000000000012
+    EstateManagers = byte[8] 133251708faecdec
+    EstateAccess = byte[5] 1433527190
+    EstateGroups = byte[6] 1534537291b0
+    EstateBans = byte[7] 1635547392b1d0
+    Blacklist = byte[8] 1736557493b2d1f0
+  Parcels = List`1[2]
+    [0] = AccessParcelMessage
+        Owner = Guid 00000000-0000-4000-8000-00000000001a
+        Group = Guid 00000000-0000-4000-8000-00000000001b
+        IsGroupOwned = Boolean True
+        UseAccessList = Boolean True
+        UseAccessGroup = Boolean True
+        AccessAgents = byte[8] 1f3e5d7c9bbad9f8
+        AccessExpires = Int64[][2]
+          [0] = Int64 -330000000628
+          [1] = Int64 -340000000647
+        BanAgents = byte[8] 234261809fbeddfc
+        BanExpires = Int64[][2]
+          [0] = Int64 -370000000704
+          [1] = Int64 -380000000723
+    [1] = AccessParcelMessage
+        Owner = Guid 00000000-0000-4000-8000-000000000028
+        Group = Guid 00000000-0000-4000-8000-000000000029
+        IsGroupOwned = Boolean True
+        UseAccessList = Boolean True
+        UseAccessGroup = Boolean True
+        AccessAgents = byte[6] 2d4c6b8aa9c8
+        AccessExpires = Int64[][2]
+          [0] = Int64 -470000000894
+          [1] = Int64 -480000000913
+        BanAgents = byte[6] 31506f8eadcc
+        BanExpires = Int64[][2]
+          [0] = Int64 -510000000970
+          [1] = Int64 -520000000989
+  CellParcel = Int32[][2]
+    [0] = Int32 -54703
+    [1] = Int32 -55716
+  CellGround = Single[][2]
+    [0] = float 71.75
+    [1] = float 73
+written again byte[439]
+0000: 08 a7 90 df c0 4a 10 c6 a7 f1 9e 90 ff ff ff ff 01 18 b3 df c1 fe ea fe ff ff ff 01 20 93 4f 28
+0020: fd 5e 30 cc c8 ff ff ff ff ff ff ff 01 38 d7 c0 ff ff ff ff ff ff ff 01 40 e2 b8 ff ff ff ff ff
+0040: ff ff 01 48 ed b0 ff ff ff ff ff ff ff 01 52 79 08 01 10 01 18 99 91 ff ff ff ff ff ff ff 01 20
+0060: 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 10 32 12 09 00 00 00 00 00 00 00 40
+0080: 11 80 00 00 00 00 00 00 11 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 12 42 08 13
+00a0: 32 51 70 8f ae cd ec 4a 05 14 33 52 71 90 52 06 15 34 53 72 91 b0 5a 07 16 35 54 73 92 b1 d0 62
+00c0: 08 17 36 55 74 93 b2 d1 f0 5a 6e 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1a 12
+00e0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1b 18 01 20 01 28 01 32 08 1f 3e 5d 7c 9b
+0100: ba d9 f8 3a 14 8c b3 de d3 b2 f6 ff ff ff 01 f9 ea ae b3 8d f6 ff ff ff 01 42 08 23 42 61 80 9f
+0120: be dd fc 4a 14 c0 92 a0 d2 9d f5 ff ff ff 01 ad ca f0 b1 f8 f4 ff ff ff 01 5a 6a 0a 12 09 00 00
+0140: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 28 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+0160: 00 00 29 18 01 20 01 28 01 32 06 2d 4c 6b 8a a9 c8 3a 14 82 c1 c4 8e a9 f2 ff ff ff 01 ef f8 94
+0180: ee 83 f2 ff ff ff 01 42 06 31 50 6f 8e ad cc 4a 14 b6 a0 86 8d 94 f1 ff ff ff 01 a3 d8 d6 ec ee
+01a0: f0 ff ff ff 01 62 06 dd d6 06 c7 e6 06 6a 08 00 80 8f 42 00 00 92 42
+=== an empty message
+read
+AccessCopyMessage
+  RegionHandle = UInt64 0
+  StartedUtcTicks = Int64 0
+  Sequence = Int64 0
+  FacingX = Int32 0
+  FacingY = Int32 0
+  BandX = Int32 0
+  BandY = Int32 0
+  BandWidth = Int32 0
+  BandHeight = Int32 0
+  Region = null
+  Parcels = null
+  CellParcel = null
+  CellGround = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+AccessCopyMessage
+  RegionHandle = UInt64 20000000039
+  StartedUtcTicks = Int64 -30000000058
+  Sequence = Int64 -40000000077
+  FacingX = Int32 -5066
+  FacingY = Int32 -6079
+  BandX = Int32 -7092
+  BandY = Int32 -8105
+  BandWidth = Int32 -9118
+  BandHeight = Int32 -10131
+  Region = AccessRegionRulesMessage
+    StrictAccessControlOff = Boolean True
+    BypassPermissions = Boolean True
+    ProductAccess = Int32 -14183
+    PublicAccess = Boolean True
+    EstateOwner = Guid 00000000-0000-4000-8000-000000000010
+    MasterAvatar = Guid 00000000-0000-4000-8000-000000000011
+    EstateOwnerPartner = Guid 00000000-0000-4000-8000-000000000012
+    EstateManagers = byte[8] 133251708faecdec
+    EstateAccess = byte[5] 1433527190
+    EstateGroups = byte[6] 1534537291b0
+    EstateBans = byte[7] 1635547392b1d0
+    Blacklist = byte[8] 1736557493b2d1f0
+  Parcels = List`1[2]
+    [0] = AccessParcelMessage
+        Owner = Guid 00000000-0000-4000-8000-00000000001a
+        Group = Guid 00000000-0000-4000-8000-00000000001b
+        IsGroupOwned = Boolean True
+        UseAccessList = Boolean True
+        UseAccessGroup = Boolean True
+        AccessAgents = byte[8] 1f3e5d7c9bbad9f8
+        AccessExpires = Int64[][2]
+          [0] = Int64 -330000000628
+          [1] = Int64 -340000000647
+        BanAgents = byte[8] 234261809fbeddfc
+        BanExpires = Int64[][2]
+          [0] = Int64 -370000000704
+          [1] = Int64 -380000000723
+    [1] = AccessParcelMessage
+        Owner = Guid 00000000-0000-4000-8000-000000000028
+        Group = Guid 00000000-0000-4000-8000-000000000029
+        IsGroupOwned = Boolean True
+        UseAccessList = Boolean True
+        UseAccessGroup = Boolean True
+        AccessAgents = byte[6] 2d4c6b8aa9c8
+        AccessExpires = Int64[][2]
+          [0] = Int64 -470000000894
+          [1] = Int64 -480000000913
+        BanAgents = byte[6] 31506f8eadcc
+        BanExpires = Int64[][2]
+          [0] = Int64 -510000000970
+          [1] = Int64 -520000000989
+  CellParcel = Int32[][2]
+    [0] = Int32 -54703
+    [1] = Int32 -55716
+  CellGround = Single[][2]
+    [0] = float 71.75
+    [1] = float 73
+written byte[439]
+0000: 08 a7 90 df c0 4a 10 c6 a7 f1 9e 90 ff ff ff ff 01 18 b3 df c1 fe ea fe ff ff ff 01 20 93 4f 28
+0020: fd 5e 30 cc c8 ff ff ff ff ff ff ff 01 38 d7 c0 ff ff ff ff ff ff ff 01 40 e2 b8 ff ff ff ff ff
+0040: ff ff 01 48 ed b0 ff ff ff ff ff ff ff 01 52 79 08 01 10 01 18 99 91 ff ff ff ff ff ff ff 01 20
+0060: 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 10 32 12 09 00 00 00 00 00 00 00 40
+0080: 11 80 00 00 00 00 00 00 11 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 12 42 08 13
+00a0: 32 51 70 8f ae cd ec 4a 05 14 33 52 71 90 52 06 15 34 53 72 91 b0 5a 07 16 35 54 73 92 b1 d0 62
+00c0: 08 17 36 55 74 93 b2 d1 f0 5a 6e 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1a 12
+00e0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1b 18 01 20 01 28 01 32 08 1f 3e 5d 7c 9b
+0100: ba d9 f8 3a 14 8c b3 de d3 b2 f6 ff ff ff 01 f9 ea ae b3 8d f6 ff ff ff 01 42 08 23 42 61 80 9f
+0120: be dd fc 4a 14 c0 92 a0 d2 9d f5 ff ff ff 01 ad ca f0 b1 f8 f4 ff ff ff 01 5a 6a 0a 12 09 00 00
+0140: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 28 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+0160: 00 00 29 18 01 20 01 28 01 32 06 2d 4c 6b 8a a9 c8 3a 14 82 c1 c4 8e a9 f2 ff ff ff 01 ef f8 94
+0180: ee 83 f2 ff ff ff 01 42 06 31 50 6f 8e ad cc 4a 14 b6 a0 86 8d 94 f1 ff ff ff 01 a3 d8 d6 ec ee
+01a0: f0 ff ff ff 01 62 06 dd d6 06 c7 e6 06 6a 08 00 80 8f 42 00 00 92 42
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

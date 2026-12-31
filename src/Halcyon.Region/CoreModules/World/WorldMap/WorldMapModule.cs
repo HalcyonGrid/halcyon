@@ -280,8 +280,12 @@ namespace Halcyon.Region.CoreModules.World.WorldMap
             {
                 if (regionhandle == 0 || regionhandle == m_scene.RegionInfo.RegionHandle)
                 {
-                    // Local Map Item Request
+                    // Local Map Item Request. The dots are the avatars the asking viewer may see (ADR 0049 point 2), itself among them: an avatar it may not see is not there, so a region
+                    // of which it sees only itself is answered as an empty one is.
+                    ScenePresence asker = m_scene.GetScenePresence(remoteClient.AgentId);
                     List<ScenePresence> avatars = m_scene.GetAvatars();
+                    if (asker != null)
+                        avatars = avatars.FindAll(a => ParcelPrivacy.MaySee(asker, a));
                     int tc = Environment.TickCount;
                     List<mapItemReply> mapitems = new List<mapItemReply>();
                     mapItemReply mapitem = new mapItemReply();
@@ -698,7 +702,8 @@ namespace Halcyon.Region.CoreModules.World.WorldMap
             OSDMap responsemapdata = new OSDMap();
             int tc = Environment.TickCount;
 
-            List<ScenePresence> avatars = m_scene.GetAvatars();
+            // The asker is another region's viewer: outside every parcel here, so the avatars of a closed zone are left out (ADR 0049 point 2).
+            List<ScenePresence> avatars = m_scene.GetAvatars().FindAll(a => ParcelPrivacy.MaySee(UUID.Zero, a.Privacy.Zone));
             OSDArray responsearr = new OSDArray(avatars.Count);
 
             if (avatars.Count == 0)

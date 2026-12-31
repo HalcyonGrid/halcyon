@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>login</name>
+                        <value>
+                            <string>false</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>message</name>
+                        <value>
+                            <string>https://grid.example/terms#http://</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>reason</name>
+                        <value>
+                            <string>tos</string>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The operator's tools over names that exist already (handoff brief 62, part B items 5 and 6): the backfill that records the skeleton keys of the accounts and groups there are (bounded pages, safe to repeat,
+    /// The operator's tools over names that exist already: the backfill that records the skeleton keys of the accounts and groups there are (bounded pages, safe to repeat,
     /// an existing conflict is never changed), the conflict report (look-alikes within a set and reserved matches; paged and bounded), and the search for the display names that look like a given name.
     /// </summary>
     [TestFixture]

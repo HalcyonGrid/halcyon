@@ -24,7 +24,7 @@
 #   * k-*-mat-*-metal: PRIM_MATERIAL metal on the root only, and on the children only, changed no mass (`r` 1.000 in all four cases).
 #   * own: llGetObjectMass of the owner's avatar answered 1.5023 (one avatar, standing, attachments and height not recorded), the same in every case; nul and rnd (NULL_KEY and a fresh random
 #     key) answered 0.0000.
-#   * Not physical and physical gave the same masses in every case, and m = mb in all eight: the lag of brief 74 (after a shape or size change) did not show for a density or a material.
+#   * Not physical and physical gave the same masses in every case, and m = mb in all eight: the lag after a shape or size change did not show for a density or a material.
 
 # check 75-linkset-mass: the per-link facts
 R|k-link1|call=link|n=1|np=3|isroot=1|type=0|sz=<0.500,0.500,0.500>|mat=3|cut=<0.000,1.000,0.000>|hollow=0.000|pos=root|vf=1.0000|vol=0.12500|ex=1.2500|fm=23918

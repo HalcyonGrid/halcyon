@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage b, item 2: two places took an address from a remote region's message and called it with the grid key: the callback address of a child agent update (the release call that
+    /// Two places took an address from a remote region's message and called it with the grid key: the callback address of a child agent update (the release call that
     /// tells the departing region the viewer arrived), and the hosts of the remote presences it carries. The region now calls only what it resolves itself (the grid's record) and drops what the grid
     /// does not know.
     /// </summary>
@@ -162,7 +162,7 @@ namespace Halcyon.Region.Tests
             Assert.That(kept[0].PresenceInfo.CapsPath, Is.EqualTo("caps-a"));
         }
 
-        // ---- the release call does not depend on the grid at the moment of release (review of brief 64b, item 4) ----------------------
+        // ---- the release call does not depend on the grid at the moment of release ----------------------
 
         private ScenePresence ArrivingFrom(RegionInfo source, FakeGridServices grid)
         {

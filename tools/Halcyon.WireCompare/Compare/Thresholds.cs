@@ -193,7 +193,7 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>When the coarser of the two signatures' time resolutions is above this, the cadence of the own updates is not compared: a quantum of this size is most of a frame.</summary>
         public const double CoarseTimeMs = 50;
 
-        // What the viewer did with the updates (stage C: the viewer's own record, merged by the driver).
+        // What the viewer did with the updates (the viewer's own record, merged by the driver).
 
         /// <summary>The share of the viewer's own-avatar updates that it found stale and dropped.</summary>
         public static readonly Tolerance ViewerStaleShare = new Tolerance(0.5, 0.02);

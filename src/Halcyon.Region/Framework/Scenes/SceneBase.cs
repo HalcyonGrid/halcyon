@@ -111,7 +111,25 @@ namespace Halcyon.Region.Framework.Scenes
         protected string m_regionName;
         protected RegionInfo m_regInfo;
 
-        public ITerrainChannel Heightmap;
+        private ITerrainChannel m_heightmap;
+
+        /// <summary>
+        /// The region's terrain. A load while the region runs (the archiver's, the terrain module's file and stream loads) replaces the channel object; <see cref="OnHeightmapReplaced"/> lets the scene tell
+        /// whatever else holds the channel (the physics scene reads it for its below-the-ground checks) so none keeps the one the region started with.
+        /// </summary>
+        public ITerrainChannel Heightmap
+        {
+            get { return m_heightmap; }
+            set
+            {
+                m_heightmap = value;
+                OnHeightmapReplaced(value);
+            }
+        }
+
+        protected virtual void OnHeightmapReplaced(ITerrainChannel channel)
+        {
+        }
 
         /// <value>
         /// Allows retrieval of land information for this scene.

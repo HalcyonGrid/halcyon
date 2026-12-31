@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>IMoneyModule.ObjectGiveMoney</c>, the one door <c>llGiveMoney</c> and <c>llTransferLindenDollars</c> use (handoff brief 105 batch S1-11, SECURITY). A region with no economy database keeps no
+    /// <c>IMoneyModule.ObjectGiveMoney</c>, the one door <c>llGiveMoney</c> and <c>llTransferLindenDollars</c> use (SECURITY). A region with no economy database keeps no
     /// balances and records nothing, so a payment cannot happen: the module says so ("SERVICE_ERROR") and returns no transaction. It used to look at the balance first, and a configured
     /// <c>MinDebugMoney</c> gave every account a balance with no database behind it: the payment "succeeded" and nothing moved. A transfer the ledger refused (<c>UUID.Zero</c>: no such avatar) was reported as
     /// the success "0".

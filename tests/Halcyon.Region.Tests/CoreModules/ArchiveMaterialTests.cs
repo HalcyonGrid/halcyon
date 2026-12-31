@@ -21,7 +21,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// PBR materials in a region archive (handoff brief 17 stage b, ADR 0042 point 6; <c>ArchiveEnvironmentTests</c> is the model): a save carries each face's material asset, the textures that asset names and the textures
+    /// PBR materials in a region archive (ADR 0042 point 6, <c>ArchiveEnvironmentTests</c> is the model): a save carries each face's material asset, the textures that asset names and the textures
     /// the overrides name; a load puts the faces and overrides back as saved; a material asset that fails the check is not stored and the rest of the load goes on.
     /// </summary>
     [TestFixture]

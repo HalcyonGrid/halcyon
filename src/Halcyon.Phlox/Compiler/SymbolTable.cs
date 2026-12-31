@@ -505,7 +505,7 @@ namespace Halcyon.Phlox.Compiler
             }
 
             //only integers and floats are ordered: a key, vector, rotation or list compared with < <= > >=
-            //used to pass here and generate nothing at all, leaving the operands unpushed
+            //would pass here and generate nothing at all, leaving the operands unpushed
             if (!reported && lhs.evalType != INT && lhs.evalType != FLOAT)
             {
                 _listener.Error("line " + lhs.Token.Line + ":" +

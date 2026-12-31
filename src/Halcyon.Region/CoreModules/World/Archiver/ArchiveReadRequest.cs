@@ -318,15 +318,18 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                         {
                             if (item.ContainsMultipleItems)
                             {
-                                CoalescedObject obj = m_inventorySerializer.DeserializeCoalescedObjFromInventoryBytes(asset.Data);
-                                foreach (SceneObjectGroup grp in obj.Groups)
+                                CoalescedObject obj = DeserializeCoalesced(item.Name, asset.FullID, asset.Data);
+                                if (obj != null)
                                 {
-                                    ScanObjectForAssetCreatorIDs(grp);
+                                    foreach (SceneObjectGroup grp in obj.Groups)
+                                    {
+                                        ScanObjectForAssetCreatorIDs(grp);
+                                    }
                                 }
                             }
                             else
                             {
-                                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.FullID, asset.Data);
+                                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, item.Name, asset.FullID, asset.Data);
                                 if (inventoryObject != null)
                                     ScanObjectForAssetCreatorIDs(inventoryObject);
                             }
@@ -464,24 +467,62 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             }
         }
 
-        private SceneObjectGroup DeserializeObject(UUID ownerID, UUID itemId, UUID assetId, byte[] bytes)
+        /// <summary>The object in an item of a prim's contents, or null, with a warning that names the item and the asset, when it cannot be read: the item is passed over.</summary>
+        private SceneObjectGroup DeserializeObject(UUID ownerID, UUID itemId, string itemName, UUID assetId, byte[] bytes)
         {
-            SceneObjectGroup grp;
+            SceneObjectGroup grp = null;
 
             if (m_inventorySerializer == null) return null;
-            if (m_inventorySerializer.IsValidGroup(bytes))
+            try
             {
-                grp = m_inventorySerializer.DeserializeGroupFromInventoryBytes(bytes);
+                if (m_inventorySerializer.IsValidGroup(bytes))
+                {
+                    grp = m_inventorySerializer.DeserializeGroupFromInventoryBytes(bytes);
+                }
+                else
+                {
+                    string xmlData = Utils.BytesToString(bytes);
+                    grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
+                }
             }
-            else
+            catch (Exception e)
             {
-                string xmlData = Utils.BytesToString(bytes);
-                grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
+                m_log.WarnFormat("[ARCHIVER]: Reading object asset {0} failed: {1}", assetId, e.GetType().Name);
+                grp = null;
             }
+
+            if (grp?.RootPart == null)
+            {
+                WarnUnreadableObject(itemName, assetId);
+                return null;
+            }
+
             SceneObjectSerializer.WarnAboutRepeatedParts(assetId, grp);
             ResetGroupAfterDeserialization(ownerID, itemId, grp);
 
             return grp;
+        }
+
+        private CoalescedObject DeserializeCoalesced(string itemName, UUID assetId, byte[] bytes)
+        {
+            try
+            {
+                CoalescedObject obj = m_inventorySerializer.DeserializeCoalescedObjFromInventoryBytes(bytes);
+                if (obj != null)
+                    return obj;
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[ARCHIVER]: Reading object asset {0} failed: {1}", assetId, e.GetType().Name);
+            }
+
+            WarnUnreadableObject(itemName, assetId);
+            return null;
+        }
+
+        private static void WarnUnreadableObject(string itemName, UUID assetId)
+        {
+            m_log.WarnFormat("[ARCHIVER]: Skipping the object in item '{0}': its asset {1} cannot be read.", itemName, assetId);
         }
 
         private AssetBase SerializeObjectToAsset(SceneObjectGroup grp)
@@ -781,34 +822,37 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 if (m_debugOars >= 2)
                     m_log.InfoFormat("[ARCHIVER]: Part '{0}' has coalesced item '{1}'.", part.Name, item.Name);
                 // Need to reserialize coalesced item
-                CoalescedObject obj = m_inventorySerializer.DeserializeCoalescedObjFromInventoryBytes(asset.Data);
-                List<SceneObjectGroup> items = new List<SceneObjectGroup>();
-                List<ItemPermissionBlock> perms = new List<ItemPermissionBlock>();
-                foreach (SceneObjectGroup inventoryObject in obj.Groups)
+                CoalescedObject obj = DeserializeCoalesced(item.Name, asset.FullID, asset.Data);
+                if (obj != null)
                 {
-                    ItemPermissionBlock itemperms = obj.FindPermissions(inventoryObject.UUID);
-                    if ((inventoryObject != null) && FilterObjectByCreators(inventoryObject, ownerID, depth + 1))
+                    List<SceneObjectGroup> items = new List<SceneObjectGroup>();
+                    List<ItemPermissionBlock> perms = new List<ItemPermissionBlock>();
+                    foreach (SceneObjectGroup inventoryObject in obj.Groups)
                     {
-                        if (m_debugOars >= 2)
-                            m_log.InfoFormat("[ARCHIVER]: Coalesced object '{0}' in item '{1}' needs filtering.", inventoryObject.Name, item.Name);
-                        filtered = true; // ripple effect. this object's Contents changed, new asset ID in items.
+                        ItemPermissionBlock itemperms = obj.FindPermissions(inventoryObject.UUID);
+                        if ((inventoryObject != null) && FilterObjectByCreators(inventoryObject, ownerID, depth + 1))
+                        {
+                            if (m_debugOars >= 2)
+                                m_log.InfoFormat("[ARCHIVER]: Coalesced object '{0}' in item '{1}' needs filtering.", inventoryObject.Name, item.Name);
+                            filtered = true; // ripple effect. this object's Contents changed, new asset ID in items.
+                        }
+                        inventoryObject.OwnerID = ownerID;  // save the current owner before reserializing object
+                        items.Add(inventoryObject);
+                        perms.Add(itemperms);
                     }
-                    inventoryObject.OwnerID = ownerID;  // save the current owner before reserializing object
-                    items.Add(inventoryObject);
-                    perms.Add(itemperms);
-                }
-                if (filtered)
-                {
-                    // ReserializeCoalescedToAsset allocates a new asset ID
-                    if (m_debugOars >= 1)
-                        m_log.InfoFormat("[ARCHIVER]: Reserializing coalesced item '{0}'.", item.Name);
-                    asset = ReserializeCoalescedToAsset(items, perms, SerializationFlags.None);
-                    ReserializeAssetIntoItem(item, asset);
+                    if (filtered)
+                    {
+                        // ReserializeCoalescedToAsset allocates a new asset ID
+                        if (m_debugOars >= 1)
+                            m_log.InfoFormat("[ARCHIVER]: Reserializing coalesced item '{0}'.", item.Name);
+                        asset = ReserializeCoalescedToAsset(items, perms, SerializationFlags.None);
+                        ReserializeAssetIntoItem(item, asset);
+                    }
                 }
             }
             else
             {
-                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.FullID, asset.Data);
+                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, item.Name, asset.FullID, asset.Data);
                 if ((inventoryObject != null) && FilterObjectByCreators(inventoryObject, ownerID, depth + 1))
                 {
                     if (m_debugOars >= 1)
@@ -1390,7 +1434,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// true if settings were loaded successfully, false otherwise
         /// </returns>
         /// <summary>
-        /// The region's terrain PBR materials from the archive (handoff brief 61 stage T4, ADR 0043 point 9). Only the first entry is read (a warning names how many were left out), checked <b>whole</b>
+        /// The region's terrain PBR materials from the archive (ADR 0043 point 9). Only the first entry is read (a warning names how many were left out), checked <b>whole</b>
         /// (<see cref="TerrainMaterialArchive.TryRead"/>, then each of the four ids stored, of type 57 and passing the checker, and on a filtered load named by the whitelist), before anything is applied: a bad
         /// entry is logged (a reason class, never its content) and left out, the region's terrain materials stay as they were and the load goes on. The agent's asset rule does not apply: an archive is the
         /// operator's, as an environment is. A valid entry replaces the set and the overrides together and the agents are told. <b>An archive with no entry</b> whose settings replace the region's
@@ -1429,7 +1473,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     }
 
                     // The archive's settings replace the region's legacy textures (ADR 0043 point 9): a set the region held would hide them from every viewer, so a bad entry is treated as no entry and the
-                    // set is cleared (owner decision, 2026-11-21). The load does not fail.
+                    // set is cleared. The load does not fail.
                     change = terrain.Clear();
                     if (change == TerrainChange.Failed)
                         m_log.WarnFormat("[ARCHIVER]: The terrain materials of the archive were left out ({0}) and the terrain materials of region {1} could not be cleared.", reason, m_scene.RegionInfo.RegionName);
@@ -1564,6 +1608,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             currentRegionSettings.WaterHeight = loadedRegionSettings.WaterHeight;
 
             currentRegionSettings.Save();
+            // The terrain textures and their heights are stored: a map service is told (the heights of the ground itself are told by the terrain tick).
+            m_scene.MarkMapTileTainted(WorldMapTaintReason.TerrainTextureChange);
 
             IEstateModule estateModule = m_scene.RequestModuleInterface<IEstateModule>();
             estateModule.sendRegionHandshakeToAll();
@@ -1642,6 +1688,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         private static Stream URIFetch(Uri uri)
         {
             HttpWebRequest request  = (HttpWebRequest)  WebRequest.Create(uri);
+            OutsideCertificateCheck.Apply(request);
 
             // request.Credentials = credentials;
 

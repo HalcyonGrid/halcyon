@@ -1,0 +1,7 @@
+method: "hg_new_auth_key"
+params: 1
+Hashtable[2]
+  "authKey":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "userID":
+    String "11111111-2222-4333-8444-555555555555"

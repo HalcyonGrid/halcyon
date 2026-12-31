@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What ADR 0045 targets, measured (handoff brief 63c-0, docs/crossings.md "What ADR 0045 targets, measured"): characterisations of what the guards of <see cref="CrossingMeasurement"/> do not drive, all <c>[Explicit]</c>, all
+    /// What ADR 0045 targets, measured (docs/crossings.md "What ADR 0045 targets, measured"): characterisations of what the guards of <see cref="CrossingMeasurement"/> do not drive, all <c>[Explicit]</c>, all
     /// printing a table and asserting only that the harness ran: a stop at the border, a turn of a vehicle at the border, and an avatar that crosses wearing scripted attachments. (The 250 ms row, the fourth item, is
     /// <see cref="CrossingSmoothnessFlightTests.TheScenariosWithLatency"/> with <c>HALCYON_CROSSING_LATENCY_MS=250</c>.) Each takes the machine's load before every cell and waits for it to be quiet
     /// (<see cref="CrossingMeasurement.WaitForQuietMachine"/>): the numbers are of timing, and a crossing under a load of 16 does not cross at all (the spike of ADR 0045 did that).

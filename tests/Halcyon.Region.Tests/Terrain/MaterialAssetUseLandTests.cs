@@ -9,9 +9,9 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Terrain
 {
     /// <summary>
-    /// Which material assets a terrain slot may name (handoff brief 61 stage T2, ADR 0043 point 4 as amended by brief 98, <see cref="MaterialAssetUse.MayNameOnLand"/>): any asset that is stored, of type 57
+    /// Which material assets a terrain slot may name (ADR 0043 point 4 as amended, <see cref="MaterialAssetUse.MayNameOnLand"/>): any asset that is stored, of type 57
     /// and passes the checker (the blank material and what the region's set already has included, since they are checked too). <b>No inventory read, no library read, no permission test</b>: the legacy terrain texture path
-    /// has none, and a material is shown to every viewer whatever its permissions (the owner's decision of 2026-11-27, "for now"). No wait, no gate, no contents rule.
+    /// has none, and a material is shown to every viewer whatever its permissions ("for now"). No wait, no gate, no contents rule.
     /// </summary>
     [TestFixture]
     public class MaterialAssetUseLandTests

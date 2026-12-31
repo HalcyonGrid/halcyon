@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The LSL string functions count and cut in code points, as Second Life does (handoff brief 80; measured on the beta grid, checks 62-unicode-lsl and 63-lsl-gap): an emoji is one character, e and a
+    /// The LSL string functions count and cut in code points, as Second Life does (measured on the beta grid, checks 62-unicode-lsl and 63-lsl-gap): an emoji is one character, e and a
     /// combining accent are two, and no cut can fall inside a character. <c>tests/Fixtures/sl-unicode-lsl.txt</c> holds Second Life's lines as the probes said them; <see cref="Calls"/> has the call each
     /// line is the answer to, and <see cref="EveryLineHasACallAndEveryCallALine"/> keeps the two together. The cases the probes did not ask (negative indexes, a lone surrogate that only a host string can
     /// hold) are the tests below the replay: Halcyon's rule applied to code points, said in each test.
@@ -338,7 +338,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void IwChar2IntFollowsLlOrdsIndexAndIsNoLongerAnExceptionBelowTheStart()
         {
-            // iwChar2Int shares llOrd's index (code points; brief 80). Below the start it used to throw (an index of -(length + 1) became -1 and was read as a position); it answers 0 as llOrd does.
+            // iwChar2Int shares llOrd's index (code points). Below the start it answers 0 as llOrd does (an index of -(length + 1) is not read as a position).
             string s = "a" + G + "b";
 
             Assert.That(api.iwChar2Int(s, 0), Is.EqualTo(97));

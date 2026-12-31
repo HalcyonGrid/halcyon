@@ -94,7 +94,7 @@ namespace Halcyon.Physics.Tests
 
         private BodyID Drop(Shape shape, Vector3 where)
         {
-            BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
+            using BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Dynamic, JoltWorld.MovingLayer);
             // As physical prims will have it (use_ccd); without it a 1 cm box falls through the
             // ground, moving more than its own size in a step.
             settings.MotionQuality = MotionQuality.LinearCast;
@@ -103,7 +103,7 @@ namespace Halcyon.Physics.Tests
 
         private BodyID Place(Shape shape, Vector3 where)
         {
-            BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
+            using BodyCreationSettings settings = new BodyCreationSettings(shape, where, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer);
             return m_world.Bodies.CreateAndAddBody(settings, Activation.DontActivate);
         }
 
@@ -350,7 +350,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(received.Complexity, Is.EqualTo(original.Complexity));
         }
 
-        // ---- The volume that has mass (ADR physics/0007, reading j; brief 79a stage 2) ----
+        // ---- The volume that has mass (ADR physics/0007, reading j) ----
 
         /// <summary>
         /// A hollow prim's hulls enclose its hollow (a box or cylinder hollowed to 0.94 or more is one solid hull, ADR physics/0006): its shape carries the volume it really has, its hollowed volume,

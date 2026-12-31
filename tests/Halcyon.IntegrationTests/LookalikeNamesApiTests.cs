@@ -26,7 +26,7 @@ using Halcyon.Framework.Names;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Look-alike names (handoff brief 62, part B) end to end against the real core database and an in-process admin API: an account whose name is Unicode, the skeleton check and the reserved patterns on
+    /// Look-alike names (part B) end to end against the real core database and an in-process admin API: an account whose name is Unicode, the skeleton check and the reserved patterns on
     /// <c>POST /v1/users</c> (one neutral refusal for both, the override with its scope and its audit line, a single-name account, a mixed-script name with no look-alike), the login lookup (a decomposed spelling finds
     /// the composed account, a look-alike never reaches one), the names routes (the reserved list, the backfill, the conflict report and the display-name search) and the region definition routes' name policy.
     /// Every name here ends in a random suffix, so the tests share a database with others that make accounts and groups.
@@ -700,7 +700,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task ACaseOnlyRenameOfAMemberOfAnExistingLookalikePairIsNotCheckedAndAnyOtherRenameStillIs()
         {
-            // The owner's decision (2026-11-22): a name that differs from the stored one only by case is the same name, so an operator can re-case a region whose name already looks like another's.
+            // A name that differs from the stored one only by case is the same name, so an operator can re-case a region whose name already looks like another's.
             string writer = await Token(AdminScopes.RegionsWrite);
             string suffix = Letters();
             (HttpStatusCode firstStatus, JsonElement first) = await CreateRegion(writer, RegionBody("Marlow" + suffix));

@@ -4,7 +4,7 @@ using System.Text;
 namespace Halcyon.Framework
 {
     /// <summary>
-    /// Cutting a person's text to a limit without cutting a character (handoff brief 62, <c>docs/unicode.md</c>). A .NET string counts UTF-16 units, and a character outside the Basic
+    /// Cutting a person's text to a limit without cutting a character (<c>docs/unicode.md</c>). A .NET string counts UTF-16 units, and a character outside the Basic
     /// Multilingual Plane (an emoji, many CJK and historic characters) is two of them, a surrogate pair; <c>Substring</c> and <c>Remove</c> at a limit can leave half of one, which no encoder
     /// can write and which becomes a replacement character or a <c>?</c> on its way to a viewer or a database. A packet field's limit is in UTF-8 bytes, where a cut can fall inside a
     /// two-, three- or four-byte character. These cut at the last whole character that fits.
@@ -27,7 +27,7 @@ namespace Halcyon.Framework
             return text.Substring(0, maxUnits);
         }
 
-        /// <summary>The longest an object's name is, in code points (brief 70, decision 3). Second Life's is 63 UTF-8 bytes; Halcyon counts what a person counts, so a name of 63 emoji or 63 accented letters fits.</summary>
+        /// <summary>The longest an object's name is, in code points (decision 3). Second Life's is 63 UTF-8 bytes; Halcyon counts what a person counts, so a name of 63 emoji or 63 accented letters fits.</summary>
         public const int ObjectNameCodePoints = 63;
 
         /// <summary>The longest an object's description is, in code points (Second Life's is 127 UTF-8 bytes).</summary>

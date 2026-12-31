@@ -8,7 +8,7 @@ namespace Halcyon.Region.Tests
     /// <summary>
     /// State an avatar has that its physics character must be given each time one is made: the character is new after a region crossing (the
     /// state travels in the child agent update and is applied to the presence) and after a teleport, and a viewer's SetAlwaysRun can arrive
-    /// before there is a character at all (handoff brief 63a2).
+    /// before there is a character at all.
     /// </summary>
     [TestFixture]
     public class AvatarPhysicsStateTests
@@ -46,6 +46,27 @@ namespace Halcyon.Region.Tests
 
             Assert.That(presence.PhysicsActor.SetAlwaysRun, Is.True, "the new character runs");
             Assert.That(presence.SetAlwaysRun, Is.True);
+        }
+
+        [Test]
+        public void ARunnerThatArrivesIsNotGivenTwiceItsSpeed()
+        {
+            // As after a crossing: the presence has the whole velocity of the run (ChildAgentDataUpdate2 set it from AgentData.Velocity), and the viewer's controls have not arrived.
+            const float Run = 3.16f;
+            ScenePresence presence = PresenceAt(100f);
+            presence.SetAlwaysRun = true;
+            presence.Velocity = new Vector3(Run, 0f, 0f);
+
+            presence.AddToPhysicalScene(false);
+
+            Halcyon.Physics.JoltCharacter character = presence.PhysicsActor;
+            float fastest = 0f;
+            for (int i = 0; i < 30; i++)
+            {
+                m_scene.PhysicsScene.Simulate(Halcyon.Physics.JoltScene.TIMESTEP_IN_SECONDS, Halcyon.Physics.JoltScene.TIMESTEP, (uint)i, false);
+                fastest = System.Math.Max(fastest, character.Velocity.X);
+            }
+            Assert.That(fastest, Is.EqualTo(Run).Within(0.1f));
         }
 
         [Test]

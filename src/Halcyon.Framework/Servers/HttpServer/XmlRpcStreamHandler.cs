@@ -58,7 +58,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         public const string InternalErrorFaultString = "Internal error";
 
         /// <summary>
-        /// Decides from the request's headers alone, before the body is read (handoff brief 64 stage a): false answers <c>401</c> and the handler never runs. Null accepts every request.
+        /// Decides from the request's headers alone, before the body is read: false answers <c>401</c> and the handler never runs. Null accepts every request.
         /// The interregion handlers use it for the grid key.
         /// </summary>
         public Func<System.Collections.Specialized.NameValueCollection, bool> Authorize { get; set; }
@@ -130,7 +130,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     }
                     catch(Exception e)
                     {
-                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack (handoff brief 64 stage a).
+                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack.
                         m_log.ErrorFormat("[XMLRPC STREAM HANDLER]: Requested method [{0}] from {1} threw exception: {2}", methodName, httpRequest.RemoteIPEndPoint.Address, e);
 
                         // if the registered XmlRpc method threw an exception, we pass a fault-code along

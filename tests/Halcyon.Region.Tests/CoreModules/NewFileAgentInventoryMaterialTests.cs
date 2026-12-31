@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>NewFileAgentInventory</c> takes no PBR material (handoff brief 17 stage b, ADR 0042 point 6): which type names it refuses, in either of the two fields a viewer names a type in. The request itself, end to
+    /// <c>NewFileAgentInventory</c> takes no PBR material (ADR 0042 point 6): which type names it refuses, in either of the two fields a viewer names a type in. The request itself, end to
     /// end, is <c>PbrMaterialDocumentTests</c> in the viewer tests.
     /// </summary>
     [TestFixture]

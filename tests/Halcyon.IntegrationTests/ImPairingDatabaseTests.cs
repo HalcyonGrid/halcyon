@@ -18,7 +18,7 @@ using static Halcyon.IntegrationTests.OfflineTestSupport;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The pairing state machine and the sweeps against the real schema and the real <c>mutelist</c> and <c>users</c> rows (brief 41 stage 1 items 6 and 7): every change is one conditional
+    /// The pairing state machine and the sweeps against the real schema and the real <c>mutelist</c> and <c>users</c> rows: every change is one conditional
     /// statement, so two copies racing on one database make one row, one invite and one activation; the pending sweep and the blocked-account sweep; and a phone's message refused by a
     /// real mute row and by an account that becomes blocked within the 60-second bound. The same rules over a fake database are in <c>PairingTests</c> and <c>LinkSweeperTests</c>.
     /// </summary>

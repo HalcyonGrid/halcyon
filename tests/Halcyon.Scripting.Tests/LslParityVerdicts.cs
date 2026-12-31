@@ -3,8 +3,8 @@
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The verdict lists of the parity guard (<see cref="LslNameParityGuardTests"/>, handoff brief 105 stage 0): the Second Life names Halcyon does not implement. Each name is in exactly one list.
-    /// A name that is neither implemented, nor in <see cref="Delayed"/>, nor in <see cref="Planned"/>, nor deprecated in Second Life (Excluded: no work) fails the guard.
+    /// The verdict lists of the parity guard (<see cref="LslNameParityGuardTests"/>): the Second Life names Halcyon does not implement. Each name is in exactly one list.
+    /// A name that is neither implemented, nor in <see cref="Delayed"/>, nor deprecated in Second Life (Excluded: no work) fails the guard.
     /// </summary>
     internal static class LslParityVerdicts
     {
@@ -16,7 +16,7 @@ namespace Halcyon.Scripting.Tests
             new ParityGroup(
                 "Experiences",
                 "An experience service: experience keys, the experience key-value database, permission grants, and the experience-gated results of other functions.",
-                "A Halcyon experience service (see \"What an experience service would need\" in docs/lsl-coverage.md); a subsystem brief of its own if the owner wants experiences.",
+                "A Halcyon experience service (see \"What an experience service would need\" in docs/lsl-coverage.md); a subsystem of its own if experiences are wanted.",
                 "llAgentInExperience llCreateKeyValue llDataSizeKeyValue llDeleteKeyValue llGetExperienceDetails llGetExperienceErrorMessage llKeyCountKeyValue " +
                 "llKeysKeyValue llReadKeyValue llRequestExperiencePermissions llUpdateKeyValue",
                 "ENV_NOT_EXPERIENCE ENV_NO_EXPERIENCE_LAND ENV_NO_EXPERIENCE_PERMISSION SIT_NOT_EXPERIENCE SIT_NO_EXPERIENCE_PERMISSION XP_ERROR_EXPERIENCES_DISABLED " +
@@ -25,6 +25,13 @@ namespace Halcyon.Scripting.Tests
                 "XP_ERROR_QUOTA_EXCEEDED XP_ERROR_REQUEST_PERM_TIMEOUT XP_ERROR_RETRY_UPDATE XP_ERROR_STORAGE_EXCEPTION XP_ERROR_STORE_DISABLED XP_ERROR_THROTTLED " +
                 "XP_ERROR_UNKNOWN_ERROR",
                 "experience_permissions experience_permissions_denied"),
+            new ParityGroup(
+                "Agent environment",
+                "llSetAgentEnvironment and llReplaceAgentEnvironment are experience functions: the script must run in an experience the avatar has granted, and the viewers take one avatar's environment only as an experience's push (GenericMessage PushExpEnvironment, keyed by the experience id).",
+                "Delayed with experiences: built with the experience service, which supplies the consent and the experience id.",
+                "llReplaceAgentEnvironment llSetAgentEnvironment",
+                "ENV_INVALID_AGENT",
+                ""),
             new ParityGroup(
                 "Company experiences",
                 "llOpenFloater works only for a script compiled in a Second Life-company experience.",
@@ -35,7 +42,7 @@ namespace Halcyon.Scripting.Tests
             new ParityGroup(
                 "Pathfinding",
                 "A navigation mesh builder and a path follower (no navmesh, no character controller driven by paths).",
-                "A navmesh builder for a region (and a pathfinding character in the physics engine); a subsystem brief of its own.",
+                "A navmesh builder for a region (and a pathfinding character in the physics engine); a subsystem of its own.",
                 "llCreateCharacter llDeleteCharacter llEvade llExecCharacterCmd llFleeFrom llGetClosestNavPoint llGetStaticPath llNavigateTo llPatrolPoints llPursue " +
                 "llUpdateCharacter llWanderWithin",
                 "AVOID_CHARACTERS AVOID_DYNAMIC_OBSTACLES AVOID_NONE CHARACTER_ACCOUNT_FOR_SKIPPED_FRAMES CHARACTER_AVOIDANCE_MODE CHARACTER_CMD_JUMP " +
@@ -47,121 +54,68 @@ namespace Halcyon.Scripting.Tests
                 "PU_FAILURE_OTHER PU_FAILURE_PARCEL_UNREACHABLE PU_FAILURE_TARGET_GONE PU_FAILURE_UNREACHABLE PU_GOAL_REACHED PU_SLOWDOWN_DISTANCE_REACHED " +
                 "REQUIRE_LINE_OF_SIGHT TRAVERSAL_TYPE TRAVERSAL_TYPE_FAST TRAVERSAL_TYPE_NONE TRAVERSAL_TYPE_SLOW VERTICAL WANDER_PAUSE_AT_WAYPOINTS",
                 "path_update"),
-        };
-
-        /// <summary>
-        /// <b>Planned (brief 105 stage 1 and 2)</b>: a temporary state. A name here is not built yet and has a batch that will build it; the group name is the batch (S1-n a stage 1 batch, S2-n a stage 2
-        /// subsystem). A batch deletes its group when it lands (the guard fails on a Planned name that is implemented, so the list cannot go stale); a name a batch finds it cannot build moves to
-        /// <see cref="Delayed"/> with its reason. <b>Stage 1 and 2 drive this to zero</b> (<see cref="LslNameParityGuardTests.NothingIsPlannedAnyMore"/>, an explicit test that fails until it is empty); when it is
-        /// empty, delete this list, the "Planned" state in the guard and the test.
-        /// </summary>
-        public static readonly ParityGroup[] Planned =
-        {
             new ParityGroup(
-                "S1-2b",
-                "What batch S1-2 left (docs/lsl-coverage.md): llGetInventoryAcquireTime (a stored per-item time, AGENTS.md rule 5) and the constants whose feature is not there yet (OBJECT_LOCKED, OBJECT_SELECT_COUNT, OBJECT_ATTACHED_SLOTS_AVAILABLE, the PASS_* tri-state, the HTTP_* parameters, the sculpt and projector rules, the AGENT_* flags and the rest)",
+                "Attachment slots",
+                "OBJECT_ATTACHED_SLOTS_AVAILABLE counts the attachment slots an avatar has left, and Halcyon has no limit on the attachments an avatar wears (only the 255 a child agent update carries): any answer would be made up.",
+                "A rule of the grid for how many attachments an avatar may wear, enforced when one is attached; then the constant is the limit minus the count.",
                 "",
-                "llGetInventoryAcquireTime",
-                "OBJECT_ATTACHED_SLOTS_AVAILABLE OBJECT_LOCKED OBJECT_SELECT_COUNT " +
-                "AGENT_AUTOMATED AGENT_AUTOPILOT AGENT_BY_LEGACY_NAME AGENT_BY_USERNAME " +
-                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT CHANGED_RENDER_MATERIAL " +
-                "HTTP_ACCEPT HTTP_BODY_TRUNCATED HTTP_EXTENDED_ERROR HTTP_USER_AGENT " +
-                "MASK_COMBINED PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER " +
-                "PERMISSION_PRIVILEGED_LAND_ACCESS PRIM_PROJECTOR PRIM_SCULPT_FLAG_ANIMESH PRIM_SCULPT_TYPE_MASK PRIM_SCULPT_TYPE_MESH " +
-                "STATUS_DIE_AT_NO_ENTRY VEHICLE_FLAG_BLOCK_INTERFERENCE",
+                "OBJECT_ATTACHED_SLOTS_AVAILABLE",
                 ""),
             new ParityGroup(
-                "S1-5",
-                "Parcel and region: PARCEL_DETAILS_*, llSetParcelForSale, llSetGroundTexture and TERRAIN_*, llGetSimStats and SIM_STAT_*",
+                "Floating by attachment",
+                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT is set while a scripted attachment holds the avatar above the ground; the wiki does not say what lifts them, and Halcyon has no avatar float by attachment to report.",
+                "A defined float-by-attachment rule for avatars, and the wiki's statement of when the bit is set.",
                 "",
-                "llSetParcelForSale llSetGroundTexture llGetSimStats",
-                "PARCEL_DETAILS_FLAGS PARCEL_DETAILS_LANDING_LOOKAT PARCEL_DETAILS_LANDING_POINT PARCEL_DETAILS_PRIM_CAPACITY PARCEL_DETAILS_PRIM_USED " +
-                "PARCEL_DETAILS_SCRIPT_DANGER PARCEL_DETAILS_TP_ROUTING PARCEL_MEDIA_COMMAND_LOOP_SET PARCEL_SALE_AGENT PARCEL_SALE_ERROR_BAD_PARAMS " +
-                "PARCEL_SALE_ERROR_INVALID_PRICE PARCEL_SALE_ERROR_IN_ESCROW PARCEL_SALE_ERROR_NO_PARCEL PARCEL_SALE_ERROR_NO_PERMISSIONS PARCEL_SALE_OBJECTS " +
-                "PARCEL_SALE_OK PARCEL_SALE_PRICE REGION_FLAG_BLOCK_FLYOVER TP_ROUTING_BLOCKED TP_ROUTING_FREE TP_ROUTING_LANDINGP TERRAIN_DETAIL_1 TERRAIN_DETAIL_2 " +
-                "TERRAIN_DETAIL_3 TERRAIN_DETAIL_4 TERRAIN_HEIGHT_RANGE_NE TERRAIN_HEIGHT_RANGE_NW TERRAIN_HEIGHT_RANGE_SE TERRAIN_HEIGHT_RANGE_SW TERRAIN_PBR_OFFSET_1 " +
-                "TERRAIN_PBR_OFFSET_2 TERRAIN_PBR_OFFSET_3 TERRAIN_PBR_OFFSET_4 TERRAIN_PBR_ROTATION_1 TERRAIN_PBR_ROTATION_2 TERRAIN_PBR_ROTATION_3 " +
-                "TERRAIN_PBR_ROTATION_4 TERRAIN_PBR_SCALE_1 TERRAIN_PBR_SCALE_2 TERRAIN_PBR_SCALE_3 TERRAIN_PBR_SCALE_4 SIM_STAT_ACTIVE_SCRIPT_COUNT " +
-                "SIM_STAT_AGENT_COUNT SIM_STAT_AGENT_MS SIM_STAT_AGENT_UPDATES SIM_STAT_AI_MS SIM_STAT_ASSET_DOWNLOADS SIM_STAT_ASSET_UPLOADS " +
-                "SIM_STAT_CHILD_AGENT_COUNT SIM_STAT_FRAME_MS SIM_STAT_IMAGE_MS SIM_STAT_IO_PUMP_MS SIM_STAT_NET_MS SIM_STAT_OTHER_MS SIM_STAT_PACKETS_IN " +
-                "SIM_STAT_PACKETS_OUT SIM_STAT_PCT_CHARS_STEPPED SIM_STAT_PHYSICS_FPS SIM_STAT_PHYSICS_MS SIM_STAT_PHYSICS_OTHER_MS SIM_STAT_PHYSICS_SHAPE_MS " +
-                "SIM_STAT_PHYSICS_STEP_MS SIM_STAT_SCRIPT_EPS SIM_STAT_SCRIPT_MS SIM_STAT_SCRIPT_RUN_PCT SIM_STAT_SLEEP_MS SIM_STAT_SPARE_MS SIM_STAT_UNACKED_BYTES",
+                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT",
                 ""),
             new ParityGroup(
-                "S1-6",
-                "Giving and ownership: llGiveAgentInventory, llTransferOwnership, llTargetedEmail, llTeleportAgent, llTeleportAgentGlobalCoords (SECURITY)",
+                "Parcel entry for objects",
+                "STATUS_DIE_AT_NO_ENTRY deletes a physical object that tries to enter a parcel that does not admit it; an object's move is not checked against parcel entry (an avatar's is), so there is nothing for the status to switch. REZ_FLAG_DIE_ON_NOENTRY waits for the same thing.",
+                "Parcel entry checked for an object's move (a physical one's step and a script's llSetPos alike), and the delete rule.",
                 "",
-                "llGiveAgentInventory llTransferOwnership llTargetedEmail llTeleportAgent llTeleportAgentGlobalCoords",
-                "TRANSFER_BAD_OPTS TRANSFER_BAD_ROOT TRANSFER_DEST TRANSFER_FLAGS TRANSFER_FLAG_COPY TRANSFER_FLAG_RESERVED TRANSFER_FLAG_TAKE TRANSFER_NO_ATTACHMENT " +
-                "TRANSFER_NO_ITEMS TRANSFER_NO_PERMS TRANSFER_NO_TARGET TRANSFER_OK TRANSFER_THROTTLE TARGETED_EMAIL_OBJECT_OWNER TARGETED_EMAIL_ROOT_CREATOR",
+                "STATUS_DIE_AT_NO_ENTRY",
                 ""),
             new ParityGroup(
-                "S1-7",
-                "Environment per agent: llSetAgentEnvironment, llReplaceAgentEnvironment, llReplaceEnvironment, ENV_INVALID_AGENT",
+                "Touch pass-on states",
+                "PASS_ALWAYS, PASS_IF_NOT_HANDLED and PASS_NEVER are the values of llPassTouches and llPassCollisions; Halcyon stores a boolean (a column of the prims table, a whole-row writer, and an XML element and a Thoosa member), so PASS_NEVER needs a third stored state.",
+                "A stored tri-state for a prim in a table of its own keyed by the prim id (rolling-upgrade rules, ADR 0047), with a Thoosa member and an XML element, and the touch and collision dispatch reading it; or 11.0 where the existing column may change.",
                 "",
-                "llSetAgentEnvironment llReplaceAgentEnvironment llReplaceEnvironment",
-                "ENV_INVALID_AGENT",
+                "PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER",
                 ""),
             new ParityGroup(
-                "S1-8",
-                "PRIM_REFLECTION_PROBE* (implement if a probe can be stored as an extra parameter; otherwise Delayed with that reason)",
+                "Parcel media loop duration",
+                "PARCEL_MEDIA_COMMAND_LOOP_SET gets or sets a parcel's media loop duration; the wiki says it may not be functional, no viewer behaviour for the command is documented, and its only honest home is a stored value of its own (a table keyed by parcel, with a region upgrade) that nothing would act on.",
+                "Evidence that a viewer acts on the command (or a script need that the query alone would serve); then a table of its own keyed by parcel id (ADR 0047), sent to the viewers in the media command and answered by llParcelMediaQuery.",
                 "",
-                "",
-                "PRIM_REFLECTION_PROBE PRIM_REFLECTION_PROBE_BOX PRIM_REFLECTION_PROBE_DYNAMIC PRIM_REFLECTION_PROBE_MIRROR",
+                "PARCEL_MEDIA_COMMAND_LOOP_SET",
                 ""),
             new ParityGroup(
-                "S1-9",
-                "Baked layers IMG_USE_BAKED_*",
+                "Region fly-over block",
+                "REGION_FLAG_BLOCK_FLYOVER is the bit llGetRegionFlags reports when the region blocks flying over parcels that deny entry; Halcyon has no region or estate setting that blocks fly-over, so the bit would never be set and the constant would promise a rule that does not exist.",
+                "A region or estate rule that blocks flying over a parcel (with its enforcement in the avatar's movement); then llGetRegionFlags reports it and the constant is added.",
                 "",
-                "",
-                "IMG_USE_BAKED_AUX1 IMG_USE_BAKED_AUX2 IMG_USE_BAKED_AUX3 IMG_USE_BAKED_EYES IMG_USE_BAKED_HAIR IMG_USE_BAKED_HEAD IMG_USE_BAKED_LEFTARM " +
-                "IMG_USE_BAKED_LEFTLEG IMG_USE_BAKED_LOWER IMG_USE_BAKED_SKIRT IMG_USE_BAKED_UPPER",
+                "REGION_FLAG_BLOCK_FLYOVER",
                 ""),
             new ParityGroup(
-                "S1-10",
-                "Media limits PRIM_MEDIA_MAX_* (small and clean; added by stage 0)",
-                "",
-                "",
-                "PRIM_MEDIA_MAX_HEIGHT_PIXELS PRIM_MEDIA_MAX_URL_LENGTH PRIM_MEDIA_MAX_WHITELIST_COUNT PRIM_MEDIA_MAX_WHITELIST_SIZE PRIM_MEDIA_MAX_WIDTH_PIXELS " +
-                "PRIM_MEDIA_PARAM_MAX",
+                "Mail to an owner",
+                "llTargetedEmail sends a mail to the address of the object's owner. The grid has no mail service by design: llEmail does nothing unless an operator turns on an SMTP relay (off by default), and the instant-message bridge, not mail, is the way to reach a resident outside the world. A function that took the call and sent nothing would drop mail without a word, and one that mailed through an operator's relay would send to an address no script may see on the strength of a rule the wiki leaves open (it does not say whether the address must be verified).",
+                "A grid mail service that mails only addresses their owners confirmed (or the instant-message bridge taking a script's message for its owner), with the wiki's limits: 20 seconds' delay, 500 messages an hour per owner, 4096 bytes in all; then llTargetedEmail and its two constants are added.",
+                "llTargetedEmail",
+                "TARGETED_EMAIL_OBJECT_OWNER TARGETED_EMAIL_ROOT_CREATOR",
                 ""),
             new ParityGroup(
-                "S2-2",
-                "Damage and health (llAdjustDamage, llDamage, llDetectedDamage, llGetHealth, llSetDamage which is a stub today, on_damage, on_death, final_damage, DAMAGE_TYPE_*, DAMAGEABLE, COMBAT_*)",
+                "HDR sky settings",
+                "SKY_SUN_BRIGHTNESS, SKY_AMBIENT_SKY_SATURATION, SKY_HDR_OFFSET, SKY_HDR_MAX, SKY_HDR_MIN, SKY_HDR_TONEMAPPER, SKY_HDR_TONEMAPPER_AMOUNT, SKY_VERSION and SKY_COLORGRADE_LUT are rules of llSetEnvironment and llGetEnvironment for the sky's HDR exposure, tonemapper and colour-grading fields, and SKY_TONEMAPPER_PBR_NEUTRAL, SKY_TONEMAPPER_ACES and SKY_TONEMAPPER_LUT are the values of the tonemapper field; Halcyon's sky settings have none of these fields, so a set would be dropped and a get would answer a made-up number.",
+                "The HDR exposure, tonemapper and colour-grading fields in the sky settings (stored, sent to the viewers in the environment and read and set by the two functions), and a viewer that renders them.",
                 "",
-                "llAdjustDamage llDamage llDetectedDamage llGetHealth llSetDamage",
-                "COMBAT_CHANNEL COMBAT_LOG_ID DAMAGEABLE DAMAGE_TYPE_ACID DAMAGE_TYPE_BLUDGEONING DAMAGE_TYPE_COLD DAMAGE_TYPE_ELECTRIC DAMAGE_TYPE_EMOTIONAL " +
-                "DAMAGE_TYPE_FIRE DAMAGE_TYPE_FORCE DAMAGE_TYPE_GENERIC DAMAGE_TYPE_IMPACT DAMAGE_TYPE_NECROTIC DAMAGE_TYPE_PIERCING DAMAGE_TYPE_POISON " +
-                "DAMAGE_TYPE_PSYCHIC DAMAGE_TYPE_RADIANT DAMAGE_TYPE_SLASHING DAMAGE_TYPE_SONIC OBJECT_DAMAGE OBJECT_DAMAGE_TYPE OBJECT_HEALTH PRIM_DAMAGE PRIM_HEALTH " +
-                "REZ_DAMAGE REZ_DAMAGE_TYPE",
-                "final_damage on_damage on_death"),
-            new ParityGroup(
-                "S2-3",
-                "Sit flags and scripted sitting (llSetLinkSitFlags, llGetLinkSitFlags, llSitOnLink, PRIM_SIT_FLAGS, SIT_*)",
-                "",
-                "llGetLinkSitFlags llSetLinkSitFlags llSitOnLink",
-                "PRIM_SIT_FLAGS SIT_FLAG_ALLOW_UNSIT SIT_FLAG_NO_COLLIDE SIT_FLAG_SCRIPTED_ONLY SIT_FLAG_SIT_TARGET SIT_INVALID_AGENT SIT_INVALID_LINK " +
-                "SIT_INVALID_OBJECT SIT_NO_ACCESS SIT_NO_SIT_TARGET SIT_OK SIT_FLAG_NO_DAMAGE",
+                "SKY_AMBIENT_SKY_SATURATION SKY_COLORGRADE_LUT SKY_HDR_MAX SKY_HDR_MIN SKY_HDR_OFFSET SKY_HDR_TONEMAPPER SKY_HDR_TONEMAPPER_AMOUNT SKY_SUN_BRIGHTNESS SKY_TONEMAPPER_ACES SKY_TONEMAPPER_LUT SKY_TONEMAPPER_PBR_NEUTRAL SKY_VERSION",
                 ""),
             new ParityGroup(
-                "S2-4",
-                "Game controls (game_control, GAME_CONTROL_*, PERMISSION_GAME_CONTROL; four button names exist only in the wiki index)",
+                "Die without the rezzer",
+                "Second Life's rule for when a rezzer counts as gone. REZ_FLAG_DIE_ON_NO_REZZER is a rez flag of llRezObjectWithParams and STATUS_DIE_ON_NO_REZZER an llSetStatus flag (off by default); both delete the object when its rezzer is gone. The wiki (STATUS_DIE_ON_NO_REZZER, revision 1219242) says the object is deleted when the object whose script rezzed it leaves the region (delete, take, return, detach, logout, a border crossing), and leaves open how soon, whether an avatar teleporting away from its worn rezzer counts, whether the rezzer is the whole linkset or the script's prim, where a no-copy child lands and what a region restart does.",
+                "The result of the Second Life check request 138-die-on-no-rezzer.",
                 "",
-                "",
-                "GAME_CONTROL_AXIS_LEFTX GAME_CONTROL_AXIS_LEFTY GAME_CONTROL_AXIS_RIGHTX GAME_CONTROL_AXIS_RIGHTY GAME_CONTROL_AXIS_TRIGGERLEFT " +
-                "GAME_CONTROL_AXIS_TRIGGERRIGHT GAME_CONTROL_BUTTON_A GAME_CONTROL_BUTTON_B GAME_CONTROL_BUTTON_BACK GAME_CONTROL_BUTTON_DPAD_DOWN " +
-                "GAME_CONTROL_BUTTON_DPAD_LEFT GAME_CONTROL_BUTTON_DPAD_RIGHT GAME_CONTROL_BUTTON_DPAD_UP GAME_CONTROL_BUTTON_GUIDE GAME_CONTROL_BUTTON_LEFTSHOULDER " +
-                "GAME_CONTROL_BUTTON_LEFTSTICK GAME_CONTROL_BUTTON_MISC1 GAME_CONTROL_BUTTON_PADDLE1 GAME_CONTROL_BUTTON_PADDLE2 GAME_CONTROL_BUTTON_PADDLE3 " +
-                "GAME_CONTROL_BUTTON_PADDLE4 GAME_CONTROL_BUTTON_RIGHTSHOULDER GAME_CONTROL_BUTTON_RIGHTSTICK GAME_CONTROL_BUTTON_START GAME_CONTROL_BUTTON_TOUCHPAD " +
-                "GAME_CONTROL_BUTTON_X GAME_CONTROL_BUTTON_Y GAME_CONTROL_BUTTON_EAST GAME_CONTROL_BUTTON_NORTH GAME_CONTROL_BUTTON_SOUTH GAME_CONTROL_BUTTON_WEST " +
-                "PERMISSION_GAME_CONTROL",
-                "game_control"),
-            new ParityGroup(
-                "S2-5",
-                "Animation overrides (llGetAnimationOverride, llSetAnimationOverride, llResetAnimationOverride: stubs that shout \"not implemented\" today; found by stage 0)",
-                "",
-                "llGetAnimationOverride llSetAnimationOverride llResetAnimationOverride",
-                "",
+                "REZ_FLAG_DIE_ON_NO_REZZER STATUS_DIE_ON_NO_REZZER",
                 ""),
         };
     }

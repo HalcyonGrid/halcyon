@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Who may mark an object animated, asked of the region's real permissions module (handoff brief 15 session 2, review finding 9): the request goes through
+    /// Who may mark an object animated, asked of the region's real permissions module: the request goes through
     /// <c>CanEditObject</c> with the modify right, so the answer is the module's: the owner who may modify, a friend who was given edit, a god, and nobody else. (The tests of the
     /// service replace the permission handler with a lambda; these load the module the simulator loads.)
     /// </summary>

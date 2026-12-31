@@ -131,7 +131,7 @@ namespace Halcyon.AdminApi.Tokens
         public const int MaxEstateRoles = 1000;
         public const int MaxRoleLength = 32;
 
-        /// <summary>The longest a token may live, by idle timeout or by cap: ten years (review L2).</summary>
+        /// <summary>The longest a token may live, by idle timeout or by cap: ten years.</summary>
         public static readonly TimeSpan MaxLifetime = TimeSpan.FromDays(3650);
 
         public PrincipalKind Kind { get; init; }

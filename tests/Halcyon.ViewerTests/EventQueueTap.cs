@@ -10,7 +10,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What a viewer does with the event queue that the headless client does not do for itself, and a record of every message it brought (ADR 0030, handoff brief 31 stage 2c).
+    /// What a viewer does with the event queue that the headless client does not do for itself, and a record of every message it brought (ADR 0030).
     ///
     /// LibreMetaverse 3.3.0 reads <c>EnableSimulator</c> and <c>EstablishAgentCommunication</c> and does nothing with them: it does not connect a circuit to the neighbour, so
     /// the neighbour, which waits ten seconds for the viewer to arrive and tells the first region it did not (a 500, logged as <c>[REMOTEPRESENCE] Waiting for viewer connection</c>),
@@ -60,7 +60,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>
         /// An <c>EnableSimulator</c> named a region: records its handle, and returns the connection to make now if its <c>EstablishAgentCommunication</c> came first. The region
         /// queues <c>EnableSimulator</c> first, but LibreMetaverse does not promise to run the callbacks in the order the messages came, and on a busy machine the second ran
-        /// before the first (both CI failures of brief 122 list the messages in that order); a viewer reads them in order and does not have the problem.
+        /// before the first (a failing run lists the messages in that order); a viewer reads them in order and does not have the problem.
         /// </summary>
         internal (IPAddress Address, ushort Port, ulong Handle, Uri Seed)[] Enabled(IPEndPoint endpoint, ulong handle)
         {

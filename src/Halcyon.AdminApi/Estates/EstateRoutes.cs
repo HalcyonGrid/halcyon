@@ -33,7 +33,7 @@ namespace Halcyon.AdminApi.Estates
     public sealed record EstateManagersResult(uint EstateId, IReadOnlyList<string> Managers, IReadOnlyList<string> Added, IReadOnlyList<string> Removed, string Revocation);
 
     /// <summary>
-    /// What the user server gives the <c>estates</c> routes: the estate data layer (<see cref="MySQLEstateStore"/>, in the framework since ADR 0037 stage 3 so that this process reaches it) and whether an
+    /// What the user server gives the <c>estates</c> routes: the estate data layer (<see cref="MySQLEstateStore"/>, in the framework so that this process reaches it) and whether an
     /// account exists. Concrete with delegates (AGENTS.md rule 2) so that the routes are tested with no database; <see cref="From"/> makes the real one.
     /// </summary>
     public sealed class EstateControl
@@ -72,7 +72,7 @@ namespace Halcyon.AdminApi.Estates
     }
 
     /// <summary>
-    /// The <c>estates</c> routes (ADR 0037, brief 43 stage 3; <c>estates:read</c>, <c>estates:write</c>), served by the user server: the minimum of ADR 0033 point 2.6, one operator call that puts a region in an estate,
+    /// The <c>estates</c> routes (ADR 0037; <c>estates:read</c>, <c>estates:write</c>), served by the user server: the minimum of ADR 0033 point 2.6, one operator call that puts a region in an estate,
     /// with a way to see the estates and to set an estate's owner and managers. They read and write the estate tables in the core database through the estate data layer (a column or a list at a time, never the whole
     /// estate), and a change of owner or manager revokes that account's admin API tokens, as the in-world editor does (<see cref="PrincipalInvalidation"/>). **Honesty:** a region that is running keeps the
     /// estate it loaded (its owner, its managers, the estate it is in) until it is taken offline and brought online again; the answers say so in the docs and the routes never reach into a region process.
@@ -206,7 +206,7 @@ namespace Halcyon.AdminApi.Estates
         }
 
         /// <summary>
-        /// A region process keeps the estate it loaded and writes <b>the whole row</b> (<c>replace into estate_settings</c>, and the manager list from its copy) at the next in-world estate save by anyone, so an
+        /// A region process keeps the estate it loaded and writes <b>the whole row</b> (every column of <c>estate_settings</c>, and the manager list from its copy) at the next in-world estate save by anyone, so an
         /// owner or manager changed here while one of the estate's regions runs would be silently written back. Refused until the region is offline; null when none of the estate's regions is registered.
         /// </summary>
         private static OperationOutcome RunningRefusal(EstateControl control, uint estate)

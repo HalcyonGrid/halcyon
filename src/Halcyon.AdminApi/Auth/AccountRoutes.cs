@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Halcyon.AdminApi.Operations;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Security;
 using LibreMetaverse;
@@ -17,7 +18,7 @@ using Halcyon.Framework.Names;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// The account routes of <c>/v1/users</c> (ADR 0020 point 1, handoff brief 11 stage 1), mapped into the <c>users</c> group the access routes already use
+    /// The account routes of <c>/v1/users</c> (ADR 0020 point 1), mapped into the <c>users</c> group the access routes already use
     /// (<see cref="AccessRoutes.Groups"/>'s <c>alsoOnUsers</c>): create an account, read and search accounts, set a password, block, unblock and soft-delete.
     /// Served where <c>auth</c> is. <b>Not here, on purpose:</b> god level (an in-world power that is no part of this API, ADR 0036), and any scope: an account is made with
     /// none, and access is <c>/v1/users/{id}/scopes</c>.
@@ -42,6 +43,9 @@ namespace Halcyon.AdminApi.Auth
         private const string NoStoreNote = "This process has no token store, so no token was revoked here: revoke the account's tokens with POST /v1/tokens/revoke-all on a process that has one.";
 
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>How long the password statistics are kept: one aggregate over the whole <c>users</c> table, run once in the window however many ask.</summary>
+        internal static readonly TimeSpan PasswordStatsWindow = TimeSpan.FromSeconds(5);
 
         /// <summary>Maps the account routes into <paramref name="group"/> (the <c>users</c> group, or a nested group of it).</summary>
         /// <param name="users">The process's user data layer: where an account is made (the console's <c>create user</c> goes through the same <see cref="UserProfileManager.AddUser(string, string, string, string, uint, uint)"/>) and its password hashed.</param>
@@ -71,9 +75,9 @@ namespace Halcyon.AdminApi.Auth
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
 
             // Literal beside {id}: the literal wins, and "password-stats" is no account's id.
-            // A full-table aggregate: a read of the read rate class, and the answer is kept for PasswordStatsCache.Window, so a caller within its limit cannot make the database run it every time.
-            PasswordStatsCache stats = new PasswordStatsCache(passwordStats ?? users.GetPasswordStats, clock ?? TimeProvider.System);
-            group.MapGet("/password-stats", (HttpContext context, Halcyon.AdminApi.Operations.AdminOperations ops) => ops.ReadAsync(context, async () => (IResult)await Stats(stats)))
+            // A full-table aggregate: a read of the read rate class, and the answer is kept for PasswordStatsWindow (the read cache), so a caller within its limit cannot make the database run it every time.
+            ReadCache<PasswordStats> stats = new ReadCache<PasswordStats>(passwordStats ?? users.GetPasswordStats, clock ?? TimeProvider.System, PasswordStatsWindow);
+            group.MapGet("/password-stats", (HttpContext context, AdminOperations ops) => ops.ReadAsync(context, async () => (IResult)await Stats(stats)))
                 .RequireScope(Scopes.UsersRead)
                 .WithName("getPasswordStats")
                 .WithSummary("How many accounts are in each state of the password migration (ADR 0021 point 7): Argon2id, legacy-only (and how many of those have no salt), blocked, and the total. Five counts: nothing about any account. A read (rate-limited as one); the answer may be up to 5 seconds old.")
@@ -83,7 +87,7 @@ namespace Halcyon.AdminApi.Auth
             group.MapGet("/{id}", (string id) => Get(accounts, id))
                 .RequireScope(Scopes.UsersRead)
                 .WithName("getAccount")
-                .WithSummary("One account by id.")
+                .WithSummary("One account by id, with its home (the region's id, the position and the look-at; a zero region id and zero numbers where none is stored), its partner (partnerId, null for none) and its preferences (imToEmail and listedInDirectory: the in-world defaults, messages to email on and listing off, when none are stored). A list of accounts has none of the three.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                     StatusCodes.Status503ServiceUnavailable);
 
@@ -133,100 +137,48 @@ namespace Halcyon.AdminApi.Auth
                 return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "allowReservedName needs the " + Scopes.NamesOverride + " scope, so nothing was created.");
             }
 
-            // Names are stored composed (NFC): a client may send the decomposed spelling.
-            string firstName = AccountRules.NormalizeName(body.FirstName);
-            if (!AccountRules.IsValidFirstName(firstName))
-                return Invalid("firstName must be " + AccountRules.MinNameLength + " to " + AccountRules.MaxNameLength + " letters, marks and digits of any script (no space, no dot, no colon).");
-
-            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). A last name that looks like the placeholder (in other letters, or with
-            // letters from another script) is refused, so "first resident" cannot pose as the single-name "first"; the refusal names neither.
-            string lastName = AccountRules.StoredLastName(AccountRules.NormalizeName(body.LastName));
-            if (!AccountRules.IsValidName(lastName) || AccountRules.IsResidentLookalike(lastName))
-                return Invalid("lastName must be " + AccountRules.MinNameLength + " to " + AccountRules.MaxNameLength + " letters, marks and digits of any script (no space, no colon), or left out for a single-name account.");
-            if (!AccountRules.IsValidPassword(body.Password))
-                return Invalid("password must be " + AccountRules.MinPasswordLength + " to " + AccountRules.MaxPasswordLength + " characters with no control character.");
-            if (!AccountRules.IsValidEmail(body.Email))
-                return Invalid("email must be an address of printable ASCII with one @ and a dotted domain, at most " + AccountRules.MaxEmailLength + " characters, or left out.");
-
-            uint regionX = body.StartRegionX ?? AccountRules.DefaultStartRegion;
-            uint regionY = body.StartRegionY ?? AccountRules.DefaultStartRegion;
-            if (regionX > AccountRules.MaxRegionCoordinate || regionY > AccountRules.MaxRegionCoordinate)
-                return Invalid("startRegionX and startRegionY must be 0 to " + AccountRules.MaxRegionCoordinate + ".");
-
-            // The look-alike policy (handoff brief 62, part B): an explicit check first, before the Argon2id hash is paid for. A name that matches a reserved pattern may be made by a caller that holds the override
-            // and asks for it; a look-alike of another account's name never. One code and one message for both refusals: nothing says which rule, which pattern or which account it was.
-            string canonical = AccountRules.CanonicalUserName(firstName, lastName);
-            bool overridden = false;
-            if (users.Names != null)
+            // The one function that makes an account (ADR 0051 decision 3.1), which the console's create user and sign-up call too: it checks the names, the password, the email and the start region, then the name against the
+            // accounts and the look-alike policy, takes a slot of the login gate for the Argon2id hash and makes the account. The checks and their order are what this route always made.
+            AccountCreationResult made = await Task.Run(() => AccountCreation.Create(users, new AccountCreationRequest
             {
-                // The name in use (whatever its case, accents and width: the column's collation) keeps the answer the API always gave, whatever the policy says of it.
-                if (await Task.Run(() => users.GetUserProfile(firstName, lastName) != null))
-                {
+                FirstName = body.FirstName,
+                LastName = body.LastName,
+                Password = body.Password,
+                Email = body.Email,
+                RegionX = body.StartRegionX,
+                RegionY = body.StartRegionY,
+                AllowReservedName = body.AllowReservedName == true,
+                Gate = LoginGate.Shared,
+            }));
+
+            switch (made.Outcome)
+            {
+                case AccountCreationOutcome.BadFirstName:
+                    return Invalid("firstName must be " + AccountRules.MinNameLength + " to " + AccountRules.MaxNameLength + " letters, marks and digits of any script (no space, no dot, no colon).");
+                case AccountCreationOutcome.BadLastName:
+                    return Invalid("lastName must be " + AccountRules.MinNameLength + " to " + AccountRules.MaxNameLength + " letters, marks and digits of any script (no space, no colon), or left out for a single-name account.");
+                case AccountCreationOutcome.BadPassword:
+                    return Invalid("password must be " + AccountRules.MinPasswordLength + " to " + AccountRules.MaxPasswordLength + " characters with no control character.");
+                case AccountCreationOutcome.BadEmail:
+                    return Invalid("email must be an address of printable ASCII with one @ and a dotted domain, at most " + AccountRules.MaxEmailLength + " characters, or left out.");
+                case AccountCreationOutcome.BadStartRegion:
+                    return Invalid("startRegionX and startRegionY must be 0 to " + AccountRules.MaxRegionCoordinate + ".");
+                case AccountCreationOutcome.NameInUse:
                     Audit(caller, "user.create", null, "refused: name in use");
                     return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.NameTaken, "An account with that name exists already.");
-                }
-
-                NameVerdict verdict = await Task.Run(() => users.Names.Check(NameSet.Account, canonical));
-                if (verdict == NameVerdict.Reserved && body.AllowReservedName == true)
-                {
-                    overridden = true;
-                    verdict = await Task.Run(() => users.Names.Check(NameSet.Account, canonical, null, true));
-                }
-
-                if (users.Names.Refuses(verdict))
-                {
+                case AccountCreationOutcome.NameUnavailable:
                     Audit(caller, "user.create", null, "refused: name unavailable");
                     return NameUnavailable();
-                }
+                case AccountCreationOutcome.Busy:
+                    return Busy(context);
+                case AccountCreationOutcome.Failed:
+                    Audit(caller, "user.create", null, "failed");
+                    return AuthRoutes.Error(StatusCodes.Status500InternalServerError, ApiError.InternalError, "The account could not be created; the error is in the server's log.");
             }
 
-            // The Argon2id hash is the cost: past the gate's bound the request is refused at once, as a login is.
-            IDisposable slot = LoginGate.Shared.TryEnter();
-            if (slot == null)
-                return Busy(context);
-
-            UUID id;
-            bool inventoryCreated = true;
-            NameVerdict refusal = NameVerdict.Allowed;
-            try
-            {
-                id = await Task.Run(() =>
-                {
-                    UUID made = users.AddUser(firstName, lastName, body.Password, body.Email ?? String.Empty, regionX, regionY, UUID.Random(), overridden, out bool created, out NameVerdict why);
-                    inventoryCreated = created;
-                    refusal = why;
-                    return made;
-                });
-            }
-            catch (Exception e)
-            {
-                // The type only: a message may quote a statement. The account row may exist without its inventory; the name is then taken (409) until an operator deals with it.
-                m_log.ErrorFormat("[ADMIN API]: Creating an account failed ({0}); the log of the user data layer says more. The account may exist without its starting inventory.", e.GetType().Name);
-                Audit(caller, "user.create", null, "failed");
-                return AuthRoutes.Error(StatusCodes.Status500InternalServerError, ApiError.InternalError, "The account could not be created; the error is in the server's log.");
-            }
-            finally
-            {
-                slot.Dispose();
-            }
-
-            if (id == UUID.Zero && refusal != NameVerdict.Allowed)
-            {
-                // The check above passed and the claim lost a race with another creation of a look-alike.
-                Audit(caller, "user.create", null, "refused: name unavailable");
-                return NameUnavailable();
-            }
-
-            if (id == UUID.Zero)
-            {
-                // AddUser refuses a name in use and also answers zero for a failed insert: which one it was is told by whether the name exists now.
-                bool taken = await Task.Run(() => users.GetUserProfile(firstName, lastName) != null);
-                Audit(caller, "user.create", null, taken ? "refused: name in use" : "failed");
-                return taken
-                    ? AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.NameTaken, "An account with that name exists already.")
-                    : AuthRoutes.Error(StatusCodes.Status500InternalServerError, ApiError.InternalError, "The account could not be created; the error is in the server's log.");
-            }
-
+            UUID id = made.Id;
+            bool inventoryCreated = made.InventoryCreated;
+            bool overridden = made.ReservedNameOverridden;
             AccountRow row = await Task.Run(() => accounts.Find(id.Guid));
             Audit(caller, "user.create", id.Guid, inventoryCreated ? "created" : "created, inventory pending");
             if (overridden)
@@ -257,7 +209,7 @@ namespace Halcyon.AdminApi.Auth
             return TypedResults.Ok(new AccountListResult(rows.Take(take).Select(AccountView.Of).ToList(), skip, take, rows.Count > take ? skip + take : null));
         }
 
-        private static async Task<Results<Ok<PasswordStatsView>, JsonHttpResult<ApiError>>> Stats(PasswordStatsCache stats)
+        private static async Task<Results<Ok<PasswordStatsView>, JsonHttpResult<ApiError>>> Stats(ReadCache<PasswordStats> stats)
         {
             PasswordStats counts;
             try
@@ -276,72 +228,13 @@ namespace Halcyon.AdminApi.Auth
             return TypedResults.Ok(new PasswordStatsView(counts.Argon2id, counts.LegacyOnly, counts.UnsaltedLegacy, counts.Blocked, counts.Total));
         }
 
-        /// <summary>
-        /// The password statistics are one aggregate over the whole <c>users</c> table, so the answer is kept for <see cref="Window"/> and one caller at a time computes it (the rest wait for
-        /// that answer instead of each running their own). A failed or empty read is not kept. The bound on how stale an answer may be is <see cref="Window"/>, per process, so it holds
-        /// across copies of the user server (ADR 0032).
-        /// </summary>
-        internal sealed class PasswordStatsCache
-        {
-            public static readonly TimeSpan Window = TimeSpan.FromSeconds(5);
-
-            private readonly Func<PasswordStats> m_read;
-            private readonly TimeProvider m_clock;
-            private readonly System.Threading.SemaphoreSlim m_gate = new System.Threading.SemaphoreSlim(1, 1);
-            private readonly object m_lock = new object();
-            private PasswordStats m_value;
-            private DateTimeOffset m_at;
-
-            public PasswordStatsCache(Func<PasswordStats> read, TimeProvider clock)
-            {
-                m_read = read ?? throw new ArgumentNullException(nameof(read));
-                m_clock = clock ?? throw new ArgumentNullException(nameof(clock));
-            }
-
-            private PasswordStats Fresh()
-            {
-                lock (m_lock)
-                    return m_value != null && m_clock.GetUtcNow() - m_at < Window ? m_value : null;
-            }
-
-            public async Task<PasswordStats> GetAsync()
-            {
-                PasswordStats value = Fresh();
-                if (value != null)
-                    return value;
-
-                await m_gate.WaitAsync();
-                try
-                {
-                    value = Fresh();
-                    if (value != null)
-                        return value;
-
-                    value = await Task.Run(m_read);
-                    if (value != null)
-                    {
-                        lock (m_lock)
-                        {
-                            m_value = value;
-                            m_at = m_clock.GetUtcNow();
-                        }
-                    }
-                    return value;
-                }
-                finally
-                {
-                    m_gate.Release();
-                }
-            }
-        }
-
-        private static async Task<Results<Ok<AccountView>, JsonHttpResult<ApiError>>> Get(MySQLAdminAccounts accounts, string id)
+        private static async Task<Results<Ok<AccountDetailView>, JsonHttpResult<ApiError>>> Get(MySQLAdminAccounts accounts, string id)
         {
             if (!AccessRoutes.TryUserId(id, out Guid userId))
                 return AccessRoutes.BadUserId();
 
-            AccountRow row = await Task.Run(() => accounts.Find(userId));
-            return row == null ? AccessRoutes.UserNotFound() : TypedResults.Ok(AccountView.Of(row));
+            AccountDetail detail = await Task.Run(() => accounts.FindDetail(userId));
+            return detail == null ? AccessRoutes.UserNotFound() : TypedResults.Ok(AccountDetailView.Of(detail));
         }
 
         // ---- password ----
@@ -455,6 +348,9 @@ namespace Halcyon.AdminApi.Auth
 
             // A copy of the profile kept in this process (a region's, or a user server with profile_cache_seconds) must not outlive the change.
             users.ForgetProfile(new UUID(userId));
+            // The browser sessions of the account end with its access (ADR 0051 decision 10.5), whether or not this process has a token store: they are the login service's, not the admin API's.
+            if (revoke)
+                WebSessionEnding.Account(new UUID(userId), "account changed");
             (bool revoked, string revocation, string note) = revoke ? Revoke(userId) : (false, "not_needed", null);
             Audit(caller, op, userId, (change.Changed ? did : "already as asked") + "; revocation " + revocation);
 

@@ -1,0 +1,65 @@
+method: "login_to_simulator"
+params: 1
+Hashtable[22]
+  "address_size":
+    Int32 64
+  "agree_to_tos":
+    System.Boolean True
+  "channel":
+    String "Firestorm-Release"
+  "extended_errors":
+    System.Boolean True
+  "first":
+    String "Test"
+  "host_id":
+    null
+  "id0":
+    String "0123456789abcdef0123456789abcdef"
+  "last":
+    String "User"
+  "last_exec_duration":
+    Int32 0
+  "last_exec_event":
+    Int32 0
+  "mac":
+    String "0123456789abcdef0123456789abcdef"
+  "mfa_hash":
+    null
+  "options":
+    ArrayList[18]
+      String "inventory-root"
+      String "inventory-skeleton"
+      String "inventory-lib-root"
+      String "inventory-lib-owner"
+      String "inventory-skel-lib"
+      String "gestures"
+      String "event_categories"
+      String "event_notifications"
+      String "classified_categories"
+      String "adult_compliant"
+      String "buddy-list"
+      String "ui-config"
+      String "login-flags"
+      String "global-textures"
+      String "max-agent-groups"
+      String "map-server-url"
+      String "voice-config"
+      String "tutorial_setting"
+  "passwd":
+    String "$1$0123456789abcdef0123456789abcdef"
+  "platform":
+    String "Lin"
+  "platform_string":
+    String "Linux 6.8"
+  "platform_version":
+    String "6.8.0-1"
+  "read_critical":
+    System.Boolean False
+  "start":
+    String "uri:Region%20One&128&128&30"
+  "token":
+    null
+  "version":
+    String "7.2.5.81788"
+  "viewer_digest":
+    String "00000000-0000-0000-0000-000000000000"

@@ -60,7 +60,7 @@ On the balancer:
 
 ## The overlay
 
-`deploy/compose/compose.inventory-scale.yaml` runs two copies behind HAProxy 3.4 on top of the test grid (docs/containers.md describes how to use it and what it changes). The image of the service is unchanged; the overlay gives each copy a container, and so a network namespace, of its own, points both at the grid's `valkey` service (`HALCYON__SHAREDSTORE__CONNECTION`, with a `service_healthy` dependency), gives the balancer a second, unpublished front on 8005 for the regions' control calls, and sets each region's `control_url` to `http://inventory-lb:8005`.
+`deploy/compose/compose.inventory-scale.yaml` runs two copies behind HAProxy 3.5 on top of the test grid (docs/containers.md describes how to use it and what it changes). The image of the service is unchanged; the overlay gives each copy a container, and so a network namespace, of its own, points both at the grid's `valkey` service (`HALCYON__SHAREDSTORE__CONNECTION`, with a `service_healthy` dependency), gives the balancer a second, unpublished front on 8005 for the regions' control calls, and sets each region's `control_url` to `http://inventory-lb:8005`.
 
 ```sh
 docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventory-scale.yaml up --wait

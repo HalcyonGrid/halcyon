@@ -10,7 +10,9 @@
     <VersionPrefix>3.0.0</VersionPrefix>
     <Authors>Ricky Curtice</Authors>
     <Copyright>Copyright 2015-2026 InWorldz Halcyon developers and Ricky Curtice</Copyright>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- MIT for Chattel and LibLog.cs; BSD-3-Clause for CloudFilesProvider/StratusAsset.cs. THIRD-PARTY-NOTICES.txt carries both notices. -->
+    <PackageLicenseExpression>MIT AND BSD-3-Clause</PackageLicenseExpression>
+    <PackageNoticesSource>$(MSBuildProjectDirectory)/THIRD-PARTY-NOTICES.txt</PackageNoticesSource>
     <Nullable>enable</Nullable>
     <Description>Read and write Halcyon assets through WHIP and local storage.</Description>
   </PropertyGroup>

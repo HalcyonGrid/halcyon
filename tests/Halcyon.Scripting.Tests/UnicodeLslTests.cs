@@ -19,7 +19,7 @@ using LSL_List = Halcyon.Phlox.Types.LSLList;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The round-trip corpus (handoff brief 62, <c>docs/unicode.md</c>) through the LSL functions that carry or compare text. The string functions count and cut in code points, as Second Life does (brief 80;
+    /// The round-trip corpus (<c>docs/unicode.md</c>) through the LSL functions that carry or compare text. The string functions count and cut in code points, as Second Life does (
     /// <c>LslStringCodePointTests</c> replays Second Life's lines). What is asserted here is what holds whatever the unit: text that goes in comes out, a comparison does not depend on the server's
     /// culture, and a limit does not cut a character in half.
     /// </summary>
@@ -261,7 +261,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(api.llToLower("\u4F60\u597D \U0001F600"), Is.EqualTo("\u4F60\u597D \U0001F600"), "text with no case is untouched");
         }
 
-        // The limit of an object's name and description is in code points (brief 70, decision 3). Second Life's is in UTF-8 bytes: its answers to the four cases below, measured on the beta grid
+        // The limit of an object's name and description is in code points. Second Life's is in UTF-8 bytes: its answers to the four cases below, measured on the beta grid
         // (check 62), are 31 accented letters, 15 emoji, 63 plain letters and 63 accented letters (126 bytes); Halcyon's differ on purpose (docs/unicode.md, "Where Halcyon differs on purpose").
 
         [Test]

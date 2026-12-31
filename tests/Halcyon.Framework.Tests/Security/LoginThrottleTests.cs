@@ -52,7 +52,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task AnAttackersAttemptsAtANameNeverRefuseAnotherAddress()
         {
-            // Review F1: the owner's address has its own count, whatever the rest of the world did to the name.
+            // The owner's address has its own count, whatever the rest of the world did to the name.
             LoginThrottle throttle = Throttle(new ManualClock(), perPair: 2, perAddress: 1000);
 
             for (int i = 0; i < 50; i++)
@@ -72,7 +72,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task SpellingsOfOneNameShareACounter()
         {
-            // Review L3: "Admin", "admin " and "ADMIN  user" are the same account to the user table.
+            // "Admin", "admin " and "ADMIN  user" are the same account to the user table.
             LoginThrottle throttle = Throttle(new ManualClock());
 
             await throttle.AttemptAsync("Test Admin", Home);
@@ -86,7 +86,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task SpellingsThatResolveToOneAccountShareACounterWhateverTheyLookLike()
         {
-            // Review F3: the user table compares names by its collation (accent and case insensitive), so the throttle counts
+            // The user table compares names by its collation (accent and case insensitive), so the throttle counts
             // by the account the name resolves to, not by the spelling.
             LoginThrottle throttle = Throttle(new ManualClock());
             Guid account = Guid.NewGuid();
@@ -152,7 +152,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public async Task AnAddressOverItsLimitAddsNoCounterForAName()
         {
-            // Review L3: an address spraying names makes at most its limit of name counters in a window.
+            // An address spraying names makes at most its limit of name counters in a window.
             MemoryThrottleCounters counters = new MemoryThrottleCounters(new ManualClock());
             LoginThrottle throttle = new LoginThrottle(counters, new ThrottleLimits(1, 2, TimeSpan.FromMinutes(15)), "test");
 
@@ -239,6 +239,38 @@ namespace Halcyon.Framework.Tests.Security
             Assert.That((await counters.IncrementAsync("k0", TimeSpan.FromMinutes(1))).Count, Is.EqualTo(1), "swept, so it starts again");
         }
 
+        [Test]
+        public async Task ManyLiveKeysAreNotSweptAgainForEveryNewKey()
+        {
+            // Past SweepAbove live keys a new key must not scan the whole table under the lock every time; sign-up makes a key per visitor address, so a stranger could make the
+            // counter the slowest thing in the process. The work is counted, not timed: how many table entries the sweeps looked at.
+            ManualClock clock = new ManualClock();
+            MemoryThrottleCounters counters = new MemoryThrottleCounters(clock);
+            const int Keys = MemoryThrottleCounters.SweepAbove + 5000;
+            foreach (int i in Enumerable.Range(0, Keys))
+                await counters.IncrementAsync("k" + i, TimeSpan.FromHours(1));
+
+            Assert.That(counters.EntriesScannedBySweeps, Is.LessThanOrEqualTo(2L * Keys), "one pass over the table at most for fifteen thousand keys made in one instant, not one pass per key");
+        }
+
+        [Test]
+        public async Task TheSweepRunsAgainOnceItsIntervalHasPassedAndTheSweptKeysStartOver()
+        {
+            ManualClock clock = new ManualClock();
+            MemoryThrottleCounters counters = new MemoryThrottleCounters(clock);
+            foreach (int i in Enumerable.Range(0, MemoryThrottleCounters.SweepAbove + 100))
+                await counters.IncrementAsync("k" + i, TimeSpan.FromMinutes(1));
+            long before = counters.EntriesScannedBySweeps;
+
+            clock.Now += TimeSpan.FromMinutes(5);
+            foreach (int i in Enumerable.Range(0, 50))
+                await counters.IncrementAsync("n" + i, TimeSpan.FromMinutes(1));
+
+            Assert.That(counters.EntriesScannedBySweeps - before, Is.GreaterThan(0), "the interval passed, so the table was swept");
+            Assert.That(counters.EntriesScannedBySweeps - before, Is.LessThanOrEqualTo(2L * (MemoryThrottleCounters.SweepAbove + 150)), "once, not once per new key");
+            Assert.That((await counters.IncrementAsync("k0", TimeSpan.FromMinutes(1))).Count, Is.EqualTo(1), "an expired key starts again");
+        }
+
         private static IConfig Security(params (string Key, object Value)[] values)
         {
             IConfigSource source = new ConfigSource();
@@ -251,7 +283,7 @@ namespace Halcyon.Framework.Tests.Security
         [Test]
         public void TheLimitsAreSecuritySettingsAndTheirDefaultsAreTheOldConstants()
         {
-            // Review F2: no [Security] section, or none of the keys, gives what was built in.
+            // No [Security] section, or none of the keys, gives what was built in.
             Assert.That(ThrottleLimits.ForViewer(null), Is.EqualTo(ThrottleLimits.Viewer));
             Assert.That(ThrottleLimits.ForAdmin(null), Is.EqualTo(ThrottleLimits.AdminApi));
             Assert.That(ThrottleLimits.ForViewer(Security()), Is.EqualTo(ThrottleLimits.Viewer));
@@ -308,6 +340,90 @@ namespace Halcyon.Framework.Tests.Security
                 if (before == null)
                     LoginThrottle.ConfigureViewer(Off(), null);
             }
+        }
+
+        [Test]
+        public void TheCeilingPerAccountOfThePasswordCheckIsASecuritySettingThatDefaultsToThirtyAndIsValidatedWhenTheThrottleIsConfigured()
+        {
+            LoginThrottle before = LoginThrottle.Viewer;
+            try
+            {
+                LoginThrottle.ConfigureViewer(null, null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(30));
+                Assert.That(LoginThrottle.AccountWindow, Is.EqualTo(TimeSpan.FromHours(1)));
+
+                LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", 7)), null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(7));
+                LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", 1)), null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(1));
+                LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", 1000000)), null);
+                Assert.That(LoginThrottle.Viewer.PasswordCheck.AccountFailures, Is.EqualTo(1000000));
+
+                foreach (int bad in new[] { 0, -1, 1000001 })
+                {
+                    ArgumentException e = Assert.Throws<ArgumentException>(() => LoginThrottle.ConfigureViewer(Security(("throttle_password_check_account_failures", bad)), null), bad.ToString());
+                    Assert.That(e.Message, Does.Contain("throttle_password_check_account_failures"));
+                }
+
+                // Validated even while the viewer throttle is off: a setting that cannot work is a start-up error either way.
+                IConfig off = Off();
+                off.Set("throttle_password_check_account_failures", 0);
+                Assert.Throws<ArgumentException>(() => LoginThrottle.ConfigureViewer(off, null));
+            }
+            finally
+            {
+                LoginThrottle.ConfigureViewer(null, null);
+                if (before == null)
+                    LoginThrottle.ConfigureViewer(Off(), null);
+            }
+        }
+
+        [Test]
+        public async Task ThePasswordChecksCountersAreItsOwnAndTheViewersAreOnlyReadNeverWritten()
+        {
+            MemoryThrottleCounters counters = new MemoryThrottleCounters();
+            LoginThrottle viewer = new LoginThrottle(counters, new ThrottleLimits(3, 5, TimeSpan.FromMinutes(15)), "viewer");
+            LoginThrottle check = viewer.PasswordCheck;
+            IPAddress address = IPAddress.Parse("203.0.113.5");
+            LoginSubject account = LoginSubject.ForAccount(Guid.NewGuid());
+
+            for (int i = 0; i < 10; i++)
+            {
+                Assert.That((await check.AttemptAsync(account, address)).Allowed, Is.EqualTo(i < 3), "its own pair limit: " + i);
+                await check.FailedAsync(account, address);
+            }
+
+            Assert.That(await counters.GetAsync(viewer.AddressKey(address)), Is.Zero, "the viewer's address count was not written");
+            Assert.That(await counters.GetAsync(viewer.PairKey(account, address)), Is.Zero, "nor its pair count");
+            Assert.That(await counters.GetAsync(viewer.NameKey(account)), Is.Zero, "nor its name count");
+            Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), address)).Allowed, Is.True, "the viewer is not refused by what the check counted");
+            Assert.That(await counters.GetAsync(viewer.PairKey(account, address)), Is.Zero, "and reading it writes nothing either");
+        }
+
+        [Test]
+        public async Task ReadingAnAttemptRefusesExactlyWhereTheViewerLoginWouldRefuseTheNextTryWithoutCountingIt()
+        {
+            MemoryThrottleCounters counters = new MemoryThrottleCounters();
+            LoginThrottle viewer = new LoginThrottle(counters, new ThrottleLimits(3, 100, TimeSpan.FromMinutes(15)), "viewer");
+            IPAddress address = IPAddress.Parse("203.0.113.5");
+            LoginSubject account = LoginSubject.ForAccount(Guid.NewGuid());
+
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), address)).Allowed, Is.True, "a read counts nothing: " + i);
+                Assert.That((await viewer.AttemptAsync(account, address)).Allowed, Is.True);
+            }
+
+            Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), address)).Allowed, Is.False, "three counted: the viewer's next try is refused");
+            Assert.That((await viewer.ReadAttemptAsync(() => Task.FromResult(account), IPAddress.Parse("203.0.113.6"))).Allowed, Is.True);
+            Assert.That(await counters.GetAsync(viewer.PairKey(account, address)), Is.EqualTo(3), "the read did not add a fourth");
+        }
+
+        [Test]
+        public void ASkippedScopeSaysWhyAScopeGrantedOneByOneIsNotAScopeNoAccountMayHold()
+        {
+            Assert.That(AdminScopes.SkipReason("users:authenticate"), Does.Contain("one by one"));
+            Assert.That(AdminScopes.SkipReason("scopes:from-the-future"), Does.Contain("not a scope an account may hold"));
         }
 
         private static IConfig Off()

@@ -137,7 +137,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         private IPEndPoint m_clientEndPoint;
 
         /// <summary>
-        /// The address of the caller: the TCP peer, unless a server that lists trusted proxies (<see cref="ResolveClient"/>, brief 35 stage 2) found
+        /// The address of the caller: the TCP peer, unless a server that lists trusted proxies (<see cref="ResolveClient"/>) found
         /// the real client behind one. Every handler that decides by address reads it here, and nothing else reads the peer or the header.
         /// </summary>
         public IPEndPoint RemoteIPEndPoint
@@ -157,7 +157,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             try
             {
                 // The values of the header that the listener gives, one string per line it kept. The managed HttpListener keeps only the LAST
-                // X-Forwarded-For line of a request (verified, brief 35 review F2; a folded line is rejected), so on this server only the last line
+                // X-Forwarded-For line of a request (verified, a folded line is rejected), so on this server only the last line
                 // is seen: right for a proxy that appends to the one line or puts its own line last; a chain that adds one line per proxy ends in
                 // the last proxy's line (a listed proxy: unknown, refused). Kestrel, the admin API's listener, gives every line. Resolve ignores
                 // the values unless the peer is a trusted proxy.

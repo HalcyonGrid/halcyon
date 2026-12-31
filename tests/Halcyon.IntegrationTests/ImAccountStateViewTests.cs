@@ -10,7 +10,7 @@ using static Halcyon.IntegrationTests.OfflineTestSupport;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The view <c>im_account_state</c> (core upgrade 10, review of session B, finding 1b): the bridge reads a resident's name and whether the grid's own rule calls the account blocked from this
+    /// The view <c>im_account_state</c> (core upgrade 10): the bridge reads a resident's name and whether the grid's own rule calls the account blocked from this
     /// view, and never the <c>users</c> table, so its database account holds no grant on password hashes, salts or email addresses. The view must say <b>exactly</b> what
     /// <see cref="PasswordVerifier.IsBlocked(string, string, string)"/> says, for every form of the two markers, so the test runs both over a table of rows and asserts they agree: case, trailing
     /// space, accents, empty and null fields, upgraded and legacy accounts.

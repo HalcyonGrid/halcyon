@@ -16,7 +16,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
-    /// The older HTTP server's request metric (ADR 0038, docs/metrics.md, brief 45 stage B): a request to a handler, to an XML-RPC method,
+    /// The older HTTP server's request metric (ADR 0038, docs/metrics.md): a request to a handler, to an XML-RPC method,
     /// to a capability whose path holds an ID, and to nothing, and what each is called. The route is a name, never the path.
     /// </summary>
     [TestFixture]

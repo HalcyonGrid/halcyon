@@ -15,7 +15,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// The routes that say who may do what (ADR 0036 point 9, handoff brief 44 stage B): the role templates, an account's scopes and the
+    /// The routes that say who may do what (ADR 0036 point 9): the role templates, an account's scopes and the
     /// holders of a scope. Three route groups, because the paths are three: <c>role-templates</c>, <c>users</c> (<c>/v1/users/{id}/scopes</c>)
     /// and <c>scopes</c>. Served wherever <c>POST /v1/auth/login</c> is (the accounts are there), by <see cref="Groups"/>.
     ///
@@ -94,7 +94,7 @@ namespace Halcyon.AdminApi.Auth
                 group.MapPut("/{name}", (string name, PutTemplateRequest body, HttpContext context) => PutTemplate(access, name, body, context))
                     .RequireScope(Scopes.AccessWrite)
                     .WithName("putRoleTemplate")
-                    .WithSummary("Creates a custom role template or replaces its description and scopes. Changes no account and revokes no token. The caller must hold every scope of the old list and of the new one (403 otherwise). At most 100 custom templates (409 too_many_templates).")
+                    .WithSummary("Creates a custom role template or replaces its description and scopes. Changes no account and revokes no token. The caller must hold every scope of the old list and of the new one (403 otherwise). At most 100 custom templates (409 too_many_templates). No template can hold a scope granted one by one (400 scope_granted_one_by_one).")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
                         StatusCodes.Status503ServiceUnavailable);
 
@@ -152,6 +152,14 @@ namespace Halcyon.AdminApi.Auth
                 return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest, "Give each scope once, by name.");
             if (scopes.Any(s => !AdminScopes.CanBeHeld(s)))
                 return UnknownScope();
+
+            // A scope granted one by one is given to an account on purpose and is in no template (ADR 0052 point 3): a template that held it would hand it to everyone it is applied to.
+            string oneByOne = scopes.FirstOrDefault(AdminScopes.IsGrantedOneByOne);
+            if (oneByOne != null)
+            {
+                return AuthRoutes.Error(StatusCodes.Status400BadRequest, ApiErrors.ScopeGrantedOneByOne,
+                    "The scope " + oneByOne + " is granted to an account one by one, so no template can hold it: leave it out and grant it to the account itself.");
+            }
 
             PrincipalDocument caller = context.Principal();
             StoredRoleTemplate before = await Task.Run(() => access.Template(name));
@@ -323,7 +331,7 @@ namespace Halcyon.AdminApi.Auth
             foreach (string scope in result.granted)
                 Audit(caller, "access.grant", userId, scope, template.Name, "granted");
             foreach (string scope in plan.Skipped)
-                Audit(caller, "access.grant", userId, scope, template.Name, "skipped: not a scope an account may hold");
+                Audit(caller, "access.grant", userId, scope, template.Name, "skipped: " + AdminScopes.SkipReason(scope));
             return TypedResults.Ok(new ApplyResult(userId, template.Name, result.granted, result.alreadyHeld.Concat(plan.AlreadyHeld).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList(),
                 plan.Skipped, GrantNote));
         }

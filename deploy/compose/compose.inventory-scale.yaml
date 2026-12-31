@@ -87,8 +87,8 @@ services:
     <<: *inventory-copy
 
   inventory-lb:
-    # HAProxy 3.4 is the project's long-term-support line (3.4.7 of 2026-11-05 in this image; the Alpine build of 2026-11-09).
-    image: haproxy:3.4.7-alpine3.24@sha256:b9fe316f718d5015c5cfebd8ca019591f3e44656f61d93cb8b59a1028961e530
+    # HAProxy 3.5.0 in this image (3.5 is a short-lived stable branch; 3.4 is the long-term-support line).
+    image: haproxy:3.5.0-alpine3.24@sha256:3d582482834d79c27172e8fcfb4ca8d1e5b083bb13ad0381a4015d4e4ec05ad9
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -143,6 +143,10 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:9011:9011/udp"
       - "${HALCYON_BIND:-127.0.0.1}:9012:9012"
       - "${HALCYON_BIND:-127.0.0.1}:9012:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9013:9013"
+      - "${HALCYON_BIND:-127.0.0.1}:9013:9013/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9014:9014"
+      - "${HALCYON_BIND:-127.0.0.1}:9014:9014/udp"
       - "${HALCYON_BIND:-127.0.0.1}:9008:9008"
       - "${HALCYON_BIND:-127.0.0.1}:9008:9008/udp"
       - "${HALCYON_BIND:-127.0.0.1}:9009:9009"
@@ -179,6 +183,12 @@ services:
     <<: *inventory-regions
 
   region-lab-0b:
+    <<: *inventory-regions
+
+  region-lab-0c:
+    <<: *inventory-regions
+
+  region-lab-0d:
     <<: *inventory-regions
 
   region-lab-07:

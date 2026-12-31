@@ -11,8 +11,8 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Review of brief 42, finding 2: account and region names were three-byte utf8 columns, and a session that says utf8mb4 compared with a string that holds an emoji was refused by
-    /// the server (error 1267), which the data layer logged with a stack trace on every attempt, so a lookup for one answered "not found" without a query. Core upgrade 19 (brief 62)
+    /// Account and region names were three-byte utf8 columns, and a session that says utf8mb4 compared with a string that holds an emoji was refused by
+    /// the server (error 1267), which the data layer logged with a stack trace on every attempt, so a lookup for one answered "not found" without a query. Core upgrade 19
     /// made the name columns utf8mb4 (the corpus of names is in <see cref="UnicodeNamesTests"/>); the helper stays for the columns that are still three-byte identifiers, the email address.
     /// </summary>
     [TestFixture]
@@ -23,7 +23,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheServerTakesAFourByteStringAgainstTheNameColumnsSinceCoreUpgrade19()
         {
-            // Account names and region names are utf8mb4 now (core upgrade 19, brief 62): the session's utf8mb4 string is compared with them as with any resident text, where it was
+            // Account names and region names are utf8mb4 now (core upgrade 19): the session's utf8mb4 string is compared with them as with any resident text, where it was
             // error 1267 (illegal mix of collations) against the three-byte columns, for = and for LIKE.
             using (ISimpleDB db = new ConnectionFactory("MySQL", HalcyonDatabase.CoreConnectionString).GetConnection())
             {

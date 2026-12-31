@@ -21,7 +21,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGetDisplayName</c>, <c>llRequestDisplayName</c>, <c>llGetUsername</c> and <c>llRequestUsername</c> (owner decision 2026-11-20, <c>docs/display-names.md</c>): the display name as Second Life
+    /// <c>llGetDisplayName</c>, <c>llRequestDisplayName</c>, <c>llGetUsername</c> and <c>llRequestUsername</c> (<c>docs/display-names.md</c>): the display name as Second Life
     /// answers it, from the same lookup the <c>GetDisplayNames</c> capability describes, and the user name in its lower case dotted form. Every function is safe against a key that is not one.
     /// </summary>
     [TestFixture]

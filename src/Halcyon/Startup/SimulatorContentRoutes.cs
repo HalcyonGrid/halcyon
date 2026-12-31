@@ -71,11 +71,11 @@ namespace Halcyon
     public sealed record TerrainSaveResult(string File);
 
     /// <summary>
-    /// The <c>content</c> routes of a region process (ADR 0037 decision 8, brief 43 stage 3; <c>content:read</c>, <c>content:write</c>): the content folder's listing, archives (OAR) loaded into, saved from and scanned for a
+    /// The <c>content</c> routes of a region process (ADR 0037 decision 8; <c>content:read</c>, <c>content:write</c>): the content folder's listing, archives (OAR) loaded into, saved from and scanned for a
     /// region, and the region's terrain. **Every request names a file in the one configured folder, never a path**, and every route names its region by id, never the console's selected one. Archive routes
     /// are jobs (one heavy job per region, <c>region_busy</c>), cancellable until the load's point of no return; terrain routes answer at once and refuse while a job holds the region. The destructive routes
     /// (<c>archives:load</c>, <c>terrain:load</c>, <c>terrain:fill</c>, <c>terrain:revert</c>) need <c>confirm</c>, and a load into a region can be dry-run. The XML object formats and the inventory archives
-    /// have no route (ADR 0037, the owner's decision 5 of 2026-11-17).
+    /// have no route (ADR 0037 decision 5).
     /// </summary>
     internal static class SimulatorContentRoutes
     {

@@ -48,7 +48,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>
-    /// Keeps instant messages for agents who are not logged in and hands them over when they log in. Two ways to do it, chosen by <c>[Messaging]</c> (brief 37, ADR 0033 point 3):
+    /// Keeps instant messages for agents who are not logged in and hands them over when they log in. Two ways to do it, chosen by <c>[Messaging]</c> (ADR 0033 point 3):
     /// <list type="bullet">
     /// <item><c>OfflineMessageService</c> (with <c>OfflineMessageToken</c>): the built-in offline message service (<c>docs/offline-messages/api.md</c>): JSON <c>store</c>, then at login
     /// <c>claim</c>, hand the messages to the scene in order, <c>ack</c> what was handed over. A message is deleted only when this region says it delivered it.</item>
@@ -81,7 +81,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         private LegacyOfflineClient m_legacy;
         private bool m_ampersandAsEntity;
         private IMessageTransferModule m_transfer;
-        private readonly ConcurrentDictionary<Task, byte> m_running = new ConcurrentDictionary<Task, byte>();
+        private readonly ConcurrentDictionary<Task, bool> m_running = new ConcurrentDictionary<Task, bool>();   // true: it stores a message, which the module waits for when it closes
         private readonly RootWaiters m_rootWaiters = new RootWaiters();
         // One retrieval at a time for a client: a repeated packet while one is in flight does nothing. The value is the client, so a new login of the same agent (another client) is served.
         private readonly ConcurrentDictionary<UUID, IClientAPI> m_retrieving = new ConcurrentDictionary<UUID, IClientAPI>();
@@ -138,6 +138,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
                 scene.EventManager.OnNewClient += OnNewClient;
                 scene.EventManager.OnMakeRootAgent += OnMakeRootAgent;
+                scene.EventManager.OnHeldAvatarMessageToStore += HeldMessageToStore;
 
                 // ReadOfflineMsgs is the built-in service's: a grid on the website toolkit's page (OfflineMessageURL) or the IM bridge answers the old request, which the viewer falls back to when
                 // a region does not offer the capability.
@@ -278,6 +279,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 {
                     s.EventManager.OnNewClient -= OnNewClient;
                     s.EventManager.OnMakeRootAgent -= OnMakeRootAgent;
+                    s.EventManager.OnHeldAvatarMessageToStore -= HeldMessageToStore;
                 }
 
                 foreach ((Scene scene, EventManager.RegisterCapsEvent hook) in m_capsHooks)
@@ -285,8 +287,24 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 m_capsHooks.Clear();
             }
 
+            WaitForStores();
             m_service?.Dispose();
             m_legacy?.Dispose();
+        }
+
+        /// <summary>A region that stops sends its last messages just before this (the notices of returned objects), so what is being stored gets the time one call may take.</summary>
+        private void WaitForStores()
+        {
+            Task[] stores = m_running.Where(r => r.Value).Select(r => r.Key).ToArray();
+            try
+            {
+                if (!Task.WaitAll(stores, ServiceTimeout))
+                    m_log.WarnFormat("{0} {1} offline messages were still being stored when the region stopped.", Tag, stores.Count(s => !s.IsCompleted));
+            }
+            catch (AggregateException)
+            {
+                // Each task logs its own failure.
+            }
         }
 
         private void OnMakeRootAgent(ScenePresence presence)
@@ -304,7 +322,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             foreach (Scene s in m_SceneList)
             {
                 ScenePresence presence = s.GetScenePresence(agentID);
-                if (presence != null && !presence.IsChildAgent)
+                if (presence != null && !presence.IsChildAgent && !presence.IsHeld)   // a held avatar's client is the region's stand-in: its stored messages wait for the viewer (ADR 0048 point 2)
                     return s;
             }
             return null;
@@ -318,7 +336,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             foreach (Scene s in m_SceneList)
             {
                 ScenePresence presence = s.GetScenePresence(agentID);
-                if (presence != null && !presence.IsChildAgent)
+                if (presence != null && !presence.IsChildAgent && !presence.IsHeld)
                     return presence.ControllingClient;
             }
             return null;
@@ -449,9 +467,9 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
         // ---- tracking what is running (for an orderly stop and for tests) ----
 
-        internal void Track(Task task)
+        internal void Track(Task task, bool stores = false)
         {
-            m_running[task] = 0;
+            m_running[task] = stores;
             task.ContinueWith(t =>
             {
                 // Nothing awaits a tracked task, so its failure is observed here: once, by the type of the exception, never its text. (Logged before it counts as finished.)
@@ -783,7 +801,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             }
         }
 
-        // ---- ReadOfflineMsgs (handoff brief 20 session B item 4, docs/offline-messages/viewer-capability.md) ----
+        // ---- ReadOfflineMsgs (docs/offline-messages/viewer-capability.md) ----
 
         private static TimeSpan Min(TimeSpan a, TimeSpan b)
         {
@@ -1012,7 +1030,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 || IsDialog(im, InstantMessageDialog.GroupInvitation) || IsDialog(im, InstantMessageDialog.GroupNotice);
         }
 
-        /// <summary>What the website toolkit's page was always sent: everything but typing and a teleport request, and from a group only an invitation or a notice (lures included, as before).</summary>
+        /// <summary>What the website toolkit's page was always sent: everything but typing and a teleport request, and from a group only an invitation or a notice (lures included).</summary>
         private static bool IsStoredByThePage(GridInstantMessage im)
         {
             return (!im.fromGroup && !IsDialog(im, InstantMessageDialog.StartTyping) && !IsDialog(im, InstantMessageDialog.StopTyping) && !IsDialog(im, InstantMessageDialog.RequestTeleport))
@@ -1030,23 +1048,35 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             }
 
             if (m_kind == Kind.Service && IsStoredByTheService(im))
-                Track(ChainStore(im));
+                Track(ChainStore(im), stores: true);
             else if (m_kind == Kind.Legacy && IsStoredByThePage(im))
-                Track(StoreInPageAsync(im));
+                Track(StoreInPageAsync(im), stores: true);
+        }
+
+        /// <summary>
+        /// A message a held avatar's session ended with, or that its queue had no room for (ADR 0048 point 2): stored as a message to an agent who is not logged in, by the same list and the same store, and the sender
+        /// is told nothing: it was told when it sent the message that it was delivered.
+        /// </summary>
+        private void HeldMessageToStore(GridInstantMessage im)
+        {
+            if (m_kind == Kind.Service && IsStoredByTheService(im))
+                Track(ChainStore(im, tellTheSender: false), stores: true);
+            else if (m_kind == Kind.Legacy && IsStoredByThePage(im))
+                Track(StoreInPageAsync(im, tellTheSender: false), stores: true);
         }
 
         /// <summary>
         /// Starts a store when the previous store of the same sender and recipient has finished, so that one sender's messages reach the service, and its ids, in the order they were sent (two
         /// stores that race, or two copies of the service behind a balancer, would otherwise store them out of order). Different pairs do not wait for each other.
         /// </summary>
-        private Task ChainStore(GridInstantMessage im)
+        private Task ChainStore(GridInstantMessage im, bool tellTheSender = true)
         {
             (Guid, Guid) pair = (im.fromAgentID, im.toAgentID);
             Task chained;
             lock (m_storeChains)
             {
                 m_storeChains.TryGetValue(pair, out Task previous);
-                chained = previous == null ? Task.Run(() => StoreInServiceAsync(im)) : previous.ContinueWith(_ => StoreInServiceAsync(im), TaskScheduler.Default).Unwrap();
+                chained = previous == null ? Task.Run(() => StoreInServiceAsync(im, tellTheSender)) : previous.ContinueWith(_ => StoreInServiceAsync(im, tellTheSender), TaskScheduler.Default).Unwrap();
                 m_storeChains[pair] = chained;
             }
 
@@ -1061,7 +1091,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             return chained;
         }
 
-        private async Task StoreInServiceAsync(GridInstantMessage im)
+        private async Task StoreInServiceAsync(GridInstantMessage im, bool tellTheSender = true)
         {
             string notice;
             try
@@ -1069,6 +1099,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 using (CancellationTokenSource timeout = new CancellationTokenSource(ServiceTimeout))
                 {
                     StoreAnswer answer = await m_service.StoreAsync(im, timeout.Token).ConfigureAwait(false);
+                    if (!answer.Stored && (!tellTheSender || im.fromAgentID == Guid.Empty))   // nobody is told, so the log is
+                        m_log.InfoFormat("{0} An offline message from {1} for {2} was not kept: {3}", Tag, im.fromAgentID, im.toAgentID, answer.Reason);
                     notice = answer.Stored ? "Message saved." : answer.Reason == "mailbox_full" ? "Message not saved: their mailbox is full."
                         : answer.Reason == "rate_limited" ? "Message not saved: too many messages sent, try later." : "Message not saved";
                 }
@@ -1081,7 +1113,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 notice = AnsweredNo(e) ? "Message not saved" : "Message may not have been saved";
             }
 
-            TellTheSender(im, notice);
+            if (tellTheSender)
+                TellTheSender(im, notice);
         }
 
         /// <summary>
@@ -1095,7 +1128,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                     || http.HttpRequestError == HttpRequestError.ConnectionError);
         }
 
-        private async Task StoreInPageAsync(GridInstantMessage im)
+        private async Task StoreInPageAsync(GridInstantMessage im, bool tellTheSender = true)
         {
             bool success;
             try
@@ -1109,10 +1142,11 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 success = false;
             }
 
-            TellTheSender(im, success ? "Message saved." : "Message not saved");
+            if (tellTheSender)
+                TellTheSender(im, success ? "Message saved." : "Message not saved");
         }
 
-        /// <summary>An ordinary message is answered to its sender, as it always was; the other dialogs have nobody to tell.</summary>
+        /// <summary>An ordinary message is answered to its sender; the other dialogs have nobody to tell.</summary>
         private void TellTheSender(GridInstantMessage im, string result)
         {
             if (im.dialog != (byte)InstantMessageDialog.MessageFromAgent)

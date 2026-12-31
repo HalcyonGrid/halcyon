@@ -74,9 +74,11 @@ namespace Halcyon.Scripting
         public bool StartLocalDisabled;
         public bool StartGlobalDisabled;
         public bool FromCrossing;
-        /// <summary>For a script that came with a crossed object or an attachment: how long it had been stopped when it was sent (handoff brief 109). Null for any other start, and for a sender that says nothing.</summary>
+        /// <summary>For an unload because the script's object crossed to another region: where it went (<see cref="Halcyon.Region.Framework.ScriptCrossing"/>). Null for any other unload, which cancels what the script has asked for.</summary>
+        public Halcyon.Region.Framework.ScriptCrossing CrossedInto;
+        /// <summary>For a script that came with a crossed object or an attachment: how long it had been stopped when it was sent. Null for any other start, and for a sender that says nothing.</summary>
         public CrossingStop? ScriptsStopped;
-        /// <summary>When the request was made, for the measurement of a crossed script's start (handoff brief 63c-0, docs/crossings.md).</summary>
+        /// <summary>When the request was made, for the measurement of a crossed script's start (docs/crossings.md).</summary>
         public long QueuedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
         public EventManager.ScriptPostUnloadDelegate PostUnloadCallback = null; 
         // if non-null, ensure Prim and ItemId are set.

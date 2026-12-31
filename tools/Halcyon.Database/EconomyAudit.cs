@@ -25,7 +25,7 @@ namespace Halcyon.Database
     }
 
     /// <summary>
-    /// The check the tool runs after the economy part of core upgrade 21 (handoff brief 117 stage 4): every account's cached balance row is compared with the sum of the transactions whose destination it is, and the
+    /// The check the tool runs after the economy part of core upgrade 21: every account's cached balance row is compared with the sum of the transactions whose destination it is, and the
     /// ones that differ are <b>listed, never changed</b> (which of the two is right is the operator's decision: a total can be wrong because the old trigger lost a credit, or because someone edited it by hand to give
     /// an account money, and a rewrite would either destroy or invent money silently). The upgrade's back-fill has already made a row for every account that has transactions and none, so the comparison starts from the
     /// totals table.

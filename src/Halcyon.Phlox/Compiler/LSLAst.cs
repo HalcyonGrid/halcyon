@@ -6,7 +6,7 @@ namespace Halcyon.Phlox.Compiler
 {
     /// <summary>
     /// A token of a script: what the AST nodes carry and the semantic passes quote. Replaces ANTLR
-    /// 3's CommonToken (brief 22); the members are the ones Phlox used, with the same meaning.
+    /// 3's CommonToken; the members are the ones Phlox used, with the same meaning.
     /// </summary>
     public sealed class LslToken
     {
@@ -71,7 +71,7 @@ namespace Halcyon.Phlox.Compiler
 
     /// <summary>
     /// A node of the LSL AST, and what the semantic passes record on it. It keeps the rules of
-    /// ANTLR 3's CommonTree, which the passes and their messages depend on (brief 22): a node
+    /// ANTLR 3's CommonTree, which the passes and their messages depend on: a node
     /// without a token is a nil (list) node; a node's token span defaults to its token's index;
     /// a node whose token has no line takes its first child's.
     /// </summary>

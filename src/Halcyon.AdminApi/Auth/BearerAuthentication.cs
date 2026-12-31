@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 namespace Halcyon.AdminApi.Auth
 {
     /// <summary>
-    /// What a route of a group allows (ADR 0019; brief 10 stage 3 item 3): one named scope, any valid token, or no token.
+    /// What a route of a group allows (ADR 0019): one named scope, any valid token, or no token.
     /// Every route of a group must declare one; <see cref="AdminApiServer"/> refuses to start otherwise, so a route that
     /// forgets cannot be reached by anyone with a token of any kind (deny by default).
     /// </summary>
@@ -227,7 +227,7 @@ namespace Halcyon.AdminApi.Auth
     }
 
     /// <summary>
-    /// Refuses a request that carries a token in its URL, in the query string or a path segment (brief 10 stage 3 item 5): tokens go in the
+    /// Refuses a request that carries a token in its URL, in the query string or a path segment: tokens go in the
     /// <c>Authorization</c> header only, because a URL ends up in proxy and browser logs. A value that is a valid token is
     /// revoked as well, since it may now be in such a log. The answer is the same whether or not it was valid.
     /// </summary>

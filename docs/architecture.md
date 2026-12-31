@@ -51,7 +51,7 @@ region and a revoke is seen by all at once. **There is no remote console** (ADR 
 | User server → simulator | XML-RPC (`expect_user`, `logoff_user`), registered by `LLProxyLoginModule` on the region's HTTP server | Tells the region a viewer is coming and with which circuit code; later logs it off. |
 | Viewer ↔ simulator | The Linden UDP protocol, one socket per region (`LLUDPServer`); HTTP capabilities under `/CAPS/` on the region's HTTP server | The world: movement, objects, chat, inventory, uploads. |
 | Viewer → Aperture | HTTP, with a per-avatar capability URL (on a load balancer's address when `aperture_server_url` is set) | Texture and mesh download. |
-| Simulator → Aperture | HTTP (`/CAPS/HTT/ADDCAP/`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT`, with a shared token), from `AssetCapsModule` | Tells it which capabilities to serve, and pauses them around a region crossing. With several instances (`aperture_server_control_urls`) every verb goes to all of them, and the region re-sends its registrations every 60 seconds so a restarted instance catches up. The simulator does not start without `[Startup] aperture_server_caps_token`. |
+| Simulator → Aperture | HTTP (`/CAPS/HTT/ADDCAP/`, `REMCAP`, `PAUSE`, `RESUME`, with a shared token), from `AssetCapsModule` | Tells it which capabilities to serve, and pauses them around a region crossing. With several instances (`aperture_server_control_urls`) every verb goes to all of them, and the region re-sends its registrations every 60 seconds so a restarted instance catches up. The simulator does not start without `[Startup] aperture_server_caps_token`. |
 | Viewer → inventory service | HTTP, with a per-agent capability URL (`/CAPS/INV/{cap}/...`) | Inventory fetches and AISv3: folders, links, items, the current outfit, the library. |
 | Simulator → inventory service | HTTP (`/CAPS/INV/ADDCAP/`, `REMCAP`, with a shared token), from `InventoryServiceModule` | Tells the service which capability belongs to which agent, to the one URL `[InventoryService] control_url` (a copy, or a balancer in front of several: any copy takes any call); renewed every 60 seconds, which also repairs a failed call and a store that came back empty. No probe, no per-copy re-send (ADR 0034). |
 | Simulator → grid server | XML-RPC (`simulator_login`, `simulator_data_request`, `map_block`, `search_for_region_by_name`, ...), from `OGS1GridServices` | Register the region, find neighbours, map data. Regions also call each other's `land_data`, which needs the grid key (the XML-RPC `check` ping is gone: nothing sent it). |
@@ -98,7 +98,7 @@ Arrows read "references". Nothing references upward.
 | `hc-database` | nothing in Halcyon | [`tools/Halcyon.Database/`](../tools/Halcyon.Database/). |
 
 The namespaces are `Halcyon.*` (ADR 0039), and the directories under `src/` carry the same names. Physics has its own record,
-[`docs/physics/adr/`](physics/adr/README.md), and the list to check it in a viewer, [physics-validation.md](physics-validation.md).
+[`docs/physics/adr/`](physics/adr/README.md).
 
 ## How the simulator starts
 
@@ -204,7 +204,7 @@ Threads started with `Watchdog.StartThread` ([`Watchdog.cs`](../src/Halcyon.Fram
 | **UDP receive** | region | `UdpServerBase.AsyncBeginReceive` | Socket receive callbacks (`BeginReceiveFrom`); each hands the datagram to `LLUDPServer.PacketReceived`, which decodes it and adds it to a queue. |
 | **Incoming and outgoing packets** | region | `LLUDPServer.IncomingPacketHandler`, `OutgoingPacketHandler` | Dispatch what the receive callbacks queued (`IncomingPacketHandler`); and, per client, send what the throttles allow, resend what was not acknowledged, and send acknowledgements. |
 | **`Util.FireAndForget` pools** | process | `Util`, `WorkPool` | Two pools, `Default` (20 threads) and `LongIO` (16), for work that must not block a frame, for example finishing a viewer's `UseCircuitCode` handshake. |
-| **HTTP** | per listener | `BaseHttpServer` | An `HttpListener` with its own `WorkPool` of 2 to 64 threads; request handlers, including capabilities, run there. |
+| **HTTP** | per listener | `BaseHttpServer` | An `HttpListener` with its own `WorkPool` of 2 to 64 threads; request handlers, including capabilities, run there. The listener is started up to five times (100 ms apart) when the runtime's own start-up race fires, a connection already waiting when the port opens ([row 356](compatibility.md)). |
 
 A rule that follows: code on the scene heartbeat must not wait for a network call, MySQL or the physics thread; it queues
 a command or uses `FireAndForget`.

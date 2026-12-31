@@ -12,7 +12,7 @@ namespace Halcyon.AdminApi.Diagnostics
     public sealed record LogLine(long Line, DateTimeOffset Time, string Level, string Text);
 
     /// <summary>
-    /// The process's log as the admin API's stream sees it (ADR 0037, brief 43 stage 4): the lines the <b>console appender</b> accepts (<see cref="AnsiConsoleAppender.LogLine"/>, so what the
+    /// The process's log as the admin API's stream sees it (ADR 0037): the lines the <b>console appender</b> accepts (<see cref="AnsiConsoleAppender.LogLine"/>, so what the
     /// operator sets with <c>set log level</c> or <c>PUT /v1/diagnostics/log-level</c> is what is here), each cleaned by <see cref="LogRedaction"/> <b>before</b> it is numbered and kept, in a
     /// scrollback of the last <see cref="ScrollbackLines"/>, handed to every open stream. Unlike the console feed it never sees what a command wrote to the console (that does not
     /// pass through an appender), so one caller cannot read another's command output here. The numbering, scrollback, resume and gaps are the generic <see cref="EventFeed{T}"/>'s.

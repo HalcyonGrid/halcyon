@@ -14,7 +14,7 @@ using Testcontainers.MySql;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// <c>grid init</c> (handoff brief 12 stage 2) against a real MySQL 8.4 server with its default <c>sql_mode</c>: the schemas, the limited account and exactly what it may do, the first administrator (made through
+    /// <c>grid init</c> against a real MySQL 8.4 server with its default <c>sql_mode</c>: the schemas, the limited account and exactly what it may do, the first administrator (made through
     /// the framework's data layer, hashed with Argon2id, holding every scope of the <c>administrator</c> template), a second run that changes nothing, a dry run that touches nothing, and runs that fail before
     /// they have written anything. The generated grid itself is brought up in <c>tests/Halcyon.ContainerTests/GridInitComposeTests.cs</c>.
     /// </summary>

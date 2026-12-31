@@ -37,7 +37,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Prims through the abstract API the simulator uses (brief 01, phase 4). The scene's own
+    /// Prims through the abstract API the simulator uses. The scene's own
     /// threads run, but it is not set simulating: each test steps it on the simulation thread
     /// with <see cref="Step"/>, so the results do not depend on the machine's speed.
     /// </summary>

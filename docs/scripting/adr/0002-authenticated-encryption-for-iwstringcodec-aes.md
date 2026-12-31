@@ -190,4 +190,4 @@ Not changed, and left to the owner: finding 7 of the review (keys are decoded wi
 - The throw-away probe (verbatim `CodecUtil`, .NET 11.0.100, not kept), whose results are quoted above as "measured". One old-format known answer from it: key `000102…1e1f` (32 bytes, base16), vector `a0a1…aeaf`, plaintext `Hello, world! Same plaintext.`, output codec `base64` gives `BJuUER8Waytjj04+kqEvfgcPiH1HyARmpcKsR/0rKavF5AeyiRsa6qd5aLBmsgCcViH/Jv9YmCLfZqTgNel/mQ==`; `aes-key` of `password` with salt `saltsalt` and 8 rounds gives `465a78ac43f54af013fbb9a7f6bd150a402367233e65d4df971ffbf93a4bd125`.
 - Microsoft, ".NET 6 breaking change: partial and zero-byte reads in DeflateStream, GZipStream and CryptoStream" (the cause of item 5; the claim about .NET Framework rests on it).
 - NIST SP 800-38D (GCM), section 8.3, for the limit on random 96-bit nonces; RFC 5869 (HKDF); OWASP Password Storage Cheat Sheet for 600,000 PBKDF2-HMAC-SHA256 iterations.
-- `docs/issue-triage.md`, row 105; handoff brief 23 point 5 (the `hal*` aliases).
+- HalcyonGrid/halcyon#105; handoff brief 23 point 5 (the `hal*` aliases).

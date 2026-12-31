@@ -14,7 +14,7 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The instant-message bridge with a real ejabberd (deploy/compose/compose.phone.yaml, brief 41 stage 1 item 5): the real XMPP server, the real bridge image, the real user server and
+    /// The instant-message bridge with a real ejabberd (deploy/compose/compose.phone.yaml): the real XMPP server, the real bridge image, the real user server and
     /// MySQL of the Compose test grid. Only what a real server shows is tested here (the fake server of <c>ComponentStreamTests</c> covers the rest, fast): the invite API with the dedicated
     /// credential (and that it can call nothing else), an invite redeemed without a phone (the two iq stanzas of docs/in-world-messaging.md section 12.1), a scripted phone that receives an
     /// IM for a linked avatar and sends one to an avatar, the <c>access</c> rule that refuses phone-to-phone messages, a registration with no invite, the component's ping answered (H4)
@@ -264,7 +264,7 @@ namespace Halcyon.ContainerTests
                 Assert.That((string)chat.Attribute("type"), Is.EqualTo("chat"));
             }
 
-            // The bridge counted that IM in the grid's shared store, as its own Valkey user, which can touch nothing but its own keys (the overlay's ACL; review of session B, finding 1a).
+            // The bridge counted that IM in the grid's shared store, as its own Valkey user, which can touch nothing but its own keys (the overlay's ACL).
             ProcessResult counted = Compose(TimeSpan.FromMinutes(1), "exec", "-T", "valkey", "valkey-cli", "-a", "halcyon-test-valkey", "--no-auth-warning", "--scan", "--pattern", "halcyon:imrate:*");
             Assert.That(counted.Output, Does.Contain("halcyon:imrate:"), "the rate counters are in the store\n" + Logs("imbridge"));
             ProcessResult denied = Compose(TimeSpan.FromMinutes(1), "exec", "-T", "valkey", "valkey-cli", "--user", "imbridge", "--pass", "halcyon-test-valkey-imbridge", "--no-auth-warning", "GET", "halcyon:token:anything");

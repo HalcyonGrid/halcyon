@@ -1,0 +1,5 @@
+method: "get_bot_outfits_by_owner"
+params: 1
+Hashtable[1]
+  "userID":
+    String "11111111-2222-4333-8444-555555555555"

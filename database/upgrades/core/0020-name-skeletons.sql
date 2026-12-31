@@ -1,4 +1,4 @@
--- Core upgrade 20: the look-alike name tables (handoff brief 62, part B; docs/unicode.md "Look-alike names").
+-- Core upgrade 20: the look-alike name tables (docs/unicode.md "Look-alike names").
 --
 -- Account names are Unicode and group, region and estate names may be too, so a name can be made to look like another by mixing look-alike characters ("B0b" beside "Bob", Cyrillic "a"
 -- for Latin "a", a hyphen and a Unicode hyphen). Names that are unique (accounts, groups, regions, estates) are therefore unique by their confusable skeleton (Unicode Technical

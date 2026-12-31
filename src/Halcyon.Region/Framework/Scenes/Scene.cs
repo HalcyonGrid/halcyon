@@ -45,6 +45,7 @@ using Halcyon.Framework;
 using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Framework.Communications.Clients;
+using Halcyon.Framework.Communications.Messages;
 using Halcyon.Framework.Console;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes.Scripting;
@@ -194,7 +195,6 @@ namespace Halcyon.Region.Framework.Scenes
         public float m_maxNonphys = 256;
         public float m_maxPhys = 10;
         public bool m_clampPrimSize = false;
-        public bool m_allowScriptCrossings = false;
         public bool m_useFlySlow = false;
         public bool m_usePreJump = false;
         public bool m_seeIntoRegionFromNeighbor;
@@ -207,7 +207,7 @@ namespace Halcyon.Region.Framework.Scenes
         private int m_incrementsof15seconds = 0;
         private volatile bool m_backingup = false;
 
-        private Dictionary<UUID, ReturnInfo> m_returns = new Dictionary<UUID, ReturnInfo>();
+        private readonly ReturnNotices m_returns = new ReturnNotices();
 
         protected ModuleLoader m_moduleLoader;
         protected StorageManager m_storageManager;
@@ -232,19 +232,95 @@ namespace Halcyon.Region.Framework.Scenes
         protected IAvatarFactory m_AvatarFactory;
         protected IConfigSource m_config;
 
-        /// <summary>The animations running on the region's animated mesh objects, their limits and the messages that tell viewers (handoff brief 15).</summary>
+        /// <summary>The animations running on the region's animated mesh objects, their limits and the messages that tell viewers.</summary>
         public ObjectAnimationService ObjectAnimations { get; private set; }
 
-        /// <summary>The one way to change a face's PBR material and override, and the limits on it (handoff brief 17 stage d).</summary>
+        /// <summary>The one way to change a face's PBR material and override, and the limits on it.</summary>
         public GltfMaterialService GltfMaterials { get; private set; }
 
-        /// <summary>The region's four terrain PBR materials and their overrides (handoff brief 61, ADR 0043): held in memory, loaded when the region starts, the one writer of its row.</summary>
+        /// <summary>The region's four terrain PBR materials and their overrides (ADR 0043): held in memory, loaded when the region starts, the one writer of its row.</summary>
         public TerrainMaterialService TerrainMaterials { get; private set; }
         protected IRegionSerializerModule m_serializer;
         private IInterregionCommsOut m_interregionCommsOut;
         public IInterregionCommsOut InterregionComms
         {
             get { return m_interregionCommsOut; }
+        }
+
+        private ScriptEventForwarder m_scriptEventForwarder;
+
+        /// <summary>The region left's record of the scripts whose objects crossed out of here: what reaches such a script goes on to the region entered for a minute.</summary>
+        public ScriptEventForwarder ScriptEventForwarder
+        {
+            get { return System.Threading.LazyInitializer.EnsureInitialized(ref m_scriptEventForwarder, () => new ScriptEventForwarder { Transport = SendForwardedScriptEvents }); }
+        }
+
+        /// <summary>
+        /// An object that crossed in has been taken, with these scripts: they are here, so this region forwards nothing for them any more (an object that left a moment ago and comes back: what reaches its scripts is
+        /// their own, and is not sent to the region it came from, which would send it back).
+        /// </summary>
+        public void ScriptsHaveArrived(IEnumerable<UUID> items)
+        {
+            foreach (UUID item in items)
+                ScriptEventForwarder.Remove(item);
+        }
+
+        /// <summary>The crossing was taken: <see cref="ScriptsHaveArrived"/>, and a window for each script, which says the region takes what the region left sends on (false when it has no room for them).</summary>
+        public bool OpenScriptForwardWindows(UUID objectId, long crossingId, IEnumerable<UUID> items)
+        {
+            List<UUID> scripts = new List<UUID>(items);
+            ScriptsHaveArrived(scripts);
+            return crossingId != 0 && ScriptForwardWindows.Open(objectId, crossingId, scripts);
+        }
+
+        private System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedScriptEvents(ScriptCrossing crossing, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message)
+        {
+            IInterregionCommsOut comms = m_interregionCommsOut;
+            return comms == null ? System.Threading.Tasks.Task.FromResult((0, (string)null)) : comms.SendForwardedScriptEvents(crossing.Target, crossing.ObjectId, message);
+        }
+
+        private ScriptForwardWindows m_scriptForwardWindows;
+
+        /// <summary>The region entered's record of the crossings it acknowledged: the scripts whose forwarded events it takes, and where each is in its sequence.</summary>
+        public ScriptForwardWindows ScriptForwardWindows
+        {
+            get { return System.Threading.LazyInitializer.EnsureInitialized(ref m_scriptForwardWindows, () => new ScriptForwardWindows()); }
+        }
+
+        /// <summary>The events a region left sends for a script of an object that crossed here (<c>PUT /object2/&lt;object&gt;/&lt;region&gt;/scriptevents</c>): the checks are in <see cref="ScriptForwardWindows.Take"/>; each event taken is posted to the script engine.</summary>
+        public ScriptForwardOutcome IncomingForwardedScriptEvents(UUID objectId, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message)
+        {
+            // The shape of the message first: what it names and how much it carries (the body was bounded when it was read).
+            if (message == null || message.Item == Guid.Empty || message.Events == null || message.Events.Count == 0 || message.Events.Count > Halcyon.Framework.Communications.Messages.ScriptForwarding.MaxEventsPerMessage)
+                return ScriptForwardOutcome.Malformed;
+            foreach (Halcyon.Framework.Communications.Messages.ForwardedScriptEvent forwarded in message.Events)
+            {
+                if (forwarded == null || forwarded.Event == null || forwarded.Event.Length == 0 || forwarded.Event.Length > Halcyon.Framework.Communications.Messages.ScriptForwarding.MaxEventBytes)
+                    return ScriptForwardOutcome.Malformed;
+            }
+
+            IScriptModule engine = RequestModuleInterface<IScriptModule>();
+            if (engine == null)
+                return ScriptForwardOutcome.Failed;
+
+            // The window decides: the script must be one of an object that crossed here under this very crossing, and each event is posted once, in its sequence (ScriptForwardWindows.Take). An event the engine does
+            // not take (it does not read, or it is not one a script is sent) is dropped; the sender has nothing to repair, so it is not an answer.
+            UUID item = new UUID(message.Item);
+
+            // A script that has gone on is relayed for only while this region still forwards for it: with no entry there is nowhere to send what comes, and the window is over.
+            if (ScriptForwardWindows.HasLeft(item) && !ScriptEventForwarder.IsForwarding(item))
+            {
+                ScriptForwardWindows.Remove(item);
+                return ScriptForwardOutcome.UnknownCrossing;
+            }
+
+            return ScriptForwardWindows.Take(objectId, item, message.Crossing, message.Events, bytes =>
+            {
+                bool posted = engine.PostForwardedScriptEvent(item, bytes);
+                if (!posted && m_log.IsDebugEnabled)
+                    m_log.DebugFormat("[CROSSING]: an event forwarded for script {0} was not one the engine takes and was dropped", item);
+                return posted;
+            });
         }
 
 
@@ -317,9 +393,23 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_connectionManager; }
         }
 
+        /// <summary>The consents the region asked in a script dialog and waits for (ADR scripting/0006): the answer is read where a script dialog's reply arrives, before it becomes chat.</summary>
+        public ScriptConsentRegistry ScriptConsents { get; } = new ScriptConsentRegistry();
+
         public SceneGraph SceneContents
         {
             get { return m_sceneGraph; }
+        }
+
+        /// <summary>
+        /// The physics scene reads the terrain channel for its checks (an avatar is not left below the ground, a prim's ground height, the wind): it is given the scene's every time the scene's is replaced, or an
+        /// archive or a terrain file loaded while the region runs would leave it checking against the land the region started with.
+        /// </summary>
+        protected override void OnHeightmapReplaced(Halcyon.Region.Interfaces.ITerrainChannel channel)
+        {
+            JoltScene physics = m_sceneGraph?.PhysicsScene;
+            if (physics != null)
+                physics.TerrainChannel = channel;
         }
 
         // The region's physics (Jolt).
@@ -419,6 +509,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_seeIntoRegionFromNeighbor = SeeIntoRegionFromNeighbor;
 
             m_eventManager = new EventManager();
+            m_eventManager.OnRemovePresence += ScriptConsents.CancelForAgent;
             m_permissions = new ScenePermissions(this);
 
             m_asyncSceneObjectDeleter = new AsyncSceneObjectGroupDeleter(this);
@@ -427,6 +518,7 @@ namespace Halcyon.Region.Framework.Scenes
             // Load region settings
             m_regInfo.RegionSettings = m_storageManager.DataStore.LoadRegionSettings(m_regInfo.RegionID);
             TerrainMaterials.Load();
+            LoadCombatSettings();
             if (m_storageManager.EstateDataStore != null)
                 m_regInfo.EstateSettings = m_storageManager.EstateDataStore.LoadEstateSettings(m_regInfo.RegionID, m_regInfo.RegionName, m_regInfo.MasterAvatarAssignedUUID, true);
 
@@ -435,6 +527,10 @@ namespace Halcyon.Region.Framework.Scenes
                 new EventManager.LandObjectAdded(m_storageManager.DataStore.StoreLandObject);
             EventManager.OnLandObjectRemoved +=
                 new EventManager.LandObjectRemoved(m_storageManager.DataStore.RemoveLandObject);
+
+            // Every change of the land (a parcel added, changed, joined, subdivided or removed, its settings, the land loaded) moves the epoch the presences' privacy zones were looked at under (ADR 0049 point 1).
+            EventManager.OnLandObjectAdded += newParcel => Interlocked.Increment(ref m_landEpoch);
+            EventManager.OnLandObjectRemoved += globalId => Interlocked.Increment(ref m_landEpoch);
 
             m_sceneGraph = new SceneGraph(this, m_regInfo);
 
@@ -467,8 +563,8 @@ namespace Halcyon.Region.Framework.Scenes
                 // TODO: Change default to true once the feature is supported
                 m_usePreJump = startupConfig.GetBoolean("enableprejump", false);
 
-                // The size maximums: the region's own key where above 0, else [Startup] where above 0, else the built-in 256 and 10. They are not the region's
-                // prim count limit (RegionInfo.PrimLimit), which they used to be taken from.
+                // The size maximums: the region's own key where above 0, else [Startup] where above 0, else the built-in 256 and 10. They are not taken from the region's
+                // prim count limit (RegionInfo.PrimLimit).
                 float startupMaxNonphys = startupConfig.GetFloat("NonPhysicalPrimMax", m_maxNonphys);
                 if (startupMaxNonphys > 0)
                     m_maxNonphys = startupMaxNonphys;
@@ -488,7 +584,6 @@ namespace Halcyon.Region.Framework.Scenes
                 if (RegionInfo.ClampPrimSize)
                     m_clampPrimSize = true;
 
-                m_allowScriptCrossings = startupConfig.GetBoolean("AllowScriptCrossing", m_allowScriptCrossings);
                 m_dontPersistBefore =
                   startupConfig.GetLong("MinimumTimeBeforePersistenceConsidered", DEFAULT_MIN_TIME_FOR_PERSISTENCE);
                 m_dontPersistBefore *= 10000000;
@@ -639,6 +734,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>Writes the blacklist to <see cref="BlacklistPath"/>. A file that cannot be written (a read-only disk) is logged by its exception's type and is not thrown: the entries stay in force in memory. Returns whether it was written.</summary>
         public bool SaveBlacklists()
         {
+            AccessDataChanged();   // the region's blacklist is one of the rules the neighbours hold a copy of; in force whether or not the file is written
             string path = BlacklistPath;
             lock (_blacklistLock)
             try
@@ -841,6 +937,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             m_regInfo = regInfo;
             m_eventManager = new EventManager();
+            m_eventManager.OnRemovePresence += ScriptConsents.CancelForAgent;
             m_permissions = new ScenePermissions(this);
             CommsManager = commsManager;
             ObjectAnimations = new ObjectAnimationService(this, new AnimatedObjectSettings());
@@ -873,6 +970,10 @@ namespace Halcyon.Region.Framework.Scenes
         {
             IConfig config = null;
             string ret = String.Empty;
+
+            // The region's combat settings (damage and health, ADR scripting/0010 point 13): Second Life's eight names and Halcyon's four hal_ ones.
+            if (TryGetCombatEnv(name.ToLowerInvariant(), out string combat))
+                return combat;
 
             // NOTE: All case values in must be lowercase for case-insensitive compare.
             switch (name.ToLowerInvariant())
@@ -1091,7 +1192,7 @@ namespace Halcyon.Region.Framework.Scenes
         public void RestartNow()
         {
             // The process restarts, with every region in it (there is no per-region restart): the process answers this request with the one
-            // RestartProcess() the console's restart command calls too. This used to run the console command through MainConsole (ADR 0037 decision 5).
+            // RestartProcess() the console's restart command calls too. (ADR 0037 decision 5).
             m_log.Error("[REGION]: Asking the process to restart");
             EventManager.TriggerRestartProcessRequested();
         }
@@ -1498,33 +1599,97 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        private int m_landEpoch;
+
+        /// <summary>A number that changes whenever the land does: what a presence's zone record was looked at under (<see cref="ScenePresence.RefreshPrivacy"/>).</summary>
+        internal int LandEpoch
+        {
+            get { return Volatile.Read(ref m_landEpoch); }
+        }
+
         private void UpdateCoarseLocations()
         {
             List<Vector3> coarseLocations;
             List<UUID> avatarUUIDs;
+            List<UUID> zones;
             List<ScenePresence> presenceList;
+
+            // Each avatar's zone is looked at before the lock: a change is applied at once and sends to the viewers, which no code that holds the region's lock may do (ADR 0049 point 4).
+            foreach (ScenePresence avatar in GetAvatars())
+                avatar.RefreshPrivacy();
 
             lock (SyncRoot)
             {
-                ScenePresence.CollectCoarseLocations(this, out coarseLocations, out avatarUUIDs);
+                ScenePresence.CollectCoarseLocations(this, out coarseLocations, out avatarUUIDs, out zones);
                 presenceList = GetScenePresences();
             }
+
+            // The minimap and the people list are a list for each viewer when some avatar is not open (ADR 0049 point 2): the avatars it may see, its own entry among them (the viewer finds itself in the
+            // list it is sent). When every avatar is open the one list is sent as it always was.
+            bool allOpen = true;
+            for (int i = 0; i < zones.Count && allOpen; i++)
+                allOpen = zones[i] == UUID.Zero;
+
             foreach (ScenePresence presence in presenceList)
             {
                 // Send coarse locations to clients that are fully in the region
-                if (!(presence.IsDeleted || presence.IsInTransit))
+                if (presence.IsDeleted || presence.IsInTransit)
+                    continue;
+
+                UUID observerZone = presence.Privacy.Zone;
+                if (allOpen && observerZone == UUID.Zero)
+                {
                     presence.SendCoarseLocations(coarseLocations, avatarUUIDs);
+                    continue;
+                }
+
+                List<Vector3> visibleLocations = new List<Vector3>(coarseLocations.Count);
+                List<UUID> visibleUsers = new List<UUID>(avatarUUIDs.Count);
+                for (int i = 0; i < avatarUUIDs.Count; i++)
+                {
+                    if (avatarUUIDs[i] == presence.UUID || ParcelPrivacy.MaySee(observerZone, zones[i]))
+                    {
+                        visibleLocations.Add(coarseLocations[i]);
+                        visibleUsers.Add(avatarUUIDs[i]);
+                    }
+                }
+                presence.SendCoarseLocations(visibleLocations, visibleUsers);
             }
         }
 
         private void SendSimStatsPackets(SimStats stats)
         {
             List<ScenePresence> StatSendAgents = GetScenePresences();
+
+            // The Agents statistic is the number of root avatars the viewer may see (ADR 0049 point 2, question 9: each asker counts only what it can see).
+            bool allOpen = true;
+            int roots = 0;
+            foreach (ScenePresence agent in StatSendAgents)
+            {
+                if (agent.IsChildAgent || agent.IsDeleted || agent.IsInTransit)
+                    continue;
+                roots++;
+                if (agent.Privacy.Zone != UUID.Zero)
+                    allOpen = false;
+            }
+
             foreach (ScenePresence agent in StatSendAgents)
             {
                 if (!(agent.IsChildAgent || agent.IsDeleted || agent.IsInTransit))
                 {
-                    agent.ControllingClient.SendSimStats(stats);
+                    if (allOpen)
+                    {
+                        agent.ControllingClient.SendSimStats(stats);
+                        continue;
+                    }
+
+                    int visible = 0;
+                    foreach (ScenePresence other in StatSendAgents)
+                    {
+                        if (!(other.IsChildAgent || other.IsDeleted || other.IsInTransit) && ParcelPrivacy.MaySee(agent, other))
+                            visible++;
+                    }
+                    agent.ControllingClient.SendSimStats(stats.WithStat(SimStatsReporter.AgentsStatId, visible));
                 }
             }
         }
@@ -1592,29 +1757,6 @@ namespace Halcyon.Region.Framework.Scenes
             ForEachScenePresence(delegate(ScenePresence presence) { whatToDo(presence); });
         }
 
-        private void AddGridReturnNotificationForUser(UUID userId, int count, Vector3 location, string objectName, string reason)
-        {
-            lock (m_returns)
-            {
-                ReturnInfo retInfo = null;
-                if (m_returns.TryGetValue(userId, out retInfo))
-                {
-                    retInfo.count++;
-                }
-                else
-                {
-                    retInfo = new ReturnInfo();
-                    retInfo.count = 1;
-                    retInfo.location = location;
-                    retInfo.objectName = objectName;
-                    retInfo.reason = reason;
-
-                    m_returns.Add(userId, retInfo);
-                }
-            }
-        }
-
-
         private void RemoveSinglePotentialReturnWorker(SceneObjectGroup group)
         {
             //find the index
@@ -1661,6 +1803,11 @@ namespace Halcyon.Region.Framework.Scenes
         private DateTime m_lastBackup = DateTime.Now;
         private bool PerformBackup(bool forceBackup)
         {
+            // Before this time every changed group is in what the store writes below: a prim changed after it may not be, and waits for the next store. It is when the groups were chosen, less the time
+            // a group is left alone after a change (a timed backup skips a group changed in the last m_dontPersistBefore; a forced one stores every group that has changed).
+            long storeStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (!forceBackup)
+                storeStartedAt -= (long)(TimeSpan.FromTicks(m_dontPersistBefore).TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
             List<SceneObjectGroup> groupsNeedingBackup = new List<SceneObjectGroup>();
             List<SceneObjectGroup> deletedGroups = new List<SceneObjectGroup>();
             lock (_taintedGroups)
@@ -1702,6 +1849,9 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (!wasBackupError)
             {
+                // The objects are in the database: a map service that reads it may be told.
+                EventManager.TriggerObjectsStored(storeStartedAt);
+
                 //Mark objects as clean, including inventories
                 foreach (SceneObjectGroup group in groupsNeedingBackup)
                 {
@@ -1850,42 +2000,42 @@ namespace Halcyon.Region.Framework.Scenes
                 DeRezObject(null, group.RootPart.LocalId, group.RootPart.GroupID, DeRezAction.Return, UUID.Zero);
 
                 UUID NotifyID = (group.OwnerID == group.GroupID) ? group.RootPart.LastOwnerID : group.OwnerID;
-                this.AddGridReturnNotificationForUser(NotifyID, 1, group.AbsolutePosition, group.Name, "parcel auto return");
+                AddReturn(NotifyID, group.Name, group.AbsolutePosition, "parcel auto return");
             }
         }
 
-        private void SendReturnGridMessages()
+        /// <summary>Tells owners of the objects returned to them (<see cref="ReturnNotices"/>).</summary>
+        /// <param name="all">Also what is still being collected, and waits a little until the messages are handed over: the region stops.</param>
+        private void SendReturnGridMessages(bool all)
         {
-            lock (m_returns)
+            IMessageTransferModule transfer = null;
+            List<Task> sends = new List<Task>();
+            foreach (KeyValuePair<UUID, string> each in m_returns.Take(RegionInfo.RegionName, all))
             {
-                foreach (KeyValuePair<UUID, ReturnInfo> ret in m_returns)
-                {
-                    UUID transaction = UUID.Random();
+                transfer = transfer ?? RequestModuleInterface<IMessageTransferModule>();
+                if (transfer == null) return;
 
-                    GridInstantMessage msg = new GridInstantMessage();
-                    msg.fromAgentID = new Guid(UUID.Zero.ToString()); // From server
-                    msg.toAgentID = new Guid(ret.Key.ToString());
-                    msg.imSessionID = new Guid(transaction.ToString());
-                    msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
-                    msg.fromAgentName = "Server";
-                    msg.dialog = (byte)19; // Object msg
-                    msg.fromGroup = false;
-                    msg.offline = (byte)1; //yes, store for fetching missed IMs on login
-                    msg.ParentEstateID = RegionInfo.EstateSettings.ParentEstateID;
-                    msg.Position = Vector3.Zero;
-                    msg.RegionID = RegionInfo.RegionID.Guid;
-                    msg.binaryBucket = new byte[0];
-                    if (ret.Value.count > 1)
-                        msg.message = string.Format("Your {0} objects were returned from {1} in region {2} due to {3}", ret.Value.count, ret.Value.location.ToString(), RegionInfo.RegionName, ret.Value.reason);
-                    else
-                        msg.message = string.Format("Your object {0} was returned from {1} in region {2} due to {3}", ret.Value.objectName, ret.Value.location.ToString(), RegionInfo.RegionName, ret.Value.reason);
-
-                    IMessageTransferModule tr = RequestModuleInterface<IMessageTransferModule>();
-                    if (tr != null)
-                        tr.SendInstantMessage(msg, delegate(bool success) { });
-                }
-                m_returns.Clear();
+                GridInstantMessage msg = new GridInstantMessage();
+                msg.fromAgentID = Guid.Empty; // From server
+                msg.toAgentID = each.Key.Guid;
+                msg.imSessionID = Guid.NewGuid();
+                msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
+                msg.fromAgentName = "Server";
+                msg.dialog = (byte)19; // Object msg
+                msg.fromGroup = false;
+                msg.offline = (byte)1; //yes, store for fetching missed IMs on login
+                msg.ParentEstateID = RegionInfo.EstateSettings.ParentEstateID;
+                msg.Position = Vector3.Zero;
+                msg.RegionID = RegionInfo.RegionID.Guid;
+                msg.binaryBucket = new byte[0];
+                msg.message = each.Value;
+                TaskCompletionSource sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                sends.Add(sent.Task);
+                transfer.SendInstantMessage(msg, delegate(bool success) { sent.TrySetResult(); });
             }
+
+            if (all && !Task.WaitAll(sends.ToArray(), TimeSpan.FromSeconds(5)))
+                m_log.WarnFormat("[SCENE]: {0} messages about returned objects were not handed over within 5 seconds.", sends.FindAll(s => !s.IsCompleted).Count);
         }
 
         /// <summary>
@@ -1905,7 +2055,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 // Now check for temp objects and auto-return
                 this.PerformCleanup();
-                this.SendReturnGridMessages();
+                this.SendReturnGridMessages(forceBackup);
             }
             finally
             {
@@ -1920,24 +2070,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void AddReturn(UUID agentID, string objectName, Vector3 location, string reason)
         {
-            lock (m_returns)
-            {
-                if (m_returns.ContainsKey(agentID))
-                {
-                    ReturnInfo info = m_returns[agentID];
-                    info.count++;
-                    m_returns[agentID] = info;
-                }
-                else
-                {
-                    ReturnInfo info = new ReturnInfo();
-                    info.count = 1;
-                    info.objectName = objectName;
-                    info.location = location;
-                    info.reason = reason;
-                    m_returns[agentID] = info;
-                }
-            }
+            m_returns.Add(agentID, objectName, location, reason);
         }
 
         #endregion
@@ -1981,17 +2114,24 @@ namespace Halcyon.Region.Framework.Scenes
         internal int MapTileTaintCount { get { return System.Threading.Volatile.Read(ref m_mapTileTaints); } }
 
         /// <summary>
-        /// Marks the world map as tainted and updates the map tile if enough time has passed.
+        /// Marks the world map as tainted. The change has been **stored** by the time this is called, except for a prim change (<see cref="WorldMapTaintReason.PrimChange"/>), which is made in memory and
+        /// stored later by the backup: a map service reads the databases, so the notice to it is held until the store has written the prim (<c>EventManager.OnObjectsStored</c>). Counts the taint and tells
+        /// <c>EventManager.OnMapTileTainted</c> (the module that notifies a map service); it may be called from the frame thread and does no other work.
         /// </summary>
         /// <param name="reason">What is the source of the taint?</param>
         public override void MarkMapTileTainted(WorldMapTaintReason reason)
         {
+            MarkMapTileTainted(reason, -1);
+        }
+
+        private void MarkMapTileTainted(WorldMapTaintReason reason, int pcode)
+        {
             System.Threading.Interlocked.Increment(ref m_mapTileTaints);
-            // TODO: eventually tap into Anax server mode if so configured.
+            EventManager.TriggerMapTileTainted(reason, pcode);
         }
 
         /// <summary>
-        /// If the prim qualifies to make a mark on the map, mark the world map as tainted and update the map tile if enough time has passed.
+        /// If the prim qualifies to make a mark on the map, mark the world map as tainted. An attachment is never on the map.
         /// </summary>
         /// <param name="part">The SOP that is being looked at for possibly being the source of the taint.</param>
         public override void MarkMapTileTainted(SceneObjectPart part)
@@ -2000,12 +2140,13 @@ namespace Halcyon.Region.Framework.Scenes
                 part.Shape.PCode != (byte)PCode.Tree && part.Shape.PCode != (byte)PCode.NewTree && part.Shape.PCode != (byte)PCode.Grass
                 && (part.Flags & (PrimFlags.Physics | PrimFlags.Temporary | PrimFlags.TemporaryOnRez)) == 0
                 && part.Scale.X > 1f && part.Scale.Y > 1f && part.Scale.Z > 1f
+                && (part.ParentGroup == null || !part.ParentGroup.IsAttachment)
                 && part.AbsolutePosition.Z - GetGroundAt((int)part.AbsolutePosition.X, (int)part.AbsolutePosition.Y) <= 256f
             )
             {
                 // Object qualifies to show on the world map.
                 // See MapImageModule::DrawObjectVolume for details on how this is checked.
-                MarkMapTileTainted(WorldMapTaintReason.PrimChange);
+                MarkMapTileTainted(WorldMapTaintReason.PrimChange, part.Shape.PCode);
             }
         }
 
@@ -2936,13 +3077,16 @@ namespace Halcyon.Region.Framework.Scenes
             string result_msg = String.Empty;
             grp.ForEachSittingAvatar(delegate (ScenePresence avatar)
                 {
-                    // result is effectively an AND of all avatar prechecks.
-                    if (rc)
+                    // result is effectively an AND of all avatar prechecks. A held avatar has no viewer here to check: it crosses inside the vehicle's message or stays (ADR 0048 point 1).
+                    if (rc && !avatar.IsHeld)
                         rc = PrecheckAvatarCrossing(avatar, out result_msg);
                 });
             result = result_msg;
             return rc;
         }
+
+        /// <summary>Tests only: run in <see cref="CrossPrimGroupIntoNewRegion"/> after the vehicle's sitters were sorted into held and not held and before the held ones are prepared to go on with it.</summary>
+        internal Action HeldSittersCollectedHook;
 
         /// <summary>
         /// Move the given scene object into a new region
@@ -2986,26 +3130,85 @@ namespace Halcyon.Region.Framework.Scenes
                 m_sceneGraph.RemoveGroupFromSceneGraph(grp.LocalId, false, true);
                 SceneGraph.RemoveFromUpdateList(grp);
 
-                grp.AvatarsToExpect = grp.AvatarCount;
+                // The riders whose viewers are here cross by the avatar transit, after the object. A held avatar (ADR 0048) is no part of that: it goes inside the object's own message, or stays.
+                List<ScenePresence> heldSitters = new List<ScenePresence>();
                 List<UUID> avatarIDs = new List<UUID>();
                 grp.ForEachSittingAvatar(delegate (ScenePresence avatar)
                 {
-                    avatarIDs.Add(avatar.UUID);
+                    if (avatar.IsHeld)
+                        heldSitters.Add(avatar);
+                    else
+                        avatarIDs.Add(avatar.UUID);
                 });
+                HeldSittersCollectedHook?.Invoke();
+
+                // The held riders that can go on (on the vehicle, with time left) are prepared, and travel with it: an entry the region entered takes is the avatar leaving with its vehicle, one it does not take
+                // leaves the avatar held where it is (ADR 0048 point 3, point 8). This is decided here, once, for each sitter, before the riders with viewers are counted and sent: a sitter whose viewer took it over
+                // after the list above was made (it is no longer held, and is not a child) is a rider with a viewer, and crosses as one, instead of being left seated on a vehicle that has gone.
+                HeldRiderCarriage heldRiders = null;
+                List<ScenePresence> passingOn = new List<ScenePresence>();
+                int heldIndex = 0;
+                foreach (ScenePresence sitter in heldSitters)
+                {
+                    bool carried = false;
+                    if (!isAttachment && heldIndex++ < HeldRules.PerRegion && sitter.TryBeginPassOn(grp, out HeldRiderEntry entry))
+                    {
+                        if (heldRiders == null)
+                            heldRiders = new HeldRiderCarriage();
+                        heldRiders.Entries.Add(entry);
+                        passingOn.Add(sitter);
+                        carried = true;
+                    }
+                    if (!carried && !sitter.IsHeld && !sitter.IsChildAgent)
+                        avatarIDs.Add(sitter.UUID);
+                }
+                grp.AvatarsToExpect = avatarIDs.Count;
 
                 //marks the sitting avatars in transit, and waits for this group to be sent
                 //before sending the avatars over to the neighbor region
-                Task avSendTask = grp.BeginCrossSittingAvatars(newRegionHandle);
+                Task avSendTask = grp.BeginCrossSittingAvatars(newRegionHandle, avatarIDs);
+                // The standing riders that go with it (ADR 0050 point 6) were recorded and suspended with the object, when its crossing began: each has an avatar transit of its own that waits for the object's result
+                if (!isAttachment && grp.RidersAlong.Count > 0)
+                    avSendTask = Task.WhenAll(avSendTask, BeginCrossStandingRiders(grp, newRegionHandle));
 
                 if (!grp.IsAttachment)
                     m_log.InfoFormat("{0}: Sending create for prim group {1} {2} {3} with {4} users", RegionInfo.RegionName, grp.Name, grp.UUID, grp.LocalId, grp.AvatarsToExpect);
 
                 timer?.EndPhase(CrossingPhase.Prepare);
-                success = m_interregionCommsOut.SendCreateObject(newRegionHandle, grp, avatarIDs, true, posInOtherRegion, isAttachment);
+                try
+                {
+                    success = m_interregionCommsOut.SendCreateObject(newRegionHandle, grp, avatarIDs, true, posInOtherRegion, isAttachment, heldRiders);
+                }
+                catch
+                {
+                    // The held riders stay held where they are, with their attachments' scripts running again; the exception is the caller's.
+                    foreach (ScenePresence sitter in passingOn)
+                        sitter.AbandonPassOn();
+                    DeliverObjectResultToRiders(grp, false);
+                    throw;
+                }
                 timer?.EndPhase(CrossingPhase.ChildUpdate);
 
                 if (success)
                 {
+                    // The held riders the region entered took leave with the vehicle; the ones it did not take stay held here and stand where the seat was when the vehicle is deleted below.
+                    foreach (ScenePresence sitter in passingOn)
+                    {
+                        if (heldRiders.Taken.Contains(sitter.UUID))
+                        {
+                            heldRiders.Paths.TryGetValue(sitter.UUID, out string pathAtNext);
+                            sitter.CompletePassOn(newRegionHandle, pathAtNext);
+                        }
+                        else
+                        {
+                            m_log.InfoFormat("[CROSSING]: the held rider {0} of {1} was not taken by the region entered: it stays held here, standing", sitter.UUID, grp.UUID);
+                            sitter.AbandonPassOn();
+                        }
+                    }
+                    // A held rider that did not go on with the vehicle (not taken, unseated, out of time) is no longer on it: it stands where the seat was, while the vehicle is still the one it sat on.
+                    foreach (ScenePresence sitter in heldSitters)
+                        sitter.StandAfterTheVehicleLeft(grp);
+
                     //separate kill step in case this object left the view of other avatars
                     var regionInfo = SurroundingRegions.GetKnownNeighborByHandle(newRegionHandle);
 
@@ -3018,8 +3221,10 @@ namespace Halcyon.Region.Framework.Scenes
                     //we sent the object over, let the transit avatars know so that they can proceed
                     grp.ForEachSittingAvatar((ScenePresence avatar) =>
                     {
-                        m_transitController.HandleObjectSendResult(avatar.UUID, true);
+                        if (!avatar.IsHeld)
+                            m_transitController?.HandleObjectSendResult(avatar.UUID, true);
                     });
+                    DeliverObjectResultToRiders(grp, true);
 
                     WaitReportCrossingErrors(avSendTask);
 
@@ -3045,6 +3250,10 @@ namespace Halcyon.Region.Framework.Scenes
                     m_log.ErrorFormat("[INTERREGION]: Prim crossing from {0} failed for {1} {2} {3}", RegionInfo.RegionName, grp.Name, grp.UUID.ToString(), grp.LocalId.ToString());
                     // Restore the prim in the scene graph that was removed above at the start (but not deleted).
 
+                    // The vehicle stays, and so do its held riders, as they were.
+                    foreach (ScenePresence sitter in passingOn)
+                        sitter.AbandonPassOn();
+
                     m_sceneGraph.AddGroupToSceneGraph(grp, !grp.RootPart.IsTemporary, wasPersisted, false, true);
                     grp.ForcePositionInRegion();
                     CheckIsOffworld(grp);
@@ -3056,9 +3265,10 @@ namespace Halcyon.Region.Framework.Scenes
                     //the object failed to send. let the transit controller know so it can stop trying to send the avatars
                     grp.ForEachSittingAvatar((ScenePresence avatar) =>
                     {
-                        m_transitController.HandleObjectSendResult(avatar.UUID, false);
+                        if (!avatar.IsHeld)
+                            m_transitController?.HandleObjectSendResult(avatar.UUID, false);
                     });
-
+                    DeliverObjectResultToRiders(grp, false);
                     WaitReportCrossingErrors(avSendTask);
                     timer?.Fail(CrossingReason.ObjectFailed, true);
                 }
@@ -3157,7 +3367,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public bool IncomingCreateObject(ISceneObject sog, List<UUID> avatars)
+        public bool IncomingCreateObject(ISceneObject sog, List<UUID> avatars, HeldRiderCarriage heldRiders = null)
         {
             SceneObjectGroup newObject;
             try
@@ -3179,23 +3389,35 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             string reason = "error";
+            // The held riders of the vehicle (ADR 0048 point 3) are authorised with the object, as the riders with viewers are: one this region refuses refuses the vehicle, which bounces as today.
+            int heldEntries = heldRiders == null ? 0 : Math.Min(heldRiders.Entries.Count, HeldRules.PerRegion);
+            List<UUID> toAuthorize = avatars;
+            if (heldEntries > 0)
+            {
+                toAuthorize = avatars == null ? new List<UUID>() : new List<UUID>(avatars);
+                for (int i = 0; i < heldEntries; i++)
+                    toAuthorize.Add(heldRiders.Entries[i].AgentId);
+            }
             // Check this *before* calling TriggerIncomingAvatarsOnGroup
-            if (!this.AuthorizeUserObject(newObject, avatars, out reason))
+            if (!this.AuthorizeUserObject(newObject, toAuthorize, out reason))
             {
                 newObject.AvatarsToExpect = 0;
                 m_log.ErrorFormat("[SCENE]: Denied adding scene object {0} in {1}: {2}", sog.UUID.ToString(), RegionInfo.RegionName, reason);
                 return false;
             }
 
-            // The region's own checks of an object that comes in, which AddSceneObjectFromOtherRegion would make: an object they turn away is sent back and costs nothing more (handoff brief 109, review F3).
+            // The region's own checks of an object that comes in, which AddSceneObjectFromOtherRegion would make: an object they turn away is sent back and costs nothing more.
             if (!this.MayEnterFromOtherRegion(newObject))
                 return false;
 
-            // The scripts' programs are got ready while the object is built into the region (handoff brief 109): the engine starts reading and compiling them now, and the load that follows the object being
+            // The scripts' programs are got ready while the object is built into the region: the engine starts reading and compiling them now, and the load that follows the object being
             // added finds them. Only for an object the region has accepted: one it refuses prepares nothing.
             EventManager.TriggerPrepareScriptPrograms(newObject);
 
             newObject.RootPart.ResetExpire();   // don't expire during transit or immediately after
+
+            // A held rider is not in the message's list of avatars (a region of the previous minor would wait for it for good): it is counted here, and counted down when it is held, as a rider whose viewer arrived is.
+            newObject.AvatarsToExpect += heldEntries;
 
             if (newObject.AvatarsToExpect > 0)
             {
@@ -3214,7 +3436,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (newObject.AvatarsToExpect > 0)
             {
                 newObject.RootPart.ParentGroup.CreateScriptInstances(null, ScriptStartFlags.FromCrossing, DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
-                newObject.ScriptsStoppedByCrossing = null;   // each script's load request holds it now (handoff brief 109)
+                newObject.ScriptsStoppedByCrossing = null;   // each script's load request holds it now
 
                 //there are avatars coming over, they need an immediate update
                 foreach (var userId in avatars)
@@ -3230,6 +3452,9 @@ namespace Halcyon.Region.Framework.Scenes
                 newObject.ScriptsStoppedByCrossing = null;
             }
 
+            // The object is in the scene with its scripts loading: the held riders become held avatars of this region.
+            if (heldEntries > 0)
+                TakeHeldRiders(newObject, heldRiders);
 
             return true;
         }
@@ -3392,6 +3617,26 @@ namespace Halcyon.Region.Framework.Scenes
 
         public override void AddNewClient(IClientAPI client, bool isBot)
         {
+            // A viewer that came to a region that holds its avatar (the redirect of ADR 0048 point 4: it was sent here by a region that passed the avatar on) is the avatar's viewer: its circuit is attached to the held
+            // avatar, which its CompleteAgentMovement then takes over. A circuit that is not the held avatar's session is closed: it never makes a second presence of the avatar.
+            if (!isBot)
+            {
+                ScenePresence held = GetScenePresence(client.AgentId);
+                if (held != null)
+                {
+                    switch (held.AttachViewerToHeld(client))
+                    {
+                        case ScenePresence.HeldAttachment.Attached:
+                            SubscribeToClientEvents(client);
+                            return;
+                        case ScenePresence.HeldAttachment.Refused:
+                            m_log.WarnFormat("[CROSSING]: a circuit of {0} that is not the session of the held avatar was refused in {1}", client.AgentId, RegionInfo.RegionName);
+                            client.Close();
+                            return;
+                    }
+                }
+            }
+
             SubscribeToClientEvents(client);
             ScenePresence presence;
 
@@ -3510,8 +3755,11 @@ namespace Halcyon.Region.Framework.Scenes
             client.OnUpdateUserInfo += HandleUpdateUserInfo;
 
             IGodsModule godsModule = RequestModuleInterface<IGodsModule>();
-            client.OnGodKickUser += godsModule.KickUser;
-            client.OnRequestGodlikePowers += godsModule.RequestGodlikePowers;
+            if (godsModule != null)
+            {
+                client.OnGodKickUser += godsModule.KickUser;
+                client.OnRequestGodlikePowers += godsModule.RequestGodlikePowers;
+            }
 
             client.OnViewerEffect += HandleViewerEffect;
 
@@ -3577,10 +3825,14 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             ScenePresence mySP = GetScenePresence(remoteClient.AgentId);
+            mySP?.RefreshPrivacy();
             ForEachScenePresence(sp =>
             {
                 if ((!sp.IsChildAgent) && (sp.ControllingClient.AgentId != remoteClient.AgentId))
                 {
+                    // The effect is the agent's: a viewer that may not see the agent is not told what it looks at or points at (ADR 0049 point 2).
+                    if (mySP != null && !ParcelPrivacy.MaySee(sp, mySP))
+                        return;
                     if (forceSend || isNearby(mySP, sp.CameraPosition))
                         sp.ControllingClient.SendViewerEffect(effectBlockArray);
                 }
@@ -3606,6 +3858,10 @@ namespace Halcyon.Region.Framework.Scenes
                     manager.RemoveBot(agentId, UUID.Zero); // this sends IncomingCloseAgent(agentId);
                 return;
             }
+
+            // A held avatar has no viewer to teleport yet: it is sent home when its viewer has taken it over.
+            if (target.DeferTeleportHome())
+                return;
 
             UserProfileData UserProfile = CommsManager.UserService.GetUserProfile(agentId);
             if (UserProfile != null)
@@ -3863,6 +4119,19 @@ namespace Halcyon.Region.Framework.Scenes
             ScenePresence avatar = GetScenePresence(agentID);
             if (avatar != null)
             {
+                switch (avatar.ClaimRemoval())
+                {
+                    case ScenePresence.RemovalClaim.KeepHeld:
+                        // The viewer's parked circuit closed (LLClientView.CloseWorker, an ack time-out): the held avatar does not belong to it. It stays until its time, a log-off from the grid or a kick, which end its
+                        // session and come back here (ADR 0048 point 6).
+                        return;
+                    case ScenePresence.RemovalClaim.AlreadyRemoving:
+                        // Another removal of this presence has begun (the parked circuit's own close while the session's end removes it): one end, one count.
+                        return;
+                }
+            }
+            if (avatar != null)
+            {
                 isChildAgent = avatar.IsChildAgent;
                 avatar.StandUp(false, true);
             }
@@ -3873,13 +4142,14 @@ namespace Halcyon.Region.Framework.Scenes
                     "[SCENE]: Removing {0} agent {1} from region {2}",
                     (isChildAgent ? "child" : "root"), agentID, RegionInfo.RegionName);
 
-                m_sceneGraph.removeUserCount(!isChildAgent);
+                if (avatar != null)
+                    m_sceneGraph.removeUserCount(!isChildAgent);   // a second removal of the same agent (the parked circuit of a held avatar closing after its session ended) finds no presence and counts nothing again
 
                 if ((avatar != null) && (!avatar.IsBot))
                 {
-                    if (!avatar.IsChildAgent)
+                    if (RemovalLogsOff(avatar))
                     {
-                        m_sceneGridService.LogOffUser(agentID, RegionInfo.RegionID, RegionInfo.RegionHandle, avatar.AbsolutePosition, avatar.Lookat);
+                        m_sceneGridService.LogOffUser(agentID, RegionInfo.RegionID, RegionInfo.RegionHandle, avatar.LogoutPosition, avatar.Lookat, SessionToLogOff(avatar));
                     }
                     CommsManager.UserService.UnmakeLocalUser(agentID);
                 }
@@ -3999,6 +4269,8 @@ namespace Halcyon.Region.Framework.Scenes
                         //be seen by the SP. Kill it
                         m_log.DebugFormat("[SCENE]: Sending kill for {0} to {1}", localID, client.Name);
                         client.ControllingClient.SendKillObject(m_regionHandle, localID);
+                        if (part == null)
+                            client.SceneView?.ForgetDrawn(localID);
                     }
 
                 });
@@ -4210,10 +4482,27 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        private HeldSessionReports m_heldReports;
+
+        /// <summary>
+        /// What this region tells the user server about the avatars it holds (ADR 0048 points 5 and 6): <c>agent_held</c> and <c>agent_session_ended</c>. The default asks the user server through the
+        /// communications manager; a test sets its own.
+        /// </summary>
+        public HeldSessionReports HeldReports
+        {
+            get
+            {
+                return m_heldReports ??= new HeldSessionReports(
+                    (agent, session, handle, left) => CommsManager.UserService.ReportHeld(agent, session, handle, left),
+                    (agent, session, handle, message) => CommsManager.UserService.ReportHeldSessionEnded(agent, session, handle, message));
+            }
+            set { m_heldReports = value; }
+        }
+
         private ArrivalSessionCheck m_arrivalSessions;
 
         /// <summary>
-        /// The check of an arriving avatar's session against the user server (handoff brief 64 stage b, item 1). The default asks the user server through the communications manager; a test sets its own.
+        /// The check of an arriving avatar's session against the user server. The default asks the user server through the communications manager; a test sets its own.
         /// </summary>
         public ArrivalSessionCheck ArrivalSessions
         {
@@ -4228,7 +4517,14 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public virtual bool AuthenticateUser(AgentCircuitData agent, out string reason)
         {
-            return ArrivalSessions.Verify(agent.AgentID, agent.SessionID, out reason);
+            if (!ArrivalSessions.Verify(agent.AgentID, agent.SessionID, out reason))
+                return false;
+
+            // A held avatar of this agent that is not of the session that arrives is the old session's, if the user server says so (ADR 0048 point 6): a new login's viewer must not find it in the way.
+            ScenePresence holder = GetScenePresence(agent.AgentID);
+            if (holder != null && holder.IsHeld)
+                holder.NoteArrivalOfSession(agent.SessionID);
+            return true;
         }
 
         // Returns false and minZ==non-zero if avatar is not allowed at this height, otherwise min height.
@@ -4396,12 +4692,12 @@ namespace Halcyon.Region.Framework.Scenes
         {
             reason = String.Empty;
 
-            // Whatever the access-control setting: an object that comes in from another region has an owner the grid knows, or is deeded to a group (handoff brief 64 stage b, item 5).
+            // Whatever the access-control setting: an object that comes in from another region has an owner the grid knows, or is deeded to a group.
             // The region and parcel rules below are the operator's choice (StrictAccessControl); this is not.
-            if (!OwnerOfIncomingObjectIsKnown(sog, out reason))
+            if (!OwnerOfIncomingObjectIsKnown(sog, out reason, out bool lookupFailed))
             {
                 m_log.WarnFormat("[SCENE]: Object denied entry at {0}: {1}", RegionInfo.RegionName, reason);
-                reason = "The object's owner is not known to the grid.";
+                reason = lookupFailed ? "The object's owner could not be checked just now." : "The object's owner is not known to the grid.";
                 return false;
             }
 
@@ -4453,11 +4749,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Whether the owner of an object that arrived from another region is an account the user service knows (its profile, cached by the user service for a few minutes), or the group the object
-        /// is deeded to (its owner is its group). An object with no owner is not known to anyone.
+        /// is deeded to (its owner is its group). An object with no owner is not known to anyone. "Unknown" is remembered (<see cref="UnknownOwnerLifetime"/>) only when the user service said there is no such account;
+        /// a lookup that failed, timed out or could not be made is refused this time and asked again the next.
         /// </summary>
-        private bool OwnerOfIncomingObjectIsKnown(SceneObjectGroup sog, out string reason)
+        private bool OwnerOfIncomingObjectIsKnown(SceneObjectGroup sog, out string reason, out bool lookupFailed)
         {
             reason = String.Empty;
+            lookupFailed = false;
             UUID owner = sog.OwnerID;
             if (owner == UUID.Zero)
             {
@@ -4476,13 +4774,24 @@ namespace Halcyon.Region.Framework.Scenes
 
             try
             {
-                if (CommsManager.UserService.GetUserProfile(owner) != null)
+                UserProfileData profile = CommsManager.UserService.LookUpUserProfile(owner, out bool answered);
+                if (profile != null)
                     return true;
+
+                if (!answered)
+                {
+                    // The user service gave no answer (it could not be reached, or timed out): the owner is not known yet, and the object goes back to where it came from, but "unknown" is not remembered:
+                    // the next crossing of this owner's objects asks again.
+                    reason = "the owner could not be looked up";
+                    lookupFailed = true;
+                    return false;
+                }
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
-                // The user server could not be asked: not known, and the object goes back to where it came from.
+                // The user server could not be asked: not known, and the object goes back to where it came from (and the failure is not remembered either).
                 reason = "the owner could not be looked up (" + e.GetType().Name + ")";
+                lookupFailed = true;
                 return false;
             }
 
@@ -4712,6 +5021,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void HandleLogOffUserFromGrid(UUID AvatarID, UUID RegionSecret, string message)
         {
+            // a pointer this region kept for the session goes with it (ADR 0048 point 6), whether or not an avatar of it is here
+            ForwardPointers.Drop(AvatarID, RegionSecret);
+
             ScenePresence loggingOffUser = null;
             loggingOffUser = GetScenePresence(AvatarID);
             if (loggingOffUser != null)
@@ -4722,16 +5034,25 @@ namespace Halcyon.Region.Framework.Scenes
                 // Region Secret is used here in case a new sessionid overwrites an old one on the user server.
                 // Will update the user server in a few revisions to use it.
 
-                if (RegionSecret == loggingOffUser.ControllingClient.SecureSessionId || (parsedsecret && RegionSecret == localRegionSecret))
+                // The client is read once: a held avatar's stand-in ends the session at the kick, so no takeover comes in the second below, and a stand-in the viewer took over just
+                // before passes the kick and the close on to that viewer, the avatar's client when they are sent.
+                IClientAPI client = loggingOffUser.ControllingClient;
+                if (client == null)
                 {
-                    if (loggingOffUser.ControllingClient != null)   // may have been cleaned up
-                    {
-                        loggingOffUser.ControllingClient.Kick(message);
-                        // Give them a second to receive the message!
-                        Thread.Sleep(1000);
-                        if (loggingOffUser.ControllingClient != null)   // may have been cleaned up
-                            loggingOffUser.ControllingClient.Close();
-                    }
+                    // already cleaned up
+                }
+                else if (RegionSecret == client.SecureSessionId || (parsedsecret && RegionSecret == localRegionSecret))
+                {
+                    // the user server sent this: it does not need to be told the session ended (ADR 0048 point 6)
+                    loggingOffUser.NoteEndedByTheGrid();
+                    // a child presence is a circuit with a viewer behind it, which Kick leaves alone: it is told why too
+                    if (loggingOffUser.IsChildAgent && !loggingOffUser.IsHeld)
+                        client.KickEvenIfChild(message);
+                    else
+                        client.Kick(message);
+                    // Give them a second to receive the message!
+                    Thread.Sleep(1000);
+                    client.Close();
                 }
                 else
                 {
@@ -4794,14 +5115,22 @@ namespace Halcyon.Region.Framework.Scenes
                 // Not Implemented:
                 //TODO: Do we need to pass the message on to one of our neighbors?
             }
+            else
+                childAgentUpdate.ReportPrivacyAheadOfTheHandOff(PrivacyRecord.FromReport(cAgentData.ParcelPrivacy), cAgentData.RegionHandle);
 
             return true;
         }
 
-        public ChildAgentUpdate2Response IncomingChildAgentDataUpdate2(AgentData data)
+        /// <summary>
+        /// A crossing's (or a teleport's) child agent update. <paramref name="heldTimeLeft"/> is what is left of the 30 s of a held ride when the update is a held rider entry's (a duration, so that no clock has to agree);
+        /// null for an update that starts the hold with the whole of it. <paramref name="standingEntry"/> is the entry of an avatar on foot that crosses alone (ADR 0048 point 12, <see cref="IncomingHeldAvatar"/>): the
+        /// avatar is made held where it stands, with the velocity it had, and runs no provisional character and takes no forwarded controls.
+        /// </summary>
+        public ChildAgentUpdate2Response IncomingChildAgentDataUpdate2(AgentData data, TimeSpan? heldTimeLeft = null, bool standingEntry = false, ulong? firstRegion = null)
         {
             int childAgentDataUpdateStart = Environment.TickCount;
             string reason = "error";
+            bool heldSlotReserved = false;
 
             try
             {
@@ -4817,9 +5146,77 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (!SP.IsChildAgent)
                 {
+                    if (SP.IsHeld && TakeRetryOfHeldRide(SP, data))
+                    {
+                        reason = "held ride retried";
+                        return ChildAgentUpdate2Response.Ok;
+                    }
                     // Just ignore it (but no error)
                     reason = "authorized";
                     return ChildAgentUpdate2Response.Ok;
+                }
+
+                bool mayRunProvisionally = (data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.AuthorityEpoch != 0 && data.SatOnGroup == UUID.Zero && !standingEntry;
+                bool isRide = (data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.AuthorityEpoch != 0 && data.SatOnGroup != UUID.Zero;   // before the update is applied: it zeroes the seat when the seat is not here
+                // A crossing the region left cancelled before its update came is refused, a ride's as well as an avatar on foot's: the acceptance of a ride registers the rider on its seat, which nothing would undo for a crossing
+                // the region left has already rolled back (ADR 0045 point 6).
+                if ((mayRunProvisionally || isRide) && SP.IsCrossingCancelled(data.AuthorityChain, data.AuthorityEpoch, data.RegionHandle))
+                {
+                    reason = "cancelled";
+                    StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.RefusedAfterCancel);
+                    return ChildAgentUpdate2Response.AccessDenied;
+                }
+                if (isRide && GetSceneObjectPart(data.SatOnPrim) != null)
+                {
+                    // A region that holds the most held avatars it may refuses one more ride, before anything is recorded or changed: the region left bounces it (ADR 0048 point 2). The slot is taken here, in one
+                    // step with the count, and given to the presence when it is held; any other end of this update gives it back (the finally below).
+                    if (!TryReserveHeldSlot())
+                    {
+                        reason = "held cap";
+                        StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.OverCap);
+                        return ChildAgentUpdate2Response.AccessDenied;
+                    }
+                    heldSlotReserved = true;
+                }
+                if (standingEntry && data.SatOnGroup == UUID.Zero)
+                {
+                    // An avatar on foot that crosses alone is held here at once, so it takes one of the region's held slots, in one step with the count (ADR 0048 point 12).
+                    if (!TryReserveHeldSlot())
+                    {
+                        reason = "held cap";
+                        StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.OverCap);
+                        return ChildAgentUpdate2Response.AccessDenied;
+                    }
+                    heldSlotReserved = true;
+                }
+                if (mayRunProvisionally)
+                {
+                    // A region that holds the most provisional avatars it may refuses one more, before anything is recorded or changed (ADR 0045 point 7).
+                    // With as many forwarding windows open too the crossing is taken unforwarded and unacknowledged, and runs no provisional avatar: the cap holds either way.
+                    if (!SP.IsProvisionalRoot && System.Linq.Enumerable.Count(GetScenePresences(), p => p.IsProvisionalRoot) >= ProvisionalRules.PerRegion
+                        && System.Linq.Enumerable.Count(GetScenePresences(), p => p != SP && p.HasOpenIncomingControlsWindow) < ControlsForwardingRules.WindowsPerRegion)
+                    {
+                        reason = "provisional cap";
+                        StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.OverCap);
+                        return ChildAgentUpdate2Response.AccessDenied;
+                    }
+                }
+
+                if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0)
+                {
+                    // The authority epoch (ADR 0045 point 1): a crossing or teleport is taken only with an epoch higher than any this region recorded for the avatar, and is recorded with its sender.
+                    // An update with no epoch (0) is from a region of the previous minor: a crossing of today's kind, never compared with what is held, and the chain of epochs ends (ADR 0047 point 7).
+                    switch (SP.Authority.TryAccept(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle))
+                    {
+                        case EpochDecision.Stale:
+                            reason = "stale epoch";
+                            StatsReporter?.Measurements.EpochWasRefused();
+                            m_log.WarnFormat("[SCENE]: A child agent update of {0} in {1} refused: epoch {2} is not higher than the one held", data.AgentID, RegionInfo.RegionName, data.AuthorityEpoch);
+                            return ChildAgentUpdate2Response.AccessDenied;
+                        case EpochDecision.Accepted:
+                            data.AuthorityEpochTaken = true;
+                            break;
+                    }
                 }
 
                 if (!AuthorizeUserInRegion(data.AgentID, SP.Firstname, SP.Lastname, null, out reason))
@@ -4830,9 +5227,16 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (data.SatOnGroup == UUID.Zero)
                 {
-                    // In this case, data.Position is good.
-                    ILandObject land = LandChannel.GetLandObject(data.Position.X, data.Position.Y);
-                    if (!AuthorizeUserInParcel(data.AgentID, SP.Firstname, SP.Lastname, land, data.Position, out reason))
+                    // In this case, data.Position is good. It may be outside 0 to 256 (a standing rider's, up to the reach past the line: ADR 0050), where no parcel is found and the check would read "no parcel" as "allowed":
+                    // the check is made at the position clamped into the region, so the parcel at the edge answers for it.
+                    Vector3 parcelCheckPosition = data.Position;
+                    // An avatar that arrives on its ride (ADR 0050 point 6) is put where the ride is now: that is the position that is checked, not the one the message carried, which is the sender's. Only a crossing carries a ride:
+                    // a teleport's update may have the fields (the packing of an update does), and a ride of the same id in this region is not what a teleport lands on.
+                    if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.StandingOnGroup != UUID.Zero && ScenePresence.TryPlaceOnRide(this, data.StandingOnGroup, data.StandingOffset, out Vector3 placedOnRide, out UUID _))
+                        parcelCheckPosition = placedOnRide;
+                    Util.ForceValidRegionXY(ref parcelCheckPosition);
+                    ILandObject land = LandChannel.GetLandObject(parcelCheckPosition.X, parcelCheckPosition.Y);
+                    if (!AuthorizeUserInParcel(data.AgentID, SP.Firstname, SP.Lastname, land, parcelCheckPosition, out reason))
                     {
                         SP.ControllingClient.SendAlertMessage("Could not enter region '" + RegionInfo.RegionName + "': " + reason);
                         return ChildAgentUpdate2Response.AccessDenied;
@@ -4842,11 +5246,52 @@ namespace Halcyon.Region.Framework.Scenes
                 // Vector3 pos = GetSceneObjectPart(data.SatOnPrim).AbsolutePosition + data.SatOnPrimOffset;
 
                 reason = "authorized";
+
+                // A character of an earlier crossing is not this update's: a teleport, a crossing of today's kind and a crossing that runs no provisional avatar all end it first, before the update's position is written (the
+                // character's pose would be copied over it). Only the provisional crossing's own update (a retry with a higher epoch included) keeps it, and replaces it below.
+                if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0 && !(mayRunProvisionally && data.AuthorityEpochTaken))
+                {
+                    SP.CancelProvisionalRoot(ProvisionalOutcome.Cancelled);
+                    SP.StopWatchingArrival();
+                }
                 SP.ChildAgentDataUpdate2(data);
 
                 if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0)
                 {
+                    // The region left forwards the viewer's controls for a few seconds; this region takes them only for the epoch it has just taken (ADR 0045 point 3).
+                    if (data.AuthorityEpochTaken && standingEntry)
+                        SP.CloseIncomingControlsWindow();   // no input reaches a held avatar on foot (ADR 0048 point 12): the region left's forwarded controls are not taken for it
+                    else if (data.AuthorityEpochTaken)
+                    {
+                        // Over the cap no window opens, and the epoch is then not acknowledged either: the region left forwards nothing, as for a region of the previous minor, instead of sending messages for a window that is not there.
+                        if (!SP.OpenIncomingControlsWindow(data.AuthorityEpoch, heldSlotReserved))
+                            data.AuthorityEpochTaken = false;
+                    }
+                    else
+                        SP.CloseIncomingControlsWindow();   // a crossing of today's kind: the window of an earlier crossing, if any, is not this one's
+
+                    // From the acceptance the region simulates the avatar itself (ADR 0045 point 2). Only for a crossing whose epoch was acknowledged: the region left sends a cancel or asks the state of an acknowledged crossing only,
+                    // and one that is not told would roll back as ever while a character ran here (ADR 0047 point 7).
+                    bool running = data.AuthorityEpochTaken && mayRunProvisionally && SP.BeginProvisionalRoot(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle);
+                    if (!running)
+                        SP.CancelProvisionalRoot(ProvisionalOutcome.Cancelled);   // an earlier crossing's character is not this one's
+
+                    // An acknowledged crossing that runs no avatar here (a seated one, a bot, no physics) is asked about by the region left all the same, and answered provisional until it is a root: it has the same time-out and
+                    // tombstone as one that does, so that the region left is told unknown in the end and rolls back as a 10.0.x region did (ADR 0045 point 6).
+                    if (data.AuthorityEpochTaken && !running)
+                        SP.WatchArrival(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle);
+                    else
+                        SP.StopWatchingArrival();
+
                     SP.CrossingAcceptedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+
+                    // A rider of a vehicle that is already here (the object crossed first) is held from now (ADR 0048 point 3): a root of this region, seated and shown to the other viewers, with the region's stand-in as its
+                    // client and the viewer's circuit parked until the viewer takes it over; the object's scripts are told, so that the controls the region left forwards reach the one that took them. Only for the
+                    // crossing whose epoch was acknowledged, which the region left cancels and asks about: a crossing that is not acknowledged is the 10.0.x crossing, and the root does it all at the viewer's arrival.
+                    if (data.AuthorityEpochTaken && data.SatOnGroup != UUID.Zero && heldSlotReserved && SP.BeginHeld(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle, slotReserved: true, timeLeft: heldTimeLeft, firstRegion: firstRegion))
+                        heldSlotReserved = false;   // the presence owns the slot now
+                    else if (data.AuthorityEpochTaken && standingEntry && data.SatOnGroup == UUID.Zero && heldSlotReserved && SP.BeginHeldStanding(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle, slotReserved: true, timeLeft: heldTimeLeft, firstRegion: firstRegion))
+                        heldSlotReserved = false;
                     CrossingTimer.RecordPhase(StatsReporter?.Measurements, data.SatOnGroup == UUID.Zero ? CrossingKind.Avatar : CrossingKind.AvatarSeated,
                         data.AgentID, CrossingPhase.Receive, TimeSpan.FromMilliseconds(Environment.TickCount - childAgentDataUpdateStart));
                 }
@@ -4859,8 +5304,342 @@ namespace Halcyon.Region.Framework.Scenes
             }
             finally
             {
+                if (heldSlotReserved)
+                    ReleaseHeldSlot();
                 m_log.DebugFormat("[SCENE]: IncomingChildAgentDataUpdate {0} ms: {1}", Environment.TickCount - childAgentDataUpdateStart, reason);
             }
+        }
+
+        /// <summary>
+        /// The update of a ride whose avatar is held here, tried again by the region left with a higher epoch (its first answer was lost): the epoch is taken and acknowledged and the forwarding window opened for it,
+        /// the hold is kept as it is, with its first deadline (ADR 0048 point 6), and the release is sent again. Nothing of the update is applied: the held avatar is the ride's. Returns false when the update is not a
+        /// retry of the held ride (another sender, chain or seat, not a crossing, a stale epoch), which is then ignored as any update of a root is.
+        /// </summary>
+        private bool TakeRetryOfHeldRide(ScenePresence SP, AgentData data)
+        {
+            if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) == 0 || data.AuthorityEpoch == 0 || data.SatOnGroup == UUID.Zero || data.AuthorityChain != SP.Authority.Chain
+                || SP.Authority.Read(out ulong sender) >= data.AuthorityEpoch || sender != data.RegionHandle || !SP.IsRetryOfHeld(data.AuthorityChain, data.RegionHandle, data.SatOnPrim))
+                return false;
+            if (SP.Authority.TryAccept(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle) != EpochDecision.Accepted || !SP.RenewHeld(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle, data.SatOnPrim))
+                return false;
+
+            // Acknowledged even when no window can open: the avatar is a root here, and a region left that was not told it took would roll back as 10.0.x did (two roots).
+            data.AuthorityEpochTaken = true;
+            SP.OpenIncomingControlsWindow(data.AuthorityEpoch, ride: true);
+            SP.ExpectRelease(data.RegionHandle, data.CallbackURI);
+            Util.FireAndForget((o) => SP.ConfirmHandoff(false));
+            m_log.InfoFormat("[CROSSING]: {0} held ride tried again by region {1} (epoch {2}): the hold is kept", data.AgentID, data.RegionHandle, data.AuthorityEpoch);
+            return true;
+        }
+
+        /// <summary>
+        /// A message from the region an avatar has just crossed out of: the viewer's controls, forwarded (ADR 0045 points 3, 4 and 8). The grid key and the size were checked before this is called.
+        /// The sender must be a region the grid has registered near this one; the avatar must be here with the epoch of that sender's crossing; and the window must be open (<see cref="ScenePresence.AcceptForwardedControls"/>).
+        /// What came of it is counted and returned; <see cref="ControlsOutcomes"/> gives the HTTP status.
+        /// </summary>
+        public ControlsOutcome IncomingForwardedControls(UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)
+        {
+            long arrivedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            ControlsOutcome outcome = ForwardedControlsOutcome(agentId, message, arrivedAt);
+            StatsReporter?.Measurements.ControlsCounted(ControlsDirection.Received, outcome);
+            return outcome;
+        }
+
+        private ControlsOutcome ForwardedControlsOutcome(UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message, long arrivedAt)
+        {
+            if (message == null)
+                return ControlsOutcome.Malformed;
+
+            // The sender is a region the grid has registered near this one, and not this region itself: the grid's record, never an address from the message.
+            if (message.SenderRegion == RegionInfo.RegionHandle || !IsRegisteredNeighbour(message.SenderRegion))
+                return ControlsOutcome.UnknownSender;
+
+            ScenePresence presence = GetScenePresence(agentId);
+            if (presence == null || presence.PassedOn)
+            {
+                // An avatar this region passed on is not here: its forward pointer relays what the region left forwards, to the region the avatar went on to (ADR 0048 point 4).
+                ForwardPointer pointer = ForwardPointers.Find(agentId);
+                if (pointer != null)
+                    return RelayForwardedControls(pointer, message);
+            }
+            if (presence == null)
+                return ControlsOutcome.NotAuthority;
+
+            return presence.AcceptForwardedControls(message, arrivedAt);
+        }
+
+        /// <summary>
+        /// A forwarded message for an avatar this region passed on: checked as the region entered checks it (the sender and the epoch this region took of the ride, a window of the hold's length, the sequence and the rate), then
+        /// sent on, in order, as this region's own message (its own sequence and the epoch it sent with the avatar) one region deeper. At <see cref="Halcyon.Framework.Communications.Messages.AuthorityEpoch.MaxChainDepth"/> regions
+        /// the relay ends. The answer of the region after it ends the relay, and what ended it is this region's answer (<c>409</c> "direct" when the viewer's own updates are there, "closed" for the rest, a 10.0.x region included).
+        /// </summary>
+        private ControlsOutcome RelayForwardedControls(ForwardPointer pointer, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)
+        {
+            if (message.Epoch != 0 && message.Epoch < pointer.ReceivedEpoch)
+                return ControlsOutcome.StaleEpoch;
+            if (message.Epoch == 0 || message.Epoch != pointer.ReceivedEpoch || message.SenderRegion != pointer.ReceivedFrom)
+                return ControlsOutcome.NotAuthority;
+            if (message.Hops >= (uint)Halcyon.Framework.Communications.Messages.AuthorityEpoch.MaxChainDepth)
+                return ControlsOutcome.WindowClosed;
+
+            if (pointer.Incoming == null)
+                return ControlsOutcome.WindowClosed;   // no window was open when the avatar went on (an avatar on foot that went on alone takes none: ADR 0048 point 12): no relay is made for nothing
+
+            ControlsForwardingWindow relay;
+            lock (pointer)
+            {
+                relay = pointer.Relay;
+                if (relay == null)
+                {
+                    SimpleRegionInfo next = ResolveRegisteredRegion(pointer.NextHandle);
+                    if (next == null)
+                        return ControlsOutcome.WindowClosed;
+                    UUID agent = pointer.AgentId;
+                    long left = Math.Max(1L, pointer.ExpiresAt - ForwardPointers.Clock());
+                    relay = new ControlsForwardingWindow(agent, RegionInfo.RegionHandle, pointer.SentEpoch, 0, forward => SendForwardedControls(next, agent, forward),
+                        StatsReporter?.Measurements, null, TimeSpan.FromMilliseconds(left));
+                    pointer.Relay = relay;
+                    relay.Start();
+                }
+            }
+            if (!relay.IsOpen)
+                return relay.EndedWith == ControlsOutcome.Direct ? ControlsOutcome.Direct : ControlsOutcome.WindowClosed;
+
+            IncomingControlsWindow incoming = pointer.Incoming;
+            if (incoming == null)
+                return ControlsOutcome.WindowClosed;
+            return incoming.Admit(message.Sequence, Environment.TickCount64, () =>
+            {
+                relay.Offer(new ControlsSnapshot
+                {
+                    ControlFlags = message.ControlFlags,
+                    BodyRotation = message.BodyRotation,
+                    HeadRotation = message.HeadRotation,
+                    CameraCenter = message.CameraCenter,
+                    CameraAtAxis = message.CameraAtAxis,
+                    CameraLeftAxis = message.CameraLeftAxis,
+                    CameraUpAxis = message.CameraUpAxis,
+                    Far = message.Far,
+                    ReceivedAt = System.Diagnostics.Stopwatch.GetTimestamp() - (long)(Math.Max(0f, message.AgeMilliseconds) * System.Diagnostics.Stopwatch.Frequency / 1000f),
+                    Hops = message.Hops + 1,
+                    GameControl = message.GameControl?.ToState(),   // the controller state travels along the pointers with the keys, as it came (ADR scripting/0009 point 7.6)
+                });
+            });
+        }
+
+        /// <summary>
+        /// A cancel from the region an avatar crossed out of (ADR 0045 point 6): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which <paramref name="sender"/> sent, is taken back.
+        /// The grid key, the size and the shape of the path were checked before this is called. The sender must be a registered neighbour and, for a crossing this region holds, the region that sent it.
+        /// </summary>
+        public CrossingAnswer IncomingCrossingCancel(UUID agentId, ulong sender, ulong chain, uint epoch)
+        {
+            CrossingAnswer answer = CrossingAnswerFor(agentId, sender, chain, epoch, cancel: true);
+            StatsReporter?.Measurements.AuthorityMessageCounted(CrossingMessageKind.Cancel, ControlsDirection.Received, answer);
+            return answer;
+        }
+
+        /// <summary>The state of a crossing, asked by the region left when its release did not come (ADR 0045 point 6): <c>provisional</c>, <c>root</c> or <c>unknown</c>; the same checks as a cancel.</summary>
+        public CrossingAnswer IncomingCrossingQuery(UUID agentId, ulong sender, ulong chain, uint epoch)
+        {
+            CrossingAnswer answer = CrossingAnswerFor(agentId, sender, chain, epoch, cancel: false);
+            StatsReporter?.Measurements.AuthorityMessageCounted(CrossingMessageKind.Query, ControlsDirection.Received, answer);
+            return answer;
+        }
+
+        private CrossingAnswer CrossingAnswerFor(UUID agentId, ulong sender, ulong chain, uint epoch, bool cancel)
+        {
+            if (epoch == 0 || chain == 0 || sender == RegionInfo.RegionHandle || !IsRegisteredNeighbour(sender))
+                return CrossingAnswer.Refused;
+
+            ScenePresence presence = GetScenePresence(agentId);
+            if (presence == null)
+            {
+                // nothing is recorded for an avatar this region has no presence of; but a crossing it took, whose avatar has gone on and closed the presence here (a teleport), is remembered: never "unknown" for that
+                if (cancel)
+                    return CrossingAnswer.Nothing;
+                return TakenCrossings.Took(agentId, sender, chain, epoch) ? CrossingAnswer.Superseded : CrossingAnswer.Unknown;
+            }
+
+            return cancel ? presence.CancelCrossing(sender, chain, epoch) : presence.QueryCrossing(sender, chain, epoch);
+        }
+
+        /// <summary>A neighbour this region already knows, or one the grid's record names (<see cref="RegisteredRegions"/>); a handle the grid does not know is none.</summary>
+        private bool IsRegisteredNeighbour(ulong handle)
+        {
+            SurroundingRegionManager neighbours = SurroundingRegions;
+            if (neighbours == null)
+                return false;
+            if (neighbours.GetKnownNeighborByHandle(handle) != null)
+                return true;
+            RegisteredRegions registered = neighbours.Registered;
+            return registered != null && registered.Resolve(handle, registered.Now()) != null;
+        }
+
+        /// <summary>The crossings this region took whose avatar became a root here, remembered after the avatar has gone on or its presence has closed (<see cref="CrossingAnswer.Superseded"/>).</summary>
+        internal readonly TakenCrossings TakenCrossings = new TakenCrossings();
+
+        /// <summary>Replaces how a cancel or a query of a crossing is sent (tests: the scene of a test has no module for it).</summary>
+        internal Func<CrossingMessageKind, SimpleRegionInfo, UUID, ulong, ulong, uint, System.Threading.Tasks.Task<(int Status, string Word)>> CrossingMessageSender;
+
+        /// <summary>
+        /// Sends a cancel or a query of a crossing this region began to the region entered, which has said it took the crossing's epoch, and returns what it answered: <see cref="CrossingAnswer.Unreachable"/> for no answer
+        /// that message can have. Counted by that answer (<c>halcyon.region.crossing.authority_messages</c>).
+        /// </summary>
+        internal async System.Threading.Tasks.Task<CrossingAnswer> SendCrossingMessageAsync(CrossingMessageKind kind, SimpleRegionInfo target, UUID agentId, ulong chain, uint epoch)
+        {
+            (int Status, string Word) reply = (0, null);
+            try
+            {
+                if (CrossingMessageSender != null)
+                    reply = await CrossingMessageSender(kind, target, agentId, RegionInfo.RegionHandle, chain, epoch).ConfigureAwait(false);
+                else if (m_interregionCommsOut != null)
+                    reply = await m_interregionCommsOut.SendCrossingMessage(kind, target, agentId, RegionInfo.RegionHandle, chain, epoch).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[CROSSING]: {0} of the crossing of {1} to {2} failed ({3})", CrossingAuthorityNames.Of(kind), agentId, target.RegionHandle, ex.GetType().Name);
+            }
+
+            CrossingAnswer answer = CrossingAuthorityNames.Read(kind, reply.Status, reply.Word);
+            StatsReporter?.Measurements.AuthorityMessageCounted(kind, ControlsDirection.Sent, answer);
+            return answer;
+        }
+
+        /// <summary>The forward pointers of the held avatars this region passed on (ADR 0048 point 4).</summary>
+        internal readonly ForwardPointers ForwardPointers = new ForwardPointers();
+
+        /// <summary>
+        /// The rider query (ADR 0048 point 4): where is the rider of <paramref name="sessionId"/>? <see cref="RiderAnswer.HeldHere"/> when the avatar is here (held, or a root with its viewer), <c>passed</c> with the region that holds it
+        /// and the capability path that region registered when this region only has a pointer and the next region says so, <c>none</c> when this region holds nothing of that session, <c>unknown</c> when it could not ask on.
+        /// <paramref name="hops"/> is how many regions the question has been through: at <see cref="AuthorityEpoch.MaxChainDepth"/> it is not asked on.
+        /// </summary>
+        public RiderAnswer IncomingRiderQuery(UUID agentId, UUID sessionId, int hops)
+        {
+            ScenePresence presence = GetScenePresence(agentId);
+            if (presence != null && presence.IsRiderOfSession(sessionId))
+                return RiderAnswer.HeldHere;
+
+            ForwardPointer pointer = ForwardPointers.Find(agentId, sessionId);
+            if (pointer == null)
+                return RiderAnswer.NotHere;
+            if (hops >= Halcyon.Framework.Communications.Messages.AuthorityEpoch.MaxChainDepth)
+                return RiderAnswer.NoAnswer;
+
+            RiderAnswer next = WaitFor(AskWhereTheRiderIs(pointer.NextHandle, agentId, sessionId, hops + 1));
+            switch (next.Where)
+            {
+                case RiderWhere.Held:
+                    return RiderAnswer.PassedTo(pointer.NextHandle, pointer.NextPath);
+                case RiderWhere.Passed:
+                    return next;
+                case RiderWhere.None:
+                    return RiderAnswer.NotHere;
+                default:
+                    return RiderAnswer.NoAnswer;
+            }
+        }
+
+        private static RiderAnswer WaitFor(System.Threading.Tasks.Task<RiderAnswer> asking)
+        {
+            try
+            {
+                return asking.GetAwaiter().GetResult();
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                return RiderAnswer.NoAnswer;
+            }
+        }
+
+        /// <summary>Replaces how the rider query is sent (tests).</summary>
+        internal Func<ulong, UUID, UUID, int, System.Threading.Tasks.Task<(int Status, string Body)>> RiderQuerySender;
+
+        /// <summary>
+        /// Asks the region <paramref name="regionHandle"/> where the rider of this session is (ADR 0048 point 4): the grid's record of the region is called, never an address from a message. <see cref="RiderAnswer.NoAnswer"/>
+        /// when the region cannot be found, does not answer in <see cref="HeldRules.QueryBound"/>, or answers something that is not an answer.
+        /// </summary>
+        internal async System.Threading.Tasks.Task<RiderAnswer> AskWhereTheRiderIs(ulong regionHandle, UUID agentId, UUID sessionId, int hops)
+        {
+            try
+            {
+                System.Threading.Tasks.Task<(int Status, string Body)> call;
+                Func<ulong, UUID, UUID, int, System.Threading.Tasks.Task<(int Status, string Body)>> sender = RiderQuerySender;
+                if (sender != null)
+                    call = sender(regionHandle, agentId, sessionId, hops);
+                else
+                {
+                    IInterregionCommsOut comms = m_interregionCommsOut;
+                    SimpleRegionInfo region = comms == null ? null : ResolveRegisteredRegion(regionHandle);
+                    if (region == null)
+                        return RiderAnswer.NoAnswer;
+                    call = comms.SendRiderQuery(region, agentId, sessionId, hops);
+                }
+
+                System.Threading.Tasks.Task finished = await System.Threading.Tasks.Task.WhenAny(call, System.Threading.Tasks.Task.Delay(HeldRules.QueryBound)).ConfigureAwait(false);
+                if (finished != call)
+                    return RiderAnswer.NoAnswer;
+                (int status, string body) = await call.ConfigureAwait(false);
+                return RiderAnswer.Read(status, body);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.DebugFormat("[CROSSING]: the rider query to region {0} failed ({1})", regionHandle, e.GetType().Name);
+                return RiderAnswer.NoAnswer;
+            }
+        }
+
+        /// <summary>
+        /// The viewer of a held avatar this region passed on arrived (ADR 0048 point 4): sends it, with <c>TeleportFinish</c>, to the region that holds its avatar now. The next region of the pointer is asked where the
+        /// rider is; <c>held</c> sends the viewer there, <c>passed</c> sends it to the holder the answer names, <c>none</c> sends nothing (the rider is not held anywhere) and no answer sends it to the next region of the pointer,
+        /// which does the same when the viewer arrives. The address is the grid's record of the region, never one from a message.
+        /// </summary>
+        internal async System.Threading.Tasks.Task RedirectViewerAlongPointer(ForwardPointer pointer)
+        {
+            RiderAnswer answer = await AskWhereTheRiderIs(pointer.NextHandle, pointer.AgentId, pointer.SessionId, 1).ConfigureAwait(false);
+            ulong handle;
+            string path;
+            switch (answer.Where)
+            {
+                case RiderWhere.None:
+                    m_log.InfoFormat("[CROSSING]: {0} arrived at {1}, whose pointer leads to region {2}, which holds nothing of it: nothing is sent", pointer.AgentId, RegionInfo.RegionName, pointer.NextHandle);
+                    return;
+                case RiderWhere.Passed:
+                    handle = answer.Handle;
+                    path = answer.Path;
+                    break;
+                default:
+                    handle = pointer.NextHandle;
+                    path = pointer.NextPath;
+                    break;
+            }
+
+            SimpleRegionInfo target = ResolveRegisteredRegion(handle);
+            IEventQueue queue = RequestModuleInterface<IEventQueue>();
+            if (target == null || queue == null || string.IsNullOrEmpty(path))
+            {
+                m_log.WarnFormat("[CROSSING]: {0} could not be sent on to region {1}: no record of it, or no event queue", pointer.AgentId, handle);
+                return;
+            }
+            // simAccess and the location id as a teleport's destination is told (SendAvatarState); the flags say nothing but that it is a teleport the region asked for.
+            if (!queue.TeleportFinishEvent(handle, 13, target.ExternalEndPoint, 4, (uint)TeleportFlags.ViaLocation, target.SeedCapabilityUrl(path), pointer.AgentId))
+                m_log.WarnFormat("[CROSSING]: {0} could not be sent on to region {1}: the event was not queued", pointer.AgentId, handle);
+            else
+                m_log.InfoFormat("[CROSSING]: {0} arrived at {1} after its avatar went on: sent on to region {2}", pointer.AgentId, RegionInfo.RegionName, handle);
+        }
+
+        /// <summary>Replaces how forwarded controls are sent (tests: the scene of a test has no module for it).</summary>
+        internal Func<SimpleRegionInfo, UUID, Halcyon.Framework.Communications.Messages.ControlsForwardMessage, System.Threading.Tasks.Task<(int Status, string Word)>> ForwardedControlsSender;
+
+        /// <summary>Sends the viewer's controls on to the region an avatar crossed into: the status and the one word of its answer, 0 for none (<see cref="ControlsForwardingWindow"/>).</summary>
+        internal System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo target, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)
+        {
+            if (ForwardedControlsSender != null)
+                return ForwardedControlsSender(target, agentId, message);
+
+            IInterregionCommsOut comms = m_interregionCommsOut;
+            if (comms == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+            return comms.SendForwardedControls(target, agentId, message);
         }
 
         /// <summary>
@@ -4886,7 +5665,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The grid server's record of a region this one is allowed to call: a neighbour this region knows (from the grid, or from a message about a region the grid registered), else what the grid
-        /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region (handoff brief 64 stage b, items 2 and 4).
+        /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region.
         /// </summary>
         public SimpleRegionInfo ResolveRegisteredRegion(ulong regionHandle)
         {
@@ -4913,11 +5692,11 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Tells the region the avatar came from that the viewer has contacted this one. The call goes to the address <b>this region</b> resolves for the departing region (the grid's record of
-        /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (handoff brief 64 stage b, item 2: a forged
-        /// callback address was a way to make this region send its grid key to any host). <paramref name="remembered"/> is the record this region resolved for the departing region when the avatar
+        /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (a forged
+        /// callback address would be a way to make this region send its grid key to any host). <paramref name="remembered"/> is the record this region resolved for the departing region when the avatar
         /// arrived (a known neighbour's, or the grid's answer); it is used first. A departing region that cannot be resolved now (the grid server does not answer) is tried again every
         /// <see cref="ReleaseRetryInterval"/> for <see cref="ReleaseRetryWindow"/>, in the background, because the departing region rolls the crossing back if the call has not come in 10 s while the
-        /// viewer is already here (review of brief 64b, item 4). A region that cannot be resolved at all is never called.
+        /// viewer is already here. A region that cannot be resolved at all is never called.
         /// </summary>
         public void SendReleaseAgent(ulong regionHandle, UUID id, string uri, SimpleRegionInfo remembered = null)
         {
@@ -4994,7 +5773,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// A close that came over the wire (<c>DELETE /agent/&lt;id&gt;/&lt;handle&gt;/</c>): another region telling this one to drop the child agent it holds for an avatar who logged out or went
         /// out of view. It closes <b>a child agent only</b>. A root agent is never closed by another region's call (a teleport or crossing ends with the release call, which acts on an avatar in transit
-        /// and closes nothing), so a call that names one is refused and changes nothing: the key holder who sent it could otherwise remove any avatar from any region (handoff brief 64 follow-up).
+        /// and closes nothing), so a call that names one is refused and changes nothing: the key holder who sent it could otherwise remove any avatar from any region.
         /// Regions of one process call <see cref="IncomingCloseAgent"/>, which the process trusts.
         /// </summary>
         public RemoteCloseResult IncomingCloseAgentFromRemote(UUID agentID)
@@ -5145,9 +5924,10 @@ namespace Halcyon.Region.Framework.Scenes
         public void RequestTeleportToLocation(ScenePresence avatar, ulong regionHandle, Vector3 position,
                                                       Vector3 lookAt, LibreMetaverse.TeleportFlags teleportFlags)
         {
-            if (avatar.IsInTransit || avatar.IsChildAgent)
+            if (avatar.IsInTransit || avatar.IsChildAgent || avatar.IsHeld)
             {
-                m_log.DebugFormat("[SCENE COMMUNICATION SERVICE]: RequestTeleportToLocation cannot teleport {0} [{1}], not in region.", avatar.Name, avatar.UUID);
+                // A held avatar has no viewer here to send the teleport to (ADR 0048 point 2): a script's or a god's teleport of it is refused, as for a child.
+                m_log.DebugFormat("[SCENE COMMUNICATION SERVICE]: RequestTeleportToLocation cannot teleport {0} [{1}], not in region or held.", avatar.Name, avatar.UUID);
                 return;
             }
             if (!Permissions.CanTeleport(avatar.UUID))
@@ -5227,7 +6007,7 @@ namespace Halcyon.Region.Framework.Scenes
                             //Randomly put the user at one of the spawn points
                             set = true;
                             int spawnIndex = Util.RandomClass.Next(0, telehub.SpawnPos.Count);
-                            position = telehub.SpawnPos[spawnIndex];
+                            position = telehub.SpawnRegionPosition(telehub.SpawnPos[spawnIndex]);   // the stored offset is from the telehub, in the world frame
                         }
                     }
                 }
@@ -5362,8 +6142,12 @@ namespace Halcyon.Region.Framework.Scenes
             return m_transitController.TryBeginTransit(args);
         }
 
+        /// <summary>Tests only: sees every child agent update this region sends its neighbours.</summary>
+        internal Action<AgentPosition, ScenePresence> OutgoingChildAgentUpdateForTest;
+
         public void SendOutChildAgentUpdates(AgentPosition cadu, ScenePresence presence)
         {
+            OutgoingChildAgentUpdateForTest?.Invoke(cadu, presence);
             m_sceneGridService.SendChildAgentDataUpdate(cadu, presence);
         }
 
@@ -5788,6 +6572,317 @@ namespace Halcyon.Region.Framework.Scenes
             m_sceneGraph.ForEachClient(action);
         }
 
+        /// <summary>
+        /// Every viewer circuit the region keeps: each presence's client and the parked client of a held avatar (ADR 0048 point 3). The UDP server's outgoing loop goes over these, so that a parked circuit still gets its
+        /// acknowledgements, resends and pings and stays open; <see cref="ForEachClient"/> is the presences' own clients, for what is sent to "the avatar's client".
+        /// </summary>
+        public void ForEachClientCircuit(Action<IClientAPI> action)
+        {
+            m_sceneGraph.ForEachClientCircuit(action);
+        }
+
+        /// <summary>How many held avatars the region has room taken for (ADR 0048 point 2: at most <see cref="HeldRules.PerRegion"/>).</summary>
+        internal int HeldSlotsInUse
+        {
+            get { return Volatile.Read(ref m_heldSlots); }
+        }
+
+        private int m_heldSlots;
+
+        /// <summary>Takes one of the region's held slots, or returns false when all <see cref="HeldRules.PerRegion"/> are taken: the count and the taking are one step, so two rides at once cannot both take the last.</summary>
+        internal bool TryReserveHeldSlot()
+        {
+            if (Interlocked.Increment(ref m_heldSlots) <= HeldRules.PerRegion)
+                return true;
+            Interlocked.Decrement(ref m_heldSlots);
+            return false;
+        }
+
+        /// <summary>Tests only: the region's way out to the other regions, as the module loader would have set it.</summary>
+        internal void SetInterregionCommsForTest(IInterregionCommsOut comms)
+        {
+            m_interregionCommsOut = comms;
+        }
+
+        /// <summary>
+        /// Tests only: makes the presence a held rider entry brings to this region (ADR 0048 point 3) in place of the production path (<see cref="NewUserConnection"/> and <see cref="AddNewClient"/>), which needs the
+        /// region's capabilities module. Given the entry and the region's stand-in for it, returns the presence it made (a child, in the scene), or null.
+        /// </summary>
+        internal Func<HeldRiderEntry, HeldClient, ScenePresence> HeldPresenceFactory;
+
+        /// <summary>
+        /// The held riders that came with the object <paramref name="group"/> (ADR 0048 point 3): each entry becomes a held avatar of this region, or is not taken, and the ones taken are put in
+        /// <paramref name="carriage"/>'s <c>Taken</c> (the answer the sender reads). Called after the object is in the scene, whose <c>AvatarsToExpect</c> counts the entries: an entry that is not taken is counted down
+        /// here, and the vehicle's scripts get <c>changed(CHANGED_REGION)</c> when it was the last one expected, as they do when the last rider is held.
+        /// </summary>
+        internal void TakeHeldRiders(SceneObjectGroup group, HeldRiderCarriage carriage)
+        {
+            int index = 0;
+            foreach (HeldRiderEntry entry in carriage.Entries)
+            {
+                if (index++ >= HeldRules.PerRegion)
+                    break;
+
+                bool taken = false;
+                try
+                {
+                    taken = TakeHeldRider(group, entry, out string capsPath);
+                    if (taken && !String.IsNullOrEmpty(capsPath))
+                        carriage.Paths[entry.AgentId] = capsPath;
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    m_log.WarnFormat("[CROSSING]: the held rider {0} of {1} was not taken in {2}: {3}", entry.AgentId, group.UUID, RegionInfo.RegionName, e.Message);
+                }
+
+                if (taken)
+                    carriage.Taken.Add(entry.AgentId);
+                else if (group.RidingAvatarArrivedFromOtherSim() == 0)
+                    group.TriggerScriptChangedEvent(Changed.REGION);
+            }
+        }
+
+        /// <summary>
+        /// One held rider entry (ADR 0048 point 3, "What C does"): the avatar is made a root of this region on its seat, with the region's stand-in for a client, its attachments rezzed and the vehicle's scripts told,
+        /// through the same acceptance a ride's child agent update goes through (the epoch, the region's rules for the avatar, the cap on held avatars). If the region already has a child presence of the viewer (it is a
+        /// neighbour of the viewer's region) that presence is the one that is held and its circuit is parked; otherwise the presence is new, made with the entry's circuit data and the stand-in.
+        /// </summary>
+        private bool TakeHeldRider(SceneObjectGroup group, HeldRiderEntry entry, out string capsPath)
+        {
+            capsPath = null;
+            // What is left of the 30 s now: the time the entry has been on its way here (its preparation, the object's own crossing and what this region did before it) is not left (ADR 0048 point 6).
+            TimeSpan timeLeft = entry.Remaining();
+            if (timeLeft <= TimeSpan.Zero || entry.State == null || entry.Circuit == null)
+                return false;   // an entry with no time left is refused
+            if (entry.State.SatOnPrim != entry.SeatPart || group.GetChildPart(entry.SeatPart) == null)
+                return false;   // the seat is not on this object
+
+            ScenePresence presence = GetScenePresence(entry.AgentId);
+            bool made = false;
+            if (presence != null && !presence.IsChildAgent)
+            {
+                m_log.WarnFormat("[CROSSING]: the held rider {0} was not taken in {1}: the avatar is a root here already", entry.AgentId, RegionInfo.RegionName);
+                return false;
+            }
+            if (presence == null)
+            {
+                presence = MakePresenceForHeldRider(entry, group);
+                if (presence == null)
+                    return false;
+                made = true;
+            }
+
+            ChildAgentUpdate2Response response = IncomingChildAgentDataUpdate2(entry.State, timeLeft, firstRegion: entry.FirstRegion);
+            if (response == ChildAgentUpdate2Response.Ok && presence.IsHeld)
+            {
+                HeldClient standIn = presence.ControllingClient as HeldClient;
+                if (standIn != null)
+                {
+                    foreach (GridInstantMessage im in entry.Messages)
+                        standIn.SendInstantMessage(im);
+                }
+                // The path this region registered for the viewer: the entry's, or a child of the viewer's own that this region already had (it is a neighbour of the viewer's region). The sender tells the viewer's
+                // earlier regions that one, so that a redirect names a path this region has.
+                capsPath = presence.RegisteredCapsPath;
+                return true;
+            }
+
+            m_log.InfoFormat("[CROSSING]: the held rider {0} was not taken in {1} ({2})", entry.AgentId, RegionInfo.RegionName, response);
+            if (made)
+                RemoveClient(entry.AgentId);   // a presence this entry made, with no viewer's circuit to keep
+            else
+                presence.RestoreForgottenPointer();   // the avatar is where its pointer said
+            return false;
+        }
+
+        /// <summary>The child presence of a held rider's entry in a region that has none of the viewer: its circuit is registered as expected (<see cref="NewUserConnection"/>, as a teleport's destination does), its client is the region's stand-in, and the presence is made as the path a bot's is.</summary>
+        private ScenePresence MakePresenceForHeldRider(HeldRiderEntry entry, SceneObjectGroup group)
+        {
+            AgentCircuitData circuit = entry.Circuit;
+            circuit.child = true;
+            circuit.Appearance = entry.State.Appearance;
+            SceneObjectPart seat = group == null ? null : group.GetChildPart(entry.SeatPart);
+            circuit.startpos = seat != null ? seat.AbsolutePosition : group != null ? group.AbsolutePosition : entry.State.Position;   // an avatar on foot (no vehicle) starts where it stands
+
+            HeldClient standIn = new HeldClient(circuit, circuit.FirstName, circuit.LastName, this, circuit.startpos);
+            Func<HeldRiderEntry, HeldClient, ScenePresence> factory = HeldPresenceFactory;
+            if (factory != null)
+                return factory(entry, standIn);
+
+            if (!NewUserConnection(circuit, out string reason))
+            {
+                m_log.WarnFormat("[CROSSING]: the held rider {0} was not taken in {1}: {2}", entry.AgentId, RegionInfo.RegionName, reason);
+                return null;
+            }
+            standIn.RefreshGroupMembership();   // this region's own groups service: the sender's word on the avatar's groups is never applied
+            AddNewClient(standIn, false);
+            return GetScenePresence(entry.AgentId);
+        }
+
+        /// <summary>
+        /// An avatar on foot whose viewer is late crossed here alone (ADR 0048 point 12, <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c>): the entry is the held rider entry of point 3 without a vehicle. The avatar is made a
+        /// held avatar of this region, standing, at the position and with the velocity it had, through the same acceptance a crossing's update goes through (the epoch, the region's rules for the avatar, the cap on held
+        /// avatars). Returns whether it was taken; <paramref name="capsPath"/> is the capability path this region registered for the viewer when it is not the one in the entry (a child of the viewer's already here).
+        /// A sender that is not a region the grid has registered near this one, an entry that names a seat or a vehicle, one with no time left, and an avatar that is a root here already are not taken.
+        /// </summary>
+        internal bool IncomingHeldAvatar(HeldRiderEntry entry, out string capsPath)
+        {
+            capsPath = null;
+            AgentData state = entry?.State;
+            if (state == null || entry.Circuit == null || state.AgentID != entry.AgentId || state.SatOnGroup != UUID.Zero || state.SatOnPrim != UUID.Zero)
+                return false;
+            if ((state.LocomotionFlags & AgentLocomotionFlags.Crossing) == 0 || state.AuthorityEpoch == 0 || state.AuthorityChain == 0)
+                return false;   // a held avatar has an epoch: it is sent by a region of this minor, which numbers its crossings
+            if (state.RegionHandle == RegionInfo.RegionHandle || !IsRegisteredNeighbour(state.RegionHandle))
+                return false;
+            TimeSpan timeLeft = entry.Remaining();
+            if (timeLeft <= TimeSpan.Zero)
+                return false;
+            if (timeLeft > HeldRules.Timeout)
+                timeLeft = HeldRules.Timeout;   // the sender's word on the time is never longer than the 30 s
+
+            ScenePresence presence = GetScenePresence(entry.AgentId);
+            bool made = false;
+            if (presence != null && !presence.IsChildAgent)
+            {
+                m_log.WarnFormat("[CROSSING]: the held avatar {0} was not taken in {1}: it is a root here already", entry.AgentId, RegionInfo.RegionName);
+                return false;
+            }
+            if (presence == null)
+            {
+                presence = MakePresenceForHeldRider(entry, null);
+                if (presence == null)
+                    return false;
+                made = true;
+            }
+
+            ChildAgentUpdate2Response response = IncomingChildAgentDataUpdate2(state, timeLeft, standingEntry: true, firstRegion: entry.FirstRegion);
+            if (response == ChildAgentUpdate2Response.Ok && presence.IsHeld)
+            {
+                HeldClient standIn = presence.ControllingClient as HeldClient;
+                if (standIn != null)
+                {
+                    foreach (GridInstantMessage im in entry.Messages)
+                        standIn.SendInstantMessage(im);
+                }
+                capsPath = presence.RegisteredCapsPath;
+                return true;
+            }
+
+            m_log.InfoFormat("[CROSSING]: the held avatar {0} was not taken in {1} ({2})", entry.AgentId, RegionInfo.RegionName, response);
+            if (made)
+                RemoveClient(entry.AgentId);
+            else
+                presence.RestoreForgottenPointer();
+            return false;
+        }
+
+        /// <summary>Tests only: replaces how an avatar on foot's entry is sent to the region it reached the border of.</summary>
+        internal Func<SimpleRegionInfo, HeldRiderEntry, System.Threading.Tasks.Task<HeldAvatarReply>> HeldAvatarSender;
+
+        /// <summary>The regions that have no route for an avatar on foot (a region of the previous minor: its answer to the probe has not the route's header), and until when they are not asked again (<see cref="Environment.TickCount64"/>): the same minute the chat relay leaves one alone.</summary>
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, long> m_noHeldAvatarRoute = new System.Collections.Concurrent.ConcurrentDictionary<ulong, long>();
+
+        /// <summary>How long a region that has no route for an avatar on foot is not asked again.</summary>
+        internal static readonly TimeSpan NoHeldAvatarRouteMemory = TimeSpan.FromSeconds(60);
+
+        /// <summary>Whether the region <paramref name="handle"/> is known to be of the previous minor (it answered 404 or 405 to an avatar on foot's entry in the last minute): nothing is sent to it.</summary>
+        internal bool HasNoHeldAvatarRoute(ulong handle)
+        {
+            return m_noHeldAvatarRoute.TryGetValue(handle, out long until) && Environment.TickCount64 < until;
+        }
+
+        /// <summary>
+        /// Sends an avatar on foot's entry to <paramref name="target"/> (ADR 0048 point 12) and returns what it answered. A region that is known to have no such route is not called: the reply is a 404 with no call, so that a
+        /// walker at the border of a region of the previous minor costs one request a minute, not one every heartbeat.
+        /// </summary>
+        internal async System.Threading.Tasks.Task<HeldAvatarReply> SendHeldAvatarAsync(SimpleRegionInfo target, HeldRiderEntry entry)
+        {
+            if (HasNoHeldAvatarRoute(target.RegionHandle))
+                return new HeldAvatarReply { Status = 404, NoRoute = true, NothingSent = true };
+
+            HeldAvatarReply reply = null;
+            try
+            {
+                if (HeldAvatarSender != null)
+                    reply = await HeldAvatarSender(target, entry).ConfigureAwait(false);
+                else if (m_interregionCommsOut != null)
+                    reply = await m_interregionCommsOut.SendHeldAvatar(target, entry).ConfigureAwait(false);
+                else
+                    reply = new HeldAvatarReply { NothingSent = true };   // no way to call a region: the entry never went out
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[CROSSING]: the held avatar {0} could not be sent to region {1} ({2})", entry.AgentId, target.RegionHandle, e.GetType().Name);
+            }
+
+            reply = reply ?? HeldAvatarReply.NoAnswer;
+            if (reply.HasNoRoute)
+                m_noHeldAvatarRoute[target.RegionHandle] = Environment.TickCount64 + (long)NoHeldAvatarRouteMemory.TotalMilliseconds;
+            return reply;
+        }
+
+        /// <summary>The sender gave up on the vehicle's crossing and deleted the copy here: each held avatar that came with it is undone as a cancel of its own ride does (ADR 0048 point 3).</summary>
+        internal void UndoHeldRidersOf(SceneObjectGroup group)
+        {
+            List<ScenePresence> held = new List<ScenePresence>();
+            group.ForEachSittingAvatar(sp =>
+            {
+                if (sp.IsHeld)
+                    held.Add(sp);
+            });
+            foreach (ScenePresence sp in held)
+                sp.UndoHeldOfCancelledObject();
+        }
+
+        /// <summary>Gives back a slot <see cref="TryReserveHeldSlot"/> took.</summary>
+        internal void ReleaseHeldSlot()
+        {
+            Interlocked.Decrement(ref m_heldSlots);
+        }
+
+        /// <summary>
+        /// Whether a held avatar may arrive (its viewer's takeover): a resident banned from the estate or blacklisted while it was held does not arrive inside the estate. The other checks of
+        /// an entry (the region's limits) were made at the acceptance, which counted the held avatar already.
+        /// </summary>
+        internal bool HeldMayArrive(UUID agentId, out string reason)
+        {
+            reason = null;
+            if (!m_strictAccessControl)
+                return true;
+            try
+            {
+                if (Permissions.IsGod(agentId))
+                    return true;
+            }
+            catch (UserProfileException)
+            {
+                // the checks below need no profile
+            }
+            if (IsBlacklistedUser(agentId) || m_regInfo.EstateSettings.IsBanned(agentId))
+            {
+                reason = String.Format("You are banned from the region '{0}', so your viewer could not arrive there. Please log in to a different region.", RegionInfo.RegionName);
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether removing this presence ends its session at the user server (<c>logout_of_simulator</c>): a root with its viewer. Not a held avatar, whose session ends through ADR 0048 point 6, nor a child or a
+        /// bot. A held avatar's session ends through ADR 0048 point 6 (its stand-in client has no session of a viewer to name), and its removal calling <c>logout_of_simulator</c> would end the session of whoever is logged in now.
+        /// </summary>
+        internal static bool RemovalLogsOff(ScenePresence avatar)
+        {
+            return avatar != null && !avatar.IsBot && !avatar.IsChildAgent && !avatar.IsHeld;
+        }
+
+        /// <summary>The session <c>logout_of_simulator</c> names for this presence's removal: the one of the viewer it is removed with; zero when there is none (the user server then ends the session it reads).</summary>
+        internal static UUID SessionToLogOff(ScenePresence avatar)
+        {
+            IClientAPI viewer = avatar == null ? null : avatar.ControllingClient;
+            return viewer == null ? UUID.Zero : viewer.SessionId;
+        }
+
         public override bool TryGetClient(UUID avatarID, out IClientAPI client)
         {
             Connection.AvatarConnection conn = m_connectionManager.GetConnection(avatarID);
@@ -5867,6 +6962,22 @@ namespace Halcyon.Region.Framework.Scenes
             EventManager.TriggerSetRootAgentScene(agentID, this);
         }
 
+        /// <summary>
+        /// This region still holds <paramref name="agentID"/> as its root after cancelling or rolling back a crossing out of it: the agent's location is stated again (<see cref="EventManager.OnRestateRootAgentScene"/>),
+        /// because the region entered reported the agent there if it held it as a rider (ADR 0048). Nothing else does it: the region left may never have been made a child.
+        /// </summary>
+        public void RestateRootAgentScene(UUID agentID)
+        {
+            RequestModuleInterface<IInventoryTransferModule>()?.SetRootAgentScene(agentID, this);
+            EventManager.TriggerRestateRootAgentScene(agentID, this);
+        }
+
+        /// <summary>This region no longer holds <paramref name="agentID"/> as its root and announces nothing (a held rider's hold undone): what recorded its location here forgets it.</summary>
+        public void ForgetRootAgentScene(UUID agentID)
+        {
+            EventManager.TriggerForgetRootAgentScene(agentID, this);
+        }
+
         public bool NeedSceneCacheClear(UUID agentID)
         {
             IInventoryTransferModule inv = RequestModuleInterface<IInventoryTransferModule>();
@@ -5922,7 +7033,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Asks everything a sale must satisfy before anything is charged or handed over (handoff brief 117): the object's permissions for this kind of sale, the buyer's inventory, and, for
+        /// Asks everything a sale must satisfy before anything is charged or handed over: the object's permissions for this kind of sale, the buyer's inventory, and, for
         /// contents, the permissions of each item. Changes nothing; the buyer is told why when the answer is false. <see cref="PerformObjectBuy"/> asks the same again as it delivers (nothing
         /// changes between the two but the clock, and the delivery's own failures are the economy's to reverse): the two lists are one list, keep them so.
         /// </summary>
@@ -6070,7 +7181,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                         item.CreationDate = Util.UnixTimeSinceEpoch();
 
-                        // The buyer is charged before this method runs (AvatarCurrency, handoff brief 117) and refunded when it answers false:
+                        // The buyer is charged before this method runs (AvatarCurrency) and refunded when it answers false:
                         // an item the store did not complete is refused here, the buyer is told, and the payment goes back.
                         if (!InventoryWriteGuard.Run(remoteClient, "Storing the item bought as " + item.ID, () => userInfo.AddItem(item)))
                             return false;
@@ -6352,6 +7463,12 @@ namespace Halcyon.Region.Framework.Scenes
         internal bool AvatarIsInTransit(UUID uuid)
         {
             return m_transitController?.AvatarIsInTransit(uuid) ?? false;
+        }
+
+        /// <summary>Whether the avatar is on its way out of this region to the one of this handle.</summary>
+        internal bool AvatarIsInTransitTo(UUID uuid, ulong regionHandle)
+        {
+            return m_transitController?.AvatarIsInTransitTo(uuid, regionHandle) ?? false;
         }
 
         internal bool AvatarIsInTransitOnPrim(UUID uuid)

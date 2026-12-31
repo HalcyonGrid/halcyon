@@ -30,6 +30,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -78,7 +79,7 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
-        /// A resident's text in this region's database is utf8mb4 since region upgrade 1 (brief 42). On a database that has not had it an
+        /// A resident's text in this region's database is utf8mb4 since region upgrade 1. On a database that has not had it an
         /// emoji in a prim's or a parcel's text is stored as a question mark (or the write is refused in a strict sql_mode): nothing refuses
         /// to start, the operator is told once. Any failure of the check is ignored; it must never fail a region.
         /// </summary>
@@ -102,6 +103,12 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>For the tests: what runs a statement instead of the command's own execute, to make a statement fail without a server. Null in a running region.</summary>
+        internal Func<MySqlCommand, IDataReader> ReaderExecutor;
+
+        /// <summary>For the tests: as <see cref="ReaderExecutor"/>, for a statement that returns no rows.</summary>
+        internal Action<MySqlCommand> NonQueryExecutor;
+
         private IDataReader ExecuteReader(MySqlCommand c)
         {
             IDataReader r = null;
@@ -111,7 +118,7 @@ namespace Halcyon.Data.MySQL
             {
                 try
                 {
-                    r = c.ExecuteReader();
+                    r = ReaderExecutor != null ? ReaderExecutor(c) : c.ExecuteReader();
                 }
                 catch (Exception)
                 {
@@ -137,7 +144,10 @@ namespace Halcyon.Data.MySQL
             {
                 try
                 {
-                    c.ExecuteNonQuery();
+                    if (NonQueryExecutor != null)
+                        NonQueryExecutor(c);
+                    else
+                        c.ExecuteNonQuery();
                 }
                 catch (Exception)
                 {
@@ -155,7 +165,7 @@ namespace Halcyon.Data.MySQL
 
         public void Dispose() {}
 
-        // The prims insert and its update list: the LinksetData column is last in each (handoff brief 105 batch S2-1).
+        // The prims insert and its update list: the damage, damage type and health columns are last in each.
         internal const string PrimInsertPrefix =
             "INSERT INTO prims (" +
                 "UUID, CreationDate, " +
@@ -192,7 +202,7 @@ namespace Halcyon.Data.MySQL
                 "ParticleSystem, ClickAction, Material, " +
                 "CollisionSound, CollisionSoundVolume, " +
                 "LinkNumber, PassTouches, " +
-                "ServerWeight, StreamingCost, KeyframeAnimation, LinksetData, RezzerKey, StartString) VALUES ";
+                "ServerWeight, StreamingCost, KeyframeAnimation, ServerFlags, LinksetData, RezzerKey, StartString, Damage, DamageType, Health) VALUES ";
 
         internal const string PrimUpsertSuffix =
             " ON DUPLICATE KEY UPDATE " +
@@ -230,8 +240,9 @@ namespace Halcyon.Data.MySQL
                 "ParticleSystem=VALUES(ParticleSystem), ClickAction=VALUES(ClickAction), Material=VALUES(Material), " +
                 "CollisionSound=VALUES(CollisionSound), CollisionSoundVolume=VALUES(CollisionSoundVolume), " +
                 "LinkNumber=VALUES(LinkNumber), PassTouches=VALUES(PassTouches), " +
-                "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), LinksetData=VALUES(LinksetData), " +
-                "RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString)";
+                "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), ServerFlags=VALUES(ServerFlags), LinksetData=VALUES(LinksetData), " +
+                "RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString), " +
+                "Damage=VALUES(Damage), DamageType=VALUES(DamageType), Health=VALUES(Health)";
 
         public void BulkStoreObjects(IEnumerable<SceneObjectGroup> groups)
         {
@@ -529,15 +540,21 @@ namespace Halcyon.Data.MySQL
             cmd.Parameters.AddValue("KeyframeAnimation" + numString, 
                 engine.MiscObjectSerializer.SerializeKeyframeAnimationToBytes(prim.KeyframeAnimation));
 
-            // Server-use flags (per-prim persistence storage). Currently just enabled TRUE/FALSE for sit target.
-            cmd.Parameters.AddValue("ServerFlags" + numString, prim.ServerFlags);
+            // Server-use flags (per-prim persistence storage): the sit flags (ADR scripting/0008 point 8) and any bit a later minor defines. The sit target bits are not written: they are
+            // derived on load. The column is a signed int, so the number goes in as its bit pattern (a high bit is not out of range) and comes back the same way.
+            cmd.Parameters.AddValue("ServerFlags" + numString, unchecked((int)prim.ServerFlagsForTheDatabase));
 
             // The linkset's key-value store, on the root's row only (null on every other row).
             cmd.Parameters.AddValue(LinksetDataColumn.Name + numString, linksetData);
 
-            // How the group was rezzed (batch S1-4): the rezzer's key and the start string, on the root's row only (null on every other row).
+            // How the group was rezzed: the rezzer's key and the start string, on the root's row only (null on every other row).
             cmd.Parameters.AddValue(RezOriginColumns.RezzerName + numString, rezzerKey);
             cmd.Parameters.AddValue(RezOriginColumns.StartStringName + numString, startString);
+
+            // The prim's own damage, damage type and health (region upgrade 8): NULL while 0, on every row.
+            cmd.Parameters.AddValue(PrimDamageColumns.DamageName + numString, PrimDamageColumns.DamageValueFor(prim));
+            cmd.Parameters.AddValue(PrimDamageColumns.DamageTypeName + numString, PrimDamageColumns.DamageTypeValueFor(prim));
+            cmd.Parameters.AddValue(PrimDamageColumns.HealthName + numString, PrimDamageColumns.HealthValueFor(prim));
         }
 
         private StringBuilder GenerateShapeValuesBlock(int number)
@@ -602,7 +619,7 @@ namespace Halcyon.Data.MySQL
                              "?ColorB, ?ColorA, ?ParticleSystem, " +
                              "?ClickAction, ?Material, ?CollisionSound, " +
                              "?CollisionSoundVolume, ?LinkNumber, ?PassTouches, " +
-                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?LinksetData, ?RezzerKey, ?StartString)";
+                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?ServerFlags, ?LinksetData, ?RezzerKey, ?StartString, ?Damage, ?DamageType, ?Health)";
 
             const int SZ_PAD = 250;
             StringBuilder values = new StringBuilder(VALUES_INIT, VALUES_INIT.Length + SZ_PAD);
@@ -616,11 +633,9 @@ namespace Halcyon.Data.MySQL
 
         public void RemoveObject(UUID obj, UUID regionUUID)
         {
-            // Formerly, this used to check the region UUID.
-            // That makes no sense, as we remove the contents of a prim
-            // unconditionally, but the prim dependent on the region ID.
-            // So, we would destroy an object and cause hard to detect
-            // issues if we delete the contents only. Deleting it all may
+            // The region UUID is not checked: the contents of a prim are removed
+            // unconditionally, so a check on the prim alone would destroy an object and cause hard to detect
+            // issues if only the contents were deleted. Deleting it all may
             // cause the loss of a prim, but is cleaner.
             // It's also faster because it uses the primary key.
             //
@@ -668,11 +683,9 @@ namespace Halcyon.Data.MySQL
 
         public void BulkRemoveObjects(IEnumerable<SceneObjectGroup> groups)
         {
-            // Formerly, this used to check the region UUID.
-            // That makes no sense, as we remove the contents of a prim
-            // unconditionally, but the prim dependent on the region ID.
-            // So, we would destroy an object and cause hard to detect
-            // issues if we delete the contents only. Deleting it all may
+            // The region UUID is not checked: the contents of a prim are removed
+            // unconditionally, so a check on the prim alone would destroy an object and cause hard to detect
+            // issues if only the contents were deleted. Deleting it all may
             // cause the loss of a prim, but is cleaner.
             // It's also faster because it uses the primary key.
             //
@@ -1152,8 +1165,27 @@ namespace Halcyon.Data.MySQL
                     cmd.Parameters.AddValue("UUID", globalID.ToString());
                     ExecuteNonQuery(cmd);
                 }
+
+                // The parcel's privacy settings go with the parcel (a join, a clear of the land).
+                RemoveParcelPrivacy(conn, globalID);
             }
         }
+
+        /// <summary>The columns of <c>land</c>, all of them: a parcel's whole row is written, each parameter named as its column.</summary>
+        internal static readonly string[] LandColumns =
+        {
+            "UUID", "RegionUUID", "LocalLandID", "Bitmap", "Name", "Description", "OwnerUUID", "IsGroupOwned", "Area", "AuctionID",
+            "Category", "ClaimDate", "ClaimPrice", "GroupUUID", "SalePrice", "LandStatus", "LandFlags", "LandingType",
+            "MediaAutoScale", "MediaTextureUUID", "MediaURL", "MusicURL", "PassHours", "PassPrice", "SnapshotUUID",
+            "UserLocationX", "UserLocationY", "UserLocationZ", "UserLookAtX", "UserLookAtY", "UserLookAtZ",
+            "AuthbuyerID", "OtherCleanTime", "Dwell"
+        };
+
+        /// <summary>
+        /// The statement that writes a parcel's whole land row, keyed by the parcel's id. A region of 10.0.x still sends <c>replace into land</c>, which deletes the row and
+        /// inserts it again, and knows no table of the privacy settings so leaves their rows alone. This statement changes the columns it names, so a column a later minor adds to <c>land</c> keeps its value (ADR 0047).
+        /// </summary>
+        internal static readonly string UpsertLandSql = NamedColumnUpsert.Build("land", LandColumns, new[] { "UUID" });
 
         public void StoreLandObject(ILandObject parcel)
         {
@@ -1161,26 +1193,7 @@ namespace Halcyon.Data.MySQL
             {
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = "replace into land (UUID, RegionUUID, " +
-                            "LocalLandID, Bitmap, Name, Description, " +
-                            "OwnerUUID, IsGroupOwned, Area, AuctionID, " +
-                            "Category, ClaimDate, ClaimPrice, GroupUUID, " +
-                            "SalePrice, LandStatus, LandFlags, LandingType, " +
-                            "MediaAutoScale, MediaTextureUUID, MediaURL, " +
-                            "MusicURL, PassHours, PassPrice, SnapshotUUID, " +
-                            "UserLocationX, UserLocationY, UserLocationZ, " +
-                            "UserLookAtX, UserLookAtY, UserLookAtZ, " +
-                            "AuthbuyerID, OtherCleanTime, Dwell) values (" +
-                            "?UUID, ?RegionUUID, " +
-                            "?LocalLandID, ?Bitmap, ?Name, ?Description, " +
-                            "?OwnerUUID, ?IsGroupOwned, ?Area, ?AuctionID, " +
-                            "?Category, ?ClaimDate, ?ClaimPrice, ?GroupUUID, " +
-                            "?SalePrice, ?LandStatus, ?LandFlags, ?LandingType, " +
-                            "?MediaAutoScale, ?MediaTextureUUID, ?MediaURL, " +
-                            "?MusicURL, ?PassHours, ?PassPrice, ?SnapshotUUID, " +
-                            "?UserLocationX, ?UserLocationY, ?UserLocationZ, " +
-                            "?UserLookAtX, ?UserLookAtY, ?UserLookAtZ, " +
-                            "?AuthbuyerID, ?OtherCleanTime, ?Dwell)";
+                    cmd.CommandText = UpsertLandSql;
 
                     FillLandCommand(cmd, parcel.landData, parcel.regionUUID);
 
@@ -1192,20 +1205,123 @@ namespace Halcyon.Data.MySQL
                     ExecuteNonQuery(cmd);
 
                     cmd.Parameters.Clear();
+                    // Expires (region upgrade 7) is the time the entry stops counting, in seconds since 1970 UTC; NULL is for good. A region of 10.0.x names the three old columns and leaves it NULL (ADR 0047).
                     cmd.CommandText = "insert into landaccesslist (LandUUID, " +
-                            "AccessUUID, Flags) values (?LandUUID, ?AccessUUID, " +
-                            "?Flags)";
+                            "AccessUUID, Flags, Expires) values (?LandUUID, ?AccessUUID, " +
+                            "?Flags, ?Expires)";
 
+                    DateTime now = DateTime.UtcNow;
                     foreach (ParcelAccessEntry entry in
                             parcel.landData.ParcelAccessList)
                     {
+                        if (LandData.IsExpired(entry, now))
+                            continue;   // it stopped counting: it is not kept
+
                         FillLandAccessCommand(cmd, entry, parcel.landData.GlobalID);
                         ExecuteNonQuery(cmd);
                         cmd.Parameters.Clear();
                     }
                 }
+
+                StoreParcelPrivacy(conn, parcel.landData, parcel.regionUUID);
             }
         }
+
+        #region Parcel privacy: parcel_privacy (region upgrade 6, ADR 0047)
+
+        // The settings a parcel's holder chooses for who may see and hear the avatars on it (LandData.SeeAVs, AnyAVSounds, GroupAVSounds) are kept in a table of their own, keyed by the parcel's id: land is
+        // written a whole row at a time by a region of 10.0.x (replace into land), which a later column would be reset by, so it gains no column until 10.2 (the 10.1 writer names its columns). A parcel has a row only when a setting is off; a parcel with none is open in every way, which is how every parcel stored
+        // before the table reads. A failed read or write is never swallowed: a region that read nothing would load every parcel open, and storing them again would then delete the rows of the closed ones.
+        // The statements go through ExecuteReader and ExecuteNonQuery, which retry once as the land statements do, and then throw.
+
+        /// <summary>Writes the row of a parcel with a setting off, or removes the row of one with all three on. A failure (after one retry) is thrown, as the land row's own is.</summary>
+        internal void StoreParcelPrivacy(MySqlConnection conn, LandData land, UUID regionUUID)
+        {
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                if (land.SeeAVs && land.AnyAVSounds && land.GroupAVSounds)
+                {
+                    cmd.CommandText = "DELETE FROM parcel_privacy WHERE parcel_id = ?parcelID";
+                    cmd.Parameters.AddValue("parcelID", land.GlobalID.ToString());
+                }
+                else
+                {
+                    cmd.CommandText =
+                        "INSERT INTO parcel_privacy (parcel_id, region_id, see_avs, any_av_sounds, group_av_sounds, updated) " +
+                        "VALUES (?parcelID, ?regionID, ?seeAvs, ?anyAvSounds, ?groupAvSounds, UNIX_TIMESTAMP()) " +
+                        "ON DUPLICATE KEY UPDATE region_id = VALUES(region_id), see_avs = VALUES(see_avs), any_av_sounds = VALUES(any_av_sounds), " +
+                        "group_av_sounds = VALUES(group_av_sounds), updated = VALUES(updated)";
+                    cmd.Parameters.AddValue("parcelID", land.GlobalID.ToString());
+                    cmd.Parameters.AddValue("regionID", regionUUID.ToString());
+                    cmd.Parameters.AddValue("seeAvs", land.SeeAVs ? 1 : 0);
+                    cmd.Parameters.AddValue("anyAvSounds", land.AnyAVSounds ? 1 : 0);
+                    cmd.Parameters.AddValue("groupAvSounds", land.GroupAVSounds ? 1 : 0);
+                }
+                ExecuteNonQuery(cmd);
+            }
+        }
+
+        /// <summary>Removes a parcel's row with the parcel. A failure is thrown like the removal of the land row beside it (a row that stays is an orphan, which the next load of the region's land sweeps).</summary>
+        private void RemoveParcelPrivacy(MySqlConnection conn, UUID parcelID)
+        {
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "DELETE FROM parcel_privacy WHERE parcel_id = ?parcelID";
+                cmd.Parameters.AddValue("parcelID", parcelID.ToString());
+                ExecuteNonQuery(cmd);
+            }
+        }
+
+        /// <summary>
+        /// Gives each loaded parcel the settings its row holds (a parcel with no row keeps the open defaults), and removes the region's rows that no loaded parcel has: a region of 10.0.x that joins parcels
+        /// deletes the land row of the one that goes and does not know this table, so its row stays; it is never read, and it is swept here. <b>A failed read is thrown</b>, like the read of the land beside
+        /// it: the region must not load with the open defaults, because storing the parcels again would delete the row of every closed one.
+        /// </summary>
+        internal void LoadParcelPrivacy(MySqlConnection conn, UUID regionUUID, List<LandData> parcels)
+        {
+            Dictionary<string, bool[]> rows = new Dictionary<string, bool[]>(StringComparer.OrdinalIgnoreCase);
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT parcel_id, see_avs, any_av_sounds, group_av_sounds FROM parcel_privacy WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionUUID.ToString());
+                using (IDataReader reader = ExecuteReader(cmd))
+                {
+                    while (reader.Read())
+                    {
+                        // Only a zero is off: a value the code never writes is read as on, which is how a parcel has always behaved.
+                        rows[Convert.ToString(reader["parcel_id"])] = new[]
+                        {
+                            Convert.ToInt32(reader["see_avs"]) != 0, Convert.ToInt32(reader["any_av_sounds"]) != 0, Convert.ToInt32(reader["group_av_sounds"]) != 0,
+                        };
+                    }
+                }
+            }
+
+            foreach (LandData land in parcels)
+            {
+                if (rows.Remove(land.GlobalID.ToString(), out bool[] settings))
+                {
+                    land.SeeAVs = settings[0];
+                    land.AnyAVSounds = settings[1];
+                    land.GroupAVSounds = settings[2];
+                }
+            }
+
+            foreach (string orphan in rows.Keys)
+            {
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "DELETE FROM parcel_privacy WHERE parcel_id = ?parcelID AND region_id = ?regionID";
+                    cmd.Parameters.AddValue("parcelID", orphan);
+                    cmd.Parameters.AddValue("regionID", regionUUID.ToString());
+                    ExecuteNonQuery(cmd);
+                }
+            }
+            if (rows.Count > 0)
+                m_log.DebugFormat("[REGION DB]: {0} privacy row(s) of region {1} belonged to parcels that are gone (removed by a region of an older release) and were removed", rows.Count, regionUUID);
+        }
+
+        #endregion
 
         public string LoadRegionEnvironmentString(UUID regionUUID)
         {
@@ -1273,7 +1389,7 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        #region Extended (EEP) environments: region_environment and parcel_environment (region upgrade 2, brief 16)
+        #region Extended (EEP) environments: region_environment and parcel_environment (region upgrade 2)
 
         private const string RegionEnvironmentColumns =
             "region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source, script_overrides";
@@ -1411,7 +1527,7 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        #region Terrain PBR materials: region_terrain_materials (region upgrade 4, brief 61, ADR 0043)
+        #region Terrain PBR materials: region_terrain_materials (region upgrade 4, ADR 0043)
 
         public StoredTerrainMaterials LoadTerrainMaterials(UUID regionID)
         {
@@ -1483,6 +1599,75 @@ namespace Halcyon.Data.MySQL
 
         #endregion
 
+        #region Combat settings: regioncombat (region upgrade 8, ADR scripting/0010 point 13)
+
+        public RegionCombatSettings LoadRegionCombat(UUID regionID)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "SELECT entire_region_damage, allow_damage_adjust, restrict_combat_log, restore_health, invulnerability_time, damage_throttle, health_regen_rate, death_action, damage_limit, " +
+                    "hal_damage_adjust_floor, hal_damage_adjust_ceiling, hal_heal_throttle, hal_impact_damage FROM regioncombat WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                using (IDataReader reader = cmd.ExecuteReader())
+                {
+                    if (!reader.Read())
+                        return null;
+
+                    return new RegionCombatSettings
+                    {
+                        EntireRegionDamage = Convert.ToBoolean(reader["entire_region_damage"]),
+                        AllowDamageAdjust = Convert.ToBoolean(reader["allow_damage_adjust"]),
+                        RestrictCombatLog = Convert.ToBoolean(reader["restrict_combat_log"]),
+                        RestoreHealth = Convert.ToBoolean(reader["restore_health"]),
+                        InvulnerabilityTime = Convert.ToDouble(reader["invulnerability_time"]),
+                        DamageThrottle = Convert.ToDouble(reader["damage_throttle"]),
+                        HealthRegenRate = Convert.ToDouble(reader["health_regen_rate"]),
+                        DeathAction = Convert.ToInt32(reader["death_action"]),
+                        DamageLimit = Convert.ToDouble(reader["damage_limit"]),
+                        DamageAdjustFloor = reader["hal_damage_adjust_floor"] is DBNull ? (double?)null : Convert.ToDouble(reader["hal_damage_adjust_floor"]),
+                        DamageAdjustCeiling = reader["hal_damage_adjust_ceiling"] is DBNull ? (double?)null : Convert.ToDouble(reader["hal_damage_adjust_ceiling"]),
+                        HealThrottle = reader["hal_heal_throttle"] is DBNull ? (double?)null : Convert.ToDouble(reader["hal_heal_throttle"]),
+                        ImpactDamage = Convert.ToBoolean(reader["hal_impact_damage"]),
+                    };
+                }
+            }
+        }
+
+        public void StoreRegionCombat(UUID regionID, RegionCombatSettings settings)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "INSERT INTO regioncombat (region_id, entire_region_damage, allow_damage_adjust, restrict_combat_log, restore_health, invulnerability_time, damage_throttle, health_regen_rate, death_action, " +
+                    "damage_limit, hal_damage_adjust_floor, hal_damage_adjust_ceiling, hal_heal_throttle, hal_impact_damage, updated) " +
+                    "VALUES (?regionID, ?entire, ?adjust, ?restrict, ?restore, ?invulnerability, ?throttle, ?regen, ?action, ?limit, ?floor, ?ceiling, ?heal, ?impact, UNIX_TIMESTAMP()) " +
+                    "ON DUPLICATE KEY UPDATE entire_region_damage = VALUES(entire_region_damage), allow_damage_adjust = VALUES(allow_damage_adjust), restrict_combat_log = VALUES(restrict_combat_log), " +
+                    "restore_health = VALUES(restore_health), invulnerability_time = VALUES(invulnerability_time), damage_throttle = VALUES(damage_throttle), health_regen_rate = VALUES(health_regen_rate), " +
+                    "death_action = VALUES(death_action), damage_limit = VALUES(damage_limit), hal_damage_adjust_floor = VALUES(hal_damage_adjust_floor), " +
+                    "hal_damage_adjust_ceiling = VALUES(hal_damage_adjust_ceiling), hal_heal_throttle = VALUES(hal_heal_throttle), hal_impact_damage = VALUES(hal_impact_damage), updated = VALUES(updated)";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                cmd.Parameters.AddValue("entire", settings.EntireRegionDamage);
+                cmd.Parameters.AddValue("adjust", settings.AllowDamageAdjust);
+                cmd.Parameters.AddValue("restrict", settings.RestrictCombatLog);
+                cmd.Parameters.AddValue("restore", settings.RestoreHealth);
+                cmd.Parameters.AddValue("invulnerability", settings.InvulnerabilityTime);
+                cmd.Parameters.AddValue("throttle", settings.DamageThrottle);
+                cmd.Parameters.AddValue("regen", settings.HealthRegenRate);
+                cmd.Parameters.AddValue("action", settings.DeathAction);
+                cmd.Parameters.AddValue("limit", settings.DamageLimit);
+                cmd.Parameters.AddValue("floor", settings.DamageAdjustFloor.HasValue ? (object)settings.DamageAdjustFloor.Value : DBNull.Value);
+                cmd.Parameters.AddValue("ceiling", settings.DamageAdjustCeiling.HasValue ? (object)settings.DamageAdjustCeiling.Value : DBNull.Value);
+                cmd.Parameters.AddValue("heal", settings.HealThrottle.HasValue ? (object)settings.HealThrottle.Value : DBNull.Value);
+                cmd.Parameters.AddValue("impact", settings.ImpactDamage);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        #endregion
+
         #endregion
 
         public RegionSettings LoadRegionSettings(UUID regionUUID)
@@ -1522,42 +1707,40 @@ namespace Halcyon.Data.MySQL
             return rs;
         }
 
+        /// <summary>The columns of <c>regionsettings</c>, all of them, and the parameter of each.</summary>
+        internal static readonly string[][] RegionSettingsColumns =
+        {
+            new[] { "regionUUID", "?RegionUUID" }, new[] { "block_terraform", "?BlockTerraform" }, new[] { "block_fly", "?BlockFly" },
+            new[] { "allow_damage", "?AllowDamage" }, new[] { "restrict_pushing", "?RestrictPushing" }, new[] { "allow_land_resell", "?AllowLandResell" },
+            new[] { "allow_land_join_divide", "?AllowLandJoinDivide" }, new[] { "block_show_in_search", "?BlockShowInSearch" },
+            new[] { "agent_limit", "?AgentLimit" }, new[] { "object_bonus", "?ObjectBonus" }, new[] { "maturity", "?Maturity" },
+            new[] { "disable_scripts", "?DisableScripts" }, new[] { "disable_collisions", "?DisableCollisions" }, new[] { "disable_physics", "?DisablePhysics" },
+            new[] { "terrain_texture_1", "?TerrainTexture1" }, new[] { "terrain_texture_2", "?TerrainTexture2" },
+            new[] { "terrain_texture_3", "?TerrainTexture3" }, new[] { "terrain_texture_4", "?TerrainTexture4" },
+            new[] { "elevation_1_nw", "?Elevation1NW" }, new[] { "elevation_2_nw", "?Elevation2NW" }, new[] { "elevation_1_ne", "?Elevation1NE" },
+            new[] { "elevation_2_ne", "?Elevation2NE" }, new[] { "elevation_1_se", "?Elevation1SE" }, new[] { "elevation_2_se", "?Elevation2SE" },
+            new[] { "elevation_1_sw", "?Elevation1SW" }, new[] { "elevation_2_sw", "?Elevation2SW" },
+            new[] { "water_height", "?WaterHeight" }, new[] { "terrain_raise_limit", "?TerrainRaiseLimit" }, new[] { "terrain_lower_limit", "?TerrainLowerLimit" },
+            new[] { "use_estate_sun", "?UseEstateSun" }, new[] { "fixed_sun", "?FixedSun" }, new[] { "sun_position", "?SunPosition" },
+            new[] { "covenant", "?Covenant" }, new[] { "Sandbox", "?Sandbox" },
+            new[] { "sunvectorx", "?SunVectorX" }, new[] { "sunvectory", "?SunVectorY" }, new[] { "sunvectorz", "?SunVectorZ" },
+            new[] { "covenantTimeStamp", "?CovenantTimeStamp" }
+        };
+
+        /// <summary>
+        /// The statement that writes a region's whole settings row, keyed by the region's id. A region of 10.0.x still sends <c>replace into regionsettings</c>; this one changes the columns it names,
+        /// so a column a later minor adds to <c>regionsettings</c> keeps its value (ADR 0047).
+        /// </summary>
+        internal static readonly string UpsertRegionSettingsSql = NamedColumnUpsert.Build("regionsettings",
+            RegionSettingsColumns.Select(c => c[0]).ToArray(), RegionSettingsColumns.Select(c => c[1]).ToArray(), new[] { "regionUUID" });
+
         public void StoreRegionSettings(RegionSettings rs)
         {
             using (MySqlConnection conn = GetConnection())
             {
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = "replace into regionsettings (regionUUID, " +
-                            "block_terraform, block_fly, allow_damage, " +
-                            "restrict_pushing, allow_land_resell, " +
-                            "allow_land_join_divide, block_show_in_search, " +
-                            "agent_limit, object_bonus, maturity, " +
-                            "disable_scripts, disable_collisions, " +
-                            "disable_physics, terrain_texture_1, " +
-                            "terrain_texture_2, terrain_texture_3, " +
-                            "terrain_texture_4, elevation_1_nw, " +
-                            "elevation_2_nw, elevation_1_ne, " +
-                            "elevation_2_ne, elevation_1_se, " +
-                            "elevation_2_se, elevation_1_sw, " +
-                            "elevation_2_sw, water_height, " +
-                            "terrain_raise_limit, terrain_lower_limit, " +
-                            "use_estate_sun, fixed_sun, sun_position, " +
-                            "covenant, Sandbox, sunvectorx, sunvectory, " +
-                            "sunvectorz, covenantTimeStamp) values ( ?RegionUUID, ?BlockTerraform, " +
-                            "?BlockFly, ?AllowDamage, ?RestrictPushing, " +
-                            "?AllowLandResell, ?AllowLandJoinDivide, " +
-                            "?BlockShowInSearch, ?AgentLimit, ?ObjectBonus, " +
-                            "?Maturity, ?DisableScripts, ?DisableCollisions, " +
-                            "?DisablePhysics, ?TerrainTexture1, " +
-                            "?TerrainTexture2, ?TerrainTexture3, " +
-                            "?TerrainTexture4, ?Elevation1NW, ?Elevation2NW, " +
-                            "?Elevation1NE, ?Elevation2NE, ?Elevation1SE, " +
-                            "?Elevation2SE, ?Elevation1SW, ?Elevation2SW, " +
-                            "?WaterHeight, ?TerrainRaiseLimit, " +
-                            "?TerrainLowerLimit, ?UseEstateSun, ?FixedSun, " +
-                            "?SunPosition, ?Covenant, ?Sandbox, " +
-                            "?SunVectorX, ?SunVectorY, ?SunVectorZ, ?CovenantTimeStamp)";
+                    cmd.CommandText = UpsertRegionSettingsSql;
 
                     FillRegionSettingsCommand(cmd, rs);
 
@@ -1607,9 +1790,12 @@ namespace Halcyon.Data.MySQL
                         {
                             try
                             {
+                                DateTime now = DateTime.UtcNow;
                                 while (reader.Read())
                                 {
-                                    land.ParcelAccessList.Add(BuildLandAccessData(reader));
+                                    ParcelAccessEntry entry = BuildLandAccessData(reader);
+                                    if (!LandData.IsExpired(entry, now))
+                                        land.ParcelAccessList.Add(entry);   // one that ran out while the region was down is not loaded, and the next write of the parcel leaves it out
                                 }
                             }
                             finally
@@ -1619,6 +1805,8 @@ namespace Halcyon.Data.MySQL
                         }
                     }
                 }
+
+                LoadParcelPrivacy(conn, regionUUID, landData);
             }
 
             return landData;
@@ -1686,7 +1874,7 @@ namespace Halcyon.Data.MySQL
                 );
 
             // We need ServerFlags first, in order to set all the SitTarget data.
-            prim.ServerFlags = Convert.ToUInt32(row["ServerFlags"]);
+            prim.ServerFlags = unchecked((uint)Convert.ToInt32(row["ServerFlags"]));
 
             Vector3 sitTargetPos = new Vector3(
                 Convert.ToSingle(row["SitTargetOffsetX"]),
@@ -1786,6 +1974,8 @@ namespace Halcyon.Data.MySQL
             prim.ServerWeight = Convert.ToSingle(row["ServerWeight"]);
             prim.StreamingCost = Convert.ToSingle(row["StreamingCost"]);
 
+            PrimDamageColumns.Restore(prim, row[PrimDamageColumns.DamageName], row[PrimDamageColumns.DamageTypeName], row[PrimDamageColumns.HealthName]);
+
             if (!(row["KeyframeAnimation"] is DBNull))
             {
                 ISerializationEngine engine;
@@ -1802,11 +1992,13 @@ namespace Halcyon.Data.MySQL
                         prim.KeyframeAnimation.TimeList = new TimeSpan[0]; // repair it
                         prim.KeyframeAnimation.CurrentAnimationPosition = 0;
                     }
-                    else // Avoid reloading persisted data that has out-of-range errors (seen on IB5).
-                    if (prim.KeyframeAnimation.CurrentAnimationPosition >= prim.KeyframeAnimation.TimeList.Length)
+                    else
                     {
-                        m_log.ErrorFormat("[KeyframeAnimation]: Invalid current anim position {0} for '{1}' at {2}", prim.KeyframeAnimation.CurrentAnimationPosition, prim.Name, prim.AbsolutePosition);
-                        prim.KeyframeAnimation.CurrentAnimationPosition = 0;    // repair by starting over since it wrapped anyway
+                        // A one-shot motion that ended is stored by earlier regions as playing, past its last keyframe (before its first, in reverse): it is a stopped motion, and the prim stays where it is.
+                        // A loop or a ping-pong with a position outside the keyframes is put on the nearest one and runs on.
+                        int stored = prim.KeyframeAnimation.CurrentAnimationPosition;
+                        if (prim.KeyframeAnimation.RepairPosition())
+                            m_log.DebugFormat("[KeyframeAnimation]: Position {0} of {1} keyframes for '{2}' at {3} put back inside them", stored, prim.KeyframeAnimation.TimeList.Length, prim.Name, prim.AbsolutePosition);
                     }
                 }
             }
@@ -1851,6 +2043,15 @@ namespace Halcyon.Data.MySQL
             {
                 taskItem.PermsGranter = taskItem.OwnerID;
                 taskItem.PermsMask |= PERMISSION_DEBIT;
+            }
+
+            // NULL is no time: an item stored before 10.1, or last saved by a region of 10.0.x. A value that is not a time of this century in 32 bits is no time either.
+            object acquired = row["acquiredDate"];
+            if (acquired != DBNull.Value)
+            {
+                long seconds = Convert.ToInt64(acquired);
+                if (seconds > 0 && seconds <= uint.MaxValue)
+                    taskItem.AcquiredDate = (uint)seconds;
             }
 
             return taskItem;
@@ -1987,12 +2188,16 @@ namespace Halcyon.Data.MySQL
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private static ParcelAccessEntry BuildLandAccessData(IDataReader row)
+        internal static ParcelAccessEntry BuildLandAccessData(IDataReader row)
         {
             ParcelAccessEntry entry = new ParcelAccessEntry();
             entry.AgentID = new UUID(Convert.ToString(row["AccessUUID"]));
             entry.Flags = (AccessList) Convert.ToInt32(row["Flags"]);
-            entry.Time = new DateTime();
+            // NULL (an entry stored before 10.1, or by a region of 10.0.x, or one that never expires) is no time: for good.
+            object expires = row["Expires"];
+            entry.Time = expires is DBNull || expires == null
+                ? new DateTime()
+                : DateTime.UnixEpoch.AddSeconds(Convert.ToInt64(expires));
             return entry;
         }
 
@@ -2071,7 +2276,7 @@ namespace Halcyon.Data.MySQL
         /// <param name="row"></param>
         /// <param name="land"></param>
         /// <param name="regionUUID"></param>
-        private static void FillLandCommand(MySqlCommand cmd, LandData land, UUID regionUUID)
+        internal static void FillLandCommand(MySqlCommand cmd, LandData land, UUID regionUUID)
         {
             cmd.Parameters.AddValue("UUID", land.GlobalID.ToString());
             cmd.Parameters.AddValue("RegionUUID", regionUUID.ToString());
@@ -2118,11 +2323,14 @@ namespace Halcyon.Data.MySQL
         /// <param name="row"></param>
         /// <param name="entry"></param>
         /// <param name="parcelID"></param>
-        private static void FillLandAccessCommand(MySqlCommand cmd, ParcelAccessEntry entry, UUID parcelID)
+        internal static void FillLandAccessCommand(MySqlCommand cmd, ParcelAccessEntry entry, UUID parcelID)
         {
             cmd.Parameters.AddValue("LandUUID", parcelID.ToString());
             cmd.Parameters.AddValue("AccessUUID", entry.AgentID.ToString());
             cmd.Parameters.AddValue("Flags", entry.Flags);
+            cmd.Parameters.AddValue("Expires", entry.Time.Ticks == 0
+                ? null
+                : (object)(long)(LandData.AccessExpiryUtc(entry) - DateTime.UnixEpoch).TotalSeconds);
         }
 
         /// <summary>
@@ -2248,7 +2456,7 @@ namespace Halcyon.Data.MySQL
                 "?everyonePermissions, ?groupPermissions, " +
                 "?flags, ?itemID, ?primID, ?assetID, " +
                 "?parentFolderID, ?creatorID, ?ownerID, " +
-                "?groupID, ?lastOwnerID, ?canDebitOwner)";
+                "?groupID, ?lastOwnerID, ?canDebitOwner, ?acquiredDate)";
 
             valueSet = valueSet.Replace(",", numberString + ",").Replace(")", numberString + ")");
             if (number != 0) valueSet = "," + valueSet;
@@ -2292,6 +2500,9 @@ namespace Halcyon.Data.MySQL
             }
 
             cmd.Parameters.AddValue("canDebitOwner" + numString, debitOwner);
+
+            // NULL for an item with no recorded time: none is made up (ADR scripting/0005). The statement is an upsert that names its columns, as a region of 10.0.x writes it without this one.
+            cmd.Parameters.AddValue("acquiredDate" + numString, taskItem.AcquiredDate != 0 ? (long)taskItem.AcquiredDate : null);
         }
 
         public void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> items,
@@ -2341,7 +2552,7 @@ namespace Halcyon.Data.MySQL
                         "everyonePermissions, groupPermissions, "+
                         "flags, itemID, primID, assetID, "+
                         "parentFolderID, creatorID, ownerID, "+
-                            "groupID, lastOwnerID, canDebitOwner) values ";
+                            "groupID, lastOwnerID, canDebitOwner, acquiredDate) values ";
 
                     string primItemsQueryEpilogue =
                         " ON DUPLICATE KEY UPDATE " +
@@ -2352,7 +2563,8 @@ namespace Halcyon.Data.MySQL
                         "everyonePermissions=VALUES(everyonePermissions), groupPermissions=VALUES(groupPermissions), " +
                         "flags=VALUES(flags), primID=VALUES(primID), assetID=VALUES(assetID), " +
                         "parentFolderID=VALUES(parentFolderID), creatorID=VALUES(creatorID), ownerID=VALUES(ownerID), " +
-                        "groupID=VALUES(groupID), lastOwnerID=VALUES(lastOwnerID), canDebitOwner=VALUES(canDebitOwner) ";
+                        "groupID=VALUES(groupID), lastOwnerID=VALUES(lastOwnerID), canDebitOwner=VALUES(canDebitOwner), " +
+                        "acquiredDate=VALUES(acquiredDate) ";
 
                     int MAX_ITEMS_PER_QUERY = 128;
 

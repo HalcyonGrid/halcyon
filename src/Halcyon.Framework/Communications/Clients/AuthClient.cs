@@ -120,7 +120,7 @@ namespace Halcyon.Framework.Communications.Clients
 
         /// <summary>
         /// Asks the user server whether <paramref name="sessionID"/> is the current session of <paramref name="userID"/> (<c>check_auth_session</c>). The request carries the grid key in the
-        /// <c>Authorization</c> header, which the user server checks before it reads the body (handoff brief 64 stage b, item 1). Any failure to ask or to understand the answer is "no".
+        /// <c>Authorization</c> header, which the user server checks before it reads the body. Any failure to ask or to understand the answer is "no".
         /// </summary>
         /// <param name="gridKey">The caller's <c>grid_send_key</c>.</param>
         /// <param name="timeoutMilliseconds">How long to wait: a region verifies an arriving avatar with this, so it is short.</param>
@@ -129,7 +129,7 @@ namespace Halcyon.Framework.Communications.Clients
             Hashtable requestData = new Hashtable();
             requestData["avatar_uuid"] = userID.ToString();
             requestData["session_id"] = sessionID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(requestData);
 
             string methodName = "check_auth_session";

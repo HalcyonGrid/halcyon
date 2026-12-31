@@ -1,5 +1,5 @@
 #!/bin/sh
-# The map lab's last step (handoff brief 107, stage 3; deploy/compose/maplab/README.md, "Offline and crashed"): after the grid is up and every service has
+# The map lab's last step (deploy/compose/maplab/README.md, "Offline and crashed"): after the grid is up and every service has
 # reported ready, put the block's two last regions in the states their names say, so that their neighbours meet an offline and a crashed neighbour.
 #
 #   region-lab-09  Map Lab Offline   stopped cleanly:  SIGTERM, the process closes its region (the grid forgets it) and exits 0

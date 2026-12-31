@@ -2,14 +2,28 @@
 
   <!--
     The user server's own tests that need no database and no process: the registry of messaging servers and its two stores
-    (handoff brief 35 stage 3; the shared one against Valkey and Garnet in containers, category Integration), and the login
-    settings' cache (stage 4). The user server as a process, with two copies over one MySQL and one Valkey, is in
+    (the shared one against Valkey and Garnet in containers, category Integration), and the login
+    settings' cache. The user server as a process, with two copies over one MySQL and one Valkey, is in
     tests/Halcyon.IntegrationTests.
   -->
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>Halcyon.UserServer.Tests</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The golden-file comparison of the service contracts (the account service's answers are pinned the same way as the services'). -->
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/GoldenJson.cs" Link="Contract/GoldenJson.cs" />
+    <!-- The user data layer and the look-alike name tables as stand-ins, for the tests of the one function that makes an account. -->
+    <Compile Include="../Halcyon.Testing/MemoryNameStore.cs" Link="Shared/MemoryNameStore.cs" />
+    <Compile Include="../Halcyon.Testing/FakeAccountUsers.cs" Link="Shared/FakeAccountUsers.cs" />
+    <Compile Include="../Halcyon.Testing/FailableUserStore.cs" Link="Shared/FailableUserStore.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryInviteStore.cs" Link="Shared/MemoryInviteStore.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryApplicationStore.cs" Link="Shared/MemoryApplicationStore.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryTermsStore.cs" Link="Shared/MemoryTermsStore.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryTwoFactorStore.cs" Link="Shared/MemoryTwoFactorStore.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryPasswordResetStore.cs" Link="Shared/MemoryPasswordResetStore.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" />

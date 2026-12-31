@@ -106,7 +106,7 @@ namespace Halcyon.Scripting.Tests
 
         // Second Life's own answer to the cases above that Halcyon still answers differently. Explicit: it fails until the owner's
         // decision aligns Halcyon (the negative strides of llList2ListStrided), so it is run on purpose, not with the suite.
-        [Explicit("known differences from Second Life, pending the owner's decision; run to list them")]
+        [Explicit("known differences from Second Life, pending a decision; run to list them")]
         [TestCaseSource(nameof(KnownDifferencesAsSecondLifeAnswers))]
         public void AnswersAsSecondLifeDoes(string caseLine, string expected, string level)
         {

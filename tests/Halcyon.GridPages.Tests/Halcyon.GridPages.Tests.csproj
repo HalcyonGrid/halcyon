@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The grid pages process's own tests (brief 39): its settings, its pages and their sources, the status answer against fake services,
+    The grid pages process's own tests: its settings, its pages and their sources, the status answer against fake services,
     and its wire contract in process on a free port. The host's contracts (health, token, paths, exempt routes, start-up failures, the
     real process and its signals) are inherited from the contract scaffolding compiled in below (docs/service-host.md). The counts
     against a real MySQL are in tests/Halcyon.IntegrationTests (GridPagesCoreTests); the whole grid is in tests/Halcyon.ContainerTests.

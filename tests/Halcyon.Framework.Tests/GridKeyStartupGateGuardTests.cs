@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, review of the start-up gate: the check of each process's grid keys (<c>ServerGridKeyTests</c>, <c>GridKeySettingsTests</c>) means nothing if the process never calls it, and a call
+    /// The start-up gate: the check of each process's grid keys (<c>ServerGridKeyTests</c>, <c>GridKeySettingsTests</c>) means nothing if the process never calls it, and a call
     /// that ends in <c>Environment.Exit</c> cannot be driven from a test (it would end the test host). So this holds each process's start-up source to the call: the line that refuses to start on a failed check
     /// must be there, must exit non-zero, and must come before the first thing the process does with the keys (open a port, read the database, register with a neighbour). Deleting the line fails the test.
     /// </summary>

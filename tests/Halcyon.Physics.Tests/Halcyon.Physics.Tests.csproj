@@ -3,6 +3,8 @@
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>Halcyon.Physics.Tests</RootNamespace>
+    <!-- The assembly is also the program of the tests that need a process of their own (NativeObjectLifetimeJobs). -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,6 +1,6 @@
-# EXPERIMENTAL, and potentially incomplete (the owner, 2026-11-18): the phone bridge is shelved for later design work and may change or be removed.
+# EXPERIMENTAL, and potentially incomplete: the phone bridge is shelved for later design work and may change or be removed.
 # Group IM and the mirror are not built; it is exclusive with the built-in offline message service.
-# In-world instant messages on a resident's phone (ADR messaging/0001 with Amendment 1, docs/in-world-messaging.md, handoff brief 41).
+# In-world instant messages on a resident's phone (ADR messaging/0001 with Amendment 1, docs/in-world-messaging.md).
 #
 # An overlay on compose.yaml (use both files, the overlay last):
 #   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.phone.yaml up --wait
@@ -39,9 +39,10 @@
 # log carries the accounts' passwords once (CTL_ON_CREATE).
 
 x-ejabberd-image: &ejabberd-image
-  # ghcr.io/processone/ejabberd:26.09, image created 2026-09-29, release 2026-09-30 (GPL-2.0 with the OpenSSL exception); the newest release when this
-  # was written. Pinned by digest; an upgrade is its own change with the bridge's tests re-run.
-  image: ghcr.io/processone/ejabberd@sha256:ec5cf7bc85627fd9bde47309a34600d6c16895e9808807ec9ff57426f2508115
+  # ghcr.io/processone/ejabberd:26.09.1, image created 2026-10-23: the container image of release 26.09 (2026-09-30; GPL-2.0 with the OpenSSL
+  # exception) built again from the same source revision (its revision label is still 26.09). Pinned by
+  # digest; an upgrade is its own change with the bridge's tests re-run.
+  image: ghcr.io/processone/ejabberd@sha256:1842577c33c8088ea15a2a7f940a7b8ffcfb09a4d1c0e713caf03df663f3b069
 
 x-offline-hook-secret: &offline-hook-secret ${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
 
@@ -227,7 +228,7 @@ services:
   region-b:
     environment: *bridge-region-environment
 
-  # The map lab's regions (handoff brief 107) are regions of the grid like the two above.
+  # The map lab's regions are regions of the grid like the two above.
   region-lab-01:
     environment: *bridge-region-environment
   region-lab-02:
@@ -245,6 +246,10 @@ services:
   region-lab-0a:
     environment: *bridge-region-environment
   region-lab-0b:
+    environment: *bridge-region-environment
+  region-lab-0c:
+    environment: *bridge-region-environment
+  region-lab-0d:
     environment: *bridge-region-environment
   region-lab-07:
     environment: *bridge-region-environment

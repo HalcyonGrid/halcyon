@@ -13,7 +13,7 @@ using Caps = Halcyon.Region.CoreModules.Avatar.Profiles.AgentProfileModule.Agent
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What the profile capabilities and the UDP messages share (handoff brief 20 item 2, docs/profiles.md): the cleaning and bound of a profile text, the account type, the picture check, the
+    /// What the profile capabilities and the UDP messages share (docs/profiles.md): the cleaning and bound of a profile text, the account type, the picture check, the
     /// profile map a viewer reads and the settings' bounds.
     /// </summary>
     [TestFixture]

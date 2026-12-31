@@ -26,7 +26,7 @@ namespace Halcyon
     public sealed record TeleportResult(bool Requested);
 
     /// <summary>
-    /// The <c>sessions</c> routes of a region process (ADR 0037, brief 43 stage 2; <c>sessions:write</c>): kick an agent from a region and teleport one. Each names the region and the agent by id, never by
+    /// The <c>sessions</c> routes of a region process (ADR 0037; <c>sessions:write</c>): kick an agent from a region and teleport one. Each names the region and the agent by id, never by
     /// the console's selected region and never by a name or a substring (the console's <c>kick user</c> kicked every agent whose name <i>contained</i> the words). Only root agents: a child agent is the
     /// shadow of one that is elsewhere, and a bot is the bot manager's. The audit line carries the agent's id as <c>subject</c>, never the message.
     /// </summary>

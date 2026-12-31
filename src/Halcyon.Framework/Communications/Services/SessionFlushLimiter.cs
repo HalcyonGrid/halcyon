@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
-    /// How often the user server's <c>check_auth_session</c> may flush one avatar's cached profile (handoff brief 64 follow-up, item 6). A session that does not match makes the check flush the
+    /// How often the user server's <c>check_auth_session</c> may flush one avatar's cached profile. A session that does not match makes the check flush the
     /// avatar's cache and ask again, because the session may have been made by another copy of the user server (the flush makes the second check read the database). A caller who holds the grid key
     /// and names a real avatar id with invented sessions made that a profile reload each. Now an avatar is flushed once per <see cref="WindowSeconds"/>; inside the window a mismatch is refused on
     /// the first check, with the same answer. The table of avatars is bounded: when it is full, entries whose window has passed go, and if none has the flush is refused rather than the table grown.

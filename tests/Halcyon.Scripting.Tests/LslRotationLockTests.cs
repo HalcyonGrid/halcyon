@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// STATUS_ROTATE_X/Y/Z act on the physical object (the root's body) from any prim's script (brief 78, the owner's rule of 2026-11-24: Second Life's semantics), on the three-box linkset.
+    /// STATUS_ROTATE_X/Y/Z act on the physical object (the root's body) from any prim's script (Second Life's semantics), on the three-box linkset.
     /// </summary>
     [TestFixture]
     public class LslRotationLockTests : LslLinksetFixture

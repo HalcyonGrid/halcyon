@@ -11,7 +11,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Region.CoreModules.World.Archiver
 {
     /// <summary>
-    /// A region's terrain PBR materials in an archive (handoff brief 61 stage T4, ADR 0043 point 9; the environment entry is the model): its own entry, <c>terrain-materials/&lt;region name&gt;.xml</c>,
+    /// A region's terrain PBR materials in an archive (ADR 0043 point 9; the environment entry is the model): its own entry, <c>terrain-materials/&lt;region name&gt;.xml</c>,
     /// written only when the region has a set or an override, LLSD XML <c>{ materials: [four uuids], overrides: [four maps] }</c>, the capability's own shape for the overrides. On load the entry is
     /// read here and <b>checked whole</b> before anything is applied: at most 64 KiB, through <see cref="LlsdGuard"/>, four non-null ids (or none, for a region with overrides and no set) and four override
     /// maps that read strictly (<see cref="GltfOverride.FromLlsd"/>: every number finite). What the ids name (stored, type 57, passing the checker, in the whitelist of a filtered load) is the reader's

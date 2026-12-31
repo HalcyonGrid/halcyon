@@ -72,6 +72,12 @@ namespace Halcyon.Region.Communications.OGS1
         /// <param name="lookat">final lookat</param>
         public override void LogOffUser(UUID userid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
         {
+            LogOffUser(userid, regionid, regionhandle, position, lookat, UUID.Zero);
+        }
+
+        /// <summary>The members of <c>logout_of_simulator</c>. <c>session_id</c> is added only when the region knows the session, so the request of a 10.0.x region (which has none) is the one it always was.</summary>
+        internal static Hashtable LogOffParameters(UUID userid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session)
+        {
             Hashtable param = new Hashtable();
             param["avatar_uuid"] = userid.Guid.ToString();
             param["region_uuid"] = regionid.Guid.ToString();
@@ -82,10 +88,18 @@ namespace Halcyon.Region.Communications.OGS1
             param["lookat_x"] = lookat.X.ToString();
             param["lookat_y"] = lookat.Y.ToString();
             param["lookat_z"] = lookat.Z.ToString();
+            if (session != UUID.Zero)
+                param["session_id"] = session.Guid.ToString();
+            return param;
+        }
+
+        public override void LogOffUser(UUID userid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session)
+        {
+            Hashtable param = LogOffParameters(userid, regionid, regionhandle, position, lookat, session);
 
             try
             {
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "logout_of_simulator";
@@ -137,6 +151,16 @@ namespace Halcyon.Region.Communications.OGS1
             return data;
         }
         
+        public override HeldListing ReportHeld(UUID agent, UUID session, ulong regionHandle, TimeSpan timeLeft)
+        {
+            return HeldSessionClient.ReportHeld(GetUserServerURL(agent), agent, session, regionHandle, timeLeft, m_commsManager.NetworkServersInfo.GridSendKey);
+        }
+
+        public override bool ReportHeldSessionEnded(UUID agent, UUID session, ulong regionHandle, string message)
+        {
+            return HeldSessionClient.ReportSessionEnded(GetUserServerURL(agent), agent, session, regionHandle, message, m_commsManager.NetworkServersInfo.GridSendKey);
+        }
+
         /// <summary>How long the region waits for the user server's answer when it verifies an arriving avatar's session: the arrival waits for it, so it is short (the call is made to a server on the grid's own network).</summary>
         public const int VerifySessionTimeoutMilliseconds = 3000;
 

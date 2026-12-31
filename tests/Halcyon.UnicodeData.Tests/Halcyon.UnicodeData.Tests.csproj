@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The look-alike data generator (handoff brief 62, part B): the three file formats it reads, what it refuses, and that its output is deterministic and names the Unicode version.
+    The look-alike data generator: the three file formats it reads, what it refuses, and that its output is deterministic and names the Unicode version.
     The data it wrote is tested through ConfusableSkeleton in tests/Halcyon.Framework.Tests.
   -->
   <PropertyGroup>

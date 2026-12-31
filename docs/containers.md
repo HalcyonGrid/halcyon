@@ -31,7 +31,7 @@ Every image has the same base, so a node pulls it once:
 - **The base** is Microsoft's ASP.NET Core 11 runtime on Ubuntu, the **chiseled "extra"** variant
   (`mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra`): no shell, package manager, curl or wget, and ICU and
   time zone data included. It is ASP.NET Core and not the plain runtime because Aperture and the admin API
-  (in the processes that host it) need it. The build stage is `dotnet/sdk:11.0.100-resolute`, the version in `mise.toml` and `global.json`. Both are pinned by digest in
+  (in the processes that host it) need it. The build stage is `dotnet/sdk:11.0.101-resolute`, the version in `mise.toml` and `global.json`. Both are pinned by digest in
   the Dockerfile; to move them, look up the new tag on MCR and replace the digests. A new SDK changes all three files, and a new runtime digest changes `deploy/compose/compose.dev.yaml` with the Dockerfile (`RuntimeImageTests`); Dependabot updates none of them.
 - **Native libraries load in it.** Jolt Physics, SkiaSharp and SQLite need only `libc`, `libm`, `libdl`, `libpthread`,
   `libstdc++` and `libgcc_s`, which the image has, and a region boots and creates its Jolt scene in it. So the
@@ -119,7 +119,7 @@ mise run grid:up:metrics                                                    # th
 docker compose -f deploy/compose/compose.yaml --profile metrics up --wait   # the same by hand
 ```
 
-It adds two services, `prometheus` (`prom/prometheus:v3.16.0`, its OTLP receiver on) and `grafana` (`grafana/grafana:13.3.1`, the
+It adds two services, `prometheus` (`prom/prometheus:v3.17.0`, its OTLP receiver on) and `grafana` (`grafana/grafana:13.4.0`, the
 starter dashboard `Halcyon overview` provisioned), and two volumes, `prometheus-data` and `grafana-data`. Both images are pinned to a
 tag and a digest. `mise run test:containers` brings the profile up and checks that the metrics arrive.
 
@@ -194,7 +194,7 @@ docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventor
 
 It does not start `inventoryserver`; it starts `inventoryserver-1` and `inventoryserver-2`, each in a container (and so a network
 namespace) of its own, because every other Halcyon container shares the `net` container's, where two copies would both want 8004
-and 8005, and `inventory-lb`, HAProxy 3.4 (the long-term-support line; `haproxy:3.4.7-alpine3.24` pinned by digest), which
+and 8005, and `inventory-lb`, HAProxy 3.5 (`haproxy:3.5.0-alpine3.24` pinned by digest), which
 takes 8004 from the `net` container's published list and sends each request to the next copy, polling each copy's `/health/ready`
 on its internal port every two seconds. Both copies keep the registrations in the one `valkey` service (the overlay gives each
 `HALCYON__SHAREDSTORE__CONNECTION` and waits for it to be healthy). The regions are given the balancer's address as `public_url` and,
@@ -289,17 +289,29 @@ have a host of their own because a script can serve HTML from a region's address
 - **What Firestorm needs.** Certificates from a public authority: Firestorm rejects a self-signed one. `HALCYON_TLS=internal` (Caddy's own authority) is for the automated tests only; to use it
   with Firestorm, turn on its `NoVerifySSLCert` debug setting, which turns every certificate check off. How Firestorm's per-host connection limits meet two hosts for textures and meshes is
   not known: a headless measurement with a client that limits connections per host shows inventory requests waiting behind textures on the shared host in a burst, and Firestorm itself
-  is a manual check in [viewer-validation.md](viewer-validation.md).
+  is a manual check in the viewer.
 - **It does not combine with** `compose.dev.yaml`, `compose.inventory-scale.yaml` or `compose.aperture-scale.yaml` (those put their own balancers on the ports).
 
 Tested by `TlsComposeTests` (`mise run test:containers:tls`): the overlay brought up in `internal` mode, a login over `https`, every address a viewer is handed under its prefix, the regions on
 their own host, a stopped process leaving the rotation, nothing under `/config`.
 
+## The rolling-upgrade test
+
+`mise run test:containers:rolling` runs `RollingUpgradeComposeTests` (`tests/Halcyon.ContainerTests`, category `Rolling`), the release gate of every minor from 10.1 on ([ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) point 6). It checks that the previous release's images keep working on this checkout's Compose files and configuration while the build's images replace them in the order of the promise. It is **not** part of `mise run test:containers` (that task filters the category out) and **not** in CI: it needs the network (the previous images are pulled from GHCR, public, no login; the seed archives come from the previous release's GitHub release through `gh release download`) and takes about half an hour.
+
+- **The previous release** is `HALCYON_PREVIOUS_TAG` (default `10.0.2`; a version, never `latest`), the images `HALCYON_PREVIOUS_REGISTRY` (default `ghcr.io/halcyongrid`). Run it with the newest patch of the previous minor. [`compose.previous.yaml`](../deploy/compose/compose.previous.yaml) is the overlay that puts every grid service, both regions, the two inventory copies and the two schema steps on those images; nothing else in `compose.yaml` changes for it.
+- **The build** is `mise run images:build:rolling`: the same bake as `images:build`, under the registry name `halcyon-rolling` (`halcyon-rolling/halcyon-simulator:dev` and so on), so that it never replaces the `ghcr.io/halcyongrid/*:dev` images the other container tests and the grid tasks use.
+- **The seed world** is the previous release's own: `artifacts/rolling/<tag>/seed`, fetched and extracted on first use (`HALCYON_ROLLING_SEED_DIR` names a folder that already holds it). A newer build's archives are not promised to load in the older region (ADR 0047 point 3).
+- **It does not collide with a developer's grid or another test.** It publishes **no host port**. The project (`halcyon-rolling-<8 hex digits>`) gets a subnet of its own in `10.77.0.0/16`, chosen so that no Docker network uses it; the `net` container (the namespace every Halcyon process shares) has the address `.250` in it, which is the grid's `HALCYON_PUBLIC_HOST`, and the inventory balancer `.251`, which is the inventory service's public URL. The headless viewer on the host reaches the login (`.250:8002`), the regions (`.250:9000`, `9001`, the spare process's `9013`), Aperture and the admin APIs there, so the developer grid (`halcyon-devgrid`, host networking on 8002, 9000 and the rest) is not in the way and does not see the test's ports. The overlay that does this is written by the test into `artifacts/rolling/run-<id>/compose.rolling.yaml` and removed with the grid.
+- **The six phases**, each a test of the fixture, run in order on one grid and each skipped with a message when an earlier one failed: (1) the previous release alone with its seed (state made: an inventory folder, an offline message for an account that is not logged in); (2) the build's `hc-database --upgrade` on the core and the region schema while a viewer walks and fetches its inventory; (3) the grid services one at a time to the build, each waiting for `/health/ready`, with one inventory copy new and one old behind the balancer and the viewer's requests reaching both; (4) region A on the build and region B on the previous release, then the checks below; (5) region B moved to a simulator process of the build (`region-spare`: `DELETE /v1/running-regions/{id}` in the old process, the region's definition handed to the new one, which loads it at its start; the order differs from the ADR's because a simulator process with no region definition does not start, so the new process is started after the region is offline and not before), timed against a restart in place of region A (which follows the move and so is also what makes region A forget region B's old address, see the finding below), then the same checks; (6) region B moved back to its process of the previous release and then two services (`inventoryserver-1`, `userserver`) back on the previous images on the schema the build left, a probe of the offline store after each step, then the same checks. The schema step of phase 2 is a no-op while the build has no database script newer than the previous release's (the test prints the schema levels before and after and does not require them to differ); it starts to mean something at the first minor that adds one. The checks: an offline message stored through one region and claimed at a login to the other, both ways; an instant message from one region to the other, both ways; the inventory fetched, made and moved through each region (AIS v3); crossings on foot, flying and, on the seed's ride platform, in the seed's vehicle, both ways where the harness can (each the first of a login session: LibreMetaverse's note in the viewer tests).
+- **What it does not do:** it sets no time limit from the phase times it prints (they depend on the machine), and it does not work round a failure: a previous process that does not start, or fails a check, on this checkout's files is the finding the gate exists to make. Its report of the run is in the test output and in `artifacts/rolling/last-run.txt`.
+- **A finding of this test, fixed in 10.0.2:** on 10.0.1, phase 6 failed at its first check, "the offline message from region B was not stored". Region B is moved from the build's process (port 9013) back to the previous release's process (port 9001); the grid server's row for it is right at once, but region A kept the address it was last given for B in its remote region cache (`RemoteRegionInfoCache`, found entries for 15 minutes, then never dropped when the neighbour announced itself again), so it kept calling `:9013`: the child-agent update and the close of a viewer's child agent in B were refused, B kept that viewer's presence, and an instant message to the account was delivered to the ghost instead of reaching the offline store. A restart of region A after the move made all six phases pass. 10.0.2 and the build drop the cached address when the neighbour says it is down or up, or when a call to it is refused at the connection, so phase 6 has no restart of region A and is expected to pass.
+
 ## Configuration in containers
 
 - **The simulator, the user server, Aperture, the inventory service and the offline message service** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
   top, so connection strings, keys and tokens need not be in a file. The Compose grid uses the sample that ships in the
-  image as the master file (`-config_master=/app/Halcyon.sample.toml`) and a short `Halcyon.toml` for what differs.
+  image as the master file (`-config_master=/app/Halcyon.sample.toml`) and a short `Halcyon.toml` for what differs. The sample sets no address, token or connection string (its examples are comments), so a setting that neither the `Halcyon.toml` nor the environment gives has its documented default: the regions announce no map tile or search address to a viewer unless one is set.
   Region definitions are `/config/Regions/*.toml`; a value that starts with `$` in them is read from that environment
   variable, which is how a region advertises the public host.
 - **The user, grid and messaging servers** keep their XML files in this release (ADR 0018), read from `/config`:
@@ -408,7 +420,7 @@ docker run --rm --read-only --tmpfs /tmp \
 
 The images are built for `linux/amd64` and `linux/arm64`. A release (`cd.yaml`) builds both and pushes one manifest list per image
 (`PLATFORMS="linux/amd64,linux/arm64"`); a node pulls the one that matches it. The native libraries have `linux-arm64` builds at
-our versions: JoltPhysics.Native 1.1.0 (`libjoltc.so`), SkiaSharp's Linux native assets 3.119.4 (`libSkiaSharp.so`) and SQLite
+our versions: JoltPhysics.Native 1.4.0 (`libjoltc.so`), SkiaSharp's Linux native assets 4.159.0 (`libSkiaSharp.so`) and SQLite
 (`libe_sqlite3.so`); `dotnet publish -r linux-arm64` of the simulator puts all three in the output as aarch64 ELF files. The WHIP server of the
 test grid is C++ and builds from source on either.
 

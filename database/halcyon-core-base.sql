@@ -1116,7 +1116,7 @@ CREATE TABLE `adminapi_role_template_scopes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `region_definitions` (core upgrade 8, handoff brief 11, ADR 0020)
+-- Table structure for table `region_definitions` (core upgrade 8, ADR 0020)
 --
 -- What a region process needs to start a region; served by the admin API's /v1/regions routes and read by `region_info_source = "adminapi"`.
 -- `httpPort` names the process (its http_listener_port); `enabled` keeps a region offline across a restart. See database/upgrades/core/0008.
@@ -1151,7 +1151,7 @@ CREATE TABLE `region_definitions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `im_links` (core upgrade 9, handoff brief 41, ADR messaging/0001)
+-- Table structure for table `im_links` (core upgrade 9, ADR messaging/0001)
 --
 -- One row per avatar that is linked to a phone account on the XMPP server: the instant-message bridge's only table (docs/in-world-messaging.md section 7).
 -- `state` is 0 pending, 1 active, 2 revoked. See database/upgrades/core/0009.
@@ -1171,7 +1171,7 @@ CREATE TABLE `im_links` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- View `im_account_state` (core upgrade 10, handoff brief 41, ADR messaging/0001)
+-- View `im_account_state` (core upgrade 10, ADR messaging/0001)
 --
 -- The instant-message bridge's view of an account: its id, its two name words and whether the grid's own rule (PasswordVerifier.IsBlocked) calls it blocked, so the bridge's
 -- database account needs no grant on `users`. See database/upgrades/core/0010; ImAccountStateViewTests holds it to the verifier.
@@ -1187,7 +1187,7 @@ SELECT
 FROM `users`;
 
 --
--- View `im_friend_presence` (core upgrade 12, handoff brief 41 stage 2, ADR messaging/0001)
+-- View `im_friend_presence` (core upgrade 12, ADR messaging/0001)
 --
 -- The instant-message bridge's view of who a resident may see online: a friendship both directions of which exist in `userfriends`, the friend's two name words, and whether the friend is
 -- logged in and has granted the resident the right to see them online (FriendRights.CanSeeOnline), so the bridge's database account needs no grant on `agents` (session ids, addresses) or
@@ -1207,7 +1207,7 @@ JOIN `users` AS `u` ON `u`.`UUID` = `a`.`friendID`
 LEFT JOIN `agents` AS `g` ON `g`.`UUID` = `a`.`friendID`;
 
 --
--- Table structure for table `gridsettings` (core upgrade 13, handoff brief 35 stage 4)
+-- Table structure for table `gridsettings` (core upgrade 13)
 --
 -- The settings an operator changes while the grid runs, read by every copy of the user server: today `login_level` and `login_motd`. No row means the user server's configuration.
 -- See database/upgrades/core/0013.
@@ -1221,7 +1221,7 @@ CREATE TABLE `gridsettings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for tables `notecard_checked` and `notecard_embedded` (core upgrade 14, handoff brief 48)
+-- Table structure for tables `notecard_checked` and `notecard_embedded` (core upgrade 14)
 --
 -- The record of the items embedded in notecards, made when a notecard is saved and read when an item is copied out. See database/upgrades/core/0014.
 --
@@ -1255,7 +1255,7 @@ CREATE TABLE `notecard_embedded` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `display_names` (core upgrade 16, handoff brief 20 item 1)
+-- Table structure for table `display_names` (core upgrade 16)
 --
 -- The display name an account set, one row per account that ever changed it; the `users` row is not changed. See database/upgrades/core/0016.
 --
@@ -1269,7 +1269,7 @@ CREATE TABLE `display_names` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `friend_offers` (core upgrade 17, handoff brief 20 session B)
+-- Table structure for table `friend_offers` (core upgrade 17)
 --
 -- The friendship offers that wait for an answer, one row per (recipient, offering account); an accept or a decline deletes the row. See database/upgrades/core/0017.
 --
@@ -1284,7 +1284,7 @@ CREATE TABLE `friend_offers` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `group_bans` (core upgrade 18, handoff brief 20 session B)
+-- Table structure for table `group_bans` (core upgrade 18)
 --
 -- The accounts a group has banned, one row per (group, account). See database/upgrades/core/0018.
 --
@@ -1298,7 +1298,7 @@ CREATE TABLE `group_bans` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `name_skeletons` (core upgrade 20, handoff brief 62 part B)
+-- Table structure for table `name_skeletons` (core upgrade 20)
 --
 -- The skeleton keys of the account names (name_set 1) and the group names (name_set 2): the uniqueness of look-alike names. See database/upgrades/core/0020.
 --
@@ -1313,7 +1313,7 @@ CREATE TABLE `name_skeletons` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `reserved_name_patterns` (core upgrade 20, handoff brief 62 part B)
+-- Table structure for table `reserved_name_patterns` (core upgrade 20)
 --
 -- The operator's list of reserved name patterns, seeded with the defaults. See database/upgrades/core/0020 and 0021 (the patterns that end in .*).
 --
@@ -1344,6 +1344,156 @@ INSERT INTO `reserved_name_patterns` (`pattern`, `created`) VALUES
   ('moderator.*', UNIX_TIMESTAMP()),
   ('system.*', UNIX_TIMESTAMP()),
   ('support.*', UNIX_TIMESTAMP());
+
+--
+-- Table structure for table `signup_invites` (core upgrade 22)
+--
+-- The invitation codes of sign-up: only the SHA-256 of a code is stored. See database/upgrades/core/0022.
+--
+
+CREATE TABLE `signup_invites` (
+  `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `expires` bigint NOT NULL DEFAULT 0,
+  `max_uses` int unsigned DEFAULT NULL,
+  `uses` int unsigned NOT NULL DEFAULT 0,
+  `revoked` bigint NOT NULL DEFAULT 0,
+  `label` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `for_first` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `for_last` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code_hash` (`code_hash`),
+  KEY `created_by` (`created_by`, `created`),
+  KEY `created` (`created`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `signup_invite_uses` (core upgrade 22)
+--
+-- The accounts an invitation code made: the code, the account and when.
+--
+
+CREATE TABLE `signup_invite_uses` (
+  `invite_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `used` bigint NOT NULL,
+  PRIMARY KEY (`invite_id`, `user_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `signup_applications` (core upgrade 23)
+--
+-- The approval queue of sign-up: a name, a note and the hash of the application code. No password, no address.
+--
+
+CREATE TABLE `signup_applications` (
+  `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `first_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `last_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `key_a` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `key_b` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `note` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `applied` bigint NOT NULL,
+  `expires` bigint NOT NULL,
+  `state` tinyint unsigned NOT NULL DEFAULT 1,
+  `decided` bigint NOT NULL DEFAULT 0,
+  `decided_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code_hash` (`code_hash`),
+  UNIQUE KEY `key_a` (`key_a`),
+  UNIQUE KEY `key_b` (`key_b`),
+  KEY `state_applied` (`state`, `applied`),
+  KEY `expires` (`expires`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `account_terms` (core upgrade 24)
+--
+-- The terms each account accepted: one row per account and version, when (the database's clock) and how (1 sign-up, 2 login, 3 the account page).
+--
+
+CREATE TABLE `account_terms` (
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `version` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `accepted` bigint NOT NULL,
+  `via` tinyint unsigned NOT NULL,
+  PRIMARY KEY (`user_id`, `version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `account_two_factor` (core upgrade 25, ADR 0051)
+--
+-- The second factor of a login: the code key sealed with AES-256-GCM (never the key), its state and the guess lock. See database/upgrades/core/0025-account-two-factor.sql.
+--
+
+CREATE TABLE `account_two_factor` (
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `secret_cipher` varbinary(64) NOT NULL,
+  `secret_nonce` varbinary(12) NOT NULL,
+  `key_id` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `confirmed` bigint NOT NULL DEFAULT 0,
+  `last_step` bigint NOT NULL DEFAULT 0,
+  `lock_level` int unsigned NOT NULL DEFAULT 0,
+  `locked_until` bigint NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `account_recovery_codes` (core upgrade 25, ADR 0051; key_id column core upgrade 26)
+--
+-- The ten recovery codes of an account as keyed hashes, each used once. key_id is the key file the hash was made under (empty: unknown).
+--
+
+CREATE TABLE `account_recovery_codes` (
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `used` bigint NOT NULL DEFAULT 0,
+  `key_id` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  PRIMARY KEY (`user_id`, `code_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `account_remembered_computers` (core upgrade 25, ADR 0051)
+--
+-- The computers a resident asked the grid to remember: hashes of the device value and the machine value, the viewer's name and the times.
+--
+
+CREATE TABLE `account_remembered_computers` (
+  `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `token_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `machine_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `viewer` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `created` bigint NOT NULL,
+  `expires` bigint NOT NULL,
+  `last_used` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `token_hash` (`token_hash`),
+  KEY `user_id` (`user_id`, `created`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `password_reset_codes` (core upgrade 27, ADR 0051)
+--
+-- The operator's code for a resident who cannot log in: one row per account, only the SHA-256 of the code, when it ends, who made it and the scopes they held. See database/upgrades/core/0027-password-reset-codes.sql.
+--
+
+CREATE TABLE `password_reset_codes` (
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `expires` bigint NOT NULL,
+  `created_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `issuer_scopes` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  PRIMARY KEY (`user_id`),
+  KEY `IDX_expires` (`expires`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
 -- Table structure for table `schema_version`
@@ -1381,6 +1531,12 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 19, 'utf8mb4-names', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 20, 'name-skeletons', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 21, 'reserved-first-name-patterns', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 22, 'signup-invites', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 23, 'signup-applications', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 24, 'account-terms', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 25, 'account-two-factor', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 26, 'recovery-code-key-id', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 27, 'password-reset-codes', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

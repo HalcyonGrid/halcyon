@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// <c>DisplayNameStore.FindByDisplayNamePrefix</c> against the real MySQL (brief 20 session C review): the characters of a pattern, <c>%</c> and <c>_</c>, and the two that escape them, the escape
+    /// <c>DisplayNameStore.FindByDisplayNamePrefix</c> against the real MySQL: the characters of a pattern, <c>%</c> and <c>_</c>, and the two that escape them, the escape
     /// character <c>|</c> and the backslash, are characters of the prefix and nothing else. The capability cleans the text before it gets here, so this is the store's own guard.
     /// </summary>
     [TestFixture]

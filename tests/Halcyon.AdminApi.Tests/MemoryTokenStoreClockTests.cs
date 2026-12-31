@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The sliding lifetime with the defaults (an hour idle, twelve hours cap) on a clock moved by hand (review L4): the
+    /// The sliding lifetime with the defaults (an hour idle, twelve hours cap) on a clock moved by hand: the
     /// once-a-minute write-back, the price of it (a lapse up to a minute early), the cap, and a clock that steps back.
     /// </summary>
     [TestFixture]

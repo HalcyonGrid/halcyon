@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// Pairing and identity links (brief 41 stage 1 item 6, decisions 6 to 8 and 11): the commands to the service avatar, the state machine of <c>im_links</c>, the one invite per
+    /// Pairing and identity links: the commands to the service avatar, the state machine of <c>im_links</c>, the one invite per
     /// <c>phone</c>, activation for exactly the account that was invited, and every refusal that makes no invite. Over a fake database that does what the SQL does, a fake grid, a fake
     /// invite API and a recording stand-in for the XMPP stream. The same rules against real MySQL, and two copies racing, are in the integration tests.
     /// </summary>

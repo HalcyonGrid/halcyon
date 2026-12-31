@@ -71,7 +71,7 @@ namespace Halcyon.Framework.Communications.Clients
                 GridParams["master_avatar_uuid"] = regionInfo.EstateSettings.EstateOwner.ToString();
 
             // Package into an XMLRPC Request
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(GridParams);
 
             // Send Request
@@ -133,7 +133,7 @@ namespace Halcyon.Framework.Communications.Clients
             GridParams["UUID"] = regionInfo.RegionID.ToString();
 
             // Package into an XMLRPC Request
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(GridParams);
 
             // Send Request
@@ -179,7 +179,7 @@ namespace Halcyon.Framework.Communications.Clients
             Hashtable requestData = new Hashtable();
             requestData["region_UUID"] = regionUUID.ToString();
             requestData["authkey"] = sendKey;
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(requestData);
 
             string methodName = "simulator_data_request";
@@ -220,7 +220,7 @@ namespace Halcyon.Framework.Communications.Clients
                 Hashtable requestData = new Hashtable();
                 requestData["region_handle"] = regionHandle.ToString();
                 requestData["authkey"] = sendKey;
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(requestData);
 
                 string methodName = "simulator_data_request";
@@ -278,7 +278,7 @@ namespace Halcyon.Framework.Communications.Clients
                 Hashtable requestData = new Hashtable();
                 requestData["region_name_search"] = regionName;
                 requestData["authkey"] = sendKey;
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(requestData);
 
                 string methodName = "simulator_data_request";
@@ -323,7 +323,7 @@ namespace Halcyon.Framework.Communications.Clients
             param["ymin"] = minY;
             param["xmax"] = maxX;
             param["ymax"] = maxY;
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
 
             try

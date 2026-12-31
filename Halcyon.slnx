@@ -28,6 +28,7 @@
     <Project Path="tools/Halcyon.DevGrid/Halcyon.DevGrid.csproj" />
     <Project Path="tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
     <Project Path="tools/Halcyon.StarterOutfit/Halcyon.StarterOutfit.csproj" />
+    <Project Path="tools/Halcyon.LslDefinitions/Halcyon.LslDefinitions.csproj" />
     <Project Path="tools/Halcyon.UnicodeData/Halcyon.UnicodeData.csproj" />
     <Project Path="tools/Halcyon.WireCompare/Halcyon.WireCompare.csproj" />
     <Project Path="tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" />
@@ -61,6 +62,8 @@
     <Project Path="tests/Halcyon.SeedBuilder.Tests/Halcyon.SeedBuilder.Tests.csproj" />
     <Project Path="tests/Halcyon.StarterOutfit.Tests/Halcyon.StarterOutfit.Tests.csproj" />
     <Project Path="tests/Halcyon.WireCompare.Tests/Halcyon.WireCompare.Tests.csproj" />
+    <Project Path="tests/Halcyon.WireGoldens.Tests/Halcyon.WireGoldens.Tests.csproj" />
+    <Project Path="tests/Halcyon.LslDefinitions.Tests/Halcyon.LslDefinitions.Tests.csproj" />
     <Project Path="tests/Halcyon.UnicodeData.Tests/Halcyon.UnicodeData.Tests.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.TestService/Halcyon.ServiceHost.TestService.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.Tests/Halcyon.ServiceHost.Tests.csproj" />

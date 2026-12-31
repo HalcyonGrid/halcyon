@@ -8,7 +8,7 @@ using System.Text;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// An LSL string is counted and cut in code points, as in Second Life (handoff brief 80, docs/unicode.md "LSL"): an emoji is one character, e and a combining accent are two, and no cut falls inside a
+    /// An LSL string is counted and cut in code points, as in Second Life (docs/unicode.md "LSL"): an emoji is one character, e and a combining accent are two, and no cut falls inside a
     /// character. A .NET string is UTF-16, so the index a script uses is not the index of the string; these turn one into the other. A string with no surrogate, which is nearly every string, is its own
     /// answer (the two indexes are the same). <b>A lone surrogate</b> (a script cannot make one; a host string may hold one) <b>is one code point</b>, as <c>TextLimits.CodePointCount</c> counts it, and
     /// is cut and indexed like any character.

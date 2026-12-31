@@ -48,6 +48,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         private YourStatsAreWrong handlerStatsIncorrect = null;
 
+        /// <summary>The id of the statistic that is the number of root agents (the one a viewer is sent its own number of: ADR 0049 point 2).</summary>
+        internal const uint AgentsStatId = (uint)Stats.Agents;
+
         private enum Stats : uint
         {
             TimeDilation = 0,

@@ -1,0 +1,33 @@
+method: "simulator_login"
+params: 1
+Hashtable[15]
+  "UUID":
+    String "bbbbbbbb-0000-4000-8000-000000000001"
+  "authkey":
+    String "grid-key"
+  "http_port":
+    String "9000"
+  "major_interface_version":
+    String "10"
+  "map-image-id":
+    String "11111111-1111-1111-1111-111111111111"
+  "master_avatar_uuid":
+    String "00000000-0000-0000-0000-000000000000"
+  "originUUID":
+    String "bbbbbbbb-0000-4000-8000-000000000001"
+  "public_uri":
+    String "https://sim.example/east"
+  "recvkey":
+    String "grid-key"
+  "region_locx":
+    String "1000"
+  "region_locy":
+    String "1000"
+  "remoting_port":
+    String "8895"
+  "sim_ip":
+    String "10.0.0.1"
+  "sim_name":
+    String "Home"
+  "sim_port":
+    String "9001"

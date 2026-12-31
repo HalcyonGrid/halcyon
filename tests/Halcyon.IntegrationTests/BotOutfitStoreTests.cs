@@ -7,7 +7,7 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Storing a bot outfit against MySQL (findings 4 and 5 of the review of bot outfits and the god functions): a write the
+    /// Storing a bot outfit against MySQL: a write the
     /// database refuses is reported, never "success", and leaves the outfit that was there whole, because the appearance row
     /// and the attachment rows are one transaction. (The user server's XML-RPC answer to a region, and the region's reading
     /// of it, are tested through a real grid in <c>BotOutfitFromPrimTests</c>.)

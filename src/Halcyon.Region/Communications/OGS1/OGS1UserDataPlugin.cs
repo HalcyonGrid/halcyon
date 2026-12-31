@@ -76,6 +76,9 @@ namespace Halcyon.Region.Communications.OGS1
         public void StoreWebLoginKey(UUID agentID, UUID webLoginKey) {}
         public void AddNewUserProfile(UserProfileData user) {}
         public void AddNewUserAgent(UserAgentData agent) {}
+        public bool EndAgentSession(UUID user, UUID session, int logoutTime) { throw new NotSupportedException("a region does not write the user server's agents table"); }
+        public bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place) { throw new NotSupportedException("a region does not write the user server's agents table"); }
+        public bool UpdateAgentLocation(UUID user, UUID session, UUID region, ulong regionHandle, bool markOnline) { throw new NotSupportedException("a region does not write the user server's agents table"); }
         public bool MoneyTransferRequest(UUID from, UUID to, uint amount) { return false; }
         public bool InventoryTransferRequest(UUID from, UUID to, UUID inventory) { return false; }
         public void ResetAttachments(UUID userID) {}
@@ -99,41 +102,7 @@ namespace Halcyon.Region.Communications.OGS1
         {
             try
             {
-                Hashtable param = new Hashtable();
-                param["avatar_uuid"] = userId.ToString();
-                IList parameters = new ArrayList();
-                parameters.Add(param);
-
-                string methodName = "get_agent_by_uuid";
-                XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
-                XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(GetUserServerURL(userId), methodName), 6000);
-
-                Hashtable respData = (Hashtable)resp.Value;
-                if (respData.Contains("error_type"))
-                {
-                    //m_log.Warn("[GRID]: " +
-                    //           "Error sent by user server when trying to get agent: (" +
-                    //           (string) respData["error_type"] +
-                    //           "): " + (string)respData["error_desc"]);
-                    return null;
-                }
-                UUID sessionid = UUID.Zero;
-
-                UserAgentData userAgent = new UserAgentData();
-                userAgent.Handle = Convert.ToUInt64((string)respData["handle"]);
-                UUID.TryParse((string)respData["sessionid"], out sessionid);
-                userAgent.SessionID = sessionid;
-
-                if ((string)respData["agent_online"] == "TRUE")
-                {
-                    userAgent.AgentOnline = true;
-                }
-                else
-                {
-                    userAgent.AgentOnline = false;
-                }
-
-                return userAgent;
+                return ReadAgentFrom(AskForAgentByUuid(userId), strict: false);
             }
             catch (Exception e)
             {
@@ -143,6 +112,51 @@ namespace Halcyon.Region.Communications.OGS1
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// An agent's row from the user server, with "no session row" told from a lookup that failed: null only when the user server answers <c>unknown_user</c>; the call failing or any other answer than
+        /// a row is thrown.
+        /// </summary>
+        public virtual UserAgentData ReadAgentByUUID(UUID userId)
+        {
+            return ReadAgentFrom(AskForAgentByUuid(userId), strict: true);
+        }
+
+        protected virtual Hashtable AskForAgentByUuid(UUID userId)
+        {
+            Hashtable param = new Hashtable();
+            param["avatar_uuid"] = userId.ToString();
+            List<object> parameters = new List<object>();
+            parameters.Add(param);
+
+            XmlRpcRequest req = new XmlRpcRequest("get_agent_by_uuid", parameters);
+            XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(GetUserServerURL(userId), "get_agent_by_uuid"), 6000);
+
+            return (Hashtable)resp.Value;
+        }
+
+        private static UserAgentData ReadAgentFrom(Hashtable respData, bool strict)
+        {
+            if (respData == null)
+                throw new InvalidOperationException("the user server gave no answer to get_agent_by_uuid");
+            if (respData.Contains("error_type"))
+            {
+                string kind = Convert.ToString(respData["error_type"]);
+                if (strict && kind != "unknown_user")
+                    throw new InvalidOperationException("the user server answered get_agent_by_uuid with " + kind + ": " + respData["error_desc"]);
+                return null;
+            }
+
+            UUID sessionid = UUID.Zero;
+
+            UserAgentData userAgent = new UserAgentData();
+            userAgent.Handle = Convert.ToUInt64((string)respData["handle"]);
+            UUID.TryParse((string)respData["sessionid"], out sessionid);
+            userAgent.SessionID = sessionid;
+            userAgent.AgentOnline = (string)respData["agent_online"] == "TRUE";
+
+            return userAgent;
         }
 
         public virtual UserProfileData GetUserByName(string firstName, string lastName)
@@ -164,7 +178,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param["queryid"] = (string)queryID.ToString();
                 param["avquery"] = cleaned;
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_avatar_picker_avatar";
@@ -194,7 +208,7 @@ namespace Halcyon.Region.Communications.OGS1
             {
                 Hashtable param = new Hashtable();
                 param["avatar_name"] = name;
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_user_by_name";
@@ -226,7 +240,7 @@ namespace Halcyon.Region.Communications.OGS1
             {
                 Hashtable param = new Hashtable();
                 param["avatar_uuid"] = avatarID.ToString();
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_user_by_uuid";
@@ -247,6 +261,72 @@ namespace Halcyon.Region.Communications.OGS1
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// A user profile from the user server by id, with a "no such account" told from a lookup that failed (<see cref="IUserDataPlugin.ReadUserByUUID"/>): null only when the user server answers
+        /// <c>unknown_user</c>; the call failing (the server not reached, a timeout, a fault) or any other answer than a profile is thrown, and the caller does not take it for a missing account.
+        /// </summary>
+        public virtual UserProfileData ReadUserByUUID(UUID avatarID)
+        {
+            return ReadProfileFrom(AskForUserByUuid(avatarID), "get_user_by_uuid");
+        }
+
+        /// <summary>
+        /// A user profile from the user server by name, told as <see cref="ReadUserByUUID"/> tells it: null only when the user server answers <c>unknown_user</c>; the call failing or any other answer than a profile is thrown.
+        /// </summary>
+        public virtual UserProfileData ReadUserByName(string firstName, string lastName)
+        {
+            return ReadProfileFrom(AskForUserByName(firstName + " " + lastName), "get_user_by_name");
+        }
+
+        private UserProfileData ReadProfileFrom(Hashtable respData, string method)
+        {
+            if (respData == null)
+                throw new InvalidOperationException("the user server gave no answer to " + method);
+            if (respData.Contains("error_type"))
+            {
+                string kind = Convert.ToString(respData["error_type"]);
+                if (kind == "unknown_user")
+                    return null;
+                throw new InvalidOperationException("the user server answered " + method + " with " + kind + ": " + respData["error_desc"]);
+            }
+
+            return ConvertXMLRPCDataToUserProfile(respData);
+        }
+
+        /// <summary>The user server's answer to <c>get_user_by_name</c>; a call that fails throws. A test supplies its own.</summary>
+        protected virtual Hashtable AskForUserByName(string name)
+        {
+            Hashtable param = new Hashtable();
+            param["avatar_name"] = name;
+            List<object> parameters = new List<object>();
+            parameters.Add(param);
+
+            string methodName = "get_user_by_name";
+            XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
+            XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(m_commsManager.NetworkServersInfo.UserURL, methodName), 45000);
+            if (resp.IsFault)
+                throw new InvalidOperationException("the user server answered get_user_by_name with a fault: " + resp.FaultString);
+
+            return resp.Value as Hashtable;
+        }
+
+        /// <summary>The user server's answer to <c>get_user_by_uuid</c>; a call that fails throws. A test supplies its own.</summary>
+        protected virtual Hashtable AskForUserByUuid(UUID avatarID)
+        {
+            Hashtable param = new Hashtable();
+            param["avatar_uuid"] = avatarID.ToString();
+            List<object> parameters = new List<object>();
+            parameters.Add(param);
+
+            string methodName = "get_user_by_uuid";
+            XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
+            XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(m_commsManager.NetworkServersInfo.UserURL, methodName), 45000);
+            if (resp.IsFault)
+                throw new InvalidOperationException("the user server answered get_user_by_uuid with a fault: " + resp.FaultString);
+
+            return resp.Value as Hashtable;
         }
 
         // Passwords are stored and checked on the user server (ADR 0021); a region asks it for nothing of the kind.
@@ -303,7 +383,7 @@ namespace Halcyon.Region.Communications.OGS1
             if (fields != UserProfileFields.All)
                 param["changed"] = fields.ToString();
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
 
             string methodName = "update_user_profile";
@@ -350,7 +430,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["ownerID"] = friendlistowner.Guid.ToString();
                 param["friendID"] = friend.Guid.ToString();
                 param["friendPerms"] = perms.ToString();
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "add_new_user_friend";
@@ -403,7 +483,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["ownerID"] = friendlistowner.Guid.ToString();
                 param["friendID"] = friend.Guid.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "remove_user_friend";
@@ -457,7 +537,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["ownerID"] = friendlistowner.Guid.ToString();
                 param["friendID"] = friend.Guid.ToString();
                 param["friendPerms"] = perms.ToString();
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "update_user_friend_perms";
@@ -510,7 +590,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param["ownerID"] = friendlistowner.Guid.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_user_friend_list";
@@ -649,7 +729,7 @@ namespace Halcyon.Region.Communications.OGS1
             Dictionary<UUID, FriendRegionInfo> result = new Dictionary<UUID, FriendRegionInfo>();
 
             // ask MessageServer about the current on-/offline status and regions the friends are in
-            ArrayList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             Hashtable map = new Hashtable();
 
             ArrayList list = new ArrayList();
@@ -734,7 +814,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param["owner"] = user.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_avatar_appearance";
@@ -762,7 +842,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["owner"] = user.ToString();
                 param["outfitName"] = outfitName;
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_bot_outfit";
@@ -787,7 +867,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = appearance.ToHashTable();
                 param["owner"] = user.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("update_avatar_appearance", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(user), 8000);
@@ -833,7 +913,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["outfitName"] = outfitName;
                 param["maxOutfits"] = maxOutfits.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("add_bot_outfit", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(userID), 8000);
@@ -883,7 +963,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["userID"] = userID.ToString();
                 param["outfitName"] = outfitName;
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("remove_bot_outfit", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(userID), 8000);
@@ -929,7 +1009,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param.Add("userID", userID.ToString());
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_bot_outfits_by_owner";
@@ -983,7 +1063,7 @@ namespace Halcyon.Region.Communications.OGS1
                     param[bakedTexture.Key.ToString()] = bakedTexture.Value.ToString();
                 }
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("set_cached_baked_textures", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(UUID.Zero), 8000);
@@ -1026,7 +1106,7 @@ namespace Halcyon.Region.Communications.OGS1
                 foreach (CachedAgentArgs args in request)
                     param.Add(args.TextureIndex.ToString(), args.ID.ToString());
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_cached_baked_textures";
@@ -1218,7 +1298,7 @@ namespace Halcyon.Region.Communications.OGS1
             param["recvIMsViaEmail"] = userPrefs.ReceiveIMsViaEmail ? "1" : "0";
             param["listedInDirectory"] = userPrefs.ListedInDirectory ? "1" : "0";
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
 
             string methodName = "save_user_preferences";
@@ -1238,7 +1318,7 @@ namespace Halcyon.Region.Communications.OGS1
             Hashtable param = new Hashtable();
             param["userId"] = userId.ToString();
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
 
             string methodName = "get_user_preferences";

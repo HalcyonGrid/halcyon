@@ -67,6 +67,22 @@ namespace Halcyon.Framework.Communications
         UserProfileData GetUserProfile(UUID uuid, bool forceRefresh);
         UserProfileData GetUserProfile(UUID uuid);
 
+        /// <summary>
+        /// Loads a user profile by UUID and says whether a null is an answer. <paramref name="answered"/> is true when the service gave one: the profile, or, with null returned, that there is no such account.
+        /// It is false when the lookup could not be made or was not answered (the user server could not be reached, timed out, or answered with something that is not a profile or a "no such account"):
+        /// null is then no answer, and a caller must not remember it as one. <see cref="GetUserProfile(UUID)"/> returns null for both.
+        /// </summary>
+        UserProfileData LookUpUserProfile(UUID uuid, out bool answered);
+
+        /// <summary><see cref="LookUpUserProfile(UUID, out bool)"/> that can ask storage past the caches (<paramref name="forceRefresh"/>, which never skips a temporary profile).</summary>
+        UserProfileData LookUpUserProfile(UUID uuid, bool forceRefresh, out bool answered);
+
+        /// <summary>
+        /// <see cref="LookUpUserProfile(UUID, bool, out bool)"/> by the account's first and last name (the user table's idea of a name: names are compared composed, and accents and case do not matter). Null with
+        /// <paramref name="answered"/> true is "there is no such account"; with it false the lookup could not be made, and a caller about to refuse, create, forget or count a failure must not take it for that.
+        /// </summary>
+        UserProfileData LookUpUserProfile(string firstName, string lastName, bool forceRefresh, out bool answered);
+
         // Just call these if all you need is the name from cache.
         UUID Name2Key(string firstName, string lastName);
         UUID Name2Key(string name);
@@ -77,6 +93,12 @@ namespace Halcyon.Framework.Communications
 
         UserAgentData GetUserAgent(UUID uuid, bool forceRefresh);
         UserAgentData GetUserAgent(UUID uuid);
+
+        /// <summary>
+        /// The agent's row as it stands, asked past the cache: null with <paramref name="answered"/> true when the account has no row (it has never logged in, or is no account), and with it false when the
+        /// lookup was not answered. <see cref="GetUserAgent(UUID, bool)"/> says null to both.
+        /// </summary>
+        UserAgentData ReadUserAgent(UUID uuid, out bool answered);
 
         void ClearUserAgent(UUID avatarID);
         List<AvatarPickerAvatar> GenerateAgentPickerRequestResponse(UUID QueryID, string Query);
@@ -138,6 +160,12 @@ namespace Halcyon.Framework.Communications
         void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat);
 
         /// <summary>
+        /// Logs off a user on the user server, naming the session that ends (<c>session_id</c> of <c>logout_of_simulator</c>): the user server marks that session offline only while it is still the agent's current one.
+        /// <see cref="UUID.Zero"/> says no session (the user server then uses the session it reads).
+        /// </summary>
+        void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session);
+
+        /// <summary>
         /// Logs off a user on the user server (deprecated as of 2008-08-27)
         /// </summary>
         /// <param name="userid">UUID of the user</param>
@@ -147,6 +175,12 @@ namespace Halcyon.Framework.Communications
         /// <param name="posy">final position y</param>
         /// <param name="posz">final position z</param>
         void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, float posx, float posy, float posz);
+
+        /// <summary>Tells the user server that a region holds an avatar whose viewer is late (<c>agent_held</c>, ADR 0048 point 5). Never throws: a failure to ask is <see cref="HeldListing.NoAnswer"/>.</summary>
+        HeldListing ReportHeld(UUID agent, UUID session, ulong regionHandle, TimeSpan timeLeft);
+
+        /// <summary>Tells the user server that a held session ended in a region (<c>agent_session_ended</c>, ADR 0048 point 6). False when the user server was not told.</summary>
+        bool ReportHeldSessionEnded(UUID agent, UUID session, ulong regionHandle, string message);
 
         /// <summary>
         /// Returns a list of FriendsListItems that describe the friends and permissions in the friend relationship 

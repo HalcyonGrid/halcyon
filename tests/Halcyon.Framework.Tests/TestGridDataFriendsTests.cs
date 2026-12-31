@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// <see cref="TestGridData.EnsureFriends"/> reports what was stored (handoff brief 59 review): the user data layer logs and swallows a plugin's
+    /// <see cref="TestGridData.EnsureFriends"/> reports what was stored: the user data layer logs and swallows a plugin's
     /// failure to write a friend row, so the call returning is no proof the friendship is there.
     /// </summary>
     [TestFixture]

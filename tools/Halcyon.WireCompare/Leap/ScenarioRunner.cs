@@ -114,7 +114,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// Executes a scenario's steps (brief 51 stage C), the closed step set of the kit and nothing else, against the viewer: <c>mark</c> through the command dispatcher, the moves and the record through <c>FSTest</c>, the sit
+    /// Executes a scenario's steps, the closed step set of the kit and nothing else, against the viewer: <c>mark</c> through the command dispatcher, the moves and the record through <c>FSTest</c>, the sit
     /// and stand through the viewer's stock agent API, <c>hand</c> as a prompt the owner answers with <c>/wire next</c>, and <c>world</c> as a wait for the avatar to be in the world. **Every wait has a timeout, a failed step ends
     /// the run as incomplete, and the owner's stop ends the step at once** (the movement is released with <c>FSTest</c> <c>stop</c>). Replies and flight probe confirmations are read into closed shapes, and the
     /// log gets the step, a code of a closed set and the viewer's own records made relative.

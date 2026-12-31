@@ -15,7 +15,7 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The Compose test grid with its seed world (handoff brief 32; <c>mise run grid:up</c> does what the fixture does by hand: <c>HALCYON_SEED=1</c> and <c>HALCYON_SEED_DIR</c> at <c>artifacts/seed</c>, which
+    /// The Compose test grid with its seed world (<c>mise run grid:up</c> does what the fixture does by hand: <c>HALCYON_SEED=1</c> and <c>HALCYON_SEED_DIR</c> at <c>artifacts/seed</c>, which
     /// <c>mise run seed:build</c> writes). When <c>up --wait</c> returns both regions hold the objects the build's manifest lists, owned by the test account; a restart does not load the archive again; and a region
     /// that has content and no marker is left as it is. One grid for the fixture, always taken down with its volumes.
     /// </summary>
@@ -111,7 +111,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheMapLabRegionsHoldTheirObjectsTheirTerrainAndTheirWaterHeightAndAreRegisteredAtTheirCells()
         {
-            // The regions of the map lab (handoff brief 107, stage 1) are services of the grid, seeded like the two test regions: what the lab's manifest says of each is in the databases.
+            // The regions of the map lab are services of the grid, seeded like the two test regions: what the lab's manifest says of each is in the databases.
             JsonElement[] regions = m_labManifest.GetProperty("regions").EnumerateArray().ToArray();
             Assert.That(regions.Select(r => r.GetProperty("number").GetString()), Is.EquivalentTo(MapLab.Numbers));
 
@@ -132,9 +132,15 @@ namespace Halcyon.ContainerTests
                 int stored = int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + id + "' AND Name NOT LIKE '" + EdgePhysical + "'").Trim()); // one query: a box moving between two would be counted wrongly
                 Assert.That(stored, Is.EqualTo(prims), who + " does not hold the prims of its archive (the physical edge boxes aside)\n" + Logs(who));
                 if (prims > 0)
-                    Assert.That(Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Trim(), Is.EqualTo(TestAccount + "\t" + TestAccount), who);
+                {
+                    // The test account's, and a captured object's (deploy/compose/seed/captured/) the owner and creator it had in the developer grid, one of the two test accounts.
+                    string[] owners = new[] { TestAccount + "\t" + TestAccount }.Concat(region.GetProperty("features").EnumerateArray().Where(f => f.GetProperty("feature").GetString() == "captured/hand-made")
+                        .SelectMany(f => f.GetProperty("objects").EnumerateArray()).Select(o => o.GetProperty("ownerAccount").GetString() + "\t" + o.GetProperty("creatorAccount").GetString())).Distinct().OrderBy(o => o, StringComparer.Ordinal).ToArray();
+                    string[] storedOwners = Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Trim()).OrderBy(o => o, StringComparer.Ordinal).ToArray();
+                    Assert.That(storedOwners, Is.EqualTo(owners), who);
+                }
 
-                // The plants are stored as the simulator stores them: the shape table (primshapes, keyed by the prim's UUID) holds PCode 255, 111 or 95 and the species in State.
+                // The plants are stored as the simulator stores them: the shape table (primshapes, keyed by the prim's UUID) holds PCode 255, 111 (region 02's two samples only) or 95 and the species in State.
                 int plants = region.GetProperty("counts").GetProperty("plants").GetInt32();
                 string ofRegion = "UUID IN (SELECT UUID FROM prims WHERE RegionUUID = '" + id + "')";
                 Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM primshapes WHERE PCode IN (255, 111, 95) AND " + ofRegion).Trim()), Is.EqualTo(plants), who + " plants");
@@ -190,7 +196,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheMapLabRegionEnvironmentsAreStoredAsAViewerSetsThemAndTheDefaultRegionsHaveNone()
         {
-            // Handoff brief 107, stage 2: the archive's environment entry is applied through the environment store, which stores source 1 (a viewer's); a region with the default has no row.
+            // The archive's environment entry is applied through the environment store, which stores source 1 (a viewer's); a region with the default has no row.
             foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray())
             {
                 string id = region.GetProperty("uuid").GetString();
@@ -206,7 +212,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheProjectorsOfRegionNightAreInItsDatabaseWithTheExtraParamsBytesTheBuilderWrote()
         {
-            // Handoff brief 107, stage 2e: region 04 holds the projectors, found by name (the archive loader gives every object a new identifier, so the name is the key); each prim's stored extra parameters
+            // Region 04 holds the projectors, found by name (the archive loader gives every object a new identifier, so the name is the key); each prim's stored extra parameters
             // (the light parameter and the light-image parameter, ExtraParams) are the bytes the builder wrote, which the manifest gives as hexadecimal.
             JsonElement night = m_labManifest.GetProperty("regions").EnumerateArray().Single(r => r.GetProperty("number").GetString() == "04");
             string id = night.GetProperty("uuid").GetString();
@@ -232,7 +238,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(1)]
         public void TheMapLabLandFilesWereAppliedTheParcelsAndTheirEnvironmentsAndTheSwitchAreInTheRegionDatabase()
         {
-            // Handoff brief 107, stage 2b: [Startup] seed_land (06, 07 and 08). Every cell is in exactly one parcel, a parcel is the manifest's, an environment is a row, the switch is the file's.
+            // [Startup] seed_land (06, 07 and 08). Every cell is in exactly one parcel, a parcel is the manifest's, an environment is a row, the switch is the file's.
             foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray().Where(r => r.TryGetProperty("land", out JsonElement l) && l.ValueKind == JsonValueKind.Object))
             {
                 string id = region.GetProperty("uuid").GetString();
@@ -393,7 +399,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(6)]
         public void TheTakeDownStepStopsTheOfflineRegionCleanlyAndKillsTheCrashedOneAndTheirContentStaysInTheDatabase()
         {
-            // Handoff brief 107, stage 3: after the readiness wait (which this fixture has passed with both regions healthy) deploy/compose/maplab/take-down.sh, the step grid:up runs, takes the two down.
+            // After the readiness wait (which this fixture has passed with both regions healthy) deploy/compose/maplab/take-down.sh, the step grid:up runs, takes the two down.
             JsonElement offline = LabRegion(MapLab.OfflineService);
             JsonElement crashed = LabRegion(MapLab.CrashedService);
             string[] before = ContainerStates();

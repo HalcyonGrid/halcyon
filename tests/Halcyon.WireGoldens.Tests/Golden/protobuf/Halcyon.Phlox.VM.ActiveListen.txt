@@ -1,0 +1,62 @@
+Halcyon.Phlox.VM.ActiveListen
+=== Null
+written byte[0]
+read back
+ActiveListen
+  Handle = Int32 0
+  Channel = Int32 0
+  Name = null
+  Key = null
+  Message = null
+written again byte[0]
+=== Empty
+written byte[6]
+0000: 1a 00 22 00 2a 00
+read back
+ActiveListen
+  Handle = Int32 0
+  Channel = Int32 0
+  Name = ""
+  Key = ""
+  Message = ""
+written again byte[6]
+0000: 1a 00 22 00 2a 00
+=== Full
+written byte[79]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 a0 e8 ff ff ff ff ff ff ff 01 1a 11 76 61 6c 75 65 20 34 20
+0020: c3 a9 e4 b8 ad f0 9f 98 80 22 11 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 11 76 61
+0040: 6c 75 65 20 36 20 c3 a9 e4 b8 ad f0 9f 98 80
+read back
+ActiveListen
+  Handle = Int32 -2027
+  Channel = Int32 -3040
+  Name = "value 4 é中😀"
+  Key = "value 5 é中😀"
+  Message = "value 6 é中😀"
+written again byte[79]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 a0 e8 ff ff ff ff ff ff ff 01 1a 11 76 61 6c 75 65 20 34 20
+0020: c3 a9 e4 b8 ad f0 9f 98 80 22 11 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 11 76 61
+0040: 6c 75 65 20 36 20 c3 a9 e4 b8 ad f0 9f 98 80
+=== an empty message
+read
+ActiveListen
+  Handle = Int32 0
+  Channel = Int32 0
+  Name = null
+  Key = null
+  Message = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+ActiveListen
+  Handle = Int32 -2027
+  Channel = Int32 -3040
+  Name = "value 4 é中😀"
+  Key = "value 5 é中😀"
+  Message = "value 6 é中😀"
+written byte[79]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 a0 e8 ff ff ff ff ff ff ff 01 1a 11 76 61 6c 75 65 20 34 20
+0020: c3 a9 e4 b8 ad f0 9f 98 80 22 11 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 11 76 61
+0040: 6c 75 65 20 36 20 c3 a9 e4 b8 ad f0 9f 98 80
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

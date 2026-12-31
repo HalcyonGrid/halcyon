@@ -1,4 +1,4 @@
--- Core upgrade 7: admin API access by granted scopes and role templates (handoff brief 44, ADR 0036).
+-- Core upgrade 7: admin API access by granted scopes and role templates (ADR 0036).
 --
 -- Until now an account's god level decided what an admin API login could do. From this release an account holds the scopes it was
 -- granted, and god level plays no part in the admin API. Three tables are added, all in utf8mb4 with utf8mb4_unicode_520_ci from the
@@ -14,8 +14,8 @@
 -- What it does to existing data: nothing is changed or removed. It GRANTS the scopes below, `via = 'administrator'`, to every account with a
 -- god level of 250 or more, so an existing grid's administrators keep their API access on the day this lands (the default
 -- `admin_min_god_level` was 250). The list is the literal list of every scope that exists at this release, and it includes `console:execute` and
--- `console:read`, ONCE: the website toolkit's grid manager still reaches the console through the API until the typed routes of handoff brief 43
--- exist, and that brief's last stage deletes both scopes and their grants. The built-in `administrator` template does not include them.
+-- `console:read`, ONCE: the website toolkit's grid manager still reaches the console through the API until the typed routes
+-- exist, and core upgrade 15 deletes both scopes and their grants. The built-in `administrator` template does not include them.
 -- An account in a lower band that an operator let in with `admin_min_god_level` gets nothing here (the script cannot know that setting):
 -- apply `observer` to it with `hc-database --access-apply observer --user "First Last"` (docs/upgrading.md).
 --

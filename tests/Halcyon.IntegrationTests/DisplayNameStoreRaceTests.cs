@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Regions share one table and race on it (brief 20 session A review, item 9): every write is one conditional statement, so of any number of changes made at the same moment from one account exactly
+    /// Regions share one table and race on it: every write is one conditional statement, so of any number of changes made at the same moment from one account exactly
     /// one wins, and the rest are told it did not happen. Against the real MySQL the integration tests share.
     /// </summary>
     [TestFixture]

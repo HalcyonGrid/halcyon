@@ -9,7 +9,7 @@ namespace Halcyon.SharedStore.Tests
     /// <summary>The two servers ADR 0019 recommends, in containers started by Testcontainers (ADR 0015).</summary>
     internal static class Servers
     {
-        public const string Valkey = "valkey/valkey:9.1";
+        public const string Valkey = "valkey/valkey:9.2";
         public const string Garnet = "ghcr.io/microsoft/garnet:2.2.12";
 
         /// <summary>Short timeouts so a server that is gone is noticed within the test.</summary>

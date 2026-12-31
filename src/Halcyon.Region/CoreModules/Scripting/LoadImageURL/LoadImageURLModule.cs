@@ -140,6 +140,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LoadImageURL
         private void MakeHttpRequest(string url, UUID requestID)
         {
             WebRequest request = HttpWebRequest.Create(url);
+            OutsideCertificateCheck.Apply((HttpWebRequest)request);
             
             if (!String.IsNullOrEmpty(m_proxyurl))
             {

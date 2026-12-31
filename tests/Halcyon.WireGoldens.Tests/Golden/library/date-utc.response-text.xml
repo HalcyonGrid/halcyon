@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <dateTime.iso8601>20240309T07:05:03</dateTime.iso8601>
+            </value>
+        </param>
+    </params>
+</methodResponse>

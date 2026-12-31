@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// <c>halcyon-wire run</c> against stand-ins for the capture program and the viewer (brief 51 stage C): the checks, the order of what it starts, what it tells the owner, how it waits for the driver, how it stops the capture,
+    /// <c>halcyon-wire run</c> against stand-ins for the capture program and the viewer: the checks, the order of what it starts, what it tells the owner, how it waits for the driver, how it stops the capture,
     /// the real reduce with the driver's log merged, what it leaves behind, and the attended-only rule. The capture is a synthetic pcapng written when the stand-in is interrupted; no process is started and no packet is captured.
     /// </summary>
     [TestFixture]

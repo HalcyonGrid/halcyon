@@ -10,7 +10,7 @@ using ProtoBuf;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The per-face overrides carried by the render materials record as protobuf member 2 (handoff brief 17 stage a, ADR 0042 point 1): the bytes of a record with none are
+    /// The per-face overrides carried by the render materials record as protobuf member 2 (ADR 0042 point 1): the bytes of a record with none are
     /// exactly what they were, an older reader keeps the legacy materials and drops the overrides, and a record read from storage is checked before anything uses it.
     /// </summary>
     [TestFixture]

@@ -1,0 +1,178 @@
+Halcyon.Physics.Vehicle.DynamicsSimulationData
+=== Null
+written byte[41]
+0000: 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82 01 00
+0020: 8a 01 00 b2 01 00 ba 01 00
+read back
+DynamicsSimulationData
+  Valid_deprecated = Boolean False
+  LastRotation_deprecated = Quaternion 0 0 0 1
+  LocalLinearVelocity = Vector3 0 0 0
+  LocalAngularVelocity = Vector3 0 0 0
+  LinearTargetVelocity = Vector3 0 0 0
+  LinearDecayIndex = float 0
+  AngularTargetVelocity = Vector3 0 0 0
+  AngularDecayIndex = float 0
+  LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
+  AngularDirection = Vector3 0 0 0
+  LinearDirection = Vector3 0 0 0
+  LastPosition = Vector3 0 0 0
+  ShortTermPositionDelta = Vector3 0 0 0
+  LastVerticalAngle = float 0
+  VerticalForceAdjust = float 0
+  TargetAngularDelta = Vector3 0 0 0
+  TargetLinearDelta = Vector3 0 0 0
+  Timestep = float 0
+  BankingDirection = float 0
+  BankingTargetVelocity = float 0
+  LastVerticalFrameNumber = UInt32 0
+  WindDirection = Vector3 0 0 0
+  WaterDirection = Vector3 0 0 0
+written again byte[41]
+0000: 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82 01 00
+0020: 8a 01 00 b2 01 00 ba 01 00
+=== Empty
+written byte[41]
+0000: 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82 01 00
+0020: 8a 01 00 b2 01 00 ba 01 00
+read back
+DynamicsSimulationData
+  Valid_deprecated = Boolean False
+  LastRotation_deprecated = Quaternion 0 0 0 1
+  LocalLinearVelocity = Vector3 0 0 0
+  LocalAngularVelocity = Vector3 0 0 0
+  LinearTargetVelocity = Vector3 0 0 0
+  LinearDecayIndex = float 0
+  AngularTargetVelocity = Vector3 0 0 0
+  AngularDecayIndex = float 0
+  LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
+  AngularDirection = Vector3 0 0 0
+  LinearDirection = Vector3 0 0 0
+  LastPosition = Vector3 0 0 0
+  ShortTermPositionDelta = Vector3 0 0 0
+  LastVerticalAngle = float 0
+  VerticalForceAdjust = float 0
+  TargetAngularDelta = Vector3 0 0 0
+  TargetLinearDelta = Vector3 0 0 0
+  Timestep = float 0
+  BankingDirection = float 0
+  BankingTargetVelocity = float 0
+  LastVerticalFrameNumber = UInt32 0
+  WindDirection = Vector3 0 0 0
+  WaterDirection = Vector3 0 0 0
+written again byte[41]
+0000: 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82 01 00
+0020: 8a 01 00 b2 01 00 ba 01 00
+=== Full
+written byte[286]
+0000: 08 01 12 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 90 40 15
+0020: 00 00 00 c1 1d 00 00 80 3f 22 0f 0d 00 00 b0 40 15 00 00 20 c1 1d 00 00 a0 3f 2a 0f 0d 00 00 d0
+0040: 40 15 00 00 40 c1 1d 00 00 c0 3f 35 00 00 14 41 3a 0f 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00
+0060: 40 45 00 00 3c 41 4a 08 08 9e 89 be 95 0d 10 03 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00 30
+0080: 40 5a 0f 0d 00 00 48 41 15 00 00 c0 c1 1d 00 00 40 40 62 0f 0d 00 00 58 41 15 00 00 d0 c1 1d 00
+00a0: 00 50 40 6a 0f 0d 00 00 68 41 15 00 00 e0 c1 1d 00 00 60 40 75 00 00 9a 41 7d 00 00 a4 41 82 01
+00c0: 0f 0d 00 00 8c 41 15 00 00 08 c2 1d 00 00 88 40 8a 01 0f 0d 00 00 94 41 15 00 00 10 c2 1d 00 00
+00e0: 90 40 95 01 00 00 c2 41 9d 01 00 00 cc 41 a5 01 00 00 d6 41 a8 01 83 a4 86 01 b2 01 0f 0d 00 00
+0100: bc 41 15 00 00 38 c2 1d 00 00 b8 40 ba 01 0f 0d 00 00 c4 41 15 00 00 40 c2 1d 00 00 c0 40
+read back
+DynamicsSimulationData
+  Valid_deprecated = Boolean True
+  LastRotation_deprecated = Quaternion 0.5 0.5 0.5 0.5
+  LocalLinearVelocity = Vector3 4.5 -8 1
+  LocalAngularVelocity = Vector3 5.5 -10 1.25
+  LinearTargetVelocity = Vector3 6.5 -12 1.5
+  LinearDecayIndex = float 9.25
+  AngularTargetVelocity = Vector3 8.5 -16 2
+  AngularDecayIndex = float 11.75
+  LastAccessTOD = DateTime 2026-01-02T13:04:15.0000000Z
+  AngularDirection = Vector3 11.5 -22 2.75
+  LinearDirection = Vector3 12.5 -24 3
+  LastPosition = Vector3 13.5 -26 3.25
+  ShortTermPositionDelta = Vector3 14.5 -28 3.5
+  LastVerticalAngle = float 19.25
+  VerticalForceAdjust = float 20.5
+  TargetAngularDelta = Vector3 17.5 -34 4.25
+  TargetLinearDelta = Vector3 18.5 -36 4.5
+  Timestep = float 24.25
+  BankingDirection = float 25.5
+  BankingTargetVelocity = float 26.75
+  LastVerticalFrameNumber = UInt32 2200067
+  WindDirection = Vector3 23.5 -46 5.75
+  WaterDirection = Vector3 24.5 -48 6
+written again byte[286]
+0000: 08 01 12 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 90 40 15
+0020: 00 00 00 c1 1d 00 00 80 3f 22 0f 0d 00 00 b0 40 15 00 00 20 c1 1d 00 00 a0 3f 2a 0f 0d 00 00 d0
+0040: 40 15 00 00 40 c1 1d 00 00 c0 3f 35 00 00 14 41 3a 0f 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00
+0060: 40 45 00 00 3c 41 4a 08 08 9e 89 be 95 0d 10 03 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00 30
+0080: 40 5a 0f 0d 00 00 48 41 15 00 00 c0 c1 1d 00 00 40 40 62 0f 0d 00 00 58 41 15 00 00 d0 c1 1d 00
+00a0: 00 50 40 6a 0f 0d 00 00 68 41 15 00 00 e0 c1 1d 00 00 60 40 75 00 00 9a 41 7d 00 00 a4 41 82 01
+00c0: 0f 0d 00 00 8c 41 15 00 00 08 c2 1d 00 00 88 40 8a 01 0f 0d 00 00 94 41 15 00 00 10 c2 1d 00 00
+00e0: 90 40 95 01 00 00 c2 41 9d 01 00 00 cc 41 a5 01 00 00 d6 41 a8 01 83 a4 86 01 b2 01 0f 0d 00 00
+0100: bc 41 15 00 00 38 c2 1d 00 00 b8 40 ba 01 0f 0d 00 00 c4 41 15 00 00 40 c2 1d 00 00 c0 40
+=== an empty message
+read
+DynamicsSimulationData
+  Valid_deprecated = Boolean False
+  LastRotation_deprecated = Quaternion 0 0 0 1
+  LocalLinearVelocity = Vector3 0 0 0
+  LocalAngularVelocity = Vector3 0 0 0
+  LinearTargetVelocity = Vector3 0 0 0
+  LinearDecayIndex = float 0
+  AngularTargetVelocity = Vector3 0 0 0
+  AngularDecayIndex = float 0
+  LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
+  AngularDirection = Vector3 0 0 0
+  LinearDirection = Vector3 0 0 0
+  LastPosition = Vector3 0 0 0
+  ShortTermPositionDelta = Vector3 0 0 0
+  LastVerticalAngle = float 0
+  VerticalForceAdjust = float 0
+  TargetAngularDelta = Vector3 0 0 0
+  TargetLinearDelta = Vector3 0 0 0
+  Timestep = float 0
+  BankingDirection = float 0
+  BankingTargetVelocity = float 0
+  LastVerticalFrameNumber = UInt32 0
+  WindDirection = Vector3 0 0 0
+  WaterDirection = Vector3 0 0 0
+written byte[41]
+0000: 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82 01 00
+0020: 8a 01 00 b2 01 00 ba 01 00
+=== a full message with fields 99999 of every wire type added
+read
+DynamicsSimulationData
+  Valid_deprecated = Boolean True
+  LastRotation_deprecated = Quaternion 0.5 0.5 0.5 0.5
+  LocalLinearVelocity = Vector3 4.5 -8 1
+  LocalAngularVelocity = Vector3 5.5 -10 1.25
+  LinearTargetVelocity = Vector3 6.5 -12 1.5
+  LinearDecayIndex = float 9.25
+  AngularTargetVelocity = Vector3 8.5 -16 2
+  AngularDecayIndex = float 11.75
+  LastAccessTOD = DateTime 2026-01-02T13:04:15.0000000Z
+  AngularDirection = Vector3 11.5 -22 2.75
+  LinearDirection = Vector3 12.5 -24 3
+  LastPosition = Vector3 13.5 -26 3.25
+  ShortTermPositionDelta = Vector3 14.5 -28 3.5
+  LastVerticalAngle = float 19.25
+  VerticalForceAdjust = float 20.5
+  TargetAngularDelta = Vector3 17.5 -34 4.25
+  TargetLinearDelta = Vector3 18.5 -36 4.5
+  Timestep = float 24.25
+  BankingDirection = float 25.5
+  BankingTargetVelocity = float 26.75
+  LastVerticalFrameNumber = UInt32 2200067
+  WindDirection = Vector3 23.5 -46 5.75
+  WaterDirection = Vector3 24.5 -48 6
+written byte[286]
+0000: 08 01 12 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 90 40 15
+0020: 00 00 00 c1 1d 00 00 80 3f 22 0f 0d 00 00 b0 40 15 00 00 20 c1 1d 00 00 a0 3f 2a 0f 0d 00 00 d0
+0040: 40 15 00 00 40 c1 1d 00 00 c0 3f 35 00 00 14 41 3a 0f 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00
+0060: 40 45 00 00 3c 41 4a 08 08 9e 89 be 95 0d 10 03 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00 30
+0080: 40 5a 0f 0d 00 00 48 41 15 00 00 c0 c1 1d 00 00 40 40 62 0f 0d 00 00 58 41 15 00 00 d0 c1 1d 00
+00a0: 00 50 40 6a 0f 0d 00 00 68 41 15 00 00 e0 c1 1d 00 00 60 40 75 00 00 9a 41 7d 00 00 a4 41 82 01
+00c0: 0f 0d 00 00 8c 41 15 00 00 08 c2 1d 00 00 88 40 8a 01 0f 0d 00 00 94 41 15 00 00 10 c2 1d 00 00
+00e0: 90 40 95 01 00 00 c2 41 9d 01 00 00 cc 41 a5 01 00 00 d6 41 a8 01 83 a4 86 01 b2 01 0f 0d 00 00
+0100: bc 41 15 00 00 38 c2 1d 00 00 b8 40 ba 01 0f 0d 00 00 c4 41 15 00 00 40 c2 1d 00 00 c0 40
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

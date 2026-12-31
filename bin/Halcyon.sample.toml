@@ -11,10 +11,12 @@
 # which is the way to keep a password out of the file in a container. Upgrading from Halcyon.ini?
 # Run "Halcyon --convert-config Halcyon.ini" (docs/configuration-migration.md).
 #
-# Please note that options that are commented out are often the default.
+# Please note that options that are commented out are at their default, or have none.
 # E.g.: save_crashes is false by default.  If you want it to be otherwise,
 #  uncomment and change the value.
-# The exception to this rule is when the value is obviously an example.
+# A commented-out line whose value is an address, a connection string or a token is an example: the setting
+#  has no value until you give it yours. Used as a master file (-config_master), this file sets nothing but
+#  the documented defaults and a few settings that docs/configuration.md names as the sample's.
 #
 # Removed settings: these used to choose a plug-in DLL or a cache class, and nothing is loaded by name any more.
 # A file that still has one keeps working, with one warning per key at start-up saying it is ignored:
@@ -131,7 +133,7 @@
     #  privileges if you want it to auto-create needed tables.
     # Used for the estate_connection_string if such is not handled separately,
     #  and primarily for a lot of per-region information.
-    storage_connection_string="Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD"#
+    #storage_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD"
 
 
     # Backing up to the region datastore of changed objects, aka persistence,
@@ -194,7 +196,7 @@
     # Must match the AdminToken in [Server] of aperture.toml (the caps_token of
     #  the old aperture.cfg). Anyone who knows it can change what aperture
     #  serves: choose your own and keep it secret.
-    aperture_server_caps_token = 90923847
+    #aperture_server_caps_token = "<a long random secret>"
 
     # Running several aperture instances behind a load balancer (see
     #  "Running several Aperture instances" in docs/aperture/README.md). All
@@ -217,13 +219,14 @@
 
     # Connection string for the MySQL user inventory system and too many
     #  other things as well...
-    core_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
+    #core_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
     # Region Database connection string used for lookups from Places Search
     #  along with parcel lookup from Places Search. Note that the actual server
     #  Data Source part is automatically added based on the host_name column
-    #  from the RdbHosts table as found on the
-    #  Inventory/inventory_connection_string server.
-    rdb_connection_template = "Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
+    #  from the RdbHosts table of the core database. With no row in that table
+    #  this setting is not used: the lookups read the region's own region
+    #  database (storage_connection_string).
+    #rdb_connection_template = "Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
 
 [SMTP]
     enabled=false
@@ -266,6 +269,9 @@
     #throttle_window_minutes = 15
     # The most the answer to a failed login is held back as failures against its name pile up; 0 switches it off.
     #throttle_slowing_max_seconds = 3
+    # The most wrong passwords a website's password check (POST /v1/users/credentials:check) takes for one account in an hour, from every
+    #  address together; over it that account is refused through the check until the hour has passed (1 to 1000000).
+    #throttle_password_check_account_failures = 30
     # At most this many logins (viewer and admin API together) checking a password or waiting for a hash slot at once; more are
     #  refused at once as "busy" (default: eight per processor, at least 4).
     #login_max_pending = 64
@@ -353,7 +359,8 @@
     # This is the block used to configure a region that connects to a grid.
 
     http_listener_port = 9000
-    hostname = "192.168.147.100"
+    # The host name or address viewers and other simulators use to reach this simulator. Unset: this machine's address.
+    #hostname = "192.168.147.100"
 
     # The address viewers are handed for everything this region serves itself: the seed capability (in the login response, in a
     #  teleport or a crossing: the region sends it to the grid server, which carries it to the others), every capability behind it,
@@ -368,8 +375,8 @@
     #  keep their schemes the same as this one (the simulator warns when they differ).
     #public_url = "https://sim.example.org:9443"
 
-    # The URL and access keys for the grid server (Halcyon.GridServer)
-    grid_server_url = "http://192.168.147.100:8001"
+    # The URL and access keys for the grid server (Halcyon.GridServer). Unset: http://127.0.0.1:8001
+    #grid_server_url = "http://192.168.147.100:8001"
     #
     # THE GRID KEY IS THE GRID'S ROOT SECRET, AND THERE IS NO DEFAULT. Whoever holds it can log in as any avatar and rez any object in
     #  this region. A region whose grid_send_key or grid_recv_key is unset, empty or the literal "null" refuses to start. Give every process
@@ -382,8 +389,8 @@
     #  The region logs one warning at start. A key that is not set at all is still refused.
     #allow_insecure_grid_key = false
 
-    # The URL and access keys for the user server (Halcyon.UserServer)
-    user_server_url = "http://192.168.147.100:8002"
+    # The URL and access keys for the user server (Halcyon.UserServer). Unset: http://127.0.0.1:8002
+    #user_server_url = "http://192.168.147.100:8002"
     # The keys this simulator sends to the messaging server and expects from the user server. Optional: nothing in a region
     #  checks them yet. Set them to the grid key when you do.
     #user_send_key = "<a long random secret>"
@@ -395,16 +402,15 @@
     #  asset_server_url = "R:whip://password@replica:32700,W:whip://password@primary:32700"
     # Leave it unset, and set [Assets] LocalStoragePath, to keep assets on local disk only
     #  (development and tests).
-    asset_server_url = "whip://password@localhost:32700"
+    #asset_server_url = "whip://password@localhost:32700"
 
     # The MessagingServer is a companion of the UserServer. It uses
-    #  user_send_key and user_recv_key, too.
-    messaging_server_url = "http://192.168.147.100:8006"
+    #  user_send_key and user_recv_key, too. Unset: http://127.0.0.1:8006
+    #messaging_server_url = "http://192.168.147.100:8006"
 
-    # What is reported as the "X-Secondlife-Shard"
-    # Defaults to the user server url if not set
-    # The default is "Production", set here for compatibility.
-    shard = "HalcyonHome"
+    # The shard: the "X-SecondLife-Shard" header of llHTTPRequest and llGetEnv("shard"). Unset: the header is "Production"
+    #  and llGetEnv("shard") is "Halcyon".
+    #shard = "HalcyonHome"
 
     # What is reported as the "User-Agent" when using llHTTPRequest
     # Defaults to not sent if not set here. See the notes section in the wiki at
@@ -533,8 +539,8 @@
     enabled = true
 
     # How often should wind be updated, as a function of world frames.
-    #  Approximately 50 frames a second.
-    wind_update_rate = 30
+    #  Approximately 50 frames a second. Default is 150.
+    #wind_update_rate = 150
 
     # The Default Wind Plugin to load
     wind_plugin = "ZephyrWind"
@@ -585,8 +591,8 @@
     # default is false
     active_trees = false
 
-    # Density of tree population
-    tree_density = 1000.0
+    # Density of tree population. Default is 50.
+    #tree_density = 50
 
 
 [GridInfo]
@@ -598,14 +604,14 @@
     #
     # See http://opensimulator.org/wiki/GridInfo
 
-    #   uri: for grid this is the user server URI
-    login = "http://192.168.147.100:9000/"
+    #   uri: for grid this is the user server URI. Unset: none (sent to viewers as GridURL when set).
+    #login = "http://192.168.147.100:9000/"
 
     # long grid name: the long name of your grid
-    gridname = "Halcyon Grid"
+    #gridname = "Halcyon Grid"
 
     # short grid name: the short name of your grid
-    gridnick = "halcyon"
+    #gridnick = "halcyon"
 
     # The pages below (welcome, about, help, tos, gridstatus) are sent to viewers.
     #  With [GridPages] public_url set (see [GridPages] below) each one you do NOT
@@ -725,7 +731,7 @@
     XmlRpcDebugEnabled     = false
 
 [Profile]
-    ProfileConnString = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=5;"
+    #ProfileConnString = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=5;"
 
 # The script engine's section is [Phlox]. Every key has a default;
 # the full list is in docs/configuration.md. It is shown commented out because the defaults are what most grids want.
@@ -748,6 +754,15 @@
 #    MaxLandImpactAllowedByBotOutfitAttachments = 5000     # land impact a bot's attachments may total
 #    MaximumNumberOfBotOutfitAttachments = 38              # most attachments one saved bot outfit may hold
 #    MaximumNumberOfBotOutfits = 40                        # most saved bot outfits one owner may have
+
+# Sign-up and the account service channel, read by the user server (ADR 0051, docs/getting-in.md): off unless set. Shown commented out.
+# modes: any of "invite", "open", "approval" ("open" with "approval" is refused); empty is closed. The row signup_modes of gridsettings
+# (halcyon-admin grid set-sign-up) replaces it while the grid runs. The account service's token is a SECRET: only
+# HALCYON__ACCOUNTSERVICE__TOKEN or a file (token_file); never this file. The grid pages' account_service_token must be the same.
+#[SignUp]
+#    modes = ["invite"]
+#[AccountService]
+#    token_file = "/run/secrets/halcyon_account_service_token"
 
 [Jolt]
     # Jolt Physics, the only physics engine. The PhysX engine's old section is
@@ -797,11 +812,10 @@
     # If you are looking for the web-based profile server URI,
     #  profile_server_uri, please edit the UserServer_Config.xml file.
 
-    # Server that hosts the map tiles.
-    # Grid-wide setting held in the UserServer_Config.xml file.
-    MapImageServerURI="http://192.168.147.100:9000/"
-    # Server that hosts the pages used for the search server.
-    SearchServerURI="http://192.168.147.100:9000/"
+    # Server that hosts the map tiles. Unset: none, and none is announced to viewers.
+    #MapImageServerURI = "http://192.168.147.100:9000/"
+    # Server that hosts the pages used for the search server. Unset: none, and none is announced to viewers.
+    #SearchServerURI = "http://192.168.147.100:9000/"
     # Page the viewer's Destination Guide shows. Optional; sent to viewers as
     #  destination-guide-url in the SimulatorFeatures OpenSimExtras. Default with
     #  [GridPages] public_url: <public_url>/destinations
@@ -897,7 +911,7 @@
     Enabled = false
     # What region the guest users should be allowed access to and where they'll
     #  be sent on login.
-    GuestRegionName = "Grid Guests"
+    #GuestRegionName = "Grid Guests"
     # What viewer version string is allowed to connect as a guest.
     # Matches on a case-insensitive "contains" basis:
     # eg. a value of "asdf" will match "XYZaSDf 1.0".

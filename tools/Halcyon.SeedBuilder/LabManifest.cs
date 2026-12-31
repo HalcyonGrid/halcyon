@@ -9,7 +9,7 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// <c>maplab-manifest.json</c> (brief 107, decision 6): the lab as facts about the world, per region: its identity and place, its water, its land, its counts, and for each feature the objects that realise it with their
+    /// <c>maplab-manifest.json</c>: the lab as facts about the world, per region: its identity and place, its water, its land, its counts, and for each feature the objects that realise it with their
     /// identifiers, positions, sizes and the regions they reach. It says nothing about what any program should do with them. Everything about an object is read from the object, so the manifest and the archive agree.
     /// </summary>
     public static class LabManifest
@@ -82,6 +82,16 @@ namespace Halcyon.SeedBuilder
                     lowest = R(lowest),
                     highest = R(highest),
                     textures = b.TerrainTextures.Select(t => t.ToString()).ToArray(),
+                    materials = b.Archive.TerrainMaterials?.Select(t => t.ToString()).ToArray(),
+                    overrides = b.Archive.TerrainMaterialOverrides.Select(o => new
+                    {
+                        slot = o.Face + 1,
+                        face = o.Face,
+                        scale = o.BaseColorTransform?.Scale,
+                        rotationDegrees = o.BaseColorTransform?.Rotation is float r ? Math.Round(r * 180.0 / Math.PI, 3) : (double?)null,
+                        on = "base colour, normal, metallic-roughness and emissive transforms alike",
+                    }).ToArray(),
+                    capturedPatchSamples = b.TerrainPatchSamples,
                 },
                 environment = LabEnvironments.Summary(r.Number),
                 parcels = LabLand.Has(r.Number) ? "see land: the parcels of the region's land file (an archive carries none)" : "one parcel over the whole region: an archive carries no parcels (the loader neither reads nor writes land data)",

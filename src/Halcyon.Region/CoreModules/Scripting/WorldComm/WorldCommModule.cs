@@ -31,6 +31,7 @@ using System.Collections.Generic;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Avatar.Combat;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 
@@ -251,7 +252,7 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
         /// This method scans over the objects which registered an interest in listen callbacks.
         /// For everyone it finds, it checks if it fits the given filter. If it does,  then
         /// enqueue the message for delivery to the objects listen event handler.
-        /// The enqueued ListenerInfo no longer has filter values, but the actually trigged values.
+        /// The enqueued ListenerInfo has the actually triggered values, not filter values.
         /// Objects that do an llSay have their messages delivered here and for nearby avatars,
         /// the OnChatFromClient event is used.
         /// </summary>
@@ -262,6 +263,38 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
         /// <param name="msg">msg to sent</param>
         public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID destId)
         {
+            // The combat channel belongs to the region's damage code (ADR scripting/0010 point 11): nobody else may speak with the log's key on it, and when the region restricts the log a script may not speak on it at all.
+            // The region's own lines do not come through here (DeliverCombatLog).
+            if (channel == DamageRules.CombatChannel && (id == DamageRules.CombatLogId || m_scene.CombatSettings.RestrictCombatLog))
+                return;
+
+            DeliverLine(type, channel, name, id, msg, position, destId, false, UUID.Zero, UUID.Zero);
+        }
+
+        /// <summary>
+        /// A line spoken by an avatar of this region (ADR 0049 point 9): the listens hear it only in the speaker's zone (<paramref name="speakerZone"/>, as it was when the line was spoken), on every channel, with the
+        /// owner and sitter relationships; what a viewer answers to a dialog or text box is the question of the object that asked (<paramref name="dialogObjectId"/>, a prim of it; none for any other line)
+        /// answered, and is heard by the listens of that object's linkset wherever they are: every other listen follows the zone rule.
+        /// </summary>
+        internal void DeliverAvatarMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID speakerZone, UUID dialogObjectId)
+        {
+            DeliverLine(type, channel, name, id, msg, position, UUID.Zero, true, speakerZone, dialogObjectId);
+        }
+
+        /// <summary>
+        /// A line of an avatar of a neighbouring region (ADR 0049 point 9): it left its region from the open zone (the sending region relays nothing from a closed one), so it is heard here by the listens of the open
+        /// zone only, and by the speaker's own objects.
+        /// </summary>
+        internal void DeliverRelayedAvatarMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID destId)
+        {
+            DeliverLine(type, channel, name, id, msg, position, destId, true, UUID.Zero, UUID.Zero);
+        }
+
+        private void DeliverLine(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID destId, bool avatarLine, UUID speakerZone, UUID dialogObjectId)
+        {
+            // The object that asked a dialog or text box the line answers (if it is one): its listens are exempt from the zone rule, and no other listen is.
+            SceneObjectGroup asker = dialogObjectId == UUID.Zero ? null : m_scene.GetSceneObjectPart(dialogObjectId)?.ParentGroup;
+
             // m_log.DebugFormat("[WorldComm] got[2] type {0}, channel {1}, name {2}, id {3}, msg {4}",
             //                   type, channel, name, id, msg);
 
@@ -291,50 +324,82 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
 
                 // Use the position of the root prim for all listens, as per SL semantics and docs. Fixes Mantis #1895.
                 double dis =  Util.GetDistanceTo(GetAbsolutePosition(entity), position);
+                bool inRange;
                 switch (type)
                 {
                     case ChatTypeEnum.Whisper:
-                        if (dis < m_whisperdistance)
-                        {
-                            lock (m_pending.SyncRoot)
-                            {
-                                m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                                _workArrivedDelegate();
-                            }
-                        }
+                        inRange = dis < m_whisperdistance;
                         break;
 
                     case ChatTypeEnum.Say:
-                        if (dis < m_saydistance)
-                        {
-                            lock (m_pending.SyncRoot)
-                            {
-                                m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                                _workArrivedDelegate();
-                            }
-                        }
+                        inRange = dis < m_saydistance;
                         break;
 
                     case ChatTypeEnum.Shout:
-                        if (dis < m_shoutdistance)
-                        {
-                            lock (m_pending.SyncRoot)
-                            {
-                                m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                                _workArrivedDelegate();
-                            }
-                        }
+                        inRange = dis < m_shoutdistance;
                         break;
 
                     case ChatTypeEnum.Region:
                     case ChatTypeEnum.Direct:
-                        lock (m_pending.SyncRoot)
-                        {
-                            m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                            _workArrivedDelegate();
-                        }
+                        inRange = true;
+                        break;
+
+                    default:
+                        inRange = false;
                         break;
                 }
+
+                if (!inRange)
+                    continue;
+
+                // An avatar's line is heard by a listen in the speaker's zone only (ADR 0049 point 9): one zone computation for each listen that matched and is in range. What an object says is heard everywhere, and
+                // so is the answer to a dialog, by the object that asked it and by no other.
+                if (avatarLine && !(asker != null && entity is SceneObjectPart host && ReferenceEquals(host.ParentGroup, asker)) && !ScriptPrivacy.MayHear(entity, id, speakerZone))
+                    continue;
+
+                lock (m_pending.SyncRoot)
+                {
+                    m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
+                    _workArrivedDelegate();
+                }
+            }
+        }
+
+        /// <summary>Whether any active listen would hear the combat log: one on its channel for its speaker (or any speaker) and no name. The region builds no line while there is none.</summary>
+        internal bool HasCombatListeners()
+        {
+            return m_listenerManager.HasListeners(DamageRules.CombatChannel, DamageRules.CombatLogId);
+        }
+
+        /// <summary>The active listens that would hear the combat log (the ones <see cref="HasCombatListeners"/> counts), each with the prim or bot that hosts it; a listen whose host is gone is left out.</summary>
+        internal List<(ISceneEntity Host, ListenerInfo Info)> CombatListeners()
+        {
+            List<(ISceneEntity, ListenerInfo)> found = new List<(ISceneEntity, ListenerInfo)>();
+            foreach (ListenerInfo info in m_listenerManager.ListenersOn(DamageRules.CombatChannel, DamageRules.CombatLogId))
+            {
+                ISceneEntity host = m_scene.GetSceneObjectPart(info.GetHostID());
+                if (host == null)
+                    host = m_scene.GetScenePresence(info.GetHostID());
+                if (host != null)
+                    found.Add((host, info));
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Says a combat log message to one listen (the region's own, ADR scripting/0010 point 11): from <see cref="DamageRules.CombatLogId"/> with an empty name, to a listen whose text filter, when it has one, is this message.
+        /// Whether the listen may hear it (the avatars it names) is the caller's to decide.
+        /// </summary>
+        internal void DeliverCombatLog(ListenerInfo info, string message)
+        {
+            string filter = info.GetMessage();
+            if (!string.IsNullOrEmpty(filter) && !string.Equals(filter, message, StringComparison.Ordinal))
+                return;
+
+            lock (m_pending.SyncRoot)
+            {
+                m_pending.Enqueue(new ListenerInfo(info, string.Empty, DamageRules.CombatLogId, message));
+                _workArrivedDelegate?.Invoke();
             }
         }
 
@@ -393,7 +458,7 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
         {
             ScenePresence sp;
             if (m_scene.TryGetAvatar(e.SenderUUID, out sp))
-                DeliverMessage(e.Type, e.Channel, sp.Name, e.SenderUUID, e.Message, e.Position, UUID.Zero);
+                DeliverAvatarMessage(e.Type, e.Channel, sp.Name, e.SenderUUID, e.Message, e.Position, ScriptPrivacy.ZoneOf(sp), e.IsScriptDialogReply ? e.DialogObjectId : UUID.Zero);
             else
                 DeliverMessage(e.Type, e.Channel, e.From, UUID.Zero, e.Message, e.Position, UUID.Zero);
         }
@@ -422,6 +487,41 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
             m_maxlisteners = maxlisteners;
             m_maxhandles = maxhandles;
             m_curlisteners = 0;
+        }
+
+        /// <summary>Whether an active listen on the channel would hear a speaker with this key and an empty name: its key filter is empty or the speaker's, and it has no name filter. Its text filter is not looked at.</summary>
+        public bool HasListeners(int channel, UUID speaker)
+        {
+            lock (m_listeners)
+            {
+                if (!m_listeners.TryGetValue(channel, out List<ListenerInfo> listeners))
+                    return false;
+
+                foreach (ListenerInfo li in listeners)
+                {
+                    if (li.IsActive() && string.IsNullOrEmpty(li.GetName()) && (li.GetID() == UUID.Zero || li.GetID() == speaker))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The active listens <see cref="HasListeners"/> counts, in the order they were made.</summary>
+        public List<ListenerInfo> ListenersOn(int channel, UUID speaker)
+        {
+            List<ListenerInfo> found = new List<ListenerInfo>();
+            lock (m_listeners)
+            {
+                if (m_listeners.TryGetValue(channel, out List<ListenerInfo> listeners))
+                {
+                    foreach (ListenerInfo li in listeners)
+                    {
+                        if (li.IsActive() && string.IsNullOrEmpty(li.GetName()) && (li.GetID() == UUID.Zero || li.GetID() == speaker))
+                            found.Add(li);
+                    }
+                }
+            }
+            return found;
         }
 
         public int AddListener(uint localID, UUID itemID, UUID hostID, int channel, string name, UUID id, string msg)

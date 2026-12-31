@@ -1,0 +1,21 @@
+type AgentUpdate sequence 77 end 120
+AgentUpdatePacket
+  AgentData = AgentDataBlock
+    AgentID = UUID 00000000-0000-4000-8000-000000000001
+    SessionID = UUID 00000000-0000-4000-8000-000000000002
+    BodyRotation = Quaternion 0 0 0.7071068286895752 0.7071067094802856
+    HeadRotation = Quaternion 0 0.10050377994775772 0.7035264372825623 0.703526496887207
+    State = Byte 2
+    CameraCenter = Vector3 128 129 31
+    CameraAtAxis = Vector3 1 0 0
+    CameraLeftAxis = Vector3 0 1 0
+    CameraUpAxis = Vector3 0 0 1
+    Far = float 128
+    ControlFlags = UInt32 65
+    Flags = Byte 1
+header: reliable=False resent=False zerocoded=True appended acks=False acks=
+written again, 121 bytes
+0000: 80 00 00 00 4d 00 04 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 01 00 00 00 00 00 00 40 00 80
+0020: 00 00 00 00 00 00 02 00 00 00 00 00 00 00 00 f4 04 35 3f 00 00 00 00 ed d4 cd 3d 4f 1a 34 3f 02
+0040: 00 00 00 43 00 00 01 43 00 00 f8 41 00 00 80 3f 00 00 00 00 00 00 00 00 00 00 00 00 00 00 80 3f
+0060: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 80 3f 00 00 00 43 41 00 00 00 01

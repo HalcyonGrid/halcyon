@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>login</name>
+                        <value>
+                            <string>false</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>message</name>
+                        <value>
+                            <string>Logins are currently restricted. Please try again later</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>reason</name>
+                        <value>
+                            <string>presence</string>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

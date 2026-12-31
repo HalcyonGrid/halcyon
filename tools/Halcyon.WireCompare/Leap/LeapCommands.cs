@@ -13,7 +13,7 @@ using Halcyon.WireCompare.Signature;
 namespace Halcyon.WireCompare.Leap
 {
     /// <summary>
-    /// The command-line verbs of stage C (brief 51): <c>viewer</c> (the command line of the owner's patched viewer, printed or run), <c>trigger</c> (one command to the driver of a viewer that has no patch), <c>drive</c> (the LEAP child the
+    /// The command-line verbs of the driver: <c>viewer</c> (the command line of the owner's patched viewer, printed or run), <c>trigger</c> (one command to the driver of a viewer that has no patch), <c>drive</c> (the LEAP child the
     /// viewer starts) and <c>run</c> (an end-to-end run: <see cref="RunCommand"/>). Exit codes: 0 done, 1 failed, 2 a bad command line, 3 an unattended run refused.
     /// </summary>
     [UnsupportedOSPlatform("windows")]

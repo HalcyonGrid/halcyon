@@ -55,7 +55,7 @@ namespace Halcyon.AdminApi.Tokens
 
         public const int MaxThrottleKeyLength = 256;
 
-        /// <summary>The longest a throttle counter lasts (review L2).</summary>
+        /// <summary>The longest a throttle counter lasts.</summary>
         public static readonly TimeSpan MaxThrottleWindow = TimeSpan.FromHours(24);
 
         /// <summary>The most tokens a listing returns.</summary>

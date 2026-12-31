@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace PhloxGolden
 {
     /// <summary>
-    /// The compatibility net for the compiler (brief 22, ADR 0025): every script under
+    /// The compatibility net for the compiler (ADR 0025): every script under
     /// <c>Corpus/</c> is compiled and the result compared with the committed golden file beside
     /// it. A golden holds what the compiler told its listener (in order), the intermediate
     /// assembly, and the compiled script (decoded, and as the protobuf bytes that are saved).

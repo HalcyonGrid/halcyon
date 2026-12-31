@@ -1,0 +1,561 @@
+Halcyon.Framework.Communications.Messages.AgentPutMessage
+=== Null
+written byte[26]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
+read back
+AgentPutMessage
+  AgentId = Guid 00000000-0000-0000-0000-000000000000
+  RegionHandle = UInt64 0
+  CircuitCode = UInt32 0
+  SessionId = Guid 00000000-0000-0000-0000-000000000000
+  Position = Vector3 0 0 0
+  Velocity = Vector3 0 0 0
+  Center = Vector3 0 0 0
+  Size = Vector3 0 0 0
+  AtAxis = Vector3 0 0 0
+  LeftAxis = Vector3 0 0 0
+  UpAxis = Vector3 0 0 0
+  Far = float 0
+  Aspect = float 0
+  Throttles = null
+  LocomotionState = UInt32 0
+  HeadRotation = Quaternion 0 0 0 0
+  BodyRotation = Quaternion 0 0 0 0
+  ControlFlags = UInt32 0
+  EnergyLevel = float 0
+  GodLevel = Byte 0
+  AlwaysRun = Boolean False
+  PreyAgent = Guid 00000000-0000-0000-0000-000000000000
+  AgentAccess = Byte 0
+  ActiveGroupID = Guid 00000000-0000-0000-0000-000000000000
+  Groups = null
+  Anims = null
+  CallbackURI = null
+  SatOnGroup = Guid 00000000-0000-0000-0000-000000000000
+  SatOnPrim = Guid 00000000-0000-0000-0000-000000000000
+  SatOnPrimOffset = Vector3 0 0 0
+  Appearance = null
+  SerializedAttachments = null
+  LocomotionFlags = Int32 0
+  RemoteAgents = null
+  ConstantForces = Vector3 0 0 0
+  ConstantForcesAreLocal = Boolean False
+  PresenceFlags = UInt64 0
+  AvatarAsAPrim = Boolean False
+  AgentPrefs = null
+  AttachmentStoppedMilliseconds = null
+  AuthorityEpoch = UInt32 0
+  AuthorityChain = UInt64 0
+  SuspendedMilliseconds = float 0
+  AnimationOverrides = null
+  StandingOnGroup = null
+  StandingOffset = null
+  OwnVelocity = null
+  FloorVelocity = null
+  HealthMissing = null
+  InvulnerableMilliseconds = null
+written again byte[26]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
+=== Empty
+written byte[76]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 72 00 82 01 05 25 00 00 80 3f 8a 01 05 25 00 00 80 3f
+0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00 ea 02 00 f2 02 00 fa 02 00
+0040: 82 03 00 8d 03 00 00 00 00 90 03 00
+read back
+AgentPutMessage
+  AgentId = Guid 00000000-0000-0000-0000-000000000000
+  RegionHandle = UInt64 0
+  CircuitCode = UInt32 0
+  SessionId = Guid 00000000-0000-0000-0000-000000000000
+  Position = Vector3 0 0 0
+  Velocity = Vector3 0 0 0
+  Center = Vector3 0 0 0
+  Size = Vector3 0 0 0
+  AtAxis = Vector3 0 0 0
+  LeftAxis = Vector3 0 0 0
+  UpAxis = Vector3 0 0 0
+  Far = float 0
+  Aspect = float 0
+  Throttles = byte[0] 
+  LocomotionState = UInt32 0
+  HeadRotation = Quaternion 0 0 0 1
+  BodyRotation = Quaternion 0 0 0 1
+  ControlFlags = UInt32 0
+  EnergyLevel = float 0
+  GodLevel = Byte 0
+  AlwaysRun = Boolean False
+  PreyAgent = Guid 00000000-0000-0000-0000-000000000000
+  AgentAccess = Byte 0
+  ActiveGroupID = Guid 00000000-0000-0000-0000-000000000000
+  Groups = null
+  Anims = null
+  CallbackURI = ""
+  SatOnGroup = Guid 00000000-0000-0000-0000-000000000000
+  SatOnPrim = Guid 00000000-0000-0000-0000-000000000000
+  SatOnPrimOffset = Vector3 0 0 0
+  Appearance = PackedAppearance
+    TextureEntry = byte[0] 
+    VisualParams = byte[0] 
+    Wearables = null
+    Serial = Int32 0
+  SerializedAttachments = null
+  LocomotionFlags = Int32 0
+  RemoteAgents = null
+  ConstantForces = Vector3 0 0 0
+  ConstantForcesAreLocal = Boolean False
+  PresenceFlags = UInt64 0
+  AvatarAsAPrim = Boolean False
+  AgentPrefs = PackedAgentPrefs
+    Hover = double 0
+    LanguageIsPublic = Boolean False
+    Language = ""
+    AccessPrefs = ""
+    PermEveryone = UInt32 0
+    PermGroup = UInt32 0
+    PermNextOwner = UInt32 0
+  AttachmentStoppedMilliseconds = null
+  AuthorityEpoch = UInt32 0
+  AuthorityChain = UInt64 0
+  SuspendedMilliseconds = float 0
+  AnimationOverrides = null
+  StandingOnGroup = Guid 00000000-0000-0000-0000-000000000000
+  StandingOffset = Vector3 0 0 0
+  OwnVelocity = Vector3 0 0 0
+  FloorVelocity = Vector3 0 0 0
+  HealthMissing = float 0
+  InvulnerableMilliseconds = Int32 0
+written again byte[76]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 72 00 82 01 05 25 00 00 80 3f 8a 01 05 25 00 00 80 3f
+0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00 ea 02 00 f2 02 00 fa 02 00
+0040: 82 03 00 8d 03 00 00 00 00 90 03 00
+=== Full
+written byte[1172]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
+0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
+0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
+0060: 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40 4a 0f 0d 00 00 28 41 15 00 00
+0080: a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00 30 40 5a 0f 0d 00 00 48 41 15
+00a0: 00 00 c0 c1 1d 00 00 40 40 65 00 00 86 41 6d 00 00 90 41 72 08 0f 2e 4d 6c 8b aa c9 e8 78 b1 d4
+00c0: 61 82 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 8a 01 14 0d 00 00 00 3f
+00e0: 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 90 01 9a fc 73 9d 01 00 00 cc 41 a0 01 16 a8 01 01
+0100: b2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 17 b8 01 19 c2 01 12 09 00 00 00 00
+0120: 00 00 00 40 11 80 00 00 00 00 00 00 19 ca 01 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0140: 00 00 00 1c 10 a8 ac e3 aa b8 08 18 01 ca 01 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0160: 00 00 00 20 10 f4 cc a1 ac cd 09 18 01 d2 01 33 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0180: 00 00 00 25 10 a1 d3 fd ff ff ff ff ff ff 01 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+01a0: 00 00 27 d2 01 33 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 29 10 cd b3 fd ff ff
+01c0: ff ff ff ff 01 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2b da 01 12 76 61 6c 75
+01e0: 65 20 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 e2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+0200: 00 00 2d ea 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2e f2 01 0f 0d 00 00 3e 42
+0220: 15 00 00 bc c2 1d 00 00 3c 41 fa 01 70 0a 06 31 50 6f 8e ad cc 12 07 32 51 70 8f ae cd ec 1a 28
+0240: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 35 12 12 09 00 00 00 00 00 00 00 40 11
+0260: 80 00 00 00 00 00 00 36 1a 28 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 38 12 12
+0280: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 39 20 fd b4 fc ff ff ff ff ff ff 01 82 02 05
+02a0: 3c 5b 7a 99 b8 82 02 06 3d 5c 7b 9a b9 d8 88 02 a9 95 fc ff ff ff ff ff ff 01 92 02 1f 0a 09 22
+02c0: 07 30 2e 30 2e 30 2e 30 12 12 76 61 6c 75 65 20 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 92 02 1f 0a
+02e0: 09 22 07 30 2e 30 2e 30 2e 30 12 12 76 61 6c 75 65 20 39 33 20 c3 a9 e4 b8 ad f0 9f 98 80 9a 02
+0300: 0f 0d 00 00 bd 42 15 00 00 3c c3 1d 00 00 bc 41 a0 02 01 a8 02 a1 8e d6 a3 f8 1b b0 02 01 ba 02
+0320: 44 09 00 00 00 00 00 f4 6e 40 10 01 1a 13 76 61 6c 75 65 20 31 30 31 20 c3 a9 e4 b8 ad f0 9f 98
+0340: 80 22 13 76 61 6c 75 65 20 31 30 32 20 c3 a9 e4 b8 ad f0 9f 98 80 28 96 d7 f4 04 30 b9 e4 fa 04
+0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40 c8 02 e8 a6 99 05 d0
+0380: 02 ab 80 f0 e8 81 20 dd 02 00 40 0b 43 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 34 20 c3 a9 e4 b8
+03a0: ad f0 9f 98 80 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 73 1a 13 76 61 6c 75 65
+03c0: 20 31 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+03e0: 00 75 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 12 12 09 00 00 00
+0400: 00 00 00 00 40 11 80 00 00 00 00 00 00 78 1a 13 76 61 6c 75 65 20 31 32 31 20 c3 a9 e4 b8 ad f0
+0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a ea 02 12 09 00 00 00 00 00
+0440: 00 00 40 11 80 00 00 00 00 00 00 7b f2 02 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41 fa 02
+0460: 0f 0d 00 00 fb 42 15 00 00 7a c3 1d 00 00 fa 41 82 03 0f 0d 00 00 fd 42 15 00 00 7c c3 1d 00 00
+0480: fc 41 8d 03 00 40 1f 43 90 03 ff 8a f8 ff ff ff ff ff ff 01
+read back
+AgentPutMessage
+  AgentId = Guid 00000000-0000-4000-8000-000000000002
+  RegionHandle = UInt64 30000000058
+  CircuitCode = UInt32 400013
+  SessionId = Guid 00000000-0000-4000-8000-000000000005
+  Position = Vector3 6.5 -12 1.5
+  Velocity = Vector3 7.5 -14 1.75
+  Center = Vector3 8.5 -16 2
+  Size = Vector3 9.5 -18 2.25
+  AtAxis = Vector3 10.5 -20 2.5
+  LeftAxis = Vector3 11.5 -22 2.75
+  UpAxis = Vector3 12.5 -24 3
+  Far = float 16.75
+  Aspect = float 18
+  Throttles = byte[8] 0f2e4d6c8baac9e8
+  LocomotionState = UInt32 1600049
+  HeadRotation = Quaternion 0.5 0.5 0.5 0.5
+  BodyRotation = Quaternion 0.5 0.5 0.5 0.5
+  ControlFlags = UInt32 1900058
+  EnergyLevel = float 25.5
+  GodLevel = Byte 22
+  AlwaysRun = Boolean True
+  PreyAgent = Guid 00000000-0000-4000-8000-000000000017
+  AgentAccess = Byte 25
+  ActiveGroupID = Guid 00000000-0000-4000-8000-000000000019
+  Groups = PackedGroupMembership[][2]
+    [0] = PackedGroupMembership
+        GroupID = Guid 00000000-0000-4000-8000-00000000001c
+        GroupPowers = UInt64 290000000552
+        AcceptNotices = Boolean True
+    [1] = PackedGroupMembership
+        GroupID = Guid 00000000-0000-4000-8000-000000000020
+        GroupPowers = UInt64 330000000628
+        AcceptNotices = Boolean True
+  Anims = PackedAnimation[][2]
+    [0] = PackedAnimation
+        AnimID = Guid 00000000-0000-4000-8000-000000000025
+        SequenceNum = Int32 -38495
+        ObjectID = Guid 00000000-0000-4000-8000-000000000027
+    [1] = PackedAnimation
+        AnimID = Guid 00000000-0000-4000-8000-000000000029
+        SequenceNum = Int32 -42547
+        ObjectID = Guid 00000000-0000-4000-8000-00000000002b
+  CallbackURI = "value 44 é中😀"
+  SatOnGroup = Guid 00000000-0000-4000-8000-00000000002d
+  SatOnPrim = Guid 00000000-0000-4000-8000-00000000002e
+  SatOnPrimOffset = Vector3 47.5 -94 11.75
+  Appearance = PackedAppearance
+    TextureEntry = byte[6] 31506f8eadcc
+    VisualParams = byte[7] 3251708faecdec
+    Wearables = PackedWearable[][2]
+      [0] = PackedWearable
+          ItemId = Guid 00000000-0000-4000-8000-000000000035
+          AssetId = Guid 00000000-0000-4000-8000-000000000036
+      [1] = PackedWearable
+          ItemId = Guid 00000000-0000-4000-8000-000000000038
+          AssetId = Guid 00000000-0000-4000-8000-000000000039
+    Serial = Int32 -58755
+  SerializedAttachments = List`1[2]
+    [0] = byte[5] 3c5b7a99b8
+    [1] = byte[6] 3d5c7b9ab9d8
+  LocomotionFlags = Int32 -62807
+  RemoteAgents = List`1[2]
+    [0] = RemotePresenceInfo
+        SerializableRegionInfo = SimpleRegionInfoSnapshot
+          HttpPort = UInt32 0
+          AllowAlternatePorts = Boolean False
+          ExternalHostName = null
+          IPEndPointAddress = "0.0.0.0"
+          IPEndPointPort = Int32 0
+          RegionLocX = null
+          RegionLocY = null
+          RemotingAddress = null
+          RemotingPort = UInt32 0
+          RegionID = Guid 00000000-0000-0000-0000-000000000000
+          OutsideIP = null
+          PublicURI = null
+        CapsPath = "value 78 é中😀"
+    [1] = RemotePresenceInfo
+        SerializableRegionInfo = SimpleRegionInfoSnapshot
+          HttpPort = UInt32 0
+          AllowAlternatePorts = Boolean False
+          ExternalHostName = null
+          IPEndPointAddress = "0.0.0.0"
+          IPEndPointPort = Int32 0
+          RegionLocX = null
+          RegionLocY = null
+          RemotingAddress = null
+          RemotingPort = UInt32 0
+          RegionID = Guid 00000000-0000-0000-0000-000000000000
+          OutsideIP = null
+          PublicURI = null
+        CapsPath = "value 93 é中😀"
+  ConstantForces = Vector3 94.5 -188 23.5
+  ConstantForcesAreLocal = Boolean True
+  PresenceFlags = UInt64 960000001825
+  AvatarAsAPrim = Boolean True
+  AgentPrefs = PackedAgentPrefs
+    Hover = double 247.625
+    LanguageIsPublic = Boolean True
+    Language = "value 101 é中😀"
+    AccessPrefs = "value 102 é中😀"
+    PermEveryone = UInt32 10300310
+    PermGroup = UInt32 10400313
+    PermNextOwner = UInt32 10500316
+  AttachmentStoppedMilliseconds = List`1[2]
+    [0] = double 267.625
+    [1] = double 270.125
+  AuthorityEpoch = UInt32 10900328
+  AuthorityChain = UInt64 1100000002091
+  SuspendedMilliseconds = float 139.25
+  AnimationOverrides = PackedAnimationOverride[][2]
+    [0] = PackedAnimationOverride
+        State = "value 114 é中😀"
+        AnimID = Guid 00000000-0000-4000-8000-000000000073
+        Name = "value 116 é中😀"
+        ObjectID = Guid 00000000-0000-4000-8000-000000000075
+    [1] = PackedAnimationOverride
+        State = "value 119 é中😀"
+        AnimID = Guid 00000000-0000-4000-8000-000000000078
+        Name = "value 121 é中😀"
+        ObjectID = Guid 00000000-0000-4000-8000-00000000007a
+  StandingOnGroup = Guid 00000000-0000-4000-8000-00000000007b
+  StandingOffset = Vector3 124.5 -248 31
+  OwnVelocity = Vector3 125.5 -250 31.25
+  FloorVelocity = Vector3 126.5 -252 31.5
+  HealthMissing = float 159.25
+  InvulnerableMilliseconds = Int32 -129665
+written again byte[1172]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
+0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
+0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
+0060: 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40 4a 0f 0d 00 00 28 41 15 00 00
+0080: a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00 30 40 5a 0f 0d 00 00 48 41 15
+00a0: 00 00 c0 c1 1d 00 00 40 40 65 00 00 86 41 6d 00 00 90 41 72 08 0f 2e 4d 6c 8b aa c9 e8 78 b1 d4
+00c0: 61 82 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 8a 01 14 0d 00 00 00 3f
+00e0: 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 90 01 9a fc 73 9d 01 00 00 cc 41 a0 01 16 a8 01 01
+0100: b2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 17 b8 01 19 c2 01 12 09 00 00 00 00
+0120: 00 00 00 40 11 80 00 00 00 00 00 00 19 ca 01 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0140: 00 00 00 1c 10 a8 ac e3 aa b8 08 18 01 ca 01 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0160: 00 00 00 20 10 f4 cc a1 ac cd 09 18 01 d2 01 33 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0180: 00 00 00 25 10 a1 d3 fd ff ff ff ff ff ff 01 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+01a0: 00 00 27 d2 01 33 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 29 10 cd b3 fd ff ff
+01c0: ff ff ff ff 01 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2b da 01 12 76 61 6c 75
+01e0: 65 20 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 e2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+0200: 00 00 2d ea 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2e f2 01 0f 0d 00 00 3e 42
+0220: 15 00 00 bc c2 1d 00 00 3c 41 fa 01 70 0a 06 31 50 6f 8e ad cc 12 07 32 51 70 8f ae cd ec 1a 28
+0240: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 35 12 12 09 00 00 00 00 00 00 00 40 11
+0260: 80 00 00 00 00 00 00 36 1a 28 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 38 12 12
+0280: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 39 20 fd b4 fc ff ff ff ff ff ff 01 82 02 05
+02a0: 3c 5b 7a 99 b8 82 02 06 3d 5c 7b 9a b9 d8 88 02 a9 95 fc ff ff ff ff ff ff 01 92 02 1f 0a 09 22
+02c0: 07 30 2e 30 2e 30 2e 30 12 12 76 61 6c 75 65 20 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 92 02 1f 0a
+02e0: 09 22 07 30 2e 30 2e 30 2e 30 12 12 76 61 6c 75 65 20 39 33 20 c3 a9 e4 b8 ad f0 9f 98 80 9a 02
+0300: 0f 0d 00 00 bd 42 15 00 00 3c c3 1d 00 00 bc 41 a0 02 01 a8 02 a1 8e d6 a3 f8 1b b0 02 01 ba 02
+0320: 44 09 00 00 00 00 00 f4 6e 40 10 01 1a 13 76 61 6c 75 65 20 31 30 31 20 c3 a9 e4 b8 ad f0 9f 98
+0340: 80 22 13 76 61 6c 75 65 20 31 30 32 20 c3 a9 e4 b8 ad f0 9f 98 80 28 96 d7 f4 04 30 b9 e4 fa 04
+0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40 c8 02 e8 a6 99 05 d0
+0380: 02 ab 80 f0 e8 81 20 dd 02 00 40 0b 43 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 34 20 c3 a9 e4 b8
+03a0: ad f0 9f 98 80 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 73 1a 13 76 61 6c 75 65
+03c0: 20 31 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+03e0: 00 75 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 12 12 09 00 00 00
+0400: 00 00 00 00 40 11 80 00 00 00 00 00 00 78 1a 13 76 61 6c 75 65 20 31 32 31 20 c3 a9 e4 b8 ad f0
+0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a ea 02 12 09 00 00 00 00 00
+0440: 00 00 40 11 80 00 00 00 00 00 00 7b f2 02 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41 fa 02
+0460: 0f 0d 00 00 fb 42 15 00 00 7a c3 1d 00 00 fa 41 82 03 0f 0d 00 00 fd 42 15 00 00 7c c3 1d 00 00
+0480: fc 41 8d 03 00 40 1f 43 90 03 ff 8a f8 ff ff ff ff ff ff 01
+=== an empty message
+read
+AgentPutMessage
+  AgentId = Guid 00000000-0000-0000-0000-000000000000
+  RegionHandle = UInt64 0
+  CircuitCode = UInt32 0
+  SessionId = Guid 00000000-0000-0000-0000-000000000000
+  Position = Vector3 0 0 0
+  Velocity = Vector3 0 0 0
+  Center = Vector3 0 0 0
+  Size = Vector3 0 0 0
+  AtAxis = Vector3 0 0 0
+  LeftAxis = Vector3 0 0 0
+  UpAxis = Vector3 0 0 0
+  Far = float 0
+  Aspect = float 0
+  Throttles = null
+  LocomotionState = UInt32 0
+  HeadRotation = Quaternion 0 0 0 0
+  BodyRotation = Quaternion 0 0 0 0
+  ControlFlags = UInt32 0
+  EnergyLevel = float 0
+  GodLevel = Byte 0
+  AlwaysRun = Boolean False
+  PreyAgent = Guid 00000000-0000-0000-0000-000000000000
+  AgentAccess = Byte 0
+  ActiveGroupID = Guid 00000000-0000-0000-0000-000000000000
+  Groups = null
+  Anims = null
+  CallbackURI = null
+  SatOnGroup = Guid 00000000-0000-0000-0000-000000000000
+  SatOnPrim = Guid 00000000-0000-0000-0000-000000000000
+  SatOnPrimOffset = Vector3 0 0 0
+  Appearance = null
+  SerializedAttachments = null
+  LocomotionFlags = Int32 0
+  RemoteAgents = null
+  ConstantForces = Vector3 0 0 0
+  ConstantForcesAreLocal = Boolean False
+  PresenceFlags = UInt64 0
+  AvatarAsAPrim = Boolean False
+  AgentPrefs = null
+  AttachmentStoppedMilliseconds = null
+  AuthorityEpoch = UInt32 0
+  AuthorityChain = UInt64 0
+  SuspendedMilliseconds = float 0
+  AnimationOverrides = null
+  StandingOnGroup = null
+  StandingOffset = null
+  OwnVelocity = null
+  FloorVelocity = null
+  HealthMissing = null
+  InvulnerableMilliseconds = null
+written byte[26]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
+=== a full message with fields 99999 of every wire type added
+read
+AgentPutMessage
+  AgentId = Guid 00000000-0000-4000-8000-000000000002
+  RegionHandle = UInt64 30000000058
+  CircuitCode = UInt32 400013
+  SessionId = Guid 00000000-0000-4000-8000-000000000005
+  Position = Vector3 6.5 -12 1.5
+  Velocity = Vector3 7.5 -14 1.75
+  Center = Vector3 8.5 -16 2
+  Size = Vector3 9.5 -18 2.25
+  AtAxis = Vector3 10.5 -20 2.5
+  LeftAxis = Vector3 11.5 -22 2.75
+  UpAxis = Vector3 12.5 -24 3
+  Far = float 16.75
+  Aspect = float 18
+  Throttles = byte[8] 0f2e4d6c8baac9e8
+  LocomotionState = UInt32 1600049
+  HeadRotation = Quaternion 0.5 0.5 0.5 0.5
+  BodyRotation = Quaternion 0.5 0.5 0.5 0.5
+  ControlFlags = UInt32 1900058
+  EnergyLevel = float 25.5
+  GodLevel = Byte 22
+  AlwaysRun = Boolean True
+  PreyAgent = Guid 00000000-0000-4000-8000-000000000017
+  AgentAccess = Byte 25
+  ActiveGroupID = Guid 00000000-0000-4000-8000-000000000019
+  Groups = PackedGroupMembership[][2]
+    [0] = PackedGroupMembership
+        GroupID = Guid 00000000-0000-4000-8000-00000000001c
+        GroupPowers = UInt64 290000000552
+        AcceptNotices = Boolean True
+    [1] = PackedGroupMembership
+        GroupID = Guid 00000000-0000-4000-8000-000000000020
+        GroupPowers = UInt64 330000000628
+        AcceptNotices = Boolean True
+  Anims = PackedAnimation[][2]
+    [0] = PackedAnimation
+        AnimID = Guid 00000000-0000-4000-8000-000000000025
+        SequenceNum = Int32 -38495
+        ObjectID = Guid 00000000-0000-4000-8000-000000000027
+    [1] = PackedAnimation
+        AnimID = Guid 00000000-0000-4000-8000-000000000029
+        SequenceNum = Int32 -42547
+        ObjectID = Guid 00000000-0000-4000-8000-00000000002b
+  CallbackURI = "value 44 é中😀"
+  SatOnGroup = Guid 00000000-0000-4000-8000-00000000002d
+  SatOnPrim = Guid 00000000-0000-4000-8000-00000000002e
+  SatOnPrimOffset = Vector3 47.5 -94 11.75
+  Appearance = PackedAppearance
+    TextureEntry = byte[6] 31506f8eadcc
+    VisualParams = byte[7] 3251708faecdec
+    Wearables = PackedWearable[][2]
+      [0] = PackedWearable
+          ItemId = Guid 00000000-0000-4000-8000-000000000035
+          AssetId = Guid 00000000-0000-4000-8000-000000000036
+      [1] = PackedWearable
+          ItemId = Guid 00000000-0000-4000-8000-000000000038
+          AssetId = Guid 00000000-0000-4000-8000-000000000039
+    Serial = Int32 -58755
+  SerializedAttachments = List`1[2]
+    [0] = byte[5] 3c5b7a99b8
+    [1] = byte[6] 3d5c7b9ab9d8
+  LocomotionFlags = Int32 -62807
+  RemoteAgents = List`1[2]
+    [0] = RemotePresenceInfo
+        SerializableRegionInfo = SimpleRegionInfoSnapshot
+          HttpPort = UInt32 0
+          AllowAlternatePorts = Boolean False
+          ExternalHostName = null
+          IPEndPointAddress = "0.0.0.0"
+          IPEndPointPort = Int32 0
+          RegionLocX = null
+          RegionLocY = null
+          RemotingAddress = null
+          RemotingPort = UInt32 0
+          RegionID = Guid 00000000-0000-0000-0000-000000000000
+          OutsideIP = null
+          PublicURI = null
+        CapsPath = "value 78 é中😀"
+    [1] = RemotePresenceInfo
+        SerializableRegionInfo = SimpleRegionInfoSnapshot
+          HttpPort = UInt32 0
+          AllowAlternatePorts = Boolean False
+          ExternalHostName = null
+          IPEndPointAddress = "0.0.0.0"
+          IPEndPointPort = Int32 0
+          RegionLocX = null
+          RegionLocY = null
+          RemotingAddress = null
+          RemotingPort = UInt32 0
+          RegionID = Guid 00000000-0000-0000-0000-000000000000
+          OutsideIP = null
+          PublicURI = null
+        CapsPath = "value 93 é中😀"
+  ConstantForces = Vector3 94.5 -188 23.5
+  ConstantForcesAreLocal = Boolean True
+  PresenceFlags = UInt64 960000001825
+  AvatarAsAPrim = Boolean True
+  AgentPrefs = PackedAgentPrefs
+    Hover = double 247.625
+    LanguageIsPublic = Boolean True
+    Language = "value 101 é中😀"
+    AccessPrefs = "value 102 é中😀"
+    PermEveryone = UInt32 10300310
+    PermGroup = UInt32 10400313
+    PermNextOwner = UInt32 10500316
+  AttachmentStoppedMilliseconds = List`1[2]
+    [0] = double 267.625
+    [1] = double 270.125
+  AuthorityEpoch = UInt32 10900328
+  AuthorityChain = UInt64 1100000002091
+  SuspendedMilliseconds = float 139.25
+  AnimationOverrides = PackedAnimationOverride[][2]
+    [0] = PackedAnimationOverride
+        State = "value 114 é中😀"
+        AnimID = Guid 00000000-0000-4000-8000-000000000073
+        Name = "value 116 é中😀"
+        ObjectID = Guid 00000000-0000-4000-8000-000000000075
+    [1] = PackedAnimationOverride
+        State = "value 119 é中😀"
+        AnimID = Guid 00000000-0000-4000-8000-000000000078
+        Name = "value 121 é中😀"
+        ObjectID = Guid 00000000-0000-4000-8000-00000000007a
+  StandingOnGroup = Guid 00000000-0000-4000-8000-00000000007b
+  StandingOffset = Vector3 124.5 -248 31
+  OwnVelocity = Vector3 125.5 -250 31.25
+  FloorVelocity = Vector3 126.5 -252 31.5
+  HealthMissing = float 159.25
+  InvulnerableMilliseconds = Int32 -129665
+written byte[1172]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
+0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
+0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
+0060: 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40 4a 0f 0d 00 00 28 41 15 00 00
+0080: a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00 30 40 5a 0f 0d 00 00 48 41 15
+00a0: 00 00 c0 c1 1d 00 00 40 40 65 00 00 86 41 6d 00 00 90 41 72 08 0f 2e 4d 6c 8b aa c9 e8 78 b1 d4
+00c0: 61 82 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 8a 01 14 0d 00 00 00 3f
+00e0: 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 90 01 9a fc 73 9d 01 00 00 cc 41 a0 01 16 a8 01 01
+0100: b2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 17 b8 01 19 c2 01 12 09 00 00 00 00
+0120: 00 00 00 40 11 80 00 00 00 00 00 00 19 ca 01 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0140: 00 00 00 1c 10 a8 ac e3 aa b8 08 18 01 ca 01 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0160: 00 00 00 20 10 f4 cc a1 ac cd 09 18 01 d2 01 33 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0180: 00 00 00 25 10 a1 d3 fd ff ff ff ff ff ff 01 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+01a0: 00 00 27 d2 01 33 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 29 10 cd b3 fd ff ff
+01c0: ff ff ff ff 01 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2b da 01 12 76 61 6c 75
+01e0: 65 20 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 e2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+0200: 00 00 2d ea 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2e f2 01 0f 0d 00 00 3e 42
+0220: 15 00 00 bc c2 1d 00 00 3c 41 fa 01 70 0a 06 31 50 6f 8e ad cc 12 07 32 51 70 8f ae cd ec 1a 28
+0240: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 35 12 12 09 00 00 00 00 00 00 00 40 11
+0260: 80 00 00 00 00 00 00 36 1a 28 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 38 12 12
+0280: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 39 20 fd b4 fc ff ff ff ff ff ff 01 82 02 05
+02a0: 3c 5b 7a 99 b8 82 02 06 3d 5c 7b 9a b9 d8 88 02 a9 95 fc ff ff ff ff ff ff 01 92 02 1f 0a 09 22
+02c0: 07 30 2e 30 2e 30 2e 30 12 12 76 61 6c 75 65 20 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 92 02 1f 0a
+02e0: 09 22 07 30 2e 30 2e 30 2e 30 12 12 76 61 6c 75 65 20 39 33 20 c3 a9 e4 b8 ad f0 9f 98 80 9a 02
+0300: 0f 0d 00 00 bd 42 15 00 00 3c c3 1d 00 00 bc 41 a0 02 01 a8 02 a1 8e d6 a3 f8 1b b0 02 01 ba 02
+0320: 44 09 00 00 00 00 00 f4 6e 40 10 01 1a 13 76 61 6c 75 65 20 31 30 31 20 c3 a9 e4 b8 ad f0 9f 98
+0340: 80 22 13 76 61 6c 75 65 20 31 30 32 20 c3 a9 e4 b8 ad f0 9f 98 80 28 96 d7 f4 04 30 b9 e4 fa 04
+0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40 c8 02 e8 a6 99 05 d0
+0380: 02 ab 80 f0 e8 81 20 dd 02 00 40 0b 43 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 34 20 c3 a9 e4 b8
+03a0: ad f0 9f 98 80 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 73 1a 13 76 61 6c 75 65
+03c0: 20 31 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+03e0: 00 75 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 12 12 09 00 00 00
+0400: 00 00 00 00 40 11 80 00 00 00 00 00 00 78 1a 13 76 61 6c 75 65 20 31 32 31 20 c3 a9 e4 b8 ad f0
+0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a ea 02 12 09 00 00 00 00 00
+0440: 00 00 40 11 80 00 00 00 00 00 00 7b f2 02 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41 fa 02
+0460: 0f 0d 00 00 fb 42 15 00 00 7a c3 1d 00 00 fa 41 82 03 0f 0d 00 00 fd 42 15 00 00 7c c3 1d 00 00
+0480: fc 41 8d 03 00 40 1f 43 90 03 ff 8a f8 ff ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

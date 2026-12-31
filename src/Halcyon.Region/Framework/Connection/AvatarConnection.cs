@@ -169,15 +169,7 @@ namespace Halcyon.Region.Framework.Connection
 
             _udpCircuit = udpCircuit;
             _udpCircuit.OnConnectionClosed += _udpCircuit_OnConnectionClosed;
-            _udpCircuit.OnSetThrottles += _udpCircuit_OnSetThrottles;
             _state = AvatarConnectionState.Established;
-        }
-
-        void _udpCircuit_OnSetThrottles(int bwMax)
-        {
-            //fire this off on a secondary thread. it is not order critical and if
-            //aperture is hung this can hang
-            Util.FireAndForget((obj) => { this.SetRootBandwidth(bwMax); });
         }
 
         void _udpCircuit_OnConnectionClosed(IClientAPI obj)
@@ -216,12 +208,7 @@ namespace Halcyon.Region.Framework.Connection
 
                 if (stage == AvatarTransit.TransitStage.SendError)
                 {
-                    var pa = ScenePresence.PhysicsActor;
-
-                    if (pa != null)
-                    {
-                        pa.Resume(false, null);
-                    }
+                    ScenePresence.ResumePhysicsAfterFailedTransit();   // not for a rider that its ride resumes with it (ADR 0050 point 7)
                 }
             }
         }
@@ -266,15 +253,6 @@ namespace Halcyon.Region.Framework.Connection
                     _udpCircuit.WaitForClose();
                 }
             }
-        }
-
-        /// <summary>
-        /// Sets the bandwidth available. We will assign this number to our caps
-        /// </summary>
-        /// <param name="bytesPerSecond"></param>
-        internal void SetRootBandwidth(int bytesPerSecond)
-        {
-            if (_capsControl != null) _capsControl.SetMaxBandwidth(bytesPerSecond);
         }
     }
 }

@@ -9,9 +9,9 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// llSetPhysicsMaterial and llGetPhysicsMaterial take no link number, so they act on the prim that holds the script, for every value of the mask (brief 77, the owner's rule of 2026-11-24: "applies to
-    /// the current prim unless it accepts a link number"). Second Life measured the density that way (brief 75, ADR physics/0005 Amendment 2026-11-24 (linkset mass)) and the home values of a prim
-    /// (gravity 1.0, restitution 0.5, friction 0.6, density 1000, tests/Fixtures/sl-physical-units.txt); for the other three values of the mask the owner's rule is the rule here. The calls are made
+    /// llSetPhysicsMaterial and llGetPhysicsMaterial take no link number, so they act on the prim that holds the script, for every value of the mask ("applies to
+    /// the current prim unless it accepts a link number"). Second Life measured the density that way (ADR physics/0005 Amendment 2026-11-24 (linkset mass)) and the home values of a prim
+    /// (gravity 1.0, restitution 0.5, friction 0.6, density 1000, tests/Fixtures/sl-physical-units.txt); for the other three values of the mask the same rule holds here. The calls are made
     /// from the root's script and from a child's, on the three-box linkset of the mass check.
     /// </summary>
     [TestFixture]
@@ -74,7 +74,7 @@ namespace Halcyon.Scripting.Tests
 
         /// <summary>
         /// A call from the root's script changes the root's values the mask names and nothing of the children's: the gravity multiplier, the restitution and the friction used to go to every prim of the
-        /// object (Second Life measured only the density, and the owner's rule extends it).
+        /// object (Second Life measured only the density, and the rule extends it).
         /// </summary>
         [TestCaseSource(nameof(MaskTexts))]
         public void ACallFromTheRootsScriptChangesTheRootAlone(string mask)

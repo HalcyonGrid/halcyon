@@ -1,1585 +1,1650 @@
-# Second Life LSL names and signatures: the parity inventory of handoff brief 105 stage 0 (2026-11-29).
-# Names, types and numeric values only. Columns, tab separated: kind (F function, C constant, E event), name, D if Second Life marks it deprecated (- if not), source (kw: the keyword file a current viewer ships; wiki: only on the Second Life wiki index, read for the name, type and value), signature.
+# Second Life LSL names and signatures: the parity inventory, generated from lsl_definitions.yaml of https://github.com/secondlife/lsl-definitions at commit 680dd394246e35e014c55ead55dc192022c837d9 (2026-12-03) by tools/Halcyon.LslDefinitions (mise run lsl-definitions:build). Do not edit by hand.
+# The definitions are Linden Research's (MIT, Copyright (c) 2025 Linden Research, Inc.). Private names are left out.
+# Names, types and numeric values only. Columns, tab separated: kind (F function, C constant, E event), name, D if Second Life marks it deprecated (- if not), source (defs: the definitions file), signature.
 # Function signature: "return name(type argument, ...)"; event: "name(type argument, ...)"; constant: "type = value" (a string constant has no value here, a text value would need escaping and the guard reads names).
-# Guard: tests/Halcyon.Scripting.Tests/LslNameParityGuardTests.cs. Regenerate when Second Life adds a name; every name must be implemented, delayed, excluded (deprecated) or planned there.
-F	llAbs	-	kw	integer llAbs(integer val)
-F	llAcos	-	kw	float llAcos(float val)
-F	llAddToLandBanList	-	kw	void llAddToLandBanList(key avatar, float hours)
-F	llAddToLandPassList	-	kw	void llAddToLandPassList(key avatar, float hours)
-F	llAdjustDamage	-	kw	void llAdjustDamage(integer number, float new_damage)
-F	llAdjustSoundVolume	-	kw	void llAdjustSoundVolume(float volume)
-F	llAgentInExperience	-	kw	integer llAgentInExperience(key agent)
-F	llAllowInventoryDrop	-	kw	void llAllowInventoryDrop(integer add)
-F	llAngleBetween	-	kw	float llAngleBetween(rotation a, rotation b)
-F	llApplyImpulse	-	kw	void llApplyImpulse(vector momentum, integer is_local)
-F	llApplyRotationalImpulse	-	kw	void llApplyRotationalImpulse(vector force, integer is_local)
-F	llAsin	-	kw	float llAsin(float val)
-F	llAtan2	-	kw	float llAtan2(float y, float x)
-F	llAttachToAvatar	-	kw	void llAttachToAvatar(integer attach_point)
-F	llAttachToAvatarTemp	-	kw	void llAttachToAvatarTemp(integer attach_point)
-F	llAvatarOnLinkSitTarget	-	kw	key llAvatarOnLinkSitTarget(integer link)
-F	llAvatarOnSitTarget	-	kw	key llAvatarOnSitTarget()
-F	llAxes2Rot	-	kw	rotation llAxes2Rot(vector fwd, vector left, vector up)
-F	llAxisAngle2Rot	-	kw	rotation llAxisAngle2Rot(vector axis, float angle)
-F	llBase64ToInteger	-	kw	integer llBase64ToInteger(string str)
-F	llBase64ToString	-	kw	string llBase64ToString(string str)
-F	llBreakAllLinks	-	kw	void llBreakAllLinks()
-F	llBreakLink	-	kw	void llBreakLink(integer link)
-F	llCastRay	-	kw	list llCastRay(vector start_pos, vector end_pos, list options)
-F	llCeil	-	kw	integer llCeil(float val)
-F	llChar	-	kw	string llChar(integer val)
-F	llClearCameraParams	-	kw	void llClearCameraParams()
-F	llClearLinkMedia	-	kw	integer llClearLinkMedia(integer link, integer face)
-F	llClearPrimMedia	-	kw	integer llClearPrimMedia(integer face)
-F	llCloseRemoteDataChannel	D	kw	void llCloseRemoteDataChannel(key channel)
-F	llCloud	D	kw	float llCloud(vector offset)
-F	llCollisionFilter	-	kw	void llCollisionFilter(string name, key id, integer accept)
-F	llCollisionSound	-	kw	void llCollisionSound(string impact_sound, float impact_volume)
-F	llCollisionSprite	D	kw	void llCollisionSprite(string impact_sprite)
-F	llComputeHash	-	kw	string llComputeHash(string message, string algorithm)
-F	llCos	-	kw	float llCos(float theta)
-F	llCreateCharacter	-	kw	void llCreateCharacter(list options)
-F	llCreateKeyValue	-	kw	key llCreateKeyValue(string k, string v)
-F	llCreateLink	-	kw	void llCreateLink(key target, integer parent)
-F	llCSV2List	-	kw	list llCSV2List(string src)
-F	llDamage	-	kw	void llDamage(key target, float damage, integer damage_type)
-F	llDataSizeKeyValue	-	kw	key llDataSizeKeyValue()
-F	llDeleteCharacter	-	kw	void llDeleteCharacter()
-F	llDeleteKeyValue	-	kw	key llDeleteKeyValue(string k)
-F	llDeleteSubList	-	kw	list llDeleteSubList(list src, integer start_index, integer end_index)
-F	llDeleteSubString	-	kw	string llDeleteSubString(string src, integer start_index, integer end_index)
-F	llDerezObject	-	kw	integer llDerezObject(key id, integer flags)
-F	llDetachFromAvatar	-	kw	void llDetachFromAvatar()
-F	llDetectedDamage	-	kw	list llDetectedDamage(integer number)
-F	llDetectedGrab	-	kw	vector llDetectedGrab(integer number)
-F	llDetectedGroup	-	kw	integer llDetectedGroup(integer number)
-F	llDetectedKey	-	kw	key llDetectedKey(integer number)
-F	llDetectedLinkNumber	-	kw	integer llDetectedLinkNumber(integer number)
-F	llDetectedName	-	kw	string llDetectedName(integer item)
-F	llDetectedOwner	-	kw	key llDetectedOwner(integer number)
-F	llDetectedPos	-	kw	vector llDetectedPos(integer number)
-F	llDetectedRezzer	-	kw	key llDetectedRezzer(integer number)
-F	llDetectedRot	-	kw	rotation llDetectedRot(integer number)
-F	llDetectedTouchBinormal	-	kw	vector llDetectedTouchBinormal(integer index)
-F	llDetectedTouchFace	-	kw	integer llDetectedTouchFace(integer index)
-F	llDetectedTouchNormal	-	kw	vector llDetectedTouchNormal(integer index)
-F	llDetectedTouchPos	-	kw	vector llDetectedTouchPos(integer index)
-F	llDetectedTouchST	-	kw	vector llDetectedTouchST(integer index)
-F	llDetectedTouchUV	-	kw	vector llDetectedTouchUV(integer index)
-F	llDetectedType	-	kw	integer llDetectedType(integer number)
-F	llDetectedVel	-	kw	vector llDetectedVel(integer number)
-F	llDialog	-	kw	void llDialog(key agent, string msg, list buttons, integer channel)
-F	llDie	-	kw	void llDie()
-F	llDumpList2String	-	kw	string llDumpList2String(list src, string separator)
-F	llEdgeOfWorld	-	kw	integer llEdgeOfWorld(vector pos, vector dir)
-F	llEjectFromLand	-	kw	void llEjectFromLand(key avatar)
-F	llEmail	-	kw	void llEmail(string address, string subject, string msg)
-F	llEscapeURL	-	kw	string llEscapeURL(string url)
-F	llEuler2Rot	-	kw	rotation llEuler2Rot(vector v)
-F	llEvade	-	kw	void llEvade(key target, list options)
-F	llExecCharacterCmd	-	kw	void llExecCharacterCmd(integer command, list options)
-F	llFabs	-	kw	float llFabs(float val)
-F	llFindNotecardTextCount	-	kw	key llFindNotecardTextCount(string notecardname, string pattern, list options)
-F	llFindNotecardTextSync	-	kw	list llFindNotecardTextSync(string name, string pattern, integer start, integer count, list options)
-F	llFleeFrom	-	kw	void llFleeFrom(vector position, float distance, list options)
-F	llFloor	-	kw	integer llFloor(float val)
-F	llForceMouselook	-	kw	void llForceMouselook(integer mouselook)
-F	llFrand	-	kw	float llFrand(float mag)
-F	llGenerateKey	-	kw	key llGenerateKey()
-F	llGetAccel	-	kw	vector llGetAccel()
-F	llGetAgentInfo	-	kw	integer llGetAgentInfo(key id)
-F	llGetAgentLanguage	-	kw	string llGetAgentLanguage(key avatar)
-F	llGetAgentList	-	kw	list llGetAgentList(integer scope, list options)
-F	llGetAgentSize	-	kw	vector llGetAgentSize(key avatar)
-F	llGetAlpha	-	kw	float llGetAlpha(integer face)
-F	llGetAndResetTime	-	kw	float llGetAndResetTime()
-F	llGetAnimation	-	kw	string llGetAnimation(key avatar)
-F	llGetAnimationList	-	kw	list llGetAnimationList(key avatar)
-F	llGetAnimationOverride	-	kw	string llGetAnimationOverride(string anim_state)
-F	llGetAttached	-	kw	integer llGetAttached()
-F	llGetAttachedList	-	kw	list llGetAttachedList(key avatar)
-F	llGetAttachedListFiltered	-	kw	list llGetAttachedListFiltered(key avatar, list options)
-F	llGetBoundingBox	-	kw	list llGetBoundingBox(key object)
-F	llGetCameraAspect	-	kw	float llGetCameraAspect()
-F	llGetCameraFOV	-	kw	float llGetCameraFOV()
-F	llGetCameraPos	-	kw	vector llGetCameraPos()
-F	llGetCameraRot	-	kw	rotation llGetCameraRot()
-F	llGetCenterOfMass	-	kw	vector llGetCenterOfMass()
-F	llGetClosestNavPoint	-	kw	list llGetClosestNavPoint(vector point, list options)
-F	llGetColor	-	kw	vector llGetColor(integer face)
-F	llGetCreator	-	kw	key llGetCreator()
-F	llGetDate	-	kw	string llGetDate()
-F	llGetDayLength	-	kw	integer llGetDayLength()
-F	llGetDayOffset	-	kw	integer llGetDayOffset()
-F	llGetDisplayName	-	kw	string llGetDisplayName(key id)
-F	llGetEnergy	-	kw	float llGetEnergy()
-F	llGetEnv	-	kw	string llGetEnv(string name)
-F	llGetEnvironment	-	kw	list llGetEnvironment(vector pos, list params)
-F	llGetExperienceDetails	-	kw	list llGetExperienceDetails(key experience_id)
-F	llGetExperienceErrorMessage	-	kw	string llGetExperienceErrorMessage(integer error)
-F	llGetForce	-	kw	vector llGetForce()
-F	llGetFreeMemory	-	kw	integer llGetFreeMemory()
-F	llGetFreeURLs	-	kw	integer llGetFreeURLs()
-F	llGetGeometricCenter	-	kw	vector llGetGeometricCenter()
-F	llGetGMTclock	-	kw	float llGetGMTclock()
-F	llGetHealth	-	kw	float llGetHealth(key id)
-F	llGetHTTPHeader	-	kw	string llGetHTTPHeader(key request_id, string header)
-F	llGetInventoryAcquireTime	-	kw	string llGetInventoryAcquireTime(string item)
-F	llGetInventoryCreator	-	kw	key llGetInventoryCreator(string item)
-F	llGetInventoryDesc	-	kw	string llGetInventoryDesc(string item)
-F	llGetInventoryKey	-	kw	key llGetInventoryKey(string item)
-F	llGetInventoryName	-	kw	string llGetInventoryName(integer type, integer index)
-F	llGetInventoryNumber	-	kw	integer llGetInventoryNumber(integer type)
-F	llGetInventoryPermMask	-	kw	integer llGetInventoryPermMask(string item, integer group)
-F	llGetInventoryType	-	kw	integer llGetInventoryType(string item)
-F	llGetKey	-	kw	key llGetKey()
-F	llGetLandOwnerAt	-	kw	key llGetLandOwnerAt(vector pos)
-F	llGetLinkKey	-	kw	key llGetLinkKey(integer link)
-F	llGetLinkMedia	-	kw	list llGetLinkMedia(integer link, integer face, list params)
-F	llGetLinkName	-	kw	string llGetLinkName(integer link)
-F	llGetLinkNumber	-	kw	integer llGetLinkNumber()
-F	llGetLinkNumberOfSides	-	kw	integer llGetLinkNumberOfSides(integer link)
-F	llGetLinkPrimitiveParams	-	kw	list llGetLinkPrimitiveParams(integer link, list params)
-F	llGetLinkSitFlags	-	kw	integer llGetLinkSitFlags(integer link)
-F	llGetListEntryType	-	kw	integer llGetListEntryType(list src, integer index)
-F	llGetListLength	-	kw	integer llGetListLength(list src)
-F	llGetLocalPos	-	kw	vector llGetLocalPos()
-F	llGetLocalRot	-	kw	rotation llGetLocalRot()
-F	llGetMass	-	kw	float llGetMass()
-F	llGetMassMKS	-	kw	float llGetMassMKS()
-F	llGetMaxScaleFactor	-	kw	float llGetMaxScaleFactor()
-F	llGetMemoryLimit	-	kw	integer llGetMemoryLimit()
-F	llGetMinScaleFactor	-	kw	float llGetMinScaleFactor()
-F	llGetMoonDirection	-	kw	vector llGetMoonDirection()
-F	llGetMoonRotation	-	kw	rotation llGetMoonRotation()
-F	llGetNextEmail	-	kw	void llGetNextEmail(string address, string subject)
-F	llGetNotecardLine	-	kw	key llGetNotecardLine(string name, integer line)
-F	llGetNotecardLineSync	-	kw	string llGetNotecardLineSync(string name, integer line)
-F	llGetNumberOfNotecardLines	-	kw	key llGetNumberOfNotecardLines(string name)
-F	llGetNumberOfPrims	-	kw	integer llGetNumberOfPrims()
-F	llGetNumberOfSides	-	kw	integer llGetNumberOfSides()
-F	llGetObjectAnimationNames	-	kw	list llGetObjectAnimationNames()
-F	llGetObjectDesc	-	kw	string llGetObjectDesc()
-F	llGetObjectDetails	-	kw	list llGetObjectDetails(key id, list params)
-F	llGetObjectLinkKey	-	kw	key llGetObjectLinkKey(key object_id, integer link)
-F	llGetObjectMass	-	kw	float llGetObjectMass(key id)
-F	llGetObjectName	-	kw	string llGetObjectName()
-F	llGetObjectPermMask	-	kw	integer llGetObjectPermMask(integer group)
-F	llGetObjectPrimCount	-	kw	integer llGetObjectPrimCount(key prim)
-F	llGetOmega	-	kw	vector llGetOmega()
-F	llGetOwner	-	kw	key llGetOwner()
-F	llGetOwnerKey	-	kw	key llGetOwnerKey(key id)
-F	llGetParcelDetails	-	kw	list llGetParcelDetails(vector pos, list params)
-F	llGetParcelFlags	-	kw	integer llGetParcelFlags(vector pos)
-F	llGetParcelMaxPrims	-	kw	integer llGetParcelMaxPrims(vector pos, integer sim_wide)
-F	llGetParcelMusicURL	-	kw	string llGetParcelMusicURL()
-F	llGetParcelPrimCount	-	kw	integer llGetParcelPrimCount(vector pos, integer category, integer sim_wide)
-F	llGetParcelPrimOwners	-	kw	list llGetParcelPrimOwners(vector pos)
-F	llGetPermissions	-	kw	integer llGetPermissions()
-F	llGetPermissionsKey	-	kw	key llGetPermissionsKey()
-F	llGetPhysicsMaterial	-	kw	list llGetPhysicsMaterial()
-F	llGetPos	-	kw	vector llGetPos()
-F	llGetPrimitiveParams	-	kw	list llGetPrimitiveParams(list params)
-F	llGetPrimMediaParams	-	kw	list llGetPrimMediaParams(integer face, list params)
-F	llGetRegionAgentCount	-	kw	integer llGetRegionAgentCount()
-F	llGetRegionCorner	-	kw	vector llGetRegionCorner()
-F	llGetRegionDayLength	-	kw	integer llGetRegionDayLength()
-F	llGetRegionDayOffset	-	kw	integer llGetRegionDayOffset()
-F	llGetRegionFlags	-	kw	integer llGetRegionFlags()
-F	llGetRegionFPS	-	kw	float llGetRegionFPS()
-F	llGetRegionMoonDirection	-	kw	vector llGetRegionMoonDirection()
-F	llGetRegionMoonRotation	-	kw	rotation llGetRegionMoonRotation()
-F	llGetRegionName	-	kw	string llGetRegionName()
-F	llGetRegionSunDirection	-	kw	vector llGetRegionSunDirection()
-F	llGetRegionSunRotation	-	kw	rotation llGetRegionSunRotation()
-F	llGetRegionTimeDilation	-	kw	float llGetRegionTimeDilation()
-F	llGetRegionTimeOfDay	-	kw	float llGetRegionTimeOfDay()
-F	llGetRenderMaterial	-	kw	string llGetRenderMaterial(integer face)
-F	llGetRootPosition	-	kw	vector llGetRootPosition()
-F	llGetRootRotation	-	kw	rotation llGetRootRotation()
-F	llGetRot	-	kw	rotation llGetRot()
-F	llGetScale	-	kw	vector llGetScale()
-F	llGetScriptName	-	kw	string llGetScriptName()
-F	llGetScriptState	-	kw	integer llGetScriptState(string script)
-F	llGetSimStats	-	kw	float llGetSimStats(integer stat_type)
-F	llGetSimulatorHostname	-	kw	string llGetSimulatorHostname()
-F	llGetSPMaxMemory	-	kw	integer llGetSPMaxMemory()
-F	llGetStartParameter	-	kw	integer llGetStartParameter()
-F	llGetStartString	-	kw	string llGetStartString()
-F	llGetStaticPath	-	kw	list llGetStaticPath(vector start_pos, vector end_pos, float radius, list params)
-F	llGetStatus	-	kw	integer llGetStatus(integer status)
-F	llGetSubString	-	kw	string llGetSubString(string src, integer start_index, integer end_index)
-F	llGetSunDirection	-	kw	vector llGetSunDirection()
-F	llGetSunRotation	-	kw	rotation llGetSunRotation()
-F	llGetTexture	-	kw	string llGetTexture(integer face)
-F	llGetTextureOffset	-	kw	vector llGetTextureOffset(integer face)
-F	llGetTextureRot	-	kw	float llGetTextureRot(integer face)
-F	llGetTextureScale	-	kw	vector llGetTextureScale(integer face)
-F	llGetTime	-	kw	float llGetTime()
-F	llGetTimeOfDay	-	kw	float llGetTimeOfDay()
-F	llGetTimestamp	-	kw	string llGetTimestamp()
-F	llGetTorque	-	kw	vector llGetTorque()
-F	llGetUnixTime	-	kw	integer llGetUnixTime()
-F	llGetUsedMemory	-	kw	integer llGetUsedMemory()
-F	llGetUsername	-	kw	string llGetUsername(key id)
-F	llGetVel	-	kw	vector llGetVel()
-F	llGetVisualParams	-	kw	list llGetVisualParams(key agentid, list params)
-F	llGetWallclock	-	kw	float llGetWallclock()
-F	llGiveAgentInventory	-	kw	integer llGiveAgentInventory(key agent, string folder, list items, list options)
-F	llGiveInventory	-	kw	void llGiveInventory(key target, string item)
-F	llGiveInventoryList	-	kw	void llGiveInventoryList(key target, string folder, list items)
-F	llGiveMoney	-	kw	integer llGiveMoney(key destination, integer amount)
-F	llGodLikeRezObject	-	kw	void llGodLikeRezObject(key id, vector pos)
-F	llGround	-	kw	float llGround(vector offset)
-F	llGroundContour	-	kw	vector llGroundContour(vector offset)
-F	llGroundNormal	-	kw	vector llGroundNormal(vector offset)
-F	llGroundRepel	-	kw	void llGroundRepel(float height, integer water, float tau)
-F	llGroundSlope	-	kw	vector llGroundSlope(vector offset)
-F	llHash	-	kw	integer llHash(string val)
-F	llHMAC	-	kw	string llHMAC(string private_key, string msg, string algorithm)
-F	llHTTPRequest	-	kw	key llHTTPRequest(string url, list parameters, string body)
-F	llHTTPResponse	-	kw	void llHTTPResponse(key request_id, integer status, string body)
-F	llInsertString	-	kw	string llInsertString(string dst, integer index, string src)
-F	llInstantMessage	-	kw	void llInstantMessage(key agent, string msg)
-F	llIntegerToBase64	-	kw	string llIntegerToBase64(integer number)
-F	llIsFriend	-	kw	integer llIsFriend(key agent_id)
-F	llIsLinkGLTFMaterial	-	kw	integer llIsLinkGLTFMaterial(integer link, integer face)
-F	llJson2List	-	kw	list llJson2List(string src)
-F	llJsonGetValue	-	kw	string llJsonGetValue(string json, list specifiers)
-F	llJsonSetValue	-	kw	string llJsonSetValue(string json, list specifiers, string value)
-F	llJsonValueType	-	kw	string llJsonValueType(string json, list specifiers)
-F	llKey2Name	-	kw	string llKey2Name(key id)
-F	llKeyCountKeyValue	-	kw	key llKeyCountKeyValue()
-F	llKeysKeyValue	-	kw	key llKeysKeyValue(integer first, integer count)
-F	llLinear2sRGB	-	kw	vector llLinear2sRGB(vector color)
-F	llLinkAdjustSoundVolume	-	kw	void llLinkAdjustSoundVolume(integer link, float volume)
-F	llLinkParticleSystem	-	kw	void llLinkParticleSystem(integer link, list rules)
-F	llLinkPlaySound	-	kw	void llLinkPlaySound(integer link, string sound, float volume, integer flags)
-F	llLinksetDataAvailable	-	kw	integer llLinksetDataAvailable()
-F	llLinksetDataCountFound	-	kw	integer llLinksetDataCountFound(string pattern)
-F	llLinksetDataCountKeys	-	kw	integer llLinksetDataCountKeys()
-F	llLinksetDataDelete	-	kw	integer llLinksetDataDelete(string name)
-F	llLinksetDataDeleteFound	-	kw	list llLinksetDataDeleteFound(string pattern, string pass)
-F	llLinksetDataDeleteProtected	-	kw	integer llLinksetDataDeleteProtected(string name, string pass)
-F	llLinksetDataFindKeys	-	kw	list llLinksetDataFindKeys(string pattern, integer start, integer count)
-F	llLinksetDataListKeys	-	kw	list llLinksetDataListKeys(integer start, integer count)
-F	llLinksetDataRead	-	kw	string llLinksetDataRead(string name)
-F	llLinksetDataReadProtected	-	kw	string llLinksetDataReadProtected(string name, string pass)
-F	llLinksetDataReset	-	kw	void llLinksetDataReset()
-F	llLinksetDataWrite	-	kw	integer llLinksetDataWrite(string name, string value)
-F	llLinksetDataWriteProtected	-	kw	integer llLinksetDataWriteProtected(string name, string value, string pass)
-F	llLinkSetSoundQueueing	-	kw	void llLinkSetSoundQueueing(integer link, integer queue)
-F	llLinkSetSoundRadius	-	kw	void llLinkSetSoundRadius(integer link, float radius)
-F	llLinkSitTarget	-	kw	void llLinkSitTarget(integer link, vector offset, rotation rot)
-F	llLinkStopSound	-	kw	void llLinkStopSound(integer link)
-F	llList2CSV	-	kw	string llList2CSV(list src)
-F	llList2Float	-	kw	float llList2Float(list src, integer index)
-F	llList2Integer	-	kw	integer llList2Integer(list src, integer index)
-F	llList2Json	-	kw	string llList2Json(string type, list values)
-F	llList2Key	-	kw	key llList2Key(list src, integer index)
-F	llList2List	-	kw	list llList2List(list src, integer start_index, integer end_index)
-F	llList2ListSlice	-	kw	list llList2ListSlice(list src, integer start_index, integer end_index, integer stride, integer slice_index)
-F	llList2ListStrided	-	kw	list llList2ListStrided(list src, integer start_index, integer end_index, integer stride)
-F	llList2Rot	-	kw	rotation llList2Rot(list src, integer index)
-F	llList2String	-	kw	string llList2String(list src, integer index)
-F	llList2Vector	-	kw	vector llList2Vector(list src, integer index)
-F	llListen	-	kw	integer llListen(integer channel, string name, key id, string msg)
-F	llListenControl	-	kw	void llListenControl(integer handle, integer active)
-F	llListenRemove	-	kw	void llListenRemove(integer handle)
-F	llListFindList	-	kw	integer llListFindList(list src, list test)
-F	llListFindListNext	-	kw	integer llListFindListNext(list src, list test, integer instance)
-F	llListFindStrided	-	kw	integer llListFindStrided(list src, list test, integer start_index, integer end_index, integer stride)
-F	llListInsertList	-	kw	list llListInsertList(list dest, list src, integer start)
-F	llListRandomize	-	kw	list llListRandomize(list src, integer stride)
-F	llListReplaceList	-	kw	list llListReplaceList(list dest, list src, integer start_index, integer end_index)
-F	llListSort	-	kw	list llListSort(list src, integer stride, integer ascending)
-F	llListSortStrided	-	kw	list llListSortStrided(list src, integer stride, integer stride_index, integer ascending)
-F	llListStatistics	-	kw	float llListStatistics(integer operation, list src)
-F	llLoadURL	-	kw	void llLoadURL(key avatar, string message, string url)
-F	llLog	-	kw	float llLog(float val)
-F	llLog10	-	kw	float llLog10(float val)
-F	llLookAt	-	kw	void llLookAt(vector target, float strength, float damping)
-F	llLoopSound	-	kw	void llLoopSound(string sound, float volume)
-F	llLoopSoundMaster	-	kw	void llLoopSoundMaster(string sound, float volume)
-F	llLoopSoundSlave	-	kw	void llLoopSoundSlave(string sound, float volume)
-F	llMakeExplosion	D	kw	void llMakeExplosion(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
-F	llMakeFire	D	kw	void llMakeFire(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
-F	llMakeFountain	D	kw	void llMakeFountain(integer particles, float scale, float vel, float lifetime, float arc, integer bounce, string texture, vector offset, float bounce_offset)
-F	llMakeSmoke	D	kw	void llMakeSmoke(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
-F	llManageEstateAccess	-	kw	integer llManageEstateAccess(integer action, key avatar)
-F	llMapBeacon	-	kw	void llMapBeacon(string region_name, vector pos, list options)
-F	llMapDestination	-	kw	void llMapDestination(string simname, vector pos, vector look_at)
-F	llMD5String	-	kw	string llMD5String(string src, integer nonce)
-F	llMessageLinked	-	kw	void llMessageLinked(integer link, integer num, string str, key id)
-F	llMinEventDelay	-	kw	void llMinEventDelay(float delay)
-F	llModifyLand	-	kw	void llModifyLand(integer action, integer brush)
-F	llModPow	-	kw	integer llModPow(integer a, integer b, integer c)
-F	llMoveToTarget	-	kw	void llMoveToTarget(vector target, float tau)
-F	llName2Key	-	kw	key llName2Key(string name)
-F	llNavigateTo	-	kw	void llNavigateTo(vector pos, list options)
-F	llOffsetTexture	-	kw	void llOffsetTexture(float u, float v, integer face)
-F	llOpenFloater	-	kw	integer llOpenFloater(string floater_name, string url, list params)
-F	llOpenRemoteDataChannel	D	kw	void llOpenRemoteDataChannel()
-F	llOrd	-	kw	integer llOrd(string val, integer index)
-F	llOverMyLand	-	kw	integer llOverMyLand(key id)
-F	llOwnerSay	-	kw	void llOwnerSay(string msg)
-F	llParcelMediaCommandList	-	kw	void llParcelMediaCommandList(list commandList)
-F	llParcelMediaQuery	-	kw	list llParcelMediaQuery(list query)
-F	llParseString2List	-	kw	list llParseString2List(string src, list separators, list spacers)
-F	llParseStringKeepNulls	-	kw	list llParseStringKeepNulls(string src, list separators, list spacers)
-F	llParticleSystem	-	kw	void llParticleSystem(list rules)
-F	llPassCollisions	-	kw	void llPassCollisions(integer pass)
-F	llPassTouches	-	kw	void llPassTouches(integer pass)
-F	llPatrolPoints	-	kw	void llPatrolPoints(list patrolPoints, list options)
-F	llPlaySound	-	kw	void llPlaySound(string sound, float volume)
-F	llPlaySoundSlave	-	kw	void llPlaySoundSlave(string sound, float volume)
-F	llPow	-	kw	float llPow(float base, float exponent)
-F	llPreloadSound	-	kw	void llPreloadSound(string sound)
-F	llPursue	-	kw	void llPursue(key target, list options)
-F	llPushObject	-	kw	void llPushObject(key target, vector impulse, vector ang_impulse, integer is_local)
-F	llReadKeyValue	-	kw	key llReadKeyValue(string k)
-F	llRefreshPrimURL	D	kw	void llRefreshPrimURL()
-F	llRegionSay	-	kw	void llRegionSay(integer channel, string msg)
-F	llRegionSayTo	-	kw	void llRegionSayTo(key target, integer channel, string msg)
-F	llReleaseCamera	D	kw	void llReleaseCamera(key avatar)
-F	llReleaseControls	-	kw	void llReleaseControls()
-F	llReleaseURL	-	kw	void llReleaseURL(string url)
-F	llRemoteDataReply	D	kw	void llRemoteDataReply(key channel, key message_id, string sdata, integer idata)
-F	llRemoteDataSetRegion	D	kw	void llRemoteDataSetRegion()
-F	llRemoteLoadScriptPin	-	kw	void llRemoteLoadScriptPin(key target, string script, integer pin, integer running, integer start_param)
-F	llRemoveFromLandBanList	-	kw	void llRemoveFromLandBanList(key avatar)
-F	llRemoveFromLandPassList	-	kw	void llRemoveFromLandPassList(key avatar)
-F	llRemoveInventory	-	kw	void llRemoveInventory(string item)
-F	llRemoveVehicleFlags	-	kw	void llRemoveVehicleFlags(integer flags)
-F	llReplaceAgentEnvironment	-	kw	integer llReplaceAgentEnvironment(key agent_id, float transition, string environment)
-F	llReplaceEnvironment	-	kw	integer llReplaceEnvironment(vector position, string environment, integer track_no, integer day_length, integer day_offset)
-F	llReplaceSubString	-	kw	string llReplaceSubString(string src, string pattern, string replacement_pattern, integer count)
-F	llRequestAgentData	-	kw	key llRequestAgentData(key id, integer data)
-F	llRequestDisplayName	-	kw	key llRequestDisplayName(key id)
-F	llRequestExperiencePermissions	-	kw	void llRequestExperiencePermissions(key agent, string name)
-F	llRequestInventoryData	-	kw	key llRequestInventoryData(string item)
-F	llRequestPermissions	-	kw	void llRequestPermissions(key agent, integer permissions)
-F	llRequestSecureURL	-	kw	key llRequestSecureURL()
-F	llRequestSimulatorData	-	kw	key llRequestSimulatorData(string region, integer data)
-F	llRequestURL	-	kw	key llRequestURL()
-F	llRequestUserKey	-	kw	key llRequestUserKey(string username)
-F	llRequestUsername	-	kw	key llRequestUsername(key id)
-F	llResetAnimationOverride	-	kw	void llResetAnimationOverride(string anim_state)
-F	llResetLandBanList	-	kw	void llResetLandBanList()
-F	llResetLandPassList	-	kw	void llResetLandPassList()
-F	llResetOtherScript	-	kw	void llResetOtherScript(string script)
-F	llResetScript	-	kw	void llResetScript()
-F	llResetTime	-	kw	void llResetTime()
-F	llReturnObjectsByID	-	kw	integer llReturnObjectsByID(list objects)
-F	llReturnObjectsByOwner	-	kw	integer llReturnObjectsByOwner(key owner, integer scope)
-F	llRezAtRoot	-	kw	void llRezAtRoot(string item, vector pos, vector vel, rotation rot, integer start_param)
-F	llRezObject	-	kw	void llRezObject(string item, vector pos, vector vel, rotation rot, integer start_param)
-F	llRezObjectWithParams	-	kw	key llRezObjectWithParams(string item, list options)
-F	llRot2Angle	-	kw	float llRot2Angle(rotation rot)
-F	llRot2Axis	-	kw	vector llRot2Axis(rotation rot)
-F	llRot2Euler	-	kw	vector llRot2Euler(rotation quat)
-F	llRot2Fwd	-	kw	vector llRot2Fwd(rotation q)
-F	llRot2Left	-	kw	vector llRot2Left(rotation q)
-F	llRot2Up	-	kw	vector llRot2Up(rotation q)
-F	llRotateTexture	-	kw	void llRotateTexture(float angle, integer face)
-F	llRotBetween	-	kw	rotation llRotBetween(vector start_vec, vector end_vec)
-F	llRotLookAt	-	kw	void llRotLookAt(rotation target_direction, float strength, float damping)
-F	llRotTarget	-	kw	integer llRotTarget(rotation rot, float error)
-F	llRotTargetRemove	-	kw	void llRotTargetRemove(integer handle)
-F	llRound	-	kw	integer llRound(float val)
-F	llSameGroup	-	kw	integer llSameGroup(key uuid)
-F	llSay	-	kw	void llSay(integer channel, string msg)
-F	llScaleByFactor	-	kw	integer llScaleByFactor(float scaling_factor)
-F	llScaleTexture	-	kw	void llScaleTexture(float u, float v, integer face)
-F	llScriptDanger	-	kw	integer llScriptDanger(vector pos)
-F	llScriptProfiler	-	kw	void llScriptProfiler(integer flags)
-F	llSendRemoteData	D	kw	key llSendRemoteData(key channel, string dest, integer idata, string sdata)
-F	llSensor	-	kw	void llSensor(string name, key id, integer type, float radius, float arc)
-F	llSensorRemove	-	kw	void llSensorRemove()
-F	llSensorRepeat	-	kw	void llSensorRepeat(string name, key id, integer type, float radius, float arc, float rate)
-F	llSetAgentEnvironment	-	kw	integer llSetAgentEnvironment(key agent_id, float transition, list params)
-F	llSetAgentRot	-	kw	void llSetAgentRot(rotation rot, integer flags)
-F	llSetAlpha	-	kw	void llSetAlpha(float alpha, integer face)
-F	llSetAngularVelocity	-	kw	void llSetAngularVelocity(vector initial_omega, integer is_local)
-F	llSetAnimationOverride	-	kw	void llSetAnimationOverride(string anim_state, string anim)
-F	llSetBuoyancy	-	kw	void llSetBuoyancy(float buoyancy)
-F	llSetCameraAtOffset	-	kw	void llSetCameraAtOffset(vector offset)
-F	llSetCameraEyeOffset	-	kw	void llSetCameraEyeOffset(vector offset)
-F	llSetCameraParams	-	kw	void llSetCameraParams(list rules)
-F	llSetClickAction	-	kw	void llSetClickAction(integer action)
-F	llSetColor	-	kw	void llSetColor(vector color, integer face)
-F	llSetContentType	-	kw	void llSetContentType(key request_id, integer content_type)
-F	llSetDamage	-	kw	void llSetDamage(float damage)
-F	llSetEnvironment	-	kw	integer llSetEnvironment(vector position, list params)
-F	llSetForce	-	kw	void llSetForce(vector force, integer is_local)
-F	llSetForceAndTorque	-	kw	void llSetForceAndTorque(vector force, vector torque, integer is_local)
-F	llSetGroundTexture	-	kw	integer llSetGroundTexture(list changes)
-F	llSetHoverHeight	-	kw	void llSetHoverHeight(float height, integer water, float tau)
-F	llSetInventoryPermMask	-	kw	void llSetInventoryPermMask(string item, integer group, integer flags)
-F	llSetKeyframedMotion	-	kw	void llSetKeyframedMotion(list keyframes, list options)
-F	llSetLinkAlpha	-	kw	void llSetLinkAlpha(integer link, float alpha, integer face)
-F	llSetLinkCamera	-	kw	void llSetLinkCamera(integer link, vector eye, vector at)
-F	llSetLinkColor	-	kw	void llSetLinkColor(integer link, vector color, integer face)
-F	llSetLinkGLTFOverrides	-	kw	void llSetLinkGLTFOverrides(integer link, integer face, list params)
-F	llSetLinkMedia	-	kw	integer llSetLinkMedia(integer link, integer face, list params)
-F	llSetLinkPrimitiveParams	D	kw	void llSetLinkPrimitiveParams(integer link, list rules)
-F	llSetLinkPrimitiveParamsFast	-	kw	void llSetLinkPrimitiveParamsFast(integer link, list rules)
-F	llSetLinkRenderMaterial	-	kw	void llSetLinkRenderMaterial(integer link, string material, integer face)
-F	llSetLinkSitFlags	-	kw	void llSetLinkSitFlags(integer link, integer flags)
-F	llSetLinkTexture	-	kw	void llSetLinkTexture(integer link, string texture, integer face)
-F	llSetLinkTextureAnim	-	kw	void llSetLinkTextureAnim(integer link, integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
-F	llSetLocalRot	-	kw	void llSetLocalRot(rotation rot)
-F	llSetMemoryLimit	-	kw	integer llSetMemoryLimit(integer limit)
-F	llSetObjectDesc	-	kw	void llSetObjectDesc(string description)
-F	llSetObjectName	-	kw	void llSetObjectName(string name)
-F	llSetObjectPermMask	-	kw	void llSetObjectPermMask(integer group, integer flags)
-F	llSetParcelForSale	-	kw	integer llSetParcelForSale(integer ForSale, list Options)
-F	llSetParcelMusicURL	-	kw	void llSetParcelMusicURL(string url)
-F	llSetPayPrice	-	kw	void llSetPayPrice(integer price, list quick_pay_buttons)
-F	llSetPhysicsMaterial	-	kw	void llSetPhysicsMaterial(integer mask, float gravity_multiplier, float restitution, float friction, float density)
-F	llSetPos	-	kw	void llSetPos(vector pos)
-F	llSetPrimitiveParams	D	kw	void llSetPrimitiveParams(list rules)
-F	llSetPrimMediaParams	-	kw	integer llSetPrimMediaParams(integer face, list params)
-F	llSetPrimURL	D	kw	void llSetPrimURL(string url)
-F	llSetRegionPos	-	kw	integer llSetRegionPos(vector position)
-F	llSetRemoteScriptAccessPin	-	kw	void llSetRemoteScriptAccessPin(integer pin)
-F	llSetRenderMaterial	-	kw	void llSetRenderMaterial(string material, integer face)
-F	llSetRot	-	kw	void llSetRot(rotation rot)
-F	llSetScale	-	kw	void llSetScale(vector size)
-F	llSetScriptState	-	kw	void llSetScriptState(string script, integer running)
-F	llSetSitText	-	kw	void llSetSitText(string text)
-F	llSetSoundQueueing	-	kw	void llSetSoundQueueing(integer queue)
-F	llSetSoundRadius	-	kw	void llSetSoundRadius(float radius)
-F	llSetStatus	-	kw	void llSetStatus(integer status, integer value)
-F	llSetText	-	kw	void llSetText(string text, vector color, float alpha)
-F	llSetTexture	-	kw	void llSetTexture(string texture, integer face)
-F	llSetTextureAnim	-	kw	void llSetTextureAnim(integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
-F	llSetTimerEvent	-	kw	void llSetTimerEvent(float sec)
-F	llSetTorque	-	kw	void llSetTorque(vector torque, integer is_local)
-F	llSetTouchText	-	kw	void llSetTouchText(string text)
-F	llSetVehicleFlags	-	kw	void llSetVehicleFlags(integer flags)
-F	llSetVehicleFloatParam	-	kw	void llSetVehicleFloatParam(integer param, float value)
-F	llSetVehicleRotationParam	-	kw	void llSetVehicleRotationParam(integer param, rotation rot)
-F	llSetVehicleType	-	kw	void llSetVehicleType(integer type)
-F	llSetVehicleVectorParam	-	kw	void llSetVehicleVectorParam(integer param, vector vec)
-F	llSetVelocity	-	kw	void llSetVelocity(vector velocity, integer is_local)
-F	llSHA1String	-	kw	string llSHA1String(string src)
-F	llSHA256String	-	kw	string llSHA256String(string src)
-F	llShout	-	kw	void llShout(integer channel, string msg)
-F	llSignRSA	-	kw	string llSignRSA(string private_key, string msg, string algorithm)
-F	llSin	-	kw	float llSin(float theta)
-F	llSitOnLink	-	kw	integer llSitOnLink(key agent_id, integer link)
-F	llSitTarget	-	kw	void llSitTarget(vector offset, rotation rot)
-F	llSleep	-	kw	void llSleep(float sec)
-F	llSound	D	kw	void llSound(string sound, float volume, integer queue, integer loop)
-F	llSoundPreload	D	kw	void llSoundPreload(string sound)
-F	llSqrt	-	kw	float llSqrt(float val)
-F	llsRGB2Linear	-	kw	vector llsRGB2Linear(vector srgb)
-F	llStartAnimation	-	kw	void llStartAnimation(string anim)
-F	llStartObjectAnimation	-	kw	void llStartObjectAnimation(string anim)
-F	llStopAnimation	-	kw	void llStopAnimation(string anim)
-F	llStopHover	-	kw	void llStopHover()
-F	llStopLookAt	-	kw	void llStopLookAt()
-F	llStopMoveToTarget	-	kw	void llStopMoveToTarget()
-F	llStopObjectAnimation	-	kw	void llStopObjectAnimation(string anim)
-F	llStopSound	-	kw	void llStopSound()
-F	llStringLength	-	kw	integer llStringLength(string str)
-F	llStringToBase64	-	kw	string llStringToBase64(string str)
-F	llStringTrim	-	kw	string llStringTrim(string src, integer type)
-F	llSubStringIndex	-	kw	integer llSubStringIndex(string source, string pattern)
-F	llTakeCamera	D	kw	void llTakeCamera(key avatar)
-F	llTakeControls	-	kw	void llTakeControls(integer controls, integer accept, integer pass_on)
-F	llTan	-	kw	float llTan(float theta)
-F	llTarget	-	kw	integer llTarget(vector position, float range)
-F	llTargetedEmail	-	kw	void llTargetedEmail(integer target, string subject, string msg)
-F	llTargetOmega	-	kw	void llTargetOmega(vector axis, float spinrate, float gain)
-F	llTargetRemove	-	kw	void llTargetRemove(integer handle)
-F	llTeleportAgent	-	kw	void llTeleportAgent(key agent, string landmark, vector position, vector look_at)
-F	llTeleportAgentGlobalCoords	-	kw	void llTeleportAgentGlobalCoords(key agent, vector global_coordinates, vector region_coordinates, vector look_at)
-F	llTeleportAgentHome	-	kw	void llTeleportAgentHome(key avatar)
-F	llTextBox	-	kw	void llTextBox(key agent, string msg, integer channel)
-F	llToLower	-	kw	string llToLower(string src)
-F	llToUpper	-	kw	string llToUpper(string src)
-F	llTransferLindenDollars	-	kw	key llTransferLindenDollars(key destination, integer amount)
-F	llTransferOwnership	-	kw	integer llTransferOwnership(key agent, integer flags, list options)
-F	llTriggerSound	-	kw	void llTriggerSound(string sound, float volume)
-F	llTriggerSoundLimited	-	kw	void llTriggerSoundLimited(string sound, float volume, vector top_north_east, vector bottom_south_west)
-F	llUnescapeURL	-	kw	string llUnescapeURL(string url)
-F	llUnSit	-	kw	void llUnSit(key id)
-F	llUpdateCharacter	-	kw	void llUpdateCharacter(list options)
-F	llUpdateKeyValue	-	kw	key llUpdateKeyValue(string k, string v, integer checked, string original_value)
-F	llVecDist	-	kw	float llVecDist(vector vec_a, vector vec_b)
-F	llVecMag	-	kw	float llVecMag(vector vec)
-F	llVecNorm	-	kw	vector llVecNorm(vector vec)
-F	llVerifyRSA	-	kw	integer llVerifyRSA(string public_key, string msg, string signature, string algorithm)
-F	llVolumeDetect	-	kw	void llVolumeDetect(integer detect)
-F	llWanderWithin	-	kw	void llWanderWithin(vector origin, vector dist, list options)
-F	llWater	-	kw	float llWater(vector offset)
-F	llWhisper	-	kw	void llWhisper(integer channel, string msg)
-F	llWind	-	kw	vector llWind(vector offset)
-F	llWorldPosToHUD	-	kw	vector llWorldPosToHUD(vector world_pos)
-F	llXorBase64	-	kw	string llXorBase64(string str1, string str2)
-F	llXorBase64Strings	D	kw	string llXorBase64Strings(string str1, string str2)
-F	llXorBase64StringsCorrect	D	kw	string llXorBase64StringsCorrect(string str1, string str2)
-C	ACTIVE	-	kw	integer = 0x2
-C	AGENT	-	kw	integer = 0x1
-C	AGENT_ALWAYS_RUN	-	kw	integer = 0x1000
-C	AGENT_ATTACHMENTS	-	kw	integer = 0x2
-C	AGENT_AUTOMATED	-	kw	integer = 0x4000
-C	AGENT_AUTOPILOT	-	kw	integer = 0x2000
-C	AGENT_AWAY	-	kw	integer = 0x40
-C	AGENT_BUSY	-	kw	integer = 0x800
-C	AGENT_BY_LEGACY_NAME	-	kw	integer = 0x1
-C	AGENT_BY_USERNAME	-	kw	integer = 0x10
-C	AGENT_CROUCHING	-	kw	integer = 0x400
-C	AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT	-	kw	integer = 0x8000
-C	AGENT_FLYING	-	kw	integer = 0x1
-C	AGENT_IN_AIR	-	kw	integer = 0x100
-C	AGENT_LIST_PARCEL	-	kw	integer = 1
-C	AGENT_LIST_PARCEL_OWNER	-	kw	integer = 2
-C	AGENT_LIST_REGION	-	kw	integer = 4
-C	AGENT_MOUSELOOK	-	kw	integer = 0x8
-C	AGENT_ON_OBJECT	-	kw	integer = 0x20
-C	AGENT_SCRIPTED	-	kw	integer = 0x4
-C	AGENT_SITTING	-	kw	integer = 0x10
-C	AGENT_TYPING	-	kw	integer = 0x200
-C	AGENT_WALKING	-	kw	integer = 0x80
-C	ALL_SIDES	-	kw	integer = -1
-C	ANIM_ON	-	kw	integer = 0x1
-C	ATTACH_ANY_HUD	-	kw	integer = -1
-C	ATTACH_AVATAR_CENTER	-	kw	integer = 40
-C	ATTACH_BACK	-	kw	integer = 9
-C	ATTACH_BELLY	-	kw	integer = 28
-C	ATTACH_CHEST	-	kw	integer = 1
-C	ATTACH_CHIN	-	kw	integer = 12
-C	ATTACH_FACE_JAW	-	kw	integer = 47
-C	ATTACH_FACE_LEAR	-	kw	integer = 48
-C	ATTACH_FACE_LEYE	-	kw	integer = 50
-C	ATTACH_FACE_REAR	-	kw	integer = 49
-C	ATTACH_FACE_REYE	-	kw	integer = 51
-C	ATTACH_FACE_TONGUE	-	kw	integer = 52
-C	ATTACH_GROIN	-	kw	integer = 53
-C	ATTACH_HEAD	-	kw	integer = 2
-C	ATTACH_HIND_LFOOT	-	kw	integer = 54
-C	ATTACH_HIND_RFOOT	-	kw	integer = 55
-C	ATTACH_HUD_BOTTOM	-	kw	integer = 37
-C	ATTACH_HUD_BOTTOM_LEFT	-	kw	integer = 36
-C	ATTACH_HUD_BOTTOM_RIGHT	-	kw	integer = 38
-C	ATTACH_HUD_CENTER_1	-	kw	integer = 35
-C	ATTACH_HUD_CENTER_2	-	kw	integer = 31
-C	ATTACH_HUD_TOP_CENTER	-	kw	integer = 33
-C	ATTACH_HUD_TOP_LEFT	-	kw	integer = 34
-C	ATTACH_HUD_TOP_RIGHT	-	kw	integer = 32
-C	ATTACH_LEAR	-	kw	integer = 13
-C	ATTACH_LEFT_PEC	-	kw	integer = 29
-C	ATTACH_LEYE	-	kw	integer = 15
-C	ATTACH_LFOOT	-	kw	integer = 7
-C	ATTACH_LHAND	-	kw	integer = 5
-C	ATTACH_LHAND_RING1	-	kw	integer = 41
-C	ATTACH_LHIP	-	kw	integer = 25
-C	ATTACH_LLARM	-	kw	integer = 21
-C	ATTACH_LLLEG	-	kw	integer = 27
-C	ATTACH_LPEC	D	kw	integer = 30
-C	ATTACH_LSHOULDER	-	kw	integer = 3
-C	ATTACH_LUARM	-	kw	integer = 20
-C	ATTACH_LULEG	-	kw	integer = 26
-C	ATTACH_LWING	-	kw	integer = 45
-C	ATTACH_MOUTH	-	kw	integer = 11
-C	ATTACH_NECK	-	kw	integer = 39
-C	ATTACH_NOSE	-	kw	integer = 17
-C	ATTACH_PELVIS	-	kw	integer = 10
-C	ATTACH_REAR	-	kw	integer = 14
-C	ATTACH_REYE	-	kw	integer = 16
-C	ATTACH_RFOOT	-	kw	integer = 8
-C	ATTACH_RHAND	-	kw	integer = 6
-C	ATTACH_RHAND_RING1	-	kw	integer = 42
-C	ATTACH_RHIP	-	kw	integer = 22
-C	ATTACH_RIGHT_PEC	-	kw	integer = 30
-C	ATTACH_RLARM	-	kw	integer = 19
-C	ATTACH_RLLEG	-	kw	integer = 24
-C	ATTACH_RPEC	D	kw	integer = 29
-C	ATTACH_RSHOULDER	-	kw	integer = 4
-C	ATTACH_RUARM	-	kw	integer = 18
-C	ATTACH_RULEG	-	kw	integer = 23
-C	ATTACH_RWING	-	kw	integer = 46
-C	ATTACH_TAIL_BASE	-	kw	integer = 43
-C	ATTACH_TAIL_TIP	-	kw	integer = 44
-C	AVOID_CHARACTERS	-	kw	integer = 1
-C	AVOID_DYNAMIC_OBSTACLES	-	kw	integer = 2
-C	AVOID_NONE	-	kw	integer = 0
-C	BEACON_MAP	-	kw	integer = 1
-C	CAMERA_ACTIVE	-	kw	integer = 12
-C	CAMERA_BEHINDNESS_ANGLE	-	kw	integer = 8
-C	CAMERA_BEHINDNESS_LAG	-	kw	integer = 9
-C	CAMERA_DISTANCE	-	kw	integer = 7
-C	CAMERA_FOCUS	-	kw	integer = 17
-C	CAMERA_FOCUS_LAG	-	kw	integer = 6
-C	CAMERA_FOCUS_LOCKED	-	kw	integer = 22
-C	CAMERA_FOCUS_OFFSET	-	kw	integer = 1
-C	CAMERA_FOCUS_THRESHOLD	-	kw	integer = 11
-C	CAMERA_PITCH	-	kw	integer = 0
-C	CAMERA_POSITION	-	kw	integer = 13
-C	CAMERA_POSITION_LAG	-	kw	integer = 5
-C	CAMERA_POSITION_LOCKED	-	kw	integer = 21
-C	CAMERA_POSITION_THRESHOLD	-	kw	integer = 10
-C	CHANGED_ALLOWED_DROP	-	kw	integer = 0x40
-C	CHANGED_COLOR	-	kw	integer = 0x2
-C	CHANGED_INVENTORY	-	kw	integer = 0x1
-C	CHANGED_LINK	-	kw	integer = 0x20
-C	CHANGED_MEDIA	-	kw	integer = 0x800
-C	CHANGED_OWNER	-	kw	integer = 0x80
-C	CHANGED_REGION	-	kw	integer = 0x100
-C	CHANGED_REGION_START	-	kw	integer = 0x400
-C	CHANGED_RENDER_MATERIAL	-	kw	integer = 0x1000
-C	CHANGED_SCALE	-	kw	integer = 0x8
-C	CHANGED_SHAPE	-	kw	integer = 0x4
-C	CHANGED_TELEPORT	-	kw	integer = 0x200
-C	CHANGED_TEXTURE	-	kw	integer = 0x10
-C	CHARACTER_ACCOUNT_FOR_SKIPPED_FRAMES	-	kw	integer = 14
-C	CHARACTER_AVOIDANCE_MODE	-	kw	integer = 5
-C	CHARACTER_CMD_JUMP	-	kw	integer = 0x01
-C	CHARACTER_CMD_SMOOTH_STOP	-	kw	integer = 2
-C	CHARACTER_CMD_STOP	-	kw	integer = 0x00
-C	CHARACTER_DESIRED_SPEED	-	kw	integer = 1
-C	CHARACTER_DESIRED_TURN_SPEED	-	kw	integer = 12
-C	CHARACTER_LENGTH	-	kw	integer = 3
-C	CHARACTER_MAX_ACCEL	-	kw	integer = 8
-C	CHARACTER_MAX_DECEL	-	kw	integer = 9
-C	CHARACTER_MAX_SPEED	-	kw	integer = 13
-C	CHARACTER_MAX_TURN_RADIUS	-	kw	integer = 10
-C	CHARACTER_ORIENTATION	-	kw	integer = 4
-C	CHARACTER_RADIUS	-	kw	integer = 2
-C	CHARACTER_STAY_WITHIN_PARCEL	-	kw	integer = 15
-C	CHARACTER_TYPE	-	kw	integer = 6
-C	CHARACTER_TYPE_A	-	kw	integer = 0
-C	CHARACTER_TYPE_B	-	kw	integer = 1
-C	CHARACTER_TYPE_C	-	kw	integer = 2
-C	CHARACTER_TYPE_D	-	kw	integer = 3
-C	CHARACTER_TYPE_NONE	-	kw	integer = 4
-C	CLICK_ACTION_BUY	-	kw	integer = 2
-C	CLICK_ACTION_DISABLED	-	kw	integer = 8
-C	CLICK_ACTION_IGNORE	-	kw	integer = 9
-C	CLICK_ACTION_NONE	-	kw	integer = 0
-C	CLICK_ACTION_OPEN	-	kw	integer = 4
-C	CLICK_ACTION_OPEN_MEDIA	-	kw	integer = 6
-C	CLICK_ACTION_PAY	-	kw	integer = 3
-C	CLICK_ACTION_PLAY	-	kw	integer = 5
-C	CLICK_ACTION_SIT	-	kw	integer = 1
-C	CLICK_ACTION_TOUCH	-	kw	integer = 0
-C	CLICK_ACTION_ZOOM	-	kw	integer = 7
-C	COMBAT_CHANNEL	-	kw	integer = 2147483646
-C	COMBAT_LOG_ID	-	kw	string
-C	CONTENT_TYPE_ATOM	-	kw	integer = 4
-C	CONTENT_TYPE_FORM	-	kw	integer = 7
-C	CONTENT_TYPE_HTML	-	kw	integer = 1
-C	CONTENT_TYPE_JSON	-	kw	integer = 5
-C	CONTENT_TYPE_LLSD	-	kw	integer = 6
-C	CONTENT_TYPE_RSS	-	kw	integer = 8
-C	CONTENT_TYPE_TEXT	-	kw	integer = 0
-C	CONTENT_TYPE_XHTML	-	kw	integer = 3
-C	CONTENT_TYPE_XML	-	kw	integer = 2
-C	CONTROL_BACK	-	kw	integer = 0x2
-C	CONTROL_DOWN	-	kw	integer = 0x20
-C	CONTROL_FWD	-	kw	integer = 0x1
-C	CONTROL_LBUTTON	-	kw	integer = 0x10000000
-C	CONTROL_LEFT	-	kw	integer = 0x4
-C	CONTROL_ML_LBUTTON	-	kw	integer = 0x40000000
-C	CONTROL_RIGHT	-	kw	integer = 0x8
-C	CONTROL_ROT_LEFT	-	kw	integer = 0x100
-C	CONTROL_ROT_RIGHT	-	kw	integer = 0x200
-C	CONTROL_UP	-	kw	integer = 0x10
-C	DAMAGEABLE	-	kw	integer = 0x20
-C	DAMAGE_TYPE_ACID	-	kw	integer = 1
-C	DAMAGE_TYPE_BLUDGEONING	-	kw	integer = 2
-C	DAMAGE_TYPE_COLD	-	kw	integer = 3
-C	DAMAGE_TYPE_ELECTRIC	-	kw	integer = 4
-C	DAMAGE_TYPE_EMOTIONAL	-	kw	integer = 14
-C	DAMAGE_TYPE_FIRE	-	kw	integer = 5
-C	DAMAGE_TYPE_FORCE	-	kw	integer = 6
-C	DAMAGE_TYPE_GENERIC	-	kw	integer = 0
-C	DAMAGE_TYPE_IMPACT	-	kw	integer = -1
-C	DAMAGE_TYPE_NECROTIC	-	kw	integer = 7
-C	DAMAGE_TYPE_PIERCING	-	kw	integer = 8
-C	DAMAGE_TYPE_POISON	-	kw	integer = 9
-C	DAMAGE_TYPE_PSYCHIC	-	kw	integer = 10
-C	DAMAGE_TYPE_RADIANT	-	kw	integer = 11
-C	DAMAGE_TYPE_SLASHING	-	kw	integer = 12
-C	DAMAGE_TYPE_SONIC	-	kw	integer = 13
-C	DATA_BORN	-	kw	integer = 3
-C	DATA_NAME	-	kw	integer = 2
-C	DATA_ONLINE	-	kw	integer = 1
-C	DATA_PAYINFO	-	kw	integer = 8
-C	DATA_RATING	-	kw	integer = 4
-C	DATA_RESERVED_0	-	kw	integer = 9
-C	DATA_SIM_POS	-	kw	integer = 5
-C	DATA_SIM_RATING	-	kw	integer = 7
-C	DATA_SIM_STATUS	-	kw	integer = 6
-C	DEBUG_CHANNEL	-	kw	integer = 2147483647
-C	DEG_TO_RAD	-	kw	float = 0.017453293
-C	DENSITY	-	kw	integer = 1
-C	DEREZ_DIE	-	kw	integer = 0
-C	DEREZ_MAKE_TEMP	-	kw	integer = 1
-C	DEREZ_TO_INVENTORY	-	kw	integer = 2
-C	ENVIRONMENT_DAYINFO	-	kw	integer = 200
-C	ENV_INVALID_AGENT	-	kw	integer = -4
-C	ENV_INVALID_RULE	-	kw	integer = -5
-C	ENV_NOT_EXPERIENCE	-	kw	integer = -1
-C	ENV_NO_ENVIRONMENT	-	kw	integer = -3
-C	ENV_NO_EXPERIENCE_LAND	-	kw	integer = -7
-C	ENV_NO_EXPERIENCE_PERMISSION	-	kw	integer = -2
-C	ENV_NO_PERMISSIONS	-	kw	integer = -9
-C	ENV_OK	-	kw	integer = 1
-C	ENV_THROTTLE	-	kw	integer = -8
-C	ENV_VALIDATION_FAIL	-	kw	integer = -6
-C	EOF	-	kw	string
-C	ERR_GENERIC	-	kw	integer = -1
-C	ERR_MALFORMED_PARAMS	-	kw	integer = -3
-C	ERR_PARCEL_PERMISSIONS	-	kw	integer = -2
-C	ERR_RUNTIME_PERMISSIONS	-	kw	integer = -4
-C	ERR_THROTTLED	-	kw	integer = -5
-C	ESTATE_ACCESS_ALLOWED_AGENT_ADD	-	kw	integer = 4
-C	ESTATE_ACCESS_ALLOWED_AGENT_REMOVE	-	kw	integer = 8
-C	ESTATE_ACCESS_ALLOWED_GROUP_ADD	-	kw	integer = 16
-C	ESTATE_ACCESS_ALLOWED_GROUP_REMOVE	-	kw	integer = 32
-C	ESTATE_ACCESS_BANNED_AGENT_ADD	-	kw	integer = 64
-C	ESTATE_ACCESS_BANNED_AGENT_REMOVE	-	kw	integer = 128
-C	FALSE	-	kw	integer = 0
-C	FILTER_FLAGS	-	kw	integer = 2
-C	FILTER_FLAG_HUDS	-	kw	integer = 0x0001
-C	FILTER_INCLUDE	-	kw	integer = 1
-C	FORCE_DIRECT_PATH	-	kw	integer = 1
-C	FRICTION	-	kw	integer = 2
-C	GAME_CONTROL_AXIS_LEFTX	-	kw	integer = 0
-C	GAME_CONTROL_AXIS_LEFTY	-	kw	integer = 1
-C	GAME_CONTROL_AXIS_RIGHTX	-	kw	integer = 2
-C	GAME_CONTROL_AXIS_RIGHTY	-	kw	integer = 3
-C	GAME_CONTROL_AXIS_TRIGGERLEFT	-	kw	integer = 4
-C	GAME_CONTROL_AXIS_TRIGGERRIGHT	-	kw	integer = 5
-C	GAME_CONTROL_BUTTON_A	-	kw	integer = 0x1
-C	GAME_CONTROL_BUTTON_B	-	kw	integer = 0x2
-C	GAME_CONTROL_BUTTON_BACK	-	kw	integer = 0x10
-C	GAME_CONTROL_BUTTON_DPAD_DOWN	-	kw	integer = 0x1000
-C	GAME_CONTROL_BUTTON_DPAD_LEFT	-	kw	integer = 0x2000
-C	GAME_CONTROL_BUTTON_DPAD_RIGHT	-	kw	integer = 0x4000
-C	GAME_CONTROL_BUTTON_DPAD_UP	-	kw	integer = 0x800
-C	GAME_CONTROL_BUTTON_GUIDE	-	kw	integer = 0x20
-C	GAME_CONTROL_BUTTON_LEFTSHOULDER	-	kw	integer = 0x200
-C	GAME_CONTROL_BUTTON_LEFTSTICK	-	kw	integer = 0x80
-C	GAME_CONTROL_BUTTON_MISC1	-	kw	integer = 0x8000
-C	GAME_CONTROL_BUTTON_PADDLE1	-	kw	integer = 0x10000
-C	GAME_CONTROL_BUTTON_PADDLE2	-	kw	integer = 0x20000
-C	GAME_CONTROL_BUTTON_PADDLE3	-	kw	integer = 0x40000
-C	GAME_CONTROL_BUTTON_PADDLE4	-	kw	integer = 0x80000
-C	GAME_CONTROL_BUTTON_RIGHTSHOULDER	-	kw	integer = 0x400
-C	GAME_CONTROL_BUTTON_RIGHTSTICK	-	kw	integer = 0x100
-C	GAME_CONTROL_BUTTON_START	-	kw	integer = 0x40
-C	GAME_CONTROL_BUTTON_TOUCHPAD	-	kw	integer = 0x100000
-C	GAME_CONTROL_BUTTON_X	-	kw	integer = 0x4
-C	GAME_CONTROL_BUTTON_Y	-	kw	integer = 0x8
-C	GCNP_RADIUS	-	kw	integer = 0
-C	GCNP_STATIC	-	kw	integer = 1
-C	GRAVITY_MULTIPLIER	-	kw	integer = 8
-C	HORIZONTAL	-	kw	integer = 1
-C	HTTP_ACCEPT	-	kw	integer = 8
-C	HTTP_BODY_MAXLENGTH	-	kw	integer = 2
-C	HTTP_BODY_TRUNCATED	-	kw	integer = 0
-C	HTTP_CUSTOM_HEADER	-	kw	integer = 5
-C	HTTP_EXTENDED_ERROR	-	kw	integer = 9
-C	HTTP_METHOD	-	kw	integer = 0
-C	HTTP_MIMETYPE	-	kw	integer = 1
-C	HTTP_PRAGMA_NO_CACHE	-	kw	integer = 6
-C	HTTP_USER_AGENT	-	kw	integer = 7
-C	HTTP_VERBOSE_THROTTLE	-	kw	integer = 4
-C	HTTP_VERIFY_CERT	-	kw	integer = 3
-C	IMG_USE_BAKED_AUX1	-	kw	string
-C	IMG_USE_BAKED_AUX2	-	kw	string
-C	IMG_USE_BAKED_AUX3	-	kw	string
-C	IMG_USE_BAKED_EYES	-	kw	string
-C	IMG_USE_BAKED_HAIR	-	kw	string
-C	IMG_USE_BAKED_HEAD	-	kw	string
-C	IMG_USE_BAKED_LEFTARM	-	kw	string
-C	IMG_USE_BAKED_LEFTLEG	-	kw	string
-C	IMG_USE_BAKED_LOWER	-	kw	string
-C	IMG_USE_BAKED_SKIRT	-	kw	string
-C	IMG_USE_BAKED_UPPER	-	kw	string
-C	INVENTORY_ALL	-	kw	integer = -1
-C	INVENTORY_ANIMATION	-	kw	integer = 20
-C	INVENTORY_BODYPART	-	kw	integer = 13
-C	INVENTORY_CLOTHING	-	kw	integer = 5
-C	INVENTORY_GESTURE	-	kw	integer = 21
-C	INVENTORY_LANDMARK	-	kw	integer = 3
-C	INVENTORY_MATERIAL	-	kw	integer = 57
-C	INVENTORY_NONE	-	kw	integer = -1
-C	INVENTORY_NOTECARD	-	kw	integer = 7
-C	INVENTORY_OBJECT	-	kw	integer = 6
-C	INVENTORY_SCRIPT	-	kw	integer = 10
-C	INVENTORY_SETTING	-	kw	integer = 56
-C	INVENTORY_SOUND	-	kw	integer = 1
-C	INVENTORY_TEXTURE	-	kw	integer = 0
-C	JSON_APPEND	-	kw	integer = -1
-C	JSON_ARRAY	-	kw	string
-C	JSON_DELETE	-	kw	string
-C	JSON_FALSE	-	kw	string
-C	JSON_INVALID	-	kw	string
-C	JSON_NULL	-	kw	string
-C	JSON_NUMBER	-	kw	string
-C	JSON_OBJECT	-	kw	string
-C	JSON_STRING	-	kw	string
-C	JSON_TRUE	-	kw	string
-C	KFM_CMD_PAUSE	-	kw	integer = 2
-C	KFM_CMD_PLAY	-	kw	integer = 0
-C	KFM_CMD_STOP	-	kw	integer = 1
-C	KFM_COMMAND	-	kw	integer = 0
-C	KFM_DATA	-	kw	integer = 2
-C	KFM_FORWARD	-	kw	integer = 0
-C	KFM_LOOP	-	kw	integer = 1
-C	KFM_MODE	-	kw	integer = 1
-C	KFM_PING_PONG	-	kw	integer = 2
-C	KFM_REVERSE	-	kw	integer = 3
-C	KFM_ROTATION	-	kw	integer = 1
-C	KFM_TRANSLATION	-	kw	integer = 2
-C	LAND_BRUSH_LARGE	-	kw	integer = 2
-C	LAND_BRUSH_MEDIUM	-	kw	integer = 1
-C	LAND_BRUSH_SMALL	-	kw	integer = 0
-C	LAND_LARGE_BRUSH	D	kw	integer = 3
-C	LAND_LEVEL	-	kw	integer = 0
-C	LAND_LOWER	-	kw	integer = 2
-C	LAND_MEDIUM_BRUSH	D	kw	integer = 2
-C	LAND_NOISE	-	kw	integer = 4
-C	LAND_RAISE	-	kw	integer = 1
-C	LAND_REVERT	-	kw	integer = 5
-C	LAND_SMALL_BRUSH	D	kw	integer = 1
-C	LAND_SMOOTH	-	kw	integer = 3
-C	LINKSETDATA_DELETE	-	kw	integer = 2
-C	LINKSETDATA_EMEMORY	-	kw	integer = 1
-C	LINKSETDATA_ENOKEY	-	kw	integer = 2
-C	LINKSETDATA_EPROTECTED	-	kw	integer = 3
-C	LINKSETDATA_MULTIDELETE	-	kw	integer = 3
-C	LINKSETDATA_NOTFOUND	-	kw	integer = 4
-C	LINKSETDATA_NOUPDATE	-	kw	integer = 5
-C	LINKSETDATA_OK	-	kw	integer = 0
-C	LINKSETDATA_RESET	-	kw	integer = 0
-C	LINKSETDATA_UPDATE	-	kw	integer = 1
-C	LINK_ALL_CHILDREN	-	kw	integer = -3
-C	LINK_ALL_OTHERS	-	kw	integer = -2
-C	LINK_ROOT	-	kw	integer = 1
-C	LINK_SET	-	kw	integer = -1
-C	LINK_THIS	-	kw	integer = -4
-C	LIST_STAT_GEOMETRIC_MEAN	-	kw	integer = 9
-C	LIST_STAT_MAX	-	kw	integer = 2
-C	LIST_STAT_MEAN	-	kw	integer = 3
-C	LIST_STAT_MEDIAN	-	kw	integer = 4
-C	LIST_STAT_MIN	-	kw	integer = 1
-C	LIST_STAT_NUM_COUNT	-	kw	integer = 8
-C	LIST_STAT_RANGE	-	kw	integer = 0
-C	LIST_STAT_STD_DEV	-	kw	integer = 5
-C	LIST_STAT_SUM	-	kw	integer = 6
-C	LIST_STAT_SUM_SQUARES	-	kw	integer = 7
-C	LOOP	-	kw	integer = 0x2
-C	MASK_BASE	-	kw	integer = 0
-C	MASK_COMBINED	-	kw	integer = 0x10
-C	MASK_EVERYONE	-	kw	integer = 3
-C	MASK_GROUP	-	kw	integer = 2
-C	MASK_NEXT	-	kw	integer = 4
-C	MASK_OWNER	-	kw	integer = 1
-C	NAK	-	kw	string
-C	NULL_KEY	-	kw	string
-C	OBJECT_ACCOUNT_LEVEL	-	kw	integer = 41
-C	OBJECT_ANIMATED_COUNT	-	kw	integer = 39
-C	OBJECT_ANIMATED_SLOTS_AVAILABLE	-	kw	integer = 40
-C	OBJECT_ATTACHED_POINT	-	kw	integer = 19
-C	OBJECT_ATTACHED_SLOTS_AVAILABLE	-	kw	integer = 35
-C	OBJECT_BODY_SHAPE_TYPE	-	kw	integer = 26
-C	OBJECT_CHARACTER_TIME	-	kw	integer = 17
-C	OBJECT_CLICK_ACTION	-	kw	integer = 28
-C	OBJECT_CREATION_TIME	-	kw	integer = 36
-C	OBJECT_CREATOR	-	kw	integer = 8
-C	OBJECT_DAMAGE	-	kw	integer = 51
-C	OBJECT_DAMAGE_TYPE	-	kw	integer = 52
-C	OBJECT_DESC	-	kw	integer = 2
-C	OBJECT_GROUP	-	kw	integer = 7
-C	OBJECT_GROUP_TAG	-	kw	integer = 33
-C	OBJECT_HEALTH	-	kw	integer = 50
-C	OBJECT_HOVER_HEIGHT	-	kw	integer = 25
-C	OBJECT_LAST_OWNER_ID	-	kw	integer = 27
-C	OBJECT_LINK_NUMBER	-	kw	integer = 46
-C	OBJECT_LOCKED	-	kw	integer = 55
-C	OBJECT_MASS	-	kw	integer = 43
-C	OBJECT_MATERIAL	-	kw	integer = 42
-C	OBJECT_NAME	-	kw	integer = 1
-C	OBJECT_OMEGA	-	kw	integer = 29
-C	OBJECT_OWNER	-	kw	integer = 6
-C	OBJECT_PATHFINDING_TYPE	-	kw	integer = 20
-C	OBJECT_PERMS	-	kw	integer = 53
-C	OBJECT_PERMS_COMBINED	-	kw	integer = 54
-C	OBJECT_PHANTOM	-	kw	integer = 22
-C	OBJECT_PHYSICS	-	kw	integer = 21
-C	OBJECT_PHYSICS_COST	-	kw	integer = 16
-C	OBJECT_POS	-	kw	integer = 3
-C	OBJECT_PRIM_COUNT	-	kw	integer = 30
-C	OBJECT_PRIM_EQUIVALENCE	-	kw	integer = 13
-C	OBJECT_RENDER_WEIGHT	-	kw	integer = 24
-C	OBJECT_RETURN_PARCEL	-	kw	integer = 1
-C	OBJECT_RETURN_PARCEL_OWNER	-	kw	integer = 2
-C	OBJECT_RETURN_REGION	-	kw	integer = 4
-C	OBJECT_REZZER_KEY	-	kw	integer = 32
-C	OBJECT_REZ_TIME	-	kw	integer = 45
-C	OBJECT_ROOT	-	kw	integer = 18
-C	OBJECT_ROT	-	kw	integer = 4
-C	OBJECT_RUNNING_SCRIPT_COUNT	-	kw	integer = 9
-C	OBJECT_SCALE	-	kw	integer = 47
-C	OBJECT_SCRIPT_MEMORY	-	kw	integer = 11
-C	OBJECT_SCRIPT_TIME	-	kw	integer = 12
-C	OBJECT_SELECT_COUNT	-	kw	integer = 37
-C	OBJECT_SERVER_COST	-	kw	integer = 14
-C	OBJECT_SIT_COUNT	-	kw	integer = 38
-C	OBJECT_STREAMING_COST	-	kw	integer = 15
-C	OBJECT_TEMP_ATTACHED	-	kw	integer = 34
-C	OBJECT_TEMP_ON_REZ	-	kw	integer = 23
-C	OBJECT_TEXT	-	kw	integer = 44
-C	OBJECT_TEXT_ALPHA	-	kw	integer = 49
-C	OBJECT_TEXT_COLOR	-	kw	integer = 48
-C	OBJECT_TOTAL_INVENTORY_COUNT	-	kw	integer = 31
-C	OBJECT_TOTAL_SCRIPT_COUNT	-	kw	integer = 10
-C	OBJECT_UNKNOWN_DETAIL	-	kw	integer = -1
-C	OBJECT_VELOCITY	-	kw	integer = 5
-C	OBJECT_VOLUME_DETECT	-	kw	integer = 56
-C	OPT_AVATAR	-	kw	integer = 1
-C	OPT_CHARACTER	-	kw	integer = 2
-C	OPT_EXCLUSION_VOLUME	-	kw	integer = 6
-C	OPT_LEGACY_LINKSET	-	kw	integer = 0
-C	OPT_MATERIAL_VOLUME	-	kw	integer = 5
-C	OPT_OTHER	-	kw	integer = -1
-C	OPT_STATIC_OBSTACLE	-	kw	integer = 4
-C	OPT_WALKABLE	-	kw	integer = 3
-C	OVERRIDE_GLTF_BASE_ALPHA	-	kw	integer = 2
-C	OVERRIDE_GLTF_BASE_ALPHA_MASK	-	kw	integer = 4
-C	OVERRIDE_GLTF_BASE_ALPHA_MODE	-	kw	integer = 3
-C	OVERRIDE_GLTF_BASE_COLOR_FACTOR	-	kw	integer = 1
-C	OVERRIDE_GLTF_BASE_DOUBLE_SIDED	-	kw	integer = 5
-C	OVERRIDE_GLTF_EMISSIVE_FACTOR	-	kw	integer = 8
-C	OVERRIDE_GLTF_METALLIC_FACTOR	-	kw	integer = 6
-C	OVERRIDE_GLTF_ROUGHNESS_FACTOR	-	kw	integer = 7
-C	PARCEL_COUNT_GROUP	-	kw	integer = 2
-C	PARCEL_COUNT_OTHER	-	kw	integer = 3
-C	PARCEL_COUNT_OWNER	-	kw	integer = 1
-C	PARCEL_COUNT_SELECTED	-	kw	integer = 4
-C	PARCEL_COUNT_TEMP	-	kw	integer = 5
-C	PARCEL_COUNT_TOTAL	-	kw	integer = 0
-C	PARCEL_DETAILS_AREA	-	kw	integer = 4
-C	PARCEL_DETAILS_DESC	-	kw	integer = 1
-C	PARCEL_DETAILS_FLAGS	-	kw	integer = 12
-C	PARCEL_DETAILS_GROUP	-	kw	integer = 3
-C	PARCEL_DETAILS_ID	-	kw	integer = 5
-C	PARCEL_DETAILS_LANDING_LOOKAT	-	kw	integer = 10
-C	PARCEL_DETAILS_LANDING_POINT	-	kw	integer = 9
-C	PARCEL_DETAILS_NAME	-	kw	integer = 0
-C	PARCEL_DETAILS_OWNER	-	kw	integer = 2
-C	PARCEL_DETAILS_PRIM_CAPACITY	-	kw	integer = 7
-C	PARCEL_DETAILS_PRIM_USED	-	kw	integer = 8
-C	PARCEL_DETAILS_SCRIPT_DANGER	-	kw	integer = 13
-C	PARCEL_DETAILS_SEE_AVATARS	-	kw	integer = 6
-C	PARCEL_DETAILS_TP_ROUTING	-	kw	integer = 11
-C	PARCEL_FLAG_ALLOW_ALL_OBJECT_ENTRY	-	kw	integer = 0x08000000
-C	PARCEL_FLAG_ALLOW_CREATE_GROUP_OBJECTS	-	kw	integer = 0x4000000
-C	PARCEL_FLAG_ALLOW_CREATE_OBJECTS	-	kw	integer = 0x40
-C	PARCEL_FLAG_ALLOW_DAMAGE	-	kw	integer = 0x20
-C	PARCEL_FLAG_ALLOW_FLY	-	kw	integer = 0x1
-C	PARCEL_FLAG_ALLOW_GROUP_OBJECT_ENTRY	-	kw	integer = 0x10000000
-C	PARCEL_FLAG_ALLOW_GROUP_SCRIPTS	-	kw	integer = 0x2000000
-C	PARCEL_FLAG_ALLOW_LANDMARK	-	kw	integer = 0x8
-C	PARCEL_FLAG_ALLOW_SCRIPTS	-	kw	integer = 0x2
-C	PARCEL_FLAG_ALLOW_TERRAFORM	-	kw	integer = 0x10
-C	PARCEL_FLAG_LOCAL_SOUND_ONLY	-	kw	integer = 0x8000
-C	PARCEL_FLAG_RESTRICT_PUSHOBJECT	-	kw	integer = 0x200000
-C	PARCEL_FLAG_USE_ACCESS_GROUP	-	kw	integer = 0x100
-C	PARCEL_FLAG_USE_ACCESS_LIST	-	kw	integer = 0x200
-C	PARCEL_FLAG_USE_BAN_LIST	-	kw	integer = 0x400
-C	PARCEL_FLAG_USE_LAND_PASS_LIST	-	kw	integer = 0x800
-C	PARCEL_MEDIA_COMMAND_AGENT	-	kw	integer = 7
-C	PARCEL_MEDIA_COMMAND_AUTO_ALIGN	-	kw	integer = 9
-C	PARCEL_MEDIA_COMMAND_DESC	-	kw	integer = 12
-C	PARCEL_MEDIA_COMMAND_LOOP	-	kw	integer = 3
-C	PARCEL_MEDIA_COMMAND_LOOP_SET	-	kw	integer = 13
-C	PARCEL_MEDIA_COMMAND_PAUSE	-	kw	integer = 1
-C	PARCEL_MEDIA_COMMAND_PLAY	-	kw	integer = 2
-C	PARCEL_MEDIA_COMMAND_SIZE	-	kw	integer = 11
-C	PARCEL_MEDIA_COMMAND_STOP	-	kw	integer = 0
-C	PARCEL_MEDIA_COMMAND_TEXTURE	-	kw	integer = 4
-C	PARCEL_MEDIA_COMMAND_TIME	-	kw	integer = 6
-C	PARCEL_MEDIA_COMMAND_TYPE	-	kw	integer = 10
-C	PARCEL_MEDIA_COMMAND_UNLOAD	-	kw	integer = 8
-C	PARCEL_MEDIA_COMMAND_URL	-	kw	integer = 5
-C	PARCEL_SALE_AGENT	-	kw	integer = 2
-C	PARCEL_SALE_ERROR_BAD_PARAMS	-	kw	integer = 5
-C	PARCEL_SALE_ERROR_INVALID_PRICE	-	kw	integer = 4
-C	PARCEL_SALE_ERROR_IN_ESCROW	-	kw	integer = 3
-C	PARCEL_SALE_ERROR_NO_PARCEL	-	kw	integer = 1
-C	PARCEL_SALE_ERROR_NO_PERMISSIONS	-	kw	integer = 2
-C	PARCEL_SALE_OBJECTS	-	kw	integer = 3
-C	PARCEL_SALE_OK	-	kw	integer = 0
-C	PARCEL_SALE_PRICE	-	kw	integer = 1
-C	PASSIVE	-	kw	integer = 0x4
-C	PASS_ALWAYS	-	kw	integer = 1
-C	PASS_IF_NOT_HANDLED	-	kw	integer = 0
-C	PASS_NEVER	-	kw	integer = 2
-C	PATROL_PAUSE_AT_WAYPOINTS	-	kw	integer = 0
-C	PAYMENT_INFO_ON_FILE	-	kw	integer = 1
-C	PAYMENT_INFO_USED	-	kw	integer = 2
-C	PAY_DEFAULT	-	kw	integer = -2
-C	PAY_HIDE	-	kw	integer = -1
-C	PERMISSION_ATTACH	-	kw	integer = 0x00020
-C	PERMISSION_CHANGE_JOINTS	D	kw	integer = 0x00100
-C	PERMISSION_CHANGE_LINKS	-	kw	integer = 0x00080
-C	PERMISSION_CHANGE_PERMISSIONS	D	kw	integer = 0x00200
-C	PERMISSION_CONTROL_CAMERA	-	kw	integer = 0x00800
-C	PERMISSION_DEBIT	-	kw	integer = 0x00002
-C	PERMISSION_OVERRIDE_ANIMATIONS	-	kw	integer = 0x08000
-C	PERMISSION_PRIVILEGED_LAND_ACCESS	-	kw	integer = 0x80000
-C	PERMISSION_RELEASE_OWNERSHIP	D	kw	integer = 0x00040
-C	PERMISSION_REMAP_CONTROLS	D	kw	integer = 0x00008
-C	PERMISSION_RETURN_OBJECTS	-	kw	integer = 0x10000
-C	PERMISSION_SILENT_ESTATE_MANAGEMENT	-	kw	integer = 0x04000
-C	PERMISSION_TAKE_CONTROLS	-	kw	integer = 0x00004
-C	PERMISSION_TELEPORT	-	kw	integer = 0x01000
-C	PERMISSION_TRACK_CAMERA	-	kw	integer = 0x00400
-C	PERMISSION_TRIGGER_ANIMATION	-	kw	integer = 0x00010
-C	PERM_ALL	-	kw	integer = 0x7FFFFFFF
-C	PERM_COPY	-	kw	integer = 0x8000
-C	PERM_MODIFY	-	kw	integer = 0x4000
-C	PERM_MOVE	-	kw	integer = 0x80000
-C	PERM_TRANSFER	-	kw	integer = 0x2000
-C	PI	-	kw	float = 3.14159265
-C	PING_PONG	-	kw	integer = 0x8
-C	PI_BY_TWO	-	kw	float = 1.57079633
-C	PRIM_ALLOW_UNSIT	-	kw	integer = 39
-C	PRIM_ALPHA_MODE	-	kw	integer = 38
-C	PRIM_ALPHA_MODE_BLEND	-	kw	integer = 1
-C	PRIM_ALPHA_MODE_EMISSIVE	-	kw	integer = 3
-C	PRIM_ALPHA_MODE_MASK	-	kw	integer = 2
-C	PRIM_ALPHA_MODE_NONE	-	kw	integer = 0
-C	PRIM_BUMP_BARK	-	kw	integer = 4
-C	PRIM_BUMP_BLOBS	-	kw	integer = 12
-C	PRIM_BUMP_BRICKS	-	kw	integer = 5
-C	PRIM_BUMP_BRIGHT	-	kw	integer = 1
-C	PRIM_BUMP_CHECKER	-	kw	integer = 6
-C	PRIM_BUMP_CONCRETE	-	kw	integer = 7
-C	PRIM_BUMP_DARK	-	kw	integer = 2
-C	PRIM_BUMP_DISKS	-	kw	integer = 10
-C	PRIM_BUMP_GRAVEL	-	kw	integer = 11
-C	PRIM_BUMP_LARGETILE	-	kw	integer = 14
-C	PRIM_BUMP_NONE	-	kw	integer = 0
-C	PRIM_BUMP_SHINY	-	kw	integer = 19
-C	PRIM_BUMP_SIDING	-	kw	integer = 13
-C	PRIM_BUMP_STONE	-	kw	integer = 9
-C	PRIM_BUMP_STUCCO	-	kw	integer = 15
-C	PRIM_BUMP_SUCTION	-	kw	integer = 16
-C	PRIM_BUMP_TILE	-	kw	integer = 8
-C	PRIM_BUMP_WEAVE	-	kw	integer = 17
-C	PRIM_BUMP_WOOD	-	kw	integer = 3
-C	PRIM_CAST_SHADOWS	D	kw	integer = 24
-C	PRIM_CLICK_ACTION	-	kw	integer = 43
-C	PRIM_COLLISION_SOUND	-	kw	integer = 53
-C	PRIM_COLOR	-	kw	integer = 18
-C	PRIM_DAMAGE	-	kw	integer = 51
-C	PRIM_DESC	-	kw	integer = 28
-C	PRIM_FLEXIBLE	-	kw	integer = 21
-C	PRIM_FULLBRIGHT	-	kw	integer = 20
-C	PRIM_GLOW	-	kw	integer = 25
-C	PRIM_GLTF_ALPHA_MODE_BLEND	-	kw	integer = 1
-C	PRIM_GLTF_ALPHA_MODE_MASK	-	kw	integer = 2
-C	PRIM_GLTF_ALPHA_MODE_OPAQUE	-	kw	integer = 0
-C	PRIM_GLTF_BASE_COLOR	-	kw	integer = 48
-C	PRIM_GLTF_EMISSIVE	-	kw	integer = 46
-C	PRIM_GLTF_METALLIC_ROUGHNESS	-	kw	integer = 47
-C	PRIM_GLTF_NORMAL	-	kw	integer = 45
-C	PRIM_HEALTH	-	kw	integer = 52
-C	PRIM_HOLE_CIRCLE	-	kw	integer = 0x10
-C	PRIM_HOLE_DEFAULT	-	kw	integer = 0x00
-C	PRIM_HOLE_SQUARE	-	kw	integer = 0x20
-C	PRIM_HOLE_TRIANGLE	-	kw	integer = 0x30
-C	PRIM_LINK_TARGET	-	kw	integer = 34
-C	PRIM_MATERIAL	-	kw	integer = 2
-C	PRIM_MATERIAL_FLESH	-	kw	integer = 4
-C	PRIM_MATERIAL_GLASS	-	kw	integer = 2
-C	PRIM_MATERIAL_LIGHT	D	kw	integer = 7
-C	PRIM_MATERIAL_METAL	-	kw	integer = 1
-C	PRIM_MATERIAL_PLASTIC	-	kw	integer = 5
-C	PRIM_MATERIAL_RUBBER	-	kw	integer = 6
-C	PRIM_MATERIAL_STONE	-	kw	integer = 0
-C	PRIM_MATERIAL_WOOD	-	kw	integer = 3
-C	PRIM_MEDIA_ALT_IMAGE_ENABLE	-	kw	integer = 0
-C	PRIM_MEDIA_AUTO_LOOP	-	kw	integer = 4
-C	PRIM_MEDIA_AUTO_PLAY	-	kw	integer = 5
-C	PRIM_MEDIA_AUTO_SCALE	-	kw	integer = 6
-C	PRIM_MEDIA_AUTO_ZOOM	-	kw	integer = 7
-C	PRIM_MEDIA_CONTROLS	-	kw	integer = 1
-C	PRIM_MEDIA_CONTROLS_MINI	-	kw	integer = 1
-C	PRIM_MEDIA_CONTROLS_STANDARD	-	kw	integer = 0
-C	PRIM_MEDIA_CURRENT_URL	-	kw	integer = 2
-C	PRIM_MEDIA_FIRST_CLICK_INTERACT	-	kw	integer = 8
-C	PRIM_MEDIA_HEIGHT_PIXELS	-	kw	integer = 10
-C	PRIM_MEDIA_HOME_URL	-	kw	integer = 3
-C	PRIM_MEDIA_MAX_HEIGHT_PIXELS	-	kw	integer = 2048
-C	PRIM_MEDIA_MAX_URL_LENGTH	-	kw	integer = 1024
-C	PRIM_MEDIA_MAX_WHITELIST_COUNT	-	kw	integer = 64
-C	PRIM_MEDIA_MAX_WHITELIST_SIZE	-	kw	integer = 1024
-C	PRIM_MEDIA_MAX_WIDTH_PIXELS	-	kw	integer = 2048
-C	PRIM_MEDIA_PARAM_MAX	-	kw	integer = 14
-C	PRIM_MEDIA_PERMS_CONTROL	-	kw	integer = 14
-C	PRIM_MEDIA_PERMS_INTERACT	-	kw	integer = 13
-C	PRIM_MEDIA_PERM_ANYONE	-	kw	integer = 4
-C	PRIM_MEDIA_PERM_GROUP	-	kw	integer = 2
-C	PRIM_MEDIA_PERM_NONE	-	kw	integer = 0
-C	PRIM_MEDIA_PERM_OWNER	-	kw	integer = 1
-C	PRIM_MEDIA_WHITELIST	-	kw	integer = 12
-C	PRIM_MEDIA_WHITELIST_ENABLE	-	kw	integer = 11
-C	PRIM_MEDIA_WIDTH_PIXELS	-	kw	integer = 9
-C	PRIM_NAME	-	kw	integer = 27
-C	PRIM_NORMAL	-	kw	integer = 37
-C	PRIM_OMEGA	-	kw	integer = 32
-C	PRIM_PHANTOM	-	kw	integer = 5
-C	PRIM_PHYSICS	-	kw	integer = 3
-C	PRIM_PHYSICS_SHAPE_CONVEX	-	kw	integer = 2
-C	PRIM_PHYSICS_SHAPE_NONE	-	kw	integer = 1
-C	PRIM_PHYSICS_SHAPE_PRIM	-	kw	integer = 0
-C	PRIM_PHYSICS_SHAPE_TYPE	-	kw	integer = 30
-C	PRIM_POINT_LIGHT	-	kw	integer = 23
-C	PRIM_POSITION	-	kw	integer = 6
-C	PRIM_POS_LOCAL	-	kw	integer = 33
-C	PRIM_PROJECTOR	-	kw	integer = 42
-C	PRIM_REFLECTION_PROBE	-	kw	integer = 44
-C	PRIM_REFLECTION_PROBE_BOX	-	kw	integer = 1
-C	PRIM_REFLECTION_PROBE_DYNAMIC	-	kw	integer = 2
-C	PRIM_REFLECTION_PROBE_MIRROR	-	kw	integer = 4
-C	PRIM_RENDER_MATERIAL	-	kw	integer = 49
-C	PRIM_ROTATION	-	kw	integer = 8
-C	PRIM_ROT_LOCAL	-	kw	integer = 29
-C	PRIM_SCRIPTED_SIT_ONLY	-	kw	integer = 40
-C	PRIM_SCULPT_FLAG_ANIMESH	-	kw	integer = 32
-C	PRIM_SCULPT_FLAG_INVERT	-	kw	integer = 64
-C	PRIM_SCULPT_FLAG_MIRROR	-	kw	integer = 128
-C	PRIM_SCULPT_TYPE_CYLINDER	-	kw	integer = 4
-C	PRIM_SCULPT_TYPE_MASK	-	kw	integer = 7
-C	PRIM_SCULPT_TYPE_MESH	-	kw	integer = 5
-C	PRIM_SCULPT_TYPE_PLANE	-	kw	integer = 3
-C	PRIM_SCULPT_TYPE_SPHERE	-	kw	integer = 1
-C	PRIM_SCULPT_TYPE_TORUS	-	kw	integer = 2
-C	PRIM_SHINY_HIGH	-	kw	integer = 3
-C	PRIM_SHINY_LOW	-	kw	integer = 1
-C	PRIM_SHINY_MEDIUM	-	kw	integer = 2
-C	PRIM_SHINY_NONE	-	kw	integer = 0
-C	PRIM_SIT_FLAGS	-	kw	integer = 50
-C	PRIM_SIT_TARGET	-	kw	integer = 41
-C	PRIM_SIZE	-	kw	integer = 7
-C	PRIM_SLICE	-	kw	integer = 35
-C	PRIM_SPECULAR	-	kw	integer = 36
-C	PRIM_TEMP_ON_REZ	-	kw	integer = 4
-C	PRIM_TEXGEN	-	kw	integer = 22
-C	PRIM_TEXGEN_DEFAULT	-	kw	integer = 0
-C	PRIM_TEXGEN_PLANAR	-	kw	integer = 1
-C	PRIM_TEXT	-	kw	integer = 26
-C	PRIM_TEXTURE	-	kw	integer = 17
-C	PRIM_TYPE	-	kw	integer = 9
-C	PRIM_TYPE_BOX	-	kw	integer = 0
-C	PRIM_TYPE_CYLINDER	-	kw	integer = 1
-C	PRIM_TYPE_PRISM	-	kw	integer = 2
-C	PRIM_TYPE_RING	-	kw	integer = 6
-C	PRIM_TYPE_SCULPT	-	kw	integer = 7
-C	PRIM_TYPE_SPHERE	-	kw	integer = 3
-C	PRIM_TYPE_TORUS	-	kw	integer = 4
-C	PRIM_TYPE_TUBE	-	kw	integer = 5
-C	PROFILE_NONE	-	kw	integer = 0
-C	PROFILE_SCRIPT_MEMORY	-	kw	integer = 1
-C	PSYS_PART_BF_DEST_COLOR	-	kw	integer = 2
-C	PSYS_PART_BF_ONE	-	kw	integer = 0
-C	PSYS_PART_BF_ONE_MINUS_DEST_COLOR	-	kw	integer = 4
-C	PSYS_PART_BF_ONE_MINUS_SOURCE_ALPHA	-	kw	integer = 9
-C	PSYS_PART_BF_ONE_MINUS_SOURCE_COLOR	-	kw	integer = 5
-C	PSYS_PART_BF_SOURCE_ALPHA	-	kw	integer = 7
-C	PSYS_PART_BF_SOURCE_COLOR	-	kw	integer = 3
-C	PSYS_PART_BF_ZERO	-	kw	integer = 1
-C	PSYS_PART_BLEND_FUNC_DEST	-	kw	integer = 25
-C	PSYS_PART_BLEND_FUNC_SOURCE	-	kw	integer = 24
-C	PSYS_PART_BOUNCE_MASK	-	kw	integer = 0x4
-C	PSYS_PART_EMISSIVE_MASK	-	kw	integer = 0x100
-C	PSYS_PART_END_ALPHA	-	kw	integer = 4
-C	PSYS_PART_END_COLOR	-	kw	integer = 3
-C	PSYS_PART_END_GLOW	-	kw	integer = 27
-C	PSYS_PART_END_SCALE	-	kw	integer = 6
-C	PSYS_PART_FLAGS	-	kw	integer = 0
-C	PSYS_PART_FOLLOW_SRC_MASK	-	kw	integer = 0x10
-C	PSYS_PART_FOLLOW_VELOCITY_MASK	-	kw	integer = 0x20
-C	PSYS_PART_INTERP_COLOR_MASK	-	kw	integer = 0x1
-C	PSYS_PART_INTERP_SCALE_MASK	-	kw	integer = 0x2
-C	PSYS_PART_MAX_AGE	-	kw	integer = 7
-C	PSYS_PART_RIBBON_MASK	-	kw	integer = 0x400
-C	PSYS_PART_START_ALPHA	-	kw	integer = 2
-C	PSYS_PART_START_COLOR	-	kw	integer = 1
-C	PSYS_PART_START_GLOW	-	kw	integer = 26
-C	PSYS_PART_START_SCALE	-	kw	integer = 5
-C	PSYS_PART_TARGET_LINEAR_MASK	-	kw	integer = 0x80
-C	PSYS_PART_TARGET_POS_MASK	-	kw	integer = 0x40
-C	PSYS_PART_WIND_MASK	-	kw	integer = 0x8
-C	PSYS_SRC_ACCEL	-	kw	integer = 8
-C	PSYS_SRC_ANGLE_BEGIN	-	kw	integer = 22
-C	PSYS_SRC_ANGLE_END	-	kw	integer = 23
-C	PSYS_SRC_BURST_PART_COUNT	-	kw	integer = 15
-C	PSYS_SRC_BURST_RADIUS	-	kw	integer = 16
-C	PSYS_SRC_BURST_RATE	-	kw	integer = 13
-C	PSYS_SRC_BURST_SPEED_MAX	-	kw	integer = 18
-C	PSYS_SRC_BURST_SPEED_MIN	-	kw	integer = 17
-C	PSYS_SRC_INNERANGLE	-	kw	integer = 10
-C	PSYS_SRC_MAX_AGE	-	kw	integer = 19
-C	PSYS_SRC_OMEGA	-	kw	integer = 21
-C	PSYS_SRC_OUTERANGLE	-	kw	integer = 11
-C	PSYS_SRC_PATTERN	-	kw	integer = 9
-C	PSYS_SRC_PATTERN_ANGLE	-	kw	integer = 0x04
-C	PSYS_SRC_PATTERN_ANGLE_CONE	-	kw	integer = 0x08
-C	PSYS_SRC_PATTERN_ANGLE_CONE_EMPTY	-	kw	integer = 0x10
-C	PSYS_SRC_PATTERN_DROP	-	kw	integer = 0x01
-C	PSYS_SRC_PATTERN_EXPLODE	-	kw	integer = 0x02
-C	PSYS_SRC_TARGET_KEY	-	kw	integer = 20
-C	PSYS_SRC_TEXTURE	-	kw	integer = 12
-C	PUBLIC_CHANNEL	-	kw	integer = 0
-C	PURSUIT_FUZZ_FACTOR	-	kw	integer = 3
-C	PURSUIT_GOAL_TOLERANCE	-	kw	integer = 5
-C	PURSUIT_INTERCEPT	-	kw	integer = 4
-C	PURSUIT_OFFSET	-	kw	integer = 1
-C	PU_EVADE_HIDDEN	-	kw	integer = 0x07
-C	PU_EVADE_SPOTTED	-	kw	integer = 0x08
-C	PU_FAILURE_DYNAMIC_PATHFINDING_DISABLED	-	kw	integer = 10
-C	PU_FAILURE_INVALID_GOAL	-	kw	integer = 0x03
-C	PU_FAILURE_INVALID_START	-	kw	integer = 0x02
-C	PU_FAILURE_NO_NAVMESH	-	kw	integer = 0x09
-C	PU_FAILURE_NO_VALID_DESTINATION	-	kw	integer = 0x06
-C	PU_FAILURE_OTHER	-	kw	integer = 1000000
-C	PU_FAILURE_PARCEL_UNREACHABLE	-	kw	integer = 11
-C	PU_FAILURE_TARGET_GONE	-	kw	integer = 0x05
-C	PU_FAILURE_UNREACHABLE	-	kw	integer = 0x04
-C	PU_GOAL_REACHED	-	kw	integer = 0x01
-C	PU_SLOWDOWN_DISTANCE_REACHED	-	kw	integer = 0x00
-C	RAD_TO_DEG	-	kw	float = 57.2957795
-C	RCERR_CAST_TIME_EXCEEDED	-	kw	integer = -3
-C	RCERR_SIM_PERF_LOW	-	kw	integer = -2
-C	RCERR_UNKNOWN	-	kw	integer = -1
-C	RC_DATA_FLAGS	-	kw	integer = 2
-C	RC_DETECT_PHANTOM	-	kw	integer = 1
-C	RC_GET_LINK_NUM	-	kw	integer = 4
-C	RC_GET_NORMAL	-	kw	integer = 1
-C	RC_GET_ROOT_KEY	-	kw	integer = 2
-C	RC_MAX_HITS	-	kw	integer = 3
-C	RC_REJECT_AGENTS	-	kw	integer = 1
-C	RC_REJECT_LAND	-	kw	integer = 8
-C	RC_REJECT_NONPHYSICAL	-	kw	integer = 4
-C	RC_REJECT_PHYSICAL	-	kw	integer = 2
-C	RC_REJECT_TYPES	-	kw	integer = 0
-C	REGION_FLAG_ALLOW_DAMAGE	-	kw	integer = 0x1
-C	REGION_FLAG_ALLOW_DIRECT_TELEPORT	-	kw	integer = 0x100000
-C	REGION_FLAG_BLOCK_FLY	-	kw	integer = 0x80000
-C	REGION_FLAG_BLOCK_FLYOVER	-	kw	integer = 0x8000000
-C	REGION_FLAG_BLOCK_TERRAFORM	-	kw	integer = 0x40
-C	REGION_FLAG_DISABLE_COLLISIONS	-	kw	integer = 0x1000
-C	REGION_FLAG_DISABLE_PHYSICS	-	kw	integer = 0x4000
-C	REGION_FLAG_FIXED_SUN	-	kw	integer = 0x10
-C	REGION_FLAG_RESTRICT_PUSHOBJECT	-	kw	integer = 0x400000
-C	REGION_FLAG_SANDBOX	-	kw	integer = 0x100
-C	REMOTE_DATA_CHANNEL	D	kw	integer = 1
-C	REMOTE_DATA_REPLY	D	kw	integer = 3
-C	REMOTE_DATA_REQUEST	D	kw	integer = 2
-C	REQUIRE_LINE_OF_SIGHT	-	kw	integer = 2
-C	RESTITUTION	-	kw	integer = 4
-C	REVERSE	-	kw	integer = 0x4
-C	REZ_ACCEL	-	kw	integer = 5
-C	REZ_DAMAGE	-	kw	integer = 8
-C	REZ_DAMAGE_TYPE	-	kw	integer = 12
-C	REZ_FLAGS	-	kw	integer = 1
-C	REZ_FLAG_BLOCK_GRAB_OBJECT	-	kw	integer = 0x0080
-C	REZ_FLAG_DIE_ON_COLLIDE	-	kw	integer = 0x0008
-C	REZ_FLAG_DIE_ON_NOENTRY	-	kw	integer = 0x0010
-C	REZ_FLAG_NO_COLLIDE_FAMILY	-	kw	integer = 0x0040
-C	REZ_FLAG_NO_COLLIDE_OWNER	-	kw	integer = 0x0020
-C	REZ_FLAG_PHANTOM	-	kw	integer = 0x0004
-C	REZ_FLAG_PHYSICAL	-	kw	integer = 0x0002
-C	REZ_FLAG_TEMP	-	kw	integer = 0x0001
-C	REZ_LOCK_AXES	-	kw	integer = 11
-C	REZ_OMEGA	-	kw	integer = 7
-C	REZ_PARAM	-	kw	integer = 0
-C	REZ_PARAM_STRING	-	kw	integer = 13
-C	REZ_POS	-	kw	integer = 2
-C	REZ_ROT	-	kw	integer = 3
-C	REZ_SOUND	-	kw	integer = 9
-C	REZ_SOUND_COLLIDE	-	kw	integer = 10
-C	REZ_VEL	-	kw	integer = 4
-C	ROTATE	-	kw	integer = 0x20
-C	SCALE	-	kw	integer = 0x40
-C	SCRIPTED	-	kw	integer = 0x8
-C	SIM_STAT_ACTIVE_SCRIPT_COUNT	-	kw	integer = 12
-C	SIM_STAT_AGENT_COUNT	-	kw	integer = 10
-C	SIM_STAT_AGENT_MS	-	kw	integer = 7
-C	SIM_STAT_AGENT_UPDATES	-	kw	integer = 2
-C	SIM_STAT_AI_MS	-	kw	integer = 26
-C	SIM_STAT_ASSET_DOWNLOADS	-	kw	integer = 15
-C	SIM_STAT_ASSET_UPLOADS	-	kw	integer = 16
-C	SIM_STAT_CHILD_AGENT_COUNT	-	kw	integer = 11
-C	SIM_STAT_FRAME_MS	-	kw	integer = 3
-C	SIM_STAT_IMAGE_MS	-	kw	integer = 8
-C	SIM_STAT_IO_PUMP_MS	-	kw	integer = 24
-C	SIM_STAT_NET_MS	-	kw	integer = 4
-C	SIM_STAT_OTHER_MS	-	kw	integer = 5
-C	SIM_STAT_PACKETS_IN	-	kw	integer = 13
-C	SIM_STAT_PACKETS_OUT	-	kw	integer = 14
-C	SIM_STAT_PCT_CHARS_STEPPED	-	kw	integer = 0
-C	SIM_STAT_PHYSICS_FPS	-	kw	integer = 1
-C	SIM_STAT_PHYSICS_MS	-	kw	integer = 6
-C	SIM_STAT_PHYSICS_OTHER_MS	-	kw	integer = 20
-C	SIM_STAT_PHYSICS_SHAPE_MS	-	kw	integer = 19
-C	SIM_STAT_PHYSICS_STEP_MS	-	kw	integer = 18
-C	SIM_STAT_SCRIPT_EPS	-	kw	integer = 21
-C	SIM_STAT_SCRIPT_MS	-	kw	integer = 9
-C	SIM_STAT_SCRIPT_RUN_PCT	-	kw	integer = 25
-C	SIM_STAT_SLEEP_MS	-	kw	integer = 23
-C	SIM_STAT_SPARE_MS	-	kw	integer = 22
-C	SIM_STAT_UNACKED_BYTES	-	kw	integer = 17
-C	SIT_FLAG_ALLOW_UNSIT	-	kw	integer = 0x0002
-C	SIT_FLAG_NO_COLLIDE	-	kw	integer = 0x0010
-C	SIT_FLAG_NO_DAMAGE	-	kw	integer = 0x0020
-C	SIT_FLAG_SCRIPTED_ONLY	-	kw	integer = 0x0004
-C	SIT_FLAG_SIT_TARGET	-	kw	integer = 0x0001
-C	SIT_INVALID_AGENT	-	kw	integer = -4
-C	SIT_INVALID_LINK	-	kw	integer = -5
-C	SIT_INVALID_OBJECT	-	kw	integer = -7
-C	SIT_NOT_EXPERIENCE	-	kw	integer = -1
-C	SIT_NO_ACCESS	-	kw	integer = -6
-C	SIT_NO_EXPERIENCE_PERMISSION	-	kw	integer = -2
-C	SIT_NO_SIT_TARGET	-	kw	integer = -3
-C	SIT_OK	-	kw	integer = 1
-C	SKY_AMBIENT	-	kw	integer = 0
-C	SKY_BLUE	-	kw	integer = 22
-C	SKY_CLOUDS	-	kw	integer = 2
-C	SKY_CLOUD_TEXTURE	-	kw	integer = 19
-C	SKY_DOME	-	kw	integer = 4
-C	SKY_GAMMA	-	kw	integer = 5
-C	SKY_GLOW	-	kw	integer = 6
-C	SKY_HAZE	-	kw	integer = 23
-C	SKY_LIGHT	-	kw	integer = 8
-C	SKY_MOON	-	kw	integer = 9
-C	SKY_MOON_TEXTURE	-	kw	integer = 20
-C	SKY_PLANET	-	kw	integer = 10
-C	SKY_REFLECTION_PROBE_AMBIANCE	-	kw	integer = 24
-C	SKY_REFRACTION	-	kw	integer = 11
-C	SKY_STAR_BRIGHTNESS	-	kw	integer = 13
-C	SKY_SUN	-	kw	integer = 14
-C	SKY_SUN_TEXTURE	-	kw	integer = 21
-C	SKY_TEXTURE_DEFAULTS	-	kw	integer = 1
-C	SKY_TRACKS	-	kw	integer = 15
-C	SMOOTH	-	kw	integer = 0x10
-C	SOUND_LOOP	-	kw	integer = 0x01
-C	SOUND_PLAY	-	kw	integer = 0x00
-C	SOUND_SYNC	-	kw	integer = 0x04
-C	SOUND_TRIGGER	-	kw	integer = 0x02
-C	SQRT2	-	kw	float = 1.41421356
-C	STATUS_BLOCK_GRAB	-	kw	integer = 0x40
-C	STATUS_BLOCK_GRAB_OBJECT	-	kw	integer = 0x400
-C	STATUS_BOUNDS_ERROR	-	kw	integer = 1002
-C	STATUS_CAST_SHADOWS	D	kw	integer = 0x200
-C	STATUS_DIE_AT_EDGE	-	kw	integer = 0x80
-C	STATUS_DIE_AT_NO_ENTRY	-	kw	integer = 0x800
-C	STATUS_INTERNAL_ERROR	-	kw	integer = 1999
-C	STATUS_MALFORMED_PARAMS	-	kw	integer = 1000
-C	STATUS_NOT_FOUND	-	kw	integer = 1003
-C	STATUS_NOT_SUPPORTED	-	kw	integer = 1004
-C	STATUS_OK	-	kw	integer = 0
-C	STATUS_PHANTOM	-	kw	integer = 0x10
-C	STATUS_PHYSICS	-	kw	integer = 0x1
-C	STATUS_RETURN_AT_EDGE	-	kw	integer = 0x100
-C	STATUS_ROTATE_X	-	kw	integer = 0x2
-C	STATUS_ROTATE_Y	-	kw	integer = 0x4
-C	STATUS_ROTATE_Z	-	kw	integer = 0x8
-C	STATUS_SANDBOX	-	kw	integer = 0x20
-C	STATUS_TYPE_MISMATCH	-	kw	integer = 1001
-C	STATUS_WHITELIST_FAILED	-	kw	integer = 2001
-C	STRING_TRIM	-	kw	integer = 0x03
-C	STRING_TRIM_HEAD	-	kw	integer = 0x01
-C	STRING_TRIM_TAIL	-	kw	integer = 0x02
-C	TARGETED_EMAIL_OBJECT_OWNER	-	kw	integer = 0x02
-C	TARGETED_EMAIL_ROOT_CREATOR	-	kw	integer = 0x01
-C	TERRAIN_DETAIL_1	-	kw	integer = 0
-C	TERRAIN_DETAIL_2	-	kw	integer = 1
-C	TERRAIN_DETAIL_3	-	kw	integer = 2
-C	TERRAIN_DETAIL_4	-	kw	integer = 3
-C	TERRAIN_HEIGHT_RANGE_NE	-	kw	integer = 7
-C	TERRAIN_HEIGHT_RANGE_NW	-	kw	integer = 6
-C	TERRAIN_HEIGHT_RANGE_SE	-	kw	integer = 5
-C	TERRAIN_HEIGHT_RANGE_SW	-	kw	integer = 4
-C	TERRAIN_PBR_OFFSET_1	-	kw	integer = 16
-C	TERRAIN_PBR_OFFSET_2	-	kw	integer = 17
-C	TERRAIN_PBR_OFFSET_3	-	kw	integer = 18
-C	TERRAIN_PBR_OFFSET_4	-	kw	integer = 19
-C	TERRAIN_PBR_ROTATION_1	-	kw	integer = 12
-C	TERRAIN_PBR_ROTATION_2	-	kw	integer = 13
-C	TERRAIN_PBR_ROTATION_3	-	kw	integer = 14
-C	TERRAIN_PBR_ROTATION_4	-	kw	integer = 15
-C	TERRAIN_PBR_SCALE_1	-	kw	integer = 8
-C	TERRAIN_PBR_SCALE_2	-	kw	integer = 9
-C	TERRAIN_PBR_SCALE_3	-	kw	integer = 10
-C	TERRAIN_PBR_SCALE_4	-	kw	integer = 11
-C	TEXTURE_BLANK	-	kw	string
-C	TEXTURE_DEFAULT	-	kw	string
-C	TEXTURE_MEDIA	-	kw	string
-C	TEXTURE_PLYWOOD	-	kw	string
-C	TEXTURE_TRANSPARENT	-	kw	string
-C	TOUCH_INVALID_FACE	-	kw	integer = -1
-C	TOUCH_INVALID_TEXCOORD	-	kw	vector = <-1.0, -1.0, 0.0>
-C	TOUCH_INVALID_VECTOR	-	kw	vector = <0.0, 0.0, 0.0>
-C	TP_ROUTING_BLOCKED	-	kw	integer = 0
-C	TP_ROUTING_FREE	-	kw	integer = 2
-C	TP_ROUTING_LANDINGP	-	kw	integer = 1
-C	TRANSFER_BAD_OPTS	-	kw	integer = -1
-C	TRANSFER_BAD_ROOT	-	kw	integer = -5
-C	TRANSFER_DEST	-	kw	integer = 0
-C	TRANSFER_FLAGS	-	kw	integer = 1
-C	TRANSFER_FLAG_COPY	-	kw	integer = 0x0004
-C	TRANSFER_FLAG_RESERVED	-	kw	integer = 0x0001
-C	TRANSFER_FLAG_TAKE	-	kw	integer = 0x0002
-C	TRANSFER_NO_ATTACHMENT	-	kw	integer = -7
-C	TRANSFER_NO_ITEMS	-	kw	integer = -4
-C	TRANSFER_NO_PERMS	-	kw	integer = -6
-C	TRANSFER_NO_TARGET	-	kw	integer = -2
-C	TRANSFER_OK	-	kw	integer = 0
-C	TRANSFER_THROTTLE	-	kw	integer = -3
-C	TRAVERSAL_TYPE	-	kw	integer = 7
-C	TRAVERSAL_TYPE_FAST	-	kw	integer = 1
-C	TRAVERSAL_TYPE_NONE	-	kw	integer = 2
-C	TRAVERSAL_TYPE_SLOW	-	kw	integer = 0
-C	TRUE	-	kw	integer = 1
-C	TWO_PI	-	kw	float = 6.28318530
-C	TYPE_FLOAT	-	kw	integer = 2
-C	TYPE_INTEGER	-	kw	integer = 1
-C	TYPE_INVALID	-	kw	integer = 0
-C	TYPE_KEY	-	kw	integer = 4
-C	TYPE_ROTATION	-	kw	integer = 6
-C	TYPE_STRING	-	kw	integer = 3
-C	TYPE_VECTOR	-	kw	integer = 5
-C	URL_REQUEST_DENIED	-	kw	string
-C	URL_REQUEST_GRANTED	-	kw	string
-C	VEHICLE_ANGULAR_DEFLECTION_EFFICIENCY	-	kw	integer = 32
-C	VEHICLE_ANGULAR_DEFLECTION_TIMESCALE	-	kw	integer = 33
-C	VEHICLE_ANGULAR_FRICTION_TIMESCALE	-	kw	integer = 17
-C	VEHICLE_ANGULAR_MOTOR_DECAY_TIMESCALE	-	kw	integer = 35
-C	VEHICLE_ANGULAR_MOTOR_DIRECTION	-	kw	integer = 19
-C	VEHICLE_ANGULAR_MOTOR_TIMESCALE	-	kw	integer = 34
-C	VEHICLE_BANKING_EFFICIENCY	-	kw	integer = 38
-C	VEHICLE_BANKING_MIX	-	kw	integer = 39
-C	VEHICLE_BANKING_TIMESCALE	-	kw	integer = 40
-C	VEHICLE_BUOYANCY	-	kw	integer = 27
-C	VEHICLE_FLAG_BLOCK_INTERFERENCE	-	kw	integer = 0x400
-C	VEHICLE_FLAG_CAMERA_DECOUPLED	-	kw	integer = 0x200
-C	VEHICLE_FLAG_HOVER_GLOBAL_HEIGHT	-	kw	integer = 0x10
-C	VEHICLE_FLAG_HOVER_TERRAIN_ONLY	-	kw	integer = 0x8
-C	VEHICLE_FLAG_HOVER_UP_ONLY	-	kw	integer = 0x20
-C	VEHICLE_FLAG_HOVER_WATER_ONLY	-	kw	integer = 0x4
-C	VEHICLE_FLAG_LIMIT_MOTOR_UP	-	kw	integer = 0x40
-C	VEHICLE_FLAG_LIMIT_ROLL_ONLY	-	kw	integer = 0x2
-C	VEHICLE_FLAG_MOUSELOOK_BANK	-	kw	integer = 0x100
-C	VEHICLE_FLAG_MOUSELOOK_STEER	-	kw	integer = 0x80
-C	VEHICLE_FLAG_NO_DEFLECTION_UP	-	kw	integer = 0x1
-C	VEHICLE_FLAG_NO_FLY_UP	D	kw	integer = 0x1
-C	VEHICLE_HOVER_EFFICIENCY	-	kw	integer = 25
-C	VEHICLE_HOVER_HEIGHT	-	kw	integer = 24
-C	VEHICLE_HOVER_TIMESCALE	-	kw	integer = 26
-C	VEHICLE_LINEAR_DEFLECTION_EFFICIENCY	-	kw	integer = 28
-C	VEHICLE_LINEAR_DEFLECTION_TIMESCALE	-	kw	integer = 29
-C	VEHICLE_LINEAR_FRICTION_TIMESCALE	-	kw	integer = 16
-C	VEHICLE_LINEAR_MOTOR_DECAY_TIMESCALE	-	kw	integer = 31
-C	VEHICLE_LINEAR_MOTOR_DIRECTION	-	kw	integer = 18
-C	VEHICLE_LINEAR_MOTOR_OFFSET	-	kw	integer = 20
-C	VEHICLE_LINEAR_MOTOR_TIMESCALE	-	kw	integer = 30
-C	VEHICLE_REFERENCE_FRAME	-	kw	integer = 44
-C	VEHICLE_TYPE_AIRPLANE	-	kw	integer = 4
-C	VEHICLE_TYPE_BALLOON	-	kw	integer = 5
-C	VEHICLE_TYPE_BOAT	-	kw	integer = 3
-C	VEHICLE_TYPE_CAR	-	kw	integer = 2
-C	VEHICLE_TYPE_NONE	-	kw	integer = 0
-C	VEHICLE_TYPE_SLED	-	kw	integer = 1
-C	VEHICLE_VERTICAL_ATTRACTION_EFFICIENCY	-	kw	integer = 36
-C	VEHICLE_VERTICAL_ATTRACTION_TIMESCALE	-	kw	integer = 37
-C	VERTICAL	-	kw	integer = 0
-C	WANDER_PAUSE_AT_WAYPOINTS	-	kw	integer = 0
-C	WATER_BLUR_MULTIPLIER	-	kw	integer = 100
-C	WATER_FOG	-	kw	integer = 101
-C	WATER_FRESNEL	-	kw	integer = 102
-C	WATER_NORMAL_SCALE	-	kw	integer = 104
-C	WATER_NORMAL_TEXTURE	-	kw	integer = 107
-C	WATER_REFRACTION	-	kw	integer = 105
-C	WATER_TEXTURE_DEFAULTS	-	kw	integer = 103
-C	WATER_WAVE_DIRECTION	-	kw	integer = 106
-C	XP_ERROR_EXPERIENCES_DISABLED	-	kw	integer = 2
-C	XP_ERROR_EXPERIENCE_DISABLED	-	kw	integer = 8
-C	XP_ERROR_EXPERIENCE_SUSPENDED	-	kw	integer = 9
-C	XP_ERROR_INVALID_EXPERIENCE	-	kw	integer = 7
-C	XP_ERROR_INVALID_PARAMETERS	-	kw	integer = 3
-C	XP_ERROR_KEY_NOT_FOUND	-	kw	integer = 14
-C	XP_ERROR_MATURITY_EXCEEDED	-	kw	integer = 16
-C	XP_ERROR_NONE	-	kw	integer = 0
-C	XP_ERROR_NOT_FOUND	-	kw	integer = 6
-C	XP_ERROR_NOT_PERMITTED	-	kw	integer = 4
-C	XP_ERROR_NOT_PERMITTED_LAND	-	kw	integer = 17
-C	XP_ERROR_NO_EXPERIENCE	-	kw	integer = 5
-C	XP_ERROR_QUOTA_EXCEEDED	-	kw	integer = 11
-C	XP_ERROR_REQUEST_PERM_TIMEOUT	-	kw	integer = 18
-C	XP_ERROR_RETRY_UPDATE	-	kw	integer = 15
-C	XP_ERROR_STORAGE_EXCEPTION	-	kw	integer = 13
-C	XP_ERROR_STORE_DISABLED	-	kw	integer = 12
-C	XP_ERROR_THROTTLED	-	kw	integer = 1
-C	XP_ERROR_UNKNOWN_ERROR	-	kw	integer = 10
-C	ZERO_ROTATION	-	kw	rotation = <0.0, 0.0, 0.0, 1.0>
-C	ZERO_VECTOR	-	kw	vector = <0.0, 0.0, 0.0>
-C	GAME_CONTROL_BUTTON_EAST	-	wiki	integer = 0x2
-C	GAME_CONTROL_BUTTON_NORTH	-	wiki	integer = 0x8
-C	GAME_CONTROL_BUTTON_SOUTH	-	wiki	integer = 0x1
-C	GAME_CONTROL_BUTTON_WEST	-	wiki	integer = 0x4
-C	PERMISSION_GAME_CONTROL	-	wiki	integer = 0x100000
-E	at_rot_target	-	kw	at_rot_target(integer handle, rotation targetrot, rotation ourrot)
-E	at_target	-	kw	at_target(integer tnum, vector targetpos, vector ourpos)
-E	attach	-	kw	attach(key avatar)
-E	changed	-	kw	changed(integer changes)
-E	collision	-	kw	collision(integer num_detected)
-E	collision_end	-	kw	collision_end(integer num_detected)
-E	collision_start	-	kw	collision_start(integer num_detected)
-E	control	-	kw	control(key id, integer level, integer edge)
-E	dataserver	-	kw	dataserver(key queryid, string data)
-E	email	-	kw	email(string time, string address, string subject, string msg, integer num_left)
-E	experience_permissions	-	kw	experience_permissions(key agent_id)
-E	experience_permissions_denied	-	kw	experience_permissions_denied(key agent_id, integer reason)
-E	final_damage	-	kw	final_damage(integer num_detected)
-E	game_control	-	kw	game_control(key id, integer button_levels, list axes)
-E	http_request	-	kw	http_request(key request_id, string method, string body)
-E	http_response	-	kw	http_response(key request_id, integer status, list metadata, string body)
-E	land_collision	-	kw	land_collision(vector pos)
-E	land_collision_end	-	kw	land_collision_end(vector pos)
-E	land_collision_start	-	kw	land_collision_start(vector pos)
-E	link_message	-	kw	link_message(integer sender_num, integer num, string str, key id)
-E	linkset_data	-	kw	linkset_data(integer action, string name, string value)
-E	listen	-	kw	listen(integer channel, string name, key id, string msg)
-E	money	-	kw	money(key id, integer amount)
-E	moving_end	-	kw	moving_end()
-E	moving_start	-	kw	moving_start()
-E	no_sensor	-	kw	no_sensor()
-E	not_at_rot_target	-	kw	not_at_rot_target()
-E	not_at_target	-	kw	not_at_target()
-E	object_rez	-	kw	object_rez(key id)
-E	on_damage	-	kw	on_damage(integer num_detected)
-E	on_death	-	kw	on_death()
-E	on_rez	-	kw	on_rez(integer start_param)
-E	path_update	-	kw	path_update(integer type, list reserved)
-E	remote_data	D	kw	remote_data(integer event_type, key channel, key message_id, string sender, integer idata, string sdata)
-E	run_time_permissions	-	kw	run_time_permissions(integer perm)
-E	sensor	-	kw	sensor(integer num_detected)
-E	state_entry	-	kw	state_entry()
-E	state_exit	-	kw	state_exit()
-E	timer	-	kw	timer()
-E	touch	-	kw	touch(integer num_detected)
-E	touch_end	-	kw	touch_end(integer num_detected)
-E	touch_start	-	kw	touch_start(integer num_detected)
-E	transaction_result	-	kw	transaction_result(key id, integer success, string data)
+# Guard: tests/Halcyon.Scripting.Tests/LslNameParityGuardTests.cs. Regenerate when Second Life adds a name; every name must be implemented, delayed or excluded (deprecated) there.
+F	llAbs	-	defs	integer llAbs(integer val)
+F	llAcos	-	defs	float llAcos(float val)
+F	llAddToLandBanList	-	defs	void llAddToLandBanList(key avatar, float hours)
+F	llAddToLandPassList	-	defs	void llAddToLandPassList(key avatar, float hours)
+F	llAdjustDamage	-	defs	void llAdjustDamage(integer number, float new_damage)
+F	llAdjustSoundVolume	-	defs	void llAdjustSoundVolume(float volume)
+F	llAgentInExperience	-	defs	integer llAgentInExperience(key agent)
+F	llAllowInventoryDrop	-	defs	void llAllowInventoryDrop(integer add)
+F	llAngleBetween	-	defs	float llAngleBetween(rotation start_rot, rotation end_rot)
+F	llApplyImpulse	-	defs	void llApplyImpulse(vector momentum, integer is_local)
+F	llApplyRotationalImpulse	-	defs	void llApplyRotationalImpulse(vector force, integer is_local)
+F	llAsin	-	defs	float llAsin(float val)
+F	llAtan2	-	defs	float llAtan2(float y, float x)
+F	llAttachToAvatar	-	defs	void llAttachToAvatar(integer attach_point)
+F	llAttachToAvatarTemp	-	defs	void llAttachToAvatarTemp(integer attach_point)
+F	llAvatarOnLinkSitTarget	-	defs	key llAvatarOnLinkSitTarget(integer link)
+F	llAvatarOnSitTarget	-	defs	key llAvatarOnSitTarget()
+F	llAxes2Rot	-	defs	rotation llAxes2Rot(vector fwd, vector left, vector up)
+F	llAxisAngle2Rot	-	defs	rotation llAxisAngle2Rot(vector axis, float angle)
+F	llBase64ToInteger	-	defs	integer llBase64ToInteger(string str)
+F	llBase64ToString	-	defs	string llBase64ToString(string str)
+F	llBreakAllLinks	-	defs	void llBreakAllLinks()
+F	llBreakLink	-	defs	void llBreakLink(integer link)
+F	llCastRay	-	defs	list llCastRay(vector start_pos, vector end_pos, list options)
+F	llCeil	-	defs	integer llCeil(float val)
+F	llChar	-	defs	string llChar(integer val)
+F	llClearCameraParams	-	defs	void llClearCameraParams()
+F	llClearLinkMedia	-	defs	integer llClearLinkMedia(integer link, integer face)
+F	llClearPrimMedia	-	defs	integer llClearPrimMedia(integer face)
+F	llCloseRemoteDataChannel	D	defs	void llCloseRemoteDataChannel(key channel)
+F	llCloud	D	defs	float llCloud(vector offset)
+F	llCollisionFilter	-	defs	void llCollisionFilter(string name, key id, integer accept)
+F	llCollisionSound	-	defs	void llCollisionSound(string impact_sound, float impact_volume)
+F	llCollisionSprite	D	defs	void llCollisionSprite(string impact_sprite)
+F	llComputeHash	-	defs	string llComputeHash(string message, string algorithm)
+F	llCos	-	defs	float llCos(float theta)
+F	llCreateCharacter	-	defs	void llCreateCharacter(list options)
+F	llCreateKeyValue	-	defs	key llCreateKeyValue(string k, string v)
+F	llCreateLink	-	defs	void llCreateLink(key target, integer parent)
+F	llCSV2List	-	defs	list llCSV2List(string src)
+F	llDamage	-	defs	void llDamage(key target, float damage, integer damage_type)
+F	llDataSizeKeyValue	-	defs	key llDataSizeKeyValue()
+F	llDeleteCharacter	-	defs	void llDeleteCharacter()
+F	llDeleteKeyValue	-	defs	key llDeleteKeyValue(string k)
+F	llDeleteSubList	-	defs	list llDeleteSubList(list src, integer start_index, integer end_index)
+F	llDeleteSubString	-	defs	string llDeleteSubString(string src, integer start_index, integer end_index)
+F	llDerezObject	-	defs	integer llDerezObject(key id, integer flags)
+F	llDetachFromAvatar	-	defs	void llDetachFromAvatar()
+F	llDetectedDamage	-	defs	list llDetectedDamage(integer number)
+F	llDetectedGrab	-	defs	vector llDetectedGrab(integer number)
+F	llDetectedGroup	-	defs	integer llDetectedGroup(integer number)
+F	llDetectedKey	-	defs	key llDetectedKey(integer number)
+F	llDetectedLinkNumber	-	defs	integer llDetectedLinkNumber(integer number)
+F	llDetectedName	-	defs	string llDetectedName(integer item)
+F	llDetectedOwner	-	defs	key llDetectedOwner(integer number)
+F	llDetectedPos	-	defs	vector llDetectedPos(integer number)
+F	llDetectedRezzer	-	defs	key llDetectedRezzer(integer number)
+F	llDetectedRot	-	defs	rotation llDetectedRot(integer number)
+F	llDetectedTouchBinormal	-	defs	vector llDetectedTouchBinormal(integer index)
+F	llDetectedTouchFace	-	defs	integer llDetectedTouchFace(integer index)
+F	llDetectedTouchNormal	-	defs	vector llDetectedTouchNormal(integer index)
+F	llDetectedTouchPos	-	defs	vector llDetectedTouchPos(integer index)
+F	llDetectedTouchST	-	defs	vector llDetectedTouchST(integer index)
+F	llDetectedTouchUV	-	defs	vector llDetectedTouchUV(integer index)
+F	llDetectedType	-	defs	integer llDetectedType(integer number)
+F	llDetectedVel	-	defs	vector llDetectedVel(integer number)
+F	llDialog	-	defs	void llDialog(key agent, string msg, list buttons, integer channel)
+F	llDie	-	defs	void llDie()
+F	llDumpList2String	-	defs	string llDumpList2String(list src, string separator)
+F	llEdgeOfWorld	-	defs	integer llEdgeOfWorld(vector pos, vector dir)
+F	llEjectFromLand	-	defs	void llEjectFromLand(key avatar)
+F	llEmail	-	defs	void llEmail(string address, string subject, string msg)
+F	llEscapeURL	-	defs	string llEscapeURL(string url)
+F	llEuler2Rot	-	defs	rotation llEuler2Rot(vector vec)
+F	llEvade	-	defs	void llEvade(key target, list options)
+F	llExecCharacterCmd	-	defs	void llExecCharacterCmd(integer command, list options)
+F	llFabs	-	defs	float llFabs(float val)
+F	llFindNotecardTextCount	-	defs	key llFindNotecardTextCount(string name, string pattern, list options)
+F	llFindNotecardTextSync	-	defs	list llFindNotecardTextSync(string name, string pattern, integer start, integer count, list options)
+F	llFleeFrom	-	defs	void llFleeFrom(vector position, float distance, list options)
+F	llFloor	-	defs	integer llFloor(float val)
+F	llForceMouselook	-	defs	void llForceMouselook(integer mouselook)
+F	llFrand	-	defs	float llFrand(float mag)
+F	llGenerateKey	-	defs	key llGenerateKey()
+F	llGetAccel	-	defs	vector llGetAccel()
+F	llGetAgentInfo	-	defs	integer llGetAgentInfo(key id)
+F	llGetAgentLanguage	-	defs	string llGetAgentLanguage(key avatar)
+F	llGetAgentList	-	defs	list llGetAgentList(integer scope, list options)
+F	llGetAgentSize	-	defs	vector llGetAgentSize(key avatar)
+F	llGetAlpha	-	defs	float llGetAlpha(integer face)
+F	llGetAndResetTime	-	defs	float llGetAndResetTime()
+F	llGetAnimation	-	defs	string llGetAnimation(key avatar)
+F	llGetAnimationList	-	defs	list llGetAnimationList(key avatar)
+F	llGetAnimationOverride	-	defs	string llGetAnimationOverride(string anim_state)
+F	llGetAttached	-	defs	integer llGetAttached()
+F	llGetAttachedList	-	defs	list llGetAttachedList(key avatar)
+F	llGetAttachedListFiltered	-	defs	list llGetAttachedListFiltered(key avatar, list options)
+F	llGetBoundingBox	-	defs	list llGetBoundingBox(key object)
+F	llGetCameraAspect	-	defs	float llGetCameraAspect()
+F	llGetCameraFOV	-	defs	float llGetCameraFOV()
+F	llGetCameraPos	-	defs	vector llGetCameraPos()
+F	llGetCameraRot	-	defs	rotation llGetCameraRot()
+F	llGetCenterOfMass	-	defs	vector llGetCenterOfMass()
+F	llGetClosestNavPoint	-	defs	list llGetClosestNavPoint(vector point, list options)
+F	llGetColor	-	defs	vector llGetColor(integer face)
+F	llGetCreator	-	defs	key llGetCreator()
+F	llGetDate	-	defs	string llGetDate()
+F	llGetDayLength	-	defs	integer llGetDayLength()
+F	llGetDayOffset	-	defs	integer llGetDayOffset()
+F	llGetDisplayName	-	defs	string llGetDisplayName(key id)
+F	llGetEnergy	-	defs	float llGetEnergy()
+F	llGetEnv	-	defs	string llGetEnv(string name)
+F	llGetEnvironment	-	defs	list llGetEnvironment(vector pos, list params)
+F	llGetExperienceDetails	-	defs	list llGetExperienceDetails(key experience_id)
+F	llGetExperienceErrorMessage	-	defs	string llGetExperienceErrorMessage(integer error)
+F	llGetForce	-	defs	vector llGetForce()
+F	llGetFreeMemory	-	defs	integer llGetFreeMemory()
+F	llGetFreeURLs	-	defs	integer llGetFreeURLs()
+F	llGetGameControlMode	-	defs	integer llGetGameControlMode(key id)
+F	llGetGameControlModeAxes	-	defs	list llGetGameControlModeAxes(key id)
+F	llGetGameControlModeButtons	-	defs	integer llGetGameControlModeButtons(key id)
+F	llGetGeometricCenter	-	defs	vector llGetGeometricCenter()
+F	llGetGMTclock	-	defs	float llGetGMTclock()
+F	llGetHealth	-	defs	float llGetHealth(key id)
+F	llGetHTTPHeader	-	defs	string llGetHTTPHeader(key request_id, string header)
+F	llGetInventoryAcquireTime	-	defs	string llGetInventoryAcquireTime(string item)
+F	llGetInventoryCreator	-	defs	key llGetInventoryCreator(string item)
+F	llGetInventoryDesc	-	defs	string llGetInventoryDesc(string item)
+F	llGetInventoryKey	-	defs	key llGetInventoryKey(string item)
+F	llGetInventoryName	-	defs	string llGetInventoryName(integer type, integer index)
+F	llGetInventoryNumber	-	defs	integer llGetInventoryNumber(integer type)
+F	llGetInventoryPermMask	-	defs	integer llGetInventoryPermMask(string item, integer group)
+F	llGetInventoryType	-	defs	integer llGetInventoryType(string item)
+F	llGetKey	-	defs	key llGetKey()
+F	llGetLandOwnerAt	-	defs	key llGetLandOwnerAt(vector pos)
+F	llGetLinkKey	-	defs	key llGetLinkKey(integer link)
+F	llGetLinkMedia	-	defs	list llGetLinkMedia(integer link, integer face, list params)
+F	llGetLinkName	-	defs	string llGetLinkName(integer link)
+F	llGetLinkNumber	-	defs	integer llGetLinkNumber()
+F	llGetLinkNumberOfSides	-	defs	integer llGetLinkNumberOfSides(integer link)
+F	llGetLinkPrimitiveParams	-	defs	list llGetLinkPrimitiveParams(integer link, list params)
+F	llGetLinkSitFlags	-	defs	integer llGetLinkSitFlags(integer link)
+F	llGetListEntryType	-	defs	integer llGetListEntryType(list src, integer index)
+F	llGetListLength	-	defs	integer llGetListLength(list src)
+F	llGetLocalPos	-	defs	vector llGetLocalPos()
+F	llGetLocalRot	-	defs	rotation llGetLocalRot()
+F	llGetMass	-	defs	float llGetMass()
+F	llGetMassMKS	-	defs	float llGetMassMKS()
+F	llGetMaxScaleFactor	-	defs	float llGetMaxScaleFactor()
+F	llGetMemoryLimit	-	defs	integer llGetMemoryLimit()
+F	llGetMinScaleFactor	-	defs	float llGetMinScaleFactor()
+F	llGetMoonDirection	-	defs	vector llGetMoonDirection()
+F	llGetMoonRotation	-	defs	rotation llGetMoonRotation()
+F	llGetNextEmail	-	defs	void llGetNextEmail(string address, string subject)
+F	llGetNotecardLine	-	defs	key llGetNotecardLine(string name, integer line)
+F	llGetNotecardLineSync	-	defs	string llGetNotecardLineSync(string name, integer line)
+F	llGetNumberOfNotecardLines	-	defs	key llGetNumberOfNotecardLines(string name)
+F	llGetNumberOfPrims	-	defs	integer llGetNumberOfPrims()
+F	llGetNumberOfSides	-	defs	integer llGetNumberOfSides()
+F	llGetObjectAnimationNames	-	defs	list llGetObjectAnimationNames()
+F	llGetObjectDesc	-	defs	string llGetObjectDesc()
+F	llGetObjectDetails	-	defs	list llGetObjectDetails(key id, list params)
+F	llGetObjectLinkKey	-	defs	key llGetObjectLinkKey(key object_id, integer link)
+F	llGetObjectMass	-	defs	float llGetObjectMass(key id)
+F	llGetObjectName	-	defs	string llGetObjectName()
+F	llGetObjectPermMask	-	defs	integer llGetObjectPermMask(integer group)
+F	llGetObjectPrimCount	-	defs	integer llGetObjectPrimCount(key prim)
+F	llGetOmega	-	defs	vector llGetOmega()
+F	llGetOwner	-	defs	key llGetOwner()
+F	llGetOwnerKey	-	defs	key llGetOwnerKey(key id)
+F	llGetParcelDetails	-	defs	list llGetParcelDetails(vector pos, list params)
+F	llGetParcelFlags	-	defs	integer llGetParcelFlags(vector pos)
+F	llGetParcelMaxPrims	-	defs	integer llGetParcelMaxPrims(vector pos, integer sim_wide)
+F	llGetParcelMusicURL	-	defs	string llGetParcelMusicURL()
+F	llGetParcelPrimCount	-	defs	integer llGetParcelPrimCount(vector pos, integer category, integer sim_wide)
+F	llGetParcelPrimOwners	-	defs	list llGetParcelPrimOwners(vector pos)
+F	llGetPermissions	-	defs	integer llGetPermissions()
+F	llGetPermissionsKey	-	defs	key llGetPermissionsKey()
+F	llGetPhysicsMaterial	-	defs	list llGetPhysicsMaterial()
+F	llGetPos	-	defs	vector llGetPos()
+F	llGetPrimitiveParams	-	defs	list llGetPrimitiveParams(list params)
+F	llGetPrimMediaParams	-	defs	list llGetPrimMediaParams(integer face, list params)
+F	llGetRegionAgentCount	-	defs	integer llGetRegionAgentCount()
+F	llGetRegionCorner	-	defs	vector llGetRegionCorner()
+F	llGetRegionDayLength	-	defs	integer llGetRegionDayLength()
+F	llGetRegionDayOffset	-	defs	integer llGetRegionDayOffset()
+F	llGetRegionFlags	-	defs	integer llGetRegionFlags()
+F	llGetRegionFPS	-	defs	float llGetRegionFPS()
+F	llGetRegionMoonDirection	-	defs	vector llGetRegionMoonDirection()
+F	llGetRegionMoonRotation	-	defs	rotation llGetRegionMoonRotation()
+F	llGetRegionName	-	defs	string llGetRegionName()
+F	llGetRegionSunDirection	-	defs	vector llGetRegionSunDirection()
+F	llGetRegionSunRotation	-	defs	rotation llGetRegionSunRotation()
+F	llGetRegionTimeDilation	-	defs	float llGetRegionTimeDilation()
+F	llGetRegionTimeOfDay	-	defs	float llGetRegionTimeOfDay()
+F	llGetRenderMaterial	-	defs	string llGetRenderMaterial(integer face)
+F	llGetRootPosition	-	defs	vector llGetRootPosition()
+F	llGetRootRotation	-	defs	rotation llGetRootRotation()
+F	llGetRot	-	defs	rotation llGetRot()
+F	llGetScale	-	defs	vector llGetScale()
+F	llGetScriptName	-	defs	string llGetScriptName()
+F	llGetScriptState	-	defs	integer llGetScriptState(string script)
+F	llGetSimStats	-	defs	float llGetSimStats(integer stat_type)
+F	llGetSimulatorHostname	-	defs	string llGetSimulatorHostname()
+F	llGetSPMaxMemory	-	defs	integer llGetSPMaxMemory()
+F	llGetStartParameter	-	defs	integer llGetStartParameter()
+F	llGetStartString	-	defs	string llGetStartString()
+F	llGetStaticPath	-	defs	list llGetStaticPath(vector start_pos, vector end_pos, float radius, list params)
+F	llGetStatus	-	defs	integer llGetStatus(integer status)
+F	llGetSubString	-	defs	string llGetSubString(string src, integer start_index, integer end_index)
+F	llGetSunDirection	-	defs	vector llGetSunDirection()
+F	llGetSunRotation	-	defs	rotation llGetSunRotation()
+F	llGetTexture	-	defs	string llGetTexture(integer face)
+F	llGetTextureOffset	-	defs	vector llGetTextureOffset(integer face)
+F	llGetTextureRot	-	defs	float llGetTextureRot(integer face)
+F	llGetTextureScale	-	defs	vector llGetTextureScale(integer face)
+F	llGetTime	-	defs	float llGetTime()
+F	llGetTimeOfDay	-	defs	float llGetTimeOfDay()
+F	llGetTimestamp	-	defs	string llGetTimestamp()
+F	llGetTorque	-	defs	vector llGetTorque()
+F	llGetUnixTime	-	defs	integer llGetUnixTime()
+F	llGetUsedMemory	-	defs	integer llGetUsedMemory()
+F	llGetUsername	-	defs	string llGetUsername(key id)
+F	llGetVel	-	defs	vector llGetVel()
+F	llGetVisualParams	-	defs	list llGetVisualParams(key agentid, list params)
+F	llGetWallclock	-	defs	float llGetWallclock()
+F	llGiveAgentInventory	-	defs	integer llGiveAgentInventory(key agent, string folder, list items, list options)
+F	llGiveInventory	-	defs	void llGiveInventory(key target, string item)
+F	llGiveInventoryList	-	defs	void llGiveInventoryList(key target, string folder, list items)
+F	llGiveMoney	-	defs	integer llGiveMoney(key destination, integer amount)
+F	llGodLikeRezObject	-	defs	void llGodLikeRezObject(key id, vector pos)
+F	llGround	-	defs	float llGround(vector offset)
+F	llGroundContour	-	defs	vector llGroundContour(vector offset)
+F	llGroundNormal	-	defs	vector llGroundNormal(vector offset)
+F	llGroundRepel	-	defs	void llGroundRepel(float height, integer water, float tau)
+F	llGroundSlope	-	defs	vector llGroundSlope(vector offset)
+F	llHash	-	defs	integer llHash(string val)
+F	llHMAC	-	defs	string llHMAC(string private_key, string msg, string algorithm)
+F	llHTTPRequest	-	defs	key llHTTPRequest(string url, list parameters, string body)
+F	llHTTPResponse	-	defs	void llHTTPResponse(key request_id, integer status, string body)
+F	llInsertString	-	defs	string llInsertString(string dst, integer index, string src)
+F	llInstantMessage	-	defs	void llInstantMessage(key agent, string msg)
+F	llIntegerToBase64	-	defs	string llIntegerToBase64(integer number)
+F	llIsFriend	-	defs	integer llIsFriend(key agent_id)
+F	llIsLinkGLTFMaterial	-	defs	integer llIsLinkGLTFMaterial(integer link, integer face)
+F	llJson2List	-	defs	list llJson2List(string src)
+F	llJsonGetValue	-	defs	string llJsonGetValue(string json, list specifiers)
+F	llJsonSetValue	-	defs	string llJsonSetValue(string json, list specifiers, string value)
+F	llJsonValueType	-	defs	string llJsonValueType(string json, list specifiers)
+F	llKey2Name	-	defs	string llKey2Name(key id)
+F	llKeyCountKeyValue	-	defs	key llKeyCountKeyValue()
+F	llKeysKeyValue	-	defs	key llKeysKeyValue(integer first, integer count)
+F	llLinear2sRGB	-	defs	vector llLinear2sRGB(vector color)
+F	llLinkAdjustSoundVolume	-	defs	void llLinkAdjustSoundVolume(integer link, float volume)
+F	llLinkParticleSystem	-	defs	void llLinkParticleSystem(integer link, list rules)
+F	llLinkPlaySound	-	defs	void llLinkPlaySound(integer link, string sound, float volume, integer flags)
+F	llLinksetDataAvailable	-	defs	integer llLinksetDataAvailable()
+F	llLinksetDataCountFound	-	defs	integer llLinksetDataCountFound(string pattern)
+F	llLinksetDataCountKeys	-	defs	integer llLinksetDataCountKeys()
+F	llLinksetDataDelete	-	defs	integer llLinksetDataDelete(string name)
+F	llLinksetDataDeleteFound	-	defs	list llLinksetDataDeleteFound(string pattern, string pass)
+F	llLinksetDataDeleteProtected	-	defs	integer llLinksetDataDeleteProtected(string name, string pass)
+F	llLinksetDataFindKeys	-	defs	list llLinksetDataFindKeys(string pattern, integer start, integer count)
+F	llLinksetDataListKeys	-	defs	list llLinksetDataListKeys(integer start, integer count)
+F	llLinksetDataRead	-	defs	string llLinksetDataRead(string name)
+F	llLinksetDataReadProtected	-	defs	string llLinksetDataReadProtected(string name, string pass)
+F	llLinksetDataReset	-	defs	void llLinksetDataReset()
+F	llLinksetDataWrite	-	defs	integer llLinksetDataWrite(string name, string value)
+F	llLinksetDataWriteProtected	-	defs	integer llLinksetDataWriteProtected(string name, string value, string pass)
+F	llLinkSetSoundQueueing	-	defs	void llLinkSetSoundQueueing(integer link, integer queue)
+F	llLinkSetSoundRadius	-	defs	void llLinkSetSoundRadius(integer link, float radius)
+F	llLinkSitTarget	-	defs	void llLinkSitTarget(integer link, vector offset, rotation rot)
+F	llLinkStopSound	-	defs	void llLinkStopSound(integer link)
+F	llList2CSV	-	defs	string llList2CSV(list src)
+F	llList2Float	-	defs	float llList2Float(list src, integer index)
+F	llList2Integer	-	defs	integer llList2Integer(list src, integer index)
+F	llList2Json	-	defs	string llList2Json(string type, list values)
+F	llList2Key	-	defs	key llList2Key(list src, integer index)
+F	llList2List	-	defs	list llList2List(list src, integer start_index, integer end_index)
+F	llList2ListSlice	-	defs	list llList2ListSlice(list src, integer start_index, integer end_index, integer stride, integer slice_index)
+F	llList2ListStrided	-	defs	list llList2ListStrided(list src, integer start_index, integer end_index, integer stride)
+F	llList2Rot	-	defs	rotation llList2Rot(list src, integer index)
+F	llList2String	-	defs	string llList2String(list src, integer index)
+F	llList2Vector	-	defs	vector llList2Vector(list src, integer index)
+F	llListen	-	defs	integer llListen(integer channel, string name, key id, string msg)
+F	llListenControl	-	defs	void llListenControl(integer handle, integer active)
+F	llListenRemove	-	defs	void llListenRemove(integer handle)
+F	llListFindList	-	defs	integer llListFindList(list src, list test)
+F	llListFindListNext	-	defs	integer llListFindListNext(list src, list test, integer instance)
+F	llListFindStrided	-	defs	integer llListFindStrided(list src, list test, integer start_index, integer end_index, integer stride)
+F	llListInsertList	-	defs	list llListInsertList(list dest, list src, integer start)
+F	llListRandomize	-	defs	list llListRandomize(list src, integer stride)
+F	llListReplaceList	-	defs	list llListReplaceList(list dest, list src, integer start_index, integer end_index)
+F	llListSort	-	defs	list llListSort(list src, integer stride, integer ascending)
+F	llListSortStrided	-	defs	list llListSortStrided(list src, integer stride, integer stride_index, integer ascending)
+F	llListStatistics	-	defs	float llListStatistics(integer operation, list src)
+F	llLoadURL	-	defs	void llLoadURL(key avatar, string message, string url)
+F	llLog	-	defs	float llLog(float val)
+F	llLog10	-	defs	float llLog10(float val)
+F	llLookAt	-	defs	void llLookAt(vector target, float strength, float damping)
+F	llLoopSound	-	defs	void llLoopSound(string sound, float volume)
+F	llLoopSoundMaster	-	defs	void llLoopSoundMaster(string sound, float volume)
+F	llLoopSoundSlave	-	defs	void llLoopSoundSlave(string sound, float volume)
+F	llMakeExplosion	D	defs	void llMakeExplosion(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
+F	llMakeFire	D	defs	void llMakeFire(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
+F	llMakeFountain	D	defs	void llMakeFountain(integer particles, float scale, float vel, float lifetime, float arc, integer bounce, string texture, vector offset, float bounce_offset)
+F	llMakeSmoke	D	defs	void llMakeSmoke(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
+F	llManageEstateAccess	-	defs	integer llManageEstateAccess(integer action, key avatar)
+F	llMapBeacon	-	defs	void llMapBeacon(string region_name, vector pos, list options)
+F	llMapDestination	-	defs	void llMapDestination(string simname, vector pos, vector look_at)
+F	llMD5String	-	defs	string llMD5String(string src, integer nonce)
+F	llMessageLinked	-	defs	void llMessageLinked(integer link, integer num, string str, key id)
+F	llMinEventDelay	-	defs	void llMinEventDelay(float delay)
+F	llModifyLand	-	defs	void llModifyLand(integer action, integer brush)
+F	llModPow	-	defs	integer llModPow(integer base, integer exponent, integer modulus)
+F	llMoveToTarget	-	defs	void llMoveToTarget(vector target, float tau)
+F	llName2Key	-	defs	key llName2Key(string name)
+F	llNavigateTo	-	defs	void llNavigateTo(vector pos, list options)
+F	llOffsetTexture	-	defs	void llOffsetTexture(float u, float v, integer face)
+F	llOpenFloater	-	defs	integer llOpenFloater(string floater_name, string url, list params)
+F	llOpenRemoteDataChannel	D	defs	void llOpenRemoteDataChannel()
+F	llOrd	-	defs	integer llOrd(string val, integer index)
+F	llOverMyLand	-	defs	integer llOverMyLand(key id)
+F	llOwnerSay	-	defs	void llOwnerSay(string msg)
+F	llParcelMediaCommandList	-	defs	void llParcelMediaCommandList(list commandList)
+F	llParcelMediaQuery	-	defs	list llParcelMediaQuery(list query)
+F	llParseString2List	-	defs	list llParseString2List(string src, list separators, list spacers)
+F	llParseStringKeepNulls	-	defs	list llParseStringKeepNulls(string src, list separators, list spacers)
+F	llParticleSystem	-	defs	void llParticleSystem(list rules)
+F	llPassCollisions	-	defs	void llPassCollisions(integer pass)
+F	llPassTouches	-	defs	void llPassTouches(integer pass)
+F	llPatrolPoints	-	defs	void llPatrolPoints(list patrolPoints, list options)
+F	llPlaySound	-	defs	void llPlaySound(string sound, float volume)
+F	llPlaySoundSlave	-	defs	void llPlaySoundSlave(string sound, float volume)
+F	llPow	-	defs	float llPow(float base, float exponent)
+F	llPreloadSound	-	defs	void llPreloadSound(string sound)
+F	llPursue	-	defs	void llPursue(key target, list options)
+F	llPushObject	-	defs	void llPushObject(key target, vector impulse, vector ang_impulse, integer is_local)
+F	llReadKeyValue	-	defs	key llReadKeyValue(string k)
+F	llRefreshPrimURL	D	defs	void llRefreshPrimURL()
+F	llRegionSay	-	defs	void llRegionSay(integer channel, string msg)
+F	llRegionSayTo	-	defs	void llRegionSayTo(key target, integer channel, string msg)
+F	llReleaseCamera	D	defs	void llReleaseCamera(key avatar)
+F	llReleaseControls	-	defs	void llReleaseControls()
+F	llReleaseURL	-	defs	void llReleaseURL(string url)
+F	llRemoteDataReply	D	defs	void llRemoteDataReply(key channel, key message_id, string sdata, integer idata)
+F	llRemoteDataSetRegion	D	defs	void llRemoteDataSetRegion()
+F	llRemoteLoadScriptPin	-	defs	void llRemoteLoadScriptPin(key target, string script, integer pin, integer running, integer start_param)
+F	llRemoveFromLandBanList	-	defs	void llRemoveFromLandBanList(key avatar)
+F	llRemoveFromLandPassList	-	defs	void llRemoveFromLandPassList(key avatar)
+F	llRemoveInventory	-	defs	void llRemoveInventory(string item)
+F	llRemoveVehicleFlags	-	defs	void llRemoveVehicleFlags(integer flags)
+F	llReplaceAgentEnvironment	-	defs	integer llReplaceAgentEnvironment(key agent_id, float transition, string environment)
+F	llReplaceEnvironment	-	defs	integer llReplaceEnvironment(vector position, string environment, integer track_no, integer day_length, integer day_offset)
+F	llReplaceSubString	-	defs	string llReplaceSubString(string src, string pattern, string replacement_pattern, integer count)
+F	llRequestAgentData	-	defs	key llRequestAgentData(key id, integer data)
+F	llRequestDisplayName	-	defs	key llRequestDisplayName(key id)
+F	llRequestExperiencePermissions	-	defs	void llRequestExperiencePermissions(key agent, string name)
+F	llRequestInventoryData	-	defs	key llRequestInventoryData(string item)
+F	llRequestPermissions	-	defs	void llRequestPermissions(key agent, integer permissions)
+F	llRequestSecureURL	-	defs	key llRequestSecureURL()
+F	llRequestSimulatorData	-	defs	key llRequestSimulatorData(string region, integer data)
+F	llRequestURL	-	defs	key llRequestURL()
+F	llRequestUserKey	-	defs	key llRequestUserKey(string username)
+F	llRequestUsername	-	defs	key llRequestUsername(key id)
+F	llResetAnimationOverride	-	defs	void llResetAnimationOverride(string anim_state)
+F	llResetLandBanList	-	defs	void llResetLandBanList()
+F	llResetLandPassList	-	defs	void llResetLandPassList()
+F	llResetOtherScript	-	defs	void llResetOtherScript(string script)
+F	llResetScript	-	defs	void llResetScript()
+F	llResetTime	-	defs	void llResetTime()
+F	llReturnObjectsByID	-	defs	integer llReturnObjectsByID(list objects)
+F	llReturnObjectsByOwner	-	defs	integer llReturnObjectsByOwner(key owner, integer scope)
+F	llRezAtRoot	-	defs	void llRezAtRoot(string item, vector pos, vector vel, rotation rot, integer start_param)
+F	llRezObject	-	defs	void llRezObject(string item, vector pos, vector vel, rotation rot, integer start_param)
+F	llRezObjectWithParams	-	defs	key llRezObjectWithParams(string item, list options)
+F	llRot2Angle	-	defs	float llRot2Angle(rotation q)
+F	llRot2Axis	-	defs	vector llRot2Axis(rotation q)
+F	llRot2Euler	-	defs	vector llRot2Euler(rotation q)
+F	llRot2Fwd	-	defs	vector llRot2Fwd(rotation q)
+F	llRot2Left	-	defs	vector llRot2Left(rotation q)
+F	llRot2Up	-	defs	vector llRot2Up(rotation q)
+F	llRotateTexture	-	defs	void llRotateTexture(float angle, integer face)
+F	llRotBetween	-	defs	rotation llRotBetween(vector start_vec, vector end_vec)
+F	llRotLookAt	-	defs	void llRotLookAt(rotation target_direction, float strength, float damping)
+F	llRotTarget	-	defs	integer llRotTarget(rotation rot, float error)
+F	llRotTargetRemove	-	defs	void llRotTargetRemove(integer handle)
+F	llRound	-	defs	integer llRound(float val)
+F	llSameGroup	-	defs	integer llSameGroup(key uuid)
+F	llSay	-	defs	void llSay(integer channel, string msg)
+F	llScaleByFactor	-	defs	integer llScaleByFactor(float scaling_factor)
+F	llScaleTexture	-	defs	void llScaleTexture(float u, float v, integer face)
+F	llScriptDanger	-	defs	integer llScriptDanger(vector pos)
+F	llScriptProfiler	-	defs	void llScriptProfiler(integer flags)
+F	llSendRemoteData	D	defs	key llSendRemoteData(key channel, string dest, integer idata, string sdata)
+F	llSensor	-	defs	void llSensor(string name, key id, integer type, float radius, float arc)
+F	llSensorRemove	-	defs	void llSensorRemove()
+F	llSensorRepeat	-	defs	void llSensorRepeat(string name, key id, integer type, float radius, float arc, float rate)
+F	llSetAgentEnvironment	-	defs	integer llSetAgentEnvironment(key agent_id, float transition, list params)
+F	llSetAgentRot	-	defs	void llSetAgentRot(rotation rot, integer flags)
+F	llSetAlpha	-	defs	void llSetAlpha(float alpha, integer face)
+F	llSetAngularVelocity	-	defs	void llSetAngularVelocity(vector initial_omega, integer is_local)
+F	llSetAnimationOverride	-	defs	void llSetAnimationOverride(string anim_state, string anim)
+F	llSetBuoyancy	-	defs	void llSetBuoyancy(float buoyancy)
+F	llSetCameraAtOffset	-	defs	void llSetCameraAtOffset(vector offset)
+F	llSetCameraEyeOffset	-	defs	void llSetCameraEyeOffset(vector offset)
+F	llSetCameraParams	-	defs	void llSetCameraParams(list rules)
+F	llSetClickAction	-	defs	void llSetClickAction(integer action)
+F	llSetColor	-	defs	void llSetColor(vector color, integer face)
+F	llSetContentType	-	defs	void llSetContentType(key request_id, integer content_type)
+F	llSetDamage	-	defs	void llSetDamage(float damage)
+F	llSetEnvironment	-	defs	integer llSetEnvironment(vector position, list params)
+F	llSetForce	-	defs	void llSetForce(vector force, integer is_local)
+F	llSetForceAndTorque	-	defs	void llSetForceAndTorque(vector force, vector torque, integer is_local)
+F	llSetGroundTexture	-	defs	integer llSetGroundTexture(list changes)
+F	llSetHoverHeight	-	defs	void llSetHoverHeight(float height, integer water, float tau)
+F	llSetInventoryPermMask	-	defs	void llSetInventoryPermMask(string item, integer group, integer flags)
+F	llSetKeyframedMotion	-	defs	void llSetKeyframedMotion(list keyframes, list options)
+F	llSetLinkAlpha	-	defs	void llSetLinkAlpha(integer link, float alpha, integer face)
+F	llSetLinkCamera	-	defs	void llSetLinkCamera(integer link, vector eye, vector at)
+F	llSetLinkColor	-	defs	void llSetLinkColor(integer link, vector color, integer face)
+F	llSetLinkGLTFOverrides	-	defs	void llSetLinkGLTFOverrides(integer link, integer face, list params)
+F	llSetLinkMedia	-	defs	integer llSetLinkMedia(integer link, integer face, list params)
+F	llSetLinkPrimitiveParams	D	defs	void llSetLinkPrimitiveParams(integer link, list rules)
+F	llSetLinkPrimitiveParamsFast	-	defs	void llSetLinkPrimitiveParamsFast(integer link, list rules)
+F	llSetLinkRenderMaterial	-	defs	void llSetLinkRenderMaterial(integer link, string material, integer face)
+F	llSetLinkSitFlags	-	defs	void llSetLinkSitFlags(integer link, integer flags)
+F	llSetLinkTexture	-	defs	void llSetLinkTexture(integer link, string texture, integer face)
+F	llSetLinkTextureAnim	-	defs	void llSetLinkTextureAnim(integer link, integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
+F	llSetLocalRot	-	defs	void llSetLocalRot(rotation rot)
+F	llSetMemoryLimit	-	defs	integer llSetMemoryLimit(integer limit)
+F	llSetObjectDesc	-	defs	void llSetObjectDesc(string description)
+F	llSetObjectName	-	defs	void llSetObjectName(string name)
+F	llSetObjectPermMask	-	defs	void llSetObjectPermMask(integer group, integer flags)
+F	llSetParcelForSale	-	defs	integer llSetParcelForSale(integer ForSale, list Options)
+F	llSetParcelMusicURL	-	defs	void llSetParcelMusicURL(string url)
+F	llSetPayPrice	-	defs	void llSetPayPrice(integer price, list quick_pay_buttons)
+F	llSetPhysicsMaterial	-	defs	void llSetPhysicsMaterial(integer mask, float gravity_multiplier, float restitution, float friction, float density)
+F	llSetPos	-	defs	void llSetPos(vector pos)
+F	llSetPrimitiveParams	D	defs	void llSetPrimitiveParams(list rules)
+F	llSetPrimMediaParams	-	defs	integer llSetPrimMediaParams(integer face, list params)
+F	llSetPrimURL	D	defs	void llSetPrimURL(string url)
+F	llSetRegionPos	-	defs	integer llSetRegionPos(vector position)
+F	llSetRemoteScriptAccessPin	-	defs	void llSetRemoteScriptAccessPin(integer pin)
+F	llSetRenderMaterial	-	defs	void llSetRenderMaterial(string material, integer face)
+F	llSetRot	-	defs	void llSetRot(rotation rot)
+F	llSetScale	-	defs	void llSetScale(vector size)
+F	llSetScriptState	-	defs	void llSetScriptState(string script, integer running)
+F	llSetSitText	-	defs	void llSetSitText(string text)
+F	llSetSoundQueueing	-	defs	void llSetSoundQueueing(integer queue)
+F	llSetSoundRadius	-	defs	void llSetSoundRadius(float radius)
+F	llSetStatus	-	defs	void llSetStatus(integer status, integer value)
+F	llSetText	-	defs	void llSetText(string text, vector color, float alpha)
+F	llSetTexture	-	defs	void llSetTexture(string texture, integer face)
+F	llSetTextureAnim	-	defs	void llSetTextureAnim(integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
+F	llSetTimerEvent	-	defs	void llSetTimerEvent(float sec)
+F	llSetTorque	-	defs	void llSetTorque(vector torque, integer is_local)
+F	llSetTouchText	-	defs	void llSetTouchText(string text)
+F	llSetVehicleFlags	-	defs	void llSetVehicleFlags(integer flags)
+F	llSetVehicleFloatParam	-	defs	void llSetVehicleFloatParam(integer param, float value)
+F	llSetVehicleRotationParam	-	defs	void llSetVehicleRotationParam(integer param, rotation rot)
+F	llSetVehicleType	-	defs	void llSetVehicleType(integer type)
+F	llSetVehicleVectorParam	-	defs	void llSetVehicleVectorParam(integer param, vector vec)
+F	llSetVelocity	-	defs	void llSetVelocity(vector velocity, integer is_local)
+F	llSHA1String	-	defs	string llSHA1String(string src)
+F	llSHA256String	-	defs	string llSHA256String(string src)
+F	llShout	-	defs	void llShout(integer channel, string msg)
+F	llSignRSA	-	defs	string llSignRSA(string private_key, string msg, string algorithm)
+F	llSin	-	defs	float llSin(float theta)
+F	llSitOnLink	-	defs	integer llSitOnLink(key agent_id, integer link)
+F	llSitTarget	-	defs	void llSitTarget(vector offset, rotation rot)
+F	llSleep	-	defs	void llSleep(float sec)
+F	llSound	D	defs	void llSound(string sound, float volume, integer queue, integer loop)
+F	llSoundPreload	D	defs	void llSoundPreload(string sound)
+F	llSqrt	-	defs	float llSqrt(float val)
+F	llsRGB2Linear	-	defs	vector llsRGB2Linear(vector color)
+F	llStartAnimation	-	defs	void llStartAnimation(string anim)
+F	llStartObjectAnimation	-	defs	void llStartObjectAnimation(string anim)
+F	llStopAnimation	-	defs	void llStopAnimation(string anim)
+F	llStopHover	-	defs	void llStopHover()
+F	llStopLookAt	-	defs	void llStopLookAt()
+F	llStopMoveToTarget	-	defs	void llStopMoveToTarget()
+F	llStopObjectAnimation	-	defs	void llStopObjectAnimation(string anim)
+F	llStopSound	-	defs	void llStopSound()
+F	llStringLength	-	defs	integer llStringLength(string str)
+F	llStringToBase64	-	defs	string llStringToBase64(string str)
+F	llStringTrim	-	defs	string llStringTrim(string src, integer type)
+F	llSubStringIndex	-	defs	integer llSubStringIndex(string source, string pattern)
+F	llTakeCamera	D	defs	void llTakeCamera(key avatar)
+F	llTakeControls	-	defs	void llTakeControls(integer controls, integer accept, integer pass_on)
+F	llTan	-	defs	float llTan(float theta)
+F	llTarget	-	defs	integer llTarget(vector position, float range)
+F	llTargetedEmail	-	defs	void llTargetedEmail(integer target, string subject, string msg)
+F	llTargetOmega	-	defs	void llTargetOmega(vector axis, float spinrate, float gain)
+F	llTargetRemove	-	defs	void llTargetRemove(integer handle)
+F	llTeleportAgent	-	defs	void llTeleportAgent(key agent, string landmark, vector position, vector look_at)
+F	llTeleportAgentGlobalCoords	-	defs	void llTeleportAgentGlobalCoords(key agent, vector global_coordinates, vector region_coordinates, vector look_at)
+F	llTeleportAgentHome	-	defs	void llTeleportAgentHome(key avatar)
+F	llTextBox	-	defs	void llTextBox(key agent, string msg, integer channel)
+F	llToLower	-	defs	string llToLower(string src)
+F	llToUpper	-	defs	string llToUpper(string src)
+F	llTransferLindenDollars	-	defs	key llTransferLindenDollars(key destination, integer amount)
+F	llTransferOwnership	-	defs	integer llTransferOwnership(key agent, integer flags, list options)
+F	llTriggerSound	-	defs	void llTriggerSound(string sound, float volume)
+F	llTriggerSoundLimited	-	defs	void llTriggerSoundLimited(string sound, float volume, vector top_north_east, vector bottom_south_west)
+F	llUnescapeURL	-	defs	string llUnescapeURL(string url)
+F	llUnSit	-	defs	void llUnSit(key id)
+F	llUpdateCharacter	-	defs	void llUpdateCharacter(list options)
+F	llUpdateKeyValue	-	defs	key llUpdateKeyValue(string k, string v, integer checked, string original_value)
+F	llVecDist	-	defs	float llVecDist(vector vec_a, vector vec_b)
+F	llVecMag	-	defs	float llVecMag(vector vec)
+F	llVecNorm	-	defs	vector llVecNorm(vector vec)
+F	llVerifyRSA	-	defs	integer llVerifyRSA(string public_key, string msg, string signature, string algorithm)
+F	llVolumeDetect	-	defs	void llVolumeDetect(integer detect)
+F	llWanderWithin	-	defs	void llWanderWithin(vector origin, vector dist, list options)
+F	llWater	-	defs	float llWater(vector offset)
+F	llWhisper	-	defs	void llWhisper(integer channel, string msg)
+F	llWind	-	defs	vector llWind(vector offset)
+F	llWorldPosToHUD	-	defs	vector llWorldPosToHUD(vector world_pos)
+F	llXorBase64	-	defs	string llXorBase64(string str1, string str2)
+F	llXorBase64Strings	D	defs	string llXorBase64Strings(string str1, string str2)
+F	llXorBase64StringsCorrect	D	defs	string llXorBase64StringsCorrect(string str1, string str2)
+C	ACTIVE	-	defs	integer = 0x2
+C	AGENT	-	defs	integer = 0x1
+C	AGENT_ALWAYS_RUN	-	defs	integer = 0x1000
+C	AGENT_ATTACHMENTS	-	defs	integer = 0x2
+C	AGENT_AUTOMATED	-	defs	integer = 0x4000
+C	AGENT_AUTOPILOT	-	defs	integer = 0x2000
+C	AGENT_AWAY	-	defs	integer = 0x40
+C	AGENT_BUSY	-	defs	integer = 0x800
+C	AGENT_BY_LEGACY_NAME	-	defs	integer = 0x1
+C	AGENT_BY_USERNAME	-	defs	integer = 0x10
+C	AGENT_CROUCHING	-	defs	integer = 0x400
+C	AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT	-	defs	integer = 0x8000
+C	AGENT_FLYING	-	defs	integer = 0x1
+C	AGENT_IN_AIR	-	defs	integer = 0x100
+C	AGENT_LIST_PARCEL	-	defs	integer = 1
+C	AGENT_LIST_PARCEL_OWNER	-	defs	integer = 2
+C	AGENT_LIST_REGION	-	defs	integer = 4
+C	AGENT_MOUSELOOK	-	defs	integer = 0x8
+C	AGENT_ON_OBJECT	-	defs	integer = 0x20
+C	AGENT_SCRIPTED	-	defs	integer = 0x4
+C	AGENT_SITTING	-	defs	integer = 0x10
+C	AGENT_TYPING	-	defs	integer = 0x200
+C	AGENT_WALKING	-	defs	integer = 0x80
+C	ALL_SIDES	-	defs	integer = -1
+C	ANIM_ON	-	defs	integer = 0x1
+C	ATTACH_ANY_HUD	-	defs	integer = -1
+C	ATTACH_AVATAR_CENTER	-	defs	integer = 40
+C	ATTACH_BACK	-	defs	integer = 9
+C	ATTACH_BELLY	-	defs	integer = 28
+C	ATTACH_CHEST	-	defs	integer = 1
+C	ATTACH_CHIN	-	defs	integer = 12
+C	ATTACH_FACE_JAW	-	defs	integer = 47
+C	ATTACH_FACE_LEAR	-	defs	integer = 48
+C	ATTACH_FACE_LEYE	-	defs	integer = 50
+C	ATTACH_FACE_REAR	-	defs	integer = 49
+C	ATTACH_FACE_REYE	-	defs	integer = 51
+C	ATTACH_FACE_TONGUE	-	defs	integer = 52
+C	ATTACH_GROIN	-	defs	integer = 53
+C	ATTACH_HEAD	-	defs	integer = 2
+C	ATTACH_HIND_LFOOT	-	defs	integer = 54
+C	ATTACH_HIND_RFOOT	-	defs	integer = 55
+C	ATTACH_HUD_BOTTOM	-	defs	integer = 37
+C	ATTACH_HUD_BOTTOM_LEFT	-	defs	integer = 36
+C	ATTACH_HUD_BOTTOM_RIGHT	-	defs	integer = 38
+C	ATTACH_HUD_CENTER_1	-	defs	integer = 35
+C	ATTACH_HUD_CENTER_2	-	defs	integer = 31
+C	ATTACH_HUD_TOP_CENTER	-	defs	integer = 33
+C	ATTACH_HUD_TOP_LEFT	-	defs	integer = 34
+C	ATTACH_HUD_TOP_RIGHT	-	defs	integer = 32
+C	ATTACH_LEAR	-	defs	integer = 13
+C	ATTACH_LEFT_PEC	-	defs	integer = 29
+C	ATTACH_LEYE	-	defs	integer = 15
+C	ATTACH_LFOOT	-	defs	integer = 7
+C	ATTACH_LHAND	-	defs	integer = 5
+C	ATTACH_LHAND_RING1	-	defs	integer = 41
+C	ATTACH_LHIP	-	defs	integer = 25
+C	ATTACH_LLARM	-	defs	integer = 21
+C	ATTACH_LLLEG	-	defs	integer = 27
+C	ATTACH_LPEC	D	defs	integer = 30
+C	ATTACH_LSHOULDER	-	defs	integer = 3
+C	ATTACH_LUARM	-	defs	integer = 20
+C	ATTACH_LULEG	-	defs	integer = 26
+C	ATTACH_LWING	-	defs	integer = 45
+C	ATTACH_MOUTH	-	defs	integer = 11
+C	ATTACH_NECK	-	defs	integer = 39
+C	ATTACH_NOSE	-	defs	integer = 17
+C	ATTACH_PELVIS	-	defs	integer = 10
+C	ATTACH_REAR	-	defs	integer = 14
+C	ATTACH_REYE	-	defs	integer = 16
+C	ATTACH_RFOOT	-	defs	integer = 8
+C	ATTACH_RHAND	-	defs	integer = 6
+C	ATTACH_RHAND_RING1	-	defs	integer = 42
+C	ATTACH_RHIP	-	defs	integer = 22
+C	ATTACH_RIGHT_PEC	-	defs	integer = 30
+C	ATTACH_RLARM	-	defs	integer = 19
+C	ATTACH_RLLEG	-	defs	integer = 24
+C	ATTACH_RPEC	D	defs	integer = 29
+C	ATTACH_RSHOULDER	-	defs	integer = 4
+C	ATTACH_RUARM	-	defs	integer = 18
+C	ATTACH_RULEG	-	defs	integer = 23
+C	ATTACH_RWING	-	defs	integer = 46
+C	ATTACH_TAIL_BASE	-	defs	integer = 43
+C	ATTACH_TAIL_TIP	-	defs	integer = 44
+C	AVOID_CHARACTERS	-	defs	integer = 1
+C	AVOID_DYNAMIC_OBSTACLES	-	defs	integer = 2
+C	AVOID_NONE	-	defs	integer = 0
+C	BEACON_MAP	-	defs	integer = 1
+C	CAMERA_ACTIVE	-	defs	integer = 12
+C	CAMERA_BEHINDNESS_ANGLE	-	defs	integer = 8
+C	CAMERA_BEHINDNESS_LAG	-	defs	integer = 9
+C	CAMERA_DISTANCE	-	defs	integer = 7
+C	CAMERA_FOCUS	-	defs	integer = 17
+C	CAMERA_FOCUS_LAG	-	defs	integer = 6
+C	CAMERA_FOCUS_LOCKED	-	defs	integer = 22
+C	CAMERA_FOCUS_OFFSET	-	defs	integer = 1
+C	CAMERA_FOCUS_THRESHOLD	-	defs	integer = 11
+C	CAMERA_PITCH	-	defs	integer = 0
+C	CAMERA_POSITION	-	defs	integer = 13
+C	CAMERA_POSITION_LAG	-	defs	integer = 5
+C	CAMERA_POSITION_LOCKED	-	defs	integer = 21
+C	CAMERA_POSITION_THRESHOLD	-	defs	integer = 10
+C	CHANGED_ALLOWED_DROP	-	defs	integer = 0x40
+C	CHANGED_COLOR	-	defs	integer = 0x2
+C	CHANGED_INVENTORY	-	defs	integer = 0x1
+C	CHANGED_LINK	-	defs	integer = 0x20
+C	CHANGED_MEDIA	-	defs	integer = 0x800
+C	CHANGED_OWNER	-	defs	integer = 0x80
+C	CHANGED_REGION	-	defs	integer = 0x100
+C	CHANGED_REGION_START	-	defs	integer = 0x400
+C	CHANGED_RENDER_MATERIAL	-	defs	integer = 0x1000
+C	CHANGED_SCALE	-	defs	integer = 0x8
+C	CHANGED_SHAPE	-	defs	integer = 0x4
+C	CHANGED_TELEPORT	-	defs	integer = 0x200
+C	CHANGED_TEXTURE	-	defs	integer = 0x10
+C	CHARACTER_ACCOUNT_FOR_SKIPPED_FRAMES	-	defs	integer = 14
+C	CHARACTER_AVOIDANCE_MODE	-	defs	integer = 5
+C	CHARACTER_CMD_JUMP	-	defs	integer = 0x01
+C	CHARACTER_CMD_SMOOTH_STOP	-	defs	integer = 2
+C	CHARACTER_CMD_STOP	-	defs	integer = 0x00
+C	CHARACTER_DESIRED_SPEED	-	defs	integer = 1
+C	CHARACTER_DESIRED_TURN_SPEED	-	defs	integer = 12
+C	CHARACTER_LENGTH	-	defs	integer = 3
+C	CHARACTER_MAX_ACCEL	-	defs	integer = 8
+C	CHARACTER_MAX_DECEL	-	defs	integer = 9
+C	CHARACTER_MAX_SPEED	-	defs	integer = 13
+C	CHARACTER_MAX_TURN_RADIUS	-	defs	integer = 10
+C	CHARACTER_ORIENTATION	-	defs	integer = 4
+C	CHARACTER_RADIUS	-	defs	integer = 2
+C	CHARACTER_STAY_WITHIN_PARCEL	-	defs	integer = 15
+C	CHARACTER_TYPE	-	defs	integer = 6
+C	CHARACTER_TYPE_A	-	defs	integer = 0
+C	CHARACTER_TYPE_B	-	defs	integer = 1
+C	CHARACTER_TYPE_C	-	defs	integer = 2
+C	CHARACTER_TYPE_D	-	defs	integer = 3
+C	CHARACTER_TYPE_NONE	-	defs	integer = 4
+C	CLICK_ACTION_BUY	-	defs	integer = 2
+C	CLICK_ACTION_DISABLED	-	defs	integer = 8
+C	CLICK_ACTION_IGNORE	-	defs	integer = 9
+C	CLICK_ACTION_NONE	-	defs	integer = 0
+C	CLICK_ACTION_OPEN	-	defs	integer = 4
+C	CLICK_ACTION_OPEN_MEDIA	-	defs	integer = 6
+C	CLICK_ACTION_PAY	-	defs	integer = 3
+C	CLICK_ACTION_PLAY	-	defs	integer = 5
+C	CLICK_ACTION_SIT	-	defs	integer = 1
+C	CLICK_ACTION_TOUCH	-	defs	integer = 0
+C	CLICK_ACTION_ZOOM	-	defs	integer = 7
+C	COMBAT_CHANNEL	-	defs	integer = 2147483646
+C	COMBAT_LOG_ID	-	defs	string
+C	CONTENT_TYPE_ATOM	-	defs	integer = 4
+C	CONTENT_TYPE_FORM	-	defs	integer = 7
+C	CONTENT_TYPE_HTML	-	defs	integer = 1
+C	CONTENT_TYPE_JSON	-	defs	integer = 5
+C	CONTENT_TYPE_LLSD	-	defs	integer = 6
+C	CONTENT_TYPE_RSS	-	defs	integer = 8
+C	CONTENT_TYPE_TEXT	-	defs	integer = 0
+C	CONTENT_TYPE_XHTML	-	defs	integer = 3
+C	CONTENT_TYPE_XML	-	defs	integer = 2
+C	CONTROL_BACK	-	defs	integer = 0x2
+C	CONTROL_DOWN	-	defs	integer = 0x20
+C	CONTROL_FWD	-	defs	integer = 0x1
+C	CONTROL_LBUTTON	-	defs	integer = 0x10000000
+C	CONTROL_LEFT	-	defs	integer = 0x4
+C	CONTROL_ML_LBUTTON	-	defs	integer = 0x40000000
+C	CONTROL_RIGHT	-	defs	integer = 0x8
+C	CONTROL_ROT_LEFT	-	defs	integer = 0x100
+C	CONTROL_ROT_RIGHT	-	defs	integer = 0x200
+C	CONTROL_UP	-	defs	integer = 0x10
+C	DAMAGEABLE	-	defs	integer = 0x20
+C	DAMAGE_TYPE_ACID	-	defs	integer = 1
+C	DAMAGE_TYPE_BLUDGEONING	-	defs	integer = 2
+C	DAMAGE_TYPE_COLD	-	defs	integer = 3
+C	DAMAGE_TYPE_ELECTRIC	-	defs	integer = 4
+C	DAMAGE_TYPE_EMOTIONAL	-	defs	integer = 14
+C	DAMAGE_TYPE_FIRE	-	defs	integer = 5
+C	DAMAGE_TYPE_FORCE	-	defs	integer = 6
+C	DAMAGE_TYPE_GENERIC	-	defs	integer = 0
+C	DAMAGE_TYPE_IMPACT	-	defs	integer = -1
+C	DAMAGE_TYPE_NECROTIC	-	defs	integer = 7
+C	DAMAGE_TYPE_PIERCING	-	defs	integer = 8
+C	DAMAGE_TYPE_POISON	-	defs	integer = 9
+C	DAMAGE_TYPE_PSYCHIC	-	defs	integer = 10
+C	DAMAGE_TYPE_RADIANT	-	defs	integer = 11
+C	DAMAGE_TYPE_SLASHING	-	defs	integer = 12
+C	DAMAGE_TYPE_SONIC	-	defs	integer = 13
+C	DATA_BORN	-	defs	integer = 3
+C	DATA_NAME	-	defs	integer = 2
+C	DATA_ONLINE	-	defs	integer = 1
+C	DATA_PAYINFO	-	defs	integer = 8
+C	DATA_RATING	-	defs	integer = 4
+C	DATA_RESERVED_0	-	defs	integer = 9
+C	DATA_SIM_POS	-	defs	integer = 5
+C	DATA_SIM_RATING	-	defs	integer = 7
+C	DATA_SIM_STATUS	-	defs	integer = 6
+C	DEBUG_CHANNEL	-	defs	integer = 2147483647
+C	DEG_TO_RAD	-	defs	float = 0.017453293
+C	DENSITY	-	defs	integer = 1
+C	DEREZ_DIE	-	defs	integer = 0
+C	DEREZ_MAKE_TEMP	-	defs	integer = 1
+C	DEREZ_TO_INVENTORY	-	defs	integer = 2
+C	ENVIRONMENT_DAYINFO	-	defs	integer = 200
+C	ENV_INVALID_AGENT	-	defs	integer = -4
+C	ENV_INVALID_RULE	-	defs	integer = -5
+C	ENV_NOT_EXPERIENCE	-	defs	integer = -1
+C	ENV_NO_ENVIRONMENT	-	defs	integer = -3
+C	ENV_NO_EXPERIENCE_LAND	-	defs	integer = -7
+C	ENV_NO_EXPERIENCE_PERMISSION	-	defs	integer = -2
+C	ENV_NO_PERMISSIONS	-	defs	integer = -9
+C	ENV_OK	-	defs	integer = 1
+C	ENV_THROTTLE	-	defs	integer = -8
+C	ENV_VALIDATION_FAIL	-	defs	integer = -6
+C	EOF	-	defs	string
+C	ERR_GENERIC	-	defs	integer = -1
+C	ERR_MALFORMED_PARAMS	-	defs	integer = -3
+C	ERR_PARCEL_PERMISSIONS	-	defs	integer = -2
+C	ERR_RUNTIME_PERMISSIONS	-	defs	integer = -4
+C	ERR_THROTTLED	-	defs	integer = -5
+C	ESTATE_ACCESS_ALLOWED_AGENT_ADD	-	defs	integer = 4
+C	ESTATE_ACCESS_ALLOWED_AGENT_REMOVE	-	defs	integer = 8
+C	ESTATE_ACCESS_ALLOWED_GROUP_ADD	-	defs	integer = 16
+C	ESTATE_ACCESS_ALLOWED_GROUP_REMOVE	-	defs	integer = 32
+C	ESTATE_ACCESS_BANNED_AGENT_ADD	-	defs	integer = 64
+C	ESTATE_ACCESS_BANNED_AGENT_REMOVE	-	defs	integer = 128
+C	FALSE	-	defs	integer = 0
+C	FILTER_FLAGS	-	defs	integer = 2
+C	FILTER_FLAG_HUDS	-	defs	integer = 0x0001
+C	FILTER_INCLUDE	-	defs	integer = 1
+C	FORCE_DIRECT_PATH	-	defs	integer = 1
+C	FRICTION	-	defs	integer = 2
+C	GAME_CONTROL_AXIS_ADVANCE	-	defs	integer = 1
+C	GAME_CONTROL_AXIS_BOOM	-	defs	integer = 4
+C	GAME_CONTROL_AXIS_DOLLY	-	defs	integer = 1
+C	GAME_CONTROL_AXIS_LEFTX	-	defs	integer = 0
+C	GAME_CONTROL_AXIS_LEFTY	-	defs	integer = 1
+C	GAME_CONTROL_AXIS_LEFT_TRIGGER	-	defs	integer = 4
+C	GAME_CONTROL_AXIS_LOOK	-	defs	integer = 3
+C	GAME_CONTROL_AXIS_PAN	-	defs	integer = 2
+C	GAME_CONTROL_AXIS_RIGHTX	-	defs	integer = 2
+C	GAME_CONTROL_AXIS_RIGHTY	-	defs	integer = 3
+C	GAME_CONTROL_AXIS_RIGHT_TRIGGER	-	defs	integer = 5
+C	GAME_CONTROL_AXIS_RISE	-	defs	integer = 4
+C	GAME_CONTROL_AXIS_ROLL	-	defs	integer = 5
+C	GAME_CONTROL_AXIS_STRAFE	-	defs	integer = 0
+C	GAME_CONTROL_AXIS_TILT	-	defs	integer = 3
+C	GAME_CONTROL_AXIS_TRIGGERLEFT	D	defs	integer = 4
+C	GAME_CONTROL_AXIS_TRIGGERRIGHT	D	defs	integer = 5
+C	GAME_CONTROL_AXIS_TRUCK	-	defs	integer = 0
+C	GAME_CONTROL_AXIS_TURN	-	defs	integer = 2
+C	GAME_CONTROL_AXIS_ZOOM	-	defs	integer = 6
+C	GAME_CONTROL_BUTTON_A	D	defs	integer = 0x1
+C	GAME_CONTROL_BUTTON_ADVANCE_BACK	-	defs	integer = 0x1000
+C	GAME_CONTROL_BUTTON_ADVANCE_FORWARD	-	defs	integer = 0x800
+C	GAME_CONTROL_BUTTON_B	D	defs	integer = 0x2
+C	GAME_CONTROL_BUTTON_BACK	D	defs	integer = 0x10
+C	GAME_CONTROL_BUTTON_CROUCH	-	defs	integer = 0x2
+C	GAME_CONTROL_BUTTON_CURSOR_BUTTON_LEFT	-	defs	integer = 0x200
+C	GAME_CONTROL_BUTTON_CURSOR_BUTTON_RIGHT	-	defs	integer = 0x400
+C	GAME_CONTROL_BUTTON_DOLLY_BACK	-	defs	integer = 0x1000
+C	GAME_CONTROL_BUTTON_DOLLY_FORWARD	-	defs	integer = 0x800
+C	GAME_CONTROL_BUTTON_DPAD_DOWN	-	defs	integer = 0x1000
+C	GAME_CONTROL_BUTTON_DPAD_LEFT	-	defs	integer = 0x2000
+C	GAME_CONTROL_BUTTON_DPAD_RIGHT	-	defs	integer = 0x4000
+C	GAME_CONTROL_BUTTON_DPAD_UP	-	defs	integer = 0x800
+C	GAME_CONTROL_BUTTON_EAST	-	defs	integer = 0x2
+C	GAME_CONTROL_BUTTON_GUIDE	D	defs	integer = 0x20
+C	GAME_CONTROL_BUTTON_HOME	-	defs	integer = 0x20
+C	GAME_CONTROL_BUTTON_JUMP	-	defs	integer = 0x1
+C	GAME_CONTROL_BUTTON_LEFTSHOULDER	-	defs	integer = 0x200
+C	GAME_CONTROL_BUTTON_LEFTSTICK	-	defs	integer = 0x80
+C	GAME_CONTROL_BUTTON_MISC1	-	defs	integer = 0x8000
+C	GAME_CONTROL_BUTTON_NORTH	-	defs	integer = 0x8
+C	GAME_CONTROL_BUTTON_PADDLE1	-	defs	integer = 0x10000
+C	GAME_CONTROL_BUTTON_PADDLE2	-	defs	integer = 0x20000
+C	GAME_CONTROL_BUTTON_PADDLE3	-	defs	integer = 0x40000
+C	GAME_CONTROL_BUTTON_PADDLE4	-	defs	integer = 0x80000
+C	GAME_CONTROL_BUTTON_PAN_LEFT	-	defs	integer = 0x4
+C	GAME_CONTROL_BUTTON_PAN_RIGHT	-	defs	integer = 0x2
+C	GAME_CONTROL_BUTTON_RESET	-	defs	integer = 0x80
+C	GAME_CONTROL_BUTTON_RIGHTSHOULDER	-	defs	integer = 0x400
+C	GAME_CONTROL_BUTTON_RIGHTSTICK	-	defs	integer = 0x100
+C	GAME_CONTROL_BUTTON_ROLL_CCW	-	defs	integer = 0x200
+C	GAME_CONTROL_BUTTON_ROLL_CW	-	defs	integer = 0x400
+C	GAME_CONTROL_BUTTON_SELECT	-	defs	integer = 0x10
+C	GAME_CONTROL_BUTTON_SIT	-	defs	integer = 0x4
+C	GAME_CONTROL_BUTTON_SOUTH	-	defs	integer = 0x1
+C	GAME_CONTROL_BUTTON_START	-	defs	integer = 0x40
+C	GAME_CONTROL_BUTTON_STRAFE_LEFT	-	defs	integer = 0x2000
+C	GAME_CONTROL_BUTTON_STRAFE_RIGHT	-	defs	integer = 0x4000
+C	GAME_CONTROL_BUTTON_TOGGLE_ALT_ZOOM	-	defs	integer = 0x10
+C	GAME_CONTROL_BUTTON_TOGGLE_CURSOR	-	defs	integer = 0x10
+C	GAME_CONTROL_BUTTON_TOGGLE_FLYCAM	-	defs	integer = 0x100
+C	GAME_CONTROL_BUTTON_TOGGLE_FOLLOW	-	defs	integer = 0x40
+C	GAME_CONTROL_BUTTON_TOGGLE_MOUSELOOK	-	defs	integer = 0x40
+C	GAME_CONTROL_BUTTON_TOGGLE_SPEAK	-	defs	integer = 0x20
+C	GAME_CONTROL_BUTTON_TOUCHPAD	-	defs	integer = 0x100000
+C	GAME_CONTROL_BUTTON_TRUCK_LEFT	-	defs	integer = 0x2000
+C	GAME_CONTROL_BUTTON_TRUCK_RIGHT	-	defs	integer = 0x4000
+C	GAME_CONTROL_BUTTON_WEST	-	defs	integer = 0x4
+C	GAME_CONTROL_BUTTON_X	D	defs	integer = 0x4
+C	GAME_CONTROL_BUTTON_Y	D	defs	integer = 0x8
+C	GAME_CONTROL_BUTTON_ZOOM_IN	-	defs	integer = 0x8
+C	GAME_CONTROL_BUTTON_ZOOM_OUT	-	defs	integer = 0x1
+C	GAME_CONTROL_MODE_AVATAR	-	defs	integer = 0
+C	GAME_CONTROL_MODE_CAPTIVE	-	defs	integer = 3
+C	GAME_CONTROL_MODE_CURSOR	-	defs	integer = 4
+C	GAME_CONTROL_MODE_FLYCAM	-	defs	integer = 2
+C	GAME_CONTROL_MODE_MOUSELOOK	-	defs	integer = 1
+C	GCNP_RADIUS	-	defs	integer = 0
+C	GCNP_STATIC	-	defs	integer = 1
+C	GRAVITY_MULTIPLIER	-	defs	integer = 8
+C	HORIZONTAL	-	defs	integer = 1
+C	HTTP_ACCEPT	-	defs	integer = 8
+C	HTTP_BODY_MAXLENGTH	-	defs	integer = 2
+C	HTTP_BODY_TRUNCATED	-	defs	integer = 0
+C	HTTP_CUSTOM_HEADER	-	defs	integer = 5
+C	HTTP_EXTENDED_ERROR	-	defs	integer = 9
+C	HTTP_METHOD	-	defs	integer = 0
+C	HTTP_MIMETYPE	-	defs	integer = 1
+C	HTTP_PRAGMA_NO_CACHE	-	defs	integer = 6
+C	HTTP_USER_AGENT	-	defs	integer = 7
+C	HTTP_VERBOSE_THROTTLE	-	defs	integer = 4
+C	HTTP_VERIFY_CERT	-	defs	integer = 3
+C	IMG_USE_BAKED_AUX1	-	defs	string
+C	IMG_USE_BAKED_AUX2	-	defs	string
+C	IMG_USE_BAKED_AUX3	-	defs	string
+C	IMG_USE_BAKED_EYES	-	defs	string
+C	IMG_USE_BAKED_HAIR	-	defs	string
+C	IMG_USE_BAKED_HEAD	-	defs	string
+C	IMG_USE_BAKED_LEFTARM	-	defs	string
+C	IMG_USE_BAKED_LEFTLEG	-	defs	string
+C	IMG_USE_BAKED_LOWER	-	defs	string
+C	IMG_USE_BAKED_SKIRT	-	defs	string
+C	IMG_USE_BAKED_UPPER	-	defs	string
+C	INVENTORY_ALL	-	defs	integer = -1
+C	INVENTORY_ANIMATION	-	defs	integer = 20
+C	INVENTORY_BODYPART	-	defs	integer = 13
+C	INVENTORY_CLOTHING	-	defs	integer = 5
+C	INVENTORY_GESTURE	-	defs	integer = 21
+C	INVENTORY_LANDMARK	-	defs	integer = 3
+C	INVENTORY_MATERIAL	-	defs	integer = 57
+C	INVENTORY_NONE	-	defs	integer = -1
+C	INVENTORY_NOTECARD	-	defs	integer = 7
+C	INVENTORY_OBJECT	-	defs	integer = 6
+C	INVENTORY_SCRIPT	-	defs	integer = 10
+C	INVENTORY_SETTING	-	defs	integer = 56
+C	INVENTORY_SOUND	-	defs	integer = 1
+C	INVENTORY_TEXTURE	-	defs	integer = 0
+C	JSON_APPEND	-	defs	integer = -1
+C	JSON_ARRAY	-	defs	string
+C	JSON_DELETE	-	defs	string
+C	JSON_FALSE	-	defs	string
+C	JSON_INVALID	-	defs	string
+C	JSON_NULL	-	defs	string
+C	JSON_NUMBER	-	defs	string
+C	JSON_OBJECT	-	defs	string
+C	JSON_STRING	-	defs	string
+C	JSON_TRUE	-	defs	string
+C	KFM_CMD_PAUSE	-	defs	integer = 2
+C	KFM_CMD_PLAY	-	defs	integer = 0
+C	KFM_CMD_STOP	-	defs	integer = 1
+C	KFM_COMMAND	-	defs	integer = 0
+C	KFM_DATA	-	defs	integer = 2
+C	KFM_FORWARD	-	defs	integer = 0
+C	KFM_LOOP	-	defs	integer = 1
+C	KFM_MODE	-	defs	integer = 1
+C	KFM_PING_PONG	-	defs	integer = 2
+C	KFM_REVERSE	-	defs	integer = 3
+C	KFM_ROTATION	-	defs	integer = 1
+C	KFM_TRANSLATION	-	defs	integer = 2
+C	LAND_BRUSH_LARGE	-	defs	integer = 2
+C	LAND_BRUSH_MEDIUM	-	defs	integer = 1
+C	LAND_BRUSH_SMALL	-	defs	integer = 0
+C	LAND_LARGE_BRUSH	D	defs	integer = 3
+C	LAND_LEVEL	-	defs	integer = 0
+C	LAND_LOWER	-	defs	integer = 2
+C	LAND_MEDIUM_BRUSH	D	defs	integer = 2
+C	LAND_NOISE	-	defs	integer = 4
+C	LAND_RAISE	-	defs	integer = 1
+C	LAND_REVERT	-	defs	integer = 5
+C	LAND_SMALL_BRUSH	D	defs	integer = 1
+C	LAND_SMOOTH	-	defs	integer = 3
+C	LINKSETDATA_DELETE	-	defs	integer = 2
+C	LINKSETDATA_EMEMORY	-	defs	integer = 1
+C	LINKSETDATA_ENOKEY	-	defs	integer = 2
+C	LINKSETDATA_EPROTECTED	-	defs	integer = 3
+C	LINKSETDATA_MULTIDELETE	-	defs	integer = 3
+C	LINKSETDATA_NOTFOUND	-	defs	integer = 4
+C	LINKSETDATA_NOUPDATE	-	defs	integer = 5
+C	LINKSETDATA_OK	-	defs	integer = 0
+C	LINKSETDATA_RESET	-	defs	integer = 0
+C	LINKSETDATA_UPDATE	-	defs	integer = 1
+C	LINK_ALL_CHILDREN	-	defs	integer = -3
+C	LINK_ALL_OTHERS	-	defs	integer = -2
+C	LINK_ROOT	-	defs	integer = 1
+C	LINK_SET	-	defs	integer = -1
+C	LINK_THIS	-	defs	integer = -4
+C	LIST_STAT_GEOMETRIC_MEAN	-	defs	integer = 9
+C	LIST_STAT_MAX	-	defs	integer = 2
+C	LIST_STAT_MEAN	-	defs	integer = 3
+C	LIST_STAT_MEDIAN	-	defs	integer = 4
+C	LIST_STAT_MIN	-	defs	integer = 1
+C	LIST_STAT_NUM_COUNT	-	defs	integer = 8
+C	LIST_STAT_RANGE	-	defs	integer = 0
+C	LIST_STAT_STD_DEV	-	defs	integer = 5
+C	LIST_STAT_SUM	-	defs	integer = 6
+C	LIST_STAT_SUM_SQUARES	-	defs	integer = 7
+C	LOOP	-	defs	integer = 0x2
+C	MASK_BASE	-	defs	integer = 0
+C	MASK_COMBINED	-	defs	integer = 0x10
+C	MASK_EVERYONE	-	defs	integer = 3
+C	MASK_GROUP	-	defs	integer = 2
+C	MASK_NEXT	-	defs	integer = 4
+C	MASK_OWNER	-	defs	integer = 1
+C	NAK	-	defs	string
+C	NULL_KEY	-	defs	string
+C	OBJECT_ACCOUNT_LEVEL	-	defs	integer = 41
+C	OBJECT_ANIMATED_COUNT	-	defs	integer = 39
+C	OBJECT_ANIMATED_SLOTS_AVAILABLE	-	defs	integer = 40
+C	OBJECT_ATTACHED_POINT	-	defs	integer = 19
+C	OBJECT_ATTACHED_SLOTS_AVAILABLE	-	defs	integer = 35
+C	OBJECT_BODY_SHAPE_TYPE	-	defs	integer = 26
+C	OBJECT_CHARACTER_TIME	-	defs	integer = 17
+C	OBJECT_CLICK_ACTION	-	defs	integer = 28
+C	OBJECT_CREATION_TIME	-	defs	integer = 36
+C	OBJECT_CREATOR	-	defs	integer = 8
+C	OBJECT_DAMAGE	-	defs	integer = 51
+C	OBJECT_DAMAGE_TYPE	-	defs	integer = 52
+C	OBJECT_DESC	-	defs	integer = 2
+C	OBJECT_GROUP	-	defs	integer = 7
+C	OBJECT_GROUP_TAG	-	defs	integer = 33
+C	OBJECT_HEALTH	-	defs	integer = 50
+C	OBJECT_HOVER_HEIGHT	-	defs	integer = 25
+C	OBJECT_LAST_OWNER_ID	-	defs	integer = 27
+C	OBJECT_LINK_NUMBER	-	defs	integer = 46
+C	OBJECT_LOCKED	-	defs	integer = 55
+C	OBJECT_MASS	-	defs	integer = 43
+C	OBJECT_MATERIAL	-	defs	integer = 42
+C	OBJECT_NAME	-	defs	integer = 1
+C	OBJECT_OMEGA	-	defs	integer = 29
+C	OBJECT_OWNER	-	defs	integer = 6
+C	OBJECT_PATHFINDING_TYPE	-	defs	integer = 20
+C	OBJECT_PERMS	-	defs	integer = 53
+C	OBJECT_PERMS_COMBINED	-	defs	integer = 54
+C	OBJECT_PHANTOM	-	defs	integer = 22
+C	OBJECT_PHYSICS	-	defs	integer = 21
+C	OBJECT_PHYSICS_COST	-	defs	integer = 16
+C	OBJECT_POS	-	defs	integer = 3
+C	OBJECT_PRIM_COUNT	-	defs	integer = 30
+C	OBJECT_PRIM_EQUIVALENCE	-	defs	integer = 13
+C	OBJECT_RENDER_WEIGHT	-	defs	integer = 24
+C	OBJECT_RETURN_PARCEL	-	defs	integer = 1
+C	OBJECT_RETURN_PARCEL_OWNER	-	defs	integer = 2
+C	OBJECT_RETURN_REGION	-	defs	integer = 4
+C	OBJECT_REZZER_KEY	-	defs	integer = 32
+C	OBJECT_REZ_TIME	-	defs	integer = 45
+C	OBJECT_ROOT	-	defs	integer = 18
+C	OBJECT_ROT	-	defs	integer = 4
+C	OBJECT_RUNNING_SCRIPT_COUNT	-	defs	integer = 9
+C	OBJECT_SCALE	-	defs	integer = 47
+C	OBJECT_SCRIPT_MEMORY	-	defs	integer = 11
+C	OBJECT_SCRIPT_TIME	-	defs	integer = 12
+C	OBJECT_SELECT_COUNT	-	defs	integer = 37
+C	OBJECT_SERVER_COST	-	defs	integer = 14
+C	OBJECT_SIT_COUNT	-	defs	integer = 38
+C	OBJECT_STREAMING_COST	-	defs	integer = 15
+C	OBJECT_TEMP_ATTACHED	-	defs	integer = 34
+C	OBJECT_TEMP_ON_REZ	-	defs	integer = 23
+C	OBJECT_TEXT	-	defs	integer = 44
+C	OBJECT_TEXT_ALPHA	-	defs	integer = 49
+C	OBJECT_TEXT_COLOR	-	defs	integer = 48
+C	OBJECT_TOTAL_INVENTORY_COUNT	-	defs	integer = 31
+C	OBJECT_TOTAL_SCRIPT_COUNT	-	defs	integer = 10
+C	OBJECT_UNKNOWN_DETAIL	-	defs	integer = -1
+C	OBJECT_VELOCITY	-	defs	integer = 5
+C	OBJECT_VOLUME_DETECT	-	defs	integer = 56
+C	OPT_AVATAR	-	defs	integer = 1
+C	OPT_CHARACTER	-	defs	integer = 2
+C	OPT_EXCLUSION_VOLUME	-	defs	integer = 6
+C	OPT_LEGACY_LINKSET	-	defs	integer = 0
+C	OPT_MATERIAL_VOLUME	-	defs	integer = 5
+C	OPT_OTHER	-	defs	integer = -1
+C	OPT_STATIC_OBSTACLE	-	defs	integer = 4
+C	OPT_WALKABLE	-	defs	integer = 3
+C	OVERRIDE_GLTF_BASE_ALPHA	-	defs	integer = 2
+C	OVERRIDE_GLTF_BASE_ALPHA_MASK	-	defs	integer = 4
+C	OVERRIDE_GLTF_BASE_ALPHA_MODE	-	defs	integer = 3
+C	OVERRIDE_GLTF_BASE_COLOR_FACTOR	-	defs	integer = 1
+C	OVERRIDE_GLTF_BASE_DOUBLE_SIDED	-	defs	integer = 5
+C	OVERRIDE_GLTF_EMISSIVE_FACTOR	-	defs	integer = 8
+C	OVERRIDE_GLTF_METALLIC_FACTOR	-	defs	integer = 6
+C	OVERRIDE_GLTF_ROUGHNESS_FACTOR	-	defs	integer = 7
+C	PARCEL_COUNT_GROUP	-	defs	integer = 2
+C	PARCEL_COUNT_OTHER	-	defs	integer = 3
+C	PARCEL_COUNT_OWNER	-	defs	integer = 1
+C	PARCEL_COUNT_SELECTED	-	defs	integer = 4
+C	PARCEL_COUNT_TEMP	-	defs	integer = 5
+C	PARCEL_COUNT_TOTAL	-	defs	integer = 0
+C	PARCEL_DETAILS_AREA	-	defs	integer = 4
+C	PARCEL_DETAILS_DESC	-	defs	integer = 1
+C	PARCEL_DETAILS_FLAGS	-	defs	integer = 12
+C	PARCEL_DETAILS_GROUP	-	defs	integer = 3
+C	PARCEL_DETAILS_ID	-	defs	integer = 5
+C	PARCEL_DETAILS_LANDING_LOOKAT	-	defs	integer = 10
+C	PARCEL_DETAILS_LANDING_POINT	-	defs	integer = 9
+C	PARCEL_DETAILS_NAME	-	defs	integer = 0
+C	PARCEL_DETAILS_OWNER	-	defs	integer = 2
+C	PARCEL_DETAILS_PRIM_CAPACITY	-	defs	integer = 7
+C	PARCEL_DETAILS_PRIM_USED	-	defs	integer = 8
+C	PARCEL_DETAILS_SCRIPT_DANGER	-	defs	integer = 13
+C	PARCEL_DETAILS_SEE_AVATARS	-	defs	integer = 6
+C	PARCEL_DETAILS_TP_ROUTING	-	defs	integer = 11
+C	PARCEL_FLAG_ALLOW_ALL_OBJECT_ENTRY	-	defs	integer = 0x08000000
+C	PARCEL_FLAG_ALLOW_CREATE_GROUP_OBJECTS	-	defs	integer = 0x4000000
+C	PARCEL_FLAG_ALLOW_CREATE_OBJECTS	-	defs	integer = 0x40
+C	PARCEL_FLAG_ALLOW_DAMAGE	-	defs	integer = 0x20
+C	PARCEL_FLAG_ALLOW_FLY	-	defs	integer = 0x1
+C	PARCEL_FLAG_ALLOW_GROUP_OBJECT_ENTRY	-	defs	integer = 0x10000000
+C	PARCEL_FLAG_ALLOW_GROUP_SCRIPTS	-	defs	integer = 0x2000000
+C	PARCEL_FLAG_ALLOW_LANDMARK	-	defs	integer = 0x8
+C	PARCEL_FLAG_ALLOW_SCRIPTS	-	defs	integer = 0x2
+C	PARCEL_FLAG_ALLOW_TERRAFORM	-	defs	integer = 0x10
+C	PARCEL_FLAG_LOCAL_SOUND_ONLY	-	defs	integer = 0x8000
+C	PARCEL_FLAG_RESTRICT_PUSHOBJECT	-	defs	integer = 0x200000
+C	PARCEL_FLAG_USE_ACCESS_GROUP	-	defs	integer = 0x100
+C	PARCEL_FLAG_USE_ACCESS_LIST	-	defs	integer = 0x200
+C	PARCEL_FLAG_USE_BAN_LIST	-	defs	integer = 0x400
+C	PARCEL_FLAG_USE_LAND_PASS_LIST	-	defs	integer = 0x800
+C	PARCEL_MEDIA_COMMAND_AGENT	-	defs	integer = 7
+C	PARCEL_MEDIA_COMMAND_AUTO_ALIGN	-	defs	integer = 9
+C	PARCEL_MEDIA_COMMAND_DESC	-	defs	integer = 12
+C	PARCEL_MEDIA_COMMAND_LOOP	-	defs	integer = 3
+C	PARCEL_MEDIA_COMMAND_LOOP_SET	-	defs	integer = 13
+C	PARCEL_MEDIA_COMMAND_PAUSE	-	defs	integer = 1
+C	PARCEL_MEDIA_COMMAND_PLAY	-	defs	integer = 2
+C	PARCEL_MEDIA_COMMAND_SIZE	-	defs	integer = 11
+C	PARCEL_MEDIA_COMMAND_STOP	-	defs	integer = 0
+C	PARCEL_MEDIA_COMMAND_TEXTURE	-	defs	integer = 4
+C	PARCEL_MEDIA_COMMAND_TIME	-	defs	integer = 6
+C	PARCEL_MEDIA_COMMAND_TYPE	-	defs	integer = 10
+C	PARCEL_MEDIA_COMMAND_UNLOAD	-	defs	integer = 8
+C	PARCEL_MEDIA_COMMAND_URL	-	defs	integer = 5
+C	PARCEL_SALE_AGENT	-	defs	integer = 2
+C	PARCEL_SALE_ERROR_BAD_PARAMS	-	defs	integer = 5
+C	PARCEL_SALE_ERROR_INVALID_PRICE	-	defs	integer = 4
+C	PARCEL_SALE_ERROR_IN_ESCROW	-	defs	integer = 3
+C	PARCEL_SALE_ERROR_NO_PARCEL	-	defs	integer = 1
+C	PARCEL_SALE_ERROR_NO_PERMISSIONS	-	defs	integer = 2
+C	PARCEL_SALE_OBJECTS	-	defs	integer = 3
+C	PARCEL_SALE_OK	-	defs	integer = 0
+C	PARCEL_SALE_PRICE	-	defs	integer = 1
+C	PASSIVE	-	defs	integer = 0x4
+C	PASS_ALWAYS	-	defs	integer = 1
+C	PASS_IF_NOT_HANDLED	-	defs	integer = 0
+C	PASS_NEVER	-	defs	integer = 2
+C	PATROL_PAUSE_AT_WAYPOINTS	-	defs	integer = 0
+C	PAYMENT_INFO_ON_FILE	-	defs	integer = 1
+C	PAYMENT_INFO_USED	-	defs	integer = 2
+C	PAY_DEFAULT	-	defs	integer = -2
+C	PAY_HIDE	-	defs	integer = -1
+C	PERMISSION_ATTACH	-	defs	integer = 0x00020
+C	PERMISSION_CHANGE_JOINTS	D	defs	integer = 0x00100
+C	PERMISSION_CHANGE_LINKS	-	defs	integer = 0x00080
+C	PERMISSION_CHANGE_PERMISSIONS	D	defs	integer = 0x00200
+C	PERMISSION_CONTROL_CAMERA	-	defs	integer = 0x00800
+C	PERMISSION_DEBIT	-	defs	integer = 0x00002
+C	PERMISSION_GAME_CONTROL	-	defs	integer = 0x100000
+C	PERMISSION_OVERRIDE_ANIMATIONS	-	defs	integer = 0x08000
+C	PERMISSION_PRIVILEGED_LAND_ACCESS	-	defs	integer = 0x80000
+C	PERMISSION_RELEASE_OWNERSHIP	D	defs	integer = 0x00040
+C	PERMISSION_REMAP_CONTROLS	D	defs	integer = 0x00008
+C	PERMISSION_RETURN_OBJECTS	-	defs	integer = 0x10000
+C	PERMISSION_SILENT_ESTATE_MANAGEMENT	-	defs	integer = 0x04000
+C	PERMISSION_TAKE_CONTROLS	-	defs	integer = 0x00004
+C	PERMISSION_TELEPORT	-	defs	integer = 0x01000
+C	PERMISSION_TRACK_CAMERA	-	defs	integer = 0x00400
+C	PERMISSION_TRIGGER_ANIMATION	-	defs	integer = 0x00010
+C	PERM_ALL	-	defs	integer = 0x7FFFFFFF
+C	PERM_COPY	-	defs	integer = 0x8000
+C	PERM_MODIFY	-	defs	integer = 0x4000
+C	PERM_MOVE	-	defs	integer = 0x80000
+C	PERM_TRANSFER	-	defs	integer = 0x2000
+C	PI	-	defs	float = 3.14159265
+C	PING_PONG	-	defs	integer = 0x8
+C	PI_BY_TWO	-	defs	float = 1.57079633
+C	PRIM_ALLOW_UNSIT	-	defs	integer = 39
+C	PRIM_ALPHA_MODE	-	defs	integer = 38
+C	PRIM_ALPHA_MODE_BLEND	-	defs	integer = 1
+C	PRIM_ALPHA_MODE_EMISSIVE	-	defs	integer = 3
+C	PRIM_ALPHA_MODE_MASK	-	defs	integer = 2
+C	PRIM_ALPHA_MODE_NONE	-	defs	integer = 0
+C	PRIM_BUMP_BARK	-	defs	integer = 4
+C	PRIM_BUMP_BLOBS	-	defs	integer = 12
+C	PRIM_BUMP_BRICKS	-	defs	integer = 5
+C	PRIM_BUMP_BRIGHT	-	defs	integer = 1
+C	PRIM_BUMP_CHECKER	-	defs	integer = 6
+C	PRIM_BUMP_CONCRETE	-	defs	integer = 7
+C	PRIM_BUMP_DARK	-	defs	integer = 2
+C	PRIM_BUMP_DISKS	-	defs	integer = 10
+C	PRIM_BUMP_GRAVEL	-	defs	integer = 11
+C	PRIM_BUMP_LARGETILE	-	defs	integer = 14
+C	PRIM_BUMP_NONE	-	defs	integer = 0
+C	PRIM_BUMP_SHINY	-	defs	integer = 19
+C	PRIM_BUMP_SIDING	-	defs	integer = 13
+C	PRIM_BUMP_STONE	-	defs	integer = 9
+C	PRIM_BUMP_STUCCO	-	defs	integer = 15
+C	PRIM_BUMP_SUCTION	-	defs	integer = 16
+C	PRIM_BUMP_TILE	-	defs	integer = 8
+C	PRIM_BUMP_WEAVE	-	defs	integer = 17
+C	PRIM_BUMP_WOOD	-	defs	integer = 3
+C	PRIM_CAST_SHADOWS	D	defs	integer = 24
+C	PRIM_CLICK_ACTION	-	defs	integer = 43
+C	PRIM_COLLISION_SOUND	-	defs	integer = 53
+C	PRIM_COLOR	-	defs	integer = 18
+C	PRIM_DAMAGE	-	defs	integer = 51
+C	PRIM_DESC	-	defs	integer = 28
+C	PRIM_FLEXIBLE	-	defs	integer = 21
+C	PRIM_FULLBRIGHT	-	defs	integer = 20
+C	PRIM_GLOW	-	defs	integer = 25
+C	PRIM_GLTF_ALPHA_MODE_BLEND	-	defs	integer = 1
+C	PRIM_GLTF_ALPHA_MODE_MASK	-	defs	integer = 2
+C	PRIM_GLTF_ALPHA_MODE_OPAQUE	-	defs	integer = 0
+C	PRIM_GLTF_BASE_COLOR	-	defs	integer = 48
+C	PRIM_GLTF_EMISSIVE	-	defs	integer = 46
+C	PRIM_GLTF_METALLIC_ROUGHNESS	-	defs	integer = 47
+C	PRIM_GLTF_NORMAL	-	defs	integer = 45
+C	PRIM_HEALTH	-	defs	integer = 52
+C	PRIM_HOLE_CIRCLE	-	defs	integer = 0x10
+C	PRIM_HOLE_DEFAULT	-	defs	integer = 0x00
+C	PRIM_HOLE_SQUARE	-	defs	integer = 0x20
+C	PRIM_HOLE_TRIANGLE	-	defs	integer = 0x30
+C	PRIM_LINK_TARGET	-	defs	integer = 34
+C	PRIM_MATERIAL	-	defs	integer = 2
+C	PRIM_MATERIAL_FLESH	-	defs	integer = 4
+C	PRIM_MATERIAL_GLASS	-	defs	integer = 2
+C	PRIM_MATERIAL_LIGHT	D	defs	integer = 7
+C	PRIM_MATERIAL_METAL	-	defs	integer = 1
+C	PRIM_MATERIAL_PLASTIC	-	defs	integer = 5
+C	PRIM_MATERIAL_RUBBER	-	defs	integer = 6
+C	PRIM_MATERIAL_STONE	-	defs	integer = 0
+C	PRIM_MATERIAL_WOOD	-	defs	integer = 3
+C	PRIM_MEDIA_ALT_IMAGE_ENABLE	-	defs	integer = 0
+C	PRIM_MEDIA_AUTO_LOOP	-	defs	integer = 4
+C	PRIM_MEDIA_AUTO_PLAY	-	defs	integer = 5
+C	PRIM_MEDIA_AUTO_SCALE	-	defs	integer = 6
+C	PRIM_MEDIA_AUTO_ZOOM	-	defs	integer = 7
+C	PRIM_MEDIA_CONTROLS	-	defs	integer = 1
+C	PRIM_MEDIA_CONTROLS_MINI	-	defs	integer = 1
+C	PRIM_MEDIA_CONTROLS_STANDARD	-	defs	integer = 0
+C	PRIM_MEDIA_CURRENT_URL	-	defs	integer = 2
+C	PRIM_MEDIA_FIRST_CLICK_INTERACT	-	defs	integer = 8
+C	PRIM_MEDIA_HEIGHT_PIXELS	-	defs	integer = 10
+C	PRIM_MEDIA_HOME_URL	-	defs	integer = 3
+C	PRIM_MEDIA_MAX_HEIGHT_PIXELS	-	defs	integer = 2048
+C	PRIM_MEDIA_MAX_URL_LENGTH	-	defs	integer = 1024
+C	PRIM_MEDIA_MAX_WHITELIST_COUNT	-	defs	integer = 64
+C	PRIM_MEDIA_MAX_WHITELIST_SIZE	-	defs	integer = 1024
+C	PRIM_MEDIA_MAX_WIDTH_PIXELS	-	defs	integer = 2048
+C	PRIM_MEDIA_PARAM_MAX	-	defs	integer = 14
+C	PRIM_MEDIA_PERMS_CONTROL	-	defs	integer = 14
+C	PRIM_MEDIA_PERMS_INTERACT	-	defs	integer = 13
+C	PRIM_MEDIA_PERM_ANYONE	-	defs	integer = 4
+C	PRIM_MEDIA_PERM_GROUP	-	defs	integer = 2
+C	PRIM_MEDIA_PERM_NONE	-	defs	integer = 0
+C	PRIM_MEDIA_PERM_OWNER	-	defs	integer = 1
+C	PRIM_MEDIA_WHITELIST	-	defs	integer = 12
+C	PRIM_MEDIA_WHITELIST_ENABLE	-	defs	integer = 11
+C	PRIM_MEDIA_WIDTH_PIXELS	-	defs	integer = 9
+C	PRIM_NAME	-	defs	integer = 27
+C	PRIM_NORMAL	-	defs	integer = 37
+C	PRIM_OMEGA	-	defs	integer = 32
+C	PRIM_PHANTOM	-	defs	integer = 5
+C	PRIM_PHYSICS	-	defs	integer = 3
+C	PRIM_PHYSICS_SHAPE_CONVEX	-	defs	integer = 2
+C	PRIM_PHYSICS_SHAPE_NONE	-	defs	integer = 1
+C	PRIM_PHYSICS_SHAPE_PRIM	-	defs	integer = 0
+C	PRIM_PHYSICS_SHAPE_TYPE	-	defs	integer = 30
+C	PRIM_POINT_LIGHT	-	defs	integer = 23
+C	PRIM_POSITION	-	defs	integer = 6
+C	PRIM_POS_LOCAL	-	defs	integer = 33
+C	PRIM_PROJECTOR	-	defs	integer = 42
+C	PRIM_REFLECTION_PROBE	-	defs	integer = 44
+C	PRIM_REFLECTION_PROBE_BOX	-	defs	integer = 1
+C	PRIM_REFLECTION_PROBE_DYNAMIC	-	defs	integer = 2
+C	PRIM_REFLECTION_PROBE_MIRROR	-	defs	integer = 4
+C	PRIM_RENDER_MATERIAL	-	defs	integer = 49
+C	PRIM_ROTATION	-	defs	integer = 8
+C	PRIM_ROT_LOCAL	-	defs	integer = 29
+C	PRIM_SCRIPTED_SIT_ONLY	-	defs	integer = 40
+C	PRIM_SCULPT_FLAG_ANIMESH	-	defs	integer = 32
+C	PRIM_SCULPT_FLAG_INVERT	-	defs	integer = 64
+C	PRIM_SCULPT_FLAG_MIRROR	-	defs	integer = 128
+C	PRIM_SCULPT_TYPE_CYLINDER	-	defs	integer = 4
+C	PRIM_SCULPT_TYPE_MASK	-	defs	integer = 7
+C	PRIM_SCULPT_TYPE_MESH	-	defs	integer = 5
+C	PRIM_SCULPT_TYPE_PLANE	-	defs	integer = 3
+C	PRIM_SCULPT_TYPE_SPHERE	-	defs	integer = 1
+C	PRIM_SCULPT_TYPE_TORUS	-	defs	integer = 2
+C	PRIM_SHINY_HIGH	-	defs	integer = 3
+C	PRIM_SHINY_LOW	-	defs	integer = 1
+C	PRIM_SHINY_MEDIUM	-	defs	integer = 2
+C	PRIM_SHINY_NONE	-	defs	integer = 0
+C	PRIM_SIT_FLAGS	-	defs	integer = 50
+C	PRIM_SIT_TARGET	-	defs	integer = 41
+C	PRIM_SIZE	-	defs	integer = 7
+C	PRIM_SLICE	-	defs	integer = 35
+C	PRIM_SPECULAR	-	defs	integer = 36
+C	PRIM_TEMP_ON_REZ	-	defs	integer = 4
+C	PRIM_TEXGEN	-	defs	integer = 22
+C	PRIM_TEXGEN_DEFAULT	-	defs	integer = 0
+C	PRIM_TEXGEN_PLANAR	-	defs	integer = 1
+C	PRIM_TEXT	-	defs	integer = 26
+C	PRIM_TEXTURE	-	defs	integer = 17
+C	PRIM_TYPE	-	defs	integer = 9
+C	PRIM_TYPE_BOX	-	defs	integer = 0
+C	PRIM_TYPE_CYLINDER	-	defs	integer = 1
+C	PRIM_TYPE_PRISM	-	defs	integer = 2
+C	PRIM_TYPE_RING	-	defs	integer = 6
+C	PRIM_TYPE_SCULPT	-	defs	integer = 7
+C	PRIM_TYPE_SPHERE	-	defs	integer = 3
+C	PRIM_TYPE_TORUS	-	defs	integer = 4
+C	PRIM_TYPE_TUBE	-	defs	integer = 5
+C	PROFILE_NONE	-	defs	integer = 0
+C	PROFILE_SCRIPT_MEMORY	-	defs	integer = 1
+C	PSYS_PART_BF_DEST_COLOR	-	defs	integer = 2
+C	PSYS_PART_BF_ONE	-	defs	integer = 0
+C	PSYS_PART_BF_ONE_MINUS_DEST_COLOR	-	defs	integer = 4
+C	PSYS_PART_BF_ONE_MINUS_SOURCE_ALPHA	-	defs	integer = 9
+C	PSYS_PART_BF_ONE_MINUS_SOURCE_COLOR	-	defs	integer = 5
+C	PSYS_PART_BF_SOURCE_ALPHA	-	defs	integer = 7
+C	PSYS_PART_BF_SOURCE_COLOR	-	defs	integer = 3
+C	PSYS_PART_BF_ZERO	-	defs	integer = 1
+C	PSYS_PART_BLEND_FUNC_DEST	-	defs	integer = 25
+C	PSYS_PART_BLEND_FUNC_SOURCE	-	defs	integer = 24
+C	PSYS_PART_BOUNCE_MASK	-	defs	integer = 0x4
+C	PSYS_PART_EMISSIVE_MASK	-	defs	integer = 0x100
+C	PSYS_PART_END_ALPHA	-	defs	integer = 4
+C	PSYS_PART_END_COLOR	-	defs	integer = 3
+C	PSYS_PART_END_GLOW	-	defs	integer = 27
+C	PSYS_PART_END_SCALE	-	defs	integer = 6
+C	PSYS_PART_FLAGS	-	defs	integer = 0
+C	PSYS_PART_FOLLOW_SRC_MASK	-	defs	integer = 0x10
+C	PSYS_PART_FOLLOW_VELOCITY_MASK	-	defs	integer = 0x20
+C	PSYS_PART_INTERP_COLOR_MASK	-	defs	integer = 0x1
+C	PSYS_PART_INTERP_SCALE_MASK	-	defs	integer = 0x2
+C	PSYS_PART_MAX_AGE	-	defs	integer = 7
+C	PSYS_PART_RIBBON_MASK	-	defs	integer = 0x400
+C	PSYS_PART_START_ALPHA	-	defs	integer = 2
+C	PSYS_PART_START_COLOR	-	defs	integer = 1
+C	PSYS_PART_START_GLOW	-	defs	integer = 26
+C	PSYS_PART_START_SCALE	-	defs	integer = 5
+C	PSYS_PART_TARGET_LINEAR_MASK	-	defs	integer = 0x80
+C	PSYS_PART_TARGET_POS_MASK	-	defs	integer = 0x40
+C	PSYS_PART_WIND_MASK	-	defs	integer = 0x8
+C	PSYS_SRC_ACCEL	-	defs	integer = 8
+C	PSYS_SRC_ANGLE_BEGIN	-	defs	integer = 22
+C	PSYS_SRC_ANGLE_END	-	defs	integer = 23
+C	PSYS_SRC_BURST_PART_COUNT	-	defs	integer = 15
+C	PSYS_SRC_BURST_RADIUS	-	defs	integer = 16
+C	PSYS_SRC_BURST_RATE	-	defs	integer = 13
+C	PSYS_SRC_BURST_SPEED_MAX	-	defs	integer = 18
+C	PSYS_SRC_BURST_SPEED_MIN	-	defs	integer = 17
+C	PSYS_SRC_INNERANGLE	-	defs	integer = 10
+C	PSYS_SRC_MAX_AGE	-	defs	integer = 19
+C	PSYS_SRC_OMEGA	-	defs	integer = 21
+C	PSYS_SRC_OUTERANGLE	-	defs	integer = 11
+C	PSYS_SRC_PATTERN	-	defs	integer = 9
+C	PSYS_SRC_PATTERN_ANGLE	-	defs	integer = 0x04
+C	PSYS_SRC_PATTERN_ANGLE_CONE	-	defs	integer = 0x08
+C	PSYS_SRC_PATTERN_ANGLE_CONE_EMPTY	-	defs	integer = 0x10
+C	PSYS_SRC_PATTERN_DROP	-	defs	integer = 0x01
+C	PSYS_SRC_PATTERN_EXPLODE	-	defs	integer = 0x02
+C	PSYS_SRC_TARGET_KEY	-	defs	integer = 20
+C	PSYS_SRC_TEXTURE	-	defs	integer = 12
+C	PUBLIC_CHANNEL	-	defs	integer = 0
+C	PURSUIT_FUZZ_FACTOR	-	defs	integer = 3
+C	PURSUIT_GOAL_TOLERANCE	-	defs	integer = 5
+C	PURSUIT_INTERCEPT	-	defs	integer = 4
+C	PURSUIT_OFFSET	-	defs	integer = 1
+C	PU_EVADE_HIDDEN	-	defs	integer = 0x07
+C	PU_EVADE_SPOTTED	-	defs	integer = 0x08
+C	PU_FAILURE_DYNAMIC_PATHFINDING_DISABLED	-	defs	integer = 10
+C	PU_FAILURE_INVALID_GOAL	-	defs	integer = 0x03
+C	PU_FAILURE_INVALID_START	-	defs	integer = 0x02
+C	PU_FAILURE_NO_NAVMESH	-	defs	integer = 0x09
+C	PU_FAILURE_NO_VALID_DESTINATION	-	defs	integer = 0x06
+C	PU_FAILURE_OTHER	-	defs	integer = 1000000
+C	PU_FAILURE_PARCEL_UNREACHABLE	-	defs	integer = 11
+C	PU_FAILURE_TARGET_GONE	-	defs	integer = 0x05
+C	PU_FAILURE_UNREACHABLE	-	defs	integer = 0x04
+C	PU_GOAL_REACHED	-	defs	integer = 0x01
+C	PU_SLOWDOWN_DISTANCE_REACHED	-	defs	integer = 0x00
+C	RAD_TO_DEG	-	defs	float = 57.2957795
+C	RCERR_CAST_TIME_EXCEEDED	-	defs	integer = -3
+C	RCERR_SIM_PERF_LOW	-	defs	integer = -2
+C	RCERR_UNKNOWN	-	defs	integer = -1
+C	RC_DATA_FLAGS	-	defs	integer = 2
+C	RC_DETECT_PHANTOM	-	defs	integer = 1
+C	RC_GET_LINK_NUM	-	defs	integer = 4
+C	RC_GET_NORMAL	-	defs	integer = 1
+C	RC_GET_ROOT_KEY	-	defs	integer = 2
+C	RC_MAX_HITS	-	defs	integer = 3
+C	RC_REJECT_AGENTS	-	defs	integer = 1
+C	RC_REJECT_LAND	-	defs	integer = 8
+C	RC_REJECT_NONPHYSICAL	-	defs	integer = 4
+C	RC_REJECT_PHYSICAL	-	defs	integer = 2
+C	RC_REJECT_TYPES	-	defs	integer = 0
+C	REGION_FLAG_ALLOW_DAMAGE	-	defs	integer = 0x1
+C	REGION_FLAG_ALLOW_DIRECT_TELEPORT	-	defs	integer = 0x100000
+C	REGION_FLAG_BLOCK_FLY	-	defs	integer = 0x80000
+C	REGION_FLAG_BLOCK_FLYOVER	-	defs	integer = 0x8000000
+C	REGION_FLAG_BLOCK_TERRAFORM	-	defs	integer = 0x40
+C	REGION_FLAG_DISABLE_COLLISIONS	-	defs	integer = 0x1000
+C	REGION_FLAG_DISABLE_PHYSICS	-	defs	integer = 0x4000
+C	REGION_FLAG_FIXED_SUN	-	defs	integer = 0x10
+C	REGION_FLAG_RESTRICT_PUSHOBJECT	-	defs	integer = 0x400000
+C	REGION_FLAG_SANDBOX	-	defs	integer = 0x100
+C	REMOTE_DATA_CHANNEL	D	defs	integer = 1
+C	REMOTE_DATA_REPLY	D	defs	integer = 3
+C	REMOTE_DATA_REQUEST	D	defs	integer = 2
+C	REQUIRE_LINE_OF_SIGHT	-	defs	integer = 2
+C	RESTITUTION	-	defs	integer = 4
+C	REVERSE	-	defs	integer = 0x4
+C	REZ_ACCEL	-	defs	integer = 5
+C	REZ_DAMAGE	-	defs	integer = 8
+C	REZ_DAMAGE_TYPE	-	defs	integer = 12
+C	REZ_FLAGS	-	defs	integer = 1
+C	REZ_FLAG_BLOCK_GRAB_OBJECT	-	defs	integer = 0x0080
+C	REZ_FLAG_DIE_ON_COLLIDE	-	defs	integer = 0x0008
+C	REZ_FLAG_DIE_ON_NOENTRY	-	defs	integer = 0x0010
+C	REZ_FLAG_DIE_ON_NO_REZZER	-	defs	integer = 0x0100
+C	REZ_FLAG_NO_COLLIDE_FAMILY	-	defs	integer = 0x0040
+C	REZ_FLAG_NO_COLLIDE_OWNER	-	defs	integer = 0x0020
+C	REZ_FLAG_PHANTOM	-	defs	integer = 0x0004
+C	REZ_FLAG_PHYSICAL	-	defs	integer = 0x0002
+C	REZ_FLAG_TEMP	-	defs	integer = 0x0001
+C	REZ_LOCK_AXES	-	defs	integer = 11
+C	REZ_OMEGA	-	defs	integer = 7
+C	REZ_PARAM	-	defs	integer = 0
+C	REZ_PARAM_STRING	-	defs	integer = 13
+C	REZ_POS	-	defs	integer = 2
+C	REZ_ROT	-	defs	integer = 3
+C	REZ_SOUND	-	defs	integer = 9
+C	REZ_SOUND_COLLIDE	-	defs	integer = 10
+C	REZ_VEL	-	defs	integer = 4
+C	ROTATE	-	defs	integer = 0x20
+C	SCALE	-	defs	integer = 0x40
+C	SCRIPTED	-	defs	integer = 0x8
+C	SIM_STAT_ACTIVE_SCRIPT_COUNT	-	defs	integer = 12
+C	SIM_STAT_AGENT_COUNT	-	defs	integer = 10
+C	SIM_STAT_AGENT_MS	-	defs	integer = 7
+C	SIM_STAT_AGENT_UPDATES	-	defs	integer = 2
+C	SIM_STAT_AI_MS	-	defs	integer = 26
+C	SIM_STAT_ASSET_DOWNLOADS	-	defs	integer = 15
+C	SIM_STAT_ASSET_UPLOADS	-	defs	integer = 16
+C	SIM_STAT_CHILD_AGENT_COUNT	-	defs	integer = 11
+C	SIM_STAT_FRAME_MS	-	defs	integer = 3
+C	SIM_STAT_IMAGE_MS	-	defs	integer = 8
+C	SIM_STAT_IO_PUMP_MS	-	defs	integer = 24
+C	SIM_STAT_NET_MS	-	defs	integer = 4
+C	SIM_STAT_OTHER_MS	-	defs	integer = 5
+C	SIM_STAT_PACKETS_IN	-	defs	integer = 13
+C	SIM_STAT_PACKETS_OUT	-	defs	integer = 14
+C	SIM_STAT_PCT_CHARS_STEPPED	-	defs	integer = 0
+C	SIM_STAT_PHYSICS_FPS	-	defs	integer = 1
+C	SIM_STAT_PHYSICS_MS	-	defs	integer = 6
+C	SIM_STAT_PHYSICS_OTHER_MS	-	defs	integer = 20
+C	SIM_STAT_PHYSICS_SHAPE_MS	-	defs	integer = 19
+C	SIM_STAT_PHYSICS_STEP_MS	-	defs	integer = 18
+C	SIM_STAT_SCRIPT_EPS	-	defs	integer = 21
+C	SIM_STAT_SCRIPT_MS	-	defs	integer = 9
+C	SIM_STAT_SCRIPT_RUN_PCT	-	defs	integer = 25
+C	SIM_STAT_SLEEP_MS	-	defs	integer = 23
+C	SIM_STAT_SPARE_MS	-	defs	integer = 22
+C	SIM_STAT_UNACKED_BYTES	-	defs	integer = 17
+C	SIT_FLAG_ALLOW_UNSIT	-	defs	integer = 0x0002
+C	SIT_FLAG_NO_COLLIDE	-	defs	integer = 0x0010
+C	SIT_FLAG_NO_DAMAGE	-	defs	integer = 0x0020
+C	SIT_FLAG_SCRIPTED_ONLY	-	defs	integer = 0x0004
+C	SIT_FLAG_SIT_TARGET	-	defs	integer = 0x0001
+C	SIT_INVALID_AGENT	-	defs	integer = -4
+C	SIT_INVALID_LINK	-	defs	integer = -5
+C	SIT_INVALID_OBJECT	-	defs	integer = -7
+C	SIT_NOT_EXPERIENCE	-	defs	integer = -1
+C	SIT_NO_ACCESS	-	defs	integer = -6
+C	SIT_NO_EXPERIENCE_PERMISSION	-	defs	integer = -2
+C	SIT_NO_SIT_TARGET	-	defs	integer = -3
+C	SIT_OK	-	defs	integer = 1
+C	SKY_AMBIENT	-	defs	integer = 0
+C	SKY_AMBIENT_SKY_SATURATION	-	defs	integer = 25
+C	SKY_BLUE	-	defs	integer = 22
+C	SKY_CLOUDS	-	defs	integer = 2
+C	SKY_CLOUD_TEXTURE	-	defs	integer = 19
+C	SKY_COLORGRADE_LUT	-	defs	integer = 33
+C	SKY_DOME	-	defs	integer = 4
+C	SKY_GAMMA	-	defs	integer = 5
+C	SKY_GLOW	-	defs	integer = 6
+C	SKY_HAZE	-	defs	integer = 23
+C	SKY_HDR_MAX	-	defs	integer = 28
+C	SKY_HDR_MIN	-	defs	integer = 29
+C	SKY_HDR_OFFSET	-	defs	integer = 27
+C	SKY_HDR_TONEMAPPER	-	defs	integer = 30
+C	SKY_HDR_TONEMAPPER_AMOUNT	-	defs	integer = 31
+C	SKY_LIGHT	-	defs	integer = 8
+C	SKY_MOON	-	defs	integer = 9
+C	SKY_MOON_TEXTURE	-	defs	integer = 20
+C	SKY_PLANET	-	defs	integer = 10
+C	SKY_REFLECTION_PROBE_AMBIANCE	-	defs	integer = 24
+C	SKY_REFRACTION	-	defs	integer = 11
+C	SKY_STAR_BRIGHTNESS	-	defs	integer = 13
+C	SKY_SUN	-	defs	integer = 14
+C	SKY_SUN_BRIGHTNESS	-	defs	integer = 26
+C	SKY_SUN_TEXTURE	-	defs	integer = 21
+C	SKY_TEXTURE_DEFAULTS	-	defs	integer = 1
+C	SKY_TONEMAPPER_ACES	-	defs	integer = 1
+C	SKY_TONEMAPPER_LUT	-	defs	integer = 2
+C	SKY_TONEMAPPER_PBR_NEUTRAL	-	defs	integer = 0
+C	SKY_TRACKS	-	defs	integer = 15
+C	SKY_VERSION	-	defs	integer = 32
+C	SMOOTH	-	defs	integer = 0x10
+C	SOUND_LOOP	-	defs	integer = 0x01
+C	SOUND_PLAY	-	defs	integer = 0x00
+C	SOUND_SYNC	-	defs	integer = 0x04
+C	SOUND_TRIGGER	-	defs	integer = 0x02
+C	SQRT2	-	defs	float = 1.41421356
+C	STATUS_BLOCK_GRAB	-	defs	integer = 0x40
+C	STATUS_BLOCK_GRAB_OBJECT	-	defs	integer = 0x400
+C	STATUS_BOUNDS_ERROR	-	defs	integer = 1002
+C	STATUS_CAST_SHADOWS	D	defs	integer = 0x200
+C	STATUS_DIE_AT_EDGE	-	defs	integer = 0x80
+C	STATUS_DIE_AT_NO_ENTRY	-	defs	integer = 0x800
+C	STATUS_DIE_ON_NO_REZZER	-	defs	integer = 0x1000
+C	STATUS_INTERNAL_ERROR	-	defs	integer = 1999
+C	STATUS_MALFORMED_PARAMS	-	defs	integer = 1000
+C	STATUS_NOT_FOUND	-	defs	integer = 1003
+C	STATUS_NOT_SUPPORTED	-	defs	integer = 1004
+C	STATUS_OK	-	defs	integer = 0
+C	STATUS_PHANTOM	-	defs	integer = 0x10
+C	STATUS_PHYSICS	-	defs	integer = 0x1
+C	STATUS_RETURN_AT_EDGE	-	defs	integer = 0x100
+C	STATUS_ROTATE_X	-	defs	integer = 0x2
+C	STATUS_ROTATE_Y	-	defs	integer = 0x4
+C	STATUS_ROTATE_Z	-	defs	integer = 0x8
+C	STATUS_SANDBOX	-	defs	integer = 0x20
+C	STATUS_TYPE_MISMATCH	-	defs	integer = 1001
+C	STATUS_WHITELIST_FAILED	-	defs	integer = 2001
+C	STRING_TRIM	-	defs	integer = 0x03
+C	STRING_TRIM_HEAD	-	defs	integer = 0x01
+C	STRING_TRIM_TAIL	-	defs	integer = 0x02
+C	TARGETED_EMAIL_OBJECT_OWNER	-	defs	integer = 0x02
+C	TARGETED_EMAIL_ROOT_CREATOR	-	defs	integer = 0x01
+C	TERRAIN_DETAIL_1	-	defs	integer = 0
+C	TERRAIN_DETAIL_2	-	defs	integer = 1
+C	TERRAIN_DETAIL_3	-	defs	integer = 2
+C	TERRAIN_DETAIL_4	-	defs	integer = 3
+C	TERRAIN_HEIGHT_RANGE_NE	-	defs	integer = 7
+C	TERRAIN_HEIGHT_RANGE_NW	-	defs	integer = 6
+C	TERRAIN_HEIGHT_RANGE_SE	-	defs	integer = 5
+C	TERRAIN_HEIGHT_RANGE_SW	-	defs	integer = 4
+C	TERRAIN_PBR_OFFSET_1	-	defs	integer = 16
+C	TERRAIN_PBR_OFFSET_2	-	defs	integer = 17
+C	TERRAIN_PBR_OFFSET_3	-	defs	integer = 18
+C	TERRAIN_PBR_OFFSET_4	-	defs	integer = 19
+C	TERRAIN_PBR_ROTATION_1	-	defs	integer = 12
+C	TERRAIN_PBR_ROTATION_2	-	defs	integer = 13
+C	TERRAIN_PBR_ROTATION_3	-	defs	integer = 14
+C	TERRAIN_PBR_ROTATION_4	-	defs	integer = 15
+C	TERRAIN_PBR_SCALE_1	-	defs	integer = 8
+C	TERRAIN_PBR_SCALE_2	-	defs	integer = 9
+C	TERRAIN_PBR_SCALE_3	-	defs	integer = 10
+C	TERRAIN_PBR_SCALE_4	-	defs	integer = 11
+C	TEXTURE_BLANK	-	defs	string
+C	TEXTURE_DEFAULT	-	defs	string
+C	TEXTURE_MEDIA	-	defs	string
+C	TEXTURE_PLYWOOD	-	defs	string
+C	TEXTURE_TRANSPARENT	-	defs	string
+C	TOUCH_INVALID_FACE	-	defs	integer = -1
+C	TOUCH_INVALID_TEXCOORD	-	defs	vector = <-1.0, -1.0, 0.0>
+C	TOUCH_INVALID_VECTOR	-	defs	vector = <0.0, 0.0, 0.0>
+C	TP_ROUTING_BLOCKED	-	defs	integer = 0
+C	TP_ROUTING_FREE	-	defs	integer = 2
+C	TP_ROUTING_LANDINGP	-	defs	integer = 1
+C	TRANSFER_BAD_OPTS	-	defs	integer = -1
+C	TRANSFER_BAD_ROOT	-	defs	integer = -5
+C	TRANSFER_DEST	-	defs	integer = 0
+C	TRANSFER_FLAGS	-	defs	integer = 1
+C	TRANSFER_FLAG_COPY	-	defs	integer = 0x0004
+C	TRANSFER_FLAG_RESERVED	-	defs	integer = 0x0001
+C	TRANSFER_FLAG_TAKE	-	defs	integer = 0x0002
+C	TRANSFER_NO_ATTACHMENT	-	defs	integer = -7
+C	TRANSFER_NO_ITEMS	-	defs	integer = -4
+C	TRANSFER_NO_PERMS	-	defs	integer = -6
+C	TRANSFER_NO_TARGET	-	defs	integer = -2
+C	TRANSFER_OK	-	defs	integer = 0
+C	TRANSFER_THROTTLE	-	defs	integer = -3
+C	TRAVERSAL_TYPE	-	defs	integer = 7
+C	TRAVERSAL_TYPE_FAST	-	defs	integer = 1
+C	TRAVERSAL_TYPE_NONE	-	defs	integer = 2
+C	TRAVERSAL_TYPE_SLOW	-	defs	integer = 0
+C	TRUE	-	defs	integer = 1
+C	TWO_PI	-	defs	float = 6.28318530
+C	TYPE_FLOAT	-	defs	integer = 2
+C	TYPE_INTEGER	-	defs	integer = 1
+C	TYPE_INVALID	-	defs	integer = 0
+C	TYPE_KEY	-	defs	integer = 4
+C	TYPE_ROTATION	-	defs	integer = 6
+C	TYPE_STRING	-	defs	integer = 3
+C	TYPE_VECTOR	-	defs	integer = 5
+C	URL_REQUEST_DENIED	-	defs	string
+C	URL_REQUEST_GRANTED	-	defs	string
+C	VEHICLE_ANGULAR_DEFLECTION_EFFICIENCY	-	defs	integer = 32
+C	VEHICLE_ANGULAR_DEFLECTION_TIMESCALE	-	defs	integer = 33
+C	VEHICLE_ANGULAR_FRICTION_TIMESCALE	-	defs	integer = 17
+C	VEHICLE_ANGULAR_MOTOR_DECAY_TIMESCALE	-	defs	integer = 35
+C	VEHICLE_ANGULAR_MOTOR_DIRECTION	-	defs	integer = 19
+C	VEHICLE_ANGULAR_MOTOR_TIMESCALE	-	defs	integer = 34
+C	VEHICLE_BANKING_EFFICIENCY	-	defs	integer = 38
+C	VEHICLE_BANKING_MIX	-	defs	integer = 39
+C	VEHICLE_BANKING_TIMESCALE	-	defs	integer = 40
+C	VEHICLE_BUOYANCY	-	defs	integer = 27
+C	VEHICLE_FLAG_BLOCK_INTERFERENCE	-	defs	integer = 0x400
+C	VEHICLE_FLAG_CAMERA_DECOUPLED	-	defs	integer = 0x200
+C	VEHICLE_FLAG_HOVER_GLOBAL_HEIGHT	-	defs	integer = 0x10
+C	VEHICLE_FLAG_HOVER_TERRAIN_ONLY	-	defs	integer = 0x8
+C	VEHICLE_FLAG_HOVER_UP_ONLY	-	defs	integer = 0x20
+C	VEHICLE_FLAG_HOVER_WATER_ONLY	-	defs	integer = 0x4
+C	VEHICLE_FLAG_LIMIT_MOTOR_UP	-	defs	integer = 0x40
+C	VEHICLE_FLAG_LIMIT_ROLL_ONLY	-	defs	integer = 0x2
+C	VEHICLE_FLAG_MOUSELOOK_BANK	-	defs	integer = 0x100
+C	VEHICLE_FLAG_MOUSELOOK_STEER	-	defs	integer = 0x80
+C	VEHICLE_FLAG_NO_DEFLECTION_UP	-	defs	integer = 0x1
+C	VEHICLE_FLAG_NO_FLY_UP	D	defs	integer = 0x1
+C	VEHICLE_HOVER_EFFICIENCY	-	defs	integer = 25
+C	VEHICLE_HOVER_HEIGHT	-	defs	integer = 24
+C	VEHICLE_HOVER_TIMESCALE	-	defs	integer = 26
+C	VEHICLE_LINEAR_DEFLECTION_EFFICIENCY	-	defs	integer = 28
+C	VEHICLE_LINEAR_DEFLECTION_TIMESCALE	-	defs	integer = 29
+C	VEHICLE_LINEAR_FRICTION_TIMESCALE	-	defs	integer = 16
+C	VEHICLE_LINEAR_MOTOR_DECAY_TIMESCALE	-	defs	integer = 31
+C	VEHICLE_LINEAR_MOTOR_DIRECTION	-	defs	integer = 18
+C	VEHICLE_LINEAR_MOTOR_OFFSET	-	defs	integer = 20
+C	VEHICLE_LINEAR_MOTOR_TIMESCALE	-	defs	integer = 30
+C	VEHICLE_REFERENCE_FRAME	-	defs	integer = 44
+C	VEHICLE_TYPE_AIRPLANE	-	defs	integer = 4
+C	VEHICLE_TYPE_BALLOON	-	defs	integer = 5
+C	VEHICLE_TYPE_BOAT	-	defs	integer = 3
+C	VEHICLE_TYPE_CAR	-	defs	integer = 2
+C	VEHICLE_TYPE_NONE	-	defs	integer = 0
+C	VEHICLE_TYPE_SLED	-	defs	integer = 1
+C	VEHICLE_VERTICAL_ATTRACTION_EFFICIENCY	-	defs	integer = 36
+C	VEHICLE_VERTICAL_ATTRACTION_TIMESCALE	-	defs	integer = 37
+C	VERTICAL	-	defs	integer = 0
+C	WANDER_PAUSE_AT_WAYPOINTS	-	defs	integer = 0
+C	WATER_BLUR_MULTIPLIER	-	defs	integer = 100
+C	WATER_FOG	-	defs	integer = 101
+C	WATER_FRESNEL	-	defs	integer = 102
+C	WATER_NORMAL_SCALE	-	defs	integer = 104
+C	WATER_NORMAL_TEXTURE	-	defs	integer = 107
+C	WATER_REFRACTION	-	defs	integer = 105
+C	WATER_TEXTURE_DEFAULTS	-	defs	integer = 103
+C	WATER_WAVE_DIRECTION	-	defs	integer = 106
+C	XP_ERROR_EXPERIENCES_DISABLED	-	defs	integer = 2
+C	XP_ERROR_EXPERIENCE_DISABLED	-	defs	integer = 8
+C	XP_ERROR_EXPERIENCE_SUSPENDED	-	defs	integer = 9
+C	XP_ERROR_INVALID_EXPERIENCE	-	defs	integer = 7
+C	XP_ERROR_INVALID_PARAMETERS	-	defs	integer = 3
+C	XP_ERROR_KEY_NOT_FOUND	-	defs	integer = 14
+C	XP_ERROR_MATURITY_EXCEEDED	-	defs	integer = 16
+C	XP_ERROR_NONE	-	defs	integer = 0
+C	XP_ERROR_NOT_FOUND	-	defs	integer = 6
+C	XP_ERROR_NOT_PERMITTED	-	defs	integer = 4
+C	XP_ERROR_NOT_PERMITTED_LAND	-	defs	integer = 17
+C	XP_ERROR_NO_EXPERIENCE	-	defs	integer = 5
+C	XP_ERROR_QUOTA_EXCEEDED	-	defs	integer = 11
+C	XP_ERROR_REQUEST_PERM_TIMEOUT	-	defs	integer = 18
+C	XP_ERROR_RETRY_UPDATE	-	defs	integer = 15
+C	XP_ERROR_STORAGE_EXCEPTION	-	defs	integer = 13
+C	XP_ERROR_STORE_DISABLED	-	defs	integer = 12
+C	XP_ERROR_THROTTLED	-	defs	integer = 1
+C	XP_ERROR_UNKNOWN_ERROR	-	defs	integer = 10
+C	ZERO_ROTATION	-	defs	rotation = <0.0, 0.0, 0.0, 1.0>
+C	ZERO_VECTOR	-	defs	vector = <0.0, 0.0, 0.0>
+E	at_rot_target	-	defs	at_rot_target(integer handle, rotation targetrot, rotation ourrot)
+E	at_target	-	defs	at_target(integer tnum, vector targetpos, vector ourpos)
+E	attach	-	defs	attach(key avatar)
+E	changed	-	defs	changed(integer changes)
+E	collision	-	defs	collision(integer num_detected)
+E	collision_end	-	defs	collision_end(integer num_detected)
+E	collision_start	-	defs	collision_start(integer num_detected)
+E	control	-	defs	control(key id, integer level, integer edge)
+E	dataserver	-	defs	dataserver(key queryid, string data)
+E	email	-	defs	email(string time, string address, string subject, string msg, integer num_left)
+E	experience_permissions	-	defs	experience_permissions(key agent_id)
+E	experience_permissions_denied	-	defs	experience_permissions_denied(key agent_id, integer reason)
+E	final_damage	-	defs	final_damage(integer num_detected)
+E	game_control	-	defs	game_control(key id, integer button_levels, list axes)
+E	http_request	-	defs	http_request(key request_id, string method, string body)
+E	http_response	-	defs	http_response(key request_id, integer status, list metadata, string body)
+E	land_collision	-	defs	land_collision(vector pos)
+E	land_collision_end	-	defs	land_collision_end(vector pos)
+E	land_collision_start	-	defs	land_collision_start(vector pos)
+E	link_message	-	defs	link_message(integer sender_num, integer num, string str, key id)
+E	linkset_data	-	defs	linkset_data(integer action, string name, string value)
+E	listen	-	defs	listen(integer channel, string name, key id, string msg)
+E	money	-	defs	money(key id, integer amount)
+E	moving_end	-	defs	moving_end()
+E	moving_start	-	defs	moving_start()
+E	no_sensor	-	defs	no_sensor()
+E	not_at_rot_target	-	defs	not_at_rot_target()
+E	not_at_target	-	defs	not_at_target()
+E	object_rez	-	defs	object_rez(key id)
+E	on_damage	-	defs	on_damage(integer num_detected)
+E	on_death	-	defs	on_death()
+E	on_rez	-	defs	on_rez(integer start_param)
+E	path_update	-	defs	path_update(integer type, list reserved)
+E	remote_data	D	defs	remote_data(integer event_type, key channel, key message_id, string sender, integer idata, string sdata)
+E	run_time_permissions	-	defs	run_time_permissions(integer perm)
+E	sensor	-	defs	sensor(integer num_detected)
+E	state_entry	-	defs	state_entry()
+E	state_exit	-	defs	state_exit()
+E	timer	-	defs	timer()
+E	touch	-	defs	touch(integer num_detected)
+E	touch_end	-	defs	touch_end(integer num_detected)
+E	touch_start	-	defs	touch_start(integer num_detected)
+E	transaction_result	-	defs	transaction_result(key id, integer success, string data)

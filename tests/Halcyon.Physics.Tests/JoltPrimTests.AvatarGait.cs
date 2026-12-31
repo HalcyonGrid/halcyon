@@ -6,7 +6,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79b stage 4 (ADR physics/0007 item 8): the jump and the step-up of the physics character scale with the hip height. A jump leaves the ground at sqrt(2 g x 0.5 L) and rises 0.5 L whatever
+    /// ADR physics/0007 item 8: the jump and the step-up of the physics character scale with the hip height. A jump leaves the ground at sqrt(2 g x 0.5 L) and rises 0.5 L whatever
     /// the key does after it (it is an impulse, not a target held while the key repeats); the step-up is 0.33 L.
     /// </summary>
     public partial class JoltPrimTests

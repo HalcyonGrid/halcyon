@@ -127,8 +127,7 @@ namespace Halcyon.Client.Linden
         {
             //we will add our handlers to the first scene we received, as all scenes share a http server. But will this ever change?
             // expect_user pre-registers an agent's circuit as a root agent: it needs the grid key in the Authorization header (checked before the body is read, which is bounded) on
-            // top of the key in its parameters, and is reachable only at /xmlrpc/expect_user. logoff_user is checked by the agent's secure session or the region secret, and bounded
-            // (handoff brief 64 stage a).
+            // top of the key in its parameters, and is reachable only at /xmlrpc/expect_user. logoff_user is checked by the agent's secure session or the region secret, and bounded.
             m_firstScene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("expect_user", ExpectUser, _gridSendKey));
             m_firstScene.CommsManager.HttpServer.AddXmlRPCHandler("logoff_user", LogOffUser);
 
@@ -159,7 +158,7 @@ namespace Halcyon.Client.Linden
             XmlRpcResponse resp = new XmlRpcResponse();
 
             //check the send key
-            if (request.ParamsGeneric.Count < 2 || !GridKeyEquals(request.ParamsGeneric[1] as string, _gridSendKey))
+            if (request.Params.Count < 2 || !GridKeyEquals(request.Params[1] as string, _gridSendKey))
             {
                 Hashtable respdata = new Hashtable();
                 respdata["success"] = "FALSE";
@@ -169,7 +168,7 @@ namespace Halcyon.Client.Linden
                 return resp;
             }
 
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             AgentCircuitData agentData = new AgentCircuitData();
             agentData.SessionID = new UUID((string)requestData["session_id"]);
             agentData.SecureSessionID = new UUID((string)requestData["secure_session_id"]);
@@ -245,7 +244,7 @@ namespace Halcyon.Client.Linden
                     else
                     {
                         string reason;
-                        // The session must be the one the user server minted (handoff brief 64 stage b, item 1): the login committed it before it called here.
+                        // The session must be the one the user server minted: the login committed it before it called here.
                         if (!scene.AuthenticateUser(agentData, out reason))
                         {
                             denyMess = reason;
@@ -308,7 +307,7 @@ namespace Halcyon.Client.Linden
         {
             m_log.Debug("[CONNECTION DEBUGGING]: LogOff User Called");
 
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             string message = (string)requestData["message"];
             UUID agentID = UUID.Zero;
             UUID RegionSecret = UUID.Zero;

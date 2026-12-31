@@ -42,7 +42,7 @@ namespace Halcyon.Physics
     ///
     /// - Z is up and units are metres, as in the viewer protocol. Jolt has no preferred axis
     ///   except in two shapes, the height field and the capsule, which are built along Y and are
-    ///   rotated here (<see cref="YUpToZUp"/>).
+    ///   rotated here (<see cref="YUpToZUp"/> and <see cref="HeightFieldToWorld"/>).
     /// - Vectors and quaternions crossing this boundary are System.Numerics, which is what the
     ///   binding uses. Converting to and from LibreMetaverse types is the caller's job.
     /// - Two object layers. Static holds terrain and everything that never moves on its own;
@@ -51,6 +51,14 @@ namespace Halcyon.Physics
     ///   callbacks, where the old native filter shader's logic goes.
     /// - Not thread-safe by itself. The simulation thread owns it; other threads queue commands
     ///   for that thread, as the engine has always worked.
+    /// - An object of the binding (a shape, the settings of a shape or a body, a character) owns
+    ///   native memory that its finaliser frees, and the binding passes its handle to a native call
+    ///   without keeping the object alive: a garbage collection during the call may free what the
+    ///   call is using. So the code that makes one ends it, with a using that spans the calls it is
+    ///   passed to, or keeps it in a field and disposes it there; a method here that is lent one
+    ///   keeps it alive to the end of the call with GC.KeepAlive. Disposing gives up our reference
+    ///   only: Jolt counts references to a shape, and a body, a compound, a decorated shape and a
+    ///   character each hold their own.
     /// </remarks>
     public sealed class JoltWorld : IDisposable
     {
@@ -62,21 +70,43 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// Rotation that turns a shape built with Y as its height axis so that its height is Z.
-        /// It maps Jolt's local +Z to world -Y, which <see cref="SetTerrain"/> compensates for.
+        /// It maps Jolt's local +Z to world -Y.
         /// </summary>
         public static readonly Quaternion YUpToZUp = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
+
+        /// <summary>
+        /// The height field's rotation: local X to world Y (north), local Y (height) to world Z, local Z to world X (east). Jolt splits each cell of a height field along the diagonal from its
+        /// local (x, z) to (x + 1, z + 1), which this turns into the diagonal from world (x, y) to (x + 1, y + 1), the split of the region's terrain channel and of the viewer.
+        /// </summary>
+        public static readonly Quaternion HeightFieldToWorld = new Quaternion(0.5f, 0.5f, 0.5f, 0.5f);
 
         private static readonly object s_foundationLock = new object();
         private static int s_foundationUsers;
 
         /// <summary>
-        /// The job system every world steps with: one for the process. Disposing a <c>JobSystemThreadPool</c> does not stop its worker threads (about one per core: a region taken offline and brought
-        /// online again in a running process left a set behind each time, 31 threads here), so a world takes the process's pool and never disposes it.
+        /// Jolt's worker threads in the job system of one world: half the cores the process may use (a container's CPU limit counts), at least 1 and at most 8. <see cref="Step"/> runs on the
+        /// scene's own thread, which also runs jobs while it waits for the step's barrier. Measured (4000 active boxes, one step): 9.9 ms with 1 worker, 6.9 with 2, 3.0 with 8, 1.6 with 31, and a
+        /// step of a few hundred bodies costs a tenth of a millisecond whatever the count, so the workers pay only in a crowded region. Half the cores, and not all of them, because the process has
+        /// a job system for each of its regions: one worker for each core (the process-wide pool had that, 31 on a 32-core host) would be regions x cores threads, and a region that is busy still
+        /// finds half the host's cores free, and two busy ones the whole of it. An idle worker costs its stack and nothing more. A world's pool is its own, so a slow step in one region holds up no
+        /// other's jobs and the pool's tables (8 barriers, a step takes one; 2048 jobs) are never shared by regions stepping at the same moment. Jolt's simulation gives the same result whatever the
+        /// thread count (<c>TheResultDoesNotDependOnTheNumberOfJobThreads</c>), so this is a cost and never a value.
         /// </summary>
-        private static JobSystemThreadPool s_jobs;
+        internal static readonly int JobThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
+
+        /// <summary>
+        /// The bytes of the temporary allocator of one world: a stack that a step and the avatars' moves take from, always freed in the reverse order, and one that falls back to the heap past this
+        /// size. The same 8 MiB the binding's own allocator had before JoltPhysicsSharp 2.24; the memory is not touched until a step needs it.
+        /// </summary>
+        internal const uint TempAllocatorBytes = 8 * 1024 * 1024;
+        private readonly TempAllocator m_tempAllocator;
+        private readonly JobSystemThreadPool m_jobs;
         private readonly ObjectLayerPairFilterTable m_pairFilter;
         private readonly BroadPhaseLayerInterfaceTable m_broadPhaseInterface;
         private readonly ObjectVsBroadPhaseLayerFilterTable m_objectVsBroadPhase;
+        private readonly OnlyTheTerrain m_onlyTheTerrain;
+        private readonly List<CollideShapeResult> m_terrainHits = new List<CollideShapeResult>();
+        private float[] m_samples;   // kept from one terrain to the next, and what Ground reads: the simulation thread's
         private BodyID m_terrain;
         private bool m_hasTerrain;
         private bool m_disposed;
@@ -130,6 +160,15 @@ namespace Halcyon.Physics
             get { return System.BodyInterface; }
         }
 
+        /// <summary>
+        /// The world's temporary allocator, for the calls that take one (<see cref="CharacterVirtual.ExtendedUpdate"/>). It is a stack and not thread-safe: only the simulation thread, which also
+        /// calls <see cref="Step"/>, may use it, and never while a step runs.
+        /// </summary>
+        public TempAllocator TempAllocator
+        {
+            get { return m_tempAllocator; }
+        }
+
         /// <param name="limits">
         /// Jolt allocates its tables up front. A region that outgrows them loses contacts rather
         /// than slowing down, so size these generously.
@@ -178,8 +217,9 @@ namespace Halcyon.Physics
             physicsSettings.PenetrationSlop = limits.PenetrationSlop;
             System.Settings = physicsSettings;
 
-            lock (s_foundationLock)
-                s_jobs ??= new JobSystemThreadPool();
+            m_onlyTheTerrain = new OnlyTheTerrain(this);
+            m_tempAllocator = TempAllocator.CreateImplWithMallocFallback(TempAllocatorBytes);
+            m_jobs = new JobSystemThreadPool(new JobSystemThreadPoolConfig { numThreads = JobThreads });
         }
 
         /// <summary>
@@ -188,7 +228,7 @@ namespace Halcyon.Physics
         /// </summary>
         public void Step(float deltaTime)
         {
-            PhysicsUpdateError error = System.Update(deltaTime, 1, s_jobs);
+            PhysicsUpdateError error = System.Update(deltaTime, 1, m_tempAllocator, m_jobs);
 
             if (error != PhysicsUpdateError.None)
                 throw new InvalidOperationException("Jolt reported " + error + ": a table sized by JoltWorldLimits is full");
@@ -222,26 +262,30 @@ namespace Halcyon.Physics
             // apron repeating the nearest edge sample.
             int padded = size + 2 * TerrainApron;
 
-            // A Jolt height field has Y as its height and lies in its local X/Z plane. Rotated so
-            // that height is world Z, its local Z runs along world -Y, so rows are written in
-            // reverse and the body is placed at the far (north) edge.
-            float[] samples = new float[padded * padded];
+            // A Jolt height field has Y as its height and lies in its local X/Z plane, a row per
+            // local Z. Turned by HeightFieldToWorld, a row runs along world Y at one world x, and
+            // a column is one world y.
+            if (m_samples == null || m_samples.Length != padded * padded) m_samples = new float[padded * padded];
+            float[] samples = m_samples;
             for (int row = 0; row < padded; row++)
             {
-                int y = Math.Clamp((padded - 1 - row) - TerrainApron, 0, size - 1);
+                int x = Math.Clamp(row - TerrainApron, 0, size - 1);
 
                 for (int column = 0; column < padded; column++)
                 {
-                    int x = Math.Clamp(column - TerrainApron, 0, size - 1);
+                    int y = Math.Clamp(column - TerrainApron, 0, size - 1);
                     samples[row * padded + column] = heights[y * size + x];
                 }
             }
 
-            HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)padded);
-            HeightFieldShape shape = new HeightFieldShape(settings);
+            using HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)padded);
+            using HeightFieldShape shape = new HeightFieldShape(settings);
 
-            Vector3 origin = new Vector3(-TerrainApron, size - 1 + TerrainApron, 0f);
-            BodyCreationSettings body = new BodyCreationSettings(shape, origin, YUpToZUp, MotionType.Static, StaticLayer);
+            Vector3 origin = new Vector3(-TerrainApron, -TerrainApron, 0f);
+            using BodyCreationSettings body = new BodyCreationSettings(shape, origin, HeightFieldToWorld, MotionType.Static, StaticLayer);
+
+            // Where two triangles meet in one plane there is no edge. Without this a ball on one of them also touches the edge of the next, which pushes it aside, and up against its spin.
+            body.EnhancedInternalEdgeRemoval = true;
 
             BodyID replacement = Bodies.CreateAndAddBody(body, Activation.DontActivate);
 
@@ -250,7 +294,15 @@ namespace Halcyon.Physics
 
             m_terrain = replacement;
             m_hasTerrain = true;
+
+            for (int row = 0; row < padded; row++)
+                for (int column = 0; column < padded; column++)
+                    samples[row * padded + column] = shape.GetPosition((uint)column, (uint)row).Y;   // as the field stored it
+            Ground = new TerrainSurface(samples, padded, -TerrainApron);
         }
+
+        /// <summary>The surface of the terrain, as the height field has it. Null while there is none.</summary>
+        internal TerrainSurface Ground { get; private set; }
 
         public bool IsTerrain(BodyID body)
         {
@@ -258,11 +310,12 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// A capsule standing upright in this Z-up world, for avatars.
+        /// A capsule standing upright in this Z-up world, for avatars. The caller disposes it.
         /// </summary>
         public static Shape CreateUprightCapsule(float halfHeightOfCylinder, float radius)
         {
-            return new RotatedTranslatedShape(Vector3.Zero, YUpToZUp, new CapsuleShape(halfHeightOfCylinder, radius));
+            using CapsuleShape capsule = new CapsuleShape(halfHeightOfCylinder, radius);
+            return new RotatedTranslatedShape(Vector3.Zero, YUpToZUp, capsule);
         }
 
         /// <summary>
@@ -357,6 +410,11 @@ namespace Halcyon.Physics
         /// </remarks>
         public void Overlap(Shape shape, Vector3 position, Quaternion rotation, ICollection<CollideShapeResult> results)
         {
+            Overlap(shape, position, rotation, results, null);
+        }
+
+        private void Overlap(Shape shape, Vector3 position, Quaternion rotation, ICollection<CollideShapeResult> results, BodyFilter only)
+        {
             CollideShapeSettings settings = new CollideShapeSettings
             {
                 ActiveEdgeMode = ActiveEdgeMode.CollideWithAll,
@@ -368,11 +426,44 @@ namespace Halcyon.Physics
 
             Matrix4x4 transform = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
 
-            // JoltPhysicsSharp 2.23 transposes the matrix on this call path, which sends an
-            // ordinary System.Numerics transform to the wrong place (a pure translation ends up
-            // at the origin). Handing it the transpose cancels that out. OverlapFindsWhatIsThere
-            // in the tests will fail if a later version of the binding changes this.
-            System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, Matrix4x4.Transpose(transform), settings, Vector3.Zero, CollisionCollectorType.AllHit, results);
+            // An ordinary System.Numerics transform, as JoltPhysicsSharp 2.25 and later take it. JoltPhysicsSharp 2.23 transposed the matrix on this call path (a pure translation ended up at
+            // the origin), so a transpose was handed to it; OverlapFindsWhatIsThere fails if the binding changes this again.
+            System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, transform, settings, Vector3.Zero, CollisionCollectorType.AllHit, results, bodyFilter: only);
+            GC.KeepAlive(shape);
+            GC.KeepAlive(only);
+        }
+
+        /// <summary>
+        /// Whether a shape placed at a position and rotation (of its centre of mass) meets the terrain's surface. One that is wholly under it does not. Simulation thread only.
+        /// </summary>
+        public bool MeetsTerrain(Shape shape, Vector3 position, Quaternion rotation)
+        {
+            if (!m_hasTerrain) return false;
+
+            m_terrainHits.Clear();
+            Overlap(shape, position, rotation, m_terrainHits, m_onlyTheTerrain);
+            return m_terrainHits.Count > 0;
+        }
+
+        /// <summary>Lets a query meet the terrain's body and no other.</summary>
+        private sealed class OnlyTheTerrain : BodyFilter
+        {
+            private readonly JoltWorld m_world;
+
+            public OnlyTheTerrain(JoltWorld world)
+            {
+                m_world = world;
+            }
+
+            protected override bool ShouldCollide(BodyID bodyID)
+            {
+                return m_world.IsTerrain(bodyID);
+            }
+
+            protected override bool ShouldCollideLocked(Body body)
+            {
+                return m_world.IsTerrain(body.ID);
+            }
         }
 
         /// <summary>
@@ -395,12 +486,13 @@ namespace Halcyon.Physics
             };
 
             Matrix4x4 transform = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
-            // JoltPhysicsSharp 2.23 transposes the matrix on this call path too, as on CollideShape (see Overlap): without the transpose a sweep starts at the origin. The test
-            // CastShapeFindsWhatIsInTheWayAtTheRightFraction fails if a later version of the binding changes this.
-            transform = Matrix4x4.Transpose(transform);
+            // An ordinary System.Numerics transform, as on CollideShape (see Overlap): JoltPhysicsSharp 2.23 transposed it here too. The test
+            // CastShapeFindsWhatIsInTheWayAtTheRightFraction fails if the binding changes this again.
             Vector3 offset = Vector3.Zero;
 
-            return System.NarrowPhaseQuery.CastShape(shape, ref transform, ref displacement, settings, ref offset, CollisionCollectorType.AllHitSorted, results);
+            bool hit = System.NarrowPhaseQuery.CastShape(shape, ref transform, ref displacement, settings, ref offset, CollisionCollectorType.AllHitSorted, results);
+            GC.KeepAlive(shape);
+            return hit;
         }
 
         // CompoundShape queries that JoltPhysicsSharp 2.23 does not wrap; libjoltc exports them.
@@ -417,7 +509,9 @@ namespace Halcyon.Physics
 
         public static uint GetCompoundSubShapeCount(CompoundShape compound)
         {
-            return JPH_CompoundShape_GetNumSubShapes(compound.Handle);
+            uint count = JPH_CompoundShape_GetNumSubShapes(compound.Handle);
+            GC.KeepAlive(compound);
+            return count;
         }
 
         /// <summary>The user data a sub-shape was added with.</summary>
@@ -428,6 +522,7 @@ namespace Halcyon.Physics
             Quaternion rotation;
             uint userData;
             JPH_CompoundShape_GetSubShape(compound.Handle, index, &subShape, &position, &rotation, &userData);
+            GC.KeepAlive(compound);
             return userData;
         }
 
@@ -437,7 +532,9 @@ namespace Halcyon.Physics
         public static unsafe uint GetCompoundSubShapeIndex(CompoundShape compound, uint subShapeID)
         {
             uint remainder;
-            return JPH_CompoundShape_GetSubShapeIndexFromID(compound.Handle, subShapeID, &remainder);
+            uint index = JPH_CompoundShape_GetSubShapeIndexFromID(compound.Handle, subShapeID, &remainder);
+            GC.KeepAlive(compound);
+            return index;
         }
 
         public void Dispose()
@@ -447,7 +544,14 @@ namespace Halcyon.Physics
 
             m_disposed = true;
 
+            // The system first: it holds the filters, and the job system and the allocator are not in use once it is gone. Disposing a job system stops its threads.
             System.Dispose();
+            m_jobs.Dispose();
+            m_tempAllocator.Dispose();
+            m_onlyTheTerrain.Dispose();
+            m_objectVsBroadPhase.Dispose();
+            m_broadPhaseInterface.Dispose();
+            m_pairFilter.Dispose();
 
             lock (s_foundationLock)
             {

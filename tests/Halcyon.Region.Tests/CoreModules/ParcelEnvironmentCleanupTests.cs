@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A parcel's environment goes with the parcel (handoff brief 16 review L3): when the region's land is reset (clearing every parcel and making one whole-region parcel) each parcel that goes
+    /// A parcel's environment goes with the parcel: when the region's land is reset (clearing every parcel and making one whole-region parcel) each parcel that goes
     /// is announced as removed, so its <c>parcel_environment</c> row and its in-memory entry do not outlive it. A parcel made by subdividing has a new global id and starts with no environment
     /// (docs/environment.md).
     /// </summary>

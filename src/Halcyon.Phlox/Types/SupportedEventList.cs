@@ -51,7 +51,11 @@ namespace Halcyon.Phlox.Types
             TOUCH_END,
             BOT_UPDATE,
             TRANSACTION_RESULT,
-            LINKSET_DATA
+            LINKSET_DATA,
+            GAME_CONTROL,
+            ON_DEATH,
+            ON_DAMAGE,
+            FINAL_DAMAGE
         }
 
         private Dictionary<string, FunctionSig> _supportedEvents = new Dictionary<string, FunctionSig>()
@@ -167,6 +171,34 @@ namespace Halcyon.Phlox.Types
                 ReturnType = VarType.Void,
                 ParamTypes = new VarType[] {VarType.Integer, VarType.Integer, VarType.String, VarType.Key},
                 TableIndex = (int) Events.LINK_MESSAGE
+            }},
+
+            {"game_control", new FunctionSig { 
+                FunctionName = "game_control",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer, VarType.List},
+                TableIndex = (int) Events.GAME_CONTROL
+            }},
+
+            {"on_death", new FunctionSig { 
+                FunctionName = "on_death",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {},
+                TableIndex = (int) Events.ON_DEATH
+            }},
+
+            {"on_damage", new FunctionSig { 
+                FunctionName = "on_damage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                TableIndex = (int) Events.ON_DAMAGE
+            }},
+
+            {"final_damage", new FunctionSig { 
+                FunctionName = "final_damage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                TableIndex = (int) Events.FINAL_DAMAGE
             }},
 
             {"linkset_data", new FunctionSig { 
@@ -323,8 +355,8 @@ namespace Halcyon.Phlox.Types
         }
 
         /// <summary>
-        /// Every supported event, with its signature, in the order of the table. The script editor's syntax file is generated from this
-        /// (handoff brief 20 session C), so an event added to the table reaches the editor.
+        /// Every supported event, with its signature, in the order of the table. The script editor's syntax file is generated from this,
+        /// so an event added to the table reaches the editor.
         /// </summary>
         public IEnumerable<FunctionSig> All
         {

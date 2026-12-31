@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <string>a &amp; b &lt; c &gt; d " e ' f &amp;amp; &amp;#65; ]]&gt; &lt;![CDATA[x]]&gt;</string>
+            </value>
+        </param>
+    </params>
+</methodResponse>

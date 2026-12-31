@@ -70,15 +70,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             }
         }
 
-        public void SetMaxBandwidth(int bwMax)
-        {
-            Halcyon.Framework.Communications.Capabilities.Caps userCaps = _capsModule.GetCapsForUser(_userId);
-            if (userCaps != null)
-            {
-                userCaps.SetMaxBandwidth(bwMax);
-            }
-        }
-
         public void Teardown()
         {
             _capsModule.RemoveCaps(_userId);

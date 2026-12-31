@@ -1,5 +1,5 @@
 // The teleporter pad of Region B: touch it and the viewer shows the world map at Region A's landing point.
-// Checklist line: teleport (docs/viewer-validation.md). The map's Teleport button does the rest.
+// Checked by hand in a viewer: teleport. The map's Teleport button does the rest.
 
 default
 {

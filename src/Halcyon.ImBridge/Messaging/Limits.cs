@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.ImBridge.Messaging
 {
     /// <summary>
-    /// What the bridge counts (docs/in-world-messaging.md section 9, brief 41 decision 11), over <see cref="IRateCounters"/>: per linked account IMs a minute and a day and first contacts
+    /// What the bridge counts (docs/in-world-messaging.md section 9), over <see cref="IRateCounters"/>: per linked account IMs a minute and a day and first contacts
     /// with a new recipient an hour, per avatar <c>phone</c> commands an hour, and per source address a pairing flood limit. A counter that cannot be read (the shared store is down)
     /// <b>refuses</b>: the bound is a limit on abuse, and a bound that opens in an outage is none. Windows are fixed windows that start at their first count, so a burst across the end
     /// of one window and the start of the next can be up to twice the limit; a refusal in the minute is not counted against the day.
@@ -210,7 +210,7 @@ namespace Halcyon.ImBridge.Messaging
     }
 
     /// <summary>
-    /// Counters in the grid's shared store (<c>halcyon:imrate:&lt;key&gt;</c>, brief 34): a counter is the library's one-transaction increment with the window as its lifetime, a remembered key is
+    /// Counters in the grid's shared store (<c>halcyon:imrate:&lt;key&gt;</c>): a counter is the library's one-transaction increment with the window as its lifetime, a remembered key is
     /// <c>SET NX</c> with a lifetime, so one bound holds for every copy. Every failure is the library's one <c>SharedStoreUnavailableException</c> (it logs the type and never a key or a
     /// message), which <see cref="RateLimits"/> turns into a refusal.
     /// </summary>

@@ -67,8 +67,8 @@ namespace Halcyon.WireCompare.Tests
     }
 
     /// <summary>
-    /// The production standard input (F8): every test used a memory pipe, which honours a cancellation token, so nothing showed that the console's own stream does not: the 60-second first-message timeout could not fire against a silent viewer,
-    /// and after an unattended refusal the driver stayed alive until the viewer closed the pipe. These use an operating-system pipe that is never closed, and a stream that reads as the console does.
+    /// The production standard input: a memory pipe honours a cancellation token and the console's own stream does not, so the 60-second first-message timeout must fire against a silent viewer,
+    /// and after an unattended refusal the driver must end without waiting for the viewer to close the pipe. These use an operating-system pipe that is never closed, and a stream that reads as the console does.
     /// </summary>
     [TestFixture]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]

@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// <c>[Network] public_url</c> (ADR 0030, handoff brief 31): the address a viewer is handed for everything the region serves itself, with TLS
+    /// <c>[Network] public_url</c> (ADR 0030): the address a viewer is handed for everything the region serves itself, with TLS
     /// terminated by a proxy in front. Unset is today's address, byte for byte; set it replaces the scheme, host and port of every viewer-facing URL and
     /// of no server-to-server one.
     /// </summary>

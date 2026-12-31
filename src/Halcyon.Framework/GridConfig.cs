@@ -34,7 +34,7 @@ namespace Halcyon.Framework
         public string AllowForcefulBanlines = "TRUE";
         public bool AllowRegionRegistration = true;
 
-        /// <summary><c>allow_insecure_grid_key="true"</c>: start with the literal <c>null</c> as a key anyway (handoff brief 64). Off by default.</summary>
+        /// <summary><c>allow_insecure_grid_key="true"</c>: start with the literal <c>null</c> as a key anyway. Off by default.</summary>
         public bool AllowInsecureGridKey;
 
         /// <summary>

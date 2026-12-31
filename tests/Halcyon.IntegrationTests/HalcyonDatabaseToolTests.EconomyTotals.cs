@@ -9,9 +9,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The economy part of core upgrade 21 (handoff brief 117 stage 4, in place in the unreleased script, AGENTS.md rule 16): <c>economy_transaction.id</c> and <c>timeOccurred</c> become BIGINT, the totals
+    /// The economy part of core upgrade 21 (in place in the unreleased script, AGENTS.md rule 16): <c>economy_transaction.id</c> and <c>timeOccurred</c> become BIGINT, the totals
     /// trigger becomes an upsert, every account that has transactions gets a balance row, and the tool reports (and does not change) a cached total that differs from the sum of the transactions.
-    /// Written and compiled, not run by the worker: the controller runs them with the owner's go (MySQL in a container).
+    /// They need MySQL in a container.
     /// </summary>
     public partial class HalcyonDatabaseToolTests
     {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <string>&lt;methodCall&gt;&lt;methodName&gt;x&lt;/methodName&gt;&lt;/methodCall&gt;</string>
+            </value>
+        </param>
+    </params>
+</methodResponse>

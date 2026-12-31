@@ -44,7 +44,7 @@ namespace Halcyon.GridInit
         public SecretGenerator Generator { get; init; } = new SecretGenerator();
 
         /// <summary>
-        /// The outfit the first administrator is dressed in (handoff brief 49): the same <see cref="Halcyon.Data.DefaultOutfit"/> the user server dresses every new account in. Null (the default) reads
+        /// The outfit the first administrator is dressed in: the same <see cref="Halcyon.Data.DefaultOutfit"/> the user server dresses every new account in. Null (the default) reads
         /// the process's environment the way the user server reads its settings (<c>HALCYON__LIBRARY__DEFAULT_OUTFIT</c>, <c>HALCYON__LIBRARY__LIBRARIESXMLFILE</c>, <c>HALCYON__LIBRARY__LIBRARYNAME</c>), with the
         /// library at <c>./inventory/Libraries.xml</c> or, failing that, beside the executable; an empty default outfit setting dresses no one.
         /// </summary>

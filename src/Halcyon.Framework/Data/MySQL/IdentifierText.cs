@@ -6,7 +6,7 @@ namespace Halcyon.Data.MySQL
     /// The identifier columns that are still three-byte utf8 (utf8mb3), on purpose: the account's email address, the keys, urls and hashes. A session that says utf8mb4 comparing such
     /// a column with a string that holds a four-byte character (an emoji, any character outside the Basic Multilingual Plane) is refused by the server with error 1267 (illegal mix of
     /// collations); no such value can be stored, so a lookup for one can only find nothing: the lookups ask this first and answer "not found" without sending the query, which keeps
-    /// the error out of the log. <b>Account names and region names are no longer among them</b>: core upgrade 19 (handoff brief 62) made them utf8mb4, so a name may hold any
+    /// the error out of the log. <b>Account names and region names are not among them</b>: core upgrade 19 made them utf8mb4, so a name may hold any
     /// character; for a name only <see cref="HasUnpairedSurrogate"/> still means "cannot be stored".
     /// </summary>
     public static class IdentifierText

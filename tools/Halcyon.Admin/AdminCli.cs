@@ -106,6 +106,10 @@ namespace Halcyon.Admin
                     throw new UsageException("--timeout must be a number of seconds from 1 to 3600.");
 
                 Credentials credentials = new Credentials(env, line, cancel);
+
+                // An account given by name becomes its id first (a search, which changes nothing), so that a name nobody has is refused before a password is asked for.
+                ResolvedLine resolved = await AccountNames.ResolveAsync(line, credentials, env, TimeSpan.FromSeconds(seconds), cancel);
+                line = resolved.Line;
                 PlannedRequest plan = RequestBuilder.Build(command, line, credentials);
                 Uri baseUri = credentials.BaseUri();
                 string token = command.NeedsToken ? credentials.Token() : null;
@@ -114,7 +118,7 @@ namespace Halcyon.Admin
                 if (command.IssuesToken && line.Has("force") && tokenFile == null)
                     throw new UsageException("--force goes with --token-out.");
 
-                if (command.Destructive && !line.Has("yes") && !await Confirm(env, command, line, cancel))
+                if (command.Destructive && !line.Has("yes") && !await Confirm(env, command, resolved, cancel))
                 {
                     env.Error.WriteLine("halcyon-admin: not confirmed; nothing was sent.");
                     return ExitCodes.Usage;
@@ -134,7 +138,26 @@ namespace Halcyon.Admin
 
                 ApiResponse response;
                 using (ApiClient client = new ApiClient(baseUri, token, env, TimeSpan.FromSeconds(seconds)))
-                    response = await client.SendAsync(plan, cancel);
+                {
+                    try
+                    {
+                        response = await client.SendAsync(plan, cancel);
+                    }
+                    catch (ApiFailure e) when (command.IssuesToken && e.Code == "second_factor_required" && !HasCode(plan))
+                    {
+                        // The password was right and the account has a second factor. With a terminal the code is asked for here, without echo, and the same request goes once more with it (the password is not
+                        // asked again); never a second time, so a wrong code is a refusal and not a loop of guesses. With none, the refusal says how to give it.
+                        string typed = env.ReadSecret("Code: ", cancel)?.Trim();
+                        if (string.IsNullOrEmpty(typed))
+                        {
+                            env.Error.WriteLine("halcyon-admin: this account has a second factor: give the code with --code-env VAR or --code-file FILE (a recovery code works too).");
+                            throw;
+                        }
+
+                        plan = WithCode(plan, typed);
+                        response = await client.SendAsync(plan, cancel);
+                    }
+                }
 
                 // --keep-stopped: only once the stop was accepted (a wrong confirm, an unknown region or a busy one is refused above and the definition is left alone).
                 if (command.KeepStoppedOption && line.Has("keep-stopped"))
@@ -151,6 +174,8 @@ namespace Halcyon.Admin
                 }
 
                 int code = Show(env, command, response, json, tokenFile, plan.Xml);
+                if (command.Note != null && code == ExitCodes.Ok)
+                    env.Error.WriteLine("halcyon-admin: note: " + command.Note);
                 if (response.Replayed)
                     env.Error.WriteLine("halcyon-admin: note: the server had already answered this --idempotency-key; this is its first answer and nothing ran again.");
                 if (command.StartsJob && line.Has("wait") && response.Status == 202 && code == ExitCodes.Ok)
@@ -161,6 +186,19 @@ namespace Halcyon.Admin
             {
                 return ReportFailure(env, e, json);
             }
+        }
+
+        private static bool HasCode(PlannedRequest plan)
+        {
+            return plan.Body != null && JsonNode.Parse(plan.Body) is JsonObject body && body.ContainsKey("code");
+        }
+
+        /// <summary>The same request with <c>code</c> in its body. The body is patched, not built again, so that nothing else (the password above all) is read or asked for a second time.</summary>
+        private static PlannedRequest WithCode(PlannedRequest plan, string code)
+        {
+            JsonObject body = (JsonObject)JsonNode.Parse(plan.Body);
+            body["code"] = code;
+            return new PlannedRequest { Command = plan.Command, PathAndQuery = plan.PathAndQuery, Body = body.ToJsonString(), Xml = plan.Xml, IdempotencyKey = plan.IdempotencyKey };
         }
 
         /// <summary>
@@ -198,12 +236,14 @@ namespace Halcyon.Admin
         }
 
         /// <summary>Asks at the terminal; with none, refuses (a script must say --yes).</summary>
-        private static async Task<bool> Confirm(CliEnvironment env, CommandSpec command, ParsedCommandLine line, CancellationToken cancel)
+        private static async Task<bool> Confirm(CliEnvironment env, CommandSpec command, ResolvedLine resolved, CancellationToken cancel)
         {
             if (!env.InputIsTerminal)
                 throw new UsageException(command.Name + " needs --yes when there is no terminal to ask at.");
 
-            string target = line.Positionals.Count > 0 ? " " + CommandLineParser.Safe(string.Join(" ", line.Positionals)) : string.Empty;
+            // An account that was given by name is named in the question with its id, so that what is about to be done to whom is read before "yes" is typed.
+            ParsedCommandLine line = resolved.Line;
+            string target = resolved.Accounts.Count > 0 ? " " + resolved.Describe() : line.Positionals.Count > 0 ? " " + CommandLineParser.Safe(string.Join(" ", line.Positionals)) : string.Empty;
             env.Error.Write("About to run \"" + command.Name + target + "\": " + command.Summary.Split(". ")[0].TrimEnd('.') + ". Type yes to go on: ");
             string answer = await env.In.ReadLineAsync(cancel).AsTask().WaitAsync(cancel);
             return string.Equals(answer?.Trim(), "yes", StringComparison.OrdinalIgnoreCase);

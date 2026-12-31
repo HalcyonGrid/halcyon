@@ -45,7 +45,7 @@ namespace Halcyon.IntegrationTests
     /// The built aperture executable, as a child process, against the WHIP server: the texture path that the
     /// simulator, Aperture and WHIP make together (ADR 0027), with this test acting as the simulator. It sends
     /// the requests AssetCapsModule sends. No viewer exists in the tests yet, so no simulator registers a
-    /// capability here; brief 14's headless viewer covers that path.
+    /// capability here; the headless viewer covers that path.
     /// </summary>
     [TestFixture]
     public class ApertureTests
@@ -143,7 +143,9 @@ namespace Halcyon.IntegrationTests
         private Task<HttpResponseMessage> RemoveCap(UUID capId) { return Simulator("REM_CAPS_TOKEN_URL", capId); }
         private Task<HttpResponseMessage> Pause(UUID capId) { return Simulator("PAUSE_TOKEN_URL", capId); }
         private Task<HttpResponseMessage> Resume(UUID capId) { return Simulator("RESUME_TOKEN_URL", capId); }
-        private Task<HttpResponseMessage> Limit(UUID capId, int bwMax) { return Simulator("LIMIT_TOKEN_URL", capId, bwMax.ToString()); }
+
+        /// <summary>What a region of the previous minor still sends during a rolling upgrade (ADR 0047): this region sends no LIMIT.</summary>
+        private Task<HttpResponseMessage> Limit(UUID capId, int bwMax) { return m_http.GetAsync("/CAPS/HTT/LIMIT/" + Token + "/" + capId.ToString() + "/" + bwMax.ToString()); }
 
         #endregion
 
@@ -176,7 +178,6 @@ namespace Halcyon.IntegrationTests
             Assert.That(Constant("REM_CAPS_TOKEN_URL"), Is.EqualTo("/CAPS/HTT/REMCAP/"));
             Assert.That(Constant("PAUSE_TOKEN_URL"), Is.EqualTo("/CAPS/HTT/PAUSE/"));
             Assert.That(Constant("RESUME_TOKEN_URL"), Is.EqualTo("/CAPS/HTT/RESUME/"));
-            Assert.That(Constant("LIMIT_TOKEN_URL"), Is.EqualTo("/CAPS/HTT/LIMIT/"));
         }
 
         [Test]
@@ -284,7 +285,7 @@ namespace Halcyon.IntegrationTests
                 UUID capId = UUID.Random();
                 (await AddCap(capId)).Dispose();
 
-                // The viewer's slider at its maximum, as the simulator sends it.
+                // The viewer's slider at its maximum, as a region of the previous minor sends it: accepted, and it changes nothing (ADR aperture/0001).
                 using (HttpResponseMessage limited = await Limit(capId, 319000))
                     Assert.That(limited.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 

@@ -1,0 +1,5 @@
+method: "get_avatar_appearance"
+params: 1
+Hashtable[1]
+  "owner":
+    String "11111111-2222-4333-8444-555555555555"

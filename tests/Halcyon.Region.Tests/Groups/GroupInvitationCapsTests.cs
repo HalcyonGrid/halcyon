@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
-    /// <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c> as the viewer calls them (handoff brief 20 session B item 3, <c>docs/invitations.md</c>; Firestorm <c>llviewermessage.cpp</c>,
+    /// <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c> as the viewer calls them (<c>docs/invitations.md</c>; Firestorm <c>llviewermessage.cpp</c>,
     /// <c>response_group_invitation_coro</c>: <c>POST {cap}</c> with the LLSD <c>{ group }</c>, answered with <c>{ success }</c>). The caller is the capability's agent and the request names only the
     /// group, so an agent can answer only an invitation sent to <i>them</i>.
     /// </summary>

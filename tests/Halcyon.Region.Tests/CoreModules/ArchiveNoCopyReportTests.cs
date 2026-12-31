@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Brief 89 item 2: a load of an archive leaves out an object whose contents hold an item without the copy permission, unless the load is the one that reassigns owners (<c>load oar --allow-reassign</c>,
+    /// A load of an archive leaves out an object whose contents hold an item without the copy permission, unless the load is the one that reassigns owners (<c>load oar --allow-reassign</c>,
     /// the admin API's <c>allowReassign</c>), and it says so: the counts of what was loaded, what was left out for the copy permission and what already existed, apart, and how to load the left-out ones. The
     /// archives here are saved from objects the tests make.
     /// </summary>

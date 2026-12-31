@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.OarCompat
 {
     /// <summary>
-    /// Brief 86 item 3: the scripts of an OpenSim archive compiled with the Phlox compiler, the one the script loader uses (<see cref="CompilerFrontend"/> with a listener that collects what the compiler says).
+    /// The scripts of an OpenSim archive compiled with the Phlox compiler, the one the script loader uses (<see cref="CompilerFrontend"/> with a listener that collects what the compiler says).
     /// Pass and fail counts, and the failures grouped by message with a count and the id of one script (never script text: the message's quoted names are replaced unless they are a library function's
     /// name). Report only. Explicit: the archive is outside the repository (<see cref="OarTestData.Variable"/>).
     /// </summary>

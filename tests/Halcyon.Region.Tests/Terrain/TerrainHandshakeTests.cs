@@ -23,7 +23,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Terrain
 {
     /// <summary>
-    /// What each viewer is told (handoff brief 61 stage T2, ADR 0043 point 5 and the owner's decision of 2026-11-21): <b>one set of ids for every viewer</b>, the material set's ids in
+    /// What each viewer is told (ADR 0043 point 5): <b>one set of ids for every viewer</b>, the material set's ids in
     /// <c>TerrainDetail0..3</c> when the region has a set and the legacy ids when it has none, with no per-viewer content; the seed request bounded at 32 KiB and still not read; and one more
     /// handshake to an agent alone, the first time its <c>SimulatorFeatures</c> capability is requested, in a region with a set.
     /// </summary>

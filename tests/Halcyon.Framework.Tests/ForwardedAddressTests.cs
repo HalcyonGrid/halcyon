@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The client address behind a balancer (brief 35 stage 2): <c>ForwardedAddress.Resolve</c> is the one function every trust-guarded
+    /// The client address behind a balancer: <c>ForwardedAddress.Resolve</c> is the one function every trust-guarded
     /// handler's address goes through. The header is believed only from a peer listed in <c>[UserServer] trusted_proxies</c>, and then
     /// the answer is the first entry from the right that is not itself a trusted proxy.
     /// </summary>
@@ -170,7 +170,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(Answer(result), Is.EqualTo("203.0.113.9"));
         }
 
-        // Brief 35 stage 2 review F1: the limits apply to the tail the proxy wrote (the rightmost 1,024 characters and 16 entries), never to
+        // The limits apply to the tail the proxy wrote (the rightmost 1,024 characters and 16 entries), never to
         // the whole header, so a client cannot write its way to the unknown address (and out of bans.txt and its own throttle bucket).
 
         [Test]

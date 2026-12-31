@@ -113,8 +113,8 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         public LibreMetaverse.Vector3 Velocity;
 
         /// <summary>
-        /// This maps to the old angular velocity property on the prim which
-        /// now is used only to store omegas
+        /// This maps to the angular velocity property on the prim which
+        /// is used only to store omegas
         /// </summary>
         [ProtoMember(23)]
         public LibreMetaverse.Vector3 AngularVelocityTarget;
@@ -267,6 +267,18 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         [ProtoMember(64)]
         public ServerPrimFlags ServerFlags;
 
+        /// <summary>What a hit by the prim takes off (-100 to 100). Null while it is 0, so a prim without one writes nothing (ADR scripting/0010 point 4).</summary>
+        [ProtoMember(65)]
+        public float? Damage;
+
+        /// <summary>The type of that damage (<c>DAMAGE_TYPE_*</c> or any integer). Null while it is 0.</summary>
+        [ProtoMember(66)]
+        public int? DamageType;
+
+        /// <summary>The prim's own health. Null while it is 0.</summary>
+        [ProtoMember(67)]
+        public float? Health;
+
         static SceneObjectPartSnapshot()
         {
             ProtoBuf.Serializer.PrepareSerializer<SceneObjectPartSnapshot>();
@@ -346,6 +358,9 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
                 SerializedPhysicsData = part.SerializedPhysicsData,
                 ServerWeight = part.ServerWeight,
                 ServerFlags = (ServerPrimFlags)part.ServerFlags,
+                Damage = part.Damage == 0f ? (float?)null : part.Damage,
+                DamageType = part.DamageType == 0 ? (int?)null : part.DamageType,
+                Health = part.Health == 0f ? (float?)null : part.Health,
                 Shape = PrimShapeSnapshot.FromShape(part.Shape),
                 SitName = part.SitName,
                 SitTargetOrientation = sitInfo.Rotation,
@@ -454,6 +469,9 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
                 ScriptAccessPin = this.ScriptAccessPin,
                 SerializedPhysicsData = this.SerializedPhysicsData,
                 ServerFlags = (uint)this.ServerFlags,
+                Damage = SceneObjectPart.ClampDamage(this.Damage ?? 0f),
+                DamageType = this.DamageType ?? 0,
+                Health = float.IsFinite(this.Health ?? 0f) ? this.Health ?? 0f : 0f,
                 ServerWeight = this.ServerWeight,
                 Shape = this.Shape.ToPrimitiveBaseShape(),
                 SitName = this.SitName,

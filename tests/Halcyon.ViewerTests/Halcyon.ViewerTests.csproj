@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The headless viewer harness (ADR 0022 point 7, handoff brief 14): a LibreMetaverse GridClient logs in to a
+    The headless viewer harness (ADR 0022 point 7): a LibreMetaverse GridClient logs in to a
     simulator that these tests start in grid mode, with the three grid servers, WHIP, Aperture and MySQL, and
     exercises what a viewer does. Every later viewer-facing change adds its tests here.
 
@@ -48,6 +48,8 @@
     <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the bridge's round trip can start two copies of the instant-message bridge; not referenced as code. -->
     <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the browser session's test can start the grid pages as a process of its own; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon.GridPages/Halcyon.GridPages.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the contents test box's and the crossing bridge's fixtures can write the seed world's archives with it (they run it); not referenced as code. -->
     <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

@@ -12,7 +12,7 @@ namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
     /// A new account made by the user server's console (<c>create user</c>, what <c>ensure user</c> of the Compose test account and the admin API's create route share) is dressed
-    /// in the default outfit (handoff brief 49): what a viewer is handed at its first login says so. What this cannot check is the bake: a viewer turning the six wearables into textures
+    /// in the default outfit: what a viewer is handed at its first login says so. What this cannot check is the bake: a viewer turning the six wearables into textures
     /// and the avatar looking right is seen by eye in a real viewer.
     /// </summary>
     [TestFixture]

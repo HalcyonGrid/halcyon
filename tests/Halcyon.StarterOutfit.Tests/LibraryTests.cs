@@ -96,7 +96,7 @@ namespace Halcyon.StarterOutfit.Tests
             Assert.That(items.Select(i => i["inventoryID"]).Distinct().Count(), Is.EqualTo(items.Count));
             Assert.That(items.Select(i => i["inventoryID"]), Is.EqualTo(new[] { "shape", "skin", "hair", "eyes", "shirt", "pants" }.Select(StarterIds.Item)));
 
-            // None of the older starter wearables' ids (the placeholder of stage 1 and the other asset sets) is reused.
+            // None of the older starter wearables' ids (the placeholder and the other asset sets) is reused.
             string[] old = { "5c86b033-b9cc-11dc-95ff-0800200c9a66", "5c86b030-b9cc-11dc-95ff-0800200c9a66", "d342e6c1-b9d2-11dc-95ff-0800200c9a66", "66c41e39-38f9-f75a-024e-585989bfab73" };
             foreach (string id in old)
                 Assert.That(items.Select(i => i["inventoryID"]).Concat(Assets.Select(a => a["assetID"])), Does.Not.Contain(id));

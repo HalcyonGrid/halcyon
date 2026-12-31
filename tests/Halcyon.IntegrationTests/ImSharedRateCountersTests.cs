@@ -13,14 +13,14 @@ using StackExchange.Redis;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The bridge's rate counters in the grid's shared store (brief 41 stage 1 item 8, brief 34): one bound for every copy, a lifetime on every key, keys in the store's own
+    /// The bridge's rate counters in the grid's shared store: one bound for every copy, a lifetime on every key, keys in the store's own
     /// <c>imrate</c> namespace, and a store that cannot be reached refusing rather than allowing. Against a real Valkey (the one the Compose grid runs).
     /// </summary>
     [TestFixture]
     [Category("Integration")]
     public class ImSharedRateCountersTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
 
         private IContainer m_valkey;
         private string m_connection;

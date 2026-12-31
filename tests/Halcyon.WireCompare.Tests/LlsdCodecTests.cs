@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The LLSD codec of the LEAP driver (brief 51 stage C): binary in (what the viewer writes to the child, with its header) and notation out (what the viewer's parser requires of the child). It is written here rather
+    /// The LLSD codec of the LEAP driver: binary in (what the viewer writes to the child, with its header) and notation out (what the viewer's parser requires of the child). It is written here rather
     /// than taken from LibreMetaverse's serializers for two reasons that are tested below: it is bounded (the viewer is untrusted input: a depth, a node count and a declared size are limits, never an allocation) and
     /// its notation is exactly the form the viewer's notation parser reads. The bytes are built by hand in <see cref="LeapBytes"/>, independently.
     /// </summary>

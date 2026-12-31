@@ -240,6 +240,35 @@ namespace Halcyon.Framework.Communications
             return TryGetUUIDByName(name, removeIfFound);
         }
 
+        /// <summary>
+        /// The account a by-name lookup may be answered with from the name cache: only when the requested spelling is one the user table would match to that account for certain. A cached account of storage counts
+        /// when the requested first and last name (composed by the caller, trailing spaces cut: the collation pads, so they never matter) are ordinally equal to the account's own. Any other spelling, a case variant, a
+        /// leading space, the whole name in the first name alone, a character the invariant upper-casing joins and the collation does not, is no hit: storage decides, so a login's answer, and the account the throttle
+        /// counts it by, does not depend on what the cache holds. A temporary profile (a bot, in no storage) and a local user (a region's own copy) keep the name index's answer as it was. Zero when not answered.
+        /// </summary>
+        private UUID TryGetUUIDByExactName(string firstName, string lastName)
+        {
+            UUID uuid = TryGetUUIDByName(firstName.Trim() + " " + lastName.Trim(), false);
+            if (uuid == UUID.Zero)
+                return UUID.Zero;
+
+            lock (m_userDataLock)
+            {
+                if (m_tempDataByUUID.ContainsKey(uuid) || m_localUser.ContainsKey(uuid))
+                    return uuid;
+
+                TimestampedItem<UserProfileData> item;
+                if (m_userDataByUUID.TryGetValue(uuid, out item)
+                    && String.Equals(Halcyon.Security.NameFold.TrimPad(firstName), Halcyon.Security.NameFold.TrimPad(item.Item.FirstName), StringComparison.Ordinal)
+                    && String.Equals(Halcyon.Security.NameFold.TrimPad(lastName), Halcyon.Security.NameFold.TrimPad(item.Item.SurName), StringComparison.Ordinal))
+                {
+                    return uuid;
+                }
+            }
+
+            return UUID.Zero;
+        }
+
         private void RemoveName(string name)
         {
             TryGetUUIDByName(name, true);
@@ -439,6 +468,114 @@ namespace Halcyon.Framework.Communications
             return GetUserProfile(uuid, false);
         }
 
+        public virtual UserProfileData LookUpUserProfile(UUID uuid, out bool answered)
+        {
+            return LookUpUserProfile(uuid, false, out answered);
+        }
+
+        public virtual UserProfileData LookUpUserProfile(UUID uuid, bool forceRefresh, out bool answered)
+        {
+            answered = true;
+            if (uuid == UUID.Zero)
+                return null;    // no user specified: there is no such account
+
+            UserProfileData profile;
+            lock (m_userDataLock)
+            {
+                if (m_tempDataByUUID.TryGetValue(uuid, out profile))
+                    return profile;
+
+                if (!forceRefresh)
+                {
+                    profile = TryGetUserProfile(uuid, false);
+                    if (profile != null)
+                    {
+                        profile.CurrentAgent = GetUserAgent(uuid, false);
+                        return profile;
+                    }
+                }
+            }
+
+            try
+            {
+                profile = m_storage.ReadUserProfileData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The storage (or the user server) could not be asked, or did not answer: that is not "no such account". What the cache holds of the account is left as it is.
+                m_log.WarnFormat("[USER PROFILES]: the lookup of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            return KeepWhatWasRead(profile, uuid, forceRefresh, out answered);
+        }
+
+        public virtual UserProfileData LookUpUserProfile(string firstName, string lastName, bool forceRefresh, out bool answered)
+        {
+            // A name is stored composed (NFC); a viewer or a client may send it decomposed. The database's collation treats the two as one, but the caches below are keyed by the text, so ask with the composed
+            // spelling. Only that: a look-alike is never mapped to an account (the login lookup is by collation, never by skeleton).
+            firstName = AccountRules.NormalizeName(firstName) ?? firstName;
+            lastName = AccountRules.NormalizeName(lastName) ?? lastName;
+            string name = firstName.Trim() + " " + lastName.Trim();
+            answered = true;
+
+            if (name == " ")
+                return null;    // no user specified: there is no such account
+
+            UUID uuid = TryGetUUIDByExactName(firstName, lastName);   // the cache answers only for the spelling the table would match for certain
+            if (uuid != UUID.Zero)
+                return LookUpUserProfile(uuid, forceRefresh, out answered);    // in case it has expired
+
+            UserProfileData profile;
+            try
+            {
+                profile = m_storage.ReadUserProfileData(firstName, lastName);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of an account by name was not answered ({0}: {1})", e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            if (profile == null)
+                return null;    // storage says there is no such account (a name that is not cached is not removed from anything)
+
+            return KeepWhatWasRead(profile, profile.ID, forceRefresh, out answered);
+        }
+
+        /// <summary>An account's row that was read from storage (null: storage has no such account), with its agent, kept in the cache. <paramref name="answered"/> is false when the agent could not be read: the profile is not complete.</summary>
+        private UserProfileData KeepWhatWasRead(UserProfileData profile, UUID uuid, bool forceRefresh, out bool answered)
+        {
+            answered = true;
+            if (profile != null)
+            {
+                UserAgentData agent = LookUpUserAgent(uuid, forceRefresh, out bool agentAnswered);
+                if (!agentAnswered)
+                {
+                    answered = false;
+                    return null;
+                }
+
+                lock (m_userDataLock)
+                {
+                    profile.CurrentAgent = agent;
+                    ReplaceUserData(profile);
+                }
+                return profile;
+            }
+
+            // not found in storage: a temporary profile made meanwhile is the answer, and otherwise whatever was cached of it goes
+            lock (m_userDataLock)
+            {
+                if (!m_tempDataByUUID.TryGetValue(uuid, out profile))
+                    RemoveUserData(uuid);
+            }
+
+            return profile;
+        }
+
         public UserProfileData GetUserProfile(string firstName, string lastName, bool forceRefresh)
         {
             // A name is stored composed (NFC); a viewer or a client may send it decomposed. The database's collation treats the two as one, but the caches below are keyed by the text, so ask with the composed
@@ -453,7 +590,7 @@ namespace Halcyon.Framework.Communications
 
             UserProfileData profile;
 
-            uuid = TryGetUUIDByName(name, false);
+            uuid = TryGetUUIDByExactName(firstName, lastName);   // the cache answers only for the spelling the table would match for certain
 
             // Now if we know the UUID, just use the other function.
             if (uuid != UUID.Zero)
@@ -662,6 +799,130 @@ namespace Halcyon.Framework.Communications
         public UserAgentData GetUserAgent(UUID uuid)
         {
             return GetUserAgent(uuid, false);
+        }
+
+        public UserAgentData ReadUserAgent(UUID uuid, out bool answered)
+        {
+            answered = true;
+            UserAgentData agent;
+            try
+            {
+                agent = m_storage.ReadAgentData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of the agent of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            if (agent != null)
+                ReplaceAgentData(agent);
+            else
+                RemoveAgentData(uuid);
+
+            return agent;
+        }
+
+        /// <summary>
+        /// The agent's row as <see cref="GetUserAgent(UUID, bool)"/> reads it, and whether a null is an answer: <paramref name="answered"/> is false when the user server's database could not be read, which is not "the agent
+        /// has no session row" (the nullable call says null to both, and removes what it had cached). Only the user server's own storage can tell them apart; a region's asks the user server for the row.
+        /// </summary>
+        public UserAgentData LookUpUserAgent(UUID uuid, bool forceRefresh, out bool answered)
+        {
+            answered = true;
+            if (!m_caching.IsUserServer)
+                return GetUserAgent(uuid, forceRefresh);
+
+            if (m_caching.CacheAgents && !forceRefresh)
+            {
+                lock (m_agentDataByUUID)
+                {
+                    TimestampedItem<UserAgentData> item;
+                    if (m_agentDataByUUID.TryGetValue(uuid, out item) && item.ElapsedSeconds < CACHE_ITEM_EXPIRY && item.Item.ProfileID != UUID.Zero)
+                        return item.Item;
+                }
+            }
+
+            UserAgentData agent;
+            try
+            {
+                agent = m_storage.ReadAgentData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of the agent of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            if (agent != null)
+                ReplaceAgentData(agent);
+            else
+                RemoveAgentData(uuid);
+
+            return agent;
+        }
+
+        /// <summary>The accounts a search finds, and whether an empty list is an answer: <paramref name="answered"/> is false when the search could not be made (<see cref="GenerateAgentPickerRequestResponse"/> says an empty list to both).</summary>
+        public virtual List<AvatarPickerAvatar> LookUpAgentPicker(UUID queryID, string query, out bool answered)
+        {
+            answered = true;
+            try
+            {
+                return m_storage.ReadAgentPickerResults(queryID, query);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: an avatar search was not answered ({0}: {1})", e.GetType().Name, e.Message);
+                answered = false;
+                return new List<AvatarPickerAvatar>();
+            }
+        }
+
+        /// <summary>
+        /// The account by name, or null when there is no such account, and a lookup that could not be made thrown as <see cref="AccountLookupFailedException"/>: for a caller that must never take a failure for "no such
+        /// account" (a name is free, a login's account is unknown) and has no use for the difference otherwise.
+        /// </summary>
+        public UserProfileData ReadUserProfile(string firstName, string lastName, bool forceRefresh)
+        {
+            UserProfileData profile = LookUpUserProfile(firstName, lastName, forceRefresh, out bool answered);
+            if (profile == null && !answered)
+                throw new AccountLookupFailedException();
+            return profile;
+        }
+
+        /// <summary>
+        /// The key a login throttle counts a name by when <see cref="ReadUserProfile(string, string, bool)"/> found no account: equal for exactly the spellings the user table reads as one name, so an unknown name's
+        /// spellings share a counter as an account's do (the database's weight string of the name as the lookup sends it, or <see cref="Halcyon.Security.NameFold"/> when the store has none or the call fails). It never throws and
+        /// never returns null: a login that could not get the database's key is counted by the fold, not left uncounted and not refused.
+        /// </summary>
+        public string UnknownNameKey(string firstName, string lastName)
+        {
+            // The spelling the lookup asks storage with.
+            string first = AccountRules.NormalizeName(firstName) ?? firstName ?? String.Empty;
+            string last = AccountRules.NormalizeName(lastName) ?? lastName ?? String.Empty;
+            try
+            {
+                string key = m_storage.ReadNameKey(first, last);
+                if (key != null)
+                    return key;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the database's key for an unknown name could not be read ({0}); the name is counted by its in-process fold.", e.GetType().Name);
+            }
+
+            return Halcyon.Security.NameFold.Key(first, last);
+        }
+
+        /// <summary><see cref="ReadUserProfile(string, string, bool)"/> by id.</summary>
+        public UserProfileData ReadUserProfile(UUID uuid, bool forceRefresh)
+        {
+            UserProfileData profile = LookUpUserProfile(uuid, forceRefresh, out bool answered);
+            if (profile == null && !answered)
+                throw new AccountLookupFailedException();
+            return profile;
         }
 
         #endregion
@@ -898,6 +1159,16 @@ namespace Halcyon.Framework.Communications
             m_storage.StoreWebLoginKey(agentID, webLoginKey);
         }
 
+        /// <summary>
+        /// The account's web login key as it is stored now (<see cref="UUID.Zero"/> for none or for no such account). Read from storage on every call, never from a cached profile: the cache lives for minutes
+        /// and a forced refresh renews only the session, so a key cleared by a password change, or made a moment ago, would be read as it was.
+        /// </summary>
+        public UUID ReadWebLoginKey(UUID agentID)
+        {
+            UserProfileData current = ReadFromStorage(agentID);   // a read that could not be made throws: it is no "account without a key"
+            return current == null ? UUID.Zero : current.WebLoginKey;
+        }
+
         public virtual void AddNewUserFriend(UUID friendlistowner, UUID friend, uint perms)
         {
             m_storage.AddNewUserFriend(friendlistowner, friend, perms);
@@ -987,11 +1258,11 @@ namespace Halcyon.Framework.Communications
             // User connection
             agent.AgentOnline = true;
 
-            if (request.ParamsGeneric.Count > 1)
+            if (request.Params.Count > 1)
             {
-                if (request.ParamsGeneric[1] != null)
+                if (request.Params[1] != null)
                 {
-                    IPEndPoint RemoteIPEndPoint = (IPEndPoint)request.ParamsGeneric[1];
+                    IPEndPoint RemoteIPEndPoint = (IPEndPoint)request.Params[1];
                     agent.AgentIP = RemoteIPEndPoint.Address.ToString();
                     agent.AgentPort = (uint)RemoteIPEndPoint.Port;
                 }
@@ -1089,13 +1360,147 @@ namespace Halcyon.Framework.Communications
             profile.CurrentAgent = agent;
         }
 
+        /// <summary>The agent's row as the database has it now, bypassing every cache. Null when there is no row; a read that fails throws (it is not "no row"). The user server's held-session calls use it.</summary>
+        public virtual UserAgentData ReadAgentSession(UUID agent)
+        {
+            return m_storage.ReadAgentData(agent);
+        }
+
+        /// <summary>
+        /// Marks <paramref name="session"/> offline and sets its logout time, only while it is still the agent's current session, without writing any other column. True when it matched. Throws when the database could not be written.
+        /// The user server's <c>agent_session_ended</c> uses it.
+        /// </summary>
+        public virtual bool EndAgentSession(UUID agent, UUID session, int logoutTime)
+        {
+            return EndAgentSession(agent, session, logoutTime, null);
+        }
+
+        /// <summary>
+        /// <see cref="EndAgentSession(UUID, UUID, int)"/> that also writes where the agent was (<paramref name="place"/>: the region and its handle, the position and the look-at), in the same one statement; a null place writes the
+        /// offline mark and the logout time only. The agent's cached row is dropped afterwards, as what this copy remembered of the row is the old one now (the user server forces a read of the agent every time, but the cache is kept honest).
+        /// </summary>
+        public virtual bool EndAgentSession(UUID agent, UUID session, int logoutTime, AgentLogoffPlace place)
+        {
+            bool matched = m_storage.EndAgentSession(agent, session, logoutTime, place);
+
+            RemoveAgentData(agent);
+            // The login session that ended is the one a browser was signed in from (ADR 0051 decision 10.5): its browsers end with it. Only when the write matched, so a late call for an old session ends nothing.
+            if (matched)
+                Halcyon.Security.WebSessionEnding.LoginSession(agent, session);
+            return matched;
+        }
+
+        /// <summary>
+        /// Writes where the session's agent is (its region and the region's handle), and marks it online when <paramref name="markOnline"/>, in one conditional statement that matches the session
+        /// (<see cref="IUserDataPlugin.UpdateAgentLocation"/>): a login that committed a newer session since the caller read the row, or a late call for an old session, is not touched, and then nothing is written.
+        /// True when the session was the agent's current one. Throws when the database could not be written. The agent's cached row is dropped afterwards, as in <see cref="EndAgentSession(UUID, UUID, int, AgentLogoffPlace)"/>.
+        /// </summary>
+        public virtual bool UpdateAgentLocation(UUID agent, UUID session, UUID region, ulong regionHandle, bool markOnline)
+        {
+            bool matched = m_storage.UpdateAgentLocation(agent, session, region, regionHandle, markOnline);
+
+            RemoveAgentData(agent);
+            return matched;
+        }
+
+        /// <summary>What a log-off of a session came to.</summary>
+        public enum LogoffOutcome
+        {
+            /// <summary>The session was the agent's current one and is marked offline.</summary>
+            Ended,
+            /// <summary>The agent has no row or no such account: nothing was written.</summary>
+            NoAgent,
+            /// <summary>The session is not the agent's current one (a newer login replaced it): nothing was written.</summary>
+            NotCurrent,
+            /// <summary>The database could not be written: logged, nothing is known to have changed.</summary>
+            Failed,
+        }
+
+        /// <summary>
+        /// Process a user log-off from a region, of <paramref name="session"/> (<see cref="UUID.Zero"/>: the region named none, a 10.0.x region, and the session of the row as it is read now ends).
+        /// Of the agent's row the log-off writes the offline mark, the logout time and where the agent was, in one conditional statement that matches the session (<see cref="EndAgentSession(UUID, UUID, int, AgentLogoffPlace)"/>):
+        /// a login that committed a new session since the read, or since the session ended, is not touched, and then nothing at all is written (not the account's last log-in time either). Never throws for a database that
+        /// could not be written: it is logged and <see cref="LogoffOutcome.Failed"/>.
+        /// </summary>
+        public virtual LogoffOutcome LogOffSession(UUID uuid, UUID session, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
+        {
+            Halcyon.Framework.Communications.Services.LoginMetrics.Logout();
+
+            UserProfileData userProfile = GetUserProfile(uuid, true);
+            if (userProfile == null)
+            {
+                // A null may be a read that could not be made: ask again where the difference shows, and do not call that "no such account" (the session is not known to be over, and nothing here says it is).
+                userProfile = LookUpUserProfile(uuid, true, out bool answered);
+                if (userProfile == null && !answered)
+                {
+                    m_log.Warn("[LOGOUT]: The account of a log-off could not be read; its session was not ended");
+                    return LogoffOutcome.Failed;
+                }
+            }
+
+            if (userProfile == null)
+            {
+                m_log.Warn("[LOGOUT]: Unknown User logged out");
+                return LogoffOutcome.NoAgent;
+            }
+
+            UserAgentData userAgent = userProfile.CurrentAgent;
+            if (userAgent == null)
+            {
+                // If currentagent is null, we can't reference it here or the UserServer crashes!
+                m_log.Warn("[LOGOUT]: didn't save logout position: " + uuid.ToString());
+                return LogoffOutcome.NoAgent;
+            }
+
+            // the session the region named, or the one just read: either way the statement below ends that session and no other
+            UUID ending = session != UUID.Zero ? session : userAgent.SessionID;
+            m_log.WarnFormat("[LOGOFF]: User {0} at {1} {2} was at {3} {4}", userAgent.ProfileID, Util.RegionHandleToLocationString(userAgent.Handle), userAgent.Position, regionhandle, position);
+
+            int logoutTime = Util.UnixTimeSinceEpoch();
+            AgentLogoffPlace place = new AgentLogoffPlace { Region = regionid, Handle = regionhandle, Position = position, LookAt = lookat };
+            bool matched;
+            try
+            {
+                matched = EndAgentSession(uuid, ending, logoutTime, place);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[LOGOFF]: the session of {0} could not be marked offline: {1}", uuid, e.GetType().Name);
+                return LogoffOutcome.Failed;
+            }
+
+            if (!matched)
+            {
+                m_log.DebugFormat("[LOGOFF]: the session ended for {0} is not the agent's current one: nothing written", uuid);
+                return LogoffOutcome.NotCurrent;
+            }
+
+            // of the account's row a log-off changes only the last log-in time
+            userProfile.LastLogin = logoutTime;
+            UpdateUserProfile(userProfile, UserProfileFields.LastLogin);
+            return LogoffOutcome.Ended;
+        }
+
+        /// <summary>
+        /// Process a user logoff from a region that names no session (a 10.0.x region): the session of the row as it is read now ends (<see cref="LogOffSession"/>).
+        /// </summary>
+        /// <param name="uuid"></param>
+        /// <param name="regionid"></param>
+        /// <param name="regionhandle"></param>
+        /// <param name="position"></param>
+        /// <param name="lookat"></param>
+        public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
+        {
+            LogOffSession(uuid, UUID.Zero, regionid, regionhandle, position, lookat);
+        }
+
         /// <summary>
         /// Saves a target agent to the database
         /// This method is only ever invoked by the User server (not regions).
         /// </summary>
         /// <param name="profile">The users profile</param>
         /// <returns>Successful?</returns>
-        public bool CommitAgent(ref UserProfileData profile)
+        public virtual bool CommitAgent(ref UserProfileData profile)
         {
             // if (m_caching.IsUserServer) m_log.WarnFormat("[USER CACHE]: CommitAgent: {0} SSID={1} at {2} {3}", profile.ID, profile.CurrentAgent.SecureSessionID, Util.RegionHandleToLocationString(profile.CurrentAgent.Handle), profile.CurrentAgent.Position);
 
@@ -1108,51 +1513,10 @@ namespace Halcyon.Framework.Communications
             return ret;
         }
 
-        /// <summary>
-        /// Process a user logoff from a region.
-        /// </summary>
-        /// <param name="uuid"></param>
-        /// <param name="regionid"></param>
-        /// <param name="regionhandle"></param>
-        /// <param name="position"></param>
-        /// <param name="lookat"></param>
-        public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
+        /// <summary>Process a user log-off from a region that says which session it is (<c>session_id</c> of <c>logout_of_simulator</c>); <see cref="UUID.Zero"/> is a region that does not.</summary>
+        public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session)
         {
-            Halcyon.Framework.Communications.Services.LoginMetrics.Logout();
-
-            UserProfileData userProfile = GetUserProfile(uuid, true);
-
-            if (userProfile != null)
-            {
-                UserAgentData userAgent = userProfile.CurrentAgent;
-                if (userAgent != null)
-                {
-                    userAgent.AgentOnline = false;
-                    userAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-                    //userAgent.sessionID = UUID.Zero;
-                    if (regionid != UUID.Zero)
-                    {
-                        userAgent.Region = regionid;
-                    }
-                    m_log.WarnFormat("[LOGOFF]: User {0} at {1} {2} was at {3} {4}", userAgent.ProfileID, Util.RegionHandleToLocationString(userAgent.Handle), userAgent.Position, regionhandle, position);
-                    userAgent.Handle = regionhandle;
-                    userAgent.Position = position;
-                    userAgent.LookAt = lookat;
-                    //userProfile.CurrentAgent = userAgent;
-                    userProfile.LastLogin = userAgent.LogoutTime;
-
-                    CommitAgent(ref userProfile);
-                }
-                else
-                {
-                    // If currentagent is null, we can't reference it here or the UserServer crashes!
-                    m_log.Warn("[LOGOUT]: didn't save logout position: " + uuid.ToString());
-                }
-            }
-            else
-            {
-                m_log.Warn("[LOGOUT]: Unknown User logged out");
-            }
+            LogOffSession(uuid, session, regionid, regionhandle, position, lookat);
         }
 
         public void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, float posx, float posy, float posz)
@@ -1189,7 +1553,8 @@ namespace Halcyon.Framework.Communications
                 // The password columns are always read from storage, never taken from the profile the caller has: that one comes from a
                 // cache that lives for minutes (GetUserProfile's forceRefresh does not bypass it), and a website's password reset or
                 // block must take effect at the next login, not at the next expiry.
-                UserProfileData current = m_storage.GetUserProfileData(profile.ID);
+                // A read that fails throws (AccountLookupFailedException): it is no wrong password, and the login says so and counts nothing.
+                UserProfileData current = ReadFromStorage(profile.ID);
                 if (current == null)
                 {
                     outcome = Halcyon.Security.PasswordOutcome.Rejected;
@@ -1266,11 +1631,25 @@ namespace Halcyon.Framework.Communications
         /// <summary>
         /// The account as storage has it now, past every cache (<see cref="GetUserProfile(UUID, bool)"/> answers from a cache that
         /// lives for minutes even when forced): for a decision that must see a change at once, such as the god level the admin
-        /// API's login copies into a token. Null when there is no such account.
+        /// API's login copies into a token. Null when there is no such account; a read that could not be made throws <see cref="AccountLookupFailedException"/>, never the null of a missing account.
         /// </summary>
-        public UserProfileData GetUserProfileFromStorage(UUID uuid)
+        public virtual UserProfileData GetUserProfileFromStorage(UUID uuid)
         {
-            return uuid == UUID.Zero ? null : m_storage.GetUserProfileData(uuid);
+            return uuid == UUID.Zero ? null : ReadFromStorage(uuid);
+        }
+
+        /// <summary>The account's row from storage, a read that could not be made thrown as <see cref="AccountLookupFailedException"/> (logged once, with the type of the failure and never a statement's text).</summary>
+        private UserProfileData ReadFromStorage(UUID uuid)
+        {
+            try
+            {
+                return m_storage.ReadUserProfileData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                throw new AccountLookupFailedException(e);
+            }
         }
 
         /// <summary>A login for a name that does not exist: spends the time a real check would (ADR 0021 point 8).</summary>
@@ -1327,7 +1706,7 @@ namespace Halcyon.Framework.Communications
         }
 
         /// <summary>
-        /// The look-alike policy of the account names (handoff brief 62, part B), set by the process that makes accounts (the user server). Null: no check and no skeleton recorded (a test, a tool). Every way of making
+        /// The look-alike policy of the account names, set by the process that makes accounts (the user server). Null: no check and no skeleton recorded (a test, a tool). Every way of making
         /// an account arrives in <see cref="AddUser(string, string, string, string, uint, uint, UUID, bool, out bool, out NameVerdict)"/>, so the check is made there and the claim is the account's from the moment it is made.
         /// </summary>
         public NameGuard Names { get; set; }
@@ -1337,11 +1716,12 @@ namespace Halcyon.Framework.Communications
         /// reserved pattern unless <paramref name="allowReservedName"/>, which the caller may only pass when it holds the override). The skeleton is recorded in the same step as the check, so two look-alikes made at once cannot both
         /// be made; it is released again when the account could not be stored.
         /// </summary>
-        public UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, bool allowReservedName, out bool inventoryCreated, out NameVerdict refusal)
+        public virtual UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, bool allowReservedName, out bool inventoryCreated, out NameVerdict refusal)
         {
             inventoryCreated = false;
             refusal = NameVerdict.Allowed;
-            UserProfileData userProf = GetUserProfile(firstName, lastName);
+            // A name that could not be looked up is never free: the lookup throws AccountLookupFailedException and nothing is made.
+            UserProfileData userProf = ReadUserProfile(firstName, lastName, false);
             if (userProf != null)
             {
                 m_log.Error("[USERSTORAGE]: Not creating user. User already exists ");
@@ -1378,9 +1758,10 @@ namespace Halcyon.Framework.Communications
             {
                 return CreateAccount(firstName, lastName, password, email, regX, regY, uuid, out inventoryCreated, names, claimed);
             }
-            catch
+            catch (Exception e) when (!(e is AccountLookupFailedException))
             {
                 // The release may fail too (the database is away): that must not replace the exception that made it necessary.
+                // Not for a row that could not be read back: it may exist, and then its claim is its own.
                 if (claimed)
                     ReleaseClaim(names, uuid);
                 throw;
@@ -1428,7 +1809,9 @@ namespace Halcyon.Framework.Communications
 
             m_storage.AddUser(user);
 
-            userProf = GetUserProfile(uuid);
+            // Whether the row was stored is read back. A read that could not be made says nothing of it: the row may exist, so its name stays claimed (halcyon-admin names orphans lists a claim
+            // that turns out to have no account) and the caller is told the creation failed, never that nothing was stored.
+            userProf = ReadUserProfile(uuid, false);
             if (userProf == null)
             {
                 // The row was not stored: the name is not taken, so its skeleton is not either.
@@ -1484,10 +1867,16 @@ namespace Halcyon.Framework.Communications
         }
 
         /// <summary>
-        /// The outfit a new account is dressed in (<c>[Library] default_outfit</c>, handoff brief 49); null dresses none. Set by the process
+        /// The outfit a new account is dressed in (<c>[Library] default_outfit</c>); null dresses none. Set by the process
         /// that makes accounts (the user server) before it makes any; an existing account is never touched.
         /// </summary>
         public DefaultOutfit DefaultOutfit { get; set; }
+
+        /// <summary>
+        /// The second factor's tables, set by the user server while two-factor login is on (null otherwise, and the tables are not looked at): a password change forgets the account's remembered computers (L4 of the C5
+        /// review), so that "I changed my password" also ends the standing passes a stolen computer holds.
+        /// </summary>
+        public Halcyon.Data.MySQL.AccountTwoFactorStore TwoFactorStore { get; set; }
 
         /// <summary>
         /// Reset a user password.
@@ -1506,6 +1895,30 @@ namespace Halcyon.Framework.Communications
                 return false;
             }
 
+            return ResetUserPassword(profile, newPassword);
+        }
+
+        /// <summary>
+        /// Resets the password of the account with this id: the same one path as <see cref="ResetUserPassword(string, string, string)"/> (the web login key cleared with the password, the account's admin tokens and
+        /// browser sessions ended), for the caller that has the account's id and not its name (the account page's password change, ADR 0051 decision 11). False when there is no such account or the store did not take it.
+        /// </summary>
+        public virtual bool ResetUserPassword(UUID account, string newPassword)
+        {
+            UserProfileData profile = GetUserProfile(account, false);
+
+            if (null == profile)
+            {
+                m_log.ErrorFormat("[USER CACHE]: Could not find user {0}", account);
+                return false;
+            }
+
+            return ResetUserPassword(profile, newPassword);
+        }
+
+        private bool ResetUserPassword(UserProfileData profile, string newPassword)
+        {
+            string firstName = profile.FirstName;
+            string lastName = profile.SurName;
             Passwords.HashNewPassword(newPassword, out string phc, out string placeholder);
 
             // Unconditional, and all five columns at once: a password an operator sets replaces whatever is there, including a
@@ -1521,10 +1934,30 @@ namespace Halcyon.Framework.Communications
             profile.PasswordHash2 = phc;
             profile.PasswordScheme = 1;
             profile.PasswordMarker = placeholder;
+            profile.WebLoginKey = UUID.Zero;   // the storage call cleared the stored key with the password; the copy in the cache agrees
 
             // Whoever held the old password may hold a token from it: a reset ends those too.
             Halcyon.Security.PrincipalInvalidation.User(profile.ID, "password reset");
+            Halcyon.Security.WebSessionEnding.Account(profile.ID, "password reset");
+            ForgetRememberedComputers(profile.ID);
             return true;
+        }
+
+        // A remembered computer is a pass given under the old password: after a change it asks the code again. The password is stored by now, so a store that fails does not undo the change; it is said in the log, by type.
+        private void ForgetRememberedComputers(UUID account)
+        {
+            Halcyon.Data.MySQL.AccountTwoFactorStore store = TwoFactorStore;
+            if (store == null)
+                return;
+
+            try
+            {
+                store.ForgetComputers(account.Guid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[USER CACHE]: The remembered computers of {0} could not be forgotten after a password change ({1}): they stand until they lapse or the resident forgets them.", account, e.GetType().Name);
+            }
         }
 
         public abstract UserProfileData SetupMasterUser(string firstName, string lastName);
@@ -1680,6 +2113,21 @@ namespace Halcyon.Framework.Communications
             }
         }
         
+        /// <summary>
+        /// Tells the user server that this region holds an avatar whose viewer is late (<c>agent_held</c>, ADR 0048 point 5). The user server of a grid keeps the list; the base class has none to tell
+        /// (a test double, a stand-alone profile manager): no answer.
+        /// </summary>
+        public virtual HeldListing ReportHeld(UUID agent, UUID session, ulong regionHandle, TimeSpan timeLeft)
+        {
+            return HeldListing.NoAnswer;
+        }
+
+        /// <summary>Tells the user server that a held session ended in this region (<c>agent_session_ended</c>, ADR 0048 point 6). False when it was not told.</summary>
+        public virtual bool ReportHeldSessionEnded(UUID agent, UUID session, ulong regionHandle, string message)
+        {
+            return false;
+        }
+
         public virtual bool VerifySession(UUID userID, UUID sessionID)
         {
             UserProfileData userProfile = GetUserProfile(userID);

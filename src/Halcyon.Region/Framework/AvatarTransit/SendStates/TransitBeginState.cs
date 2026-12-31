@@ -67,6 +67,20 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                         newpos = pos;    // just limit current pos to valid.
                     Util.ForceValidRegionXYZ(ref newpos);
                     _avatar.ScenePresence.AbsolutePosition = newpos;
+                    // A relocation, not a move: a kept velocity would run it into the same refusal each second, as the bounce at the edge of the world drops it (ADR 0050 point 9).
+                    _avatar.ScenePresence.PhysicsActor?.ClearCarriedVelocity();
+                });
+            }
+
+            // A rider that goes along with its ride (ADR 0050 point 7): if its crossing fails after the ride has gone, it is left behind where it stood, inside the edge; one whose ride the region entered refused is put back
+            // with the ride (the ride's own end did it) and left alone here.
+            StandingRider along = _avatar.TransitArgs.RideAlongGroup == null ? null : _avatar.ScenePresence.RideAlongInProgress;
+            if (along != null)
+            {
+                RollbackActions.Push(() =>
+                {
+                    if (!along.GroupResumes)
+                        _avatar.ScenePresence.LeaveBehind(along);
                 });
             }
 
@@ -91,7 +105,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             }
 
             //if we're riding on a prim, wait for the all clear before moving on
-            if (_avatar.TransitArgs.RideOnPart != null)
+            if (_avatar.TransitArgs.RideOnPart != null || _avatar.TransitArgs.RideAlongGroup != null)
             {
                 bool success = await _avatar.WaitForRemoteObjectCreation();
                 if (!success)
@@ -103,7 +117,12 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
 
             //listeners to this event will stop all traffic and suspend physics for the avatar
             //there is nothing else we need to do in this state
-            await _avatar.TriggerOnTransitStageChanged(TransitStage.SendBegin, _avatar.RideOnPrims, () => _avatar.Timer?.EndPhase(CrossingPhase.Suspend));
+            await _avatar.TriggerOnTransitStageChanged(TransitStage.SendBegin, _avatar.RideOnPrims, () =>
+            {
+                // a rider's physics was told to stop with its ride's: the time nobody simulated it counts from there, not from the wait for the object's result
+                _avatar.PhysicsSuspendedAt = _avatar.TransitArgs.RideAlongSuspendedAt != 0 ? _avatar.TransitArgs.RideAlongSuspendedAt : System.Diagnostics.Stopwatch.GetTimestamp();
+                _avatar.Timer?.EndPhase(CrossingPhase.Suspend);
+            });
 
             RollbackActions.Push(async () =>  await _avatar.TriggerOnTransitStageChanged(TransitStage.SendError, _avatar.RideOnPrims));
 

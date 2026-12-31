@@ -17,8 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Every payment in a region is one checked transaction: nothing is delivered and no <c>money</c> event fires unless the money moved, and no balance goes below zero (handoff brief 117, stage T, written
-    /// before the fixes: these were red). The module runs against <see cref="EconomyLedger"/>, a stand-in for the economy database that undoes a rolled-back transaction, holds a locked row and lets a thread in
+    /// Every payment in a region is one checked transaction: nothing is delivered and no <c>money</c> event fires unless the money moved, and no balance goes below zero. The module runs against <see cref="EconomyLedger"/>, a stand-in for the economy database that undoes a rolled-back transaction, holds a locked row and lets a thread in
     /// between an unlocked read and the write that depends on it. The same claims against MySQL, with every payer on a connection of its own, are in <c>AvatarCurrencyMoneyMovesOnceIntegrationTests</c> (not run here).
     /// </summary>
     [TestFixture]
@@ -193,7 +192,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_ledger.Moved, Is.Empty);
         }
 
-        // ---------------------------------------------------------------- stage 3: a priced object owned by a group is neither paid nor bought until group money exists
+        // ---------------------------------------------------------------- a priced object owned by a group is neither paid nor bought until group money exists
 
         private const string GroupRefusal = "group";
 

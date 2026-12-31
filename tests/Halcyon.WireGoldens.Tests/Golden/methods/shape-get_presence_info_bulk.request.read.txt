@@ -1,0 +1,7 @@
+method: "get_presence_info_bulk"
+params: 1
+Hashtable[1]
+  "uuids":
+    ArrayList[2]
+      String "11111111-2222-4333-8444-555555555555"
+      String "66666666-7777-4888-9999-aaaaaaaaaaaa"

@@ -16,11 +16,11 @@ using LSL_List = Halcyon.Phlox.Types.LSLList;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The synchronous notecard reads of handoff brief 105 batch S1-2 (docs/lsl-coverage.md): <c>llGetNotecardLineSync</c>, <c>llFindNotecardTextSync</c> and <c>llFindNotecardTextCount</c>.
+    /// The synchronous notecard reads (docs/lsl-coverage.md): <c>llGetNotecardLineSync</c>, <c>llFindNotecardTextSync</c> and <c>llFindNotecardTextCount</c>.
     /// The synchronous two answer from the notecard text the script engine already holds (<see cref="NotecardCache"/>, filled by <c>llGetNotecardLine</c> and <c>llGetNumberOfNotecardLines</c>, kept
     /// 60 seconds: this adds no cache, AGENTS.md rule 7) and say <c>NAK</c> for a notecard it does not hold, as the wiki says Second Life does: a script is to fall back to the dataserver
     /// functions. A notecard that does not exist is an error on the debug channel (a fixed phrase, never the notecard's name) and <c>NAK</c>. The search is a regular expression of the
-    /// wiki's cheat sheet, bounded in size and in time: the pattern at 1024 code points, **one budget of 250 ms for the whole call** (read after every match, a match given the time that remains; the review of the batch found the budget was read only between lines) and, for a count, at most 100,000 matches. The wiki lists no forced delay for any of them.
+    /// wiki's cheat sheet, bounded in size and in time: the pattern at 1024 code points, **one budget of 250 ms for the whole call** (read after every match, a match given the time that remains) and, for a count, at most 100,000 matches. The wiki lists no forced delay for any of them.
     /// </summary>
     public partial class LSLSystemAPI
     {

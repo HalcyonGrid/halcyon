@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 follow-up, item 1: a request that carries the grid key in its <c>Authorization</c> header must never follow a redirect, or a peer (or a proxy in front of it) that answers
+    /// A request that carries the grid key in its <c>Authorization</c> header must never follow a redirect, or a peer (or a proxy in front of it) that answers
     /// 302 could make the sender present the key to another host. A first listener answers 302 to a second; the second must see no request. <see cref="XmlRpcSendWithGridKeyTests"/> holds the XML-RPC
     /// call to the same rule, and <see cref="InterregionSendersGuardTests"/> holds every other sender in src/ to it by reading the source.
     /// </summary>
@@ -103,8 +103,7 @@ namespace Halcyon.Framework.Tests
         {
             var seen = RedirectedCall(port =>
             {
-                HttpWebRequest request = GridKeyRequest.Create("http://127.0.0.1:" + port + "/x", Key);
-                Assert.That(request.AllowAutoRedirect, Is.False);
+                PooledRequest request = GridKeyRequest.Create("http://127.0.0.1:" + port + "/x", Key);
                 Assert.That(request.Headers[HttpRequestHeader.Authorization], Is.EqualTo(Util.GenerateHttpAuthorization(Key)));
                 request.Method = "GET";
                 request.Timeout = 3000;

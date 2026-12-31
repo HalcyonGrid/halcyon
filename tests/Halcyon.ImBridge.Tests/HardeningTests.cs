@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The fixes of the fresh-context review of session B (brief 41, branch brief41-b-fixes): a rate-limit race that could let one new recipient through, a muted sender dropped silently, the
+    /// Hardening: a rate-limit race that could let one new recipient through, a muted sender dropped silently, the
     /// limits on <c>status</c>, <c>unlink</c> and <c>help</c> and on avatar-to-phone messages, the bounded per-key queue, contact addresses that are unique and stable, and the start-up
     /// warning for an admin API with no shared store.
     /// </summary>

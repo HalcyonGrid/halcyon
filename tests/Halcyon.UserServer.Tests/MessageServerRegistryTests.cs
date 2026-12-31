@@ -59,7 +59,7 @@ namespace Halcyon.UserServer.Tests
     }
 
     /// <summary>
-    /// The list of messaging servers a copy of the user server sends its notices to (brief 35 stage 3, ADR 0032 point 4, ADR 0034): the bounds are tested with a clock the test moves and
+    /// The list of messaging servers a copy of the user server sends its notices to (ADR 0032 point 4, ADR 0034): the bounds are tested with a clock the test moves and
     /// two copies (two registries) over one store, which is how two user servers over one Valkey behave.
     /// </summary>
     [TestFixture]

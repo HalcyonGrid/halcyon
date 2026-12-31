@@ -1,4 +1,4 @@
--- Core upgrade 14: the record of the items embedded in notecards (handoff brief 48, ADR inventory/0004 decision 2).
+-- Core upgrade 14: the record of the items embedded in notecards (ADR inventory/0004 decision 2).
 --
 -- Two new tables, utf8mb4 with utf8mb4_unicode_520_ci from the start. A notecard is text a viewer wrote, and the permissions and creator in its embedded block are the
 -- viewer's own, so the region does not copy an item out of the bytes: when a notecard is saved it checks each embedded item against the inventory of the one who saved it and

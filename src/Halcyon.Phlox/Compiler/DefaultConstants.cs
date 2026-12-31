@@ -77,6 +77,10 @@ namespace Halcyon.Phlox.Compiler
             {"AGENT_CROUCHING", new ConstantSymbol("AGENT_CROUCHING", SymbolTable.INT, "1024")},
             {"AGENT_BUSY", new ConstantSymbol("AGENT_BUSY", SymbolTable.INT, "2048")},
             {"AGENT_ALWAYS_RUN", new ConstantSymbol("AGENT_ALWAYS_RUN", SymbolTable.INT, "4096")},
+            {"AGENT_AUTOPILOT", new ConstantSymbol("AGENT_AUTOPILOT", SymbolTable.INT, "8192")},   // llGetAgentInfo: a click-to-walk is under way
+            {"AGENT_AUTOMATED", new ConstantSymbol("AGENT_AUTOMATED", SymbolTable.INT, "16384")},   // llGetAgentInfo: the avatar is one of Halcyon's bots
+            {"AGENT_BY_LEGACY_NAME", new ConstantSymbol("AGENT_BY_LEGACY_NAME", SymbolTable.INT, "1")},   // the sensor type AGENT under its other name: the filter is the "First Last" name
+            {"AGENT_BY_USERNAME", new ConstantSymbol("AGENT_BY_USERNAME", SymbolTable.INT, "16")},   // the sensor type whose name filter is the account's username, "first.last"
 
 			{"PSYS_PART_FLAGS", new ConstantSymbol("PSYS_PART_FLAGS", SymbolTable.INT, "0")},
 			{"PSYS_PART_BOUNCE_MASK", new ConstantSymbol("PSYS_PART_BOUNCE_MASK", SymbolTable.INT, "4")},
@@ -177,6 +181,7 @@ namespace Halcyon.Phlox.Compiler
             {"VEHICLE_FLAG_MOUSELOOK_STEER", new ConstantSymbol("VEHICLE_FLAG_MOUSELOOK_STEER", SymbolTable.INT, "128")},
             {"VEHICLE_FLAG_MOUSELOOK_BANK", new ConstantSymbol("VEHICLE_FLAG_MOUSELOOK_BANK", SymbolTable.INT, "256")},
             {"VEHICLE_FLAG_CAMERA_DECOUPLED", new ConstantSymbol("VEHICLE_FLAG_CAMERA_DECOUPLED", SymbolTable.INT, "512")},
+            {"VEHICLE_FLAG_BLOCK_INTERFERENCE", new ConstantSymbol("VEHICLE_FLAG_BLOCK_INTERFERENCE", SymbolTable.INT, "1024")},
             {"VEHICLE_FLAG_REACT_TO_CURRENTS", new ConstantSymbol("VEHICLE_FLAG_REACT_TO_CURRENTS", SymbolTable.INT, "65536")}, // 0x10000
             {"VEHICLE_FLAG_REACT_TO_WIND", new ConstantSymbol("VEHICLE_FLAG_REACT_TO_WIND", SymbolTable.INT, "131072")},        // 0x20000
             {"VEHICLE_FLAG_LIMIT_MOTOR_DOWN", new ConstantSymbol("VEHICLE_FLAG_LIMIT_MOTOR_DOWN", SymbolTable.INT, "262144")},  // 0x40000
@@ -195,7 +200,7 @@ namespace Halcyon.Phlox.Compiler
             {"INVENTORY_ANIMATION", new ConstantSymbol("INVENTORY_ANIMATION", SymbolTable.INT, "20")},
             {"INVENTORY_GESTURE", new ConstantSymbol("INVENTORY_GESTURE", SymbolTable.INT, "21")},
             {"INVENTORY_MATERIAL", new ConstantSymbol("INVENTORY_MATERIAL", SymbolTable.INT, "57")},
-            {"INVENTORY_SETTING", new ConstantSymbol("INVENTORY_SETTING", SymbolTable.INT, "56")},   // an environment settings item (brief 105 batch S1-2)
+            {"INVENTORY_SETTING", new ConstantSymbol("INVENTORY_SETTING", SymbolTable.INT, "56")},   // an environment settings item
             {"ATTACH_CHEST", new ConstantSymbol("ATTACH_CHEST", SymbolTable.INT, "1")},
             {"ATTACH_HEAD", new ConstantSymbol("ATTACH_HEAD", SymbolTable.INT, "2")},
             {"ATTACH_LSHOULDER", new ConstantSymbol("ATTACH_LSHOULDER", SymbolTable.INT, "3")},
@@ -257,10 +262,10 @@ namespace Halcyon.Phlox.Compiler
             {"ATTACH_GROIN", new ConstantSymbol("ATTACH_GROIN", SymbolTable.INT, "53")},
             {"ATTACH_HIND_LFOOT", new ConstantSymbol("ATTACH_HIND_LFOOT", SymbolTable.INT, "54")},
             {"ATTACH_HIND_RFOOT", new ConstantSymbol("ATTACH_HIND_RFOOT", SymbolTable.INT, "55")},
-            {"ATTACH_ANY_HUD", new ConstantSymbol("ATTACH_ANY_HUD", SymbolTable.INT, "-1")},   // every HUD point, for llGetAttachedListFiltered (brief 105 batch S1-2)
+            {"ATTACH_ANY_HUD", new ConstantSymbol("ATTACH_ANY_HUD", SymbolTable.INT, "-1")},   // every HUD point, for llGetAttachedListFiltered
             {"FILTER_INCLUDE", new ConstantSymbol("FILTER_INCLUDE", SymbolTable.INT, "1")},
             {"FILTER_FLAGS", new ConstantSymbol("FILTER_FLAGS", SymbolTable.INT, "2")},
-            {"BEACON_MAP", new ConstantSymbol("BEACON_MAP", SymbolTable.INT, "1")},   // llMapBeacon (brief 105 batch S1-2)
+            {"BEACON_MAP", new ConstantSymbol("BEACON_MAP", SymbolTable.INT, "1")},   // llMapBeacon
             {"LINKSETDATA_OK", new ConstantSymbol("LINKSETDATA_OK", SymbolTable.INT, "0")},
             {"LINKSETDATA_EMEMORY", new ConstantSymbol("LINKSETDATA_EMEMORY", SymbolTable.INT, "1")},
             {"LINKSETDATA_ENOKEY", new ConstantSymbol("LINKSETDATA_ENOKEY", SymbolTable.INT, "2")},
@@ -295,7 +300,7 @@ namespace Halcyon.Phlox.Compiler
             {"DATA_PAYINFO", new ConstantSymbol("DATA_PAYINFO", SymbolTable.INT, "8")},
             {"DATA_SIM_RELEASE", new ConstantSymbol("DATA_SIM_RELEASE", SymbolTable.INT, "128")},
             {"DATA_ACCOUNT_TYPE", new ConstantSymbol("DATA_ACCOUNT_TYPE", SymbolTable.INT, "11001")},
-            {"DATA_RESERVED_0", new ConstantSymbol("DATA_RESERVED_0", SymbolTable.INT, "9")},   // reserved by Second Life: asking for it raises no event, as for any number Halcyon does not know (brief 105 batch S1-2)
+            {"DATA_RESERVED_0", new ConstantSymbol("DATA_RESERVED_0", SymbolTable.INT, "9")},   // reserved by Second Life: asking for it raises no event, as for any number Halcyon does not know
             {"PAYMENT_INFO_ON_FILE", new ConstantSymbol("PAYMENT_INFO_ON_FILE", SymbolTable.INT, "1")},   // the bits of DATA_PAYINFO; Halcyon keeps no payment information and answers 0
             {"PAYMENT_INFO_USED", new ConstantSymbol("PAYMENT_INFO_USED", SymbolTable.INT, "2")},
             {"ANIM_ON", new ConstantSymbol("ANIM_ON", SymbolTable.INT, "1")},
@@ -325,6 +330,7 @@ namespace Halcyon.Phlox.Compiler
             {"CHANGED_REGION_RESTART", new ConstantSymbol("CHANGED_REGION_RESTART", SymbolTable.INT, "1024")},
             {"CHANGED_MEDIA", new ConstantSymbol("CHANGED_MEDIA", SymbolTable.INT, "2048")},
             {"CHANGED_ANIMATION", new ConstantSymbol("CHANGED_ANIMATION", SymbolTable.INT, "16384")},   // see https://jira.secondlife.com/browse/SVC-408 and comments
+            {"CHANGED_RENDER_MATERIAL", new ConstantSymbol("CHANGED_RENDER_MATERIAL", SymbolTable.INT, "4096")},   // a face's render material or its override changed
             {"TYPE_INVALID", new ConstantSymbol("TYPE_INVALID", SymbolTable.INT, "0")},
             {"TYPE_INTEGER", new ConstantSymbol("TYPE_INTEGER", SymbolTable.INT, "1")},
             {"TYPE_FLOAT", new ConstantSymbol("TYPE_FLOAT", SymbolTable.INT, "2")},
@@ -342,6 +348,10 @@ namespace Halcyon.Phlox.Compiler
             {"HTTP_VERBOSE_THROTTLE", new ConstantSymbol("HTTP_VERBOSE_THROTTLE", SymbolTable.INT, "4")},
             {"HTTP_CUSTOM_HEADER", new ConstantSymbol("HTTP_CUSTOM_HEADER", SymbolTable.INT, "5")},
             {"HTTP_PRAGMA_NO_CACHE", new ConstantSymbol("HTTP_PRAGMA_NO_CACHE", SymbolTable.INT, "6")},
+            {"HTTP_USER_AGENT", new ConstantSymbol("HTTP_USER_AGENT", SymbolTable.INT, "7")},   // llHTTPRequest: text added to the agent the region sends
+            {"HTTP_ACCEPT", new ConstantSymbol("HTTP_ACCEPT", SymbolTable.INT, "8")},   // llHTTPRequest: a media type the script takes, given as often as needed
+            {"HTTP_EXTENDED_ERROR", new ConstantSymbol("HTTP_EXTENDED_ERROR", SymbolTable.INT, "9")},   // llHTTPRequest: a request that fails to start is answered by an http_response with a status and a JSON body
+            {"HTTP_BODY_TRUNCATED", new ConstantSymbol("HTTP_BODY_TRUNCATED", SymbolTable.INT, "0")},   // the key of the http_response metadata that says where a body was cut
             {"CONTENT_TYPE_TEXT", new ConstantSymbol("CONTENT_TYPE_TEXT", SymbolTable.INT, "0")},
             {"CONTENT_TYPE_HTML", new ConstantSymbol("CONTENT_TYPE_HTML", SymbolTable.INT, "1")},
             {"CONTENT_TYPE_XML", new ConstantSymbol("CONTENT_TYPE_XML", SymbolTable.INT, "2")},
@@ -400,9 +410,141 @@ namespace Halcyon.Phlox.Compiler
             { "PRIM_ALLOW_UNSIT", new ConstantSymbol("PRIM_ALLOW_UNSIT", SymbolTable.INT, "39")},
             { "PRIM_SCRIPTED_SIT_ONLY", new ConstantSymbol("PRIM_SCRIPTED_SIT_ONLY", SymbolTable.INT, "40")},
             { "PRIM_SIT_TARGET", new ConstantSymbol("PRIM_SIT_TARGET", SymbolTable.INT, "41")},
-            // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
+
+            // Sit flags and scripted sitting (ADR scripting/0008 point 1): Second Life's names and values, and the two hal names of the permission and its refusal.
+            // The experience codes SIT_NOT_EXPERIENCE (-1) and SIT_NO_EXPERIENCE_PERMISSION (-2) stay Delayed with experiences: no call answers -1, and -2 is HAL_SIT_NO_PERMISSION.
+            {"PRIM_SIT_FLAGS", new ConstantSymbol("PRIM_SIT_FLAGS", SymbolTable.INT, "50")},
+            {"SIT_FLAG_SIT_TARGET", new ConstantSymbol("SIT_FLAG_SIT_TARGET", SymbolTable.INT, "1")},
+            {"SIT_FLAG_ALLOW_UNSIT", new ConstantSymbol("SIT_FLAG_ALLOW_UNSIT", SymbolTable.INT, "2")},
+            {"SIT_FLAG_SCRIPTED_ONLY", new ConstantSymbol("SIT_FLAG_SCRIPTED_ONLY", SymbolTable.INT, "4")},
+            {"SIT_FLAG_NO_COLLIDE", new ConstantSymbol("SIT_FLAG_NO_COLLIDE", SymbolTable.INT, "16")},
+            {"SIT_FLAG_NO_DAMAGE", new ConstantSymbol("SIT_FLAG_NO_DAMAGE", SymbolTable.INT, "32")},
+            {"SIT_OK", new ConstantSymbol("SIT_OK", SymbolTable.INT, "1")},
+            {"SIT_NO_SIT_TARGET", new ConstantSymbol("SIT_NO_SIT_TARGET", SymbolTable.INT, "-3")},
+            {"SIT_INVALID_AGENT", new ConstantSymbol("SIT_INVALID_AGENT", SymbolTable.INT, "-4")},
+            {"SIT_INVALID_LINK", new ConstantSymbol("SIT_INVALID_LINK", SymbolTable.INT, "-5")},
+            {"SIT_NO_ACCESS", new ConstantSymbol("SIT_NO_ACCESS", SymbolTable.INT, "-6")},
+            {"SIT_INVALID_OBJECT", new ConstantSymbol("SIT_INVALID_OBJECT", SymbolTable.INT, "-7")},
+            // The viewers' own "Force your avatar to sit" bit (0x20000), which Second Life uses inside experiences and gives no LSL name, and the answer of a call that lacks it (Second Life's code for "has not
+            // granted permission"). Defined under their hal names alone.
+            {"HAL_PERMISSION_FORCE_SIT", new ConstantSymbol("HAL_PERMISSION_FORCE_SIT", SymbolTable.INT, "131072")},
+            {"HAL_SIT_NO_PERMISSION", new ConstantSymbol("HAL_SIT_NO_PERMISSION", SymbolTable.INT, "-2")},
+            // Game-controller input (ADR scripting/0009 points 1 and 11): all 79 names with Second Life's values. The eight names Second Life marks deprecated stay.
+            {"GAME_CONTROL_AXIS_LEFTX", new ConstantSymbol("GAME_CONTROL_AXIS_LEFTX", SymbolTable.INT, "0")},
+            {"GAME_CONTROL_AXIS_LEFTY", new ConstantSymbol("GAME_CONTROL_AXIS_LEFTY", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_AXIS_RIGHTX", new ConstantSymbol("GAME_CONTROL_AXIS_RIGHTX", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_AXIS_RIGHTY", new ConstantSymbol("GAME_CONTROL_AXIS_RIGHTY", SymbolTable.INT, "3")},
+            {"GAME_CONTROL_AXIS_TRIGGERLEFT", new ConstantSymbol("GAME_CONTROL_AXIS_TRIGGERLEFT", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_AXIS_TRIGGERRIGHT", new ConstantSymbol("GAME_CONTROL_AXIS_TRIGGERRIGHT", SymbolTable.INT, "5")},
+            {"GAME_CONTROL_BUTTON_A", new ConstantSymbol("GAME_CONTROL_BUTTON_A", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_BUTTON_B", new ConstantSymbol("GAME_CONTROL_BUTTON_B", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_BUTTON_X", new ConstantSymbol("GAME_CONTROL_BUTTON_X", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_BUTTON_Y", new ConstantSymbol("GAME_CONTROL_BUTTON_Y", SymbolTable.INT, "8")},
+            {"GAME_CONTROL_BUTTON_BACK", new ConstantSymbol("GAME_CONTROL_BUTTON_BACK", SymbolTable.INT, "16")},
+            {"GAME_CONTROL_BUTTON_GUIDE", new ConstantSymbol("GAME_CONTROL_BUTTON_GUIDE", SymbolTable.INT, "32")},
+            {"GAME_CONTROL_BUTTON_START", new ConstantSymbol("GAME_CONTROL_BUTTON_START", SymbolTable.INT, "64")},
+            {"GAME_CONTROL_BUTTON_LEFTSTICK", new ConstantSymbol("GAME_CONTROL_BUTTON_LEFTSTICK", SymbolTable.INT, "128")},
+            {"GAME_CONTROL_BUTTON_RIGHTSTICK", new ConstantSymbol("GAME_CONTROL_BUTTON_RIGHTSTICK", SymbolTable.INT, "256")},
+            {"GAME_CONTROL_BUTTON_LEFTSHOULDER", new ConstantSymbol("GAME_CONTROL_BUTTON_LEFTSHOULDER", SymbolTable.INT, "512")},
+            {"GAME_CONTROL_BUTTON_RIGHTSHOULDER", new ConstantSymbol("GAME_CONTROL_BUTTON_RIGHTSHOULDER", SymbolTable.INT, "1024")},
+            {"GAME_CONTROL_BUTTON_DPAD_UP", new ConstantSymbol("GAME_CONTROL_BUTTON_DPAD_UP", SymbolTable.INT, "2048")},
+            {"GAME_CONTROL_BUTTON_DPAD_DOWN", new ConstantSymbol("GAME_CONTROL_BUTTON_DPAD_DOWN", SymbolTable.INT, "4096")},
+            {"GAME_CONTROL_BUTTON_DPAD_LEFT", new ConstantSymbol("GAME_CONTROL_BUTTON_DPAD_LEFT", SymbolTable.INT, "8192")},
+            {"GAME_CONTROL_BUTTON_DPAD_RIGHT", new ConstantSymbol("GAME_CONTROL_BUTTON_DPAD_RIGHT", SymbolTable.INT, "16384")},
+            {"GAME_CONTROL_BUTTON_MISC1", new ConstantSymbol("GAME_CONTROL_BUTTON_MISC1", SymbolTable.INT, "32768")},
+            {"GAME_CONTROL_BUTTON_PADDLE1", new ConstantSymbol("GAME_CONTROL_BUTTON_PADDLE1", SymbolTable.INT, "65536")},
+            {"GAME_CONTROL_BUTTON_PADDLE2", new ConstantSymbol("GAME_CONTROL_BUTTON_PADDLE2", SymbolTable.INT, "131072")},
+            {"GAME_CONTROL_BUTTON_PADDLE3", new ConstantSymbol("GAME_CONTROL_BUTTON_PADDLE3", SymbolTable.INT, "262144")},
+            {"GAME_CONTROL_BUTTON_PADDLE4", new ConstantSymbol("GAME_CONTROL_BUTTON_PADDLE4", SymbolTable.INT, "524288")},
+            {"GAME_CONTROL_BUTTON_TOUCHPAD", new ConstantSymbol("GAME_CONTROL_BUTTON_TOUCHPAD", SymbolTable.INT, "1048576")},
+            {"GAME_CONTROL_BUTTON_SOUTH", new ConstantSymbol("GAME_CONTROL_BUTTON_SOUTH", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_BUTTON_EAST", new ConstantSymbol("GAME_CONTROL_BUTTON_EAST", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_BUTTON_WEST", new ConstantSymbol("GAME_CONTROL_BUTTON_WEST", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_BUTTON_NORTH", new ConstantSymbol("GAME_CONTROL_BUTTON_NORTH", SymbolTable.INT, "8")},
+            {"PERMISSION_GAME_CONTROL", new ConstantSymbol("PERMISSION_GAME_CONTROL", SymbolTable.INT, "1048576")},
+            {"GAME_CONTROL_MODE_AVATAR", new ConstantSymbol("GAME_CONTROL_MODE_AVATAR", SymbolTable.INT, "0")},
+            {"GAME_CONTROL_MODE_MOUSELOOK", new ConstantSymbol("GAME_CONTROL_MODE_MOUSELOOK", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_MODE_FLYCAM", new ConstantSymbol("GAME_CONTROL_MODE_FLYCAM", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_MODE_CAPTIVE", new ConstantSymbol("GAME_CONTROL_MODE_CAPTIVE", SymbolTable.INT, "3")},
+            {"GAME_CONTROL_MODE_CURSOR", new ConstantSymbol("GAME_CONTROL_MODE_CURSOR", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_AXIS_STRAFE", new ConstantSymbol("GAME_CONTROL_AXIS_STRAFE", SymbolTable.INT, "0")},
+            {"GAME_CONTROL_AXIS_ADVANCE", new ConstantSymbol("GAME_CONTROL_AXIS_ADVANCE", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_AXIS_TURN", new ConstantSymbol("GAME_CONTROL_AXIS_TURN", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_AXIS_LOOK", new ConstantSymbol("GAME_CONTROL_AXIS_LOOK", SymbolTable.INT, "3")},
+            {"GAME_CONTROL_AXIS_RISE", new ConstantSymbol("GAME_CONTROL_AXIS_RISE", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_AXIS_TRUCK", new ConstantSymbol("GAME_CONTROL_AXIS_TRUCK", SymbolTable.INT, "0")},
+            {"GAME_CONTROL_AXIS_DOLLY", new ConstantSymbol("GAME_CONTROL_AXIS_DOLLY", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_AXIS_PAN", new ConstantSymbol("GAME_CONTROL_AXIS_PAN", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_AXIS_TILT", new ConstantSymbol("GAME_CONTROL_AXIS_TILT", SymbolTable.INT, "3")},
+            {"GAME_CONTROL_AXIS_BOOM", new ConstantSymbol("GAME_CONTROL_AXIS_BOOM", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_AXIS_ROLL", new ConstantSymbol("GAME_CONTROL_AXIS_ROLL", SymbolTable.INT, "5")},
+            {"GAME_CONTROL_AXIS_ZOOM", new ConstantSymbol("GAME_CONTROL_AXIS_ZOOM", SymbolTable.INT, "6")},
+            {"GAME_CONTROL_BUTTON_JUMP", new ConstantSymbol("GAME_CONTROL_BUTTON_JUMP", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_BUTTON_CROUCH", new ConstantSymbol("GAME_CONTROL_BUTTON_CROUCH", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_BUTTON_SIT", new ConstantSymbol("GAME_CONTROL_BUTTON_SIT", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_BUTTON_TOGGLE_CURSOR", new ConstantSymbol("GAME_CONTROL_BUTTON_TOGGLE_CURSOR", SymbolTable.INT, "16")},
+            {"GAME_CONTROL_BUTTON_TOGGLE_SPEAK", new ConstantSymbol("GAME_CONTROL_BUTTON_TOGGLE_SPEAK", SymbolTable.INT, "32")},
+            {"GAME_CONTROL_BUTTON_TOGGLE_MOUSELOOK", new ConstantSymbol("GAME_CONTROL_BUTTON_TOGGLE_MOUSELOOK", SymbolTable.INT, "64")},
+            {"GAME_CONTROL_BUTTON_TOGGLE_FLYCAM", new ConstantSymbol("GAME_CONTROL_BUTTON_TOGGLE_FLYCAM", SymbolTable.INT, "256")},
+            {"GAME_CONTROL_BUTTON_ADVANCE_FORWARD", new ConstantSymbol("GAME_CONTROL_BUTTON_ADVANCE_FORWARD", SymbolTable.INT, "2048")},
+            {"GAME_CONTROL_BUTTON_ADVANCE_BACK", new ConstantSymbol("GAME_CONTROL_BUTTON_ADVANCE_BACK", SymbolTable.INT, "4096")},
+            {"GAME_CONTROL_BUTTON_STRAFE_LEFT", new ConstantSymbol("GAME_CONTROL_BUTTON_STRAFE_LEFT", SymbolTable.INT, "8192")},
+            {"GAME_CONTROL_BUTTON_STRAFE_RIGHT", new ConstantSymbol("GAME_CONTROL_BUTTON_STRAFE_RIGHT", SymbolTable.INT, "16384")},
+            {"GAME_CONTROL_BUTTON_CURSOR_BUTTON_LEFT", new ConstantSymbol("GAME_CONTROL_BUTTON_CURSOR_BUTTON_LEFT", SymbolTable.INT, "512")},
+            {"GAME_CONTROL_BUTTON_CURSOR_BUTTON_RIGHT", new ConstantSymbol("GAME_CONTROL_BUTTON_CURSOR_BUTTON_RIGHT", SymbolTable.INT, "1024")},
+            {"GAME_CONTROL_BUTTON_ZOOM_OUT", new ConstantSymbol("GAME_CONTROL_BUTTON_ZOOM_OUT", SymbolTable.INT, "1")},
+            {"GAME_CONTROL_BUTTON_PAN_RIGHT", new ConstantSymbol("GAME_CONTROL_BUTTON_PAN_RIGHT", SymbolTable.INT, "2")},
+            {"GAME_CONTROL_BUTTON_PAN_LEFT", new ConstantSymbol("GAME_CONTROL_BUTTON_PAN_LEFT", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_BUTTON_ZOOM_IN", new ConstantSymbol("GAME_CONTROL_BUTTON_ZOOM_IN", SymbolTable.INT, "8")},
+            {"GAME_CONTROL_BUTTON_TOGGLE_ALT_ZOOM", new ConstantSymbol("GAME_CONTROL_BUTTON_TOGGLE_ALT_ZOOM", SymbolTable.INT, "16")},
+            {"GAME_CONTROL_BUTTON_TOGGLE_FOLLOW", new ConstantSymbol("GAME_CONTROL_BUTTON_TOGGLE_FOLLOW", SymbolTable.INT, "64")},
+            {"GAME_CONTROL_BUTTON_RESET", new ConstantSymbol("GAME_CONTROL_BUTTON_RESET", SymbolTable.INT, "128")},
+            {"GAME_CONTROL_BUTTON_ROLL_CCW", new ConstantSymbol("GAME_CONTROL_BUTTON_ROLL_CCW", SymbolTable.INT, "512")},
+            {"GAME_CONTROL_BUTTON_ROLL_CW", new ConstantSymbol("GAME_CONTROL_BUTTON_ROLL_CW", SymbolTable.INT, "1024")},
+            {"GAME_CONTROL_BUTTON_DOLLY_FORWARD", new ConstantSymbol("GAME_CONTROL_BUTTON_DOLLY_FORWARD", SymbolTable.INT, "2048")},
+            {"GAME_CONTROL_BUTTON_DOLLY_BACK", new ConstantSymbol("GAME_CONTROL_BUTTON_DOLLY_BACK", SymbolTable.INT, "4096")},
+            {"GAME_CONTROL_BUTTON_TRUCK_LEFT", new ConstantSymbol("GAME_CONTROL_BUTTON_TRUCK_LEFT", SymbolTable.INT, "8192")},
+            {"GAME_CONTROL_BUTTON_TRUCK_RIGHT", new ConstantSymbol("GAME_CONTROL_BUTTON_TRUCK_RIGHT", SymbolTable.INT, "16384")},
+            {"GAME_CONTROL_AXIS_LEFT_TRIGGER", new ConstantSymbol("GAME_CONTROL_AXIS_LEFT_TRIGGER", SymbolTable.INT, "4")},
+            {"GAME_CONTROL_AXIS_RIGHT_TRIGGER", new ConstantSymbol("GAME_CONTROL_AXIS_RIGHT_TRIGGER", SymbolTable.INT, "5")},
+            {"GAME_CONTROL_BUTTON_SELECT", new ConstantSymbol("GAME_CONTROL_BUTTON_SELECT", SymbolTable.INT, "16")},
+            {"GAME_CONTROL_BUTTON_HOME", new ConstantSymbol("GAME_CONTROL_BUTTON_HOME", SymbolTable.INT, "32")},
+            // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets).
             {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
-            {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)
+            // Damage and health (Second Life's names and values; ADR scripting/0010 point 1)
+            {"COMBAT_LOG_ID", new ConstantSymbol("COMBAT_LOG_ID", SymbolTable.KEY, "45e0fcfa-2268-4490-a51c-3e51bdfe80d1")},
+            {"COMBAT_CHANNEL", new ConstantSymbol("COMBAT_CHANNEL", SymbolTable.INT, "2147483646")},
+            {"DAMAGEABLE", new ConstantSymbol("DAMAGEABLE", SymbolTable.INT, "32")},
+            {"DAMAGE_TYPE_IMPACT", new ConstantSymbol("DAMAGE_TYPE_IMPACT", SymbolTable.INT, "-1")},
+            {"DAMAGE_TYPE_GENERIC", new ConstantSymbol("DAMAGE_TYPE_GENERIC", SymbolTable.INT, "0")},
+            {"DAMAGE_TYPE_ACID", new ConstantSymbol("DAMAGE_TYPE_ACID", SymbolTable.INT, "1")},
+            {"DAMAGE_TYPE_BLUDGEONING", new ConstantSymbol("DAMAGE_TYPE_BLUDGEONING", SymbolTable.INT, "2")},
+            {"DAMAGE_TYPE_COLD", new ConstantSymbol("DAMAGE_TYPE_COLD", SymbolTable.INT, "3")},
+            {"DAMAGE_TYPE_ELECTRIC", new ConstantSymbol("DAMAGE_TYPE_ELECTRIC", SymbolTable.INT, "4")},
+            {"DAMAGE_TYPE_FIRE", new ConstantSymbol("DAMAGE_TYPE_FIRE", SymbolTable.INT, "5")},
+            {"DAMAGE_TYPE_FORCE", new ConstantSymbol("DAMAGE_TYPE_FORCE", SymbolTable.INT, "6")},
+            {"DAMAGE_TYPE_NECROTIC", new ConstantSymbol("DAMAGE_TYPE_NECROTIC", SymbolTable.INT, "7")},
+            {"DAMAGE_TYPE_PIERCING", new ConstantSymbol("DAMAGE_TYPE_PIERCING", SymbolTable.INT, "8")},
+            {"DAMAGE_TYPE_POISON", new ConstantSymbol("DAMAGE_TYPE_POISON", SymbolTable.INT, "9")},
+            {"DAMAGE_TYPE_PSYCHIC", new ConstantSymbol("DAMAGE_TYPE_PSYCHIC", SymbolTable.INT, "10")},
+            {"DAMAGE_TYPE_RADIANT", new ConstantSymbol("DAMAGE_TYPE_RADIANT", SymbolTable.INT, "11")},
+            {"DAMAGE_TYPE_SLASHING", new ConstantSymbol("DAMAGE_TYPE_SLASHING", SymbolTable.INT, "12")},
+            {"DAMAGE_TYPE_SONIC", new ConstantSymbol("DAMAGE_TYPE_SONIC", SymbolTable.INT, "13")},
+            {"DAMAGE_TYPE_EMOTIONAL", new ConstantSymbol("DAMAGE_TYPE_EMOTIONAL", SymbolTable.INT, "14")},
+            {"OBJECT_HEALTH", new ConstantSymbol("OBJECT_HEALTH", SymbolTable.INT, "50")},
+            {"OBJECT_DAMAGE", new ConstantSymbol("OBJECT_DAMAGE", SymbolTable.INT, "51")},
+            {"OBJECT_DAMAGE_TYPE", new ConstantSymbol("OBJECT_DAMAGE_TYPE", SymbolTable.INT, "52")},
+            {"PRIM_DAMAGE", new ConstantSymbol("PRIM_DAMAGE", SymbolTable.INT, "51")},
+            {"PRIM_HEALTH", new ConstantSymbol("PRIM_HEALTH", SymbolTable.INT, "52")},
+            {"REZ_DAMAGE", new ConstantSymbol("REZ_DAMAGE", SymbolTable.INT, "8")},
+            {"REZ_DAMAGE_TYPE", new ConstantSymbol("REZ_DAMAGE_TYPE", SymbolTable.INT, "12")},
+            {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action]
+            {"PRIM_PROJECTOR", new ConstantSymbol("PRIM_PROJECTOR", SymbolTable.INT, "42")},   // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance]
+            // [PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags] and its three flags.
+            {"PRIM_REFLECTION_PROBE", new ConstantSymbol("PRIM_REFLECTION_PROBE", SymbolTable.INT, "44")},
+            {"PRIM_REFLECTION_PROBE_BOX", new ConstantSymbol("PRIM_REFLECTION_PROBE_BOX", SymbolTable.INT, "1")},
+            {"PRIM_REFLECTION_PROBE_DYNAMIC", new ConstantSymbol("PRIM_REFLECTION_PROBE_DYNAMIC", SymbolTable.INT, "2")},
+            {"PRIM_REFLECTION_PROBE_MIRROR", new ConstantSymbol("PRIM_REFLECTION_PROBE_MIRROR", SymbolTable.INT, "4")},
             // The flags of llLinkPlaySound (the LSL values: the flags a viewer is sent are not these).
             {"SOUND_PLAY", new ConstantSymbol("SOUND_PLAY", SymbolTable.INT, "0")},
             {"SOUND_LOOP", new ConstantSymbol("SOUND_LOOP", SymbolTable.INT, "1")},
@@ -484,6 +626,9 @@ namespace Halcyon.Phlox.Compiler
             {"PRIM_SCULPT_TYPE_CYLINDER", new ConstantSymbol("PRIM_SCULPT_TYPE_CYLINDER", SymbolTable.INT, "4")},
             {"PRIM_SCULPT_FLAG_INVERT", new ConstantSymbol("PRIM_SCULPT_FLAG_INVERT", SymbolTable.INT, "64")},
             {"PRIM_SCULPT_FLAG_MIRROR", new ConstantSymbol("PRIM_SCULPT_FLAG_MIRROR", SymbolTable.INT, "128")},
+            {"PRIM_SCULPT_TYPE_MESH", new ConstantSymbol("PRIM_SCULPT_TYPE_MESH", SymbolTable.INT, "5")},   // what a read of a mesh prim's sculpt type says
+            {"PRIM_SCULPT_TYPE_MASK", new ConstantSymbol("PRIM_SCULPT_TYPE_MASK", SymbolTable.INT, "7")},   // type & PRIM_SCULPT_TYPE_MASK is the type, without the flags
+            {"PRIM_SCULPT_FLAG_ANIMESH", new ConstantSymbol("PRIM_SCULPT_FLAG_ANIMESH", SymbolTable.INT, "32")},   // read-only: set in a read of the type of an animated mesh
 
             {"PRIM_ALPHA_MODE_NONE", new ConstantSymbol("PRIM_ALPHA_MODE_NONE", SymbolTable.INT, "0")},
             {"PRIM_ALPHA_MODE_BLEND", new ConstantSymbol("PRIM_ALPHA_MODE_BLEND", SymbolTable.INT, "1")},
@@ -495,6 +640,7 @@ namespace Halcyon.Phlox.Compiler
             {"MASK_GROUP", new ConstantSymbol("MASK_GROUP", SymbolTable.INT, "2")},
             {"MASK_EVERYONE", new ConstantSymbol("MASK_EVERYONE", SymbolTable.INT, "3")},
             {"MASK_NEXT", new ConstantSymbol("MASK_NEXT", SymbolTable.INT, "4")},
+            {"MASK_COMBINED", new ConstantSymbol("MASK_COMBINED", SymbolTable.INT, "16")},   // with a MASK_*: the object's mask combined with its contents
             {"PERM_TRANSFER", new ConstantSymbol("PERM_TRANSFER", SymbolTable.INT, "8192")},
             {"PERM_MODIFY", new ConstantSymbol("PERM_MODIFY", SymbolTable.INT, "16384")},
             {"PERM_COPY", new ConstantSymbol("PERM_COPY", SymbolTable.INT, "32768")},
@@ -539,7 +685,7 @@ namespace Halcyon.Phlox.Compiler
             {"REGION_FLAG_ALLOW_DIRECT_TELEPORT", new ConstantSymbol("REGION_FLAG_ALLOW_DIRECT_TELEPORT", SymbolTable.INT, "0x100000")},
             {"REGION_FLAG_RESTRICT_PUSHOBJECT", new ConstantSymbol("REGION_FLAG_RESTRICT_PUSHOBJECT", SymbolTable.INT, "0x400000")},
             {"EOF", new ConstantSymbol("EOF", SymbolTable.STRING, "\\n\\n\\n")},
-            // What the synchronous notecard functions answer for a notecard the region does not hold: a line feed, the control character NAK (21), a line feed (brief 105 batch S1-2).
+            // What the synchronous notecard functions answer for a notecard the region does not hold: a line feed, the control character NAK (21), a line feed.
             {"NAK", new ConstantSymbol("NAK", SymbolTable.STRING, "\\n\u0015\\n")},
             {"PI", new ConstantSymbol("PI", SymbolTable.FLOAT, "3.14159274")},
             {"TWO_PI", new ConstantSymbol("TWO_PI", SymbolTable.FLOAT, "6.28318548")},
@@ -598,7 +744,7 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_BODY_SHAPE_TYPE", new ConstantSymbol("OBJECT_BODY_SHAPE_TYPE", SymbolTable.INT, "26")},
             {"OBJECT_LAST_OWNER_ID", new ConstantSymbol("OBJECT_LAST_OWNER_ID", SymbolTable.INT, "27")},
             {"OBJECT_CLICK_ACTION", new ConstantSymbol("OBJECT_CLICK_ACTION", SymbolTable.INT, "28")},
-            // llGetObjectDetails details added by brief 105 batch S1-2 (Second Life's numbers)
+            // llGetObjectDetails details (Second Life's numbers)
             {"OBJECT_OMEGA", new ConstantSymbol("OBJECT_OMEGA", SymbolTable.INT, "29")},
             {"OBJECT_PRIM_COUNT", new ConstantSymbol("OBJECT_PRIM_COUNT", SymbolTable.INT, "30")},
             {"OBJECT_TOTAL_INVENTORY_COUNT", new ConstantSymbol("OBJECT_TOTAL_INVENTORY_COUNT", SymbolTable.INT, "31")},
@@ -613,7 +759,7 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_MASS", new ConstantSymbol("OBJECT_MASS", SymbolTable.INT, "43")},
             {"OBJECT_TEXT", new ConstantSymbol("OBJECT_TEXT", SymbolTable.INT, "44")},
             {"OBJECT_REZ_TIME", new ConstantSymbol("OBJECT_REZ_TIME", SymbolTable.INT, "45")},
-            // Rez and derez, brief 105 batch S1-4 (Second Life's numbers; REZ_DAMAGE and REZ_DAMAGE_TYPE come with the damage batch)
+            // Rez and derez (Second Life's numbers; REZ_DAMAGE and REZ_DAMAGE_TYPE are with the damage names above)
             {"REZ_PARAM", new ConstantSymbol("REZ_PARAM", SymbolTable.INT, "0")},
             {"REZ_FLAGS", new ConstantSymbol("REZ_FLAGS", SymbolTable.INT, "1")},
             {"REZ_POS", new ConstantSymbol("REZ_POS", SymbolTable.INT, "2")},
@@ -644,6 +790,8 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_PERMS", new ConstantSymbol("OBJECT_PERMS", SymbolTable.INT, "53")},
             {"OBJECT_PERMS_COMBINED", new ConstantSymbol("OBJECT_PERMS_COMBINED", SymbolTable.INT, "54")},
             {"OBJECT_VOLUME_DETECT", new ConstantSymbol("OBJECT_VOLUME_DETECT", SymbolTable.INT, "56")},
+            {"OBJECT_SELECT_COUNT", new ConstantSymbol("OBJECT_SELECT_COUNT", SymbolTable.INT, "37")},   // llGetObjectDetails: the agents selecting any prim of the object
+            {"OBJECT_LOCKED", new ConstantSymbol("OBJECT_LOCKED", SymbolTable.INT, "55")},   // llGetObjectDetails: whether the object is locked
             {"OBJECT_UNKNOWN_DETAIL", new ConstantSymbol("OBJECT_UNKNOWN_DETAIL", SymbolTable.INT, "-1")},
             {"IW_OBJECT_SCRIPT_MEMORY_USED", new ConstantSymbol("IW_OBJECT_SCRIPT_MEMORY_USED", SymbolTable.INT, "10001") },
 
@@ -689,6 +837,86 @@ namespace Halcyon.Phlox.Compiler
             {"PARCEL_DETAILS_AREA", new ConstantSymbol("PARCEL_DETAILS_AREA", SymbolTable.INT, "4")},
             {"PARCEL_DETAILS_ID", new ConstantSymbol("PARCEL_DETAILS_ID", SymbolTable.INT, "5")},
             {"PARCEL_DETAILS_SEE_AVATARS", new ConstantSymbol("PARCEL_DETAILS_SEE_AVATARS", SymbolTable.INT, "6")},
+            {"PARCEL_DETAILS_PRIM_CAPACITY", new ConstantSymbol("PARCEL_DETAILS_PRIM_CAPACITY", SymbolTable.INT, "7")},
+            {"PARCEL_DETAILS_PRIM_USED", new ConstantSymbol("PARCEL_DETAILS_PRIM_USED", SymbolTable.INT, "8")},
+            {"PARCEL_DETAILS_LANDING_POINT", new ConstantSymbol("PARCEL_DETAILS_LANDING_POINT", SymbolTable.INT, "9")},
+            {"PARCEL_DETAILS_LANDING_LOOKAT", new ConstantSymbol("PARCEL_DETAILS_LANDING_LOOKAT", SymbolTable.INT, "10")},
+            {"PARCEL_DETAILS_TP_ROUTING", new ConstantSymbol("PARCEL_DETAILS_TP_ROUTING", SymbolTable.INT, "11")},
+            {"PARCEL_DETAILS_FLAGS", new ConstantSymbol("PARCEL_DETAILS_FLAGS", SymbolTable.INT, "12")},
+            {"PARCEL_DETAILS_SCRIPT_DANGER", new ConstantSymbol("PARCEL_DETAILS_SCRIPT_DANGER", SymbolTable.INT, "13")},
+            {"PARCEL_SALE_OK", new ConstantSymbol("PARCEL_SALE_OK", SymbolTable.INT, "0")},
+            {"PARCEL_SALE_ERROR_NO_PARCEL", new ConstantSymbol("PARCEL_SALE_ERROR_NO_PARCEL", SymbolTable.INT, "1")},
+            {"PARCEL_SALE_PRICE", new ConstantSymbol("PARCEL_SALE_PRICE", SymbolTable.INT, "1")},
+            {"PARCEL_SALE_AGENT", new ConstantSymbol("PARCEL_SALE_AGENT", SymbolTable.INT, "2")},
+            {"PARCEL_SALE_ERROR_NO_PERMISSIONS", new ConstantSymbol("PARCEL_SALE_ERROR_NO_PERMISSIONS", SymbolTable.INT, "2")},
+            {"PARCEL_SALE_ERROR_IN_ESCROW", new ConstantSymbol("PARCEL_SALE_ERROR_IN_ESCROW", SymbolTable.INT, "3")},
+            {"PARCEL_SALE_OBJECTS", new ConstantSymbol("PARCEL_SALE_OBJECTS", SymbolTable.INT, "3")},
+            {"PARCEL_SALE_ERROR_INVALID_PRICE", new ConstantSymbol("PARCEL_SALE_ERROR_INVALID_PRICE", SymbolTable.INT, "4")},
+            {"PARCEL_SALE_ERROR_BAD_PARAMS", new ConstantSymbol("PARCEL_SALE_ERROR_BAD_PARAMS", SymbolTable.INT, "5")},
+            {"TP_ROUTING_BLOCKED", new ConstantSymbol("TP_ROUTING_BLOCKED", SymbolTable.INT, "0")},
+            {"TP_ROUTING_LANDINGP", new ConstantSymbol("TP_ROUTING_LANDINGP", SymbolTable.INT, "1")},
+            {"TP_ROUTING_FREE", new ConstantSymbol("TP_ROUTING_FREE", SymbolTable.INT, "2")},
+            {"TERRAIN_DETAIL_1", new ConstantSymbol("TERRAIN_DETAIL_1", SymbolTable.INT, "0")},
+            {"TERRAIN_DETAIL_2", new ConstantSymbol("TERRAIN_DETAIL_2", SymbolTable.INT, "1")},
+            {"TERRAIN_DETAIL_3", new ConstantSymbol("TERRAIN_DETAIL_3", SymbolTable.INT, "2")},
+            {"TERRAIN_DETAIL_4", new ConstantSymbol("TERRAIN_DETAIL_4", SymbolTable.INT, "3")},
+            {"TERRAIN_HEIGHT_RANGE_SW", new ConstantSymbol("TERRAIN_HEIGHT_RANGE_SW", SymbolTable.INT, "4")},
+            {"TERRAIN_HEIGHT_RANGE_SE", new ConstantSymbol("TERRAIN_HEIGHT_RANGE_SE", SymbolTable.INT, "5")},
+            {"TERRAIN_HEIGHT_RANGE_NW", new ConstantSymbol("TERRAIN_HEIGHT_RANGE_NW", SymbolTable.INT, "6")},
+            {"TERRAIN_HEIGHT_RANGE_NE", new ConstantSymbol("TERRAIN_HEIGHT_RANGE_NE", SymbolTable.INT, "7")},
+            {"TERRAIN_PBR_SCALE_1", new ConstantSymbol("TERRAIN_PBR_SCALE_1", SymbolTable.INT, "8")},
+            {"TERRAIN_PBR_SCALE_2", new ConstantSymbol("TERRAIN_PBR_SCALE_2", SymbolTable.INT, "9")},
+            {"TERRAIN_PBR_SCALE_3", new ConstantSymbol("TERRAIN_PBR_SCALE_3", SymbolTable.INT, "10")},
+            {"TERRAIN_PBR_SCALE_4", new ConstantSymbol("TERRAIN_PBR_SCALE_4", SymbolTable.INT, "11")},
+            {"TERRAIN_PBR_ROTATION_1", new ConstantSymbol("TERRAIN_PBR_ROTATION_1", SymbolTable.INT, "12")},
+            {"TERRAIN_PBR_ROTATION_2", new ConstantSymbol("TERRAIN_PBR_ROTATION_2", SymbolTable.INT, "13")},
+            {"TERRAIN_PBR_ROTATION_3", new ConstantSymbol("TERRAIN_PBR_ROTATION_3", SymbolTable.INT, "14")},
+            {"TERRAIN_PBR_ROTATION_4", new ConstantSymbol("TERRAIN_PBR_ROTATION_4", SymbolTable.INT, "15")},
+            {"TERRAIN_PBR_OFFSET_1", new ConstantSymbol("TERRAIN_PBR_OFFSET_1", SymbolTable.INT, "16")},
+            {"TERRAIN_PBR_OFFSET_2", new ConstantSymbol("TERRAIN_PBR_OFFSET_2", SymbolTable.INT, "17")},
+            {"TERRAIN_PBR_OFFSET_3", new ConstantSymbol("TERRAIN_PBR_OFFSET_3", SymbolTable.INT, "18")},
+            {"TERRAIN_PBR_OFFSET_4", new ConstantSymbol("TERRAIN_PBR_OFFSET_4", SymbolTable.INT, "19")},
+            {"SIM_STAT_PCT_CHARS_STEPPED", new ConstantSymbol("SIM_STAT_PCT_CHARS_STEPPED", SymbolTable.INT, "0")},
+            {"SIM_STAT_PHYSICS_FPS", new ConstantSymbol("SIM_STAT_PHYSICS_FPS", SymbolTable.INT, "1")},
+            {"SIM_STAT_AGENT_UPDATES", new ConstantSymbol("SIM_STAT_AGENT_UPDATES", SymbolTable.INT, "2")},
+            {"SIM_STAT_FRAME_MS", new ConstantSymbol("SIM_STAT_FRAME_MS", SymbolTable.INT, "3")},
+            {"SIM_STAT_NET_MS", new ConstantSymbol("SIM_STAT_NET_MS", SymbolTable.INT, "4")},
+            {"SIM_STAT_OTHER_MS", new ConstantSymbol("SIM_STAT_OTHER_MS", SymbolTable.INT, "5")},
+            {"SIM_STAT_PHYSICS_MS", new ConstantSymbol("SIM_STAT_PHYSICS_MS", SymbolTable.INT, "6")},
+            {"SIM_STAT_AGENT_MS", new ConstantSymbol("SIM_STAT_AGENT_MS", SymbolTable.INT, "7")},
+            {"SIM_STAT_IMAGE_MS", new ConstantSymbol("SIM_STAT_IMAGE_MS", SymbolTable.INT, "8")},
+            {"SIM_STAT_SCRIPT_MS", new ConstantSymbol("SIM_STAT_SCRIPT_MS", SymbolTable.INT, "9")},
+            {"SIM_STAT_AGENT_COUNT", new ConstantSymbol("SIM_STAT_AGENT_COUNT", SymbolTable.INT, "10")},
+            {"SIM_STAT_CHILD_AGENT_COUNT", new ConstantSymbol("SIM_STAT_CHILD_AGENT_COUNT", SymbolTable.INT, "11")},
+            {"SIM_STAT_ACTIVE_SCRIPT_COUNT", new ConstantSymbol("SIM_STAT_ACTIVE_SCRIPT_COUNT", SymbolTable.INT, "12")},
+            {"SIM_STAT_PACKETS_IN", new ConstantSymbol("SIM_STAT_PACKETS_IN", SymbolTable.INT, "13")},
+            {"SIM_STAT_PACKETS_OUT", new ConstantSymbol("SIM_STAT_PACKETS_OUT", SymbolTable.INT, "14")},
+            {"SIM_STAT_ASSET_DOWNLOADS", new ConstantSymbol("SIM_STAT_ASSET_DOWNLOADS", SymbolTable.INT, "15")},
+            {"SIM_STAT_ASSET_UPLOADS", new ConstantSymbol("SIM_STAT_ASSET_UPLOADS", SymbolTable.INT, "16")},
+            {"SIM_STAT_UNACKED_BYTES", new ConstantSymbol("SIM_STAT_UNACKED_BYTES", SymbolTable.INT, "17")},
+            {"SIM_STAT_PHYSICS_STEP_MS", new ConstantSymbol("SIM_STAT_PHYSICS_STEP_MS", SymbolTable.INT, "18")},
+            {"SIM_STAT_PHYSICS_SHAPE_MS", new ConstantSymbol("SIM_STAT_PHYSICS_SHAPE_MS", SymbolTable.INT, "19")},
+            {"SIM_STAT_PHYSICS_OTHER_MS", new ConstantSymbol("SIM_STAT_PHYSICS_OTHER_MS", SymbolTable.INT, "20")},
+            {"SIM_STAT_SCRIPT_EPS", new ConstantSymbol("SIM_STAT_SCRIPT_EPS", SymbolTable.INT, "21")},
+            {"SIM_STAT_SPARE_MS", new ConstantSymbol("SIM_STAT_SPARE_MS", SymbolTable.INT, "22")},
+            {"SIM_STAT_SLEEP_MS", new ConstantSymbol("SIM_STAT_SLEEP_MS", SymbolTable.INT, "23")},
+            {"SIM_STAT_IO_PUMP_MS", new ConstantSymbol("SIM_STAT_IO_PUMP_MS", SymbolTable.INT, "24")},
+            {"SIM_STAT_SCRIPT_RUN_PCT", new ConstantSymbol("SIM_STAT_SCRIPT_RUN_PCT", SymbolTable.INT, "25")},
+            {"SIM_STAT_AI_MS", new ConstantSymbol("SIM_STAT_AI_MS", SymbolTable.INT, "26")},
+            {"TRANSFER_BAD_OPTS", new ConstantSymbol("TRANSFER_BAD_OPTS", SymbolTable.INT, "-1")},
+            {"TRANSFER_BAD_ROOT", new ConstantSymbol("TRANSFER_BAD_ROOT", SymbolTable.INT, "-5")},
+            {"TRANSFER_DEST", new ConstantSymbol("TRANSFER_DEST", SymbolTable.INT, "0")},
+            {"TRANSFER_FLAGS", new ConstantSymbol("TRANSFER_FLAGS", SymbolTable.INT, "1")},
+            {"TRANSFER_FLAG_COPY", new ConstantSymbol("TRANSFER_FLAG_COPY", SymbolTable.INT, "4")},
+            {"TRANSFER_FLAG_RESERVED", new ConstantSymbol("TRANSFER_FLAG_RESERVED", SymbolTable.INT, "1")},
+            {"TRANSFER_FLAG_TAKE", new ConstantSymbol("TRANSFER_FLAG_TAKE", SymbolTable.INT, "2")},
+            {"TRANSFER_NO_ATTACHMENT", new ConstantSymbol("TRANSFER_NO_ATTACHMENT", SymbolTable.INT, "-7")},
+            {"TRANSFER_NO_ITEMS", new ConstantSymbol("TRANSFER_NO_ITEMS", SymbolTable.INT, "-4")},
+            {"TRANSFER_NO_PERMS", new ConstantSymbol("TRANSFER_NO_PERMS", SymbolTable.INT, "-6")},
+            {"TRANSFER_NO_TARGET", new ConstantSymbol("TRANSFER_NO_TARGET", SymbolTable.INT, "-2")},
+            {"TRANSFER_OK", new ConstantSymbol("TRANSFER_OK", SymbolTable.INT, "0")},
+            {"TRANSFER_THROTTLE", new ConstantSymbol("TRANSFER_THROTTLE", SymbolTable.INT, "-3")},
+            {"PERMISSION_PRIVILEGED_LAND_ACCESS", new ConstantSymbol("PERMISSION_PRIVILEGED_LAND_ACCESS", SymbolTable.INT, "524288")},
             {"CLICK_ACTION_NONE", new ConstantSymbol("CLICK_ACTION_NONE", SymbolTable.INT, "0")},
             {"CLICK_ACTION_TOUCH", new ConstantSymbol("CLICK_ACTION_TOUCH", SymbolTable.INT, "0")},
             {"CLICK_ACTION_SIT", new ConstantSymbol("CLICK_ACTION_SIT", SymbolTable.INT, "1")},
@@ -698,13 +926,25 @@ namespace Halcyon.Phlox.Compiler
             {"CLICK_ACTION_PLAY", new ConstantSymbol("CLICK_ACTION_PLAY", SymbolTable.INT, "5")},
             {"CLICK_ACTION_OPEN_MEDIA", new ConstantSymbol("CLICK_ACTION_OPEN_MEDIA", SymbolTable.INT, "6")},
             {"CLICK_ACTION_ZOOM", new ConstantSymbol("CLICK_ACTION_ZOOM", SymbolTable.INT, "7")},
-            {"CLICK_ACTION_DISABLED", new ConstantSymbol("CLICK_ACTION_DISABLED", SymbolTable.INT, "8")},   // the viewer resolves these two: no touch is sent (brief 105 batch S1-2)
+            {"CLICK_ACTION_DISABLED", new ConstantSymbol("CLICK_ACTION_DISABLED", SymbolTable.INT, "8")},   // the viewer resolves these two: no touch is sent
             {"CLICK_ACTION_IGNORE", new ConstantSymbol("CLICK_ACTION_IGNORE", SymbolTable.INT, "9")},
             {"TEXTURE_BLANK", new ConstantSymbol("TEXTURE_BLANK", SymbolTable.KEY, "5748decc-f629-461c-9a36-a35a221fe21f")},
             {"TEXTURE_DEFAULT", new ConstantSymbol("TEXTURE_DEFAULT", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
             {"TEXTURE_PLYWOOD", new ConstantSymbol("TEXTURE_PLYWOOD", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
             {"TEXTURE_TRANSPARENT", new ConstantSymbol("TEXTURE_TRANSPARENT", SymbolTable.KEY, "8dcd4a48-2d37-4909-9f78-f7a9eb4ef903")},
             {"TEXTURE_MEDIA", new ConstantSymbol("TEXTURE_MEDIA", SymbolTable.KEY, "8b5fec65-8d8d-9dc5-cda8-8fdf2716e361")},
+            // The eleven baked layer texture ids: on a face one says "draw the bake of the avatar wearing this here", which a viewer resolves; the region stores the id as any texture id.
+            {"IMG_USE_BAKED_HEAD", new ConstantSymbol("IMG_USE_BAKED_HEAD", SymbolTable.STRING, "5a9f4a74-30f2-821c-b88d-70499d3e7183")},
+            {"IMG_USE_BAKED_UPPER", new ConstantSymbol("IMG_USE_BAKED_UPPER", SymbolTable.STRING, "ae2de45c-d252-50b8-5c6e-19f39ce79317")},
+            {"IMG_USE_BAKED_LOWER", new ConstantSymbol("IMG_USE_BAKED_LOWER", SymbolTable.STRING, "24daea5f-0539-cfcf-047f-fbc40b2786ba")},
+            {"IMG_USE_BAKED_EYES", new ConstantSymbol("IMG_USE_BAKED_EYES", SymbolTable.STRING, "52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a")},
+            {"IMG_USE_BAKED_SKIRT", new ConstantSymbol("IMG_USE_BAKED_SKIRT", SymbolTable.STRING, "43529ce8-7faa-ad92-165a-bc4078371687")},
+            {"IMG_USE_BAKED_HAIR", new ConstantSymbol("IMG_USE_BAKED_HAIR", SymbolTable.STRING, "09aac1fb-6bce-0bee-7d44-caac6dbb6c63")},
+            {"IMG_USE_BAKED_LEFTARM", new ConstantSymbol("IMG_USE_BAKED_LEFTARM", SymbolTable.STRING, "ff62763f-d60a-9855-890b-0c96f8f8cd98")},
+            {"IMG_USE_BAKED_LEFTLEG", new ConstantSymbol("IMG_USE_BAKED_LEFTLEG", SymbolTable.STRING, "8e915e25-31d1-cc95-ae08-d58a47488251")},
+            {"IMG_USE_BAKED_AUX1", new ConstantSymbol("IMG_USE_BAKED_AUX1", SymbolTable.STRING, "9742065b-19b5-297c-858a-29711d539043")},
+            {"IMG_USE_BAKED_AUX2", new ConstantSymbol("IMG_USE_BAKED_AUX2", SymbolTable.STRING, "03642e83-2bd1-4eb9-34b4-4c47ed586d2d")},
+            {"IMG_USE_BAKED_AUX3", new ConstantSymbol("IMG_USE_BAKED_AUX3", SymbolTable.STRING, "edd51b77-fc10-ce7a-4b3d-011dfc349e4f")},
             {"URL_REQUEST_GRANTED", new ConstantSymbol("URL_REQUEST_GRANTED", SymbolTable.STRING, "URL_REQUEST_GRANTED")},
             {"URL_REQUEST_DENIED", new ConstantSymbol("URL_REQUEST_DENIED", SymbolTable.STRING, "URL_REQUEST_DENIED")},
 
@@ -739,6 +979,13 @@ namespace Halcyon.Phlox.Compiler
 
             {"PRIM_MEDIA_CONTROLS_STANDARD", new ConstantSymbol("PRIM_MEDIA_CONTROLS_STANDARD", SymbolTable.INT, "0")},
             {"PRIM_MEDIA_CONTROLS_MINI", new ConstantSymbol("PRIM_MEDIA_CONTROLS_MINI", SymbolTable.INT, "1")},
+            // Second Life's media limits, for a script that checks its own values; Halcyon does not enforce them.
+            {"PRIM_MEDIA_MAX_HEIGHT_PIXELS", new ConstantSymbol("PRIM_MEDIA_MAX_HEIGHT_PIXELS", SymbolTable.INT, "2048")},
+            {"PRIM_MEDIA_MAX_URL_LENGTH", new ConstantSymbol("PRIM_MEDIA_MAX_URL_LENGTH", SymbolTable.INT, "1024")},
+            {"PRIM_MEDIA_MAX_WHITELIST_COUNT", new ConstantSymbol("PRIM_MEDIA_MAX_WHITELIST_COUNT", SymbolTable.INT, "64")},
+            {"PRIM_MEDIA_MAX_WHITELIST_SIZE", new ConstantSymbol("PRIM_MEDIA_MAX_WHITELIST_SIZE", SymbolTable.INT, "1024")},
+            {"PRIM_MEDIA_MAX_WIDTH_PIXELS", new ConstantSymbol("PRIM_MEDIA_MAX_WIDTH_PIXELS", SymbolTable.INT, "2048")},
+            {"PRIM_MEDIA_PARAM_MAX", new ConstantSymbol("PRIM_MEDIA_PARAM_MAX", SymbolTable.INT, "14")},
 
             {"DENSITY", new ConstantSymbol("DENSITY", SymbolTable.INT, "1")},
             {"FRICTION", new ConstantSymbol("FRICTION", SymbolTable.INT, "2")},
@@ -1002,11 +1249,15 @@ namespace Halcyon.Phlox.Compiler
             { "ENV_THROTTLE", new ConstantSymbol("ENV_THROTTLE", SymbolTable.INT, "-8") },
             { "ENV_NO_PERMISSIONS", new ConstantSymbol("ENV_NO_PERMISSIONS", SymbolTable.INT, "-9") },
 
+            // The permission to give the object this script is in to anyone but its owner (llTransferOwnership, ADR scripting/0006): a Halcyon bit, far above Second Life's range, which the owner alone can grant, asked with
+            // llRequestPermissions(owner, HAL_PERMISSION_TRANSFER_OWNERSHIP) alone and answered in a dialog the region sends. Defined under its hal name alone.
+            { "HAL_PERMISSION_TRANSFER_OWNERSHIP", new ConstantSymbol("HAL_PERMISSION_TRANSFER_OWNERSHIP", SymbolTable.INT, "1073741824") },
+
             // The per-object controls of the air and the sea (ADR physics/0007 item 6): the one constant of the hal* functions, defined under its hal name alone (no iw original: ADR phlox/0010 amendment).
             // Passed to a float control (halSetAirPressureCoefficient, halSetAirSkinFriction, halSetLiquidDrag, halSetRollingResistance) it gives the override up; halGetRollingResistance answers it while none is set.
             { "HAL_DEFAULT", new ConstantSymbol("HAL_DEFAULT", SymbolTable.FLOAT, "-1.0") },
 
-            // The bits of halSetFluidModel / halGetFluidModel (ADR physics/0007 item 6, as amended by brief 81): one group of bits for the air and one for the liquid, each a single bit switching only its own effect. Bits are only ever
+            // The bits of halSetFluidModel / halGetFluidModel (ADR physics/0007 item 6): one group of bits for the air and one for the liquid, each a single bit switching only its own effect. Bits are only ever
             // added: a value and its meaning never change and are never reused, and there is no "all" or "none" constant (a script names the bits it means, so a later bit is on for old scripts).
             { "HAL_FLUID_AIR_WIND", new ConstantSymbol("HAL_FLUID_AIR_WIND", SymbolTable.INT, "1") },
             { "HAL_FLUID_AIR_DRAG", new ConstantSymbol("HAL_FLUID_AIR_DRAG", SymbolTable.INT, "2") },

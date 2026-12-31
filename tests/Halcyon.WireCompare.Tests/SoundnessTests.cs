@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// Tests of the tests (brief 51 stage B review): that each section classifies with the thresholds that are its own, that every threshold is in the guide's table, and two canaries that would trip on a comparer
+    /// Tests of the tests: that each section classifies with the thresholds that are its own, that every threshold is in the guide's table, and two canaries that would trip on a comparer
     /// that printed what it must not (a path or a date, a number derived from the own avatar's positions).
     /// </summary>
     [TestFixture]

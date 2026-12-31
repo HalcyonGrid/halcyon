@@ -239,8 +239,9 @@ namespace Halcyon.Data.MySQL
                     return new GuardedRemoval(Array.Empty<string>(), null);
 
                 // Removing auth:login stops the account counting as a holder of everything else it holds as well, so each of those is checked too.
+                // A scope granted one by one has no last holder to protect (ADR 0052 point 3): it is not checked, and its holders' rows are not locked.
                 string[] toCheck = (removing.Contains(AdminScopes.AuthLogin, StringComparer.Ordinal) ? held.Union(removing) : removing)
-                    .OrderBy(s => s, StringComparer.Ordinal).ToArray();
+                    .Where(scope => !AdminScopes.IsGrantedOneByOne(scope)).OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
                 // All the checks first, against the state as it is now, then the deletes: a refusal removes nothing, and the order of the scopes does not matter.
                 foreach (string scope in toCheck)
@@ -283,10 +284,10 @@ namespace Halcyon.Data.MySQL
             return holders;
         }
 
-        // Only a scope an account may hold can be "left with no holder": a stray row of a scope the code does not know has no one to grant it.
+        // Only a scope an account may hold can be "left with no holder" (a stray row of a scope the code does not know has no one to grant it), and not one granted one by one.
         private static bool IsAccountScope(string scope)
         {
-            return AdminScopes.CanBeHeld(scope);
+            return AdminScopes.HasLastHolderGuard(scope);
         }
 
         // ---- holders ----

@@ -14,14 +14,14 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The time bound of <c>llFindNotecardTextCount</c> and <c>llFindNotecardTextSync</c> (the independent review of brief 105 batch S1-2, finding B2): the search's budget holds for the whole call, not
+    /// The time bound of <c>llFindNotecardTextCount</c> and <c>llFindNotecardTextSync</c>: the search's budget holds for the whole call, not
     /// between lines: a notecard of one 60,000-character line and a pattern whose every match costs half a millisecond held the engine thread for 30 seconds, because the clock was read only at the end of a
     /// line and each match was well under the 50 ms limit of a single match. The clock is now read after every match, a match is given the time that remains, and the matches counted are capped.
     /// </summary>
     [TestFixture]
     public class LslNotecardBudgetTests : LslGapFixture
     {
-        /// <summary>The review's pattern: each match scans the rest of the line for a q that is not there before settling for one character.</summary>
+        /// <summary>The pattern: each match scans the rest of the line for a q that is not there before settling for one character.</summary>
         private const string Slow = "(?:.*q)?.";
 
         private SceneObjectPart host;
@@ -68,7 +68,7 @@ namespace Halcyon.Scripting.Tests
             return (int.Parse((string)Engine.PostedObjectEvents[0].Event.Params[1]), took);
         }
 
-        // ---- llFindNotecardTextCount: the review's probe
+        // ---- llFindNotecardTextCount
 
         [TestCase(20000)]
         [TestCase(60000)]
@@ -79,8 +79,8 @@ namespace Halcyon.Scripting.Tests
             var (count, took) = Count(api, Slow);
 
             // The budget is 250 ms and the search that ran into it ends within a match or two of it, so the wall time is the budget and what a loaded machine adds. The bound is only there to tell that
-            // from the review's 3.7 s for 20,000 characters and 30.4 s for 60,000 (a count with no budget at all), so it is wide (a loaded machine adds tens of milliseconds, the bug seconds); the count and the message below are what show that the budget ended it.
-            Assert.That(took, Is.LessThan(2500), "the review measured 3.7 s for 20,000 characters and 30.4 s for 60,000; the budget is 250 ms");
+            // from 3.7 s for 20,000 characters and 30.4 s for 60,000 (a count with no budget at all), so it is wide (a loaded machine adds tens of milliseconds, the bug seconds); the count and the message below are what show that the budget ended it.
+            Assert.That(took, Is.LessThan(2500), "without the budget it took 3.7 s for 20,000 characters and 30.4 s for 60,000; the budget is 250 ms");
             Assert.That(count, Is.GreaterThan(0).And.LessThan(length), "the matches counted before the budget ran out");
             Assert.That(Say.Debug, Has.Count.EqualTo(1));
             Assert.That(Say.Debug[0], Is.EqualTo("llFindNotecardTextCount: the search took too long, the count is partial"));
@@ -257,7 +257,7 @@ namespace Halcyon.Scripting.Tests
             long took = sw.ElapsedMilliseconds;
 
             Assert.That(served, Is.InRange(2, 6), "a burst of a few calls that each use their whole budget, then refused with the clock still");
-            Assert.That(took, Is.LessThan(2000), "the review measured eight such calls in a row at 1336 ms and more");
+            Assert.That(took, Is.LessThan(2000), "eight such calls in a row took 1336 ms and more without the budget");
             now += 1_000;
             Assert.That(SlowCallsUntilRefused(api, 12), Is.InRange(1, 2), "a second later the owner's cap has a quarter of a second back and the pool and the share a little more: about one more call (a call admitted with a little time left may overrun it)");
         }

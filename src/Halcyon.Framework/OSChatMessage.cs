@@ -122,6 +122,15 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
+        /// Whether this is what a viewer answers to a script dialog or text box (a button's label, or the text typed), which is chat on the dialog's channel only in form: a script's listen hears it whatever
+        /// parcel its object is on, as a dialog the script itself asked is answered to it (ADR 0049 point 9).
+        /// </summary>
+        public bool IsScriptDialogReply { get; set; }
+
+        /// <summary>The object the dialog or text box came from (the key the viewer's reply names, a prim of the object that asked), for a reply to a script dialog: only the listens of that object's linkset hear the reply wherever they are. None for any other line.</summary>
+        public UUID DialogObjectId { get; set; }
+
+        /// <summary>
         ///
         /// </summary>
         public IScene Scene

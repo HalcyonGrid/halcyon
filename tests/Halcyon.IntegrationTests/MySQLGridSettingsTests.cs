@@ -6,7 +6,7 @@ using Halcyon.Data.MySQL;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>The user data layer's reads and writes of the <c>gridsettings</c> rows (brief 35 stage 4), against the real MySQL the integration tests share.</summary>
+    /// <summary>The user data layer's reads and writes of the <c>gridsettings</c> rows, against the real MySQL the integration tests share.</summary>
     [TestFixture]
     [Category("Integration")]
     public class MySQLGridSettingsTests

@@ -40,9 +40,8 @@ using Halcyon.Region.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A test helper, moved out of the region assembly (2026-11-18) after <c>load iar</c>, <c>save iar</c> and the inventory archiver module were deleted. It is what is left of the
-    /// legacy inventory archive loader: the path replication, which creates the folders an archive path names through the inventory write guard. The archive loader itself
-    /// (<c>Execute</c>) never wrote an item and always threw, and went with the module. Two integration tests use it to pin what the folder rules and a failing store do to a load.
+    /// A test helper: the path replication of an inventory archive load, which creates the folders an archive path names through the inventory write guard. It reads no items
+    /// (<c>Execute</c> never wrote one). Two integration tests use it to pin what the folder rules and a failing store do to a load.
     /// </summary>
     public class InventoryArchiveReadRequest
     {

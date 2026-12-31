@@ -26,7 +26,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The lifecycle of a running region (ADR 0037 decision 5a, handoff brief 43 stage 2) against the real simulator, the real grid servers and MySQL, with the admin API's tokens in a Valkey container: a
+    /// The lifecycle of a running region (ADR 0037 decision 5a) against the real simulator, the real grid servers and MySQL, with the admin API's tokens in a Valkey container: a
     /// region with objects in its database is taken offline (the process stays up, the grid server no longer lists the region, **every object is still in the database**), brought online again (the
     /// objects are in the scene), and this is done again and again to see that nothing leaks (hypothesis H11); logins are switched off and on; the destructive routes refuse a missing or wrong
     /// <c>confirm</c> and a refused request does nothing; a second administrator cannot take the same region offline at once.
@@ -34,7 +34,7 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class AdminApiRegionLifecycleTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
         private const string Password = "lifecycle-test-password";
         private const int SeededObjects = 3;
 
@@ -358,7 +358,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task ARegionTakenOutOfOneProcessAndLoadedByAnotherKeepsEveryObject()
         {
-            // The basic way to balance load (the owner's decision of 2026-11-17): the region leaves one process and another loads it; nothing may be lost on the way.
+            // The basic way to balance load: the region leaves one process and another loads it; nothing may be lost on the way.
             Region first = await StartSimulator();
             int x = (int)(await RegionLocationX(first));
             using HttpClient http = first.Http;

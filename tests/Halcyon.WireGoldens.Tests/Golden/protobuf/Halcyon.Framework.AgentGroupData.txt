@@ -1,0 +1,48 @@
+Halcyon.Framework.AgentGroupData
+=== Null
+written byte[0]
+read back
+AgentGroupData
+  _GroupID = Guid 00000000-0000-0000-0000-000000000000
+  GroupPowers = UInt64 0
+  AcceptNotices = Boolean False
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+AgentGroupData
+  _GroupID = Guid 00000000-0000-0000-0000-000000000000
+  GroupPowers = UInt64 0
+  AcceptNotices = Boolean False
+written again byte[0]
+=== Full
+written byte[28]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 01
+read back
+AgentGroupData
+  _GroupID = Guid 00000000-0000-4000-8000-000000000002
+  GroupPowers = UInt64 30000000058
+  AcceptNotices = Boolean True
+written again byte[28]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 01
+=== an empty message
+read
+AgentGroupData
+  _GroupID = Guid 00000000-0000-0000-0000-000000000000
+  GroupPowers = UInt64 0
+  AcceptNotices = Boolean False
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+AgentGroupData
+  _GroupID = Guid 00000000-0000-4000-8000-000000000002
+  GroupPowers = UInt64 30000000058
+  AcceptNotices = Boolean True
+written byte[28]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 01
+=== a truncated full message
+read
+AgentGroupData
+  _GroupID = Guid 00000000-0000-4000-8000-000000000002
+  GroupPowers = UInt64 30000000058
+  AcceptNotices = Boolean False

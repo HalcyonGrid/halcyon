@@ -6,6 +6,13 @@
     project file, after the project has set VersionPrefix, Authors, Description,
     PackageLicenseExpression and, if its README is elsewhere, PackageReadmeSource.
 
+    The licence expression names the licences, not the copyright holders, and a BSD or MIT
+    licence asks that a binary copy carry the holder's notice. So every package also carries
+    its licence text (PackageLicenseTextSource, by default the LICENSE file beside the
+    project) and, when some of its code is under other notices, a notices file
+    (PackageNoticesSource), both at the package root under their own names. Name every
+    licence of the package's own code in the expression, joined with AND.
+
     The repository-wide Directory.Build.props stamps assemblies with Halcyon's version;
     these lines give a package its own version instead.
   -->
@@ -22,6 +29,7 @@
     <PackageProjectUrl>https://github.com/HalcyonGrid/halcyon</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReadmeSource Condition="'$(PackageReadmeSource)' == ''">$(MSBuildProjectDirectory)/README.md</PackageReadmeSource>
+    <PackageLicenseTextSource Condition="'$(PackageLicenseTextSource)' == ''">$(MSBuildProjectDirectory)/LICENSE</PackageLicenseTextSource>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <Deterministic>true</Deterministic>
     <IncludeSymbols>true</IncludeSymbols>
@@ -30,6 +38,14 @@
 
   <ItemGroup>
     <None Include="$(PackageReadmeSource)" Pack="true" PackagePath="/README.md" Visible="false" />
+    <None Include="$(PackageLicenseTextSource)" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(PackageNoticesSource)" Pack="true" PackagePath="/" Visible="false" Condition="'$(PackageNoticesSource)' != ''" />
   </ItemGroup>
+
+  <!-- A missing licence or notices file would otherwise only drop out of the package unnoticed. -->
+  <Target Name="CheckPackageLicenseFiles" BeforeTargets="GenerateNuspec">
+    <Error Condition="!Exists('$(PackageLicenseTextSource)')" Text="$(PackageId): the licence text $(PackageLicenseTextSource) does not exist (eng/Package.props)." />
+    <Error Condition="'$(PackageNoticesSource)' != '' and !Exists('$(PackageNoticesSource)')" Text="$(PackageId): the notices file $(PackageNoticesSource) does not exist (eng/Package.props)." />
+  </Target>
 
 </Project>

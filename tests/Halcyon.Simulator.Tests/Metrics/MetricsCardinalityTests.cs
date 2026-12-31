@@ -24,7 +24,7 @@ using XmlRpcCore;
 namespace Halcyon.Simulator.Tests.Metrics
 {
     /// <summary>
-    /// Cardinality (ADR 0038 point 5; brief 45 stage B item 3): every attribute value any Halcyon instrument takes, with two regions running in
+    /// Cardinality (ADR 0038 point 5): every attribute value any Halcyon instrument takes, with two regions running in
     /// one process, several users logging in, and requests made to capability paths that carry different IDs. A value that is an ID
     /// (other than the region's own) or a path would put a series per agent, capability or asset in the metrics backend: none may.
     /// Aperture's meter is not in this process; its own test (<c>ApertureMetricsTests</c>) makes the same check.

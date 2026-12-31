@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.GridPages.Tests
 {
-    /// <summary>The grid status: the services' own health, polled with a timeout, held for a bound (brief 39 decision 5, stage 1 item 4).</summary>
+    /// <summary>The grid status: the services' own health, polled with a timeout, held for a bound.</summary>
     [TestFixture]
     public class StatusServiceTests
     {

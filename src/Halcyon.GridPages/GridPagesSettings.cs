@@ -13,7 +13,7 @@ namespace Halcyon.GridPages
     public sealed record StatusServiceEntry(string Name, string HealthUrl);
 
     /// <summary>
-    /// What <c>gridpages.toml</c> says (brief 39 decision 6 and stage 1 item 1), read through Halcyon.Configuration (ADR 0016), so
+    /// What <c>gridpages.toml</c> says, read through Halcyon.Configuration (ADR 0016), so
     /// <c>HALCYON__GRIDPAGES__KEY</c> variables override the file. The keys every service has (<c>listen_address</c>, <c>port</c>, <c>token</c> or
     /// <c>token_file</c>, <c>token_previous</c>, <c>shutdown_drain_seconds</c>, <c>behind_tls_proxy</c>) come from <see cref="ServiceSettings"/>.
     /// The token and the connection string are secrets: only the environment or a file they name. There is no <c>enabled</c> key: a grid turns the
@@ -32,6 +32,8 @@ namespace Halcyon.GridPages
         private readonly List<string> m_serviceProblems = new List<string>();
         private string m_publicUrlProblem;
         private string m_loginUrlProblem;
+        private string m_accountServiceUrlProblem;
+        private string m_trustedProxiesProblem;
 
         public GridPagesSettings() : base(SectionName, DefaultPort)
         {
@@ -72,6 +74,30 @@ namespace Halcyon.GridPages
         /// </summary>
         public string CoreConnectionString { get; set; } = String.Empty;
 
+        /// <summary>
+        /// Where the user server's account service is (<c>account_service_url</c>, ADR 0051 decision 1.3): its own address on the private network, an http or https address with no path of its own, no
+        /// credentials, query or fragment; no trailing slash. Empty (the default) means no sign-up: the pages never call it.
+        /// </summary>
+        public string AccountServiceUrl { get; set; } = String.Empty;
+
+        /// <summary>
+        /// The secret that opens the account service (<c>account_service_token</c> or the file <c>account_service_token_file</c> names; never <c>gridpages.toml</c>). The same value as the user server's
+        /// <c>[AccountService] token</c>, and the key the form tokens are derived from. Empty means no sign-up.
+        /// </summary>
+        public string AccountServiceToken { get; set; } = String.Empty;
+
+        /// <summary>
+        /// The proxies whose <c>forwarded-for header</c> is believed about who a visitor is (<c>trusted_proxies</c>, addresses and CIDR ranges): the address the pages give the account service, which counts its limits per
+        /// address. Empty (the default) believes none, so every visitor is the TCP peer. Set it to what the user server's own <c>trusted_proxies</c> holds.
+        /// </summary>
+        public TrustedProxies TrustedProxies { get; set; } = TrustedProxies.None;
+
+        /// <summary>Set to 1 when the advice about <c>trusted_proxies</c> has been given (once per settings object, so once per process).</summary>
+        internal int ProxyAdviceGiven;
+
+        /// <summary>Where the reason a form post was refused is logged (<see cref="PageSecurity.Refused"/>): one line a minute for each form and reason. A test replaces it to move the clock.</summary>
+        internal RateLimitedLog RefusalLog { get; set; } = new RateLimitedLog(log4net.LogManager.GetLogger(typeof(PageSecurity)), TimeProvider.System);
+
         /// <summary>The services the status polls (<c>status_services</c>), in the order given.</summary>
         public IReadOnlyList<StatusServiceEntry> StatusServices
         {
@@ -110,6 +136,8 @@ namespace Halcyon.GridPages
             m_serviceProblems.Clear();
             m_publicUrlProblem = null;
             m_loginUrlProblem = null;
+            m_accountServiceUrlProblem = null;
+            m_trustedProxiesProblem = null;
 
             IConfig config = source.Configs[SectionName];
             if (config == null)
@@ -132,6 +160,9 @@ namespace Halcyon.GridPages
             StatusCacheSeconds = ReadInt(config, "status_cache_seconds", StatusCacheSeconds);
             ShowCounts = ReadBool(config, "show_counts", ShowCounts);
             CoreConnectionString = ReadSecret(config, "core_connection_string", CoreConnectionString);
+            AccountServiceToken = ReadSecret(config, "account_service_token", AccountServiceToken);
+            AccountServiceUrl = ReadAccountServiceUrl(config.GetString("account_service_url", String.Empty), out m_accountServiceUrlProblem);
+            TrustedProxies = ReadTrustedProxies(config.GetString("trusted_proxies", String.Empty), out m_trustedProxiesProblem);
 
             ReadStatusServices(config.GetString("status_services", String.Empty));
         }
@@ -146,6 +177,11 @@ namespace Halcyon.GridPages
             if (m_loginUrlProblem != null)
                 yield return "[GridPages] login_url " + m_loginUrlProblem;
 
+            if (m_accountServiceUrlProblem != null)
+                yield return "[GridPages] account_service_url " + m_accountServiceUrlProblem;
+            if (m_trustedProxiesProblem != null)
+                yield return "[GridPages] trusted_proxies " + m_trustedProxiesProblem;
+
             if (CacheSeconds < 0 || CacheSeconds > 3600)
                 yield return "[GridPages] cache_seconds must be from 0 (read every time) to 3600.";
             if (StatusCacheSeconds < 1 || StatusCacheSeconds > 3600)
@@ -153,6 +189,45 @@ namespace Halcyon.GridPages
 
             if (!String.IsNullOrWhiteSpace(CoreConnectionString) && !IsAConnectionString(CoreConnectionString))
                 yield return "[GridPages] core_connection_string is not a valid MySQL connection string (key=value pairs separated by semicolons).";
+        }
+
+        /// <summary>The account service's address: http or https, a host, no credentials, query or fragment. A bad one is a start-up problem that never repeats the text (it may carry a password).</summary>
+        private static string ReadAccountServiceUrl(string text, out string problem)
+        {
+            problem = null;
+            if (String.IsNullOrWhiteSpace(text))
+                return String.Empty;
+
+            string trimmed = text.Trim();
+            if (!Uri.TryCreate(trimmed, UriKind.Absolute, out Uri uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || String.IsNullOrEmpty(uri.Host)
+                || !String.IsNullOrEmpty(uri.UserInfo)
+                || !String.IsNullOrEmpty(uri.Query)
+                || !String.IsNullOrEmpty(uri.Fragment)
+                || trimmed.IndexOf('?') >= 0
+                || trimmed.IndexOf('#') >= 0)
+            {
+                problem = "must be the http or https address of the user server's account service, such as http://userserver:8002, with no credentials, query or fragment; fix it or remove it.";
+                return String.Empty;
+            }
+
+            return trimmed.TrimEnd('/');
+        }
+
+        private static TrustedProxies ReadTrustedProxies(string text, out string problem)
+        {
+            problem = null;
+            try
+            {
+                return TrustedProxies.Parse(text);
+            }
+            catch (FormatException)
+            {
+                // The parser's own message quotes the entry; the sentence here does not.
+                problem = "has an entry that is not an IP address or a CIDR range (a list such as 10.0.0.5 or 10.1.0.0/16; a range of /0 is refused); fix it or remove it.";
+                return TrustedProxies.None;
+            }
         }
 
         /// <summary>An address that must be an http or https URL of the grid's own, or empty. A bad one is a start-up problem: <paramref name="problem"/> never repeats the text.</summary>

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The audit of handoff brief 31 stage 1, kept as tests (ADR 0030): which code hands a <b>viewer</b> an address (it goes through the public address) and which code
+    /// The audit (ADR 0030), kept as tests: which code hands a <b>viewer</b> an address (it goes through the public address) and which code
     /// calls <b>another Halcyon process</b> (it stays on <c>http://ExternalHostName:HttpPort</c>). A new site that reads the wrong one fails here, in the file that read it.
     /// </summary>
     [TestFixture]
@@ -54,10 +54,10 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheRegionProfilesPrivateAddressIsReadOnlyWhereOneProcessCallsAnotherAndItsViewerAddressOnlyForTheLoginSeed()
         {
-            // Server to server: the user server's calls to a region (logoff, the expect-user and the like, lines of UserLoginService), the grid server's contact check, the messaging server's presence call.
+            // Server to server: the user server's calls to a region (the one place that sends logoff_user, its two log lines, the expect-user and the like, lines of UserLoginService), the grid server's contact check, the messaging server's presence call.
             Assert.That(LinesMatching(@"\.httpServerURI\b"), Is.EquivalentTo(new Dictionary<string, int>
             {
-                { "UserLoginService.cs", 7 }, { "GridXmlRpcModule.cs", 1 }, { "PresenceInformer.cs", 2 },
+                { "UserLoginService.cs", 5 }, { "GridXmlRpcModule.cs", 1 }, { "PresenceInformer.cs", 2 },
             }), "a new reader of httpServerURI must be a call from one Halcyon process to another and is added here with the reason; what a viewer is handed is ViewerHttpServerURI");
 
             // The one thing a viewer is handed from a region profile: the seed capability in the login response.
@@ -73,7 +73,7 @@ namespace Halcyon.Framework.Tests
             // listener's or the region's own address (BaseHttpServer: its two address properties and the prefix it binds, "+" or the address it was given; RegionProfileData: its httpServerURI, and the legacy form a stored serverURI is compared with, which is never handed out), or (LSLSystemAPI) the XML-RPC channel a script opens, which the script's author chose.
             Dictionary<string, int> expected = new Dictionary<string, int>
             {
-                { "RegionClient.cs", 6 }, { "RegionProfileData.cs", 2 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
+                { "RegionClient.cs", 11 }, { "RegionProfileData.cs", 2 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
                 { "BaseHttpServer.cs", 3 }, { "GridClient.cs", 1 }, { "InterMessageUserServerModule.cs", 4 }, { "OGS1GridServices.cs", 1 },
                 { "FriendsModule.cs", 2 }, { "MessageTransferModule.cs", 1 }, { "WorldMapModule.cs", 1 }, { "LSLSystemAPI.cs", 1 },
             };
@@ -103,15 +103,16 @@ namespace Halcyon.Framework.Tests
             Assert.That(files, Is.EquivalentTo(new[]
             {
                 "AvatarRemotePresences.cs", "AvatarRemoteCommandModule.cs", "RegionClient.cs", "RegionInfo.cs", "SendAvatarState.cs", "SurroundingRegionManager.cs",
-                "Scene.cs",   // the release address, resolved by the receiving region (handoff brief 64 stage b)
-                "ChatRelay.cs",   // a region's chat sent to a neighbour in another process (handoff brief 110)
+                "Scene.cs",   // the release address, resolved by the receiving region
+                "ChatRelay.cs",   // a region's chat sent to a neighbour in another process
+                "AccessCopyService.cs",   // a region's access snapshot pushed to, and checked with, a neighbour in another process
             }), "a new reader of InsecurePublicHTTPServerURI must be a call from one Halcyon process to another; a viewer's address is PublicHTTPServerURI");
         }
 
         [Test]
         public void TheSeedCapabilityOfARegionIsBuiltInOnePlace()
         {
-            // The 3-argument overload built "http://host:port" for a caller that no longer exists; the one string overload is handed a viewer-facing address.
+            // The one string overload is handed a viewer-facing address.
             string[] files = FilesMatching(@"GetFullCapsSeedURL\(");
 
             Assert.That(files, Is.EquivalentTo(new[] { "CapsUtil.cs", "RegionInfo.cs", "UserLoginService.cs" }));

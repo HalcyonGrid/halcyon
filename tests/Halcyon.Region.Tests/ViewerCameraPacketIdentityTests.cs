@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The identity check on the viewer's AgentFOV and AgentHeightWidth messages (handoff brief 105 batch S1-3, security review 2026-11-30): a message that names another avatar or another session
+    /// The identity check on the viewer's AgentFOV and AgentHeightWidth messages: a message that names another avatar or another session
     /// changes nothing, however well-formed its numbers. The real handlers of <see cref="LLClientView"/> are called on a view that has the ids and the generation counters and nothing else (a view needs a
     /// UDP circuit to be built the usual way, which the check does not touch).
     /// </summary>

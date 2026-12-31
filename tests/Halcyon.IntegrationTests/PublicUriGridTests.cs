@@ -16,7 +16,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A region's public address through the grid (ADR 0030 point 4, handoff brief 31 stage 2), with the real processes: a region with <c>[Network] public_url</c>
+    /// A region's public address through the grid (ADR 0030 point 4), with the real processes: a region with <c>[Network] public_url</c>
     /// registers it (<c>public_uri</c> in <c>simulator_login</c>), the grid server stores it in <c>regions.serverURI</c> and returns it, and the user server hands the viewer
     /// that address for the seed capability in a grid-mode login; a region with none gives today's <c>http://host:port</c>.
     /// </summary>
@@ -86,7 +86,7 @@ namespace Halcyon.IntegrationTests
                 { "start", "uri:" + regionName + "&128&128&30" }, { "channel", "PublicUriGridTests" }, { "version", "1.0" }, { "platform", "Linux" },
                 { "mac", "00:00:00:00:00:00" }, { "id0", "00000000000000000000000000000000" },
             };
-            string body = new XmlRpcRequest("login_to_simulator", new ArrayList { data }).ToString();
+            string body = XmlRpcWire.Serialize(new XmlRpcRequest("login_to_simulator", new ArrayList { data }));
 
             string reply = string.Empty;
             DateTime deadline = DateTime.UtcNow.AddSeconds(90);

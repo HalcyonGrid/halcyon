@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llMinEventDelay</c> (handoff brief 105 batch S1-11, SECURITY): a floor on how often a script's events are handled. It used to shout "not implemented". The function bounds what a script may ask
+    /// <c>llMinEventDelay</c> (SECURITY): a floor on how often a script's events are handled. It used to shout "not implemented". The function bounds what a script may ask
     /// (a hostile or careless value cannot be NaN, negative or for ever), and <see cref="EventDelayGate"/> is the floor itself: an event that arrives sooner than the delay after the last one handled is
     /// dropped (the wiki's "lost transferred info"), except the three lifecycle events a script cannot do without. The delay only ever removes work, so no value can starve a region or another script.
     /// </summary>

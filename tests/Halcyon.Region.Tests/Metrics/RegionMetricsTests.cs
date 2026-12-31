@@ -18,7 +18,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.Metrics
 {
     /// <summary>
-    /// The region's instruments (ADR 0038, docs/metrics.md, brief 45 stage B): the value and the attributes for a known input, per
+    /// The region's instruments (ADR 0038, docs/metrics.md): the value and the attributes for a known input, per
     /// scene, and what happens when a scene closes or is replaced.
     /// </summary>
     [TestFixture]

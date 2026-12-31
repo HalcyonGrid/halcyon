@@ -30,7 +30,7 @@ namespace Halcyon.StarterOutfit.Tests
         }
 
         /// <summary>
-        /// The brief's check, made without the generator's own parser: every key of the six sections is a parameter of the section's wearable and its value is inside
+        /// The check, made without the generator's own parser: every key of the six sections is a parameter of the section's wearable and its value is inside
         /// the range LibreMetaverse's compiled table gives it (a second source next to the definition file the generator reads).
         /// </summary>
         [Test]

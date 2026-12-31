@@ -202,8 +202,54 @@ namespace Halcyon.Framework.Communications.Services
             loginError["reason"] = ErrorReason;
             loginError["message"] = ErrorMessage;
             loginError["login"] = login;
+            loginError.Remove("message_id");
             xmlRpcResponse.Value = loginError;
             return (xmlRpcResponse);
+        }
+
+        /// <summary>
+        /// The password was right but the account has not accepted the terms (ADR 0051 decisions 8.5 and 13): the viewer's terms dialog opens with <paramref name="message"/> and, on Agree, logs in again with
+        /// <c>agree_to_tos</c> true. The message is the terms page's address (<see cref="AccountTerms.LoginMessage"/>).
+        /// </summary>
+        public XmlRpcResponse CreateTermsRequiredResponse(string message)
+        {
+            return GenerateFailureResponse("tos", message, "false");
+        }
+
+        /// <summary>The terms could not be checked or recorded (the database did not answer): the login is refused, never let through unasked.</summary>
+        public XmlRpcResponse CreateTermsUnavailableResponse()
+        {
+            return GenerateFailureResponse("key", "The grid could not check the terms of use just now. Please try again in a moment.", "false");
+        }
+
+        /// <summary>
+        /// The password was right and the account has a second factor, and no right code or remembered computer came with it (ADR 0051 decisions 12 and 13): the viewer opens its second-factor dialog (<c>message_id</c>
+        /// <c>LoginFailedAuthenticationMFARequired</c>) and logs in again with the code in <c>token</c>. The plain <c>message</c> is for a viewer that does not know the id.
+        /// </summary>
+        public XmlRpcResponse CreateSecondFactorRequiredResponse()
+        {
+            XmlRpcResponse response = GenerateFailureResponse("mfa_challenge", "Enter the code from your authenticator app, or one of your recovery codes.", "false");
+            loginError["message_id"] = "LoginFailedAuthenticationMFARequired";
+            return response;
+        }
+
+        /// <summary>Too many wrong codes for this account or from this address: the second factor is refused for <paramref name="retryAfter"/> (a remembered computer still logs in).</summary>
+        public XmlRpcResponse CreateSecondFactorLockedResponse(TimeSpan retryAfter)
+        {
+            int minutes = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalMinutes));
+            return GenerateFailureResponse("mfa_locked", "Too many wrong codes. Please wait " + minutes + (minutes == 1 ? " minute" : " minutes") + " and try again.", "false");
+        }
+
+        /// <summary>The second factor could not be checked (the stored key cannot be opened, or the database did not answer): the login is refused, never let through unasked.</summary>
+        public XmlRpcResponse CreateSecondFactorUnavailableResponse()
+        {
+            return GenerateFailureResponse("mfa_unavailable", "The grid could not check your second factor just now. Please contact the grid's operator if this goes on.", "false");
+        }
+
+        /// <summary>The account could not be looked up (the database did not answer): the viewer is asked to try again, and it is not said that the name or the password is wrong.</summary>
+        public XmlRpcResponse CreateAccountLookupUnavailableResponse()
+        {
+            return GenerateFailureResponse("key", "The grid could not look up your account just now. Please try again in a moment.", "false");
         }
 
         public XmlRpcResponse CreateLoginFailedResponse()
@@ -233,7 +279,7 @@ namespace Halcyon.Framework.Communications.Services
                                          "false"));
         }
 
-        /// <summary>Too many logins are being checked at once (review F10); said before anything about the account is looked at.</summary>
+        /// <summary>Too many logins are being checked at once; said before anything about the account is looked at.</summary>
         public XmlRpcResponse CreateServerBusyResponse()
         {
             return
@@ -378,6 +424,13 @@ namespace Halcyon.Framework.Communications.Services
                     responseData["profile-server-url"] = ProfileServerURI;
                     responseData["web_profile_url"] = ProfileServerURI; // Support Aurora-sim-style web profile urls.
                 }
+                if (!String.IsNullOrEmpty(OpenIdUrl) && !String.IsNullOrEmpty(OpenIdToken))
+                {
+                    responseData["openid_url"] = OpenIdUrl;
+                    responseData["openid_token"] = OpenIdToken;
+                }
+                if (!String.IsNullOrEmpty(MfaHash))
+                    responseData["mfa_hash"] = MfaHash;
                 responseData["max-agent-groups"] = Constants.MaxGroups.ToString();
 
                 if (m_buddyList != null)
@@ -646,6 +699,15 @@ namespace Halcyon.Framework.Communications.Services
             get;
             set;
         }
+
+        /// <summary>Where the grid's pages take a signed-in browser (<c>openid_url</c>), with <see cref="OpenIdToken"/>; both or neither are in the answer (ADR 0051 decision 10).</summary>
+        public string OpenIdUrl { get; set; }
+
+        /// <summary>The one-use sign-in token (<c>openid_token</c>, <c>token=</c> and 43 characters).</summary>
+        public string OpenIdToken { get; set; }
+
+        /// <summary>The device value of a computer just remembered after a right code (<c>mfa_hash</c>, 64 hexadecimal characters): the viewer keeps it and sends it back so that this computer is not asked for a code (ADR 0051 decision 12). Never logged.</summary>
+        public string MfaHash { get; set; }
 
         #endregion
 

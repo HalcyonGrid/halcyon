@@ -7,8 +7,8 @@ namespace Halcyon.Phlox.Compiler.Passes
 {
     /// <summary>
     /// Builds, for every user function, the branch structure that decides whether all its control
-    /// paths return a value: the port of the Analyze.g filter grammar (brief 22). Events are not
-    /// analysed, as before: outside a function there is no current branch and nothing happens.
+    /// paths return a value: the port of the Analyze.g filter grammar. Events are not
+    /// analysed: outside a function there is no current branch and nothing happens.
     /// </summary>
     internal sealed class ControlPathPass
     {

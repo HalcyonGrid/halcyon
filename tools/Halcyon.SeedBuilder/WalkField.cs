@@ -9,7 +9,7 @@ namespace Halcyon.SeedBuilder
 {
     /// <summary>
     /// The flat walk field of region B: a level, open rectangle (x 104 to 204, y 104 to 156; <see cref="TerrainModel.FieldMinX"/> and its neighbours) at the end of the border path, with a labelled row of
-    /// things to walk into, one or more for each avatar check of <c>docs/physics-validation.md</c> (17 walking into things, 18 avatars and avatars, 19 riding). Every object is named
+    /// things to walk into, one or more for each hand check of an avatar walking into things, avatars against avatars, and riding. Every object is named
     /// <see cref="Prefix"/> and something, and its hover text says <c>Walk into me:</c> and what should happen. West to east, with the walking line at y = 128 (the border path's line):
     /// <list type="bullet">
     /// <item>x 104 to 114: the sign, the START disc (112, 130), the disc for two avatars (112, 124) and the bot partner box beside it (107, 124), whose script makes a second avatar for check 18;</item>
@@ -48,7 +48,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The manifest's account of the field in <paramref name="region"/> (bounds, and every object with its name, prims, whether it is physical and its text), or null for a region that has none.</summary>
         public static object Manifest(BuiltRegion region)
         {
-            List<SceneObjectGroup> field = region.Objects.Where(o => o.RootPart.Name.StartsWith(Prefix, StringComparison.Ordinal)).ToList();
+            List<SceneObjectGroup> field = region.Seeded.Where(o => o.RootPart.Name.StartsWith(Prefix, StringComparison.Ordinal)).ToList();
             if (field.Count == 0)
                 return null;
 

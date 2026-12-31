@@ -69,7 +69,7 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "admin-name", Help = "the first administrator's avatar name, \"First Last\" (required; made if it does not exist; its password: HALCYON_INIT_ADMIN_PASSWORD, --admin-password-file, or a prompt)" },
             new AnswerOption { Name = "admin-email", Help = "its email address (optional)" },
             new AnswerOption { Name = "output", Default = "halcyon-grid", Help = "the directory everything is written to" },
-            new AnswerOption { Name = "emit", Help = "also write a deployment: compose (a Compose project), systemd (units), or both with a comma; --emit helm waits for the chart (brief 26 stage 4) and is refused" },
+            new AnswerOption { Name = "emit", Help = "also write a deployment: compose (a Compose project), systemd (units), or both with a comma; --emit helm needs a Helm chart, which is not built, and is refused" },
             new AnswerOption { Name = "shared-store", Default = "none", Help = "the shared store (Valkey or Garnet) the grid needs when more than one copy of anything runs: none, compose (a valkey service in the Compose project), or HOST:PORT of one you run" },
             new AnswerOption { Name = "metrics", Default = "none", Help = "metrics: none, compose (Prometheus and Grafana in the Compose project's metrics profile), or the URL of an OTLP receiver" },
             new AnswerOption { Name = "im-bridge", IsFlag = true, Help = "also configure the instant-message bridge (EXPERIMENTAL; its image is not published, build it from source: docs/in-world-messaging.md; an XMPP server of your own is needed: --xmpp-*; the component secret is generated)" },
@@ -347,7 +347,7 @@ namespace Halcyon.GridInit
                 else if (kind == "systemd")
                     a.EmitSystemd = true;
                 else if (kind == "helm")
-                    problems.Add("--emit helm is not built: it waits for the Helm chart (handoff brief 26 stage 4; none exists yet). Use --emit compose or --emit systemd.");
+                    problems.Add("--emit helm is not built: it needs a Helm chart, which is not built. Use --emit compose or --emit systemd.");
                 else
                     problems.Add("--emit takes compose, systemd or both separated by a comma.");
             }
@@ -462,6 +462,8 @@ namespace Halcyon.GridInit
                         problems.Add("--region-address must be a DNS name with --tls, not an address.");
                     else if (string.Equals(a.RegionAddress, a.PublicAddress, StringComparison.OrdinalIgnoreCase))
                         problems.Add("--region-address and --public-address must be different names: regions are on a host of their own, so that a script's content shares no host with anything that keeps a cookie.");
+                    else if (a.PublicAddress != null && a.RegionAddress.EndsWith("." + a.PublicAddress, StringComparison.OrdinalIgnoreCase))
+                        problems.Add("--region-address must not be under --public-address: a script on a sub-domain of the grid pages' name can read a cookie the pages set for that name (the signed-in browser's session), so the regions need a name that is not the pages' and not under it.");
                 }
 
                 a.RegionIp = set.Value("region-ip");

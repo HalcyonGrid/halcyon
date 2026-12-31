@@ -5,8 +5,8 @@ using LibreMetaverse;
 namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
-    /// Pushes of one group's data to its online members, at most one a second for each group, with the last request always honoured
-    /// (brief 38 review, item 1). The first request after a quiet second runs at once, on the caller's thread; requests that follow
+    /// Pushes of one group's data to its online members, at most one a second for each group, with the last request always honoured.
+    /// The first request after a quiet second runs at once, on the caller's thread; requests that follow
     /// inside the second are folded into one that runs when the second is over (the trailing edge), so the state the members are sent
     /// is always the final one and a client that sends role packets in a loop costs one push a second, not one a packet.
     /// </summary>

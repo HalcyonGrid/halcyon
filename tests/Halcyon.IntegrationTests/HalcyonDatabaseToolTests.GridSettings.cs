@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 13 (handoff brief 35 stage 4): the <c>gridsettings</c> table, from the dump and from the script.</summary>
+    /// <summary>Core upgrade 13: the <c>gridsettings</c> table, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheGridSettingsTable(string schema)

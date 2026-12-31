@@ -70,7 +70,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
 
         /// <summary>
         /// As <see cref="DeserializeGroupFromBytes(byte[])"/> for a group that came from another region: the number of parts is read from the serialised form first, and a group of more than
-        /// <paramref name="maxParts"/> is refused with an <see cref="System.IO.InvalidDataException"/> before any part is built (handoff brief 64 stage b, item 5).
+        /// <paramref name="maxParts"/> is refused with an <see cref="System.IO.InvalidDataException"/> before any part is built.
         /// </summary>
         SceneObjectGroup DeserializeGroupFromBytes(byte[] serializedGroup, int maxParts);
     }

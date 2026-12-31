@@ -6,7 +6,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 {
     /// <summary>
-    /// The display name rules of a grid (handoff brief 20 item 1, <c>docs/display-names.md</c>), read from <c>[DisplayNames]</c>. Every key is optional.
+    /// The display name rules of a grid (<c>docs/display-names.md</c>), read from <c>[DisplayNames]</c>. Every key is optional.
     /// </summary>
     public sealed class DisplayNameSettings
     {

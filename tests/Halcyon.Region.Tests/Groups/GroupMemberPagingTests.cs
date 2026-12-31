@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
-    /// The member list of a large group (handoff brief 20 session B item 5): <c>GroupMemberData</c> takes <c>page_size</c>, <c>page_start</c>, <c>sort_column</c> and <c>sort_descending</c> (Firestorm
+    /// The member list of a large group: <c>GroupMemberData</c> takes <c>page_size</c>, <c>page_start</c>, <c>sort_column</c> and <c>sort_descending</c> (Firestorm
     /// <c>LLGroupMgr::groupMembersRequestCoro</c>: columns 1 to 4 are name, donated, online and title) and answers a bounded page in a stable order; with no <c>page_size</c> a group larger than
     /// <see cref="GroupMemberPaging.MaxUnpaged"/> is cut there, so no group can be dumped in one answer or make one request cost a user-service call for every member.
     /// </summary>

@@ -16,9 +16,9 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Owner card 37, finding 67: while the viewer's fly control is on, the avatar plays a flying animation, also when it comes down onto the ground with the down key (Hovering Down until the flight ends). The
+    /// While the viewer's fly control is on, the avatar plays a flying animation, also when it comes down onto the ground with the down key (Hovering Down until the flight ends). The
     /// viewer ends the flight by its own rule (ADR physics/0008 item 8: the down key held, its feet within 0.25 m of what is under it, under 4 m/s across), so the avatar can be on the ground with the fly control
-    /// still on for some updates; the region used to play Landing ("something standing") from the first touch. The real presence and the real character run at the physics' own step on clocks the test keeps.
+    /// still on for some updates; the region does not play Landing ("something standing") from the first touch. The real presence and the real character run at the physics' own step on clocks the test keeps.
     /// </summary>
     [TestFixture]
     [NonParallelizable]   // the physics gravity is one setting for the process

@@ -10,7 +10,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
-    /// Groups work with no [Groups] section (brief 38, decision 2): the core database is the default store, and the three modules
+    /// Groups work with no [Groups] section: the core database is the default store, and the three modules
     /// that read the section (the groups module and group chat) agree on which of them runs. A group data store that
     /// cannot be opened is a start-up error that names the setting and never prints the connection string (decision 3).
     /// </summary>
@@ -219,7 +219,7 @@ namespace Halcyon.Region.Tests.Groups
             Assert.DoesNotThrow(() => module.Initialize(With(CoreString(Unreachable) + "[Groups]\nEnabled = false\n")));
         }
 
-        // ---- the limits of brief 38 stage 3 (decision 11) ----
+        // ---- the limits ----
 
         [Test]
         public void InvitationsLastNinetyDaysAndNoticesFourteenByDefault()

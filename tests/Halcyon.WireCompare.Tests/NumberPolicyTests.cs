@@ -135,7 +135,7 @@ namespace Halcyon.WireCompare.Tests
         public void The_allowlist_is_small_enough_to_review()
         {
             Assert.That(FieldPolicy.Allowlist.Count, Is.LessThan(80), "an allowlist that grows past a page is no longer reviewed");
-            Assert.That(FieldPolicy.Allowlist.Count, Is.EqualTo(37), "the allowlist is 37 entries since the second review's re-review took the viewer's statistics and the texture packet number off it: a change is the owner's say");
+            Assert.That(FieldPolicy.Allowlist.Count, Is.EqualTo(37), "the allowlist is 37 entries; the viewer's statistics and the texture packet number are not on it");
         }
     }
 }

@@ -8,7 +8,7 @@ using log4net;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// Whether an avatar who arrives at this region over the wire holds the session the user server minted for it (handoff brief 64 stage b, item 1). The region used to register any circuit a caller
+    /// Whether an avatar who arrives at this region over the wire holds the session the user server minted for it. The region used to register any circuit a caller
     /// gave it; now the user server is asked (<c>check_auth_session</c>, carrying the grid key) and an avatar whose session it does not confirm, or that it cannot be asked about, is refused with
     /// <see cref="RefusedReason"/> (a fixed text for the viewer: no names, ids or causes).
     /// <para>
@@ -33,7 +33,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// The most questions to the user server in flight at once. Each holds a thread for up to 3 s when the user server is slow, and a question about a session it does not know costs the user server
         /// a profile reload as well, so a flood of invented (avatar, session) pairs would otherwise tie up the region's threads and the user server. A question that finds all the slots taken is refused
-        /// at once (the arrival is refused with <see cref="RefusedReason"/>); 16 at the measured 2 ms is some 8,000 checks a second, far over a region's arrivals (review of brief 64b, item 5).
+        /// at once (the arrival is refused with <see cref="RefusedReason"/>); 16 at the measured 2 ms is some 8,000 checks a second, far over a region's arrivals.
         /// </summary>
         public const int MaxConcurrentQuestions = 16;
 

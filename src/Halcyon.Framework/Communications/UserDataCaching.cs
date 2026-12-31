@@ -4,7 +4,7 @@ namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// What a <see cref="UserProfileManager"/> may remember of what it reads from storage, said by whoever creates it
-    /// (ADR 0032, brief 35 stage 1). The manager does not guess where it runs.
+    /// (ADR 0032). The manager does not guess where it runs.
     ///
     /// <see cref="Region"/> is what a region has always had: the agent and the profile are kept for five minutes.
     /// <see cref="UserServer"/> is for a manager that sits directly on the database: a session is never kept (it is read

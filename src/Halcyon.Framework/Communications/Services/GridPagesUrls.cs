@@ -5,7 +5,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
-    /// Where a viewer is told to find the grid's pages (handoff brief 39 decision 6). The pages are served by the grid pages process
+    /// Where a viewer is told to find the grid's pages. The pages are served by the grid pages process
     /// (<c>docs/grid-pages.md</c>); this resolves, from one configuration source, the addresses the user server's <c>get_grid_info</c> and each
     /// simulator's <c>SimulatorFeatures</c> hand out, so the two cannot disagree.
     /// <para>
@@ -35,6 +35,24 @@ namespace Halcyon.Framework.Communications.Services
         };
 
         private const string DestinationsPath = "/destinations";
+
+        /// <summary>Where the grid pages process serves the sign-up form.</summary>
+        public const string SignUpPath = "/signup";
+
+        /// <summary>The <c>[GridInfo]</c> key the viewer's "create account" link is read from.</summary>
+        public const string RegisterKey = "register";
+
+        /// <summary>Where the grid pages process serves the password reset form.</summary>
+        public const string PasswordResetPath = "/password-reset";
+
+        /// <summary>The <c>[GridInfo]</c> key the viewer's "forgot password" link is read from.</summary>
+        public const string PasswordKey = "password";
+
+        /// <summary>Where the grid pages process serves the resident's account page.</summary>
+        public const string AccountPath = "/account";
+
+        /// <summary>The <c>[GridInfo]</c> key that names the resident's account page, for a viewer that reads it (none does today; ADR 0051).</summary>
+        public const string AccountKey = "account";
 
         private GridPagesUrls(Dictionary<string, string> added, List<string> notes, List<string> warnings)
         {
@@ -86,6 +104,105 @@ namespace Halcyon.Framework.Communications.Services
             }
 
             return new GridPagesUrls(added, notes, warnings);
+        }
+
+        /// <summary>
+        /// The address of the sign-up form for the grid info's <c>register</c> key (ADR 0051 decision 4.2): <c>public_url</c> and <c>/signup</c>, or <c>null</c> when there is no usable <c>public_url</c> or the operator set
+        /// <c>[GridInfo] register</c> (an explicit key always wins, even when empty; <paramref name="note"/> then says so). Whether sign-up is open is not asked here: the caller publishes the address only while
+        /// the sign-up modes in force are not empty.
+        /// </summary>
+        public static string SignUpPage(IConfigSource source, out string note)
+        {
+            note = null;
+            string publicUrl = ReadPublicUrl(source, out string _);
+            if (publicUrl == null)
+                return null;
+
+            if (KeysOf(source.Configs["GridInfo"]).Contains(RegisterKey))
+            {
+                note = "[GridInfo] register is set, so the grid pages' sign-up form is not published.";
+                return null;
+            }
+
+            return publicUrl + SignUpPath;
+        }
+
+        /// <summary>
+        /// The address of the password reset form for the grid info's <c>password</c> key (ADR 0051 decision 9.5): <c>public_url</c> and <c>/password-reset</c>, or <c>null</c> when <c>[PasswordReset] channels</c> names no
+        /// channel (the feature is off), there is no usable <c>public_url</c>, or the operator set <c>[GridInfo] password</c> (an explicit key always wins, even when empty; <paramref name="note"/> then says so).
+        /// </summary>
+        public static string PasswordResetPage(IConfigSource source, out string note)
+        {
+            note = null;
+            string channels = source?.Configs["PasswordReset"]?.Get("channels") ?? String.Empty;
+            if (channels.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length == 0)
+                return null;
+
+            string publicUrl = ReadPublicUrl(source, out string _);
+            if (publicUrl == null)
+                return null;
+
+            if (KeysOf(source.Configs["GridInfo"]).Contains(PasswordKey))
+            {
+                note = "[GridInfo] password is set, so the grid pages' password reset form is not published.";
+                return null;
+            }
+
+            return publicUrl + PasswordResetPath;
+        }
+
+        /// <summary>
+        /// The address of the resident's account page for the grid info's <c>account</c> key (ADR 0051): <c>public_url</c> and <c>/account</c>, published only while <c>[WebSession] enabled</c> and
+        /// <c>[WebSession] sign_in_page</c> are both on and there is a usable <c>public_url</c>, unless the operator set <c>[GridInfo] account</c> (an explicit key always wins, even when empty; <paramref name="note"/> then says so). Decided
+        /// once, as the page keys are: the switches are configuration only. No viewer reads the key today.
+        /// </summary>
+        public static string AccountPage(IConfigSource source, out string note)
+        {
+            note = null;
+            IConfig web = source?.Configs["WebSession"];
+            if (!IsOn(web, "enabled") || !IsOn(web, "sign_in_page"))
+                return null;
+
+            string publicUrl = ReadPublicUrl(source, out string _);
+            if (publicUrl == null)
+                return null;
+
+            if (KeysOf(source.Configs["GridInfo"]).Contains(AccountKey))
+            {
+                note = "[GridInfo] account is set, so the grid pages' account page is not published.";
+                return null;
+            }
+
+            return publicUrl + AccountPath;
+        }
+
+        private static bool IsOn(IConfig config, string key)
+        {
+            string text = config?.Get(key);
+            return text != null && String.Equals(text.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Where a viewer's terms dialog is pointed (ADR 0051 decision 8.5): the page <c>get_grid_info</c> calls <c>tos</c>. The operator's own <c>[GridInfo] tos</c> wins when it says something (a grid that keeps its own pages
+        /// by setting the key); otherwise <c>public_url</c> and <c>/terms</c>. Null when there is nothing to point at: no usable <c>public_url</c> and no <c>tos</c>, or an explicit empty <c>tos</c>.
+        /// </summary>
+        public static string TermsAddress(IConfigSource source)
+        {
+            IConfig info = source?.Configs["GridInfo"];
+            if (KeysOf(info).Contains("tos"))
+            {
+                foreach (string key in info.GetKeys())
+                {
+                    if (String.Equals(key, "tos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string own = info.GetString(key, String.Empty);
+                        return String.IsNullOrWhiteSpace(own) ? null : own.Trim();
+                    }
+                }
+            }
+
+            string publicUrl = ReadPublicUrl(source, out string _);
+            return publicUrl == null ? null : publicUrl + "/terms";
         }
 
         /// <summary>
@@ -157,6 +274,12 @@ namespace Halcyon.Framework.Communications.Services
 
             url = trimmed.TrimEnd('/');
             return true;
+        }
+
+        /// <summary>The grid pages' public address as <c>[GridPages] public_url</c> says it, checked and without a trailing slash; null when it is not set or is not usable.</summary>
+        public static string PublicUrl(IConfigSource source)
+        {
+            return ReadPublicUrl(source, out string _);
         }
 
         private static string ReadPublicUrl(IConfigSource source, out string problem)

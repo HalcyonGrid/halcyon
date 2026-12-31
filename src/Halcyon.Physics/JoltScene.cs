@@ -68,7 +68,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// The farthest from the origin, on any axis, that a body is placed (a script's move, an edit): <see cref="PhysUtil.MaxPlacementCoordinate"/>, 8192 m. A body rezzed higher falls as usual
-        /// (tested at 10,000 and 100,000 m); a placement beyond it is refused by the physics layer, so llSetRegionPos holds its height to it and answers 0 (brief 70, decision 2).
+        /// (tested at 10,000 and 100,000 m); a placement beyond it is refused by the physics layer, so llSetRegionPos holds its height to it and answers 0 (decision 2).
         /// </summary>
         public const float MaxPlacementCoordinate = PhysUtil.MaxPlacementCoordinate;
 
@@ -567,6 +567,12 @@ namespace Halcyon.Physics
             {
                 ProcessAvatarDynamics(timeStep, ticksSinceLastSimulate, frameNum);
             }
+            else
+            {
+                // WORKAROUND (JoltCharacter, "carry a rider by the deck's displacement"): between its moves a rider is carried by the deck's step
+                foreach (JoltCharacter character in _charActors)
+                    character.CarryBetweenMoves();
+            }
 
             // What the avatars met in the step moves them and corrects the prims (ADR physics/0008 item 1), after their own moves: the impulse is in the next one.
             ApplyAvatarHits();
@@ -678,6 +684,9 @@ namespace Halcyon.Physics
             get { return System.Threading.Volatile.Read(ref _stepSerial); }
         }
 
+        /// <summary>How many times a body has been put back on the ground it was in (a test reads that ordinary motion never needs it). Simulation thread only.</summary>
+        internal int PutBackOnTheGround;
+
         private void StepWorld(float timeStep)
         {
             try
@@ -738,9 +747,14 @@ namespace Halcyon.Physics
             _kinematicManager.CheckForExipiredKinematics();
         }
 
-        public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f)
+        /// <summary>
+        /// Adds an avatar. <paramref name="initialVelocity"/> is the command of its controls; <paramref name="ownVelocity"/> is its own velocity (everything the controls do not give it: a push, a fall, a jump's rise, a carried run, the
+        /// speed of a floor it rode) and <paramref name="floorVelocity"/> the share of that which a riding floor gave (ADR 0050 point 9). With both zero the whole velocity is the command.
+        /// </summary>
+        public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f,
+            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default, JoltPrim rideOn = null)
         {
-            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity, massKg, hipHeight);
+            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity, massKg, hipHeight, ownVelocity, floorVelocity, rideOn);
             this.QueueCommand(cmd);
 
             cmd.FinshedEvent.Wait();
@@ -1094,8 +1108,17 @@ namespace Halcyon.Physics
             get { return false; }
         }
 
+        private long _queuedCommands;
+
+        /// <summary>How many commands have been queued in all (a test reads the difference to see that a group of changes is one command).</summary>
+        internal long QueuedCommandCount
+        {
+            get { return Interlocked.Read(ref _queuedCommands); }
+        }
+
         internal void QueueCommand(Commands.ICommand command)
         {
+            Interlocked.Increment(ref _queuedCommands);
             _currentCommandQueue.Enqueue(command);
             _timingSignal.Set();
         }

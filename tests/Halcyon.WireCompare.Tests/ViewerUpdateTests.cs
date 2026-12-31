@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The second record kind of a signature (brief 51 stage C): what the viewer did with each update of the owner's own avatar. The tracker turns the patch's absolute events into records whose positions are relative per
+    /// The second record kind of a signature: what the viewer did with each update of the owner's own avatar. The tracker turns the patch's absolute events into records whose positions are relative per
     /// stay; the writer and the reader keep to a closed shape. None of it may hold an absolute position or an absolute time.
     /// </summary>
     [TestFixture]
@@ -194,7 +194,7 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(t.Next(Event(At(0), At(0))).StartsOrigin, Is.True, "a dropped event changed nothing");
         }
 
-        // ---- A frame change inside the old snap distance (F5): a seat, a local teleport ----
+        // ---- A frame change inside the old snap distance: a seat, a local teleport ----
 
         [Test]
         public void An_avatar_that_sits_near_the_region_corner_is_a_snap_and_the_stays_origin_and_distance_are_not_written()
@@ -237,7 +237,7 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(ViewerUpdateRecord.SnapMetres, Is.LessThanOrEqualTo(5));
         }
 
-        // ---- Numbers a hostile or buggy viewer sends (F6) ----
+        // ---- Numbers a hostile or buggy viewer sends ----
 
         [Test]
         public void Events_with_numbers_no_avatar_has_are_dropped_and_none_can_reach_the_writers_limit()

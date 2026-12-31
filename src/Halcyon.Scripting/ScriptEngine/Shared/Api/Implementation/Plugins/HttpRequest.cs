@@ -26,6 +26,7 @@
  */
 
 using System;
+using System.Linq;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.CoreModules.Scripting.HttpRequest;
 using Halcyon.Scripting.Shared;
@@ -41,6 +42,19 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
         public HttpRequest(AsyncCommandManager CmdManager)
         {
             m_CmdManager = CmdManager;
+        }
+
+        /// <summary>Whether the engine's region has a prim of this local id that holds the script (local ids are each region's own).</summary>
+        private static bool HoldsScript(IScriptEngine engine, uint localId, LibreMetaverse.UUID itemId)
+        {
+            try
+            {
+                return engine.World?.SceneGraph.GetPrimByLocalId(localId)?.Inventory.GetInventoryItem(itemId) != null;
+            }
+            catch (Exception)
+            {
+                return false;   // an engine whose region is gone holds nothing
+            }
         }
 
         public void CheckHttpRequests()
@@ -62,25 +76,43 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
 
                 // Deliver data to prim's remote_data handler
                 //
-                // TODO: Returning null for metadata, since the lsl function
-                // only returns the byte for HTTP_BODY_TRUNCATED, which is not
-                // implemented here yet anyway.  Should be fixed if/when maxsize
-                // is supported
+                // The metadata is [HTTP_BODY_TRUNCATED, the byte where the body was cut] when the server sent more than HTTP_BODY_MAXLENGTH, and empty otherwise.
+                object[] metadata = httpInfo.TruncatedAt.HasValue
+                    ? new object[] { (int)HttpRequestConstants.HTTP_METHOD /* the constant HTTP_BODY_TRUNCATED, 0 */, httpInfo.TruncatedAt.Value }
+                    : new object[0];
 
                 object[] resobj = new object[]
                 {
                     httpInfo.ReqID.ToString(),
                     httpInfo.Status,
-                    new object[0],
+                    metadata,
                     httpInfo.ResponseBody
                 };
 
-                foreach (IScriptEngine e in m_CmdManager.ScriptEngines)
+                // The module is shared by the regions of the process and holds one queue of completed requests, which the first engine's poller reads: the reply goes to the engine of the region the request was
+                // made in (a script's object may have crossed since: that region forwards it). A request that names no region (or one that is gone from this process) is offered to each engine in turn, as it always
+                // was, until one takes it (the prim is in its scene).
+                EventParams reply = new EventParams("http_response", resobj, new DetectParams[0]);
+                IScriptEngine[] engines = m_CmdManager.ScriptEngines;
+                IScriptEngine own = httpInfo.RegionID == LibreMetaverse.UUID.Zero ? null : engines.FirstOrDefault(e => e.World != null && e.World.RegionInfo.RegionID == httpInfo.RegionID);
+                if (own == null)
                 {
-                    if (e.PostObjectEvent(httpInfo.LocalID,
-                            new EventParams("http_response",
-                            resobj, new DetectParams[0])))
-                        break;
+                    // local ids are each region's own: the region that has a prim of this id holding the requesting script is the one
+                    uint localId = httpInfo.LocalID;
+                    LibreMetaverse.UUID itemId = httpInfo.ItemID;
+                    own = engines.FirstOrDefault(e => HoldsScript(e, localId, itemId));
+                }
+                if (own != null)
+                {
+                    own.PostReplyEvent(httpInfo.LocalID, httpInfo.ItemID, reply);
+                }
+                else
+                {
+                    foreach (IScriptEngine e in engines)
+                    {
+                        if (e.PostReplyEvent(httpInfo.LocalID, LibreMetaverse.UUID.Zero, reply))
+                            break;
+                    }
                 }
                 httpInfo = (HttpRequestObject)iHttpReq.GetNextCompletedRequest();
             }

@@ -50,7 +50,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private const string FileName = "capability-names.txt";
 
         /// <summary>Names that neither Firestorm's OpenSim build nor Linden Lab's viewer has requested for years (checked in their
-        /// llviewerregion.cpp, handoff brief 14 item 4). Removed in brief 14; they stay out.</summary>
+        /// llviewerregion.cpp). They are not offered.</summary>
         private static readonly string[] RetiredNames =
         {
             "WebFetchInventoryDescendents", "FetchInventory", "FetchInventoryDescendents", "FetchLib", "FetchLibDescendents",

@@ -12,8 +12,8 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The admin API's grants and role templates in the core database (core upgrade 7; ADR 0036; handoff brief 44), through
-    /// <see cref="MySQLAdminAccess"/>: what the login reads, what <c>hc-database</c> writes, and what the routes of stage B build on.
+    /// The admin API's grants and role templates in the core database (core upgrade 7, ADR 0036), through
+    /// <see cref="MySQLAdminAccess"/>: what the login reads, what <c>hc-database</c> writes, and what the routes build on.
     /// </summary>
     [TestFixture]
     public class AdminAccessStorageTests
@@ -92,7 +92,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AStrayGrantRowOfARemovedConsoleScopeCanBeRemovedOnItsOwnAndStillCannotBeGranted()
         {
-            // Brief 43 stage 5, review 4: core upgrade 15 deleted the console scopes' grants, but a copy of the old code still running during a rolling upgrade can write one afterwards. Such a row
+            // Core upgrade 15 deleted the console scopes' grants, but a copy of the old code still running during a rolling upgrade can write one afterwards. Such a row
             // grants nothing, yet it must be clearable one at a time (the removal paths used to refuse the name as "not a scope"). Granting it stays refused.
             Guid account = NewAccount();
             MySQLAdminAccess access = Open();
@@ -154,6 +154,45 @@ namespace Halcyon.IntegrationTests
             Assert.That(allowed.Removed, Is.EquivalentTo(new[] { "regions:read", scope }));
             Assert.That(access.CountHolders(scope), Is.EqualTo(1));
             Assert.That(access.RemoveGuarded(other, new[] { scope }).LastHolderOf, Is.EqualTo(scope), "the last one cannot go");
+        }
+
+        [Test]
+        public void AScopeGrantedOneByOneIsRemovedFromItsLastHolderWhateverElseTheRequestHolds()
+        {
+            const string scope = "users:authenticate";
+            Guid only = NewAccount();
+            MySQLAdminAccess access = Open();
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+            access.Grant(only, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
+            Assert.That(access.CountHolders(scope), Is.EqualTo(1), "the premise: one holder that counts");
+
+            GuardedRemoval removed = access.RemoveGuarded(only, new[] { scope });
+
+            Assert.That(removed.LastHolderOf, Is.Null, "no last_holder for a scope granted one by one");
+            Assert.That(removed.Removed, Is.EqualTo(new[] { scope }));
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { AdminScopes.AuthLogin }));
+        }
+
+        [Test]
+        public void RemovingLoginStopsAnAccountCountingForEveryScopeButTheOneGrantedOneByOneIsNotChecked()
+        {
+            const string scope = "users:authenticate";
+            Guid only = NewAccount();
+            Guid other = NewAccount();
+            MySQLAdminAccess access = Open();
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", scope));
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", AdminScopes.RegionsWrite));
+            access.Grant(other, new[] { AdminScopes.AuthLogin }, Operator, null);
+            access.Grant(only, new[] { scope, AdminScopes.AuthLogin }, Operator, null);
+
+            // Without auth:login the account stops counting as a holder of what else it holds: the scope granted one by one is not checked.
+            GuardedRemoval removed = access.RemoveGuarded(only, new[] { AdminScopes.AuthLogin });
+            Assert.That(removed.LastHolderOf, Is.Null);
+            Assert.That(removed.Removed, Is.EqualTo(new[] { AdminScopes.AuthLogin }));
+
+            // A scope that is guarded still refuses, and by its own name.
+            access.Grant(only, new[] { AdminScopes.AuthLogin, AdminScopes.RegionsWrite }, Operator, null);
+            Assert.That(access.RemoveGuarded(only, new[] { AdminScopes.AuthLogin }).LastHolderOf, Is.EqualTo(AdminScopes.RegionsWrite));
         }
 
         [TestCase("REGIONS:READ")]
@@ -415,7 +454,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ACustomTemplateThatStillNamesTheRemovedConsoleScopesIsReadWithoutThemAndTheNamesAreLoggedOnce()
         {
-            // Handoff brief 43 stage 5: the remote console and its two scopes are gone. Core upgrade 15 deletes the template rows that name them; a row that is there anyway (written by hand, or
+            // The remote console and its two scopes are gone. Core upgrade 15 deletes the template rows that name them; a row that is there anyway (written by hand, or
             // by a copy of the old code that was still running) is read back without those two names, the rest of the template is kept, and the process says so once per name.
             string name = "t-" + Guid.NewGuid().ToString("N").Substring(0, 10);
             Sql("INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES (@n, 'was ops', UTC_TIMESTAMP(), UTC_TIMESTAMP())", ("@n", name));

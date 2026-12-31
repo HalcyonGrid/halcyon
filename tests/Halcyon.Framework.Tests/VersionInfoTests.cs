@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The version scheme (handoff brief 65 R1): the product version is major.minor.patch with no revision, the major of the product is the
+    /// The version scheme: the product version is major.minor.patch with no revision, the major of the product is the
     /// interface version, and a build that is not a release says so in its informational version. The scripts' <c>sim_version</c>, the user agent
     /// of <c>llHTTPRequest</c>, the status replies and the metrics all read <see cref="VersionInfo.Version"/>, so the format is pinned here once.
     /// </summary>

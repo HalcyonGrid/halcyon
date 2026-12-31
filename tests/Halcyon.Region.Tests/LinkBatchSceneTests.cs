@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 85 item 2: the scene layer links a batch of groups in one pass (link numbers, bounding box, prim weights, the scripted flag and the updates were worked out for every group, over every
+    /// The scene layer links a batch of groups in one pass (link numbers, bounding box, prim weights, the scripted flag and the updates were worked out for every group, over every
     /// prim linked so far, which made a link of N prims cost N times the set). What a resident or a script sees must not change: the link numbers (llGetLinkNumber, llGetLinkName, llGetNumberOfPrims), the
     /// order the prims come in, the bounding box and the weights. The golden text below was taken from the code before the change, for the same inputs; the equality tests compare the batch with the
     /// groups linked one at a time, which is what a link did.

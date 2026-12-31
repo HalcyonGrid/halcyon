@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <string>  leading	tab
+line
+crlfcr  trailing  </string>
+            </value>
+        </param>
+    </params>
+</methodResponse>

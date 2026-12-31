@@ -9,7 +9,7 @@ using Halcyon.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What the offline-message exchange does with a <c>binaryBucket</c> that is not valid base64 (brief 33, hypothesis 4).
+    /// What the offline-message exchange does with a <c>binaryBucket</c> that is not valid base64 (hypothesis 4).
     /// The website toolkit's offline page returns the stored column text inside <c>&lt;binaryBucket&gt;</c>, and
     /// <c>OfflineMessageModule.RetrieveInstantMessages</c> reads the reply with <c>XmlSerializer</c> the way
     /// <c>SynchronousRestObjectPoster</c> does, which turns an <see cref="InvalidOperationException"/> into a null list.
@@ -74,7 +74,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ABucketCutToFortyFiveCharactersIsStillReadBackAndTheRestOfTheReplyIsNotLost()
         {
-            // Hypothesis 4 of brief 33, refuted: 45 characters is not a whole number of base64 quanta, and
+            // 45 characters is not a whole number of base64 quanta, and
             // XmlSerializer still reads it (the dangling character is dropped); nothing else in the reply is lost.
             var list = Deserialize(Reply(BucketOf48Bytes.Substring(0, 45), BucketOf48Bytes));
             Assert.That(list, Is.Not.Null);
@@ -96,7 +96,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AnUnescapedAmpersandInOneMessageMakesTheWholeReplyUnreadable()
         {
-            // A finding about the website toolkit's offline page (brief 33), pinned so nobody is surprised: it stores the message
+            // A finding about the website toolkit's offline page, pinned so nobody is surprised: it stores the message
             // with "<" replaced by "&lt;" and writes it back into the reply as it is stored, so a "&" typed by the sender is
             // written raw and the reply is not well-formed XML. The region reads it with XmlSerializer, which throws, the
             // retrieval treats that as "nothing stored", and none of the agent's offline messages arrives.

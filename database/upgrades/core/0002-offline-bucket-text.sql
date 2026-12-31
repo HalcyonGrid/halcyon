@@ -1,4 +1,4 @@
--- Core upgrade 2: offlines.binaryBucket becomes text (brief 33; HalcyonGrid/halcyon issues #77, #107, #108).
+-- Core upgrade 2: offlines.binaryBucket becomes text (HalcyonGrid/halcyon issues #77, #107, #108).
 --
 -- The column was varchar(45) in the first release's dump (varchar(80) in the website toolkit's own schema). An offline
 -- message's bucket is stored as base64 text, and the bucket of every group notice is 40 bytes or more, which is 56

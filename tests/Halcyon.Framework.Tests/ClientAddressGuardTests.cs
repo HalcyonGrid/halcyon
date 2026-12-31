@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Brief 35 stage 2 guards, read from the source: the 31 trust-guarded handlers of the user server decide by the address that
+    /// The address guards, read from the source: the 31 trust-guarded handlers of the user server decide by the address that
     /// <c>OSHttpRequest.RemoteIPEndPoint</c> gives (one function, <c>ForwardedAddress.Resolve</c>), and nothing else parses a forwarded header.
     /// A handler that read the peer, or the header, itself would be a way around the rule and fails here.
     /// </summary>

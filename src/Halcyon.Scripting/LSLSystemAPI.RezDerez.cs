@@ -13,7 +13,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c> and <c>llDetectedRezzer</c> (handoff brief 105 batch S1-4, docs/lsl-coverage.md; SECURITY: they change what other
+    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c> and <c>llDetectedRezzer</c> (docs/lsl-coverage.md; SECURITY: they change what other
     /// residents own and see). The rez is the rez of <c>llRezObject</c> and <c>llRezAtRoot</c>, not a second one: it calls <see cref="iwRezAt"/>, so the distance rule, the parcel's rez rights, the
     /// object and prim counts, the no-copy rule, the item's next-owner permissions, the grey goo fence and the 0.1 s delay are those. What it adds is read from a list that is checked whole first
     /// (<see cref="RezParamSet"/>), and applied only after the scene accepted the object (<see cref="RezExtras.AfterAdd"/>), so no parameter can pass a check. The derez follows the wiki's rule
@@ -90,8 +90,8 @@ namespace Halcyon.Scripting
             if (root == null)
                 return;
 
-            // the flags: the three of the object's physics state in one change, so that it is made physical already moving; DIE_ON_COLLIDE, DIE_ON_NOENTRY, NO_COLLIDE_OWNER and NO_COLLIDE_FAMILY are accepted and
-            // not enforced yet (they need the collision and damage rules of a later batch: docs/lsl-coverage.md), which can only leave an object alive and colliding as any rezzed object does
+            // the flags: the three of the object's physics state in one change, so that it is made physical already moving; DIE_ON_COLLIDE, NO_COLLIDE_OWNER and NO_COLLIDE_FAMILY are kept on the root prim and
+            // act on collisions (ADR scripting/0010 point 9); DIE_ON_NOENTRY is accepted and does nothing (it needs the parcel entry rules: docs/lsl-coverage.md)
             bool temporary = (set.Flags & ScriptBaseClass.REZ_FLAG_TEMP) != 0 || (root.Flags & PrimFlags.TemporaryOnRez) != 0;
             bool physical = (set.Flags & ScriptBaseClass.REZ_FLAG_PHYSICAL) != 0 || (root.Flags & PrimFlags.Physics) != 0;
             if (physical && (root.Flags & PrimFlags.Physics) == 0 && ExceedsPhysicalLimit(group))
@@ -101,6 +101,12 @@ namespace Halcyon.Scripting
                 group.UpdateFlags(physical, temporary, phantom, root.VolumeDetectActive, null);
             if ((set.Flags & ScriptBaseClass.REZ_FLAG_BLOCK_GRAB_OBJECT) != 0)
                 root.SetBlockGrabObject(true);
+            if ((set.Flags & ScriptBaseClass.REZ_FLAG_DIE_ON_COLLIDE) != 0)
+                root.DieOnCollide = true;
+            if ((set.Flags & ScriptBaseClass.REZ_FLAG_NO_COLLIDE_OWNER) != 0)
+                root.NoCollideOwner = true;
+            if ((set.Flags & ScriptBaseClass.REZ_FLAG_NO_COLLIDE_FAMILY) != 0)
+                root.NoCollideFamily = true;
 
             if (set.HasVel)
             {
@@ -116,16 +122,12 @@ namespace Halcyon.Scripting
             if (set.HasOmega)
             {
                 LSL_Vector axis = set.OmegaLocal ? set.OmegaAxis : set.OmegaAxis * Quaternion.Inverse(group.GroupRotation);
-                JoltPrim spinActor = root.PhysActor;
-                bool spinsPhysically = spinActor != null && spinActor.IsPhysical;   // the test PrimTargetOmega makes, at the same moment
-                float spin = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, spinsPhysically);
-                if (!spinsPhysically && (set.Flags & ScriptBaseClass.REZ_FLAG_PHYSICAL) != 0)
-                {
-                    // asked to be physical and the physics thread has not made it so yet: it may be when llTargetOmega looks, so the smaller of the two bounds holds in either case
-                    float other = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, true);
-                    if (Math.Abs(other) < Math.Abs(spin))
-                        spin = other;
-                }
+                // The object may be made physical, or not, after this moment (llSetStatus in a script of its own): llTargetOmega computes the speed one way for each state, so the smaller of the two bounds
+                // holds whatever the physics state the caller reads now (a bound on only the state seen now would miss the other).
+                float spin = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, false);
+                float whenPhysical = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, true);
+                if (Math.Abs(whenPhysical) < Math.Abs(spin))
+                    spin = whenPhysical;
                 PrimTargetOmega(root, axis, spin, set.OmegaGain);
             }
 
@@ -134,6 +136,18 @@ namespace Halcyon.Scripting
                 JoltPrim physics = root.PhysActor;
                 if (physics != null)
                     physics.LockAngularMotion(new LSL_Vector(set.LockAxes.X != 0f ? 1f : 0f, set.LockAxes.Y != 0f ? 1f : 0f, set.LockAxes.Z != 0f ? 1f : 0f));
+            }
+
+            if (set.HasDamage || set.HasDamageType)
+            {
+                // every prim of the object: the template's own values stay for the one the options do not name, and the part cuts the amount to -100 to 100
+                foreach (SceneObjectPart part in group.GetParts())
+                {
+                    if (set.HasDamage)
+                        part.Damage = set.Damage;
+                    if (set.HasDamageType)
+                        part.DamageType = set.DamageType;
+                }
             }
 
             if (set.HasSound && FindRezSound(set.Sound, out UUID sound))

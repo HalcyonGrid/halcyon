@@ -1,9 +1,6 @@
 # Aperture
 
-Aperture is the HTTP server that sends textures and meshes to viewers. Each region server host runs one, on port 8000 by
-default. The simulator tells it which capabilities (one per avatar) to serve, pauses and resumes them around a region
-crossing and applies the viewer's bandwidth slider; Aperture reads the assets through [Chattel](../../src/Chattel/README.md)
-from your WHIP server and sends them, with HTTP ranges, at the speed the slider allows.
+Aperture is the HTTP server that sends textures and meshes to viewers. Each region server host runs one, on port 8000 by default. The simulator tells it which capabilities (one per avatar) to serve, and pauses and resumes them around a region crossing; Aperture reads the assets through [Chattel](../../src/Chattel/README.md) from your WHIP server and sends them, with HTTP ranges, as fast as the network allows, or within the one limit you give it ([below](#limiting-what-it-sends)). The viewer's bandwidth setting does not slow it: that setting is for the viewer's UDP circuit ([ADR aperture/0001](adr/0001-downloads-share-one-limit-per-process-not-the-viewers-setting.md)).
 
 It is part of Halcyon: `src/Halcyon.Aperture`, producing an executable called `aperture`, versioned and shipped with
 Halcyon, one process per region server host. The C++ Aperture (`HalcyonGrid/aperture`) is retired
@@ -50,6 +47,7 @@ Copy `bin/aperture.sample.toml` to `aperture.toml` and edit it. The format is TO
 | `Address` | `*` | The address to listen on: an IP address (IPv4 or IPv6), a host name, or `*` for every address. |
 | `Port` | `8000` | The port. The simulator's `aperture_server_port` must match. |
 | `AdminToken` | none: **required** | The token the simulator sends with every control request. It must be the simulator's `aperture_server_caps_token`. Anyone who knows it can change what Aperture serves. Aperture will not start without one. |
+| `MaxSendBytesPerSecond` | `0`: no limit | The most this process sends to all viewers together, in bytes per second, shared equally between the viewers sending ([below](#limiting-what-it-sends)). `0`, or leaving it out, is no limit. A value that is not a whole number of 0 or more stops Aperture at start-up with a message that names the setting. |
 | `AllowedAssetTypes` | `0, 1, 3, 5, 13, 20, 21, 49, 56, 57, 58, 59` | The asset types Aperture will send: texture, sound, landmark, clothing, body part, animation, gesture, mesh, settings, material and glTF (what viewers fetch through `ViewerAsset`, see [api.md](api.md)). `12` and `18` (TGA images) and `19` (JPEG images) can be added; listing fewer narrows it (`0, 49` is the old texture-and-mesh Aperture). Scripts, notecards and the other types whose access needs an inventory permission check are never sent, whatever is listed. |
 
 ### [Cache]
@@ -73,6 +71,25 @@ Each server is a section of its own, named in `Servers`:
 | `Host` | | The WHIP server's host name or IP address. |
 | `Port` | `32700` | Its port. |
 | `Password` | `changeme` | Its password. |
+
+## Limiting what it sends
+
+With no limit, Aperture writes each reply straight out and TCP paces it: a viewer on a slow connection slows only its own downloads. Most grids want no limit. Two want one:
+
+- **A grid hosted on a home connection**, or any connection whose upload is small: downloads after a teleport into a busy region can fill the upload and crowd out the live UDP traffic of the regions on the same connection (movement, chat, object updates). Set `MaxSendBytesPerSecond` **below the upload speed**, leaving room for that live traffic. For example, on a 40 Mbit/s upload (5,000,000 bytes per second) with regions on the same line, 2,500,000 leaves half for the regions.
+- **A busy event on a limited connection**: with a limit, one arrival cannot take everything; each viewer sending at the moment gets a fair share.
+- **Not too small.** A viewer gives up on a request after about 60 s and asks again from the start, so a limit that leaves each viewer sending less than its open requests need in that time makes downloads fail. Keep each viewer's share at a few hundred kilobytes a second or more.
+
+```toml
+[Server]
+MaxSendBytesPerSecond = 2500000     # bytes per second for this process; 0 or left out: no limit
+```
+
+How it is shared: round-robin between the capabilities (one per avatar) that are sending at that moment, so each viewer gets an equal share; within a viewer's share, its oldest reply goes first, so a reply waits only for the bytes of that viewer's replies that came before it, and a large texture is not held back by the small meshes the viewer asks for after it. A viewer that cannot take its share leaves it to the others, so the whole limit is used whenever there is something to send. Replies go out in pieces of at most 16 KiB, in turn. A viewer that stops reading holds up only its own reply, and one that disconnects gives its turn back at once. Sharing cannot shorten the total: a region's downloads still take the bytes to send divided by the limit.
+
+**The limit is per Aperture process.** With several instances behind a balancer, each has its own, and the grid sends up to the limit times the number of instances; divide what the connection can spare between them.
+
+The control routes `LIMIT` and `ADDCAP`'s bandwidth are checked and answered with `200` or `400` and change nothing: a region of the previous minor sends them during a rolling upgrade. Both are removed in 11.0 ([api.md](api.md#control-routes)).
 
 ## Moving from the C++ Aperture
 
@@ -108,9 +125,7 @@ for about two seconds (a few tries with a short pause between them), then logs a
 message "This grid's asset service is unavailable. Please try again later." (ADR 0027: there is no
 degraded login and no UDP asset fallback; start Aperture and the next login works).
 
-The simulator also re-sends what it has told Aperture (every registered avatar's capability, bandwidth limit and pause
-state) every 60 seconds (`aperture_server_resync_seconds`), so an Aperture that was restarted serves the avatars who are
-logged in again within a minute, instead of answering 404 to their textures until they log out and in.
+The simulator also re-sends what it has told Aperture (every registered avatar's capability and pause state) every 60 seconds (`aperture_server_resync_seconds`), so an Aperture that was restarted serves the avatars who are logged in again within a minute, instead of answering 404 to their textures until they log out and in.
 
 ## Running several Aperture instances
 
@@ -120,11 +135,7 @@ none of the settings below the simulator talks to the one Aperture on its own ho
 
 ### What is stateful
 
-Aperture keeps, per capability and in memory, whether it is registered, its **bandwidth limit** (the viewer's slider: a
-token bucket that all of one avatar's requests share) and whether it is **paused** (held during a region crossing). It
-keeps nothing else: assets come from WHIP or the disk cache, which any instance can read. So an instance that restarts
-forgets every capability, and an instance knows only the capabilities the simulator has told it about. Scaling out
-therefore needs three things, the three settings in the simulator's `[Startup]` ([configuration.md](../configuration.md)):
+Aperture keeps, per capability and in memory, whether it is registered and whether it is **paused** (held during a region crossing), and, with a [send limit](#limiting-what-it-sends), the turns of the replies waiting to send. It keeps nothing else: assets come from WHIP or the disk cache, which any instance can read. So an instance that restarts forgets every capability, and an instance knows only the capabilities the simulator has told it about. Scaling out therefore needs three things, the three settings in the simulator's `[Startup]` ([configuration.md](../configuration.md)):
 
 ```toml
 [Startup]
@@ -138,15 +149,14 @@ aperture_server_resync_seconds = 60                       # how often the region
    dropped; it must be an absolute `http` or `https` URL with no query, fragment or user name, or the simulator does not
    start. Left out, it is `http://{region host}:{aperture_server_port}`, as before.
 2. **`aperture_server_control_urls`** lists the base address of **every** instance (a TOML list, or one string with
-   commas; the same validation). The simulator sends each control verb (`ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT`) to
+   commas; the same validation). The simulator sends each control verb (`ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`) to
    all of them, directly and never through the load balancer. At login a capability is offered to the viewer when at
    least one instance acknowledged `ADDCAP`; an instance that failed is logged (one line per instance per 30 seconds,
-   never the token) and brought up to date by the re-sync. `PAUSE`, `RESUME`, `LIMIT` and `REMCAP` are queued and sent in
+   never the token) and brought up to date by the re-sync. `PAUSE`, `RESUME` and `REMCAP` are queued and sent in
    the background, in order, so the scene never waits for an instance. Left out, the list is the one Aperture on the
    region's host.
 3. **`aperture_server_resync_seconds`** (default 60, `0` = off) makes the simulator re-send, to every instance, `ADDCAP`
-   for each avatar it has registered, with the current bandwidth limit (as `LIMIT`, so Aperture's rule for the slider's
-   maximum applies) and `PAUSE` if the avatar is paused. `ADDCAP` is idempotent, so an instance that has everything is
+   for each avatar it has registered, and `PAUSE` if the avatar is paused. `ADDCAP` is idempotent, so an instance that has everything is
    unchanged; one that was restarted learns the capabilities within one interval. A capability the simulator has
    removed is never re-sent: removal and re-sync go through the same ordered queue per capability. The pass walks the
    avatars four at a time and never overlaps itself, so a region with hundreds of avatars sends a steady trickle, not
@@ -159,9 +169,7 @@ simulator (avatars already logged in will not be re-registered with the new one)
 
 ### The routing rule
 
-**The load balancer must send every request for one capability to the same instance.** Otherwise one avatar's requests
-spread over the instances, each instance's token bucket allows the full limit, and the avatar gets a multiple of what the
-slider says. The rule is *a consistent hash of the capability in the URL path, `/CAPS/HTT/{capability}`, and not of the
+**The load balancer must send every request for one capability to the same instance.** Each instance shares its own [send limit](#limiting-what-it-sends) between the avatars sending through it; an avatar whose requests spread over the instances would take a share of each, more than the others get. The rule is *a consistent hash of the capability in the URL path, `/CAPS/HTT/{capability}`, and not of the
 query*, which carries the asset ID and differs on every request. Three things to get right:
 
 - Hash the **path without the query**. A balancer that hashes the whole URI spreads one avatar over every instance.
@@ -169,7 +177,7 @@ query*, which carries the asset ID and differs on every request. Three things to
   Viewer sends `/CAPS/HTT/{capability}?texture_id=...`.
 - Use a **consistent** hash, so that when an instance leaves or joins only its share of the capabilities moves. A
   capability that moves is not lost: every instance has every capability (the simulator sends each verb to all of them),
-  so the instance it moves to serves it, with a fresh token bucket.
+  so the instance it moves to serves it.
 
 HAProxy, which the overlay below uses:
 

@@ -21,7 +21,7 @@ namespace Halcyon.AdminApi.Operations
         public const string RegionNotFound = "region_not_found";
         public const string AgentNotFound = "agent_not_found";
 
-        /// <summary>The region has no object part with that id (brief 43 stage 4).</summary>
+        /// <summary>The region has no object part with that id.</summary>
         public const string ObjectNotFound = "object_not_found";
         public const string JobNotFound = "job_not_found";
         public const string NotCancellable = "not_cancellable";
@@ -34,7 +34,7 @@ namespace Halcyon.AdminApi.Operations
         public const string ProcessBusy = "process_busy";
         public const string RegionRunning = "region_running";
 
-        /// <summary>The region's wind module is switched off (<c>[Wind] enabled</c>), so there is no wind to read or set (<c>409</c>, brief 79c).</summary>
+        /// <summary>The region's wind module is switched off (<c>[Wind] enabled</c>), so there is no wind to read or set (<c>409</c>).</summary>
         public const string WindDisabled = "wind_disabled";
         public const string RegionDisabled = "region_disabled";
 
@@ -47,17 +47,23 @@ namespace Halcyon.AdminApi.Operations
         public const string FileExists = "file_exists";
         public const string InvalidFileName = "invalid_file_name";
 
-        /// <summary>There is no estate with that id (brief 43 stage 3).</summary>
+        /// <summary>There is no estate with that id.</summary>
         public const string EstateNotFound = "estate_not_found";
 
-        /// <summary>A region of the estate is registered with the grid (running): changing the estate's owner or managers now would be written back by that region (review of brief 43 stage 3).</summary>
+        /// <summary>A region of the estate is registered with the grid (running): changing the estate's owner or managers now would be written back by that region.</summary>
         public const string EstateRegionRunning = "estate_region_running";
+
+        /// <summary>No <c>[PasswordReset] channels</c> is configured: no password reset code is made or removed (<c>409</c>).</summary>
+        public const string PasswordResetOff = "password_reset_off";
+
+        /// <summary>The viewer login's throttle is off (<c>[Security] throttle_viewer_logins = false</c>), so the password check is off: with no throttle it would be unlimited (<c>409</c>).</summary>
+        public const string PasswordCheckOff = "password_check_off";
 
         /// <summary>Every code above, for the documentation test.</summary>
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound, ObjectNotFound,
-            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, WindDisabled, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, WindDisabled, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning, PasswordResetOff, PasswordCheckOff,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

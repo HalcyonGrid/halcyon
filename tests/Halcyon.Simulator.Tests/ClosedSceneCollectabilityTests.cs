@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// A region closed in a running process (brief 43 stage 2, H11) must not stay in memory: after the scene is closed and every reference the test holds is dropped, a garbage collection
+    /// A region closed in a running process must not stay in memory: after the scene is closed and every reference the test holds is dropped, a garbage collection
     /// frees it. The resident memory of a process that takes a region offline and online again grew about 8 MB per cycle; this holds a <see cref="WeakReference"/> to the closed scene to see
     /// whether the scene itself is what is kept (and, if not, what is: see ADR 0037, "Stage 2 as built").
     /// </summary>

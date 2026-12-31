@@ -12,7 +12,7 @@ using static Halcyon.IntegrationTests.Viewer.GroupTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <c>GroupAPIv1</c>, a group's ban list, through a real simulator (handoff brief 20 session B item 5, <c>docs/groups.md</c> "The ban list"): the viewer's "Banned Residents" tab reads the list with
+    /// <c>GroupAPIv1</c>, a group's ban list, through a real simulator (<c>docs/groups.md</c> "The ban list"): the viewer's "Banned Residents" tab reads the list with
     /// <c>GET {cap}?group_id=</c> and changes it with <c>POST</c> (<c>ban_action</c> 1 or 2, <c>ban_ids</c>), a ban stops a join by any path, only an agent whose role has the ban power may touch the list, and
     /// every other reason to refuse is the same answer.
     /// </summary>
@@ -150,7 +150,7 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task ABannedAccountCannotJoinAnOpenEnrollmentGroupAndAnAccountThatIsNotBannedCan()
         {
-            // JoinGroupRequest is the UDP message of "Join" in the group's profile: the provider refuses a banned account whatever the path (review of brief 20 session B, item 8).
+            // JoinGroupRequest is the UDP message of "Join" in the group's profile: the provider refuses a banned account whatever the path.
             await using Resident alice = await GroupTestKit.NewResident("Alice", false);
             await using Resident dave = await Quiet("Dave");
             await using Resident erin = await GroupTestKit.NewResident("Erin", false);

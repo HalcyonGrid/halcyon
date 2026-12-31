@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The characters an account name may hold (handoff brief 62, part B item 0): the UTS 39 identifier profile (<c>Identifier_Status=Allowed</c>), measured against IdentifierStatus.txt of Unicode 18.0.0, plus the additions of ADR 0044 decision 1 as amended 2026-11-22
+    /// The characters an account name may hold: the UTS 39 identifier profile (<c>Identifier_Status=Allowed</c>), measured against IdentifierStatus.txt of Unicode 18.0.0, plus the additions of ADR 0044 decision 1 as amended 2026-11-22
     /// (every Unified_Ideograph and the small and historic kana). It refuses whitespace of every kind, controls, format and invisible characters, symbols and emoji, and keeps the letters, marks and digits of the living scripts.
     /// </summary>
     [TestFixture]

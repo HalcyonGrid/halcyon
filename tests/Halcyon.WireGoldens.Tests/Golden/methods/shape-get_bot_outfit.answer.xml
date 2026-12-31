@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>owner</name>
+                        <value>
+                            <string>11111111-2222-4333-8444-555555555555</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>serial</name>
+                        <value>
+                            <i4>1</i4>
+                        </value>
+                    </member>
+                    <member>
+                        <name>visual_params</name>
+                        <value>
+                            <base64>CQgH</base64>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

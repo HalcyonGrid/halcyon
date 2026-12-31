@@ -84,46 +84,46 @@ The first login then logs one warning per folder it created ("Created the missin
 
 ## The test world
 
-The release checklist ([docs/viewer-validation.md](../../docs/viewer-validation.md)) needs a world before most of its lines can be tried. The grid
+The hand pass in a viewer before a release needs a world before most of its checks can be tried, and every pass would start by building one by hand. The grid
 comes with one: each region loads a region archive into itself the first time it starts, so a pass starts at the welcome sign and every pass runs against the same scene. Everything in it is made in this
 repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.SeedBuilder), the scripts and the notecard are files in [seed/](seed/)), with the grid's own default textures; it is owned by Test User.
 
 **Where things are** (region A is at 1000,1000 and its east edge is region B's west edge; x is east, y is north, in metres; a new avatar arrives at 128, 128 in region A):
 
-| Station | Where | Checklist line (docs/viewer-validation.md) |
+| Station | Where | What the hand pass uses it for |
 | --- | --- | --- |
 | Welcome sign | A 128, 136 (hover text names every station) | the first thing you see |
 | Chair, six linked prims with a sit target | A 120, 122 | Sit; link and unlink |
 | Hello box (a script that says "Hello" on touch and every 60 seconds); another in B at 40, 122 | A 136, 122 | Scripts run and chat |
 | Giver box (a notecard and a full-permission cube; touch gives both) | A 146, 122 | Give; the contents of an object |
-| **Contents test box** `Contents test: 100 items`: a purple box holding 100 items, `Item 001 notecard` to `Item 100 notecard`, of seven kinds (85 notecards, five scripts that do nothing, and two each of textures, sounds, animations, gestures and objects; every tenth from the fifth is no-copy, no-mod or no-transfer, and its name says so; one name is 63 characters, one has accents). Hover text says what to do: open Contents (Edit, Content tab) and count: all 100 should list, not only the first 26 ([issue 71](../../docs/issue-triage.md)). The manifest has its item count | A 120, 136 (8 m west of the welcome sign) | Prim contents with many items |
+| **Contents test box** `Contents test: 100 items`: a purple box holding 100 items, `Item 001 notecard` to `Item 100 notecard`, of seven kinds (85 notecards, five scripts that do nothing, and two each of textures, sounds, animations, gestures and objects; every tenth from the fifth is no-copy, no-mod or no-transfer, and its name says so; one name is 63 characters, one has accents). Hover text says what to do: open Contents (Edit, Content tab) and count: all 100 should list (a list that stops at 26 is [issue 71](https://github.com/HalcyonGrid/halcyon/issues/71)). The manifest has its item count | A 120, 136 (8 m west of the welcome sign) | Prim contents with many items |
 | Teleporter pads (touch shows the map at the other region's landing point: B at 24, 128; A at 128, 128) | A 156, 122 and B 32, 122 | Teleport |
 | No-copy cube (hover text says so) | A 110, 122 | Take and rez permissions |
 | Border path (flat prims along y = 128, from A's middle over the seam to 96 m into B), a marker post on each side, and **a trench under the crossing** (below) | A 128 to 256 and B 0 to 96; posts at A 248, 146 and B 8, 146 | Cross regions |
 | **Crossing bridge**: two identical planks (56 m by 3 m by 0.2 m), one in each region, lying on top of each other across the border, over the same trench; **Region B's is invisible**; a sign and hover text (below) | A plank centred at A 255.99, 122; B plank centred at B 0, 122 (global x 228 to 284 in both); sign at A 244, 110 | Cross regions (the classic region-crossing bridge, to compare with the path) |
-| **Ride platform**: a 2 m by 2 m by 0.4 m box that waits non-physical at its home, turns physical when started (a sit, the pie menu's Touch, or `/7062 go`) and runs 60 m east over the border and back at 2 m/s with the owner's `llMoveToTarget` script (`ride-platform`; the description `<speed, travel, round trips>` sets it); a sign beside it says what a good ride looks like | A 226, 104 (30 m west of the border; the far end is B 30); sign at A 221, 107 | A rider, seated or standing, across the border ([docs/crossings.md](../../docs/crossings.md#riding-a-platform-across-a-border), check 62 of [docs/physics-validation.md](../../docs/physics-validation.md)) |
+| **Ride platform**: a 2 m by 2 m by 0.4 m box that waits non-physical at its home, turns physical when started (a sit, the pie menu's Touch, or `/7062 go`) and runs 60 m east over the border and back at 2 m/s with the owner's `llMoveToTarget` script (`ride-platform`; the description `<speed, travel, round trips>` sets it); a sign beside it says what a good ride looks like | A 226, 104 (30 m west of the border; the far end is B 30); sign at A 221, 107 | A rider, seated or standing, across the border ([docs/crossings.md](../../docs/crossings.md#riding-a-platform-across-a-border)) |
 | Shape gallery: one of each primitive type (box, cylinder, prism, sphere, torus, tube, ring) and eight variants with cut, hollow, twist and taper | A 92 to 120, y = 150 and 156 | Rez and edit prims; the mesher and physics shapes |
 | Texture wall: ten panels (repeats, offset, rotation, colour, glow, transparency, full bright, mirrored, shiny) | A 150 to 177, y = 164 | Textures |
 | Physical objects: a stack of eight boxes of 0.3 m (16 kg each: a walk topples them) and a ball near the build area, a ball 6 m from the border | A 140, 106 and 144, 108; A 250, 144 | Physics; crossing a border |
 | Mesh ramp, with a physics shape | A 205, 150 | Rez and edit mesh |
 | Build area: flat land at 25 m, 80 m by 80 m, nothing on it | A x 150 to 230, y 20 to 100 | Building from nothing |
-| **Flat walk field**: level land at 25 m, 100 m by 52 m, at the east end of B's border path; a labelled row of things to walk into (below). Every object is named `Walk field: ...` and its hover text says `Walk into me:` and what should happen | B x 104 to 204, y 104 to 156 (the START disc at 112, 130) | Walking into things, riding ([docs/physics-validation.md](../../docs/physics-validation.md) checks 17 to 19) |
+| **Flat walk field**: level land at 25 m, 100 m by 52 m, at the east end of B's border path; a labelled row of things to walk into (below). Every object is named `Walk field: ...` and its hover text says `Walk into me:` and what should happen | B x 104 to 204, y 104 to 156 (the START disc at 112, 130) | Walking into things, riding |
 
 **The walk field**, west to east (34 objects in 41 prims; x, y in B, the walking line is y = 128, the border path's line):
 
 | Thing | Where | What it is for |
 | --- | --- | --- |
-| Sign, START disc, avatar pair spot | 108, 142; 112, 130; 112, 124 | where to begin; two avatars walk into each other (check 18) |
-| **Bot partner** (a box with the `bot-partner` script; touch it for a dialog, or say the commands on channel 7018) | 107, 124 | a second avatar for check 18: `make` a bot, `walk at me`, `walk through`, `follow me`, `stand`, `remove`. One at a time, removed after 10 minutes without a command |
-| Wall (10 m long, 3 m high); corner (two walls that meet) | 124, 140; 124 to 129, 114 to 120 | stopping at a wall, without jitter, into an inside corner (17) |
-| Doorways 1.2 m and 0.6 m wide | 136, 146 and 136, 112 | fitting through a door (17) |
-| Thin post (0.1 m), post (0.3 m), small cube (0.2 m) | 142, 122 / 126 / 130 | small prims (17) |
-| Curb 0.2 m, step 0.4 m, step 0.6 m | 148, 112 / 117 / 122 | step-up: the first two are climbed, the third stops you (16, 17) |
-| Five round posts, alternate sides of the line | 152 to 164, y = 126.5 and 129.5 | weaving between cylinders (17) |
-| Volume-detect box (a script says in chat who goes in and out); phantom box | 176, 128; 176, 134 | walking through (13, 14, 17) |
-| Elevator (non-physical, rises 3 m); slider (non-physical, 6 m east) | 176, 118; 176, 110 | riding: it lifts you, it does not carry you sideways (19) |
-| Gentle ramp (the ramp mesh, 10 m long, 0.8 m high, about 5 degrees) | 173 to 183, 150 | walking up and down a slope (16) |
-| Fenced pad (a fence 1 m high with one gate 2 m wide in its west side): light ball 0.4 m, wooden ball 1 m, heavy metal ball 2 m, light crate 0.5 m, heavy metal crate 2 m, a stack of four crates 0.8 m | fence 186.8 to 201.2, 123.8 to 136.2; the gate at y 129 to 131 | pushing physical objects; a pushed ball stays on the field (17) |
+| Sign, START disc, avatar pair spot | 108, 142; 112, 130; 112, 124 | where to begin; two avatars walk into each other |
+| **Bot partner** (a box with the `bot-partner` script; touch it for a dialog, or say the commands on channel 7018) | 107, 124 | a second avatar to walk into: `make` a bot, `walk at me`, `walk through`, `follow me`, `stand`, `remove`. One at a time, removed after 10 minutes without a command |
+| Wall (10 m long, 3 m high); corner (two walls that meet) | 124, 140; 124 to 129, 114 to 120 | stopping at a wall, without jitter, into an inside corner |
+| Doorways 1.2 m and 0.6 m wide | 136, 146 and 136, 112 | fitting through a door |
+| Thin post (0.1 m), post (0.3 m), small cube (0.2 m) | 142, 122 / 126 / 130 | small prims |
+| Curb 0.2 m, step 0.4 m, step 0.6 m | 148, 112 / 117 / 122 | step-up: the first two are climbed, the third stops you |
+| Five round posts, alternate sides of the line | 152 to 164, y = 126.5 and 129.5 | weaving between cylinders |
+| Volume-detect box (a script says in chat who goes in and out); phantom box | 176, 128; 176, 134 | walking through |
+| Elevator (non-physical, rises 3 m); slider (non-physical, 6 m east) | 176, 118; 176, 110 | riding: it lifts you, it does not carry you sideways |
+| Gentle ramp (the ramp mesh, 10 m long, 0.8 m high, about 5 degrees) | 173 to 183, 150 | walking up and down a slope |
+| Fenced pad (a fence 1 m high with one gate 2 m wide in its west side): light ball 0.4 m, wooden ball 1 m, heavy metal ball 2 m, light crate 0.5 m, heavy metal crate 2 m, a stack of four crates 0.8 m | fence 186.8 to 201.2, 123.8 to 136.2; the gate at y 129 to 131 | pushing physical objects; a pushed ball stays on the field |
 
 The land is 25 m with the water at 20 m: a beach in the south-west corner of A, a hill (41 m) in its north-west, a low ridge across the border in the north, a pond and a hill in B. The heights match along
 the seam within 10 cm. **The trench:** the border path crosses the border on a bridge over a trench 5 m deep. Its flat floor (at 20 m, the water height) is 16 m along the path, global x 248 to 264, that is A 248 to 256 and B 0 to 8, and 20 m across, y 118 to 138; its north, south and east walls are softened over 3 m (steep on purpose) and its west end is a walk-out ramp 20 m long, at most 0.4 m of rise for each metre. The two tiles that meet at the border are solid prims at the path height with hover text that says so: walk the path and you stay level; fall through at the crossing and you land on the floor, where you can see it. Nothing else of the world is in the trench: the marker posts stand 18 m north of the path, and the physical ball 16 m north of it. The walk field's land is level by construction (the land model returns exactly 25 m inside its rectangle, and a test reads the archive's height field back). The archives carry no parcels (an archive cannot), so About Land shows each region's default parcel.
@@ -159,7 +159,7 @@ On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
 | 8002 | login (the user server); `HALCYON_LOGIN_PORT` changes the host side |
 | 9000 TCP and UDP | Test Region A: HTTP and the viewers' UDP port |
 | 9001 TCP and UDP | Test Region B |
-| 9002 to 9012 TCP and UDP | the map lab's regions, `region-lab-NN` at 9002 + NN - 1 (`HALCYON_REGION_LAB_NN_PORT` moves the host side) |
+| 9002 to 9014 TCP and UDP | the map lab's regions, `region-lab-NN` at 9002 + NN - 1 (`HALCYON_REGION_LAB_NN_PORT` moves the host side) |
 | 8000 | Aperture, textures and meshes |
 | 8004 | The inventory service's viewer port: the inventory capabilities (AISv3). Its internal port 8005, where the regions register capabilities and the health endpoints are, is not published |
 | 8009 | The grid pages: splash, terms, about, help, destinations and status, public with no token ([docs/grid-pages.md](../../docs/grid-pages.md)); `HALCYON_PAGES_PORT` changes the host side. `get_grid_info` points viewers at it, from `HALCYON_PUBLIC_HOST` |
@@ -294,6 +294,8 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_ALLOW_TEST_TOKENS` | `false` | Whether the services waive their token quality check (`allow_test_token`). Off by default: the throwaway tokens above are 24 characters or more and pass the strict check, so the grid starts without the waiver, and a weak token of your own (shorter than 24 characters, or one character repeated) is refused at start-up. Set `true` only for a throwaway that does not pass; a service then logs a warning at every start saying so. Never on a real grid. |
 | `HALCYON_OFFLINE_TOKEN` | a throwaway | The token between the simulators and the offline message service (port 8008, internal: not published). |
 | `HALCYON_PAGES_TOKEN` | a throwaway | The grid pages process's token, which the service host requires and which guards only `GET /gridpages/v1/service`; the pages themselves are public. |
+| `HALCYON_ACCOUNT_SERVICE_TOKEN` | a throwaway | The secret of the account service channel (`POST /account-service/v1/*` on the user server's port, ADR 0051), set on the user server and on the grid pages, which must hold the same value. Sign-up stays off until a mode is set (`halcyon-admin grid set-sign-up`); the channel itself only says which modes are in force. At least 32 characters. |
+| `HALCYON_TWO_FACTOR_KEY` | none (empty) | The key that seals the two-factor keys the user server stores (ADR 0051): 64 hexadecimal characters, set on the user server only. It has no default on purpose: two-factor login is off, and the test grid never seals anything under a published key. To try it, set this (`openssl rand -hex 32`) and `HALCYON__TWOFACTOR__ENABLED=true` on the user server; with the switch on and no key the user server does not start. |
 | `HALCYON_PAGES_PORT` | `8009` | The host port of the grid pages. The grid still advertises 8009 in `get_grid_info`, so moving it is for a client that is told the port. |
 
 The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configuration only from that file.
@@ -311,7 +313,7 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
 - **Read-only root filesystems.** Every Halcyon container runs with `read_only: true`, `/tmp` as a tmpfs, `/config`
   mounted read-only from [config/](config/) and `/data` a named volume. Nothing is written anywhere else.
 - **Configuration.** The simulator reads `config/simulator/Halcyon.toml` on top of the sample that ships in the image
-  (`-config_master`), and each region is a file in `config/regions/`. Secrets and per-region values are
+  (`-config_master`; the sample's examples are comments, so what neither file nor the environment sets has its documented default), and each region is a file in `config/regions/`. Secrets and per-region values are
   `HALCYON__SECTION__KEY` environment variables. The grid servers' XML files stay XML (ADR 0018); a value that starts with
   `$` in them is read from the environment variable of that name, so the connection string and the key are in the
   compose file's environment and not in the XML.
@@ -348,6 +350,6 @@ service is healthy, both regions are in the grid database and answer their three
 the console, logs it in, reads its inventory through the AISv3 capability the login's seed offers on port 8004, stops a region and checks it exited 0 inside its grace period, and takes everything down.
 `SeededGridTests` brings the grid up with the seed world and checks the objects in `halcyon_rdb` against `artifacts/seed/manifest.json`, that they are Test User's, that a restart does not load the archive again and
 that a region with content and no marker is not seeded over; a grid without it holds no objects.
-It needs ports 8000, 8002, 8004 and 9000 to 9012 on 127.0.0.1 free, so stop this grid first.
+It needs ports 8000, 8002, 8004 and 9000 to 9014 on 127.0.0.1 free, so stop this grid first.
 `ApertureScaleTests` does the same for the two-instance overlay above, in a project of its own with every published port
 moved (18000 to 18010, 19000, 19001, 19010 to 19018), so it can run beside a grid you have up.

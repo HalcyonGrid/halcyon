@@ -94,17 +94,20 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <returns>Heightfield data</returns>        
         Tuple<double[,], int> LoadTerrain(UUID regionID);
 
+        /// <summary>Stores the parcel: its land row, its access list and its privacy settings (a row of <c>parcel_privacy</c> only when one is off, none when all three are on).</summary>
         void StoreLandObject(ILandObject Parcel);
         
         /// <summary>
         /// <list type="bullet">
         /// <item>delete from land where UUID=globalID</item>
         /// <item>delete from landaccesslist where LandUUID=globalID</item>
+        /// <item>delete from parcel_privacy where parcel_id=globalID</item>
         /// </list>
         /// </summary>
         /// <param name="globalID"></param>     
         void RemoveLandObject(UUID globalID);
         
+        /// <summary>The region's parcels, each with its privacy settings (a parcel with no row is open); the rows of the region that no parcel has are removed.</summary>
         List<LandData> LoadLandObjects(UUID regionUUID);
 
         void StoreRegionSettings(RegionSettings rs);
@@ -134,8 +137,14 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <summary>Writes the region's terrain materials and overrides in one statement (insert or replace); never touches <c>regionsettings</c>.</summary>
         void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value);
 
-        /// <summary>Deletes the region's row (no set and no override: textures, as before).</summary>
+        /// <summary>Deletes the region's row (no set and no override: textures).</summary>
         void ClearTerrainMaterials(UUID regionID);
+
+        /// <summary>The region's combat settings, or null when no row was ever stored (database region upgrade 8: <c>regioncombat</c>); null means every default and the "entirely damage-enabled" switch off. Throws when the table cannot be read.</summary>
+        RegionCombatSettings LoadRegionCombat(UUID regionID);
+
+        /// <summary>Writes the region's combat settings in one statement (insert or replace); never touches <c>regionsettings</c> (ADR 0047: a region of the previous minor writes that row whole).</summary>
+        void StoreRegionCombat(UUID regionID, RegionCombatSettings settings);
 
         void Shutdown();
 

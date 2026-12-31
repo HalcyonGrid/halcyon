@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Extended (EEP) environments through a real simulator, as the viewers use them (handoff brief 16, docs/environment.md): the capabilities are offered, anyone reads a region's environment, a god of the
+    /// Extended (EEP) environments through a real simulator, as the viewers use them (docs/environment.md): the capabilities are offered, anyone reads a region's environment, a god of the
     /// grid (standing in for an estate manager: the region's permission test is the same for both) sets and resets a region's and a parcel's, another agent in the region is told, an unprivileged agent
     /// is refused and changes nothing, a new settings item is given the default of its kind, and a settings asset is uploaded, checked and applied. The region runs with grid gods allowed.
     /// </summary>
@@ -174,7 +174,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 IDictionary<string, Uri> offered = await agent.Viewer.Capabilities("ExtEnvironment", "UpdateSettingsAgentInventory", "UpdateSettingsTaskInventory", "EnvironmentSettings");
                 Assert.That(offered.Keys, Is.SupersetOf(new[] { "ExtEnvironment", "UpdateSettingsAgentInventory", "UpdateSettingsTaskInventory" }));
-                Assert.That(offered.Keys, Does.Not.Contain("EnvironmentSettings"), "the legacy Windlight capability is retired (brief 19): every target viewer asks it only when ExtEnvironment is absent");
+                Assert.That(offered.Keys, Does.Not.Contain("EnvironmentSettings"), "the legacy Windlight capability is retired: every target viewer asks it only when ExtEnvironment is absent");
                 Assert.That(new[] { offered["ExtEnvironment"], offered["UpdateSettingsAgentInventory"], offered["UpdateSettingsTaskInventory"] }.Select(u => u.ToString()).Distinct().Count(), Is.EqualTo(3),
                     "one secret URL each");
             }
@@ -355,7 +355,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 {
                     Assert.That(manager.RegionFlags & (1u << 9), Is.Not.EqualTo(0u), "the handshake announces REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE, which enables a parcel's Environment tab");
 
-                    // Brief 98: an estate manager has no right on a parcel that is not theirs (no estate-manager clause for a parcel), switch on or off; only a god, its owner or a group power does.
+                    // An estate manager has no right on a parcel that is not theirs (no estate-manager clause for a parcel), switch on or off; only a god, its owner or a group power does.
                     Assert.That((await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Manager's parcel day") }, query)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
                     Environment(await god.Put(new OSDMap { ["day_cycle"] = NamedDay("A god's first parcel day") }, query));
                     Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("A god's first parcel day"));

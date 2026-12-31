@@ -23,7 +23,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>ReadOfflineMsgs</c> (handoff brief 20 session B item 4, <c>docs/offline-messages/viewer-capability.md</c>), the region's side: the capability claims the agent's messages from the built-in offline
+    /// <c>ReadOfflineMsgs</c> (<c>docs/offline-messages/viewer-capability.md</c>), the region's side: the capability claims the agent's messages from the built-in offline
     /// message service, answers with the ones a viewer can be told in one answer, hands the others to the scene as the UDP path does, and acknowledges <b>only what was delivered</b>: the messages the
     /// answer carried go back to the service as delivered only when the answer was written, and as released when it was not. The HTTP stack is a stub handler, the scene a real one.
     /// </summary>
@@ -437,7 +437,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
-        // ---- text the answer's XML cannot carry (review of brief 20 session B, finding 1) ----
+        // ---- text the answer's XML cannot carry ----
 
         private static string WithText(string json, string marker, string escaped)
         {
@@ -489,7 +489,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(texts, Does.Contain("ab"), "the message with U+FFFF arrives without it");
         }
 
-        // ---- the handler: every path ends by releasing the guard and the claim (finding 2, and item 8) ----
+        // ---- the handler: every path ends by releasing the guard and the claim ----
 
         private (IHttpServer Server, List<(int Status, byte[] Body, OSHttpResponse Response)> Sent) FakeServer()
         {
@@ -609,7 +609,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(Ids(ack, "failed"), Is.EquivalentTo(new[] { 1L }));
         }
 
-        // ---- the claims share one budget (finding 3) ----
+        // ---- the claims share one budget ----
 
         [Test]
         public void TheReadBudgetIsASettingFromTwoToThirtySecondsEightByDefault()

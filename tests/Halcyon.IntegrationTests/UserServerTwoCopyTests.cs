@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Two copies of the user server over one MySQL (ADR 0032, docs/scaling.md "The user server", brief 35 stage 1).
+    /// Two copies of the user server over one MySQL (ADR 0032, docs/scaling.md "The user server").
     /// A viewer logs in through one copy; a region then asks the other copy whether the session is good. Before
     /// the fix each copy kept the profile and agent it last read for five minutes, so the other copy refused a
     /// new session and kept accepting the old one.
@@ -168,8 +168,8 @@ namespace Halcyon.IntegrationTests
         /// <summary>
         /// Counts the SQL statements the user server makes for the calls a login and a region make, from MySQL's general log, and
         /// writes the statements out. Not part of a normal run (it needs the privilege to switch the general log on and it is a
-        /// measurement, not a test): run it with <c>--filter Name=CountTheStatementsOfALoginAndASessionCheck</c>. Brief 35
-        /// stage 1 asked for the numbers so that the owner can decide whether profile_cache_seconds should default above 0.
+        /// measurement, not a test): run it with <c>--filter Name=CountTheStatementsOfALoginAndASessionCheck</c>.
+        /// It gives the numbers that decide whether profile_cache_seconds should default above 0.
         /// </summary>
         [Test, Explicit("a measurement")]
         public async Task CountTheStatementsOfALoginAndASessionCheck()

@@ -8,7 +8,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Inventory handlers that take an agent ID from the viewer's request must not believe it (handoff brief 29).
+    /// Inventory handlers that take an agent ID from the viewer's request must not believe it.
     /// </summary>
     [TestFixture]
     public class CrossAgentInventoryTests

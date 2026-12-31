@@ -11,7 +11,7 @@ using log4net;
 namespace Halcyon.ImBridge.Messaging
 {
     /// <summary>
-    /// Presence for friends on a phone (brief 41 stage 2 item 2, docs/in-world-messaging.md section 10). The friendships and who is online come from the view <c>im_friend_presence</c> through
+    /// Presence for friends on a phone (docs/in-world-messaging.md section 10). The friendships and who is online come from the view <c>im_friend_presence</c> through
     /// <see cref="ImStore"/>: only a friendship both directions of which exist, and only an online friend who granted the resident the right to see them online (the view computes that, so this class
     /// cannot send what the viewer would not show).
     /// <para>

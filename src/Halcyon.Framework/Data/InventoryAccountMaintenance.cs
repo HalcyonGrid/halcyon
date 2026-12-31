@@ -35,8 +35,8 @@ using Halcyon.Framework;
 namespace Halcyon.Data
 {
     /// <summary>
-    /// What the login does to an account's inventory before it reads the skeleton for the response (brief 27 items 2
-    /// and 4): a folder the viewer needs and the account lacks is added, and a root that a bad message damaged is
+    /// What the login does to an account's inventory before it reads the skeleton for the response:
+    /// a folder the viewer needs and the account lacks is added, and a root that a bad message damaged is
     /// repaired. It never renames, deletes or purges anything a user has, and each change is logged at warning level
     /// with the agent.
     /// </summary>

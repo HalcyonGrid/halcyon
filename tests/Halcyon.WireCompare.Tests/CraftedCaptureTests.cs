@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>A capture file is untrusted input (the review's last question: an unbounded read of a crafted capture). Damaged and hostile files must end in counts, never in an exception or a large allocation.</summary>
+    /// <summary>A capture file is untrusted input (an unbounded read of a crafted capture). Damaged and hostile files must end in counts, never in an exception or a large allocation.</summary>
     [TestFixture]
     public class CraftedCaptureTests
     {

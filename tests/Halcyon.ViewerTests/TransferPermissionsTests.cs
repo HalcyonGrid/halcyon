@@ -41,13 +41,12 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What a recipient ends up with when they are given an object and rez it (ADR inventory/0002 point 12, handoff brief
-    /// 28), end to end: real viewers make the object, take it, give it (an inventory offer), edit the item through AIS (<c>PATCH /item</c>),
+    /// What a recipient ends up with when they are given an object and rez it (ADR inventory/0002 point 12),
+    /// end to end: real viewers make the object, take it, give it (an inventory offer), edit the item through AIS (<c>PATCH /item</c>),
     /// rez it, wear it, and read the object's permissions back (<c>ObjectProperties</c>).
     ///
-    /// Point 12 landed before these tests were written; they pin the behaviour it gave. Where brief 28 changes something
-    /// after them (the UDP item update moving onto <c>InventoryItemRules</c>), the test says so.
-    /// </summary>
+    /// They pin the behaviour of point 12. Where the UDP item update applies <c>InventoryItemRules</c>, the test says so.
+    /// 
     [TestFixture]
     public class TransferPermissionsTests
     {
@@ -537,7 +536,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         // ---------------------------------------------------------------------------------------------------------------
-        // The scenarios of brief 28 item 4.
+        // The scenarios of the item rules.
 
         [Test]
         public async Task NoEditTheRecipientGetsTheNextOwnerPermissions()
@@ -717,7 +716,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Brief 28 review finding 1: a recipient's next-owner edit of a coalesced item is not ignored at the first rez (the slam
+        /// A recipient's next-owner edit of a coalesced item is not ignored at the first rez (the slam
         /// bit is on the item, the objects' stored blocks never have it), and it only narrows each object's own block.
         /// </summary>
         [Test]
@@ -745,7 +744,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Brief 28 review finding 8: a recipient's edit of the everyone mask before the first rez (the slam path for everyone) reaches
+        /// A recipient's edit of the everyone mask before the first rez (the slam path for everyone) reaches
         /// the rezzed object, limited by what the item's current mask allows.
         /// </summary>
         [Test]
@@ -766,7 +765,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// The possible UDP rename bug the first review could not settle (STATUS, Brief 28 review): name a box over UDP, take it, rename
+        /// The possible UDP rename bug the first review could not settle (STATUS): name a box over UDP, take it, rename
         /// the item through AIS, asserting the name at each step so a failure says which step drops it.
         /// </summary>
         [Test]
@@ -816,8 +815,8 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Changed by brief 28 item 2: the region's UDP update applies <c>InventoryItemRules</c>, where a mask of 0 means none.
-        /// Before, an everyone mask of 0 meant "no change", so a viewer could not clear the everyone permissions.
+        /// The region's UDP update applies <c>InventoryItemRules</c>, where a mask of 0 means none.
+        /// An everyone mask of 0 clears the everyone permissions; it does not mean "no change".
         /// </summary>
         [Test]
         public async Task ClearingTheEveryoneMaskThroughAisStoresZero()
@@ -831,12 +830,12 @@ namespace Halcyon.IntegrationTests.Viewer
             // The sale price changes with it, so the test knows when the region has handled the update.
             await owner.UpdateOk(item, b => { b.EveryoneMask = 0; b.SalePrice = 10; });
             item = await StoredWhen(owner.Account, item.Id, i => i.SalePrice == 10, "the update clearing everyone");
-            Assert.That(item.Everyone, Is.EqualTo(0u), "a mask of 0 is none (before brief 28 item 2 it was read as no change)");
+            Assert.That(item.Everyone, Is.EqualTo(0u), "a mask of 0 is none");
         }
 
         /// <summary>
-        /// Changed by brief 28 item 2: a permission change on an object stores the slam flag with the slam bit, whatever
-        /// flags the viewer sent (InventoryItemRules). Before, the viewer's flags overwrote the flag the region had just set.
+        /// A permission change on an object stores the slam flag with the slam bit, whatever
+        /// flags the viewer sent (InventoryItemRules). The viewer's flags do not overwrite the flag the region has just set.
         /// </summary>
         [Test]
         public async Task APermissionChangeOnAnObjectStoresTheSlamBitAndFlag()
@@ -847,7 +846,7 @@ namespace Halcyon.IntegrationTests.Viewer
             await owner.UpdateOk(item, b => { b.NextOwnerMask = item.Next & ~M; b.Flags = 0; });
             item = await StoredWhen(owner.Account, item.Id, i => (i.Next & M) == 0, "the next-owner edit");
             Assert.That(item.Current & SlamBit, Is.Not.EqualTo(0u), "the slam bit, which the rez reads");
-            Assert.That(item.Flags & SlamFlag, Is.Not.EqualTo(0u), "the slam flag is stored with the bit (before brief 28 item 2 the viewer's flags overwrote it)");
+            Assert.That(item.Flags & SlamFlag, Is.Not.EqualTo(0u), "the slam flag is stored with the bit");
         }
     }
 }

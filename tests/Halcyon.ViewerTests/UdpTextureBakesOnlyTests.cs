@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The UDP texture path serves bakes only (docs/legacy-viewer-paths.md item 1, brief 19a): Firestorm and Cool VL Viewer fetch every avatar's baked texture from the avatar's region over
+    /// The UDP texture path serves bakes only (docs/legacy-viewer-paths.md item 1): Firestorm and Cool VL Viewer fetch every avatar's baked texture from the avatar's region over
     /// <c>RequestImage</c> (<c>FTT_HOST_BAKE</c>, legacy baking) and every other texture over HTTP from <c>ViewerAsset</c>. The harness's client sends <c>RequestImage</c> as the viewer does
     /// (LibreMetaverse's own texture fetch would use HTTP) and reads <c>ImageData</c>, <c>ImagePacket</c> and <c>ImageNotInDatabase</c>.
     /// </summary>
@@ -236,7 +236,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// The bake cache names a bake (<c>AgentCachedTextureResponse</c>) and the viewer asks for it over UDP at once, before the <c>AgentSetAppearance</c> that holds it: the case the brief's two rules do
+        /// The bake cache names a bake (<c>AgentCachedTextureResponse</c>) and the viewer asks for it over UDP at once, before the <c>AgentSetAppearance</c> that holds it: the case the two rules do
         /// not cover, because the ID may be an older bake of the viewer's own, or another agent's (the cache is by hash for the whole grid), that is in no appearance now.
         /// </summary>
         [Test]

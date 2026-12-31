@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What the region database keeps of a script's <c>PERMISSION_DEBIT</c> (handoff brief 105 batch S1-11, SECURITY, finding of the independent review). The row stores one bit, <c>canDebitOwner</c>, and no granter;
+    /// What the region database keeps of a script's <c>PERMISSION_DEBIT</c> (SECURITY, finding of the independent review). The row stores one bit, <c>canDebitOwner</c>, and no granter;
     /// a row read back names the item's owner as the granter. Written for any grant that held the bit, a grant by a stranger (a script may ask any avatar) became the owner's own after a restart, and the script
     /// then paid out of the owner's account with no dialog. Now the bit is written only for a grant the item's owner made. The column and its meaning are unchanged (rule 5: the store only writes less).
     /// </summary>
@@ -49,11 +49,11 @@ namespace Halcyon.Region.Tests
         {
             DataTable table = new DataTable();
             string[] columns = { "itemID", "primID", "assetID", "parentFolderID", "invType", "assetType", "name", "description", "creationDate", "creatorID", "ownerID", "lastOwnerID", "groupID",
-                "nextPermissions", "currentPermissions", "basePermissions", "everyonePermissions", "groupPermissions", "flags", "canDebitOwner" };
+                "nextPermissions", "currentPermissions", "basePermissions", "everyonePermissions", "groupPermissions", "flags", "canDebitOwner", "acquiredDate" };
             foreach (string c in columns)
                 table.Columns.Add(c, typeof(object));
             table.Rows.Add(original.ItemID.ToString(), original.ParentPartID.ToString(), original.AssetID.ToString(), original.ParentID.ToString(), 10, 10, "script", "", 0u,
-                original.CreatorID.ToString(), original.OwnerID.ToString(), UUID.Zero.ToString(), UUID.Zero.ToString(), 0u, 0u, 0u, 0u, 0u, 0u, canDebitOwner);
+                original.CreatorID.ToString(), original.OwnerID.ToString(), UUID.Zero.ToString(), UUID.Zero.ToString(), 0u, 0u, 0u, 0u, 0u, 0u, canDebitOwner, DBNull.Value);   // the last column is region upgrade 5's, NULL: no time recorded
             IDataReader reader = table.CreateDataReader();
             reader.Read();
             MethodInfo build = typeof(MySQLDataStore).GetMethod("BuildItem", BindingFlags.NonPublic | BindingFlags.Static);

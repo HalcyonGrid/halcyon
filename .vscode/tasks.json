@@ -304,6 +304,36 @@
             "problemMatcher": []
         },
         {
+            "label": "grid:stage:region-lab-0c",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-0c",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-0c",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-0c",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-0d",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-0d",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-0d",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-0d",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
             "label": "grid:stage:region-lab-07",
             "type": "shell",
             "command": "mise run grid:stage -- region-lab-07",

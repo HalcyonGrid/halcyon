@@ -349,54 +349,28 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
+        /// The columns of <c>regions</c> the grid writes, each parameter named as its column. Not written: <c>ScopeID</c>, <c>sizeX</c> and <c>sizeY</c>, which no code of
+        /// Halcyon sets or reads and which a <c>REPLACE</c> would put back to their defaults.
+        /// </summary>
+        internal static readonly string[] RegionColumns =
+        {
+            "regionHandle", "regionName", "uuid", "regionRecvKey", "regionSecret", "regionSendKey", "regionDataURI",
+            "serverIP", "serverPort", "locX", "locY", "locZ", "eastOverrideHandle", "westOverrideHandle", "southOverrideHandle", "northOverrideHandle",
+            "regionAssetURI", "regionAssetRecvKey", "regionAssetSendKey", "regionUserURI", "regionUserRecvKey", "regionUserSendKey", "regionMapTexture",
+            "serverHttpPort", "serverRemotingPort", "owner_uuid", "originUUID", "access", "product", "outside_ip", "serverURI"
+        };
+
+        /// <summary>The region's whole row: a region that registers again replaces every column above, including a public address and an outside address it no longer has (they are cleared).</summary>
+        internal static readonly string UpsertRegionSql = NamedColumnUpsert.Build("regions", RegionColumns, new[] { "uuid" });
+
+        /// <summary>
         /// Inserts a new region into the database
         /// </summary>
         /// <param name="regiondata">The region to insert</param>
         /// <returns>Success?</returns>
         public bool insertRegion(RegionProfileData regiondata)
         {
-            bool GRID_ONLY_UPDATE_NECESSARY_DATA = false;
-
-            string sql = String.Empty;
-            if (GRID_ONLY_UPDATE_NECESSARY_DATA)
-            {
-                sql += "INSERT INTO ";
-            }
-            else
-            {
-                sql += "REPLACE INTO ";
-            }
-
-            sql += "regions (regionHandle, regionName, uuid, regionRecvKey, regionSecret, regionSendKey, regionDataURI, ";
-            sql +=
-                "serverIP, serverPort, locX, locY, locZ, eastOverrideHandle, westOverrideHandle, southOverrideHandle, northOverrideHandle, regionAssetURI, regionAssetRecvKey, ";
-
-            // part of an initial brutish effort to provide accurate information (as per the xml region spec)
-            // wrt the ownership of a given region
-            // the (very bad) assumption is that this value is being read and handled inconsistently or
-            // not at all. Current strategy is to put the code in place to support the validity of this information
-            // and to roll forward debugging any issues from that point
-            //
-            // this particular section of the mod attempts to implement the commit of a supplied value
-            // server for the UUID of the region's owner (master avatar). It consists of the addition of the column and value to the relevant sql,
-            // as well as the related parameterization
-            sql +=
-                "regionAssetSendKey, regionUserURI, regionUserRecvKey, regionUserSendKey, regionMapTexture, serverHttpPort, serverRemotingPort, owner_uuid, originUUID, access, product, outside_ip, serverURI) VALUES ";
-
-            sql += "(?regionHandle, ?regionName, ?uuid, ?regionRecvKey, ?regionSecret, ?regionSendKey, ?regionDataURI, ";
-            sql +=
-                "?serverIP, ?serverPort, ?locX, ?locY, ?locZ, ?eastOverrideHandle, ?westOverrideHandle, ?southOverrideHandle, ?northOverrideHandle, ?regionAssetURI, ?regionAssetRecvKey, ";
-            sql +=
-                "?regionAssetSendKey, ?regionUserURI, ?regionUserRecvKey, ?regionUserSendKey, ?regionMapTexture, ?serverHttpPort, ?serverRemotingPort, ?owner_uuid, ?originUUID, ?access, ?product, ?outside_ip, ?serverURI)";
-
-            if (GRID_ONLY_UPDATE_NECESSARY_DATA)
-            {
-                sql += "ON DUPLICATE KEY UPDATE serverIP = ?serverIP, serverPort = ?serverPort, owner_uuid - ?owner_uuid;";
-            }
-            else
-            {
-                sql += ";";
-            }
+            string sql = UpsertRegionSql;
 
             Dictionary<string, object> parameters = new Dictionary<string, object>();
 
@@ -439,7 +413,7 @@ namespace Halcyon.Data.MySQL
                 parameters["?outside_ip"] = DBNull.Value;
             }
 
-            // REPLACE INTO: a region that registers again with no public address clears it.
+            // A region that registers again with no public address clears it.
             parameters["?serverURI"] = regiondata.PublicUri != null ? (object)regiondata.PublicUri : DBNull.Value;
 
             try

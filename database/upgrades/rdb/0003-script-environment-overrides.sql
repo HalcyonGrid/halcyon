@@ -1,4 +1,4 @@
--- Region upgrade 3: what scripts set with llSetEnvironment (handoff brief 16, the owner's general approval of 2026-11-20 for Second Life LSL functions).
+-- Region upgrade 3: what scripts set with llSetEnvironment (a Second Life LSL function).
 --
 -- Adds one column to each of the two extended-environment tables of region upgrade 2:
 --

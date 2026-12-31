@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 85 item 1 on the region's side: a viewer's link of many prims, and a script's llCreateLink of a group of many, make the physics engine work the root's mass out once, not after every
+    /// On the region's side: a viewer's link of many prims, and a script's llCreateLink of a group of many, make the physics engine work the root's mass out once, not after every
     /// prim (the cost of a link of N prims was N times the size of the set so far). The engine's own equality tests, a batch against one by one, are in the physics tests.
     /// </summary>
     [TestFixture]

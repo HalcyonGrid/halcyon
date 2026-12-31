@@ -21,7 +21,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The region's side of offline messages (brief 37 stage 3): the start-up matrix of <c>[Messaging] OfflineMessageService</c> and
+    /// The region's side of offline messages: the start-up matrix of <c>[Messaging] OfflineMessageService</c> and
     /// <c>OfflineMessageURL</c>, the store, claim and acknowledge calls to the built-in service (JSON, a bearer token, never the token in a URL), the wait for the
     /// root agent before anything is claimed, and the legacy XML protocol of the website toolkit's page as a canary. The HTTP stack is a stub handler; the scene is a
     /// real one; the viewer's client is <see cref="MockClientAPI"/>; whether an agent is a root agent is a test's say (a seam of the module).
@@ -339,6 +339,45 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_client.InstantMessages.Single().message, Is.EqualTo(expected));
         }
 
+        /// <summary>A region's own message has no sender to tell that it was not kept: the log says so, with the recipient and the reason. A person is told, and the log says nothing.</summary>
+        [Test]
+        public async Task ARegionsOwnMessageThatIsNotKeptIsLogged([Values] bool fromAPerson)
+        {
+            using (LogCapture log = new LogCapture())
+            {
+                StartService();
+                m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":false,\"reason\":\"rate_limited\"}");
+                UUID owner = UUID.Random();
+
+                m_transfer.Undelivered(Im(fromAPerson ? m_client.AgentId : UUID.Zero, owner, "Your object Chair was returned", (byte)InstantMessageDialog.MessageFromObject));
+                await Quiet();
+
+                string[] lines = log.Lines(Level.Info).Where(l => l.Contains("was not kept")).ToArray();
+                Assert.That(lines, Has.Length.EqualTo(fromAPerson ? 0 : 1));
+                if (!fromAPerson)
+                    Assert.That(lines[0], Does.Contain(owner.ToString()).And.Contain("rate_limited").And.Not.Contain("Chair"));
+            }
+        }
+
+        /// <summary>The region sends its last notices as it stops, and closes its modules right after.</summary>
+        [Test]
+        public void AMessageBeingStoredWhenTheModuleClosesIsStored()
+        {
+            StartService();
+            bool answered = false;
+            m_http.RespondAsync = async (seen, cancel) =>
+            {
+                await Task.Delay(300, cancel);
+                answered = true;
+                return (HttpStatusCode.OK, "{\"stored\":true,\"id\":3}");
+            };
+
+            m_transfer.Undelivered(Im(UUID.Zero, UUID.Random(), "Your object Chair was returned", (byte)InstantMessageDialog.MessageFromObject));
+            m_module.Close();
+
+            Assert.That(answered, Is.True);
+        }
+
         [Test]
         public async Task AFailedCallIsOneWarningWithTheAgentAndTheTypeNeverTheUrlOrTheTokenAndTheSenderIsToldNotSaved()
         {
@@ -389,6 +428,66 @@ namespace Halcyon.Region.Tests.CoreModules
             await Quiet();
 
             Assert.That(m_http.Calls, Has.Length.EqualTo(1));
+        }
+
+        // ---- the messages a held avatar's session ended with (ADR 0048 point 2) ----
+
+        [Test]
+        public async Task AMessageAHeldAvatarsSessionEndedWithIsStoredThroughTheServiceLikeAnyOtherAndTheSenderIsToldNothing()
+        {
+            StartService();
+            m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":true,\"id\":7}");
+            UUID to = UUID.Random();
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(m_client.AgentId, to, "kept while you rode"));
+            await Quiet();
+
+            StubHandler.Seen call = m_http.Calls.Single();
+            Assert.That(call.Uri.ToString(), Is.EqualTo(ServiceUrl + "/offline/v1/store"));
+            using (JsonDocument body = JsonDocument.Parse(call.Body))
+            {
+                Assert.That(body.RootElement.GetProperty("toAgentId").GetString(), Is.EqualTo(to.ToString()));
+                Assert.That(body.RootElement.GetProperty("message").GetString(), Is.EqualTo("kept while you rode"));
+            }
+            Assert.That(m_client.InstantMessages, Is.Empty, "the sender was told when it sent that the message was delivered: it is not told \"User is not logged in\" afterwards");
+        }
+
+        [Test]
+        public async Task AHeldAvatarsInventoryOfferAndTheOtherDialogsTheServiceKeepsAreStoredAndWhatItRefusesIsNot()
+        {
+            StartService();
+            m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(UUID.Random(), UUID.Random(), "an offer", (byte)InstantMessageDialog.InventoryOffered));
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(UUID.Random(), UUID.Random(), "typing", (byte)InstantMessageDialog.StartTyping));
+            await Quiet();
+
+            Assert.That(m_http.Calls, Has.Length.EqualTo(1), "the list is the same as for an offline message");
+        }
+
+        [Test]
+        public async Task AMessageAHeldAvatarsSessionEndedWithIsStoredThroughTheLegacyPageToo()
+        {
+            Start(("OfflineMessageURL", LegacyUrl));
+            m_http.Respond = _ => (HttpStatusCode.OK, "<?xml version=\"1.0\" encoding=\"utf-8\"?><boolean>true</boolean>");
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(m_client.AgentId, UUID.Random(), "kept"));
+            await Quiet();
+
+            Assert.That(m_http.Calls, Has.Length.EqualTo(1));
+            Assert.That(m_client.InstantMessages, Is.Empty);
+        }
+
+        [Test]
+        public async Task AClosedModuleStoresNothingMoreFromAHeldAvatar()
+        {
+            StartService();
+            m_module.Close();
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(UUID.Random(), UUID.Random(), "late"));
+            await Task.Delay(50);
+
+            Assert.That(m_http.Calls, Is.Empty);
         }
 
         // ---- delivery: claim after the root agent, acknowledge what was handed over ----
@@ -760,7 +859,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
-        // ---- what the service hands over is checked again, on the region (review of stage 3, item 3) ----
+        // ---- what the service hands over is checked again, on the region ----
 
         [TestCase(InstantMessageDialog.GroupInvitationAccept, false, false)]
         [TestCase(InstantMessageDialog.SessionSend, false, false)]

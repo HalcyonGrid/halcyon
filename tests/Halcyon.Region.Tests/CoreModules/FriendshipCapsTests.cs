@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>AcceptFriendship</c> and <c>DeclineFriendship</c> as the viewer calls them (handoff brief 20 session B item 3, <c>docs/invitations.md</c>; Firestorm <c>llviewermessage.cpp</c>,
+    /// <c>AcceptFriendship</c> and <c>DeclineFriendship</c> as the viewer calls them (<c>docs/invitations.md</c>; Firestorm <c>llviewermessage.cpp</c>,
     /// <c>accept_friendship_coro</c> and <c>decline_friendship_coro</c>: <c>POST {cap}?from={id}&amp;agent_name="..."</c> and <c>DELETE {cap}?from={id}</c>, answered with <c>{ success }</c>).
     /// The caller is the capability's agent and nobody else; the only thing a request names is who the offer came from.
     /// </summary>

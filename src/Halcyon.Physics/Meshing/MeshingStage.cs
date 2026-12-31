@@ -46,7 +46,7 @@ namespace Halcyon.Physics.Meshing
     /// <remarks>
     /// Under PhysX this thread also "cooked" meshes into engine blobs. Jolt builds its shapes
     /// directly from points and triangles, and building them touches nothing shared, so this
-    /// thread builds the finished engine shapes. Terrain is no longer meshed here: it is a
+    /// thread builds the finished engine shapes. Terrain is not meshed here: it is a
     /// height field (JoltWorld.SetTerrain), built on the simulation thread.
     /// </remarks>
     internal partial class MeshingStage : IDisposable
@@ -279,8 +279,7 @@ namespace Halcyon.Physics.Meshing
         /// The hole size of a ring (torus, tube, ring prism) is 0.05 to 1 in x and 0.05 to 0.5 in y in Second Life, which clamps what a script or the viewer asks for. Halcyon stores what it is
         /// given (a hole size of 0.01 is a ring 0.02 m thick, and the static shape follows it), but the decomposition into hulls of a ring outside that range collapses to a sheet a few
         /// millimetres thick (a hole of 0.01 by 1.0 or 0.04 by 0.01 comes out 0.0024 m thick, the others at 0.01 by 0.5 half as thick as they are drawn). So a physical ring is decomposed as if
-        /// it were in the range. The prim's own shape is not changed: a copy is made when a value is out of range, and the same range holds for the cache key of the hulls. Brief 70, decision 2;
-        /// ADR physics/0006.
+        /// it were in the range. The prim's own shape is not changed: a copy is made when a value is out of range, and the same range holds for the cache key of the hulls (ADR physics/0006).
         /// </summary>
         internal static PrimitiveBaseShape HoleSizesInSecondLifesRange(PrimitiveBaseShape shape)
         {

@@ -24,7 +24,7 @@ using Halcyon.Data.MySQL;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// <c>region_info_source = "adminapi"</c> end to end (ADR 0020 point 2, handoff brief 11 stage 2): the real simulator executable, with the region's definition in the core database
+    /// <c>region_info_source = "adminapi"</c> end to end (ADR 0020 point 2): the real simulator executable, with the region's definition in the core database
     /// (MySQL container) and read through the region definition routes, the token in a Valkey container (the RESP store a grid shares between processes). The simulator is
     /// a grid region (the grid servers run once for the fixture; before ADR 0040 it was standalone), so only the way it gets its region differs from <see cref="SimulatorBootTests"/>:
     /// the definition, not a file, says what region it creates, and a process with a wrong or refused definition does not start one.
@@ -32,7 +32,7 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class AdminApiRegionLoaderBootTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
 
         private IContainer m_valkey;
         private RespTokenStore m_store;
@@ -237,7 +237,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task ADefinitionWithNoOwnerStopsTheProcessAndNoTestUserAccountIsMade()
         {
-            // The simulator used to take such a region as owned by Test User, and make that account (with the password "test") if it was missing. The API no longer lets one be made; a row
+            // A region that names no owner account is not made one: the API does not make an account, and a row
             // that has none anyway (written by SQL) is refused by the loader.
             int httpPort = ChildProcess.FreeTcpPort();
             int regionPort = ChildProcess.FreeUdpPort();

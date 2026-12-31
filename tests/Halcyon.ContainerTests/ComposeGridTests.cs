@@ -92,7 +92,7 @@ namespace Halcyon.ContainerTests
 
             Assert.That(rows, Does.Contain("Test Region A").And.Contain("Test Region B"), rows + "\n" + Logs());
 
-            // The map lab's regions (handoff brief 107) are regions of the grid like the two test regions: each is registered, at the cell of its row in deploy/compose/maplab/README.md.
+            // The map lab's regions are regions of the grid like the two test regions: each is registered, at the cell of its row in deploy/compose/maplab/README.md.
             Assert.That(int.Parse(Mysql("halcyon", "SELECT COUNT(*) FROM regions WHERE regionName LIKE 'Map Lab %'").Trim()), Is.EqualTo(MapLab.Numbers.Length), rows + "\n" + Logs());
         }
 
@@ -303,7 +303,7 @@ namespace Halcyon.ContainerTests
             string id = Mysql("halcyon", "SELECT UUID FROM users WHERE username = 'Test' AND lastname = 'User'").Trim();
             Assert.That(id, Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0001"), Logs("userserver"));
 
-            // Brief 59: Test Friend beside it, the two are friends and in one group, and each has a Test Kit.
+            // Test Friend beside it, the two are friends and in one group, and each has a Test Kit.
             string friendId = Mysql("halcyon", "SELECT UUID FROM users WHERE username = 'Test' AND lastname = 'Friend'").Trim();
             Assert.That(friendId, Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0002"), Logs("userserver"));
             Assert.That(Mysql("halcyon", "SELECT COUNT(*) FROM userfriends WHERE ownerID IN ('" + id + "', '" + friendId + "') AND friendID IN ('" + id + "', '" + friendId + "')").Trim(), Is.EqualTo("2"), Logs("userserver"));
@@ -327,7 +327,7 @@ namespace Halcyon.ContainerTests
         }
 
         /// <summary>
-        /// Brief 45 stage C: what the processes push over OTLP reaches Prometheus, which holds it by service and region.
+        /// What the processes push over OTLP reaches Prometheus, which holds it by service and region.
         /// Runs after the logins above and before a region is stopped. The wait is the export interval (15 s) and a margin.
         /// </summary>
         [Test, Order(8)]

@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.DevGrid.Tests
 {
     /// <summary>
-    /// The map lab's last step (handoff brief 107, stage 3; <c>deploy/compose/maplab/take-down.sh</c>) without Docker: <c>region-lab-09</c> is stopped cleanly and <c>region-lab-0a</c> is killed
+    /// The map lab's last step (<c>deploy/compose/maplab/take-down.sh</c>) without Docker: <c>region-lab-09</c> is stopped cleanly and <c>region-lab-0a</c> is killed
     /// after the grid is ready, the step runs again to the same result, and the compose files are shaped for it (no restart for the two, no watch in the developer overlay). The script is run with a
     /// stand-in for the <c>docker compose</c> command line that keeps each region's state in a file and logs its calls; what the real Docker does is for the container tests
     /// (<c>MapLabStatesTests</c>).
@@ -41,7 +41,7 @@ namespace Halcyon.DevGrid.Tests
             return next.Success ? text.Substring(start.Index, start.Length + next.Index) : text.Substring(start.Index);
         }
 
-        private static readonly string[] LabNumbers = { "01", "02", "03", "04", "05", "06", "07", "08", "09", "0a", "0b" };
+        private static readonly string[] LabNumbers = { "01", "02", "03", "04", "05", "06", "07", "08", "09", "0a", "0b", "0c", "0d" };
 
         [Test]
         public void OnlyTheOfflineAndTheCrashedRegionAreNotRestartedAndThatIsWhyAKilledOneStaysDown()

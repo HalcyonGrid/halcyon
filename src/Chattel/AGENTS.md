@@ -35,6 +35,8 @@ Chattel and the WHIP client are separate NuGet packages with their own versions
 (`VersionPrefix` in each project file) and licences (Chattel MIT, the WHIP client
 Apache-2.0). They must not depend on Halcyon.
 
+Two of Chattel's files are under other notices: `CloudFilesProvider/StratusAsset.cs` (BSD-3-Clause, InWorldz Halcyon Developers) and `LibLog.cs` (MIT, Damian Hickey). That is why the package's licence expression is `MIT AND BSD-3-Clause` and it carries `THIRD-PARTY-NOTICES.txt` (eng/Package.props). Code added under another notice goes in that file, in `ThirdPartyLicenses/Chattel.txt`, and in the expression, in the same commit.
+
 Formatting: Chattel's source is indented with tabs, kept by the `.editorconfig` in each
 Chattel project directory; the integration tests and the sample use four spaces. Preserve
 existing BOMs and mixed line endings; a bulk normalization needs its own change

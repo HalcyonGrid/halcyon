@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.OarCompat
 {
     /// <summary>
-    /// Brief 86 item 4: an OpenSim archive loaded into one scene, saved as a Halcyon archive, and that archive loaded into a second scene; every part compared. A part is followed through the two loads by a tag
+    /// An OpenSim archive loaded into one scene, saved as a Halcyon archive, and that archive loaded into a second scene; every part compared. A part is followed through the two loads by a tag
     /// the check puts in its sit name (a load gives every object new ids), and compared as what Halcyon writes of it (the part's own XML, element by element: the position, rotation, scale, name,
     /// description, shape, texture entry, permission masks, flags, material, physics shape type, inventory items), plus the physics body, the decoded texture ids and the inventory item counts. The differences
     /// are counted by element kind. Report only. Explicit: the archive is outside the repository (<see cref="OarTestData.Variable"/>).

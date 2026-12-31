@@ -27,6 +27,13 @@ class ListingTests(unittest.TestCase):
         self.assertEqual(NS + "AisTests", shards.fixture_of(NS + "AisTests.A(\"x.y.z\")"))
 
 
+class SeparateFixturesTests(unittest.TestCase):
+    def test_the_earlier_release_crossing_fixtures_are_left_to_their_own_gate(self):
+        listed = {"Halcyon.ViewerTests.CrossingPreviousWestTests": 26, "Halcyon.ViewerTests.CrossingPreviousNorthTests": 26,
+                  "Halcyon.ViewerTests.CrossingPreviousSouthTests": 26, "Halcyon.ViewerTests.ChatTests": 4}
+        self.assertEqual(shards.without_separate(listed), {"Halcyon.ViewerTests.ChatTests": 4})
+
+
 class PlanTests(unittest.TestCase):
     def test_every_fixture_lands_in_exactly_one_shard(self):
         fixtures = {NS + c: 1 for c in "ABCDEFGHIJ"}

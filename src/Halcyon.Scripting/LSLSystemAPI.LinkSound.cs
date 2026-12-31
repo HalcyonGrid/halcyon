@@ -12,7 +12,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The link sound functions of handoff brief 105 batch S1-1 (docs/lsl-coverage.md): <c>llLinkPlaySound</c>, <c>llLinkStopSound</c>, <c>llLinkSetSoundQueueing</c>,
+    /// The link sound functions (docs/lsl-coverage.md): <c>llLinkPlaySound</c>, <c>llLinkStopSound</c>, <c>llLinkSetSoundQueueing</c>,
     /// <c>llLinkSetSoundRadius</c> and <c>llLinkAdjustSoundVolume</c> (each of the one-prim sound functions aimed at a link number or a <c>LINK_*</c> constant), the sound master and slaves
     /// (<c>llLoopSoundMaster</c>, <c>llLoopSoundSlave</c>, <c>llPlaySoundSlave</c>) and <c>llTriggerSoundLimited</c>, and the <c>PRIM_COLLISION_SOUND</c> rule. They go through the
     /// prim's own sound methods, so the one-prim and the link functions cannot disagree.

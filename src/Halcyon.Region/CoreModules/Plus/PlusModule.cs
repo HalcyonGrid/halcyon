@@ -259,7 +259,7 @@ namespace Halcyon.Region.CoreModules.Plus
                 return "Unauthorized";
             }
 
-            // The claim and the abandon are a pair of ids: the key has been checked, and no more than the control bound is read (handoff brief 64 stage a).
+            // The claim and the abandon are a pair of ids: the key has been checked, and no more than the control bound is read.
             byte[] body;
             if (!Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.TryRead(httpRequest.InputStream, httpRequest, Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ControlBytes, out body))
             {

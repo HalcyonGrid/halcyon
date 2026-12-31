@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What a friendship offer must pass before it is recorded, and what becomes of an accepted offer whose friendship cannot be made (review of brief 20 session B, finding 6): an agent makes at most
+    /// What a friendship offer must pass before it is recorded, and what becomes of an accepted offer whose friendship cannot be made: an agent makes at most
     /// <c>[Friends] OffersPerMinute</c> offers, an offer is recorded only for an account, and an offer that was taken but not honoured is put back.
     /// </summary>
     [TestFixture]

@@ -38,7 +38,7 @@ namespace Halcyon.ImBridge.Admin
     internal sealed record LinkRevokeResult(Guid AvatarId, string State, bool Changed, string Note);
 
     /// <summary>
-    /// The <c>im</c> route group of the admin API (brief 41 stage 1 item 9, ADR 0019, ADR messaging/0001 point 6), served on the bridge's own <c>[AdminApi]</c> listener, where the bridge's
+    /// The <c>im</c> route group of the admin API (ADR 0019, ADR messaging/0001 point 6), served on the bridge's own <c>[AdminApi]</c> listener, where the bridge's
     /// tokens are checked like every process's: <c>GET /v1/im/links</c> and <c>GET /v1/im/links/{avatarId}</c> with <c>im:read</c>, <c>DELETE /v1/im/links/{avatarId}</c> with <c>im:write</c>.
     /// <b>No route creates a link</b>: a link is made by the resident, in-world, and by no one else.
     /// <para>

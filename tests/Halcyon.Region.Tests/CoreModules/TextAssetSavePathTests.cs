@@ -30,7 +30,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void SetUp()
         {
             m_scene = SceneHelper.CreateFullScene(9161, 1000, 1000);
-            // A notecard is recorded before it is stored (handoff brief 48): this scene has no database, so the record is in memory.
+            // A notecard is recorded before it is stored: this scene has no database, so the record is in memory.
             m_scene.NotecardRecords = new Halcyon.Region.Framework.NotecardRecordKeeper(new MemoryNotecardRecords(), null);
             m_module = new AssetTransactionModule();
             m_module.Initialize(m_scene, new global::Halcyon.Configuration.ConfigSource());

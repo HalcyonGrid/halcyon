@@ -35,8 +35,34 @@ namespace Halcyon.Data
     public abstract class UserDataBase : IUserDataPlugin
     {
         public abstract UserProfileData GetUserByUUID(UUID user);
+
+        /// <summary>See <see cref="IUserDataPlugin.ReadUserByUUID"/>: a store that can tell a missing account from a failed read overrides it.</summary>
+        public virtual UserProfileData ReadUserByUUID(UUID user)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
         public abstract UserProfileData GetUserByName(string fname, string lname);
+        /// <summary>See <see cref="IUserDataPlugin.ReadUserByName"/>: a store that can tell a missing account from a failed read overrides it.</summary>
+        public virtual UserProfileData ReadUserByName(string fname, string lname)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
+
+        /// <summary>See <see cref="IUserDataPlugin.ReadPickerResults"/>: a store that can tell a search that found nothing from a failed one overrides it.</summary>
+        public virtual List<AvatarPickerAvatar> ReadPickerResults(UUID queryID, string query)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a search that found nothing from one that failed");
+        }
+        /// <summary>See <see cref="IUserDataPlugin.ReadNameKey"/>: a store that can compute the user table's key for a name overrides it.</summary>
+        public virtual string ReadNameKey(string fname, string lname)
+        {
+            return null;
+        }
         public abstract UserAgentData GetAgentByUUID(UUID user);
+        public abstract UserAgentData ReadAgentByUUID(UUID user);
+        public abstract bool EndAgentSession(UUID user, UUID session, int logoutTime);
+        public abstract bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place);
+        public abstract bool UpdateAgentLocation(UUID user, UUID session, UUID region, ulong regionHandle, bool markOnline);
         public abstract UserAgentData GetAgentByName(string name);
         public abstract UserAgentData GetAgentByName(string fname, string lname);
         public UserProfileData GetUserByUri(Uri uri) { return null; }        

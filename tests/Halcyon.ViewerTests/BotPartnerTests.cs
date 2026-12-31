@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The bot partner of the seed world's walk field (brief 58, stage 1), run for real: the script that ships in <c>deploy/compose/seed/scripts/bot-partner.lsl</c>, unchanged but for a line that says it is
+    /// The bot partner of the seed world's walk field, run for real: the script that ships in <c>deploy/compose/seed/scripts/bot-partner.lsl</c>, unchanged but for a line that says it is
     /// ready, is put in a prim of a headless viewer's avatar, and the avatar says its commands on channel 7018. The partner is a bot: the viewer is told of it as of any avatar, so the test watches it
     /// arrive, walk (at the walker, through the walker), stand and go.
     /// </summary>

@@ -11,7 +11,7 @@ using Microsoft.Extensions.Hosting;
 namespace Halcyon.AdminApi.Events
 {
     /// <summary>
-    /// The server-sent event stream of the admin API (ADR 0019 stage 4, generalised by ADR 0037 decision 6): the console stream and the job event
+    /// The server-sent event stream of the admin API (ADR 0019, generalised by ADR 0037 decision 6): the console stream and the job event
     /// stream both run through <see cref="RunAsync{T}"/>. <c>id: &lt;run&gt;-&lt;n&gt;</c> and <c>data: &lt;JSON&gt;</c> per event (under <c>event: &lt;name&gt;</c>
     /// when the stream has one), <c>event: gap</c> with <c>data: {"missed": n}</c> where events were dropped (n is null when unknown), and a comment as heartbeat.
     /// It ends when the client goes, the process stops, or the token is no longer valid when checked at a heartbeat (revoked, expired, the scope gone,
@@ -127,7 +127,7 @@ namespace Halcyon.AdminApi.Events
         {
             try
             {
-                // A look, not a use: it must not slide the token's idle timeout (review F4), so an open stream does not keep a login alive.
+                // A look, not a use: it must not slide the token's idle timeout, so an open stream does not keep a login alive.
                 TokenCheck check = await store.PeekAsync(token);
                 return check.IsValid && check.Principal.HasScope(scope);
             }

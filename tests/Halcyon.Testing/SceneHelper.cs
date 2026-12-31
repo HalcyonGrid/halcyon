@@ -91,7 +91,7 @@ namespace Halcyon.Testing
         /// <summary>
         /// Gives <paramref name="config"/> the small <c>[Jolt]</c> limits of a test scene (<see cref="TestJoltBodies"/> bodies) unless it names its own, and returns it. Jolt's tables are sized for the limits
         /// and the binding keeps about 40 bytes per body of them after a world is disposed (ADR 0037 "Memory (H11)"): at the default of 131,072 bodies each of the thousands of test worlds of a run
-        /// leaked 5.3 MB (Halcyon.Region.Tests reached 14 GB and Halcyon.Physics.Tests 7 GB; the CI runner was killed: brief 120 row B). A test that needs more sets <c>max_bodies</c> itself.
+        /// leaked 5.3 MB (Halcyon.Region.Tests reached 14 GB and Halcyon.Physics.Tests 7 GB; the CI runner was killed). A test that needs more sets <c>max_bodies</c> itself.
         /// </summary>
         public static Halcyon.Configuration.IConfigSource SmallJoltLimits(Halcyon.Configuration.IConfigSource config)
         {
@@ -212,7 +212,7 @@ namespace Halcyon.Testing
 
             // What a closed region stops (Scene.Close does these, after a half-second wait for kicked agents that a test has no use for): the statistics timer and the neighbour
             // heartbeat. Left running they keep the scene, its 512 KB terrain and its caches reachable for the rest of the process: about 0.9 MB for each of the thousands of scenes a
-            // test run builds (brief 120 row B; ClosedSceneCollectabilityTests holds the same for a closed scene).
+            // test run builds (ClosedSceneCollectabilityTests holds the same for a closed scene).
             scene.StatsReporter?.Measurements.Unregister();
             scene.StatsReporter?.Stop();
             scene.SurroundingRegions?.Close();

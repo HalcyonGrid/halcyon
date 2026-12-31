@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What <c>llGetEnvironment</c> lists (handoff brief 16 item 5): the sky and water of a day cycle at a moment and an altitude, in the order and with the types the LSL wiki gives each rule.
+    /// What <c>llGetEnvironment</c> lists: the sky and water of a day cycle at a moment and an altitude, in the order and with the types the LSL wiki gives each rule.
     /// </summary>
     [TestFixture]
     public class EnvironmentValuesTests

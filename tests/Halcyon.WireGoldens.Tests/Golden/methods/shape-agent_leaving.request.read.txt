@@ -1,0 +1,9 @@
+method: "agent_leaving"
+params: 1
+Hashtable[3]
+  "agentid":
+    String "11111111-2222-4333-8444-555555555555"
+  "regionhandle":
+    String "1099511628032000"
+  "regionid":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"

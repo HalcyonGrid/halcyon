@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.ServiceHost.Tests
 {
     /// <summary>
-    /// Every list a service built on the host is in (brief 37 decision 19; docs/service-host.md, "A new service's checklist"): the
+    /// Every list a service built on the host is in (docs/service-host.md, "A new service's checklist"): the
     /// project in the solution, the image (Dockerfile target, build list, port, probe, sample, log4net file), the bake file, the
     /// .dockerignore, the Compose service and the developer-grid overlay, the editor's launch and task entries and the developer-grid
     /// tool's message. No Docker is needed: the files are read. A service added after the offline one adds one TestCase line, and the

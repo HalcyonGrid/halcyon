@@ -43,7 +43,7 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The record of the items embedded in notecards, through a real region (handoff brief 48 stage 2, ADR inventory/0004): what a save writes, what a
+    /// The record of the items embedded in notecards, through a real region (ADR inventory/0004): what a save writes, what a
     /// copy reads, and what happens when the record cannot be written or read. The region's real MySQL record is the one under test; a failure is a trigger
     /// or a renamed table in that database.
     /// </summary>
@@ -613,7 +613,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        // ---- smaller defects (stage 4) ----
+        // ---- smaller defects ----
 
         /// <summary>
         /// A new notecard made with no transaction (the viewer's "New Notecard" over UDP, <c>CreateInventoryItem</c>) got a one-byte asset, which is not a notecard

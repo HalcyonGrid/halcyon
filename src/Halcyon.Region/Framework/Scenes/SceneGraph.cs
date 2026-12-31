@@ -48,7 +48,7 @@ namespace Halcyon.Region.Framework.Scenes
     public delegate void ObjectDeleteDelegate(EntityBase obj);
 
     /// <summary>
-    /// This class used to be called InnerScene and may not yet truly be a SceneGraph.  The non scene graph components
+    /// This class may not yet truly be a SceneGraph.  The non scene graph components
     /// should be migrated out over time.
     /// </summary>
     public class SceneGraph
@@ -155,6 +155,18 @@ namespace Halcyon.Region.Framework.Scenes
         #endregion
 
         #region Entity Methods
+
+        /// <summary>
+        /// The offset between the region an object left and this one, from where it stood there and where it stands here: a whole number of region widths on X and Y, and nothing on Z. The object also
+        /// takes a step as it crosses, which is its own movement and no part of the offset; a step is far shorter than half a region.
+        /// </summary>
+        private static Vector3 RegionOffset(Vector3 left, Vector3 arrived)
+        {
+            return new Vector3(
+                (float)Math.Round((arrived.X - left.X) / Constants.RegionSize) * Constants.RegionSize,
+                (float)Math.Round((arrived.Y - left.Y) / Constants.RegionSize) * Constants.RegionSize,
+                0f);
+        }
 
         /// <summary>
         /// Add an object into the scene that has come from __storage__
@@ -326,14 +338,19 @@ namespace Halcyon.Region.Framework.Scenes
                     //This property doesn't work on rezzing, only on crossings or restarts
                     if ((fromStorage || fromCrossing) && sceneObject.RootPart.KeyframeAnimation != null)
                     {
+                        // A one-shot motion that ended was stored as playing by earlier regions, at a position past its keyframes: it is stopped, where the prim stands
+                        sceneObject.RootPart.KeyframeAnimation.RepairPosition();
+
+                        // The stored tick is the clock of the process that stored the motion: the first frame here starts the clock again, so the time
+                        // between is not run on the motion and it carries on from where it was in its keyframe
+                        sceneObject.RootPart.KeyframeAnimation.TimeLastTick = 0;
+
                         if (sceneObject.RootPart.KeyframeAnimation.CurrentCommand == KeyframeAnimation.Commands.Play)
                         {
                             if (!fromStorage)
                             {
-                                //Offset the initial position so that it is in the new region's coordinates
-                                // (only if we are actually crossing from a different region)
-                                Vector3 regionOffset = sceneObject.AbsolutePosition - sceneObject.OriginalEnteringScenePosition;
-                                sceneObject.RootPart.KeyframeAnimation.InitialPosition += regionOffset;
+                                // The initial position is put in this region's coordinates
+                                sceneObject.RootPart.KeyframeAnimation.InitialPosition += RegionOffset(sceneObject.OriginalEnteringScenePosition, sceneObject.AbsolutePosition);
                             }
 
                             sceneObject.AddKeyframedMotion(null, KeyframeAnimation.Commands.Play);
@@ -425,7 +442,8 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            m_parentScene.MarkMapTileTainted(Halcyon.Region.Framework.Interfaces.WorldMapTaintReason.PrimChange);
+            // Only a prim the map shows counts (a physical prim, a temporary one and an attachment are not on it, and are updated all the time).
+            m_parentScene.MarkMapTileTainted(part);
         }
 
         protected internal void RemoveFromUpdateList(SceneObjectGroup obj)
@@ -1143,8 +1161,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="agentId"></param>
         /// <returns>null if either the avatar wasn't in the scene, or
         /// they do not have a controlling client</returns>
-        /// <remarks>this used to be protected internal, but that
-        /// prevents CapabilitiesModule from accessing it</remarks>
+        /// <remarks>this is public, so that
+        /// CapabilitiesModule can access it</remarks>
         public IClientAPI GetControllingClient(UUID agentId)
         {
             ScenePresence presence = GetScenePresence(agentId);
@@ -1535,6 +1553,25 @@ namespace Halcyon.Region.Framework.Scenes
                 return group.GetPartsFullID(localID);
             else
                 return UUID.Zero;
+        }
+
+        /// <summary>Each presence's client and the parked client of a held avatar (ADR 0048 point 3): every viewer circuit the region keeps.</summary>
+        protected internal void ForEachClientCircuit(Action<IClientAPI> action)
+        {
+            foreach (ScenePresence presence in GetScenePresences())
+            {
+                try
+                {
+                    action(presence.ControllingClient);
+                    IClientAPI parked = presence.ParkedClient;
+                    if (parked != null)
+                        action(parked);
+                }
+                catch (Exception e)
+                {
+                    m_log.WarnFormat("[SCENE]: Problem processing action in ForEachClientCircuit: {0}", e.Message);
+                }
+            }
         }
 
         protected internal void ForEachClient(Action<IClientAPI> action)
@@ -2444,6 +2481,9 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (copy.OwnerID != AgentID)
                         copy.ChangeOwner(AgentID, GroupID);
+
+                    // a copy made where damage is off, or by someone who stands where it is, carries none for good (ADR scripting/0010 Amendment A3)
+                    m_parentScene.BarDamageWhereOff(copy, sp?.AbsolutePosition);
 
                     if (rot != Quaternion.Identity)
                     {

@@ -22,10 +22,10 @@ namespace Halcyon.Data
         public const string RdbSeries = "rdb";
 
         /// <summary>The highest core upgrade a process of this build needs.</summary>
-        public const int Core = 21;
+        public const int Core = 27;
 
         /// <summary>The highest rdb upgrade a process of this build needs.</summary>
-        public const int Rdb = 4;
+        public const int Rdb = 8;
     }
 
     /// <summary>
@@ -103,14 +103,14 @@ namespace Halcyon.Data
     }
 
     /// <summary>
-    /// The schema gate (ADR 0047 point 8, handoff brief 65 R3): at start-up, before a process listens and before a region loads, it reads <c>schema_version</c> once
+    /// The schema gate (ADR 0047 point 8): at start-up, before a process listens and before a region loads, it reads <c>schema_version</c> once
     /// per database it opens and refuses to start on a schema older than it needs, or made by a newer major. It never refuses a newer schema of its own major (that is
     /// a rollback), and it is <b>not a health probe</b>: AGENTS.md rule 10 keeps every probe off the database, and a region brought online later is not checked again.
     /// <para>
     /// A refusal is one log line that names the series, the level found and the level needed, and the <c>hc-database</c> command to run: never the connection
     /// string, the host, the schema's name or SQL. The exit code is 1, the configuration code of every Halcyon process. A database that cannot be reached is not
     /// refused here: the check says so once (the exception's type) and the process goes on as it would have without the gate, so an unreachable database is handled
-    /// exactly as it was before it.
+    /// by the code that meets it.
     /// </para>
     /// </summary>
     public static class SchemaGate
@@ -221,7 +221,7 @@ namespace Halcyon.Data
                 }
                 catch (Exception e)
                 {
-                    // Not a connection string: the process's own settings check says so (or the data layer fails as it always did).
+                    // Not a connection string: the process's own settings check says so (or the data layer fails).
                     @unchecked(e.GetType().Name);
                     continue;
                 }

@@ -202,7 +202,7 @@ namespace Halcyon.Scripting
         private readonly Queue<UUID> _outstandingPrepare = new Queue<UUID>();
 
         /// <summary>
-        /// Asks the loader to get the programs of the script assets ready (handoff brief 109): a crossed object has arrived and its scripts will be asked to load once it is in the region, which is
+        /// Asks the loader to get the programs of the script assets ready: a crossed object has arrived and its scripts will be asked to load once it is in the region, which is
         /// after the time it takes to build it into the scene. A program that is not loaded, not recently unloaded and not on disk is read and compiled now, and one that is on disk is read now, so that
         /// the load finds it in the cache of unloaded programs instead of doing that work then. Only asks: the work is the loader's, on its own thread.
         /// </summary>
@@ -269,7 +269,7 @@ namespace Halcyon.Scripting
                 _exeScheduler.DoUnload(unloadReq.ItemId, unloadReq);
 
                 //tell the async command manager that it needs to remove this script
-                AsyncCommandManager.RemoveScript(_engineInterface, unloadReq.LocalId, unloadReq.ItemId);
+                AsyncCommandManager.RemoveScript(_engineInterface, unloadReq.LocalId, unloadReq.ItemId, unloadReq.CrossedInto);
 
                 //tell the state manager to remove this script
                 _stateManager.ScriptUnloaded(unloadReq.ItemId);
@@ -327,7 +327,7 @@ namespace Halcyon.Scripting
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
-                // Only a head start: the script loads as it always did, and says why it cannot. IDs and the exception's type.
+                // Only a head start: the script loads as usual, and says why it cannot. IDs and the exception's type.
                 _log.DebugFormat("[Phlox]: Preparing the program of script asset {0} failed ({1}); it loads when the script does", assetId, e.GetType().Name);
             }
 

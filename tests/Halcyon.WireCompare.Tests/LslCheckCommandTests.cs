@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// <c>lsl-check</c> (brief 66 stage 3): the command line and its exit codes, the bundle, the waiting (against a stand-in driver that writes a check log and chat files as the real one does), the parse calls, the results naming, the fixture comparison, the
+    /// <c>lsl-check</c>: the command line and its exit codes, the bundle, the waiting (against a stand-in driver that writes a check log and chat files as the real one does), the parse calls, the results naming, the fixture comparison, the
     /// register, resume and the summary. The checks folder, the register and the helper are fakes in a temporary folder; the real ones are never read, and no viewer, no driver and no grid are involved.
     /// </summary>
     [TestFixture]
@@ -805,7 +805,7 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(Go(Args("--grid", "sl", "--resume")).code, Is.EqualTo(2));
         }
 
-        // ---- the review's fixes: private results, a work tree, and files that vanish ----
+        // ---- private results, a work tree, and files that vanish ----
 
         private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 

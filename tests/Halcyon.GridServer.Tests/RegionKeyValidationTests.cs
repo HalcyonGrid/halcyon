@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.GridServer.Tests
 {
     /// <summary>
-    /// The keys a region registers with (handoff brief 64 review): a new region must carry the grid's sim pair (its send key is the grid's receive key and the other way round), an existing region must
+    /// The keys a region registers with: a new region must carry the grid's sim pair (its send key is the grid's receive key and the other way round), an existing region must
     /// carry the pair it registered with, and neither a refusal's message nor its log line quotes a key (the message used to list the received and the expected keys, and the grid server logs it).
     /// </summary>
     [TestFixture]

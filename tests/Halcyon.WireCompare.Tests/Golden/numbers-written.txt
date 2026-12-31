@@ -1,6 +1,6 @@
 # Every (message, block, field) whose number is written as a value (min and max) in a signature, with its type: the reviewed allowlist as the walker applies it.
 # Generated from the code by NumberPolicyTests (HALCYON_UPDATE_GOLDEN=1 rewrites it). A change here is a change of what a signature can say, and needs the owner's review.
-# LibreMetaverse 3.3.0.0
+# LibreMetaverse 3.5.1.0
 AgentAnimation.AnimationList.StartAnim Boolean
 AgentFOV.FOVBlock.GenCounter UInt32
 AgentHeightWidth.HeightWidthBlock.GenCounter UInt32

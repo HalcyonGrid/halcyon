@@ -23,7 +23,7 @@ namespace Halcyon.Scripting
         {
             if (string.IsNullOrEmpty(val))
                 return 0;
-            // The index is in code points, as in Second Life (brief 80; measured: llOrd of an emoji at 1 is 0, at -1 is the emoji's code point).
+            // The index is in code points, as in Second Life (measured: llOrd of an emoji at 1 is 0, at -1 is the emoji's code point).
             int length = LslText.Length(val);
             long at = index < 0 ? (long)length + index : index;
             if (at < 0 || at >= length)

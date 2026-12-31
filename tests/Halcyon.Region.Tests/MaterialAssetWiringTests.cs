@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// <see cref="MaterialAssetUse"/> wired to what a region really has (handoff brief 17 stage d): the asset store (an asset that is not stored, is another type or fails the checker is refused, each the
+    /// <see cref="MaterialAssetUse"/> wired to what a region really has: the asset store (an asset that is not stored, is another type or fails the checker is refused, each the
     /// same way, and one stored before the store checked is never applied), the agent's own inventory (an item of the agent's with copy, modify and transfer; not one without, not another resident's)
     /// and the library. The inventory is a stubbed storage; the store is Chattel's local storage.
     /// </summary>
@@ -205,7 +205,7 @@ namespace Halcyon.Region.Tests
             Assert.That(Rule().MayName(m_group, asset), Is.False);
         }
 
-        // ---- the inventory is read once a request, and an agent reads it thirty times a minute (brief 17 review, finding 3)
+        // ---- the inventory is read once a request, and an agent reads it thirty times a minute
 
         [Test]
         public void TheRealInventoryMethodReturnsTheAssetIdsOfTheUsableMaterialItemsAndNotANoTransferOneOrATexture()

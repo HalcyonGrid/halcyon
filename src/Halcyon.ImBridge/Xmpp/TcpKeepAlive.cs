@@ -5,7 +5,7 @@ using log4net;
 namespace Halcyon.ImBridge.Xmpp
 {
     /// <summary>
-    /// Keep-alive on the XMPP stream's socket (brief 41 review fix 1). The application-level ping is off by default (the server routes its answer to one of several copies at random), so
+    /// Keep-alive on the XMPP stream's socket. The application-level ping is off by default (the server routes its answer to one of several copies at random), so
     /// nothing else notices a half-open connection: a silent network cut leaves the server routing about half the phone's stanzas into a connection nobody reads. Probes after
     /// <c>time</c> of silence, every 10 seconds, three times: the kernel gives the connection up after <c>time + 30</c> seconds (60 with the default 30), the read fails, and the stream
     /// reconnects. On Linux the user timeout (<c>TCP_USER_TIMEOUT</c>, option 18, not in <see cref="SocketOptionName"/>) is set to the same figure, which covers data sent and never

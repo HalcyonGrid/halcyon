@@ -44,7 +44,7 @@ using Halcyon.Data.Inventory.MySQL;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The rules that keep a folder change from damaging an account's inventory (handoff brief 27 item 3), exercised through
+    /// The rules that keep a folder change from damaging an account's inventory, exercised through
     /// the Scene's handlers for the viewer's UDP messages that are kept (a move, a create), against MySQL: the rules live in
     /// Halcyon.Data.InventoryFolderRules, applied by CheckedInventoryStorage, and these tests show the handlers reach them. The
     /// update, remove and purge messages are retired: what their tests pinned is in AisTests (docs/inventory/udp-writers-migration.md).
@@ -168,7 +168,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_storage.GetInventorySkeleton(m_agent).Count, Is.EqualTo(21));
         }
 
-        // ---- callers of a refused or impossible request (review of brief 27) ----
+        // ---- callers of a refused or impossible request ----
 
         [Test]
         public void GivingAFolderWhenTheRulesRefuseToCreateItFailsInsteadOfMovingItemsIntoNothing()
@@ -362,7 +362,7 @@ namespace Halcyon.IntegrationTests
 
         // ---- update: the decision itself ----
         // The MySQL store writes only a folder's name on an update, so the handler tests above cannot tell "refused" from "ignored":
-        // these ask the rules, which brief 18's AISv3 service will ask as well.
+        // these ask the rules, which the AIS service asks as well.
 
         private InventoryFolderUpdate Update(InventoryFolderBase folder, int type, UUID parent)
         {

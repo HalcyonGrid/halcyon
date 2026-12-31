@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What the test grid comes with besides its accounts (handoff brief 59), seen from two viewers: the command a start-up file runs
+    /// What the test grid comes with besides its accounts, seen from two viewers: the command a start-up file runs
     /// (<c>ensure test-data</c>, typed into the user server's console as the file's line would be) makes the two accounts friends with
     /// every right, puts both in the group "Halcyon Testers" with its extra role, and fills each inventory's "Test Kit"; a viewer reads all of it
     /// through the real services. A second run changes nothing.

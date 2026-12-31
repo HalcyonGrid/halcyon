@@ -21,7 +21,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// <c>[Startup] seed_oar</c> (handoff brief 32): a region loads an archive into an empty region once, and never over content. "Empty" is no objects and the terrain a new region is
+    /// <c>[Startup] seed_oar</c>: a region loads an archive into an empty region once, and never over content. "Empty" is no objects and the terrain a new region is
     /// given; "once" is the marker <c>seed/&lt;region UUID&gt;.done</c> under the data directory, written only after the objects and the terrain are in the region's store.
     /// </summary>
     [TestFixture]
@@ -185,9 +185,11 @@ namespace Halcyon.Simulator.Tests
 
         [TestCase(1, TestName = "AMapLabRegionWithNoObjectsAtAllIsSeededOnceAndOnlyTheMarkerStopsTheSecondLoad")]
         [TestCase(0x0b, TestName = "AMapLabRegionWithObjectsIsSeededOnceAndTheMarkerStopsTheSecondLoad")]
+        [TestCase(0x0c, TestName = "AMapLabRegionWithScriptedPhysicalObjectsIsSeededOnceAndTheMarkerStopsTheSecondLoad")]
+        [TestCase(0x0d, TestName = "AMapLabRegionWithATexturedTerrainMaterialSetAndAnOverrideIsSeededOnceAndTheMarkerStopsTheSecondLoad")]
         public void AMapLabRegionIsSeededOnceAndTheMarkerStopsTheSecondLoad(int labNumber)
         {
-            // The lab's region 01 has terrain and water and no objects (handoff brief 107): the seed condition "no objects" is true before and after the load, so the marker, written only after the store, is what must stop a second load.
+            // The lab's region 01 has terrain and water and no objects: the seed condition "no objects" is true before and after the load, so the marker, written only after the store, is what must stop a second load.
             DirectoryInfo root = new DirectoryInfo(AppContext.BaseDirectory);
             while (root != null && !File.Exists(Path.Combine(root.FullName, "Halcyon.slnx")))
                 root = root.Parent;
@@ -201,6 +203,7 @@ namespace Halcyon.Simulator.Tests
             try
             {
                 ((TestCommunicationsManager)first.CommsManager).Profiles.Set(new UUID("5d8a2c10-0000-4000-8000-000000ac0001"), 0);
+                ((TestCommunicationsManager)first.CommsManager).Profiles.Set(new UUID("5d8a2c10-0000-4000-8000-000000ac0002"), 0); // Test Friend, the owner of an object captured into region 0b (deploy/compose/seed/captured/)
                 Assert.That(RegionSeeder.Seed(first, archive, m_dataDir), Is.EqualTo(SeedOutcome.Seeded));
                 Assert.That(first.CountAllObjects(), Is.EqualTo(lab.Archive.Objects.Count));
                 Assert.That(first.RegionInfo.RegionSettings.WaterHeight, Is.EqualTo(lab.Water));

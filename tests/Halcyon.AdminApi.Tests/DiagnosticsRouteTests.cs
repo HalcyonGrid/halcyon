@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// <c>GET /v1/diagnostics/log</c> and <c>PUT /v1/diagnostics/log-level</c> (ADR 0037, brief 43 stage 4) through HTTP: the log as server-sent events with resume, a heartbeat that checks the
+    /// <c>GET /v1/diagnostics/log</c> and <c>PUT /v1/diagnostics/log-level</c> (ADR 0037) through HTTP: the log as server-sent events with resume, a heartbeat that checks the
     /// token again and the cap on readers, never what a command wrote to the console, every line cleaned before it is sent; and the level, bounded to four values, audited and rate-limited as a write.
     /// </summary>
     [TestFixture]

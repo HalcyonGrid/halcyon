@@ -10,7 +10,7 @@ on this grid). Where Kokua has no code for a legacy path, that is recorded as "n
 path is kept (none was found).
 
 **Levels.** **Documented**: the function was read in the source named. Nothing here is **Recalled**. Nothing here was run: whether a viewer then behaves as read is the
-owner's pass in [viewer-validation.md](viewer-validation.md).
+owner's hand pass in a viewer.
 
 **Sources read** (all read-only, nothing copied; names are files and functions only):
 
@@ -146,7 +146,7 @@ the link and remove messages and is not built.
 
 `Scene.RemoveInventoryItem` remains: a no-copy item a prim took is removed through it.
 
-Each message retired is one fewer path by which the region writes inventory beside the service ([security.md](security.md), "Legacy viewer paths retired").
+Each message retired is one fewer path by which the region writes inventory beside the service ([security.md](security.md#legacy-viewer-paths-retired-fewer-ways-to-write-inventory)).
 
 ## 4. Legacy Windlight: the `EnvironmentSettings` capability
 

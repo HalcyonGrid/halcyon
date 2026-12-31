@@ -15,9 +15,9 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The <c>OBJECT_*</c> details of <c>llGetObjectDetails</c> that handoff brief 105 batch S1-2 adds (docs/lsl-coverage.md): each is a read of what the region already holds. A detail Halcyon does
-    /// not hold yet (<c>OBJECT_LOCKED</c>, <c>OBJECT_SELECT_COUNT</c>, <c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>) is not answered, so asking for one gives <c>OBJECT_UNKNOWN_DETAIL</c> (-1), as the wiki
-    /// says an unsupported integer does.
+    /// The further <c>OBJECT_*</c> details of <c>llGetObjectDetails</c> (docs/lsl-coverage.md): each is a read of what the region already holds, among them
+    /// <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>, and <c>OBJECT_HEALTH</c>, <c>OBJECT_DAMAGE</c> and <c>OBJECT_DAMAGE_TYPE</c>. A detail Halcyon does not hold (<c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>: the region sets no limit on attachments) is not answered, so asking for
+    /// one gives <c>OBJECT_UNKNOWN_DETAIL</c> (-1), as the wiki says an unsupported integer does.
     /// </summary>
     public partial class LSLSystemAPI
     {
@@ -27,7 +27,7 @@ namespace Halcyon.Scripting
             return utc.ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>Whether the list entry is an integer: the wiki says an entry of another type is ignored, and Halcyon reads a numeric string or a float as the integer it names, as it always did.</summary>
+        /// <summary>Whether the list entry is an integer: the wiki says an entry of another type is ignored, and Halcyon reads a numeric string or a float as the integer it names.</summary>
         private static bool IsIntegerEntry(LSL_List args, int index)
         {
             return args.Data[index] is int;
@@ -62,7 +62,7 @@ namespace Halcyon.Scripting
             switch (param)
             {
                 case ScriptBaseClass.OBJECT_OMEGA:
-                    ret.Add(new LSL_Vector(part.AngularVelocity));
+                    ret.Add(new LSL_Vector(Omega(part)));
                     return true;
                 case ScriptBaseClass.OBJECT_PRIM_COUNT:
                     ret.Add(group.PartCount);
@@ -80,7 +80,7 @@ namespace Halcyon.Scripting
                     ret.Add(part.CreationDate > 0 ? DetailTimestamp(DateTime.UnixEpoch.AddSeconds(part.CreationDate)) : string.Empty);
                     return true;
                 case ScriptBaseClass.OBJECT_SIT_COUNT:
-                    ret.Add(group.AvatarCount);
+                    ret.Add(group.GetAvatarsAsList().Count(sitter => Visible(sitter) != null));   // a sitter this script may not see is not counted (one on the script's own object always is)
                     return true;
                 case ScriptBaseClass.OBJECT_ANIMATED_COUNT:
                     ret.Add(group.RootPart != null && group.RootPart.Shape.AnimatedMeshEnabled ? 1 : 0);
@@ -102,6 +102,15 @@ namespace Halcyon.Scripting
                     return true;
                 case ScriptBaseClass.OBJECT_REZ_TIME:
                     ret.Add(DetailTimestamp((group.RootPart ?? part).Rezzed.ToUniversalTime()));
+                    return true;
+                case ScriptBaseClass.OBJECT_HEALTH:
+                    ret.Add(part.Health);   // the prim's own health
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE:
+                    ret.Add(part.Damage);
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE_TYPE:
+                    ret.Add(part.DamageType);
                     return true;
                 case ScriptBaseClass.OBJECT_LINK_NUMBER:
                     ret.Add(group.PartCount > 1 ? part.LinkNum : 0);   // as llGetLinkNumber: a lone prim is link 0
@@ -125,8 +134,19 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.OBJECT_VOLUME_DETECT:
                     ret.Add((group.RootPart ?? part).VolumeDetectActive ? 1 : 0);
                     return true;
+                case ScriptBaseClass.OBJECT_LOCKED:
+                    // The viewer's Locked check box takes the owner's move and modify bits off the root prim, and the permission checks read it back as "neither bit is on" (PermissionsModule): the object's, whichever prim is asked about.
+                    ret.Add(((group.RootPart ?? part).OwnerMask & ((uint)PermissionMask.Move | (uint)PermissionMask.Modify)) == 0 ? 1 : 0);
+                    return true;
+                case ScriptBaseClass.OBJECT_SELECT_COUNT:
+                    ret.Add(group.CountSelectingAgents(id =>
+                    {
+                        ScenePresence agent = VisiblePresence(id);   // a hidden avatar that selected the object is not counted
+                        return agent != null && !agent.IsChildAgent && !agent.IsDeleted;
+                    }));
+                    return true;
                 case ScriptBaseClass.OBJECT_REZZER_KEY:
-                    ret.Add(new LSL_Key(group.RezzerId));   // the group's, whichever prim is asked about: the null key when it was never recorded (docs/lsl-coverage.md, batch S1-4)
+                    ret.Add(new LSL_Key(group.RezzerId));   // the group's, whichever prim is asked about: the null key when it was never recorded (docs/lsl-coverage.md)
                     return true;
             }
             return false;
@@ -157,10 +177,21 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.OBJECT_TEMP_ATTACHED:
                 case ScriptBaseClass.OBJECT_LINK_NUMBER:
                 case ScriptBaseClass.OBJECT_VOLUME_DETECT:
-                    ret.Add(0);
+                case ScriptBaseClass.OBJECT_LOCKED:
+                case ScriptBaseClass.OBJECT_SELECT_COUNT:
+                    ret.Add(0);   // an avatar is not an object that is locked or selected (the wiki says 0 for the count; the lock is not stated for an avatar: listed for the check request)
                     return true;
                 case ScriptBaseClass.OBJECT_GROUP_TAG:
                     ret.Add(av.Grouptitle ?? string.Empty);
+                    return true;
+                case ScriptBaseClass.OBJECT_HEALTH:
+                    ret.Add(av.Health);   // the avatar's health now, 0 to 100 (the region's regeneration is counted)
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE:
+                    ret.Add(0.0f);        // an avatar delivers no damage of its own
+                    return true;
+                case ScriptBaseClass.OBJECT_DAMAGE_TYPE:
+                    ret.Add(0);
                     return true;
                 case ScriptBaseClass.OBJECT_CREATION_TIME:
                 case ScriptBaseClass.OBJECT_REZ_TIME:

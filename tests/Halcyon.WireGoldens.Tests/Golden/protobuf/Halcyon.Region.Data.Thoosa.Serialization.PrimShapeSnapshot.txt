@@ -1,0 +1,579 @@
+Halcyon.Region.Data.Thoosa.Serialization.PrimShapeSnapshot
+=== Null
+written byte[3]
+0000: 9a 01 00
+read back
+PrimShapeSnapshot
+  ProfileCurve = Byte 0
+  TextureEntry = null
+  ExtraParams = null
+  PathBegin = UInt16 0
+  PathCurve = Byte 0
+  PathEnd = UInt16 0
+  PathRadiusOffset = SByte 0
+  PathRevolutions = Byte 0
+  PathScaleX = Byte 0
+  PathScaleY = Byte 0
+  PathShearX = Byte 0
+  PathShearY = Byte 0
+  PathTwist = SByte 0
+  PathTwistBegin = SByte 0
+  PCode = Byte 0
+  ProfileBegin = UInt16 0
+  ProfileEnd = UInt16 0
+  ProfileHollow = UInt16 0
+  Scale = Vector3 0 0 0
+  State = Byte 0
+  ProfileShape = ProfileShape.Circle
+  HollowShape = HollowShape.Same
+  SculptTexture = Guid 00000000-0000-0000-0000-000000000000
+  SculptType = Byte 0
+  SculptData = null
+  FlexiSoftness = Int32 0
+  FlexiTension = float 0
+  FlexiDrag = float 0
+  FlexiGravity = float 0
+  FlexiWind = float 0
+  FlexiForceX = float 0
+  FlexiForceY = float 0
+  FlexiForceZ = float 0
+  LightColor = null
+  LightRadius = float 0
+  LightCutoff = float 0
+  LightIntensity = float 0
+  FlexiEntry = Boolean False
+  LightEntry = Boolean False
+  SculptEntry = Boolean False
+  ProjectionEntry = Boolean False
+  ProjectionTextureId = Guid 00000000-0000-0000-0000-000000000000
+  ProjectionFOV = float 0
+  ProjectionFocus = float 0
+  ProjectionAmbiance = float 0
+  PreferredPhysicsShape = PhysicsShapeType.Prim
+  MediaList = null
+  PathSkew = SByte 0
+  PathTaperX = SByte 0
+  PathTaperY = SByte 0
+  VertexCount = Int32 0
+  HighLODBytes = Int32 0
+  MidLODBytes = Int32 0
+  LowLODBytes = Int32 0
+  LowestLODBytes = Int32 0
+  RenderMaterials = null
+written again byte[3]
+0000: 9a 01 00
+=== Empty
+written byte[10]
+0000: 12 00 1a 00 9a 01 00 c2 03 00
+read back
+PrimShapeSnapshot
+  ProfileCurve = Byte 0
+  TextureEntry = byte[0] 
+  ExtraParams = byte[0] 
+  PathBegin = UInt16 0
+  PathCurve = Byte 0
+  PathEnd = UInt16 0
+  PathRadiusOffset = SByte 0
+  PathRevolutions = Byte 0
+  PathScaleX = Byte 0
+  PathScaleY = Byte 0
+  PathShearX = Byte 0
+  PathShearY = Byte 0
+  PathTwist = SByte 0
+  PathTwistBegin = SByte 0
+  PCode = Byte 0
+  ProfileBegin = UInt16 0
+  ProfileEnd = UInt16 0
+  ProfileHollow = UInt16 0
+  Scale = Vector3 0 0 0
+  State = Byte 0
+  ProfileShape = ProfileShape.Circle
+  HollowShape = HollowShape.Same
+  SculptTexture = Guid 00000000-0000-0000-0000-000000000000
+  SculptType = Byte 0
+  SculptData = null
+  FlexiSoftness = Int32 0
+  FlexiTension = float 0
+  FlexiDrag = float 0
+  FlexiGravity = float 0
+  FlexiWind = float 0
+  FlexiForceX = float 0
+  FlexiForceY = float 0
+  FlexiForceZ = float 0
+  LightColor = null
+  LightRadius = float 0
+  LightCutoff = float 0
+  LightIntensity = float 0
+  FlexiEntry = Boolean False
+  LightEntry = Boolean False
+  SculptEntry = Boolean False
+  ProjectionEntry = Boolean False
+  ProjectionTextureId = Guid 00000000-0000-0000-0000-000000000000
+  ProjectionFOV = float 0
+  ProjectionFocus = float 0
+  ProjectionAmbiance = float 0
+  PreferredPhysicsShape = PhysicsShapeType.Prim
+  MediaList = null
+  PathSkew = SByte 0
+  PathTaperX = SByte 0
+  PathTaperY = SByte 0
+  VertexCount = Int32 0
+  HighLODBytes = Int32 0
+  MidLODBytes = Int32 0
+  LowLODBytes = Int32 0
+  LowestLODBytes = Int32 0
+  RenderMaterials = RenderMaterials
+    Materials = Dictionary`2[0]
+    Overrides = List`1[0]
+written again byte[10]
+0000: 12 00 1a 00 9a 01 00 c2 03 00
+=== Full
+written byte[1389]
+0000: 08 03 12 08 03 22 41 60 7f 9e bd dc 1a 05 04 23 42 61 80 20 24 28 07 30 32 38 f7 ff ff ff ff ff
+0020: ff ff ff 01 40 0a 48 0b 50 0c 58 0d 60 0e 68 f1 ff ff ff ff ff ff ff ff 01 70 f0 ff ff ff ff ff
+0040: ff ff ff 01 78 11 80 01 78 88 01 7f 90 01 86 01 9a 01 0f 0d 00 00 a4 41 15 00 00 20 c2 1d 00 00
+0060: a0 40 a0 01 16 a8 01 04 b0 01 30 ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 18
+0080: c0 01 1a d0 01 a8 aa fe ff ff ff ff ff ff 01 dd 01 00 00 0e 42 e5 01 00 00 13 42 ed 01 00 00 18
+00a0: 42 f5 01 00 00 1d 42 fd 01 00 00 22 42 85 02 00 00 27 42 8d 02 00 00 2c 42 95 02 00 00 36 42 95
+00c0: 02 00 00 3b 42 9d 02 00 00 40 42 a5 02 00 00 45 42 ad 02 00 00 4a 42 b0 02 01 b8 02 01 c0 02 01
+00e0: c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2d dd 02 00 00 68 42 e5 02
+0100: 00 00 6d 42 ed 02 00 00 72 42 f0 02 01 fa 02 7a 08 01 10 01 18 01 20 01 28 01 30 01 3a 12 76 61
+0120: 6c 75 65 20 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 9e 9d fc ff ff ff ff ff ff 01 5a
+0140: 12 76 61 6c 75 65 20 36 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 07 72 12 76 61 6c 75 65 20 36
+0160: 36 20 c3 a9 e4 b8 ad f0 9f 98 80 72 12 76 61 6c 75 65 20 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 78
+0180: eb e5 fb ff ff ff ff ff ff 01 fa 02 7a 08 01 10 01 18 01 20 01 28 07 30 01 3a 12 76 61 6c 75 65
+01a0: 20 37 36 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 e4 8e fb ff ff ff ff ff ff 01 5a 12 76 61
+01c0: 6c 75 65 20 38 30 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 02 72 12 76 61 6c 75 65 20 38 34 20 c3
+01e0: a9 e4 b8 ad f0 9f 98 80 72 12 76 61 6c 75 65 20 38 35 20 c3 a9 e4 b8 ad f0 9f 98 80 78 b1 d7 fa
+0200: ff ff ff ff ff ff 01 80 03 a8 ff ff ff ff ff ff ff ff 01 88 03 a7 ff ff ff ff ff ff ff ff 01 90
+0220: 03 a6 ff ff ff ff ff ff ff ff 01 98 03 dd b7 fa ff ff ff ff ff ff 01 a0 03 e8 af fa ff ff ff ff
+0240: ff ff 01 a8 03 f3 a7 fa ff ff ff ff ff ff 01 b0 03 fe 9f fa ff ff ff ff ff ff 01 b8 03 89 98 fa
+0260: ff ff ff ff ff ff 01 c2 03 82 06 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0280: 00 61 12 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 63 15 00 00 fb 42 1d 00 80
+02a0: fd 42 25 00 00 00 43 2d 00 40 01 43 35 00 80 02 43 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+02c0: 00 00 00 00 69 45 00 00 05 43 4d 00 40 06 43 55 00 80 07 43 5d 00 c0 08 43 65 00 00 0a 43 68 70
+02e0: 70 71 78 72 80 01 73 88 01 74 90 01 75 98 01 76 a0 01 77 0a 8d 01 0a 12 09 00 00 00 00 00 00 00
+0300: 40 11 80 00 00 00 00 00 00 77 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 79
+0320: 15 00 00 19 43 1d 00 40 1a 43 25 00 80 1b 43 2d 00 c0 1c 43 35 00 00 1e 43 3a 12 09 00 00 00 00
+0340: 00 00 00 40 11 80 00 00 00 00 00 00 7f 45 00 80 20 43 4d 00 c0 21 43 55 00 00 23 43 5d 00 40 24
+0360: 43 65 00 80 25 43 68 86 01 70 87 01 78 88 01 80 01 89 01 88 01 8a 01 90 01 8b 01 98 01 8c 01 a0
+0380: 01 8d 01 12 f2 01 08 8e ea e8 06 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 90 1a
+03a0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 91 22 12 09 00 00 00 00 00 00 00 40 11 80
+03c0: 00 00 00 00 00 00 92 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 93 35 00 c0 3a 43
+03e0: 35 00 00 3c 43 3d 00 80 3e 43 3d 00 c0 3f 43 45 00 00 41 43 4d 00 40 42 43 50 b3 ad f6 ff ff ff
+0400: ff ff ff 01 5d 00 c0 44 43 60 01 6a 19 0d 00 c0 49 43 0d 00 00 4b 43 15 00 80 4d 43 15 00 c0 4e
+0420: 43 1d 00 00 50 43 72 19 0d 00 c0 53 43 0d 00 00 55 43 15 00 80 57 43 15 00 c0 58 43 1d 00 00 5a
+0440: 43 7a 19 0d 00 c0 5d 43 0d 00 00 5f 43 15 00 80 61 43 15 00 c0 62 43 1d 00 00 64 43 82 01 19 0d
+0460: 00 c0 67 43 0d 00 00 69 43 15 00 80 6b 43 15 00 c0 6c 43 1d 00 00 6e 43 12 f2 01 08 c1 f4 93 09
+0480: 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 c1 1a 12 09 00 00 00 00 00 00 00 40 11
+04a0: 80 00 00 00 00 00 00 c2 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 c3 2a 12 09 00
+04c0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 c4 35 00 00 78 43 35 00 40 79 43 3d 00 c0 7b 43 3d
+04e0: 00 00 7d 43 45 00 40 7e 43 4d 00 80 7f 43 50 ce a9 f3 ff ff ff ff ff ff 01 5d 00 00 81 43 60 01
+0500: 6a 19 0d 00 80 83 43 0d 00 20 84 43 15 00 60 85 43 15 00 00 86 43 1d 00 a0 86 43 72 19 0d 00 80
+0520: 88 43 0d 00 20 89 43 15 00 60 8a 43 15 00 00 8b 43 1d 00 a0 8b 43 7a 19 0d 00 80 8d 43 0d 00 20
+0540: 8e 43 15 00 60 8f 43 15 00 00 90 43 1d 00 a0 90 43 82 01 19 0d 00 80 92 43 0d 00 20 93 43 15 00
+0560: 60 94 43 15 00 00 95 43 1d 00 a0 95 43
+read back
+PrimShapeSnapshot
+  ProfileCurve = Byte 3
+  TextureEntry = byte[8] 032241607f9ebddc
+  ExtraParams = byte[5] 0423426180
+  PathBegin = UInt16 36
+  PathCurve = Byte 7
+  PathEnd = UInt16 50
+  PathRadiusOffset = SByte -9
+  PathRevolutions = Byte 10
+  PathScaleX = Byte 11
+  PathScaleY = Byte 12
+  PathShearX = Byte 13
+  PathShearY = Byte 14
+  PathTwist = SByte -15
+  PathTwistBegin = SByte -16
+  PCode = Byte 17
+  ProfileBegin = UInt16 120
+  ProfileEnd = UInt16 127
+  ProfileHollow = UInt16 134
+  Scale = Vector3 20.5 -40 5
+  State = Byte 22
+  ProfileShape = ProfileShape.RightTriangle
+  HollowShape = HollowShape.Triangle
+  SculptTexture = Guid 00000000-0000-4000-8000-000000000018
+  SculptType = Byte 26
+  SculptData = null
+  FlexiSoftness = Int32 -27352
+  FlexiTension = float 35.5
+  FlexiDrag = float 36.75
+  FlexiGravity = float 38
+  FlexiWind = float 39.25
+  FlexiForceX = float 40.5
+  FlexiForceY = float 41.75
+  FlexiForceZ = float 43
+  LightColor = Single[][2]
+    [0] = float 45.5
+    [1] = float 46.75
+  LightRadius = float 48
+  LightCutoff = float 49.25
+  LightIntensity = float 50.5
+  FlexiEntry = Boolean True
+  LightEntry = Boolean True
+  SculptEntry = Boolean True
+  ProjectionEntry = Boolean True
+  ProjectionTextureId = Guid 00000000-0000-4000-8000-00000000002d
+  ProjectionFOV = float 58
+  ProjectionFocus = float 59.25
+  ProjectionAmbiance = float 60.5
+  PreferredPhysicsShape = PhysicsShapeType.None
+  MediaList = MediaEntrySnapshot[][2]
+    [0] = MediaEntrySnapshot
+        AutoLoop = Boolean True
+        AutoPlay = Boolean True
+        AutoScale = Boolean True
+        AutoZoom = Boolean True
+        ControlPermissions = MediaPermission.Owner
+        Controls = MediaControls.Mini
+        CurrentURL = "value 58 é中😀"
+        EnableAlternativeImage = Boolean True
+        EnableWhiteList = Boolean True
+        Height = Int32 -61794
+        HomeURL = "value 62 é中😀"
+        InteractOnFirstClick = Boolean True
+        InteractPermissions = MediaPermission.All
+        WhiteList = String[][2]
+          [0] = "value 66 é中😀"
+          [1] = "value 67 é中😀"
+        Width = Int32 -68885
+    [1] = MediaEntrySnapshot
+        AutoLoop = Boolean True
+        AutoPlay = Boolean True
+        AutoScale = Boolean True
+        AutoZoom = Boolean True
+        ControlPermissions = MediaPermission.All
+        Controls = MediaControls.Mini
+        CurrentURL = "value 76 é中😀"
+        EnableAlternativeImage = Boolean True
+        EnableWhiteList = Boolean True
+        Height = Int32 -80028
+        HomeURL = "value 80 é中😀"
+        InteractOnFirstClick = Boolean True
+        InteractPermissions = MediaPermission.Group
+        WhiteList = String[][2]
+          [0] = "value 84 é中😀"
+          [1] = "value 85 é中😀"
+        Width = Int32 -87119
+  PathSkew = SByte -88
+  PathTaperX = SByte -89
+  PathTaperY = SByte -90
+  VertexCount = Int32 -91171
+  HighLODBytes = Int32 -92184
+  MidLODBytes = Int32 -93197
+  LowLODBytes = Int32 -94210
+  LowestLODBytes = Int32 -95223
+  RenderMaterials = RenderMaterials
+    Materials = Dictionary`2[2]
+      [00000000-0000-4000-8000-000000000061] = RenderMaterial
+          SerializableNormalID = Guid 00000000-0000-4000-8000-000000000063
+          NormalOffsetX = float 125.5
+          NormalOffsetY = float 126.75
+          NormalRepeatX = float 128
+          NormalRepeatY = float 129.25
+          NormalRotation = float 130.5
+          SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000069
+          SpecularOffsetX = float 133
+          SpecularOffsetY = float 134.25
+          SpecularRepeatX = float 135.5
+          SpecularRepeatY = float 136.75
+          SpecularRotation = float 138
+          SpecularLightColorR = Byte 112
+          SpecularLightColorG = Byte 113
+          SpecularLightColorB = Byte 114
+          SpecularLightColorA = Byte 115
+          SpecularLightExponent = Byte 116
+          EnvironmentIntensity = Byte 117
+          DiffuseAlphaMode = Byte 118
+          AlphaMaskCutoff = Byte 119
+      [00000000-0000-4000-8000-000000000077] = RenderMaterial
+          SerializableNormalID = Guid 00000000-0000-4000-8000-000000000079
+          NormalOffsetX = float 153
+          NormalOffsetY = float 154.25
+          NormalRepeatX = float 155.5
+          NormalRepeatY = float 156.75
+          NormalRotation = float 158
+          SerializableSpecularID = Guid 00000000-0000-4000-8000-00000000007f
+          SpecularOffsetX = float 160.5
+          SpecularOffsetY = float 161.75
+          SpecularRepeatX = float 163
+          SpecularRepeatY = float 164.25
+          SpecularRotation = float 165.5
+          SpecularLightColorR = Byte 134
+          SpecularLightColorG = Byte 135
+          SpecularLightColorB = Byte 136
+          SpecularLightColorA = Byte 137
+          SpecularLightExponent = Byte 138
+          EnvironmentIntensity = Byte 139
+          DiffuseAlphaMode = Byte 140
+          AlphaMaskCutoff = Byte 141
+    Overrides = List`1[0]
+written again byte[899]
+0000: 08 03 12 08 03 22 41 60 7f 9e bd dc 1a 05 04 23 42 61 80 20 24 28 07 30 32 38 f7 ff ff ff ff ff
+0020: ff ff ff 01 40 0a 48 0b 50 0c 58 0d 60 0e 68 f1 ff ff ff ff ff ff ff ff 01 70 f0 ff ff ff ff ff
+0040: ff ff ff 01 78 11 80 01 78 88 01 7f 90 01 86 01 9a 01 0f 0d 00 00 a4 41 15 00 00 20 c2 1d 00 00
+0060: a0 40 a0 01 16 a8 01 04 b0 01 30 ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 18
+0080: c0 01 1a d0 01 a8 aa fe ff ff ff ff ff ff 01 dd 01 00 00 0e 42 e5 01 00 00 13 42 ed 01 00 00 18
+00a0: 42 f5 01 00 00 1d 42 fd 01 00 00 22 42 85 02 00 00 27 42 8d 02 00 00 2c 42 95 02 00 00 36 42 95
+00c0: 02 00 00 3b 42 9d 02 00 00 40 42 a5 02 00 00 45 42 ad 02 00 00 4a 42 b0 02 01 b8 02 01 c0 02 01
+00e0: c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2d dd 02 00 00 68 42 e5 02
+0100: 00 00 6d 42 ed 02 00 00 72 42 f0 02 01 fa 02 7a 08 01 10 01 18 01 20 01 28 01 30 01 3a 12 76 61
+0120: 6c 75 65 20 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 9e 9d fc ff ff ff ff ff ff 01 5a
+0140: 12 76 61 6c 75 65 20 36 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 07 72 12 76 61 6c 75 65 20 36
+0160: 36 20 c3 a9 e4 b8 ad f0 9f 98 80 72 12 76 61 6c 75 65 20 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 78
+0180: eb e5 fb ff ff ff ff ff ff 01 fa 02 7a 08 01 10 01 18 01 20 01 28 07 30 01 3a 12 76 61 6c 75 65
+01a0: 20 37 36 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 e4 8e fb ff ff ff ff ff ff 01 5a 12 76 61
+01c0: 6c 75 65 20 38 30 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 02 72 12 76 61 6c 75 65 20 38 34 20 c3
+01e0: a9 e4 b8 ad f0 9f 98 80 72 12 76 61 6c 75 65 20 38 35 20 c3 a9 e4 b8 ad f0 9f 98 80 78 b1 d7 fa
+0200: ff ff ff ff ff ff 01 80 03 a8 ff ff ff ff ff ff ff ff 01 88 03 a7 ff ff ff ff ff ff ff ff 01 90
+0220: 03 a6 ff ff ff ff ff ff ff ff 01 98 03 dd b7 fa ff ff ff ff ff ff 01 a0 03 e8 af fa ff ff ff ff
+0240: ff ff 01 a8 03 f3 a7 fa ff ff ff ff ff ff 01 b0 03 fe 9f fa ff ff ff ff ff ff 01 b8 03 89 98 fa
+0260: ff ff ff ff ff ff 01 c2 03 98 02 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0280: 00 61 12 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 63 15 00 00 fb 42 1d 00 80
+02a0: fd 42 25 00 00 00 43 2d 00 40 01 43 35 00 80 02 43 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+02c0: 00 00 00 00 69 45 00 00 05 43 4d 00 40 06 43 55 00 80 07 43 5d 00 c0 08 43 65 00 00 0a 43 68 70
+02e0: 70 71 78 72 80 01 73 88 01 74 90 01 75 98 01 76 a0 01 77 0a 8d 01 0a 12 09 00 00 00 00 00 00 00
+0300: 40 11 80 00 00 00 00 00 00 77 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 79
+0320: 15 00 00 19 43 1d 00 40 1a 43 25 00 80 1b 43 2d 00 c0 1c 43 35 00 00 1e 43 3a 12 09 00 00 00 00
+0340: 00 00 00 40 11 80 00 00 00 00 00 00 7f 45 00 80 20 43 4d 00 c0 21 43 55 00 00 23 43 5d 00 40 24
+0360: 43 65 00 80 25 43 68 86 01 70 87 01 78 88 01 80 01 89 01 88 01 8a 01 90 01 8b 01 98 01 8c 01 a0
+0380: 01 8d 01
+=== an empty message
+read
+PrimShapeSnapshot
+  ProfileCurve = Byte 0
+  TextureEntry = null
+  ExtraParams = null
+  PathBegin = UInt16 0
+  PathCurve = Byte 0
+  PathEnd = UInt16 0
+  PathRadiusOffset = SByte 0
+  PathRevolutions = Byte 0
+  PathScaleX = Byte 0
+  PathScaleY = Byte 0
+  PathShearX = Byte 0
+  PathShearY = Byte 0
+  PathTwist = SByte 0
+  PathTwistBegin = SByte 0
+  PCode = Byte 0
+  ProfileBegin = UInt16 0
+  ProfileEnd = UInt16 0
+  ProfileHollow = UInt16 0
+  Scale = Vector3 0 0 0
+  State = Byte 0
+  ProfileShape = ProfileShape.Circle
+  HollowShape = HollowShape.Same
+  SculptTexture = Guid 00000000-0000-0000-0000-000000000000
+  SculptType = Byte 0
+  SculptData = null
+  FlexiSoftness = Int32 0
+  FlexiTension = float 0
+  FlexiDrag = float 0
+  FlexiGravity = float 0
+  FlexiWind = float 0
+  FlexiForceX = float 0
+  FlexiForceY = float 0
+  FlexiForceZ = float 0
+  LightColor = null
+  LightRadius = float 0
+  LightCutoff = float 0
+  LightIntensity = float 0
+  FlexiEntry = Boolean False
+  LightEntry = Boolean False
+  SculptEntry = Boolean False
+  ProjectionEntry = Boolean False
+  ProjectionTextureId = Guid 00000000-0000-0000-0000-000000000000
+  ProjectionFOV = float 0
+  ProjectionFocus = float 0
+  ProjectionAmbiance = float 0
+  PreferredPhysicsShape = PhysicsShapeType.Prim
+  MediaList = null
+  PathSkew = SByte 0
+  PathTaperX = SByte 0
+  PathTaperY = SByte 0
+  VertexCount = Int32 0
+  HighLODBytes = Int32 0
+  MidLODBytes = Int32 0
+  LowLODBytes = Int32 0
+  LowestLODBytes = Int32 0
+  RenderMaterials = null
+written byte[3]
+0000: 9a 01 00
+=== a full message with fields 99999 of every wire type added
+read
+PrimShapeSnapshot
+  ProfileCurve = Byte 3
+  TextureEntry = byte[8] 032241607f9ebddc
+  ExtraParams = byte[5] 0423426180
+  PathBegin = UInt16 36
+  PathCurve = Byte 7
+  PathEnd = UInt16 50
+  PathRadiusOffset = SByte -9
+  PathRevolutions = Byte 10
+  PathScaleX = Byte 11
+  PathScaleY = Byte 12
+  PathShearX = Byte 13
+  PathShearY = Byte 14
+  PathTwist = SByte -15
+  PathTwistBegin = SByte -16
+  PCode = Byte 17
+  ProfileBegin = UInt16 120
+  ProfileEnd = UInt16 127
+  ProfileHollow = UInt16 134
+  Scale = Vector3 20.5 -40 5
+  State = Byte 22
+  ProfileShape = ProfileShape.RightTriangle
+  HollowShape = HollowShape.Triangle
+  SculptTexture = Guid 00000000-0000-4000-8000-000000000018
+  SculptType = Byte 26
+  SculptData = null
+  FlexiSoftness = Int32 -27352
+  FlexiTension = float 35.5
+  FlexiDrag = float 36.75
+  FlexiGravity = float 38
+  FlexiWind = float 39.25
+  FlexiForceX = float 40.5
+  FlexiForceY = float 41.75
+  FlexiForceZ = float 43
+  LightColor = Single[][2]
+    [0] = float 45.5
+    [1] = float 46.75
+  LightRadius = float 48
+  LightCutoff = float 49.25
+  LightIntensity = float 50.5
+  FlexiEntry = Boolean True
+  LightEntry = Boolean True
+  SculptEntry = Boolean True
+  ProjectionEntry = Boolean True
+  ProjectionTextureId = Guid 00000000-0000-4000-8000-00000000002d
+  ProjectionFOV = float 58
+  ProjectionFocus = float 59.25
+  ProjectionAmbiance = float 60.5
+  PreferredPhysicsShape = PhysicsShapeType.None
+  MediaList = MediaEntrySnapshot[][2]
+    [0] = MediaEntrySnapshot
+        AutoLoop = Boolean True
+        AutoPlay = Boolean True
+        AutoScale = Boolean True
+        AutoZoom = Boolean True
+        ControlPermissions = MediaPermission.Owner
+        Controls = MediaControls.Mini
+        CurrentURL = "value 58 é中😀"
+        EnableAlternativeImage = Boolean True
+        EnableWhiteList = Boolean True
+        Height = Int32 -61794
+        HomeURL = "value 62 é中😀"
+        InteractOnFirstClick = Boolean True
+        InteractPermissions = MediaPermission.All
+        WhiteList = String[][2]
+          [0] = "value 66 é中😀"
+          [1] = "value 67 é中😀"
+        Width = Int32 -68885
+    [1] = MediaEntrySnapshot
+        AutoLoop = Boolean True
+        AutoPlay = Boolean True
+        AutoScale = Boolean True
+        AutoZoom = Boolean True
+        ControlPermissions = MediaPermission.All
+        Controls = MediaControls.Mini
+        CurrentURL = "value 76 é中😀"
+        EnableAlternativeImage = Boolean True
+        EnableWhiteList = Boolean True
+        Height = Int32 -80028
+        HomeURL = "value 80 é中😀"
+        InteractOnFirstClick = Boolean True
+        InteractPermissions = MediaPermission.Group
+        WhiteList = String[][2]
+          [0] = "value 84 é中😀"
+          [1] = "value 85 é中😀"
+        Width = Int32 -87119
+  PathSkew = SByte -88
+  PathTaperX = SByte -89
+  PathTaperY = SByte -90
+  VertexCount = Int32 -91171
+  HighLODBytes = Int32 -92184
+  MidLODBytes = Int32 -93197
+  LowLODBytes = Int32 -94210
+  LowestLODBytes = Int32 -95223
+  RenderMaterials = RenderMaterials
+    Materials = Dictionary`2[2]
+      [00000000-0000-4000-8000-000000000061] = RenderMaterial
+          SerializableNormalID = Guid 00000000-0000-4000-8000-000000000063
+          NormalOffsetX = float 125.5
+          NormalOffsetY = float 126.75
+          NormalRepeatX = float 128
+          NormalRepeatY = float 129.25
+          NormalRotation = float 130.5
+          SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000069
+          SpecularOffsetX = float 133
+          SpecularOffsetY = float 134.25
+          SpecularRepeatX = float 135.5
+          SpecularRepeatY = float 136.75
+          SpecularRotation = float 138
+          SpecularLightColorR = Byte 112
+          SpecularLightColorG = Byte 113
+          SpecularLightColorB = Byte 114
+          SpecularLightColorA = Byte 115
+          SpecularLightExponent = Byte 116
+          EnvironmentIntensity = Byte 117
+          DiffuseAlphaMode = Byte 118
+          AlphaMaskCutoff = Byte 119
+      [00000000-0000-4000-8000-000000000077] = RenderMaterial
+          SerializableNormalID = Guid 00000000-0000-4000-8000-000000000079
+          NormalOffsetX = float 153
+          NormalOffsetY = float 154.25
+          NormalRepeatX = float 155.5
+          NormalRepeatY = float 156.75
+          NormalRotation = float 158
+          SerializableSpecularID = Guid 00000000-0000-4000-8000-00000000007f
+          SpecularOffsetX = float 160.5
+          SpecularOffsetY = float 161.75
+          SpecularRepeatX = float 163
+          SpecularRepeatY = float 164.25
+          SpecularRotation = float 165.5
+          SpecularLightColorR = Byte 134
+          SpecularLightColorG = Byte 135
+          SpecularLightColorB = Byte 136
+          SpecularLightColorA = Byte 137
+          SpecularLightExponent = Byte 138
+          EnvironmentIntensity = Byte 139
+          DiffuseAlphaMode = Byte 140
+          AlphaMaskCutoff = Byte 141
+    Overrides = List`1[0]
+written byte[899]
+0000: 08 03 12 08 03 22 41 60 7f 9e bd dc 1a 05 04 23 42 61 80 20 24 28 07 30 32 38 f7 ff ff ff ff ff
+0020: ff ff ff 01 40 0a 48 0b 50 0c 58 0d 60 0e 68 f1 ff ff ff ff ff ff ff ff 01 70 f0 ff ff ff ff ff
+0040: ff ff ff 01 78 11 80 01 78 88 01 7f 90 01 86 01 9a 01 0f 0d 00 00 a4 41 15 00 00 20 c2 1d 00 00
+0060: a0 40 a0 01 16 a8 01 04 b0 01 30 ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 18
+0080: c0 01 1a d0 01 a8 aa fe ff ff ff ff ff ff 01 dd 01 00 00 0e 42 e5 01 00 00 13 42 ed 01 00 00 18
+00a0: 42 f5 01 00 00 1d 42 fd 01 00 00 22 42 85 02 00 00 27 42 8d 02 00 00 2c 42 95 02 00 00 36 42 95
+00c0: 02 00 00 3b 42 9d 02 00 00 40 42 a5 02 00 00 45 42 ad 02 00 00 4a 42 b0 02 01 b8 02 01 c0 02 01
+00e0: c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2d dd 02 00 00 68 42 e5 02
+0100: 00 00 6d 42 ed 02 00 00 72 42 f0 02 01 fa 02 7a 08 01 10 01 18 01 20 01 28 01 30 01 3a 12 76 61
+0120: 6c 75 65 20 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 9e 9d fc ff ff ff ff ff ff 01 5a
+0140: 12 76 61 6c 75 65 20 36 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 07 72 12 76 61 6c 75 65 20 36
+0160: 36 20 c3 a9 e4 b8 ad f0 9f 98 80 72 12 76 61 6c 75 65 20 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 78
+0180: eb e5 fb ff ff ff ff ff ff 01 fa 02 7a 08 01 10 01 18 01 20 01 28 07 30 01 3a 12 76 61 6c 75 65
+01a0: 20 37 36 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 e4 8e fb ff ff ff ff ff ff 01 5a 12 76 61
+01c0: 6c 75 65 20 38 30 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 02 72 12 76 61 6c 75 65 20 38 34 20 c3
+01e0: a9 e4 b8 ad f0 9f 98 80 72 12 76 61 6c 75 65 20 38 35 20 c3 a9 e4 b8 ad f0 9f 98 80 78 b1 d7 fa
+0200: ff ff ff ff ff ff 01 80 03 a8 ff ff ff ff ff ff ff ff 01 88 03 a7 ff ff ff ff ff ff ff ff 01 90
+0220: 03 a6 ff ff ff ff ff ff ff ff 01 98 03 dd b7 fa ff ff ff ff ff ff 01 a0 03 e8 af fa ff ff ff ff
+0240: ff ff 01 a8 03 f3 a7 fa ff ff ff ff ff ff 01 b0 03 fe 9f fa ff ff ff ff ff ff 01 b8 03 89 98 fa
+0260: ff ff ff ff ff ff 01 c2 03 98 02 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0280: 00 61 12 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 63 15 00 00 fb 42 1d 00 80
+02a0: fd 42 25 00 00 00 43 2d 00 40 01 43 35 00 80 02 43 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+02c0: 00 00 00 00 69 45 00 00 05 43 4d 00 40 06 43 55 00 80 07 43 5d 00 c0 08 43 65 00 00 0a 43 68 70
+02e0: 70 71 78 72 80 01 73 88 01 74 90 01 75 98 01 76 a0 01 77 0a 8d 01 0a 12 09 00 00 00 00 00 00 00
+0300: 40 11 80 00 00 00 00 00 00 77 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 79
+0320: 15 00 00 19 43 1d 00 40 1a 43 25 00 80 1b 43 2d 00 c0 1c 43 35 00 00 1e 43 3a 12 09 00 00 00 00
+0340: 00 00 00 40 11 80 00 00 00 00 00 00 7f 45 00 80 20 43 4d 00 c0 21 43 55 00 00 23 43 5d 00 40 24
+0360: 43 65 00 80 25 43 68 86 01 70 87 01 78 88 01 80 01 89 01 88 01 8a 01 90 01 8b 01 98 01 8c 01 a0
+0380: 01 8d 01
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

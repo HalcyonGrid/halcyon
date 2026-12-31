@@ -22,6 +22,9 @@ namespace Halcyon.AdminApi.Operations
 
         /// <summary>An alert reaches every agent: the spam route.</summary>
         Announce,
+
+        /// <summary>The password check of a website's account jobs: the guessing route, with a budget of its own (ADR 0052 point 3).</summary>
+        Authenticate,
     }
 
     /// <summary>
@@ -47,6 +50,12 @@ namespace Halcyon.AdminApi.Operations
 
         public string Location { get; private init; }
 
+        /// <summary>The filter and counts a bulk operation puts on its audit line (<c>key=value</c> words, see <see cref="AdminAudit"/>); null for every other.</summary>
+        public string AuditDetail { get; private init; }
+
+        /// <summary>The id of a second account the operation acted on, which only the operation learns (<c>subject &lt;id&gt;</c> of the audit line when the operation's own <see cref="OperationSpec.Subject"/> is none): the partner an end of a partnership found.</summary>
+        public Guid? AuditSubject { get; private init; }
+
         /// <summary>Runs after the answer has been sent and the idempotency record written: where a process stops itself (so the caller is answered, and a retry replays).</summary>
         public Action AfterResponse { get; private init; }
 
@@ -55,9 +64,9 @@ namespace Halcyon.AdminApi.Operations
             get { return Status >= 200 && Status < 300; }
         }
 
-        public static OperationOutcome Ok(object body, Action afterResponse = null)
+        public static OperationOutcome Ok(object body, Action afterResponse = null, string auditDetail = null, Guid? auditSubject = null)
         {
-            return new OperationOutcome { Status = StatusCodes.Status200OK, Body = body, AfterResponse = afterResponse };
+            return new OperationOutcome { Status = StatusCodes.Status200OK, Body = body, AfterResponse = afterResponse, AuditDetail = auditDetail, AuditSubject = auditSubject };
         }
 
         /// <summary><c>202 Accepted</c> with <c>Location: /v1/jobs/{id}</c> and the job's summary.</summary>
@@ -137,6 +146,7 @@ namespace Halcyon.AdminApi.Operations
                 case RateClass.Read: return m_settings.RateLimitReadPerMinute;
                 case RateClass.Write: return m_settings.RateLimitWritePerMinute;
                 case RateClass.Destructive: return m_settings.RateLimitDestructivePerMinute;
+                case RateClass.Authenticate: return m_settings.RateLimitAuthenticatePerMinute;
                 default: return m_settings.RateLimitAnnouncePerMinute;
             }
         }
@@ -232,7 +242,7 @@ namespace Halcyon.AdminApi.Operations
                     }
                 }
 
-                Audit(principal, spec, outcome.Succeeded ? AuditOutcome.Ok : AuditOutcome.Refused, outcome.JobId);
+                Audit(principal, spec, outcome.Succeeded ? AuditOutcome.Ok : AuditOutcome.Refused, outcome.JobId, outcome.AuditDetail, outcome.AuditSubject);
                 if (!recorded && outcome.Succeeded)
                     context.Response.Headers[RecordHeader] = "not-stored";
                 return Answer(context, outcome.Status, json, outcome.Location, outcome.AfterResponse);
@@ -248,22 +258,31 @@ namespace Halcyon.AdminApi.Operations
         /// A read: counted against the <see cref="RateClass.Read"/> limit of the administrator (429 past it), and nothing else (reads are not audited: they
         /// change nothing, and a poll every few seconds would drown the audit line of an operation).
         /// </summary>
-        public async Task<IResult> ReadAsync(HttpContext context, Func<Task<IResult>> read)
+        public Task<IResult> ReadAsync(HttpContext context, Func<Task<IResult>> read)
+        {
+            return CountedAsync(context, RateClass.Read, read);
+        }
+
+        /// <summary>
+        /// A route that is counted against a rate class and is neither an operation nor audited by this path (<see cref="ReadAsync"/>; the password check, which writes its own audit line with the outcomes of its own and ignores the
+        /// <c>Idempotency-Key</c>): 429 with <c>Retry-After</c> past the limit of <paramref name="rate"/>, the API's usual 503 while the store that holds the counts is away, otherwise <paramref name="work"/>.
+        /// </summary>
+        public async Task<IResult> CountedAsync(HttpContext context, RateClass rate, Func<Task<IResult>> work)
         {
             PrincipalDocument principal = context.Principal();
             if (principal == null)
-                throw new InvalidOperationException("A read route needs a token (RequireScope).");
+                throw new InvalidOperationException("A counted route needs a token (RequireScope).");
 
             try
             {
-                (bool allowed, TimeSpan retryAfter) = await Count(principal, RateClass.Read);
+                (bool allowed, TimeSpan retryAfter) = await Count(principal, rate);
                 if (!allowed)
                 {
                     context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                     return OperationErrors.Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many requests of this kind; try again after the time in Retry-After.");
                 }
 
-                return await read();
+                return await work();
             }
             catch (Exception e) when (IsStoreFailure(e))
             {
@@ -271,9 +290,9 @@ namespace Halcyon.AdminApi.Operations
             }
         }
 
-        private static void Audit(PrincipalDocument principal, OperationSpec spec, AuditOutcome outcome, string jobId = null)
+        private static void Audit(PrincipalDocument principal, OperationSpec spec, AuditOutcome outcome, string jobId = null, string detail = null, Guid? subject = null)
         {
-            AdminAudit.Write(principal, spec.Op, spec.Target, outcome, jobId, file: spec.File, subject: spec.Subject);
+            AdminAudit.Write(principal, spec.Op, spec.Target, outcome, jobId, file: spec.File, subject: spec.Subject ?? subject, detail: detail);
         }
 
         private static bool IsStoreFailure(Exception e)

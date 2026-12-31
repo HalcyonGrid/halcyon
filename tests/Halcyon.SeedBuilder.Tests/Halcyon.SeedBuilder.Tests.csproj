@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The seed world of the Compose test grid (handoff brief 32): the builder's archives are built here and loaded into a scene, the land is
+    The seed world of the Compose test grid: the builder's archives are built here and loaded into a scene, the land is
     checked along the seam, the scripts are compiled. No containers needed; the grid itself is checked by tests/Halcyon.ContainerTests.
   -->
   <PropertyGroup>
@@ -26,6 +26,8 @@
   <!-- Removes the temporary directories the shared scene helpers made (TestTemp) when the assembly's tests are done. -->
   <ItemGroup>
     <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />
+    <!-- The frame and the lanes of the crossing harness's earlier neighbours, checked against the world's objects and land. -->
+    <Compile Include="../Halcyon.ViewerTests/CrossingPrevious.cs" Link="Shared/CrossingPrevious.cs" />
   </ItemGroup>
 
 </Project>

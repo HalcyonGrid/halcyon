@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The part of <see cref="MySQLNameStore"/> that is a decision and not SQL (handoff brief 62, part B review): the keys of one name are written in one canonical order whatever order they were given in, so two
+    /// The part of <see cref="MySQLNameStore"/> that is a decision and not SQL (part B review): the keys of one name are written in one canonical order whatever order they were given in, so two
     /// statements over the same rows cannot lock them against each other. The statements themselves, and concurrent claims, are <c>NameStoreTests</c> in the integration tests.
     /// </summary>
     [TestFixture]

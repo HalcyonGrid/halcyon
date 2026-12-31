@@ -8,7 +8,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The layouts of a group notice's binary bucket (brief 33, stage 2): the viewer's, the stored one in both of its
+    /// The layouts of a group notice's binary bucket: the viewer's, the stored one in both of its
     /// layouts, the one in the IM a viewer receives and the offline wrapper. No scene, no database.
     /// </summary>
     [TestFixture]
@@ -49,7 +49,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCase(null)]
         public void AnAttachmentWithAnEmptyOrNullNameStaysAnAttachmentWithAnEmptyName(string name)
         {
-            // Review of brief 33, finding 2: StringToBytes of "" or null gives no bytes, so the stored bucket was 52
+            // StringToBytes of "" or null gives no bytes, so the stored bucket was 52
             // bytes and the reader took it for the old layout with the name read out of the sign and the notice id.
             byte[] stored = GroupNoticeBuckets.FormatStored(true, 7, Group, Item, Notice, name);
 
@@ -97,7 +97,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AWrittenNameKeepsTheNulTheWriterAppendsButTheReaderRemovesIt()
         {
-            // Hypothesis 2 of brief 33: LibreMetaverse's StringToBytes appends a NUL and BytesToString keeps it.
+            // LibreMetaverse's StringToBytes appends a NUL and BytesToString keeps it.
             byte[] stored = GroupNoticeBuckets.FormatStored(true, 7, Group, Item, Notice, "abc");
 
             Assert.That(stored[stored.Length - 1], Is.EqualTo((byte)0));
@@ -228,7 +228,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AnOfflineBucketOfAGroupNoticeIsLongerThanFortyFiveBase64Characters()
         {
-            // The arithmetic of brief 33: with no attachment at all, 40 bytes, 56 characters, which varchar(45) refused.
+            // The arithmetic: with no attachment at all, 40 bytes, 56 characters, which varchar(45) refused.
             byte[] wrapped = GroupNoticeBuckets.WrapOffline(Notice, GroupNoticeBuckets.FormatForIM(false, 0, Group, string.Empty));
 
             Assert.That(wrapped, Has.Length.EqualTo(40));
@@ -246,7 +246,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void TheBucketLibreMetaverseSendsIsReadAndHasNoHeaderLine()
         {
             // The real bytes of a library client's notice (GroupNotice.SerializeAttachment): LLSD XML from "<llsd>", no
-            // header, no NUL. The code before brief 33 cut the first 14 characters off every attachment bucket, which for
+            // header, no NUL. Cutting the first 14 characters off an attachment bucket, which for
             // these bytes leaves "ey>item_id</key>..." and throws.
             var notice = new GroupNotice { Subject = "s", Message = "m", OwnerID = Owner, AttachmentID = Item };
             byte[] bucket = notice.SerializeAttachment();
@@ -260,8 +260,8 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheBucketLibreMetaverseSendsForNoAttachmentIsEmptyAndMeansNoAttachment()
         {
-            // Brief 33 expected "empty" to be a failure; the library sends it for a notice with nothing attached
-            // (see GroupNotice.SerializeAttachment), and the code before this change threw on it.
+            // "Empty" is not a failure: the library sends it for a notice with nothing attached
+            // (see GroupNotice.SerializeAttachment).
             byte[] bucket = new GroupNotice { Subject = "s", Message = "m" }.SerializeAttachment();
             Assert.That(bucket, Is.Empty);
 
@@ -326,7 +326,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Enumerable.Range(0, 300).Select(i => (byte)(i * 7)).ToArray(),                                     // noise
         };
 
-        // ---- a DOCTYPE (review of brief 33, finding 9) ---------------------------------------------------------
+        // ---- a DOCTYPE ---------------------------------------------------------
 
         [Test]
         public void ADoctypeBeforeAMapWithBothIdsIsIgnoredAndTheAttachmentIsRead()
@@ -384,7 +384,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void TheFixedFourteenCharacterCutOfTheOldCodeFailsOnTheLibraryBucket()
         {
             // What OnInstantMessage did before: Utils.BytesToString(bucket).Remove(0, 14).Trim() then LLSD. Kept here as the
-            // evidence for hypothesis 1 of brief 33; the module no longer does this.
+            // what the module does not do.
             byte[] bucket = new GroupNotice { Subject = "s", Message = "m", OwnerID = Owner, AttachmentID = Item }.SerializeAttachment();
             string cut = Utils.BytesToString(bucket).Remove(0, 14).Trim();
 

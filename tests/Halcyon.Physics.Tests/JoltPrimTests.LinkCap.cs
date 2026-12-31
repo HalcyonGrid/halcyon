@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 85 item 3: the 256-hull cap keeps its behaviour (a child linked past it stays in the link set and out of the body; making 257 boxes physical at once is refused whole; a stored physical object
+    /// The 256-hull cap keeps its behaviour (a child linked past it stays in the link set and out of the body; making 257 boxes physical at once is refused whole; a stored physical object
     /// over the cap rezzes with its first 256 hulls) and says so differently: one warning for a link, however many of its children were left out, and a warning that counts them. What a whole refusal
     /// says is as it was.
     /// </summary>

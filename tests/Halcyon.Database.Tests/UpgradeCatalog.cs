@@ -9,7 +9,7 @@ namespace Halcyon.Database.Tests
 {
     /// <summary>
     /// The upgrade scripts as the checks see them: the embedded scripts of both series, the line of each major from <c>database/upgrades/majors.toml</c>
-    /// (read from the repository, which is where the coordinator edits it), and for each script the tables and views that existed before it.
+    /// (read from the repository), and for each script the tables and views that existed before it.
     /// </summary>
     public static class UpgradeCatalog
     {

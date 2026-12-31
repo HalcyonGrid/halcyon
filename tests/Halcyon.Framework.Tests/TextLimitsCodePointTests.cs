@@ -8,7 +8,7 @@ namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// <c>TextLimits.TruncateCodePoints</c>: the limit of an object's name (63) and description (127) is in code points, not UTF-8 bytes as Second Life's is and not UTF-16 units as it was
-    /// (brief 70, decision 3; <c>docs/unicode.md</c>, "Where Halcyon differs on purpose").
+    /// (decision 3, <c>docs/unicode.md</c>, "Where Halcyon differs on purpose").
     /// </summary>
     [TestFixture]
     public class TextLimitsCodePointTests

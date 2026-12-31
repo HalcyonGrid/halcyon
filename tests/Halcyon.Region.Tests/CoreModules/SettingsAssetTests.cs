@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What a settings asset is held to before it is stored (handoff brief 16): the size, the nesting and the format are measured on the bytes before any parser runs, the
+    /// What a settings asset is held to before it is stored: the size, the nesting and the format are measured on the bytes before any parser runs, the
     /// document must be a sky, a water or a day cycle with the keys a viewer reads, numbers are clamped as the viewers clamp them, and nothing that is not finite is let in.
     /// </summary>
     [TestFixture]

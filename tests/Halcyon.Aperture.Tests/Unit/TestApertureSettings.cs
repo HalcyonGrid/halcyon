@@ -100,6 +100,61 @@ Username = ""x""
 		}
 
 		[Test]
+		public void TestSendLimitIsOffByDefault() {
+			var settings = Read(@"
+[Server]
+AdminToken = ""secret""
+[AssetsRead]
+CachePath = ""somewhere""
+");
+
+			Assert.AreEqual(0, settings.Options.MaxSendBytesPerSecond);
+			Assert.AreEqual(0, settings.Problems().Count());
+		}
+
+		[TestCase("625000", 625000)]
+		[TestCase("0", 0)]
+		[TestCase("\"125000000\"", 125000000)] // the environment layer gives every value as text
+		public void TestSendLimitIsRead(string value, long expected) {
+			var settings = Read($@"
+[Server]
+AdminToken = ""secret""
+MaxSendBytesPerSecond = {value}
+[AssetsRead]
+CachePath = ""somewhere""
+");
+
+			Assert.AreEqual(expected, settings.Options.MaxSendBytesPerSecond);
+			Assert.AreEqual(0, settings.Problems().Count());
+		}
+
+		[TestCase("-1")]
+		[TestCase("1.5")]
+		[TestCase("\"fast\"")]
+		[TestCase("\"\"")]
+		[TestCase("\"99999999999999999999\"")]
+		public void TestBadSendLimitIsAStartUpProblem(string value) {
+			var settings = Read($@"
+[Server]
+AdminToken = ""secret""
+MaxSendBytesPerSecond = {value}
+[AssetsRead]
+CachePath = ""somewhere""
+");
+
+			var problems = settings.Problems().ToList();
+			Assert.AreEqual(1, problems.Count, string.Join(" | ", problems));
+			StringAssert.Contains("MaxSendBytesPerSecond", problems[0]);
+		}
+
+		[Test]
+		public void TestServerRefusesANegativeSendLimit() {
+			var options = new ApertureOptions { AdminToken = "t", MaxSendBytesPerSecond = -1 };
+
+			Assert.Throws<ArgumentOutOfRangeException>(() => new ApertureServer(options, null, "127.0.0.1", 0));
+		}
+
+		[Test]
 		public void TestCachePathAloneIsEnoughToServeFrom() {
 			var settings = Read(@"
 [Server]

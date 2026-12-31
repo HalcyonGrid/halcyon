@@ -19,7 +19,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
-    /// The capabilities <c>AttachmentResources</c> and <c>LandResources</c> (handoff brief 20 session C item 6, <c>docs/estate-capabilities.md</c>): the lists behind the viewer's "My Scripts" panel, the
+    /// The capabilities <c>AttachmentResources</c> and <c>LandResources</c> (<c>docs/estate-capabilities.md</c>): the lists behind the viewer's "My Scripts" panel, the
     /// "Wearing" panel's temporary attachments and the land's "Script Limits" floater. <b>Halcyon answers what it knows and nothing it does not</b>: which attachments the agent wears, and which scripted
     /// objects stand on a parcel (with their names, owners and positions), but no memory or URL numbers (the script engine can report a script's memory only through a scheduler request that waits
     /// up to ten seconds, which a list of objects cannot afford) and no summary: a field Halcyon has no number for is left out (the viewer reads a missing one as zero, so each row shows 0 KB and 0 URLs and the totals line is blank: <c>docs/estate-capabilities.md</c> says so).

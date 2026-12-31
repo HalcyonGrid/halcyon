@@ -4,7 +4,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The animations running on one prim of an animated object (handoff brief 15 session 2). Each prim keeps its own list, as Second Life does (the LSL wiki: "started, stopped and tracked
+    /// The animations running on one prim of an animated object. Each prim keeps its own list, as Second Life does (the LSL wiki: "started, stopped and tracked
     /// independently in each prim") and as the viewer reads it: an <c>ObjectAnimation</c> message names one prim and carries that prim's whole list, and the viewer joins the lists of
     /// the linkset. Not stored: a region restart or a copy starts a prim with none.
     /// </summary>

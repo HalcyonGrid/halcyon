@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// TCP keep-alive on the XMPP stream's socket (brief 41 review fix 1): with the ping off by default nothing else notices a half-open connection (a silent network cut: the server's side keeps
+    /// TCP keep-alive on the XMPP stream's socket: with the ping off by default nothing else notices a half-open connection (a silent network cut: the server's side keeps
     /// the connection and routes about half the phone's stanzas into it). Keep-alive probes make the kernel give the connection up after the keep-alive time plus interval times retries
     /// (30 + 10 x 3 = 60 seconds), and on Linux the user timeout (the same 60 seconds) covers data sent and never acknowledged. The options are read back from a real socket.
     /// </summary>

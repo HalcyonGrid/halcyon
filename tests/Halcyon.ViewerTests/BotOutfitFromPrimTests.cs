@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A bot that wears an attachment taken from the asset an outfit stores for it (brief 23 item 6; HalcyonGrid/phlox#9),
+    /// A bot that wears an attachment taken from the asset an outfit stores for it (HalcyonGrid/phlox#9),
     /// in a real region: the rez path that has no inventory item in the owner's inventory to look up (it makes a transient
     /// one from the asset), the permission-sensitive part of the feature.
     ///

@@ -1,0 +1,7 @@
+method: "remove_user_friend"
+params: 1
+Hashtable[2]
+  "friendID":
+    String "66666666-7777-4888-9999-aaaaaaaaaaaa"
+  "ownerID":
+    String "11111111-2222-4333-8444-555555555555"

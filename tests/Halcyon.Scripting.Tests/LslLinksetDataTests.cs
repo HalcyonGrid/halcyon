@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The linkset data functions, event and constants of handoff brief 105 batch S2-1 (ADR scripting/0003 points 5, 7, 8 and 13), through the real compiler and VM: each function's rule and return code,
+    /// The linkset data functions, event and constants (ADR scripting/0003 points 5, 7, 8 and 13), through the real compiler and VM: each function's rule and return code,
     /// each event with its arguments and who receives it, the patterns, the limits, persistence across a script's reset and replacement, and that a script reaches only its own linkset's store.
     /// </summary>
     [TestFixture]

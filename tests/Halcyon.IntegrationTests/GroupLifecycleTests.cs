@@ -14,7 +14,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Who may do what in a group, and for how long (brief 38 stage 3), against MySQL with the groups module driven through its own
+    /// Who may do what in a group, and for how long, against MySQL with the groups module driven through its own
     /// handlers: the notice list and the role lists are for members, a role change is pushed to the members in this process, an
     /// invitation expires, a notice may be given a life, and the checks that a role's powers and its owners stand behind. Alice
     /// founds each group (she is in the Owners role), Bob is a plain member, Carol is not in the group, Dave is a member whose
@@ -795,7 +795,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AGroupNamedWithAnInvisibleJoinerInsideAWordIsTheSameNameAsWithoutAndIsRefused()
         {
-            // Review F1: "Adm" + zero width joiner + "ins" looks like "Admins"; it must not be a second group with that look.
+            // "Adm" + zero width joiner + "ins" looks like "Admins"; it must not be a second group with that look.
             string tag = Guid.NewGuid().ToString("N").Substring(0, 8);
             string plain = "Admins" + tag;
             string joined = "Adm\u200Dins" + tag;

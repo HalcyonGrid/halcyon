@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The bridge's wire contract (brief 41 stage 1 item 4; ADR 0029 point 5). The host's health, token (with a rotation), path and exempt-route contracts against the real
+    /// The bridge's wire contract (ADR 0029 point 5). The host's health, token (with a rotation), path and exempt-route contracts against the real
     /// service are inherited from <see cref="ServiceContractTests{TSettings}"/>, including the host's probes of the two self-authenticated routes: a wrong secret gets the host's
     /// 401 byte for byte whatever the body is, so the credential is checked before the body is read. What is here is the service's own: its two operator routes pinned by golden
     /// files, the two offline routes' answers, and that the secret reaches no log. The service runs in process over a fake database and a fake grid; there is no XMPP stream

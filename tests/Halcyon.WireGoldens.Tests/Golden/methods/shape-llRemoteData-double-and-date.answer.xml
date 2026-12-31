@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>Big</name>
+                        <value>
+                            <i4>2147483647</i4>
+                        </value>
+                    </member>
+                    <member>
+                        <name>Value</name>
+                        <value>
+                            <double>1.5</double>
+                        </value>
+                    </member>
+                    <member>
+                        <name>When</name>
+                        <value>
+                            <dateTime.iso8601>20240309T07:05:03</dateTime.iso8601>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

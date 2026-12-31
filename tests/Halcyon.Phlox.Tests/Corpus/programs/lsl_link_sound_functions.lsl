@@ -1,4 +1,4 @@
-// The link sound functions, the sound master and slaves, the limited trigger, the SOUND_* constants and PRIM_COLLISION_SOUND (brief 105 batch S1-1), each used once: the table indexes llLinkPlaySound to llLinkAdjustSoundVolume (590 to 594) and the constants' values are part of the compiled script. The four functions that were in the table already keep their indexes (88 to 90 and 212).
+// The link sound functions, the sound master and slaves, the limited trigger, the SOUND_* constants and PRIM_COLLISION_SOUND, each used once: the table indexes llLinkPlaySound to llLinkAdjustSoundVolume (590 to 594) and the constants' values are part of the compiled script. The four functions that were in the table already keep their indexes (88 to 90 and 212).
 list gList;
 integer gInt;
 

@@ -42,6 +42,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using JoltPrim = Halcyon.Physics.JoltPrim;
+using JoltCharacter = Halcyon.Physics.JoltCharacter;
 
 namespace Halcyon.Region.Framework.Scenes
 {
@@ -189,7 +190,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public Dictionary<UUID, string> m_savedScriptState = null;
 
-        // The linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): the group's, kept with its root wherever a form is per prim.
+        // The linkset's key-value store (ADR scripting/0003): the group's, kept with its root wherever a form is per prim.
         private LinksetData m_linksetData = new LinksetData();
 
         private SoundRateLimit m_soundRate;
@@ -200,7 +201,7 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_soundRate ?? Interlocked.CompareExchange(ref m_soundRate, new SoundRateLimit(), null) ?? m_soundRate; }
         }
 
-        // How the group was rezzed (handoff brief 105 batch S1-4): the key of the object or avatar that rezzed it and the start string a script gave it. Held per group (the root's), stored with it.
+        // How the group was rezzed: the key of the object or avatar that rezzed it and the start string a script gave it. Held per group (the root's), stored with it.
         private UUID m_rezzerId = UUID.Zero;
         private string m_startString = string.Empty;
 
@@ -246,6 +247,12 @@ namespace Halcyon.Region.Framework.Scenes
             return Interlocked.Decrement(ref m_avatarsToExpect);
         }
 
+        /// <summary>A rider counted down at the acceptance of its ride whose hold a cancel undid (ADR 0048 point 3) is on its way again.</summary>
+        public int RidingAvatarExpectedAgain()
+        {
+            return Interlocked.Increment(ref m_avatarsToExpect);
+        }
+
         /// <summary>
         /// Is this group on it's way to another sim?
         /// </summary>
@@ -259,7 +266,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The milliseconds since <see cref="StartTransit"/> stopped this group's physics, or null when it is not in transit. The sender of a crossing puts this in the object's message, so that the region
-        /// entered can count the whole time the object was not simulated without a clock that agrees between regions (handoff brief 63c-0; reading it for the interpolation is stage 63c-4).
+        /// entered can count the whole time the object was not simulated without a clock that agrees between regions.
         /// </summary>
         public double? MillisecondsInTransit
         {
@@ -268,6 +275,48 @@ namespace Halcyon.Region.Framework.Scenes
                 long started = Interlocked.Read(ref m_transitStartedTimestamp);
                 return started == 0 ? (double?)null : System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             }
+        }
+
+        private volatile IReadOnlyList<StandingRider> m_ridersAlong = System.Array.Empty<StandingRider>();
+
+        /// <summary>The standing riders that cross with this group (taken at <see cref="StartTransit(IReadOnlyList{StandingRider})"/>).</summary>
+        public IReadOnlyList<StandingRider> RidersAlong
+        {
+            get { return m_ridersAlong; }
+        }
+
+        /// <summary>
+        /// Starts the transit and suspends the standing riders in the same physics command as the group (ADR 0050 point 6 item 3): nobody stands for a moment on a deck that has gone, and nothing walks on a ride that is
+        /// suspended. The riders are recorded here, before anything is suspended; each avatar's own border check returns until its part of the crossing is over (<see cref="EndTransit"/>, or its transit ending).
+        /// </summary>
+        public bool StartTransit(IReadOnlyList<StandingRider> riders)
+        {
+            if (riders == null || riders.Count == 0)
+                return StartTransit();
+
+            if (Interlocked.CompareExchange(ref m_InTransition, 1, 0) != 0)
+                return false;
+
+            Interlocked.Exchange(ref m_transitStartedTimestamp, System.Diagnostics.Stopwatch.GetTimestamp());
+            m_ridersAlong = riders;
+            List<JoltCharacter> characters = new List<JoltCharacter>(riders.Count);
+            long suspendedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            foreach (StandingRider rider in riders)
+            {
+                rider.SuspendedAt = suspendedAt;
+                rider.Presence.BeginRideAlong(rider);
+                characters.Add(rider.Character);
+            }
+
+            JoltPrim physActor = this.RootPart.PhysActor;
+            if (physActor != null)
+                physActor.Suspend(characters);
+            else
+                foreach (JoltCharacter character in characters)
+                    character.Suspend();
+
+            m_scene.EventManager.TriggerOnGroupBeginInTransit(this);
+            return true;
         }
 
         public bool StartTransit()
@@ -293,14 +342,34 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (Interlocked.CompareExchange(ref m_InTransition, 0, 1) == 1)
             {
+                IReadOnlyList<StandingRider> riders = m_ridersAlong;
+                m_ridersAlong = System.Array.Empty<StandingRider>();
+
                 if (!transitSuccess)    //this object failed to cross. restore physics
                 {
                     JoltPrim physActor = this.RootPart.PhysActor;
                     if (physActor != null)
                     {
-                        physActor.Resume(false, null);
+                        // the riders that were suspended with it are resumed in the same command, and their own border rule applies again
+                        List<JoltCharacter> characters = new List<JoltCharacter>();
+                        foreach (StandingRider rider in riders)
+                            if (rider.Character != null && !rider.IsLetGo)   // one that was let go has been resumed, or is another transit's
+                                characters.Add(rider.Character);
+                        if (characters.Count > 0)
+                            physActor.Resume(characters);
+                        else
+                            physActor.Resume(false, null);
+                    }
+                    else
+                    {
+                        foreach (StandingRider rider in riders)
+                            if (!rider.IsLetGo)
+                                rider.Character?.Resume(false, null);
                     }
                 }
+
+                foreach (StandingRider rider in riders)
+                    rider.Presence.EndRideAlong(rider);
 
                 m_scene.EventManager.TriggerOnGroupEndInTransit(this, transitSuccess);
 
@@ -350,8 +419,65 @@ namespace Halcyon.Region.Framework.Scenes
                     ((m_aggregateScriptEvents & ScriptEvents.collision_end) != 0) ||
                     ((m_aggregateScriptEvents & ScriptEvents.land_collision) != 0) ||
                     ((m_aggregateScriptEvents & ScriptEvents.land_collision_start) != 0) ||
-                    ((m_aggregateScriptEvents & ScriptEvents.land_collision_end) != 0);
+                    ((m_aggregateScriptEvents & ScriptEvents.land_collision_end) != 0) ||
+                    WantsDamageCollisions;
             }
+        }
+
+        /// <summary>Whether the region needs this object's collision events for damage (ADR scripting/0010 point 9): a prim of it has damage to deliver, a handler for <c>on_damage</c> or <c>final_damage</c>, or the root's rez flag says it dies on a collision.</summary>
+        internal bool WantsDamageCollisions
+        {
+            get
+            {
+                if ((m_aggregateScriptEvents & (ScriptEvents.on_damage | ScriptEvents.final_damage)) != 0)
+                    return true;
+
+                if (m_rootPart != null && m_rootPart.DieOnCollide)
+                    return true;
+
+                return HasDamagePrim;
+            }
+        }
+
+        /// <summary>Whether any prim of the object has a damage that is not 0: what it delivers when it touches, and the reason it takes no impact damage of its own. An object that damage is barred from has none, whatever it stored.</summary>
+        internal bool HasDamagePrim
+        {
+            get
+            {
+                if (m_rootPart != null && m_rootPart.DamageBarred)
+                    return false;
+
+                bool found = false;
+                ForEachPart(part =>
+                {
+                    if (part.Damage != 0f)
+                        found = true;
+                });
+                return found;
+            }
+        }
+
+        private int m_damageDeliveryClaimed;
+
+        /// <summary>
+        /// Claims the one delivery this object makes (a damage prim delivers once, then dies): true for the first caller only, from any thread. A claim the region's frame could not use is given back with <see cref="ReleaseDamageDelivery"/>.
+        /// </summary>
+        internal bool TryClaimDamageDelivery()
+        {
+            return Interlocked.CompareExchange(ref m_damageDeliveryClaimed, 1, 0) == 0;
+        }
+
+        internal void ReleaseDamageDelivery()
+        {
+            Volatile.Write(ref m_damageDeliveryClaimed, 0);
+        }
+
+        private int m_deletionByCollisionQueued;
+
+        /// <summary>Marks an object that dies on a collision as queued for the region's frame: true for the first caller only, so that however many touches it has before the frame, it is queued once.</summary>
+        internal bool TryMarkForDeletionByCollision()
+        {
+            return Interlocked.CompareExchange(ref m_deletionByCollisionQueued, 1, 0) == 0;
         }
 
         /// <summary>
@@ -618,9 +744,15 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// For an object received from another region, how long its scripts had been stopped when the sender wrote its message, and when this region received it (null for an object that did not
-        /// cross, or whose sender does not say): the time the scripts' timers are given back (handoff brief 109, <see cref="CrossingStop"/>). Set before the object's scripts are started.
+        /// cross, or whose sender does not say): the time the scripts' timers are given back (<see cref="CrossingStop"/>). Set before the object's scripts are started.
         /// </summary>
         public CrossingStop? ScriptsStoppedByCrossing { get; set; }
+
+        /// <summary>
+        /// For an object that has crossed out of this region and is about to be deleted here: the region it entered and whether that region said it takes what reaches the scripts afterwards
+        /// (<see cref="Framework.ScriptCrossing"/>). Null for any other object. The script engine reads it when it unloads the object's scripts: an unload for a crossing does not cancel their requests.
+        /// </summary>
+        public ScriptCrossing ScriptCrossing { get; set; }
 
         /// <summary>The <see cref="System.Diagnostics.Stopwatch"/> timestamp of <see cref="StartTransit"/> (0 when the group is not in transit): the start of the time its scripts are stopped.</summary>
         public long TransitStartedTimestamp
@@ -646,7 +778,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// True the first time it is asked, for each of the things of the <c>CrossedFirst...</c> constants, by an object that came from another region; false every other time and for an object that did not cross.
-        /// For the debug line of the first thing a crossed object's script does in the region it entered (handoff brief 63d).
+        /// For the debug line of the first thing a crossed object's script does in the region it entered.
         /// </summary>
         public bool IsFirstSinceCrossing(int thing)
         {
@@ -809,6 +941,10 @@ namespace Halcyon.Region.Framework.Scenes
                         // First, let's check each rider to see if we need to eject them.
                         this.ForEachSittingAvatar(delegate (ScenePresence sitter)
                         {
+                            // A rider whose crossing was accepted and whose viewer is on its way is a child: it has no viewer to alert and no body to move off the parcel. Its parcel access was
+                            // decided at the acceptance and is decided again when it arrives.
+                            if (sitter.IsChildAgent)
+                                return;
                             float minZ;
                             if (m_scene.TestBelowHeightLimit(sitter.UUID, val, NewParcel, out minZ, out reason))
                             {
@@ -910,7 +1046,9 @@ namespace Halcyon.Region.Framework.Scenes
                 JoltPrim physActor = RootPart.PhysActor;
                 if (physActor != null)
                 {
-                    physActor.CrossingFailure();
+                    // the standing riders go back by the same displacement in the same command (ADR 0050 point 7)
+                    List<JoltCharacter> riders = m_scene.RidersToMoveWith(this);
+                    physActor.CrossingFailure(riders.Count == 0 ? null : riders);
                 }
                 else
                 {
@@ -946,7 +1084,7 @@ namespace Halcyon.Region.Framework.Scenes
             //if there are any avatars currently in the region, sitting on this prim that
             //still have connections establishing, fail the crossing and let them establish.
             //(The check is a flag read out of the lambda: a return in a lambda leaves only the lambda,
-            //and the crossing used to start anyway, fail its precheck and force the object back twice.)
+            //and the crossing would start anyway, fail its precheck and force the object back twice.)
             bool sitterCannotLeave = false;
             this.ForEachSittingAvatar(delegate (ScenePresence avatar)
             {
@@ -978,7 +1116,9 @@ namespace Halcyon.Region.Framework.Scenes
             //have been triggered by a script which means we're inside the script engine
             //execution thread and will deadlock requesting the script state
             //further down the path
-            if (StartTransit())
+            // The standing riders that cross with it (ADR 0050 point 6): found and recorded now, and suspended in the same physics command as the ride
+            List<StandingRider> riders = IsAttachment ? null : Scene.CollectStandingRiders(this, destRegion);
+            if (StartTransit(riders))
             {
                 Util.FireAndForget(delegate(object obj)
                 {
@@ -1871,7 +2011,10 @@ namespace Halcyon.Region.Framework.Scenes
 
             avatar.RemoveAttachment(this);
 
-            // an object an avatar puts on the ground is rezzed by that avatar from now on, whatever rezzed it before it was taken and worn (rez origin, handoff brief 105 batch S1-4)
+            // what wearing it granted the scripts without a dialog ends with the wearing: the object goes on running on the ground (ADR scripting/0009)
+            avatar.RevokeAutomaticPermissionsOf(this, true);
+
+            // an object an avatar puts on the ground is rezzed by that avatar from now on, whatever rezzed it before it was taken and worn (rez origin)
             SetRezOrigin(avatar.UUID, null);
 
             Vector3 detachedpos = new Vector3(127f, 127f, 127f);
@@ -1893,6 +2036,9 @@ namespace Halcyon.Region.Framework.Scenes
             m_scene.EventManager.TriggerParcelPrimCountTainted();
             m_rootPart.ScheduleFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
             m_rootPart.ClearUndoState();
+
+            // an object put on the ground where damage is off carries none from now on (ADR scripting/0010 Amendment A3)
+            m_scene.BarDamageWhereOff(this, null);
         }
 
         public void DetachToInventoryPrep()
@@ -2142,16 +2288,16 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Undoes <c>DeleteGroup(false)</c> for a group that is still in the scene graph because the copy of it that was to go into
-        /// inventory was not stored (review of brief 36, A4): it is no longer deleted or being derezzed, is attached to the backup again, and
-        /// every viewer is sent the object, which they were told had gone. A script that serializing the object for the take stopped
-        /// stays stopped (the engine has no restart for a derez stop); reset the object to run it again.
+        /// inventory was not stored: it is no longer deleted or being derezzed, is attached to the backup again, and
+        /// every viewer is sent the object, which they were told had gone. The scripts that serializing the object for the take stopped
+        /// are started again (<see cref="IScriptModule.ResumeAfterDerezStop"/>).
         /// </summary>
         public virtual void RestoreAfterFailedDerez()
         {
             lock (Scene.SyncRoot)
             {
                 // Another path (llDie, an estate or god return, running while the group was hidden) may have removed it from the
-                // scene: what is no longer there is not brought back (final review of brief 36, item 3).
+                // scene: what is no longer there is not brought back.
                 if (!ReferenceEquals(Scene.GetSceneObjectPart(RootPart.LocalId), RootPart))
                 {
                     m_log.InfoFormat("[SCENE]: Object {0} was removed from the scene while its take was pending; not restored", UUID);
@@ -2167,7 +2313,43 @@ namespace Halcyon.Region.Framework.Scenes
             // What it was running (a take that is undone leaves the lists on its prims) counts again.
             Scene.ObjectAnimations?.Reconcile(this);
 
+            ResumeScriptsStoppedForDerez();
+
             SendFullUpdateToAllClientsImmediate(false);
+        }
+
+        /// <summary>Starts again the scripts of this object that serializing it for a take stopped: the take was undone and the object is back in the world. A script that was not stopped is not touched.</summary>
+        private void ResumeScriptsStoppedForDerez()
+        {
+            try
+            {
+                IScriptModule[] engines = Scene.RequestModuleInterfaces<IScriptModule>();
+                if (engines.Length == 0 || engines[0] == null)
+                    return;
+
+                List<UUID> scripts = new List<UUID>();
+                foreach (SceneObjectPart part in GetParts())
+                {
+                    foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+                        scripts.Add(script.ItemID);
+                }
+
+                if (scripts.Count > 0)
+                    engines[0].ResumeAfterDerezStop(scripts);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[SCENE]: the scripts of object {0}, put back after its take failed, could not be started again ({1})", UUID, e.GetType().Name);
+            }
+        }
+
+        /// <summary>
+        /// What a script's transfer of the object looks at, and looks at again: who owns it, what it and its contents may be done with, and the layout of its prims and their contents (which changes whenever an item
+        /// or a prim is added, removed or changed, and never changes back, so a transfer that sees the same layout before and after it serialised the object knows what it serialised).
+        /// </summary>
+        internal TransferFence TakeTransferFence()
+        {
+            return TransferFence.Of(this);
         }
 
         public double GetScriptsAverage()
@@ -2530,6 +2712,7 @@ namespace Halcyon.Region.Framework.Scenes
             SceneObjectGroup dupe = (SceneObjectGroup)MemberwiseClone();
             dupe.m_InTransition = 0;
             dupe.m_isBackedUp = false;
+            dupe.ScriptCrossing = null;             // as does the crossing it was sent on
             dupe.ScriptsStoppedByCrossing = null;   // the stop belongs to the one arrival that set it: a copy (a crossing inside this process) carries none
 
             // The MemberwiseClone() above is a shallow copy. All of the object references from the old SOG need new instances.
@@ -3044,6 +3227,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="part"></param>
         public void ServiceObjectPropertiesFamilyRequest(IClientAPI remoteClient, UUID AgentID, uint RequestFlags)
         {
+            if (!ParcelPrivacy.MaySeeAttachment(this, remoteClient))
+                return;   // a hidden avatar's attachment is answered as an unknown object (ADR 0049 point 2)
 
             remoteClient.SendObjectPropertiesFamilyData(RequestFlags, RootPart.UUID, RootPart.ObjectOwner, RootPart.GroupID, RootPart.BaseMask,
                                                         RootPart.OwnerMask, RootPart.GroupMask, RootPart.EveryoneMask, RootPart.NextOwnerMask,
@@ -4950,13 +5135,18 @@ namespace Halcyon.Region.Framework.Scenes
         /// before sending the avatars over to the neighbor region
         /// </summary>
         /// <param name="newRegionHandle"></param>
+        /// <param name="only">When given, only the sitters in it cross with their viewers (the ones the crossing counted); null: every sitter that is not held.</param>
         /// <returns></returns>
-        public async Task BeginCrossSittingAvatars(ulong newRegionHandle)
+        public async Task BeginCrossSittingAvatars(ulong newRegionHandle, ICollection<UUID> only = null)
         {
             System.Lazy<List<Task>> crossingUsers = new System.Lazy<List<Task>>();
 
             ForEachSittingAvatar((ScenePresence sp) =>
             {
+                if (sp.IsHeld)
+                    return;   // a held avatar has no viewer here to send: it crosses inside the object's own message (ADR 0048 point 3)
+                if (only != null && !only.Contains(sp.UUID))
+                    return;   // not one of the riders the crossing counted (the caller sorted the sitters once)
                 PositionInfo posInfo = sp.GetPosInfo();
                 if (posInfo != null)
                     crossingUsers.Value.Add(sp.CrossIntoNewRegionWithGroup(this, posInfo.Parent, newRegionHandle));
@@ -4974,6 +5164,43 @@ namespace Halcyon.Region.Framework.Scenes
         internal void SetUnselectedForCopy()
         {
             m_isSelected = false;
+        }
+
+        // OBJECT_SELECT_COUNT: which agents have which prims of this object selected. Runtime state of this scene, never stored or sent (a copy, a crossing or a reload starts with nobody).
+        private readonly Dictionary<UUID, HashSet<uint>> m_selectedBy = new Dictionary<UUID, HashSet<uint>>();
+
+        /// <summary>An agent selected (<paramref name="selected"/>) or deselected a prim of this object. An agent who selects a prim twice counts once, and one who deselects every prim he selected counts no more.</summary>
+        public void RecordSelection(UUID agentId, uint primLocalId, bool selected)
+        {
+            lock (m_selectedBy)
+            {
+                if (selected)
+                {
+                    if (!m_selectedBy.TryGetValue(agentId, out HashSet<uint> prims))
+                        m_selectedBy[agentId] = prims = new HashSet<uint>();
+                    prims.Add(primLocalId);
+                }
+                else if (m_selectedBy.TryGetValue(agentId, out HashSet<uint> prims))
+                {
+                    prims.Remove(primLocalId);
+                    if (prims.Count == 0)
+                        m_selectedBy.Remove(agentId);
+                }
+            }
+        }
+
+        /// <summary>
+        /// How many agents have any prim of this object selected: <c>OBJECT_SELECT_COUNT</c>. An agent for whom <paramref name="isHere"/> says no (it left the region, or became a child agent, without
+        /// deselecting) is not counted and is forgotten.
+        /// </summary>
+        public int CountSelectingAgents(Func<UUID, bool> isHere)
+        {
+            lock (m_selectedBy)
+            {
+                foreach (UUID gone in m_selectedBy.Keys.Where(id => !isHere(id)).ToList())
+                    m_selectedBy.Remove(gone);
+                return m_selectedBy.Count;
+            }
         }
 
         public void BeginRotLookAt(Quaternion target, float strength, float damping)
@@ -5053,6 +5280,8 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (animation != null)//This will happen if just the play command is being set
                     m_rootPart.KeyframeAnimation = animation;
+                else if (m_rootPart.KeyframeAnimation != null)
+                    m_rootPart.KeyframeAnimation.RepairPosition();   // a one-shot motion that ended is played again from its start
                 //Only have one at a time
                 m_scene.EventManager.OnFrame -= moveKeyframeMotion;
                 m_scene.EventManager.OnFrame += moveKeyframeMotion;
@@ -5065,8 +5294,8 @@ namespace Halcyon.Region.Framework.Scenes
                     m_rootPart.KeyframeAnimation.TimeLastTick = 0;
                     if (command == KeyframeAnimation.Commands.Stop)
                     {
-                        //Stop will reset the transformations while Pause does not
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition = 0;
+                        //Stop will reset the transformations while Pause does not, back to the motion's first keyframe (the last, in reverse)
+                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition = m_rootPart.KeyframeAnimation.StartPosition;
                         //Reset the time elapsed too so that we don't start in the middle of a move
                         m_rootPart.KeyframeAnimation.TimeElapsed = 0;
                     }
@@ -5084,7 +5313,9 @@ namespace Halcyon.Region.Framework.Scenes
                 if (m_scene.Frame % 2 != 0)
                     return;//Limit it to only running every two frames so that we don't send far too many updates
 
-                if (IsDeleted || m_rootPart.KeyframeAnimation == null || m_rootPart.KeyframeAnimation.TimeList.Length == 0)
+                // One animation for the whole frame: a script that sets a new motion meanwhile is taken up by the next frame
+                KeyframeAnimation animation = m_rootPart.KeyframeAnimation;
+                if (IsDeleted || animation == null || animation.TimeList == null || animation.TimeList.Length == 0)
                 {
                     //Remove it, as we don't have anything to do anymore
                     m_scene.EventManager.OnFrame -= moveKeyframeMotion;
@@ -5093,107 +5324,108 @@ namespace Halcyon.Region.Framework.Scenes
                 if (InTransit)
                     return;
 
-                if (m_rootPart.KeyframeAnimation.TimeLastTick == 0)
-                    m_rootPart.KeyframeAnimation.TimeLastTick = Environment.TickCount;
+                if (animation.TimeLastTick == 0)
+                    animation.TimeLastTick = Environment.TickCount;
 
-                // Range check added to avoid index out-of-range errors seen on Utopia Skye (and IB5, see R4198)
-                int animLen = m_rootPart.KeyframeAnimation.TimeList.Length;
-                if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition >= animLen)
+                // A position outside the keyframes is one a motion that ended, or content stored by an earlier region, left behind
+                if (animation.RepairPosition())
                 {
-                    m_log.ErrorFormat("[KeyframeAnimation]: Invalid current anim position {0} of {1} for '{2}' at {3}",
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition, animLen, m_rootPart.Name, m_rootPart.AbsolutePosition);
-                    m_rootPart.KeyframeAnimation.CurrentAnimationPosition = 0;    // repair by starting over since it wrapped anyway
-                    if (animLen < 1)
+                    m_log.DebugFormat("[KeyframeAnimation]: Position outside the keyframes for '{0}' at {1}", m_rootPart.Name, m_rootPart.AbsolutePosition);
+                    if (animation.CurrentCommand == KeyframeAnimation.Commands.Stop)
+                    {
+                        m_scene.EventManager.OnFrame -= moveKeyframeMotion;
+                        HasGroupChanged = true;
                         return;
+                    }
                 }
 
-                TimeSpan timeSpanForCurrentAnimation = m_rootPart.KeyframeAnimation.TimeList
-                    [m_rootPart.KeyframeAnimation.CurrentAnimationPosition];
+                TimeSpan timeSpanForCurrentAnimation = animation.TimeList[animation.CurrentAnimationPosition];
 
-                Vector3 positionTarget = m_rootPart.KeyframeAnimation.PositionList == null
-                                                ? Vector3.Zero
-                                                : m_rootPart.KeyframeAnimation.PositionList[
-                                                    m_rootPart.KeyframeAnimation.CurrentAnimationPosition];
-                Quaternion rotationTarget = m_rootPart.KeyframeAnimation.RotationList == null
-                                        ? Quaternion.Identity
-                                        : m_rootPart.KeyframeAnimation.RotationList[
-                                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition];
+                Vector3 positionTarget = animation.PositionAt(animation.CurrentAnimationPosition);
+                Quaternion rotationTarget = animation.RotationAt(animation.CurrentAnimationPosition);
 
                 //Add to time elapsed and figure out the progress of the move
                 int timeSinceEpoch = Environment.TickCount;
-                int timeSinceLastTick = timeSinceEpoch - m_rootPart.KeyframeAnimation.TimeLastTick;
-                m_rootPart.KeyframeAnimation.TimeElapsed += timeSinceLastTick;
-                m_rootPart.KeyframeAnimation.TimeLastTick = timeSinceEpoch;
-                float progress = Util.Clip(((float)m_rootPart.KeyframeAnimation.TimeElapsed) /
+                int timeSinceLastTick = timeSinceEpoch - animation.TimeLastTick;
+                animation.TimeElapsed += timeSinceLastTick;
+                animation.TimeLastTick = timeSinceEpoch;
+                float progress = Util.Clip(((float)animation.TimeElapsed) /
                     ((float)timeSpanForCurrentAnimation.TotalMilliseconds), 0f, 1f);
 
                 bool AllDoneMoving = false;
                 bool MadeItToCheckpoint = false;
 
-                bool isInReverse = m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Reverse;
-                if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.PingPong &&
-                    !m_rootPart.KeyframeAnimation.PingPongForwardMotion)
+                bool isInReverse = animation.CurrentMode == KeyframeAnimation.Modes.Reverse;
+                if (animation.CurrentMode == KeyframeAnimation.Modes.PingPong &&
+                    !animation.PingPongForwardMotion)
                     isInReverse = true;
 
                 //Determine whether we need to switch to the next checkpoint in the list
-                if (m_rootPart.KeyframeAnimation.TimeElapsed > timeSpanForCurrentAnimation.TotalMilliseconds)
+                if (animation.TimeElapsed > timeSpanForCurrentAnimation.TotalMilliseconds)
                 {
                     //The current move has finished, determine which transformation will need to be applied next
-                    if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Forward)
+                    if (animation.CurrentMode == KeyframeAnimation.Modes.Forward)
                     {
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition += 1;
-                        if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition ==
-                            m_rootPart.KeyframeAnimation.TimeList.Length)
+                        animation.CurrentAnimationPosition += 1;
+                        if (animation.CurrentAnimationPosition ==
+                            animation.TimeList.Length)
                         {
                             //All done moving...
                             AllDoneMoving = true;
                             m_scene.EventManager.OnFrame -= moveKeyframeMotion;
                         }
                     }
-                    else if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Reverse)
+                    else if (animation.CurrentMode == KeyframeAnimation.Modes.Reverse)
                     {
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition -= 1;
-                        if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition < 0)
+                        animation.CurrentAnimationPosition -= 1;
+                        if (animation.CurrentAnimationPosition < 0)
                         {
                             //All done moving...
                             AllDoneMoving = true;
                             m_scene.EventManager.OnFrame -= moveKeyframeMotion;
                         }
                     }
-                    else if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.Loop)
+                    else if (animation.CurrentMode == KeyframeAnimation.Modes.Loop)
                     {
-                        m_rootPart.KeyframeAnimation.CurrentAnimationPosition += 1;
-                        if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition ==
-                            m_rootPart.KeyframeAnimation.TimeList.Length)
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition = 0;
+                        animation.CurrentAnimationPosition += 1;
+                        if (animation.CurrentAnimationPosition ==
+                            animation.TimeList.Length)
+                            animation.CurrentAnimationPosition = 0;
                     }
-                    else if (m_rootPart.KeyframeAnimation.CurrentMode == KeyframeAnimation.Modes.PingPong)
+                    else if (animation.CurrentMode == KeyframeAnimation.Modes.PingPong)
                     {
-                        if (m_rootPart.KeyframeAnimation.PingPongForwardMotion)
+                        if (animation.PingPongForwardMotion)
                         {
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition += 1;
-                            if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition ==
-                                m_rootPart.KeyframeAnimation.TimeList.Length)
+                            animation.CurrentAnimationPosition += 1;
+                            if (animation.CurrentAnimationPosition ==
+                                animation.TimeList.Length)
                             {
-                                m_rootPart.KeyframeAnimation.PingPongForwardMotion =
-                                    !m_rootPart.KeyframeAnimation.PingPongForwardMotion;
-                                m_rootPart.KeyframeAnimation.CurrentAnimationPosition = m_rootPart.KeyframeAnimation.TimeList.Length - 1;
+                                animation.PingPongForwardMotion =
+                                    !animation.PingPongForwardMotion;
+                                animation.CurrentAnimationPosition = animation.TimeList.Length - 1;
                             }
                         }
                         else
                         {
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition -= 1;
-                            if (m_rootPart.KeyframeAnimation.CurrentAnimationPosition < 0)
+                            animation.CurrentAnimationPosition -= 1;
+                            if (animation.CurrentAnimationPosition < 0)
                             {
-                                m_rootPart.KeyframeAnimation.PingPongForwardMotion =
-                                    !m_rootPart.KeyframeAnimation.PingPongForwardMotion;
-                            m_rootPart.KeyframeAnimation.CurrentAnimationPosition  = 0;
+                                animation.PingPongForwardMotion =
+                                    !animation.PingPongForwardMotion;
+                            animation.CurrentAnimationPosition  = 0;
                             }
                         }
                     }
-                    m_rootPart.KeyframeAnimation.TimeLastTick = Environment.TickCount;
-                    m_rootPart.KeyframeAnimation.TimeElapsed = 0;
+                    animation.TimeLastTick = Environment.TickCount;
+                    animation.TimeElapsed = 0;
                     MadeItToCheckpoint = true;
+
+                    if (AllDoneMoving)
+                    {
+                        // A motion that has run to its end is a stopped one, stored as such: a region that loads the prim does not run it again
+                        animation.Stop();
+                        HasGroupChanged = true;
+                    }
                 }
 
 
@@ -5204,7 +5436,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 //Now move and/or rotate the prim to the next position/angle
-                if (m_rootPart.KeyframeAnimation.PositionList != null && positionTarget != Vector3.Zero)
+                if (animation.PositionList != null && positionTarget != Vector3.Zero)
                 {
                     Vector3 _target_velocity = Vector3.Lerp(Vector3.Zero, positionTarget, progress);
                     if (MadeItToCheckpoint)
@@ -5214,17 +5446,17 @@ namespace Halcyon.Region.Framework.Scenes
                             if (AllDoneMoving)//If we're all done, make sure to kill the velocity so that it doesn't continue moving at all in the client
                                 m_rootPart.PhysActor.SetVelocity(Vector3.Zero, false);
                         }
-                        SetAbsolutePosition(m_rootPart.KeyframeAnimation.InitialPosition + positionTarget, false);
-                        m_rootPart.KeyframeAnimation.InitialPosition = m_rootPart.KeyframeAnimation.InitialPosition + positionTarget;
+                        SetAbsolutePosition(animation.InitialPosition + positionTarget, false);
+                        animation.InitialPosition = animation.InitialPosition + positionTarget;
                     }
                     else
                     {
                         if(m_rootPart.PhysActor != null)
                         {
-                            m_rootPart.PhysActor.SetVelocity(((m_rootPart.KeyframeAnimation.InitialPosition + _target_velocity) - AbsolutePosition) * -1f, false);
+                            m_rootPart.PhysActor.SetVelocity(((animation.InitialPosition + _target_velocity) - AbsolutePosition) * -1f, false);
                         }
                         if (!_target_velocity.ApproxEquals(Vector3.Zero, 0.001f))//Only send the update if we are actually moving
-                            SetAbsolutePosition(m_rootPart.KeyframeAnimation.InitialPosition + _target_velocity, false);
+                            SetAbsolutePosition(animation.InitialPosition + _target_velocity, false);
 
                         //If it is phantom, then an update never gets sent out for some reason
                         // even though SetAbsolutePosition is called. We also don't want to overdo
@@ -5234,18 +5466,18 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
 
-                if (m_rootPart.KeyframeAnimation.RotationList != null && rotationTarget != Quaternion.Identity)
+                if (animation.RotationList != null && rotationTarget != Quaternion.Identity)
                 {
-                    rotationTarget = m_rootPart.KeyframeAnimation.InitialRotation * rotationTarget;
+                    rotationTarget = animation.InitialRotation * rotationTarget;
                     if (MadeItToCheckpoint)
                     {
                         //Force set it to the right position, just to be sure
                         m_rootPart.UpdateRotation(rotationTarget);
-                        m_rootPart.KeyframeAnimation.InitialRotation = rotationTarget;
+                        animation.InitialRotation = rotationTarget;
                     }
                     else
                     {
-                        Quaternion newInterpolation = Quaternion.Slerp(m_rootPart.KeyframeAnimation.InitialRotation, rotationTarget, progress);
+                        Quaternion newInterpolation = Quaternion.Slerp(animation.InitialRotation, rotationTarget, progress);
                         newInterpolation = Quaternion.Normalize(newInterpolation);
                         m_rootPart.UpdateRotation(newInterpolation);
                     }

@@ -8,7 +8,7 @@ using SkiaSharp;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// Region 02, "Map Lab Shapes" (brief 107): every primitive shape, size, altitude and linkset arrangement, on the scene ground, in rows on the flat land in the south-west of the region. Nothing here needs a neighbour: the region is
+    /// Region 02, "Map Lab Shapes": every primitive shape, size, altitude and linkset arrangement, on the scene ground, in rows on the flat land in the south-west of the region. Nothing here needs a neighbour: the region is
     /// isolated. The features' names are in the manifest; what was left out, and why, is in <c>deploy/compose/maplab/README.md</c>.
     /// </summary>
     public static class LabShapes

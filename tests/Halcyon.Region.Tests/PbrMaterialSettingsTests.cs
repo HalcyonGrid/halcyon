@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Region.Tests
 {
-    /// <summary>The <c>[PbrMaterials]</c> section (handoff brief 17 stage d): the defaults of ADR 0042 point 5, the operator's values, and bounds on what an operator can type.</summary>
+    /// <summary>The <c>[PbrMaterials]</c> section: the defaults of ADR 0042 point 5, the operator's values, and bounds on what an operator can type.</summary>
     [TestFixture]
     public class PbrMaterialSettingsTests
     {

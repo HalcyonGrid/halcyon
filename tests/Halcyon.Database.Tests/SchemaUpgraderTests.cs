@@ -128,7 +128,7 @@ namespace Halcyon.Database.Tests
                 Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("CREATE TABLE `" + table + "`"), table + " is in the base dump too");
             }
 
-            // The literal list of every scope that exists at this release (frozen: a later brief adds its own script, it does not edit this one).
+            // The literal list of every scope that exists at this release (frozen: a later change adds its own script, it does not edit this one).
             string[] listed = Regex.Matches(text, @"(?:SELECT|UNION ALL SELECT) '([a-z:]+)'").Select(m => m.Groups[1].Value).ToArray();
             Assert.That(listed, Is.EqualTo(new[] { "auth:login", "console:execute", "console:read", "regions:read", "regions:write", "users:read", "users:write", "tokens:admin", "access:read", "access:write" }));
             Assert.That(text, Does.Contain("WHERE u.`godLevel` >= 250").And.Contain("INSERT IGNORE INTO `adminapi_account_scopes`").And.Contain("'administrator'"));
@@ -140,7 +140,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheEighthCoreUpgradeAddsTheRegionDefinitionsTableAndChangesNothingElse()
         {
-            // Handoff brief 11 stage 2 (ADR 0020 point 2): one new table, in utf8mb4 from the start, no data, nothing existing touched.
+            // ADR 0020 point 2: one new table, in utf8mb4 from the start, no data, nothing existing touched.
             UpgradeScript eighth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 8);
             string text = eighth.Read();
             string[] statements = SqlScript.Split(text).ToArray();
@@ -162,7 +162,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheEleventhCoreUpgradeWidensAgentIpAndChangesNothingElse()
         {
-            // Handoff brief 35 stage 2: the user server stores the client address a load balancer forwards, which is up to 45 characters in IPv6.
+            // The user server stores the client address a load balancer forwards, which is up to 45 characters in IPv6.
             UpgradeScript eleventh = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 11);
             string text = eleventh.Read();
 
@@ -177,7 +177,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheThirteenthCoreUpgradeAddsTheGridSettingsTableAndChangesNothingElse()
         {
-            // Handoff brief 35 stage 4: the login level and the message of the day, which a closed grid must keep across a restart of anything, so in MySQL and not in the shared store.
+            // The login level and the message of the day, which a closed grid must keep across a restart of anything, so in MySQL and not in the shared store.
             UpgradeScript thirteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 13);
             string text = thirteenth.Read();
             string[] statements = SqlScript.Split(text).ToArray();
@@ -198,7 +198,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheFourteenthCoreUpgradeAddsTheTwoNotecardRecordTablesAndChangesNothingElse()
         {
-            // Handoff brief 48 (ADR inventory/0004 decision 2): the record of the items embedded in notecards, made at save and read at copy.
+            // ADR inventory/0004 decision 2: the record of the items embedded in notecards, made at save and read at copy.
             UpgradeScript fourteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 14);
             string text = fourteenth.Read();
             string[] statements = SqlScript.Split(text).ToArray();
@@ -221,7 +221,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheFifteenthCoreUpgradeDeletesOnlyTheRowsThatNameTheTwoConsoleScopes()
         {
-            // Handoff brief 43 stage 5 (ADR 0037 decision 14): the remote console is gone, and so are its two scopes. Core upgrade 7 (frozen) granted them; this removes the grants and the template rows.
+            // ADR 0037 decision 14: the remote console is gone, and so are its two scopes. Core upgrade 7 (frozen) granted them; this removes the grants and the template rows.
             UpgradeScript fifteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 15);
             string text = fifteenth.Read();
             string[] statements = SqlScript.Split(text).ToArray();
@@ -245,7 +245,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheSixteenthCoreUpgradeAddsTheDisplayNamesTableAndChangesNothingElse()
         {
-            // Handoff brief 20 item 1 (docs/display-names.md): the display name an account set, beside the users row, which is not changed.
+            // The display name an account set, beside the users row, which is not changed (docs/display-names.md).
             UpgradeScript sixteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 16);
             string text = sixteenth.Read();
             string[] statements = SqlScript.Split(text).ToArray();
@@ -267,7 +267,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheSeventeenthCoreUpgradeAddsTheFriendOffersTableAndChangesNothingElse()
         {
-            // Handoff brief 20 session B item 3 (docs/invitations.md): a friendship needs an offer on record, answered once by the account it was made to.
+            // A friendship needs an offer on record, answered once by the account it was made to (docs/invitations.md).
             UpgradeScript seventeenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 17);
             string text = seventeenth.Read();
             string[] statements = SqlScript.Split(text).ToArray();
@@ -289,7 +289,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheEighteenthCoreUpgradeAddsTheGroupBansTableAndChangesNothingElse()
         {
-            // Handoff brief 20 session B item 5 (docs/groups.md): the accounts a group has banned, kept by GroupAPIv1.
+            // The accounts a group has banned, kept by GroupAPIv1 (docs/groups.md).
             UpgradeScript eighteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 18);
             string text = eighteenth.Read();
             string[] statements = SqlScript.Split(text).ToArray();
@@ -311,7 +311,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheNineteenthCoreUpgradeMovesTheNameColumnsToUtf8mb4AndTouchesNoOtherTable()
         {
-            // Handoff brief 62 part A (docs/unicode.md): the account's first and last name, the grid server's region name and the three region-name copies, utf8mb4 with the unicode 520 collation.
+            // The account's first and last name, the grid server's region name and the three region-name copies, utf8mb4 with the unicode 520 collation (docs/unicode.md).
             UpgradeScript nineteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 19);
             string text = nineteenth.Read();
 
@@ -336,7 +336,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheTwentiethCoreUpgradeAddsTheLookalikeNameTablesAndSeedsTheReservedPatternsAndTouchesNoExistingTable()
         {
-            // Handoff brief 62 part B (docs/unicode.md, "Look-alike names"): two new tables, written utf8mb4 with the unicode 520 collation; nothing existing changes (the toolkit's schema canaries guard users).
+            // Two new tables, written utf8mb4 with the unicode 520 collation; nothing existing changes (the toolkit's schema canaries guard users); docs/unicode.md, "Look-alike names".
             UpgradeScript twentieth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 20);
             string text = twentieth.Read();
 
@@ -360,8 +360,8 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheTwentyFirstCoreUpgradeSeedsTheStaffWordsFollowedByAnyLastName()
         {
-            // Review of brief 62 part B: the whole-name seeds stop the single name "Admin" but not "Admin Smith", whose canonical name is admin.smith. INSERT IGNORE, and 0020 is not edited.
-            // (Brief 117 stage 4 adds the economy statements to this same unreleased script, AGENTS.md rule 16; their test is the next one.)
+            // The whole-name seeds stop the single name "Admin" but not "Admin Smith", whose canonical name is admin.smith. INSERT IGNORE, and 0020 is not edited.
+            // (The economy statements are in this same unreleased script, AGENTS.md rule 16; their test is the next one.)
             UpgradeScript script = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 21);
             string text = script.Read();
 
@@ -385,7 +385,7 @@ namespace Halcyon.Database.Tests
         [Test]
         public void TheTwentyFirstCoreUpgradeWidensTheEconomyColumnsMakesTheTotalsTriggerAnUpsertAndBackFillsTheTotals()
         {
-            // Brief 117 stage 4 (S1, S2), in place in the unreleased script 21 (AGENTS.md rule 16: no extra version). The order matters: the table is rebuilt first, then the trigger,
+            // The economy statements, in place in the unreleased script 21 (AGENTS.md rule 16: no extra version). The order matters: the table is rebuilt first, then the trigger,
             // then the back-fill; each is safe to run again.
             string text = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 21).Read();
 
@@ -570,10 +570,15 @@ namespace Halcyon.Database.Tests
                 // the two of display_names (core 16: the account's id and the display name it set)
                 // the two of friend_offers (core 17: the two accounts of an offer)
                 // the three of group_bans (core 18: the group, the banned account and who banned it)
-                // and the six name columns of core 19 (brief 62: the account's first and last name, the grid server's region name, and the region name of a classified, an event and a pick)
-                // and the four of core 20 (brief 62 part B: the skeleton key and its owner, a reserved pattern and who added it);
-                // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD) and the two script_overrides columns of region upgrade 3 and the five of region_terrain_materials (region upgrade 4, brief 61: the region id and the four material ids).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 + 6 + 4 : 4 + 5 + 2 + 5;
+                // and the six name columns of core 19 (the account's first and last name, the grid server's region name, and the region name of a classified, an event and a pick)
+                // and the four of core 20 (the skeleton key and its owner, a reserved pattern and who added it)
+                // and the eight of core 22 (an invitation's id, the hash of its code, who made it, its label and the two names it is for, and the invitation and account of a use)
+                // and the eight of core 23 (an application's id, the hash of its code, the two names, the two skeleton keys, the note and who decided)
+                // and the two of core 24 (the account and the version of an acceptance of the terms)
+                // and the nine of core 25 (the second factor's account and key id, a recovery code's account and hash, and a remembered computer's id, account, two hashes and viewer name) and the one of core 26 (the key file a recovery code's hash was made under);
+                // and the four of core 27 (a password reset code's account and hash, the account that made it and the scopes it held);
+                // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD) and the two script_overrides columns of region upgrade 3 and the five of region_terrain_materials (region upgrade 4: the region id and the four material ids). (Region upgrade 5, adds a bigint column to primitems: no text. Region upgrade 6, adds parcel_privacy: the parcel id and the region id. Region upgrade 8, adds regioncombat: the region id.)
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 + 6 + 4 + 8 + 8 + 2 + 9 + 1 + 4 : 4 + 5 + 2 + 5 + 2 + 1;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

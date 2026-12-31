@@ -26,6 +26,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -138,6 +139,11 @@ namespace Halcyon.Aperture {
 			}
 		}
 
+		/// <summary>
+		/// Writes the reply, and counts the request in <c>halcyon.aperture.requests</c> when the writing ends: <c>success</c> (and its bytes in
+		/// <c>halcyon.aperture.sent</c>) when the body was written in full, <c>aborted</c> when the viewer went away before that, while the reply
+		/// waited for a turn or part way through its body.
+		/// </summary>
 		public async Task ExecuteAsync(HttpContext httpContext) {
 			var response = httpContext.Response;
 
@@ -146,6 +152,7 @@ namespace Halcyon.Aperture {
 
 			if (_status == StatusCodes.Status200OK && httpContext.Request.Headers.IfNoneMatch.Any(value => value == _etag || value == "*")) {
 				response.StatusCode = StatusCodes.Status304NotModified; // No body, so no Content-Length.
+				ApertureMetrics.Request(_kind, ApertureMetrics.Success);
 				return;
 			}
 
@@ -158,10 +165,26 @@ namespace Halcyon.Aperture {
 			}
 
 			var caps = httpContext.RequestServices.GetRequiredService<CapAdministration>();
-			var options = httpContext.RequestServices.GetRequiredService<ApertureOptions>();
 
-			await ThrottledBody.WriteAsync(response.Body, _segments, () => caps.GetBucket(_capId), options.Clock, httpContext.RequestAborted);
+			bool written;
+			try {
+				written = await ThrottledBody.WriteAsync(response.BodyWriter, _segments, caps.SendLimit, _capId, httpContext.RequestAborted);
+			}
+			catch (Exception e) when (e is OperationCanceledException || e is IOException) {
+				// The viewer went away while the reply waited for a turn, or a write to its connection failed: nobody is left to answer.
+				written = false;
+			}
+			catch {
+				ApertureMetrics.Request(_kind, ApertureMetrics.Error);
+				throw;
+			}
 
+			if (!written || httpContext.RequestAborted.IsCancellationRequested) {
+				ApertureMetrics.Request(_kind, ApertureMetrics.Aborted);
+				return;
+			}
+
+			ApertureMetrics.Request(_kind, ApertureMetrics.Success);
 			// Once per reply, written in full: a reply the viewer cut off is not counted as sent.
 			ApertureMetrics.BytesSent(_kind, length);
 		}

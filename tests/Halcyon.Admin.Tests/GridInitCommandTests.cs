@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// <c>halcyon-admin grid init</c> as a command line (handoff brief 12 stage 2): the options, the environment, the answers file and the prompts, the exit codes, and that no secret is an option value or is ever
+    /// <c>halcyon-admin grid init</c> as a command line: the options, the environment, the answers file and the prompts, the exit codes, and that no secret is an option value or is ever
     /// printed. A real run against a database is <c>tests/Halcyon.IntegrationTests/GridInitTests.cs</c>; here every run is a dry run or stops before it needs a server.
     /// </summary>
     [TestFixture]
@@ -107,7 +107,7 @@ namespace Halcyon.Admin.Tests
             CliResult result = await Cli.Run(Shell, Dry("--emit", "helm"));
 
             Assert.That(result.Exit, Is.EqualTo(2));
-            Assert.That(result.Error, Does.Contain("--emit helm is not built").And.Contain("brief 26 stage 4"));
+            Assert.That(result.Error, Does.Contain("--emit helm is not built").And.Contain("needs a Helm chart"));
         }
 
         [Test]

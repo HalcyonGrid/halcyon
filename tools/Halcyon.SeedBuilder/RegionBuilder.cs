@@ -21,8 +21,11 @@ namespace Halcyon.SeedBuilder
         /// <summary>The file the archive is written to, <c>region-a.oar</c>.</summary>
         public string ArchiveName { get; init; }
 
-        /// <summary>0 for the region at the west, 1 for the one beside it to the east.</summary>
+        /// <summary>0 for the region at the west, 1 for the one beside it to the east (-1 for the one west of region A, in the crossing harness's earlier neighbours).</summary>
         public int Column { get; init; }
+
+        /// <summary>0 for the row of regions A and B; 1 for the region north of A and -1 for the one south of it (the harness's earlier neighbours).</summary>
+        public int Row { get; init; }
 
         /// <summary>The objects (root parts with their links).</summary>
         public IReadOnlyList<SceneObjectGroup> Objects { get; init; }
@@ -41,6 +44,21 @@ namespace Halcyon.SeedBuilder
 
         /// <summary>The four terrain material ids (assets of type 57 the archive carries) of a terrain material set, or null for none.</summary>
         public UUID[] TerrainMaterials { get; init; }
+
+        /// <summary>The terrain material overrides (the face of each is its slot, 0 to 3), or none.</summary>
+        public IReadOnlyList<Halcyon.Framework.Materials.GltfOverride> TerrainMaterialOverrides { get; init; } = Array.Empty<Halcyon.Framework.Materials.GltfOverride>();
+
+        /// <summary>The objects that were captured from the developer grid (<see cref="Captured"/>), a part of <see cref="Objects"/>.</summary>
+        public IReadOnlyList<CapturedObject> Captured { get; init; } = Array.Empty<CapturedObject>();
+
+        /// <summary>The terrain samples a captured terrain patch wrote over the builder's own ground.</summary>
+        public int TerrainPatchSamples { get; init; }
+
+        /// <summary>The objects the builder made itself: <see cref="Objects"/> without the captured ones (a captured copy of a station has the station's name, and is not the station).</summary>
+        public IReadOnlyList<SceneObjectGroup> Seeded
+        {
+            get { return Objects.Where(o => !Captured.Any(c => c.Group == o)).ToArray(); }
+        }
 
         /// <summary>The region's environment as the archive's <c>environment/</c> entry (LLSD XML), or null for the default (no entry).</summary>
         public string EnvironmentXml { get; init; }
@@ -103,6 +121,24 @@ namespace Halcyon.SeedBuilder
             SceneObjectGroup group = new SceneObjectGroup(root);
             m_objects.Add(group);
             return group;
+        }
+
+        private readonly List<CapturedObject> m_captured = new List<CapturedObject>();
+
+        /// <summary>An object made elsewhere (a captured one: <see cref="Captured"/>), added as it is.</summary>
+        public SceneObjectGroup AddGroup(SceneObjectGroup group)
+        {
+            m_objects.Add(group);
+            return group;
+        }
+
+        /// <summary>The captured objects of this region, in the order they were added.</summary>
+        public IReadOnlyList<CapturedObject> CapturedObjects { get { return m_captured; } }
+
+        /// <summary>Notes a captured object (already added by <see cref="AddGroup"/>).</summary>
+        public void NoteCaptured(CapturedObject captured)
+        {
+            m_captured.Add(captured);
         }
 
         /// <summary>A prim linked to <paramref name="group"/>, its centre at <paramref name="position"/> (region metres). The root of every object here has no rotation, so the offset is the difference.</summary>
@@ -214,6 +250,15 @@ namespace Halcyon.SeedBuilder
             return AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, permissions);
         }
 
+        /// <summary>A notecard of the given text (made by the builder, not read from the content directory) in the part's inventory.</summary>
+        public TaskInventoryItem AddNotecardText(SceneObjectPart part, string itemName, string text, uint permissions = Full)
+        {
+            byte[] card = Notecard(text);
+            UUID assetId = SeedIds.ForContent("notecard-text/" + itemName, card);
+            m_assets[assetId] = new SeedAsset(assetId, AssetType.Notecard, card);
+            return AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, permissions);
+        }
+
         /// <summary>
         /// A small box in the part's inventory as an object item, with every permission: what a giver hands over. The object is stored in the asset's XML form, the one a region reads from an inventory
         /// object that is not in the binary form.
@@ -251,6 +296,7 @@ namespace Halcyon.SeedBuilder
                 ParentPartID = part.UUID,
                 ParentID = part.UUID,
                 CreationDate = (uint)CreationDate,
+                AcquiredDate = (uint)CreationDate, // a fixed time, or the stamp of the clock would make every build of the same sources differ (SeedWorldTests.TheSameSourcesGiveTheSameArchive)
             };
             part.Inventory.AddInventoryItem(item, false, false);
             return item;
@@ -272,7 +318,8 @@ namespace Halcyon.SeedBuilder
         }
 
         /// <summary>A lab region's archive: its own land, entry name and settings.</summary>
-        public BuiltRegion FinishLab(string archiveName, string entryName, float[,] heights, LabSettings settings, UUID[] terrainMaterials = null, string environmentXml = null)
+        public BuiltRegion FinishLab(string archiveName, string entryName, float[,] heights, LabSettings settings, UUID[] terrainMaterials = null, string environmentXml = null,
+            IReadOnlyList<Halcyon.Framework.Materials.GltfOverride> terrainOverrides = null, int terrainPatchSamples = 0)
         {
             return new BuiltRegion
             {
@@ -285,20 +332,28 @@ namespace Halcyon.SeedBuilder
                 Heights = heights,
                 Settings = settings,
                 TerrainMaterials = terrainMaterials,
+                TerrainMaterialOverrides = terrainOverrides ?? Array.Empty<Halcyon.Framework.Materials.GltfOverride>(),
                 EnvironmentXml = environmentXml,
+                Captured = m_captured.ToArray(),
+                TerrainPatchSamples = terrainPatchSamples,
             };
         }
 
-        public BuiltRegion Finish(string archiveName, int column)
+        public BuiltRegion Finish(string archiveName, int column, int row = 0)
         {
+            float[,] heights = TerrainModel.Heights(column, row);
+            int patched = Captured.ApplyTerrain(m_content, archiveName.Replace(".oar", ""), heights);
             return new BuiltRegion
             {
                 Name = m_name,
                 ArchiveName = archiveName,
                 Column = column,
+                Row = row,
                 Objects = m_objects.ToArray(),
                 Assets = m_assets.Values.OrderBy(a => a.Id.ToString(), StringComparer.Ordinal).ToArray(),
-                Heights = TerrainModel.Heights(column),
+                Heights = heights,
+                Captured = m_captured.ToArray(),
+                TerrainPatchSamples = patched,
             };
         }
     }

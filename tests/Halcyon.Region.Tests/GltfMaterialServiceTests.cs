@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The one place a face's PBR material and override change (handoff brief 17 stage d, ADR 0042 point 5): one face or every face, the invariants (a face below the prim's face count, the override message
+    /// The one place a face's PBR material and override change (ADR 0042 point 5): one face or every face, the invariants (a face below the prim's face count, the override message
     /// within 7168 bytes, the materials within 14 entries and the extra parameters within 255 bytes, an override only on a face that has a material), all the faces or none, what is marked changed
     /// and what is sent, and the refusal's re-send to the asker only. Who may ask, and which assets may be named, are the callers' (the capability's tests and <see cref="MaterialAssetUseTests"/>).
     /// </summary>
@@ -359,7 +359,7 @@ namespace Halcyon.Region.Tests
             Assert.That(now.Roughness, Is.EqualTo(0.75f));
             Assert.That(now.Metallic, Is.Null, "the viewer sends the face's whole override: replaced");
             Assert.That(group.HasGroupChanged, Is.True, "an override is stored with the object");
-            Assert.That(group.RootPart.FullUpdateCounter, Is.EqualTo(updates), "an override change is not an object update: the override message is stage 17e's, to viewers that have the prim");
+            Assert.That(group.RootPart.FullUpdateCounter, Is.EqualTo(updates), "an override change is not an object update: the override message goes to viewers that have the prim");
             Assert.That(Faces(group.RootPart), Is.EqualTo("2:1"), "the material is untouched");
         }
 
@@ -464,7 +464,7 @@ namespace Halcyon.Region.Tests
             Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.Empty);
         }
 
-        // ---- stage 17f: the two changes a script makes that a viewer's request cannot say (read each face's own override, change part of it)
+        // ---- the two changes a script makes that a viewer's request cannot say (read each face's own override, change part of it)
 
         private static GltfOverride WithTransformAndMetal()
         {
@@ -778,7 +778,7 @@ namespace Halcyon.Region.Tests
             Assert.That(m_service.TryTakeInventoryRead(b), Is.True);
         }
 
-        // ---- the shape's lock (brief 17 review, finding 6): an apply must not be lost to a concurrent extra-parameter edit
+        // ---- the shape's lock: an apply must not be lost to a concurrent extra-parameter edit
 
         [Test]
         public void AnOverrideSetWhileAViewersExtraParametersAreEditedIsNeverLost()
@@ -825,7 +825,7 @@ namespace Halcyon.Region.Tests
             Assert.That(part.Shape.RenderMaterials.GetOverrides().Single(o => o.Face == 0).Metallic, Is.EqualTo(Iterations / 4000f).Within(1e-6f), "the face holds the last value set");
         }
 
-        // ---- the wait gate (brief 17 review, finding 2): a request that waits for an arriving item holds an HTTP thread, so one request of an agent waits at a time and four of the region
+        // ---- the wait gate: a request that waits for an arriving item holds an HTTP thread, so one request of an agent waits at a time and four of the region
 
         [Test]
         public void AnAgentWaitsOnceAtATimeAndAnotherAgentStillMay()

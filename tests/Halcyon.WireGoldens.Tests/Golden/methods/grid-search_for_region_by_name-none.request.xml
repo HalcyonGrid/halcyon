@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><methodCall><methodName>search_for_region_by_name</methodName><params><param><value><struct><member><name>maxNumber</name><value><string>10</string></value></member><member><name>name</name><value><string>Zzz</string></value></member></struct></value></param></params></methodCall>

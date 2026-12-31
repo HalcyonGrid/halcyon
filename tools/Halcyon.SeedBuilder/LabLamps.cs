@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The lamps of region 04 (brief 107, stage 2): 200 lights in a spiral from 4 m to 124 m out of the middle of the region (more than a consumer is likely to want to draw), each a different colour, with radii from 0 to 20 m
+    /// The lamps of region 04: 200 lights in a spiral from 4 m to 124 m out of the middle of the region (more than a consumer is likely to want to draw), each a different colour, with radii from 0 to 20 m
     /// and intensities and falloffs across their ranges; and six odd ones: a tiny one (0.01 m), an untextured one, a phantom one, one on a physical prim, one on the child of a linkset (the root is no light), one under the water
     /// and one 300 m above the ground.
     /// </summary>

@@ -650,5 +650,24 @@ namespace Halcyon.Phlox.Glue
         string llGetStartString();
         int llDerezObject(string id, int flag);
         string llDetectedRezzer(int number);
+        string llGetInventoryAcquireTime(string item);
+        float llGetSimStats(int stat_type);
+        int llSetGroundTexture(LSLList changes);
+        int llSetParcelForSale(int ForSale, LSLList Options);
+        void llGiveAgentInventory(string agent, string folder, LSLList inventory, LSLList options);
+        void llTransferOwnership(string agent_id, int flags, LSLList options);
+        void llTeleportAgent(string agent, string landmark, Vector3 position, Vector3 look_at);
+        void llTeleportAgentGlobalCoords(string agent, Vector3 global_coordinates, Vector3 region_coordinates, Vector3 look_at);
+        int llReplaceEnvironment(Vector3 position, string environment, int track_no, int day_length, int day_offset);
+        void llSetLinkSitFlags(int link, int flags);
+        int llGetLinkSitFlags(int link);
+        int llSitOnLink(string agent_id, int link);
+        int llGetGameControlMode(string id);
+        LSLList llGetGameControlModeAxes(string id);
+        int llGetGameControlModeButtons(string id);
+        float llGetHealth(string id);
+        LSLList llDetectedDamage(int number);
+        void llAdjustDamage(int number, float new_damage);
+        void llDamage(string target, float damage, int damage_type);
     }
 }

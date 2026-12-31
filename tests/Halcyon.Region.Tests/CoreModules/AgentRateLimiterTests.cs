@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The per-agent request counter the profile and display name capabilities use (brief 20 session A review, item 8): a fixed window that starts at the agent's first request (not on the clock), so
+    /// The per-agent request counter the profile and display name capabilities use: a fixed window that starts at the agent's first request (not on the clock), so
     /// a burst of twice the limit across a boundary is possible and is the documented price of the cheapest limiter; and a table that is swept at most every few seconds, not on every call.
     /// </summary>
     [TestFixture]

@@ -72,12 +72,12 @@ namespace Halcyon.Framework.Serialization
         public const string SETTINGS_PATH = "settings/";
 
         /// <value>
-        /// Path for the region's extended (EEP) environment: one LLSD XML file, the shape the ExtEnvironment capability answers with (brief 16). Archives made before it have none.
+        /// Path for the region's extended (EEP) environment: one LLSD XML file, the shape the ExtEnvironment capability answers with. Archives made before it have none.
         /// </value>
         public const string ENVIRONMENT_PATH = "environment/";
 
         /// <value>
-        /// Path for the region's terrain PBR materials: one LLSD XML file, <c>{ materials: [four uuids], overrides: [four maps] }</c>, written only when the region has a set or an override (brief 61, ADR 0043).
+        /// Path for the region's terrain PBR materials: one LLSD XML file, <c>{ materials: [four uuids], overrides: [four maps] }</c>, written only when the region has a set or an override (ADR 0043).
         /// Archives made before it have none.
         /// </value>
         public const string TERRAIN_MATERIALS_PATH = "terrain-materials/";
@@ -118,7 +118,7 @@ namespace Halcyon.Framework.Serialization
             ASSET_TYPE_TO_EXTENSION[(sbyte)AssetType.LSLBytecode]         = ASSET_EXTENSION_SEPARATOR + "bytecode.lso";
             ASSET_TYPE_TO_EXTENSION[(sbyte)AssetType.LSLText]             = ASSET_EXTENSION_SEPARATOR + "script.lsl";
             ASSET_TYPE_TO_EXTENSION[(sbyte)AssetType.Mesh]                = ASSET_EXTENSION_SEPARATOR + "mesh.llmesh";
-            ASSET_TYPE_TO_EXTENSION[(sbyte)AssetType.Material]            = ASSET_EXTENSION_SEPARATOR + "material.llsd";   // a PBR material (a glTF document, brief 17)
+            ASSET_TYPE_TO_EXTENSION[(sbyte)AssetType.Material]            = ASSET_EXTENSION_SEPARATOR + "material.llsd";   // a PBR material (a glTF document)
             ASSET_TYPE_TO_EXTENSION[(sbyte)AssetType.Notecard]            = ASSET_EXTENSION_SEPARATOR + "notecard.txt";
             ASSET_TYPE_TO_EXTENSION[(sbyte)AssetType.Object]              = ASSET_EXTENSION_SEPARATOR + "object.xml";
             ASSET_TYPE_TO_EXTENSION[(sbyte)FolderType.Root]               = ASSET_EXTENSION_SEPARATOR + "rootfolder.txt";   // Not sure if we'll ever see this

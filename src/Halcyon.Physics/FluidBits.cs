@@ -3,7 +3,7 @@
 namespace Halcyon.Physics
 {
     /// <summary>
-    /// The bits of a body's fluid model (<c>halSetFluidModel</c> / <c>halGetFluidModel</c>, in the pattern of <c>llSetStatus</c>; ADR physics/0007 item 6, as amended by brief 81): one group of bits for the air and one for the liquid,
+    /// The bits of a body's fluid model (<c>halSetFluidModel</c> / <c>halGetFluidModel</c>, in the pattern of <c>llSetStatus</c>; ADR physics/0007 item 6): one group of bits for the air and one for the liquid,
     /// the same effects in each. Each bit switches only its own effect. The values are the script constants <c>HAL_FLUID_*</c>
     /// (<c>Halcyon.Phlox.Compiler.DefaultConstants</c>, which depends on nothing here; a test holds the two equal). What is stored (member 32 of <see cref="PhysicsProperties"/>) is the mask of the
     /// bits switched <b>off</b>, so a bit that was never touched, or that did not exist when the object was stored, is on.

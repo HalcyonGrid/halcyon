@@ -9,7 +9,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    /// <summary>The region's side of material items (handoff brief 17 stage c, ADR 0042 point 6, docs/pbr-materials.md "Material items and saving"): the items an agent's inventory and an object's contents hold that carry a PBR material.</summary>
+    /// <summary>The region's side of material items (ADR 0042 point 6, docs/pbr-materials.md "Material items and saving"): the items an agent's inventory and an object's contents hold that carry a PBR material.</summary>
     public partial class Scene
     {
         /// <summary>The inventory type of a material item: <c>IT_MATERIAL</c> is 26 in the viewers (llinventorytype.h); its asset type is 57 (<c>AT_MATERIAL</c>).</summary>

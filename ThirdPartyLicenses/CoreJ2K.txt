@@ -1,4 +1,4 @@
-CoreJ2K 2.4.1.108 and CoreJ2K.Skia 2.4.1.108 (BSD-3-Clause), the JPEG 2000 codec Halcyon.Framework's J2K entry point uses. The licence
+CoreJ2K 2.4.2.112 and CoreJ2K.Skia 2.4.2.112 (BSD-3-Clause), the JPEG 2000 codec Halcyon.Framework's J2K entry point uses. The licence
 file of the package follows, unchanged.
 
 --------------------------------------------------------------------------------

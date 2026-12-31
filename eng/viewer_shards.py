@@ -38,14 +38,25 @@ PINNED_TOGETHER = [("TlsViewerTests", "TlsLoadMeasurementTests")]
 
 # [Explicit] tests, by fixture class name: listed, but never run by a filter (TlsLoadMeasurementTests: a measurement of minutes). When one
 # is added, add it here: until then the totals check fails for its fixture with "N tests listed, N - 1 ran".
-EXPLICIT_TESTS = {"TlsLoadMeasurementTests": 1, "CrossingSmoothnessFlightTests": 1, "CrossingSmoothnessTargetsTests": 3, "CrossingPlatformTests": 3}
+EXPLICIT_TESTS = {"TlsLoadMeasurementTests": 1, "CrossingSmoothnessFlightTests": 1, "CrossingSmoothnessTargetsTests": 3, "CrossingPlatformTests": 3,
+                  "CrossingHeldBackViewerTests": 2, "CrossingOwnVelocityTests": 3}
+
+# Fixtures that are a release gate of their own and are not run by `mise run test:viewer` unless named with --only: the crossing
+# harness against regions of earlier releases (category CrossingPrevious, docs/crossings.md) fetches those releases from GitHub and
+# measures, so it runs on a quiet machine with `dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingPrevious`.
+SEPARATE_FIXTURES = ("CrossingPreviousWestTests", "CrossingPreviousNorthTests", "CrossingPreviousSouthTests")
+
+
+def without_separate(fixtures):
+    """The listed fixtures less the ones that are a gate of their own (SEPARATE_FIXTURES)."""
+    return {f: count for f, count in fixtures.items() if short_name(f) not in SEPARATE_FIXTURES}
 
 TRX_NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 TIMING_LINE = re.compile(r"^\s+(\S+)\s+(\d+)\s+(\d+\.\d)\s+(\d+\.\d)\s*$")
 
 
 def default_shards(cores):
-    """min(4, cores / 8), and at least 1: the shards' timing tests need CPU headroom (brief 60, question 1)."""
+    """min(4, cores / 8), and at least 1: the shards' timing tests need CPU headroom."""
     return max(1, min(4, (cores or 1) // 8))
 
 
@@ -227,6 +238,8 @@ def run(args):
         if unknown:
             raise SystemExit("no such fixture: " + ", ".join(sorted(unknown)))
         fixtures = {f: count for f, count in fixtures.items() if short_name(f) in wanted}
+    else:
+        fixtures = without_separate(fixtures)
     shards = min(shards, len(fixtures))
 
     # An [Explicit] test is listed, but a filter that names only its class does not run it and the results do not have it: those tests

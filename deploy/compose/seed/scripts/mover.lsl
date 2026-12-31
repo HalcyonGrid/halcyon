@@ -1,6 +1,6 @@
 // The mover of the walk field (region B): a non-physical platform that travels by the vector in its description (<0,0,3> rises 3 m, <6,0,0> slides 6 m east), waits, and comes back, again and again.
 // It moves in small llSetPos steps, the way a resident's elevator script does, from the place it has when the script starts.
-// Checklist: avatars against objects, riding (docs/physics-validation.md, check 19).
+// Checked by hand in a viewer: avatars against objects, riding.
 
 integer STEPS = 10;
 

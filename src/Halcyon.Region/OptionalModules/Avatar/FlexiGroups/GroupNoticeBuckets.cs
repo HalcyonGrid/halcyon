@@ -7,7 +7,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
-    /// What a group notice's binary bucket looks like in each place it travels (brief 33), in one place: the bucket a
+    /// What a group notice's binary bucket looks like in each place it travels, in one place: the bucket a
     /// viewer sends with a notice, the bucket stored in <c>osgroupnotice.BinaryBucket</c> (as hex text), the bucket in the
     /// IM a viewer receives, and the bucket that wraps the IM for an offline message (the <c>offlines</c> table, which the
     /// website toolkit fills). No state, no interface: the module and the provider call these directly.

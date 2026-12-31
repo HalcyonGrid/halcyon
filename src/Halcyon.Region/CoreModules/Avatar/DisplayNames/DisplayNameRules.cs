@@ -8,7 +8,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 {
     /// <summary>
-    /// What a display name may be, and how the legacy name and the user name (<c>first.last</c>) a viewer shows beside it are made (handoff brief 20 item 1, <c>docs/display-names.md</c>).
+    /// What a display name may be, and how the legacy name and the user name (<c>first.last</c>) a viewer shows beside it are made (<c>docs/display-names.md</c>).
     /// A display name is text a resident writes and every viewer in the region draws, so it is checked before it is stored, and what is wrong with it is refused, never silently mended: a name
     /// with a control, bidirectional override or isolate, zero-width or unassigned character (the characters <see cref="GroupText"/> drops from a group's name: that sanitiser is the general one,
     /// as the environment names use) is <see cref="Verdict.InvalidCharacters"/>, so that nobody ends up with a name they did not type. Whitespace outside the name is trimmed and every run of

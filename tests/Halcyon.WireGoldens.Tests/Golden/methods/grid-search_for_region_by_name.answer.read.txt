@@ -1,0 +1,26 @@
+fault: False
+Hashtable[12]
+  "numFound":
+    Int32 1
+  "region0.http_port":
+    String "9000"
+  "region0.map_UUID":
+    String "00000000-0000-1111-9999-000000000006"
+  "region0.product":
+    String "1"
+  "region0.public_uri":
+    String "https://next.example/west"
+  "region0.region_UUID":
+    String "aaaaaaaa-0000-4000-8000-000000000001"
+  "region0.region_locx":
+    String "1001"
+  "region0.region_locy":
+    String "1000"
+  "region0.region_name":
+    String "Next Door"
+  "region0.remoting_port":
+    String "8895"
+  "region0.sim_ip":
+    String "10.0.0.1"
+  "region0.sim_port":
+    String "9001"

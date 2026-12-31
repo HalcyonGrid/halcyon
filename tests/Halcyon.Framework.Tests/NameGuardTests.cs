@@ -26,7 +26,7 @@ namespace Halcyon.Framework.Tests
     }
 
     /// <summary>
-    /// The look-alike policy (handoff brief 62, part B item 4): names that are unique are unique by skeleton, each set on its own; reserved patterns stop whole families; <c>[NamePolicy] Confusables</c> is
+    /// The look-alike policy: names that are unique are unique by skeleton, each set on its own; reserved patterns stop whole families; <c>[NamePolicy] Confusables</c> is
     /// <c>off</c>, <c>warn</c> or <c>refuse</c>; an edit of the pattern list is seen by another process within the cache's life and without a restart. The store is the in-memory stand-in with the rules of the
     /// tables (the SQL is <c>NameStoreTests</c> in the integration tests).
     /// </summary>
@@ -223,7 +223,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(Guard(store).Admit(NameSet.Account, name, Id()), Is.EqualTo(expected));
         }
 
-        // Review of brief 62 part B: the whole-name words stop the single name "Admin"; the same words followed by .* (core upgrade 21) stop the first name "Admin" with any last name.
+        // The whole-name words stop the single name "Admin"; the same words followed by .* (core upgrade 21) stop the first name "Admin" with any last name.
         [TestCase("Admin", "Smith", NameVerdict.Reserved)]
         [TestCase("Аdmin", "Smith", NameVerdict.Reserved)]
         [TestCase("ADMIN", "Smith", NameVerdict.Reserved)]

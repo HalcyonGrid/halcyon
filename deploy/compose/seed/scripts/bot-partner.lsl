@@ -1,4 +1,4 @@
-// The bot partner of the walk field (region B): makes, drives and removes a second avatar for check 18 of docs/physics-validation.md (avatars and avatars),
+// The bot partner of the walk field (region B): makes, drives and removes a second avatar for the hand check of avatars against avatars,
 // so that one person can walk into another avatar and push it. The commands come from a touch (a dialog) or are said on channel 7018 by anyone in the region:
 //   make | walk at me | walk through | follow me | stand | remove
 // The partner is a bot owned by the owner of this object (the test account), wearing that owner's appearance (no outfit is named). Only one at a time. It is removed after 10 minutes without a

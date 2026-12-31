@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The viewer's physics-shape edit sends a physics block per selected prim; the server applies it to that prim alone (brief 78): the shape type and the restitution, as the selection-based rule says.
+    /// The viewer's physics-shape edit sends a physics block per selected prim; the server applies it to that prim alone: the shape type and the restitution, as the selection-based rule says.
     /// </summary>
     [TestFixture]
     public class ViewerPhysicsBlockTests : LslLinksetFixture

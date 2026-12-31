@@ -5,7 +5,7 @@ using System;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The one place a sound's volume and radius are made safe (security review of the link sound batch, handoff brief 105): every sound entry point (the one-prim and the link sound
+    /// The one place a sound's volume and radius are made safe: every sound entry point (the one-prim and the link sound
     /// functions, <c>PRIM_COLLISION_SOUND</c>, <c>llCollisionSound</c>, the rez parameters) and every stored or loaded value goes through it, because a comparison
     /// like <c>v &gt; 1</c> is false for NaN and <see cref="Math.Max(float, float)"/> returns NaN for NaN, so a clamp written that way lets one through to every viewer and into the stored object.
     /// </summary>

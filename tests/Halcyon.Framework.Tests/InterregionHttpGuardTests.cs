@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage a, items 3 and 4, on the real HTTP server and a raw socket: a guarded handler answers 401 from the headers alone, before the body is read (the test sends headers that
+    /// The guards on the real HTTP server and a raw socket: a guarded handler answers 401 from the headers alone, before the body is read (the test sends headers that
     /// declare a huge body and never sends it: a server that tried to read it would hang until the test gives up), an over-bound body is 413 with nothing read, and a handler that throws never gives
     /// the caller a stack trace.
     /// </summary>
@@ -319,7 +319,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_called, Is.EqualTo(1));
         }
 
-        // ---- LLSD content types (review of brief 64a: the route took any path and read the body unbounded, with no guard) -----------------
+        // ---- LLSD content types (the route took any path and read the body unbounded, with no guard) -----------------
 
         private static LibreMetaverse.StructuredData.OSD LlsdHandler(string path, LibreMetaverse.StructuredData.OSD request, IPEndPoint remote)
         {
@@ -412,7 +412,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_called, Is.EqualTo(0));
         }
 
-        // ---- the debug-level body dump (review of brief 64a: it read and logged the body before the guard looked at the key) -------------
+        // ---- the debug-level body dump (it read and logged the body before the guard looked at the key) -------------
 
         private const string BodyMarker = "BODY-MARKER-expect-user-grid-key-0123";
 
@@ -505,7 +505,7 @@ namespace Halcyon.Framework.Tests
 
         // ---- XML-RPC requests with a DOCTYPE ---------------------------------------------------------------------------------------------
 
-        // The brief's "whether XmlRpcWire.DeserializeRequest disables DTDs is unchecked": it does (XmlRpcCore's reader prohibits a DOCTYPE, so an entity bomb is an XmlException and a 404, never expanded).
+        // XmlRpcWire.DeserializeRequest disables DTDs (XmlRpcCore's reader prohibits a DOCTYPE, so an entity bomb is an XmlException and a 404, never expanded).
         // Nothing needed fixing; this pins it, so a later library update that parsed one would fail here.
         [Test]
         public void AnXmlRpcRequestThatDeclaresADoctypeIsRefusedAsInvalidXml()

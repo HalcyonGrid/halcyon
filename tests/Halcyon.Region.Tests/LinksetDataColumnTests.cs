@@ -10,10 +10,10 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The mapping between a group's linkset data and the <c>prims.LinksetData</c> column (handoff brief 105 batch S2-1, ADR scripting/0003 point 10), as far as it can be tested without MySQL: the
+    /// The mapping between a group's linkset data and the <c>prims.LinksetData</c> column (ADR scripting/0003 point 10), as far as it can be tested without MySQL: the
     /// column is in the insert's column list, its values block and its update list, last in each; the root's row carries the bytes and every other row is NULL; a stale value on a child's row is
     /// ignored; a NULL or a value that fails a check is an empty store; and a statement is closed when the stores it carries reach 8 MiB. The real store and load, the batch split and the upgrade
-    /// are the controller's (the integration tests).
+    /// are in the integration tests.
     /// </summary>
     [TestFixture]
     public class LinksetDataColumnTests
@@ -36,9 +36,9 @@ namespace Halcyon.Region.Tests
             string block = MySQLDataStore.PrimValuesBlock(3).ToString();
             int placeholders = block.Count(c => c == '?');
 
-            Assert.That(names.TakeLast(3).First(), Is.EqualTo("LinksetData"), "followed by the two columns of the rez origin (RezOriginColumnTests)");
+            Assert.That(names.TakeLast(6).First(), Is.EqualTo("LinksetData"), "followed by the two columns of the rez origin (RezOriginColumnTests) and the three of damage and health (PrimDamageColumnTests)");
             Assert.That(placeholders, Is.EqualTo(names.Length), "one placeholder for each column");
-            Assert.That(block.TrimEnd(), Does.EndWith("?LinksetData3, ?RezzerKey3, ?StartString3)"), "numbered like the others");
+            Assert.That(block.TrimEnd(), Does.Contain("?LinksetData3, ?RezzerKey3, ?StartString3, "), "numbered like the others");
             Assert.That(MySQLDataStore.PrimUpsertSuffix, Does.Contain("LinksetData=VALUES(LinksetData), RezzerKey=VALUES(RezzerKey)"));
             Assert.That(names.Distinct().Count(), Is.EqualTo(names.Length));
         }

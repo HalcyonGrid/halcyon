@@ -26,7 +26,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Replays <c>tests/Fixtures/sl-environment-set.txt</c>: the case lines of the Second Life check 16-llsetenvironment (suite <c>environment-set 2</c>) and the answers Second Life gave on 2026-11-26 (handoff brief 96).
+    /// Replays <c>tests/Fixtures/sl-environment-set.txt</c>: the case lines of the Second Life check 16-llsetenvironment (suite <c>environment-set 2</c>) and the answers Second Life gave on 2026-11-26.
     /// The check ran with a script whose owner is an estate manager of the region and owns none of the parcels the cases name, so the answer to a parcel is <c>-9</c> whatever the rule list says;
     /// the region cases (position <c>&lt;-1,-1,z&gt;</c>) are the measured part. The replay gives each case to Halcyon the way the harness does (a script that makes the calls, reads the rule back, and
     /// puts the answer in the harness's own token form) in a region with the real permissions module and the extended environment module, a script owner who is an estate manager, and three parcels that
@@ -110,7 +110,7 @@ namespace Halcyon.Scripting.Tests
             module = new ExtEnvironmentModule { Clock = () => now };
             module.Initialize(new ConfigSource());
             module.AddRegion(world);
-            // Second Life refused every call on a parcel (-9) to this script's owner, an estate manager who owns none of them. Halcyon now refuses it too, by the same rule (brief 98: an estate manager has no
+            // Second Life refused every call on a parcel (-9) to this script's owner, an estate manager who owns none of them. Halcyon now refuses it too, by the same rule (an estate manager has no
             // right on a parcel of someone else's, whether or not the region allows parcel environments), so no switch is needed here.
 
             // The harness cube: the texture item tex-a and the two notecards the harness reads.

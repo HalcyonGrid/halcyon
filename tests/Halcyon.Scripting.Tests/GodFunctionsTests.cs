@@ -12,7 +12,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The god functions (HalcyonGrid/phlox#7, brief 23 item 4): llSetObjectPermMask, llSetInventoryPermMask and
+    /// The god functions (HalcyonGrid/phlox#7): llSetObjectPermMask, llSetInventoryPermMask and
     /// llGodLikeRezObject all pass one gate, the engine setting AllowGodFunctions (default off) and the owner's god level
     /// (<see cref="ScenePermissions.HasGodLevel"/>), and do nothing, silently, when either fails.
     /// </summary>

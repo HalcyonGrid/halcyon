@@ -26,7 +26,7 @@ using Halcyon.Framework.Communications;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The account routes of <c>/v1/users</c> (ADR 0020 point 1, handoff brief 11 stage 1) over the real core database, the real user data layer and an in-process
+    /// The account routes of <c>/v1/users</c> (ADR 0020 point 1) over the real core database, the real user data layer and an in-process
     /// listener: creating an account (and that it logs in to the viewer's path and the admin API's, and has what a website-made account has), reading and searching,
     /// setting a password, blocking, unblocking and soft-deleting. The centrepieces are <see cref="NoRouteTakesOverAnAccountHoldingAScopeTheCallerLacks"/> (the takeover
     /// rule of every write route), <see cref="TheLastHolderOfAScopeCannotBeBlockedOrDeleted"/> and the two races that close ADR 0036's documented gap (a block against
@@ -449,7 +449,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AnAccountWhoseStartingInventoryCannotBeCreatedIsStillCreatedWithInventoryPendingAndItsNameIsThenTaken()
         {
-            // Review of brief 36, A3: the account row exists; the login repair builds the inventory at the first login. The API
+            // The account row exists; the login repair builds the inventory at the first login. The API
             // says so (201 with inventory "pending") and never reports the name taken for the account it just made.
             string writer = await Login(new[] { AdminScopes.UsersWrite });
             string last = UniqueName();
@@ -713,6 +713,74 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        private sealed class RecordingEnder : IWebSessionEnder
+        {
+            public readonly List<(Guid Account, string Via)> Ended = new List<(Guid, string)>();
+
+            public void EndLoginSession(UUID account, UUID loginSession) { }
+
+            public int EndAccount(UUID account)
+            {
+                lock (Ended)
+                    Ended.Add((account.Guid, null));
+                return 1;
+            }
+        }
+
+        [Test]
+        public async Task ASetPasswordABlockAndADeleteEachEndTheAccountsBrowserSessionsWhateverBecomesOfItsTokens()
+        {
+            // ADR 0051 decision 10.5: the browser's session of a signed-in account ends with the access it was given; it does not depend on the admin API's token store being there.
+            IWebSessionEnder before = WebSessionEnding.Current;
+            IPrincipalInvalidator invalidatorBefore = PrincipalInvalidation.Current;
+            RecordingEnder ender = new RecordingEnder();
+            try
+            {
+                WebSessionEnding.Current = ender;
+                PrincipalInvalidation.Current = null;
+                string caller = await Login(new[] { AdminScopes.UsersWrite });
+                foreach (string route in new[] { "password", "block", "delete" })
+                {
+                    Guid account = await Create(caller);
+                    int ended = ender.Ended.Count;
+
+                    (HttpStatusCode status, JsonElement body) = await Act(route, account, caller);
+
+                    Assert.That(status, Is.EqualTo(HttpStatusCode.OK), route + ": " + body.GetRawText());
+                    Assert.That(ender.Ended.Skip(ended).Select(e => e.Account), Is.EqualTo(new[] { account }), route);
+                }
+            }
+            finally
+            {
+                WebSessionEnding.Current = before;
+                PrincipalInvalidation.Current = invalidatorBefore;
+            }
+        }
+
+        [Test]
+        public async Task AnUnblockOrAnAccountsOtherChangeEndsNoBrowserSession()
+        {
+            IWebSessionEnder before = WebSessionEnding.Current;
+            RecordingEnder ender = new RecordingEnder();
+            try
+            {
+                WebSessionEnding.Current = ender;
+                string caller = await Login(new[] { AdminScopes.UsersWrite });
+                Guid account = await Create(caller);
+                await Act("block", account, caller);
+                ender.Ended.Clear();
+
+                (HttpStatusCode status, _) = await Act("unblock", account, caller);
+
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(ender.Ended, Is.Empty, "an unblock gives access back; it ends nothing");
+            }
+            finally
+            {
+                WebSessionEnding.Current = before;
+            }
+        }
+
         // ---- block, unblock, delete ----
 
         [Test]
@@ -872,9 +940,37 @@ namespace Halcyon.IntegrationTests
             m_access.Grant(only, new[] { scope, AdminScopes.AuthLogin }, MySQLAdminAccess.NobodyGranted, null);   // a holder is an account that can log in
         }
 
+        private const string AuthenticateScope = "users:authenticate";
+
+        /// <summary>The scopes <c>last_holder</c> guards: every scope an account may hold but the ones granted one by one (ADR 0052 point 3).</summary>
         public static IEnumerable<string> EveryScope()
         {
-            return AllScopes;
+            return AllScopes.Where(s => s != AuthenticateScope);
+        }
+
+        [Test]
+        public async Task TheLastHolderOfTheScopeGrantedOneByOneCanBeBlockedAndThenDeleted()
+        {
+            Guid first = await Create(await Service(new[] { AdminScopes.UsersWrite }));
+            Guid second = await Create(await Service(new[] { AdminScopes.UsersWrite }));
+            try
+            {
+                string caller = (await Issue(m_reserve, PrincipalKind.User, AllScopes.Where(s => s != AdminScopes.AuthLogin))).Token;
+
+                MakeTheOnlyHolder(AuthenticateScope, first);
+                string token = (await Issue(first, PrincipalKind.User, new[] { AdminScopes.RegionsRead, AuthenticateScope })).Token;
+                (HttpStatusCode status, JsonElement block) = await Call(HttpMethod.Post, UserPath(first, "/block"), caller, new { });
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "a website's account is blocked in an incident with no other holder: " + block.GetRawText());
+                Assert.That(await IsValid(token), Is.False, "and its tokens are revoked as any block revokes them");
+
+                MakeTheOnlyHolder(AuthenticateScope, second);
+                (status, JsonElement delete) = await Call(HttpMethod.Delete, UserPath(second), caller);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "nor does a delete of the only holder need another: " + delete.GetRawText());
+            }
+            finally
+            {
+                m_access.Grant(m_reserve, AllScopes, MySQLAdminAccess.NobodyGranted, null);
+            }
         }
 
         [TestCaseSource(nameof(EveryScope))]
@@ -1000,7 +1096,7 @@ namespace Halcyon.IntegrationTests
             }
         }
 
-        // ---- the review's fixes (brief 11 session 1, F1 to F5) ----
+        // ---- blocks, unblocks and password changes under concurrency ----
 
         private static string NewMd5(string password)
         {
@@ -1010,7 +1106,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task ABlockNeverBringsBackAPasswordTheWebsiteReplacedAfterTheUpgrade()
         {
-            // F1: the website resets the password after the account was upgraded: a new legacy hash, the Argon2id columns stale. NoPass over that and an unblock that copied the
+            // The website resets the password after the account was upgraded: a new legacy hash, the Argon2id columns stale. NoPass over that and an unblock that copied the
             // marker back would make the OLD password work again.
             string caller = await Login(new[] { AdminScopes.UsersWrite });
             foreach (string email in new string[] { null, "a-long-address-" + Guid.NewGuid().ToString("N") + "@example.org" })
@@ -1044,7 +1140,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task APasswordOfAGodAvatarIsNotSetThroughTheApiButTheAccountCanBeBlockedAndUnblocked()
         {
-            // F2: users:write must not become a working login to an in-world god.
+            // The users:write scope must not become a working login to an in-world god.
             string last = WebsiteAccountTests.UniqueSurname();
             Guid god = WebsiteAccountTests.RegisterLikeTheWebsite("God", last, Password, "god-" + last + "@example.org", 250).Guid;
             string caller = await Login(new[] { AdminScopes.UsersWrite });
@@ -1071,7 +1167,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task TheStoreRefusesATakeoverWhenTheCallerLacksUsersWriteItselfWhichTheRoutesScopeCheckHidesFromTheTable()
         {
-            // F3: for a target that holds users:write, the HTTP table's caller cannot reach the handler without it, so the storage rule is tested directly.
+            // For a target that holds users:write, the HTTP table's caller cannot reach the handler without it, so the storage rule is tested directly.
             MySQLAdminAccounts accounts = new MySQLAdminAccounts(HalcyonDatabase.CoreConnectionString);
             Guid target = await Create(await Service(new[] { AdminScopes.UsersWrite }));
             m_access.Grant(target, new[] { AdminScopes.AuthLogin, AdminScopes.UsersWrite }, MySQLAdminAccess.NobodyGranted, null);
@@ -1091,7 +1187,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AScopeGrantedWhileATakeoverCheckRunsIsSeenByTheCheck()
         {
-            // F3: the check reads the target's grants under lock. Hold those rows in a second connection: the write must wait, and when the second connection grants a scope the
+            // The check reads the target's grants under lock. Hold those rows in a second connection: the write must wait, and when the second connection grants a scope the
             // caller lacks and commits, the write must see it and refuse.
             MySQLAdminAccounts accounts = new MySQLAdminAccounts(HalcyonDatabase.CoreConnectionString);
             Guid target = await Create(await Service(new[] { AdminScopes.UsersWrite }));
@@ -1144,7 +1240,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task APasswordChangeAndABlockOfTheSameAccountAtOnceBothSucceedWithoutAServerErrorAndLeaveItBlockedWithTheNewPassword()
         {
-            // F3 and F4: twenty rounds. Every write takes the auth:login rows first, so none can wait for another in a cycle; whichever goes first, the account ends blocked and an unblock gives back the NEW password.
+            // Twenty rounds. Every write takes the auth:login rows first, so none can wait for another in a cycle; whichever goes first, the account ends blocked and an unblock gives back the NEW password.
             string caller = await Login(AllScopes.Where(sc => sc != AdminScopes.AuthLogin));
             for (int round = 0; round < 20; round++)
             {
@@ -1167,7 +1263,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AProfileThisProcessCachedIsForgottenAfterEveryAccountChange()
         {
-            // F5: a region (and a user server with profile_cache_seconds) keeps profiles; a change made behind the cache must not be hidden by it.
+            // A region (and a user server with profile_cache_seconds) keeps profiles; a change made behind the cache must not be hidden by it.
             string caller = await Login(new[] { AdminScopes.UsersWrite });
             Guid account = await Create(caller, "Api", UniqueName(), "cached@example.org");
             UUID id = new UUID(account);

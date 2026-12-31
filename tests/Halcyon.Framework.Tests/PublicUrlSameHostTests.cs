@@ -31,9 +31,24 @@ namespace Halcyon.Framework.Tests
                 "neither value is quoted");
         }
 
+        [TestCase("https://region.grid.example:9443", "https://grid.example")]
+        [TestCase("https://a.b.grid.example/east", "https://grid.example:8009")]
+        [TestCase("https://REGION.Grid.Example", "http://grid.example")]
+        public void ARegionUnderTheHostOfThePagesIsWarnedAboutTooAndTheWarningQuotesNeitherValue(string region, string pages)
+        {
+            string warning = PublicUrlSetting.SameHostWarning(Source(region, pages));
+
+            Assert.That(warning, Is.Not.Null, "a script's content on a sub-domain can read a cookie scoped to the pages' host (ADR 0051 decision 10.8)");
+            Assert.That(warning, Does.Contain("[Network] public_url").And.Contain("[GridPages] public_url").And.Contain("sub-domain"));
+            Assert.That(warning, Does.Not.Contain("grid.example").And.Not.Contain("9443").And.Not.Contain("/east"));
+        }
+
         [TestCase("https://sim.example", "https://grid.example")]
         [TestCase("https://sim.example:9443", "https://grid.example:9443")]
         [TestCase("https://grid.example.org", "https://grid.example")]
+        [TestCase("https://notgrid.example", "https://grid.example")]
+        [TestCase("https://xgrid.example", "https://grid.example")]
+        [TestCase("https://grid.example", "https://region.grid.example")]
         [TestCase(null, "https://grid.example")]
         [TestCase("https://sim.example", null)]
         [TestCase(null, null)]

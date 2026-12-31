@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>VEHICLE_FLAG_CAMERA_DECOUPLED</c> (handoff brief 105 batch S1-11). The wiki: the flag has no server-side consequence at all; it sets one bit in the vehicle's object update, which the viewer reads
+    /// <c>VEHICLE_FLAG_CAMERA_DECOUPLED</c>. The wiki: the flag has no server-side consequence at all; it sets one bit in the vehicle's object update, which the viewer reads
     /// to decouple a seated avatar's mouselook camera from the vehicle's rotation. It used to shout "not implemented". Now <c>llSetVehicleFlags</c> and <c>llRemoveVehicleFlags</c> set and clear the bit
     /// (<c>PrimFlags.CameraDecoupled</c>) of the object's flags that the region sends, and a vehicle type call (which resets the vehicle's flags) clears it. The bit is runtime state and is never stored: the
     /// vehicle's own flags are what is stored.

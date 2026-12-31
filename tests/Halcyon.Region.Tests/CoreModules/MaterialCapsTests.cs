@@ -18,7 +18,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>UpdateMaterialAgentInventory</c> and <c>UpdateMaterialTaskInventory</c> (handoff brief 17 stage c, docs/pbr-materials.md "Material items and saving"), on a scene with a stubbed inventory storage:
+    /// <c>UpdateMaterialAgentInventory</c> and <c>UpdateMaterialTaskInventory</c> (docs/pbr-materials.md "Material items and saving"), on a scene with a stubbed inventory storage:
     /// who may be given an uploader, what the uploader takes, and what is stored and pointed at when it does. The permission rule is the test's own (a handler on the scene: the owner edits an object's
     /// contents, nobody else); the real permissions module is in the viewer fixtures.
     /// </summary>
@@ -393,7 +393,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ABodyAStock725ViewerPostsEndsInANulAndIsStoredAsTheSameRewriteAsTheBodyWithout()
         {
-            // Firestorm 7.2.5 writes length() + 1 bytes of a buffered upload (brief 91): the NUL after the map. The new empty material is {"asset":{"version":"2.0"},"materials":[{}]}.
+            // Firestorm 7.2.5 writes length() + 1 bytes of a buffered upload: the NUL after the map. The new empty material is {"asset":{"version":"2.0"},"materials":[{}]}.
             byte[] without = Wrapper("{\"asset\":{\"version\":\"2.0\"},\"materials\":[{}]}");
             byte[] with725 = without.Concat(new byte[] { 0 }).ToArray();
             InventoryItemBase agentItem = AgentItem(m_agent);

@@ -39,7 +39,7 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <c>RequestTaskInventory</c> and <c>CreateTaskInventoryItem</c> (brief 14 item 7): what the current viewers use in place of
+    /// <c>RequestTaskInventory</c> and <c>CreateTaskInventoryItem</c>: what the current viewers use in place of
     /// the UDP RequestTaskInventory, the Xfer of the inventory file and RezScript, to read and to add to a prim's contents.
     /// The wire format is read from the viewers' callers (llviewerobject.cpp, llpanelcontents.cpp); see docs/viewer-support.md.
     /// </summary>
@@ -399,7 +399,7 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             // Firestorm's "Default permissions for new scripts/notecards: share with group" is the "group" of the request's
             // permissions (llpanelcontents.cpp createTaskInventoryItemHelper sends base, owner, everyone, group and next_owner).
-            // The region used to take it for neither and stored 0.
+            // The region takes it for neither and stores 0.
             ViewerAccount account = await World.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
             {
@@ -448,7 +448,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 LlsdResponse viaCapability = await Request(viewer, box.ID);
                 short serial = (short)((OSDMap)viaCapability.Body)["inventory_serial"].AsInteger();
 
-                // The UDP and Xfer path is still there (brief 19 decides its removal): ReplyTaskInventory names the Xfer file
+                // The UDP and Xfer path is there: ReplyTaskInventory names the Xfer file
                 // and carries the same serial.
                 TaskInventoryReplyEventArgs reply = null;
                 EventHandler<TaskInventoryReplyEventArgs> handler = (s, e) => { if (e.ItemID == box.ID) reply = e; };

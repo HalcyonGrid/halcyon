@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>Results naming, the helper's results file as the tool reads it, the helper's own comparison rules, and the comparison with a recorded fixture (brief 66 stage 3).</summary>
+    /// <summary>Results naming, the helper's results file as the tool reads it, the helper's own comparison rules, and the comparison with a recorded fixture.</summary>
     [TestFixture]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public class LslResultsTests

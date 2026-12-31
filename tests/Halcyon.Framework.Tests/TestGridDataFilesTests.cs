@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The files the Compose test grid and the developer grid read to come up with their accounts and their name (handoff brief 59): the user server's start-up command
+    /// The files the Compose test grid and the developer grid read to come up with their accounts and their name: the user server's start-up command
     /// file makes Test User and Test Friend (at fixed UUIDs, with the one password variable) and then the data they share, and the configuration the user server and the regions
     /// read names the grid for the viewer.
     /// </summary>

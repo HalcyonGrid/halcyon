@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// The commands of handoff brief 43 stage 2 (agents, blacklist, nuke, running-region backup, stop and start, the process's logins, the grid's settings): the request each sends, checked against a handler
+    /// The commands for agents (agents, blacklist, nuke, running-region backup, stop and start, the process's logins, the grid's settings): the request each sends, checked against a handler
     /// that records it. <c>CommandTableTests</c> holds every one of these to the API's OpenAPI document and the route table of the docs; what is tested here is what the tool does with an argument: nothing reaches
     /// a path, a query or a body except as the value it was typed as, a destructive command asks, and <c>--keep-stopped</c> sets the definition first and takes nothing offline if that fails.
     /// </summary>
@@ -136,6 +136,158 @@ namespace Halcyon.Admin.Tests
             Assert.That(handler.Sent[0].Method + " " + handler.Sent[0].Uri, Is.EqualTo("PUT http://127.0.0.1:9701/v1/grid/default-regions"));
             Assert.That(handler.Sent[0].Body, Is.EqualTo("{\"locations\":[\"Plaza/128/128/25\",\"Beach, north/1/2/3\"]}"), "a comma is part of a location, not a separator");
             Assert.That(handler.Sent[1].Body, Is.EqualTo("{\"locations\":[]}"));
+        }
+
+        [Test]
+        public async Task TheSignUpModesAreRepeatedOptionsAnEmptyOneIsTheEmptyListAndNoneIsAMistakeSentToNobody()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"modes\":[\"invite\"]}");
+
+            Assert.That((await Cli.Run(Shell(), new[] { "grid", "set-sign-up", "--mode", "invite", "--mode", "approval" }, handler: handler)).Exit, Is.EqualTo(0));
+            Assert.That((await Cli.Run(Shell(), new[] { "grid", "set-sign-up", "--mode", "" }, handler: handler)).Exit, Is.EqualTo(0));
+            Assert.That((await Cli.Run(Shell(), new[] { "grid", "set-sign-up" }, handler: handler)).Exit, Is.EqualTo(2), "off is said with an empty --mode, never by saying nothing");
+
+            Assert.That(handler.Sent.Select(s => s.Method + " " + s.Uri), Is.EqualTo(new[] { "PUT http://127.0.0.1:9701/v1/grid/sign-up", "PUT http://127.0.0.1:9701/v1/grid/sign-up" }));
+            Assert.That(handler.Sent[0].Body, Is.EqualTo("{\"modes\":[\"invite\",\"approval\"]}"));
+            Assert.That(handler.Sent[1].Body, Is.EqualTo("{\"modes\":[]}"));
+        }
+
+        [Test]
+        public async Task TheSignUpModesInForceAreShownAsAList()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"modes\":[\"invite\",\"approval\"]}");
+
+            CliResult result = await Cli.Run(Shell(), new[] { "grid", "sign-up" }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("GET http://127.0.0.1:9701/v1/grid/sign-up"));
+            Assert.That(result.Out, Does.Contain("invite").And.Contain("approval"));
+        }
+
+        [Test]
+        public async Task TheTermsVersionIsShownAndSetByOneOptionAndAMissingOneIsAMistakeSentToNobody()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"version\":\"2027-01-01\",\"require\":[\"signup\",\"login\"]}");
+
+            CliResult shown = await Cli.Run(Shell(), new[] { "grid", "terms" }, handler: handler);
+            CliResult set = await Cli.Run(Shell(), new[] { "grid", "set-terms", "--terms-version", "2027-01-01" }, handler: handler);
+            CliResult none = await Cli.Run(Shell(), new[] { "grid", "set-terms" }, handler: handler);
+
+            Assert.That(shown.Exit, Is.EqualTo(0), shown.Error);
+            Assert.That(shown.Out, Does.Contain("2027-01-01").And.Contain("signup").And.Contain("login"));
+            Assert.That(set.Exit, Is.EqualTo(0), set.Error);
+            Assert.That(none.Exit, Is.EqualTo(2), "a version is always given");
+            Assert.That(handler.Sent.Select(s => s.Method + " " + s.Uri), Is.EqualTo(new[] { "GET http://127.0.0.1:9701/v1/grid/terms", "PUT http://127.0.0.1:9701/v1/grid/terms" }));
+            Assert.That(handler.Sent[1].Body, Is.EqualTo("{\"version\":\"2027-01-01\"}"));
+        }
+
+        [Test]
+        public async Task AnAccountsTermsAreShownAsRowsWithTheCurrentVersionAfterThem()
+        {
+            RecordingHandler handler = new RecordingHandler(200,
+                "{\"version\":\"2027-01-01\",\"acceptedCurrent\":false,\"accepted\":[{\"version\":\"2026-12-09\",\"accepted\":\"2026-12-09T10:00:00+00:00\",\"via\":\"sign-up\"}]}");
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "terms", id }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("GET http://127.0.0.1:9701/v1/users/" + id + "/terms"));
+            Assert.That(result.Out, Does.Contain("2026-12-09").And.Contain("sign-up"));
+            Assert.That(result.Out, Does.Contain("version: 2027-01-01").And.Contain("acceptedCurrent: False").IgnoreCase);
+        }
+
+        [Test]
+        public async Task AnAccountsTermsNeedAnAccountAndANonIdIsLookedUpAsANameAndNeverSentToTheRoute()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{}");
+
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "terms", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(1), "a name, and the search's answer here is not a list of accounts");
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "terms" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That(handler.Sent.Select(s => new Uri(s.Uri).AbsolutePath), Is.All.EqualTo("/v1/users"), "only the account search was made");
+        }
+
+        [Test]
+        public async Task ALogOffSaysOnStandardErrorThatTheSignInPagesBrowserSessionsStandAndNamesTheCommandThatEndsThem()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"loggedOff\":true}");
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+
+            CliResult result = await Cli.Run(Shell(), new[] { "agent", "logoff", id }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(result.Error, Does.Contain("user end-web-sessions").And.Contain("does not end the browser sessions"));
+            Assert.That(result.Out, Does.Not.Contain("end-web-sessions"), "standard output is the answer and nothing else");
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("POST http://127.0.0.1:9701/v1/users/" + id + "/logoff"));
+        }
+
+        [Test]
+        public async Task AnAccountsBrowserSessionsAreEndedByIdAndTheCountIsShown()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"ended\":3}");
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "end-web-sessions", id }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/web-sessions"));
+            Assert.That(result.Out, Does.Contain("3"));
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "end-web-sessions", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(1), "a name, and nobody has it");
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "end-web-sessions" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That(handler.Sent.Count(s => s.Method == "DELETE"), Is.EqualTo(1), "a mistake ends no one's sessions");
+        }
+
+        [Test]
+        public async Task TheTwoFactorCommandsReadResetAndForgetByTheAccountsId()
+        {
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+            RecordingHandler read = new RecordingHandler(200, "{\"state\":\"on\",\"confirmed\":\"2026-12-11T10:00:00+00:00\",\"recoveryCodesLeft\":9,\"rememberedComputers\":2,\"lockedUntil\":null}");
+            CliResult shown = await Cli.Run(Shell(), new[] { "user", "two-factor", id }, handler: read);
+            Assert.That(shown.Exit, Is.EqualTo(0), shown.Error);
+            Assert.That(read.Sent.Single().Method + " " + read.Sent.Single().Uri, Is.EqualTo("GET http://127.0.0.1:9701/v1/users/" + id + "/two-factor"));
+            Assert.That(shown.Out, Does.Contain("on").And.Contain("9"));
+
+            RecordingHandler reset = new RecordingHandler(200, "{\"removed\":true,\"sessionsEnded\":2,\"revocation\":\"applied\"}");
+            CliResult removed = await Cli.Run(Shell(), new[] { "user", "reset-two-factor", id }, handler: reset);
+            Assert.That(removed.Exit, Is.EqualTo(0), removed.Error);
+            Assert.That(reset.Sent.Single().Method + " " + reset.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/two-factor"));
+            Assert.That(removed.Out, Does.Contain("applied"));
+
+            RecordingHandler forget = new RecordingHandler(200, "{\"forgotten\":2}");
+            CliResult forgotten = await Cli.Run(Shell(), new[] { "user", "forget-computers", id }, handler: forget);
+            Assert.That(forgotten.Exit, Is.EqualTo(0), forgotten.Error);
+            Assert.That(forget.Sent.Single().Method + " " + forget.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/remembered-computers"));
+
+            RecordingHandler never = new RecordingHandler(200, "{}");
+            foreach (string verb in new[] { "two-factor", "reset-two-factor", "forget-computers" })
+            {
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(1), "a name, and nobody has it");
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb }, handler: never)).Exit, Is.EqualTo(2));
+            }
+            Assert.That(never.Sent.Select(s => new Uri(s.Uri).AbsolutePath), Is.All.EqualTo("/v1/users"), "only the account search was made");
+        }
+
+        [Test]
+        public async Task TheResetCodeCommandsMakeAndCancelByTheAccountsId()
+        {
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+            RecordingHandler make = new RecordingHandler(200, "{\"code\":\"ABCDE-FGHJK-MNPQR-STVWX\",\"expires\":\"2026-12-12T10:00:00+00:00\"}");
+            CliResult made = await Cli.Run(Shell(), new[] { "user", "reset-code", id }, handler: make);
+            Assert.That(made.Exit, Is.EqualTo(0), made.Error);
+            Assert.That(make.Sent.Single().Method + " " + make.Sent.Single().Uri, Is.EqualTo("POST http://127.0.0.1:9701/v1/users/" + id + "/password-reset-code"));
+            Assert.That(made.Out, Does.Contain("ABCDE-FGHJK-MNPQR-STVWX").And.Contain("2026-12-12"), "the one time the code is shown");
+
+            RecordingHandler cancel = new RecordingHandler(200, "{\"removed\":true}");
+            CliResult cancelled = await Cli.Run(Shell(), new[] { "user", "cancel-reset-code", id }, handler: cancel);
+            Assert.That(cancelled.Exit, Is.EqualTo(0), cancelled.Error);
+            Assert.That(cancel.Sent.Single().Method + " " + cancel.Sent.Single().Uri, Is.EqualTo("DELETE http://127.0.0.1:9701/v1/users/" + id + "/password-reset-code"));
+
+            RecordingHandler never = new RecordingHandler(200, "{}");
+            foreach (string verb in new[] { "reset-code", "cancel-reset-code" })
+            {
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb, "not-an-id" }, handler: never)).Exit, Is.EqualTo(1), "a name, and nobody has it");
+                Assert.That((await Cli.Run(Shell(), new[] { "user", verb }, handler: never)).Exit, Is.EqualTo(2));
+            }
+            Assert.That(never.Sent.Select(s => new Uri(s.Uri).AbsolutePath), Is.All.EqualTo("/v1/users"), "only the account search was made");
         }
 
         [Test]

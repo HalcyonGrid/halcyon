@@ -14,7 +14,7 @@ namespace Halcyon.Scripting
     /// The script engine's metrics (ADR 0038, docs/metrics.md, the <c>Halcyon.Scripting</c> meter): how long compiling a script takes and
     /// whether it worked, and how many errors the engine and the LSL API tell script owners about. Nothing per script: no script, item or
     /// owner is an attribute. The one thing counted per region is the time the region's scripts have run (<see cref="ScriptTime"/>): a script's
-    /// time is the time of the region its object is in (handoff brief 109), so the engine of a region keeps one <see cref="RegionScriptTime"/>
+    /// time is the time of the region its object is in, so the engine of a region keeps one <see cref="RegionScriptTime"/>
     /// total and the observable counter reads them.
     /// </summary>
     public static class ScriptingMetrics
@@ -63,6 +63,12 @@ namespace Halcyon.Scripting
                     m_log.DebugFormat("[METRICS]: Reading the script time failed ({0}).", e.GetType().Name);
                 return Array.Empty<Measurement<double>>();
             }
+        }
+
+        /// <summary>Seconds the scripts of the region with this ID have run since it started: the total the metric publishes, for <c>llGetSimStats</c>. 0 for a region whose engine has not registered one.</summary>
+        internal static double ScriptSeconds(UUID regionId)
+        {
+            return Live.TryGetValue(regionId, out RegionScriptTime total) ? total.Seconds : 0.0;
         }
 
         /// <summary>Starts a region's total being observed: called when the region's script engine starts. A region restarted under the same ID replaces its old entry.</summary>

@@ -7,7 +7,8 @@ namespace Halcyon.Aperture {
 	/// Aperture's metrics (ADR 0038, docs/metrics.md, the <c>Halcyon.Aperture</c> meter): the asset requests viewers make, by kind and
 	/// outcome, and the bytes sent them. Aperture does not reference Halcyon.Framework, so this is its own class; the catalog is checked
 	/// against it by <c>ApertureMetricsTests</c> in Aperture's tests (the other guard, in <c>Halcyon.Simulator.Tests</c>, checks the rest).
-	/// Neither a capability ID nor an asset ID is an attribute, and a request is counted once, when it is answered, not per piece sent.
+	/// Neither a capability ID nor an asset ID is an attribute, and a request is counted once, not per piece sent: when it is answered, and for an asset
+	/// that is sent, when its body has been written in full (<see cref="Success"/>) or the viewer went away part way (<see cref="Aborted"/>).
 	/// </summary>
 	internal static class ApertureMetrics {
 		public const string MeterName = "Halcyon.Aperture";
@@ -30,7 +31,7 @@ namespace Halcyon.Aperture {
 		public const string Unavailable = "unavailable";
 		/// <summary>The asset server could not be read, or Aperture is misconfigured (500).</summary>
 		public const string Error = "error";
-		/// <summary>The viewer went away before it was answered.</summary>
+		/// <summary>The viewer went away before it was answered, or before the whole body was written.</summary>
 		public const string Aborted = "aborted";
 
 		public static readonly Counter<long> Requests = Meter.CreateCounter<long>(

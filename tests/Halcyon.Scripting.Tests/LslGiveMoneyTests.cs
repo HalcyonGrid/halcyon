@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGiveMoney</c> and <c>llTransferLindenDollars</c> (handoff brief 105 batch S1-11, SECURITY): money moves only through the economy interface, only from the account of the object's owner, only
+    /// <c>llGiveMoney</c> and <c>llTransferLindenDollars</c> (SECURITY): money moves only through the economy interface, only from the account of the object's owner, only
     /// when that owner granted <c>PERMISSION_DEBIT</c> to the script, only for a positive amount to a real key, and at most 30 payments in 30 seconds for all the scripts of one owner in a region. With no
     /// economy at all the function fails the way the wiki's functions fail (0, or a <c>transaction_result</c> that says it failed): it never shouts "not implemented". These tests use a recording stand-in for
     /// the economy so that what the function asks of it, and what it never asks, is exact.
@@ -306,7 +306,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void ARefusedAttemptCountsAgainstTheLimitSoALoopCannotHammerTheEconomy()
         {
-            // The review's probe: a script looping llGiveMoney with too little money (or a payee who does not exist) made an unlimited number of synchronous
+            // A script looping llGiveMoney with too little money (or a payee who does not exist) made an unlimited number of synchronous
             // calls into the economy. Every attempt that reaches the economy takes a turn, whatever the economy answers.
             m_ledger.FailWith = "LINDENDOLLAR_INSUFFICIENTFUNDS";
             var p = Payer();

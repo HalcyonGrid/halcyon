@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The one choke point of the material asset rule (handoff brief 17 stage b, ADR 0042 point 3): <c>AssetStore.AddAsset</c> stores an asset of type 57 only when it passes <see cref="GltfMaterialDocument"/>, from
+    /// The one choke point of the material asset rule (ADR 0042 point 3): <c>AssetStore.AddAsset</c> stores an asset of type 57 only when it passes <see cref="GltfMaterialDocument"/>, from
     /// whatever origin, stores it as it was given (the rewrite is the capabilities' job), and takes no asset of type 58 or 59 (the glTF scene and binary: no Halcyon path stores them). Nothing refused is stored.
     /// </summary>
     [TestFixture]
@@ -65,7 +65,7 @@ namespace Halcyon.Framework.Tests
             }
         }
 
-        // Changed on purpose (brief 17 review, finding 4): this test used to assert that a passing material is stored as it was given. ADR 0042 point 3 says what is stored is Halcyon's own
+        // Changed on purpose: this test used to assert that a passing material is stored as it was given. ADR 0042 point 3 says what is stored is Halcyon's own
         // serialisation of the checked values, never the bytes a client sent, so the store rewrites a passing material, under the same id, from every origin.
         [Test]
         public void AMaterialThatPassesTheCheckIsStoredAsHalcyonsRewriteUnderTheSameId([Values] bool fromTheNetwork)

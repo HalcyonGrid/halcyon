@@ -48,7 +48,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         /// <summary>
-        /// Is this module enabled? On unless <c>[Mesh] AllowMeshUpload</c> is false (the owner's decision, 2026-11-18).
+        /// Is this module enabled? On unless <c>[Mesh] AllowMeshUpload</c> is false.
         /// </summary>
         public bool Enabled { get; private set; }
 

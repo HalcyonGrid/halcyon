@@ -74,7 +74,7 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// The direction of the sun at the script's position (the parcel's day; the region's when the parcel has none): the forward (+X) axis of <see cref="llGetSunRotation"/> (Measured on the
-        /// Second Life beta grid, 63-lsl-gap case sundirection). It used to be the vector the estate tools last set on the region (<c>RegionSettings.SunVector</c>), which the day cycle never moves.
+        /// Second Life beta grid). It is not the vector the estate tools last set on the region (<c>RegionSettings.SunVector</c>), which the day cycle never moves.
         /// </summary>
         public LSL_Vector llGetSunDirection()
         {

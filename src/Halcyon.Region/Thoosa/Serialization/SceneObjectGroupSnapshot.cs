@@ -69,14 +69,14 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         public bool TempAttachment;
 
         /// <summary>
-        /// The group's linkset data store (handoff brief 105 batch S2-1, ADR scripting/0003): Halcyon's one byte layout, version 1, unchanged. Omitted when the store is empty, so an object
+        /// The group's linkset data store (ADR scripting/0003): Halcyon's one byte layout, version 1, unchanged. Omitted when the store is empty, so an object
         /// without one is the same bytes as before. A reader checks it and drops it whole if it fails; an older reader skips the member.
         /// </summary>
         [ProtoMember(5)]
         public byte[] LinksetData;
 
         /// <summary>
-        /// The key of the object or avatar that rezzed the group (handoff brief 105 batch S1-4). Omitted when there is none, so an object that was not rezzed with one is the same bytes as before;
+        /// The key of the object or avatar that rezzed the group. Omitted when there is none, so an object that was not rezzed with one is the same bytes as before;
         /// an older reader skips the member.
         /// </summary>
         [ProtoMember(6)]

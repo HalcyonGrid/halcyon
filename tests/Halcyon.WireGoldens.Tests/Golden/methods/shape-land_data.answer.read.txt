@@ -1,0 +1,26 @@
+fault: False
+Hashtable[12]
+  "Area":
+    Int32 4096
+  "AuctionID":
+    Int32 0
+  "Desc":
+    null
+  "Flags":
+    Int32 1
+  "GlobalID":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "LocalID":
+    Int32 5
+  "Name":
+    String "Parcel"
+  "OwnerID":
+    String "11111111-2222-4333-8444-555555555555"
+  "SalePrice":
+    Int32 0
+  "SimAccess":
+    Int32 21
+  "SnapshotID":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "UserLocation":
+    String "<1, 2, 3>"

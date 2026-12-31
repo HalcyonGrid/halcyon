@@ -1,0 +1,6 @@
+fault: False
+Hashtable[2]
+  "listedInDirectory":
+    System.Boolean True
+  "recvIMsViaEmail":
+    System.Boolean False

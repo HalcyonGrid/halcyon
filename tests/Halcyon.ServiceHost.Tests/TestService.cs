@@ -168,6 +168,103 @@ namespace Halcyon.ServiceHost.Tests
             });
         }
 
+        /// <summary>What <see cref="DeclareUnknownPaths"/> answers: a plain body that says nothing of the request.</summary>
+        public const string NothingHere = "nothing here";
+
+        /// <summary>Declares that a request which matches no endpoint is a <c>404</c> (as the grid pages do), written as plain text.</summary>
+        public static void DeclareUnknownPaths(ServiceAppBuilder builder)
+        {
+            builder.AnswerUnknownPaths(async context =>
+            {
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                context.Response.Headers["Cache-Control"] = "public, max-age=60";
+                byte[] body = System.Text.Encoding.UTF8.GetBytes(NothingHere);
+                context.Response.ContentLength = body.Length;
+                await context.Response.Body.WriteAsync(body);
+            });
+        }
+
+        /// <summary>The exempt routes of <see cref="DeclareExemptions(ServiceAppBuilder)"/> on a service that also answers unknown paths 404.</summary>
+        public static void DeclareExemptionsAndUnknownPaths(ServiceAppBuilder builder)
+        {
+            DeclareExemptions(builder);
+            DeclareUnknownPaths(builder);
+        }
+
+        /// <summary>How many posts to the public form carried the token <see cref="FormToken"/>: the route's one "change". A post without it must leave this as it was.</summary>
+        public static int FormChanges;
+
+        /// <summary>What a post to the form must carry for the route to do anything. A stand-in for the grid pages' form token.</summary>
+        public const string FormToken = "token=good";
+
+        /// <summary>A form a stranger posts to (ADR 0051 decision 1.4): public, <c>GET</c>, <c>HEAD</c> and <c>POST</c>.</summary>
+        public static TokenExemptRoute[] FormExemptions()
+        {
+            return new[] { TokenExemptRoute.Exact("/form", TokenExemptionMode.PublicForm, "GET", "HEAD", "POST") };
+        }
+
+        /// <summary>Declares <see cref="FormExemptions"/>: a page, and a post that does something only when its body carries <see cref="FormToken"/> (and says <c>400</c>, changing nothing, otherwise).</summary>
+        public static void DeclareForm(ServiceAppBuilder builder)
+        {
+            builder.ExemptFromToken(FormExemptions());
+            builder.MapRoutes(app =>
+            {
+                app.MapMethods("/form", new[] { "GET", "HEAD" }, () => Results.Text("<form></form>", "text/html"));
+                app.MapPost("/form", async (HttpContext context) =>
+                {
+                    string body;
+                    using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
+                        body = await reader.ReadToEndAsync();
+                    if (body.Split('&').Contains(FormToken))
+                    {
+                        System.Threading.Interlocked.Increment(ref FormChanges);
+                        return Results.Text("done");
+                    }
+                    return Results.Json(new { error = "refused" }, statusCode: 400);
+                });
+            });
+        }
+
+        /// <summary>How many posts to the session page carried the good cookie and the good anti-forgery value: the route's one "change".</summary>
+        public static int SessionChanges;
+
+        /// <summary>The one cookie value the session page knows, and the anti-forgery field a post must carry with it. Stand-ins for the grid pages' session and its anti-forgery value.</summary>
+        public const string GoodSession = "good-session-value-0123456789-abcdefghijkl";
+
+        public const string GoodAntiForgery = "anti_forgery=good";
+
+        /// <summary>A page for a visitor who holds a cookie (ADR 0051 decision 10.7): <c>GET</c>, <c>HEAD</c> and <c>POST</c>.</summary>
+        public static TokenExemptRoute[] SessionExemptions()
+        {
+            return new[] { TokenExemptRoute.Exact("/session-page", TokenExemptionMode.Session, "GET", "HEAD", "POST") };
+        }
+
+        /// <summary>
+        /// Declares <see cref="SessionExemptions"/>: a page that says "signed in" for the good cookie and "open this in your viewer" (<c>200</c>) for any other visitor, and a post that does something only with the good cookie
+        /// and the good anti-forgery field (and says <c>400</c>, changing nothing, setting nothing and echoing nothing, otherwise).
+        /// </summary>
+        public static void DeclareSession(ServiceAppBuilder builder)
+        {
+            builder.ExemptFromToken(SessionExemptions());
+            builder.MapRoutes(app =>
+            {
+                app.MapMethods("/session-page", new[] { "GET", "HEAD" }, (HttpContext context) =>
+                    Results.Text(context.Request.Cookies["halcyon_session"] == GoodSession ? "<p>signed in</p>" : "<p>open this in your viewer</p>", "text/html"));
+                app.MapPost("/session-page", async (HttpContext context) =>
+                {
+                    string body;
+                    using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
+                        body = await reader.ReadToEndAsync();
+                    if (context.Request.Cookies["halcyon_session"] == GoodSession && body.Split('&').Contains(GoodAntiForgery))
+                    {
+                        System.Threading.Interlocked.Increment(ref SessionChanges);
+                        return Results.Text("done");
+                    }
+                    return Results.Json(new { error = "refused" }, statusCode: 400);
+                });
+            });
+        }
+
         public static ServiceDefinition<TestSettings> Definition(Action<ServiceAppBuilder> extra = null)
         {
             return new ServiceDefinition<TestSettings>(TestSettings.SectionName, "TEST SERVICE", "testservice.toml",

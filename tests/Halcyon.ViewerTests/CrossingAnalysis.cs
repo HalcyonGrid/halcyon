@@ -9,7 +9,7 @@ namespace Halcyon.IntegrationTests.Viewer
     internal readonly record struct CrossingSample(double T, string Region, bool Full, double X, double Y, double Z, double Vx, double Vy, double Vz);
 
     /// <summary>
-    /// What one crossing looked like from the viewer's side (handoff brief 63 stage 63a, docs/crossings.md "What the harness measures"). All of it is computed from the updates the
+    /// What one crossing looked like from the viewer's side (docs/crossings.md "What the harness measures"). All of it is computed from the updates the
     /// viewer received, with the arrival times of the viewer's own clock, because that is what a viewer draws: a viewer walks its avatar on the last velocity it was told for the time
     /// since the last update arrived, so the pop below is the jump a viewer would show when the next update lands.
     /// </summary>
@@ -42,6 +42,15 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The horizontal speed the viewer had 0.5 s before the body passed the border, 0.5 s after, and the second minus the first.</summary>
         public double SpeedBefore, SpeedAfter, SpeedChange;
 
+        /// <summary>The seconds on each side of the border over which <see cref="MeanSpeedChange"/> takes its means.</summary>
+        public const double MeanSpeedSeconds = 1.0;
+
+        /// <summary>The mean horizontal speed the viewer had in the second after the body passed the border, minus the mean of the second before it (each speed weighs the time it was in force): the change of a body whose speed swings about a steady one, where <see cref="SpeedChange"/> reads two moments of the swing.</summary>
+        public double MeanSpeedChange;
+
+        /// <summary>The fastest horizontal speed the viewer was given in the second after the body passed the border, minus <see cref="SpeedBefore"/>: a burst of speed too short for <see cref="SpeedChange"/> to see. 0 when it never went faster.</summary>
+        public double SpeedBurst;
+
         /// <summary>The longest time between two updates that arrived in the window.</summary>
         public double LongestGapInWindow;
 
@@ -56,9 +65,9 @@ namespace Halcyon.IntegrationTests.Viewer
         public string Describe()
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "updates {0} ({1} in window), border at t={2:0.00}, border to first new-region update {3:0.000} s, last old to first new {4:0.000} s, pop {5:0.00} m (horizontal {6:0.00}, vertical {7:0.00}; steady {8:0.00}), dip {9:0.00} m, speed {10:0.00} to {11:0.00} ({12:+0.00;-0.00}), longest gap in window {13:0.000} s, out of order {14}, duplicates {15}, border passes {16}, z {17:0.0} to {18:0.0}, ends at {19:0.0},{20:0.0},{21:0.0}",
+                "updates {0} ({1} in window), border at t={2:0.00}, border to first new-region update {3:0.000} s, last old to first new {4:0.000} s, pop {5:0.00} m (horizontal {6:0.00}, vertical {7:0.00}; steady {8:0.00}), dip {9:0.00} m, speed {10:0.00} to {11:0.00} ({12:+0.00;-0.00}, burst {22:0.00}), longest gap in window {13:0.000} s, out of order {14}, duplicates {15}, border passes {16}, z {17:0.0} to {18:0.0}, ends at {19:0.0},{20:0.0},{21:0.0}",
                 Updates, UpdatesInWindow, BorderTime, BorderToFirstUpdate, LastOldToFirstNew, MaxPop, MaxHorizontalPop, MaxVerticalPop, SteadyMaxPop, Dip, SpeedBefore, SpeedAfter, SpeedChange, LongestGapInWindow,
-                OutOfOrder, Duplicates, BorderPasses, LowestZ, HighestZ, FinalX, FinalY, FinalZ);
+                OutOfOrder, Duplicates, BorderPasses, LowestZ, HighestZ, FinalX, FinalY, FinalZ, SpeedBurst);
         }
 
         private static double Horizontal(CrossingSample s) { return Math.Sqrt(s.Vx * s.Vx + s.Vy * s.Vy); }
@@ -128,7 +137,8 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 CrossingSample s = series[lastOld];
                 double v = s.Vx * sign;
-                double reached = v > 0.1 ? s.T + (border - s.X) * sign / v : double.NaN;
+                // A body that was held still at the line when its last update from the old region was sent (a platform frozen at the border while the neighbour takes it over) has no speed to extrapolate on: it passed when it stopped.
+                double reached = v > 0.1 ? s.T + (border - s.X) * sign / v : Math.Abs(border - s.X) <= 1.0 ? s.T : double.NaN;
                 if (!double.IsNaN(reached))
                 {
                     double limit = firstNew >= 0 ? series[firstNew].T : double.MaxValue;
@@ -184,9 +194,24 @@ namespace Halcyon.IntegrationTests.Viewer
                 a.SpeedBefore = Horizontal(InForce(series, a.BorderTime - 0.5));
                 a.SpeedAfter = Horizontal(InForce(series, a.BorderTime + 0.5));
                 a.SpeedChange = a.SpeedAfter - a.SpeedBefore;
+                a.MeanSpeedChange = MeanSpeed(series, a.BorderTime, a.BorderTime + MeanSpeedSeconds) - MeanSpeed(series, a.BorderTime - MeanSpeedSeconds, a.BorderTime);
+                a.SpeedBurst = Math.Max(0.0, series.Where(s => s.T >= a.BorderTime && s.T <= a.BorderTime + 1.0).Select(Horizontal).DefaultIfEmpty(0.0).Max() - a.SpeedBefore);
             }
 
             return a;
+        }
+
+        /// <summary>The mean horizontal speed in force from one time to another, each speed weighing the time it was in force.</summary>
+        private static double MeanSpeed(IReadOnlyList<CrossingSample> series, double from, double to)
+        {
+            double metres = 0, t = from, speed = Horizontal(InForce(series, from));
+            foreach (CrossingSample s in series.Where(s => s.T > from && s.T < to))
+            {
+                metres += speed * (s.T - t);
+                t = s.T;
+                speed = Horizontal(s);
+            }
+            return (metres + speed * (to - t)) / (to - from);
         }
 
         /// <summary>The smallest, middle and largest of a list of numbers (NaN values are left out), for a table of repeated crossings.</summary>
@@ -197,6 +222,97 @@ namespace Halcyon.IntegrationTests.Viewer
                 return (double.NaN, double.NaN, double.NaN);
             double median = sorted.Length % 2 == 1 ? sorted[sorted.Length / 2] : (sorted[sorted.Length / 2 - 1] + sorted[sorted.Length / 2]) / 2.0;
             return (sorted[0], median, sorted[^1]);
+        }
+    }
+    /// <summary>
+    /// Where a standing rider is on the deck it rode across a border: its place on the deck in the second before the border, and 2 s after it, both as the viewer draws them (the last update in force,
+    /// moved on its velocity to the time asked), so that what is measured is what the owner sees. <see cref="PlaceError"/> is the distance between the two places on the deck: how far the rider is from where it stood.
+    /// </summary>
+    internal sealed class RiderOnDeck
+    {
+        /// <summary>The seconds after the border at which the rider's place is read.</summary>
+        public const double SettleSeconds = 2.0;
+
+        /// <summary>The rider's place on the deck before the border: the middle of its offsets from the deck from 1.5 s to 0.5 s before it, metres east and north. NaN when either was not told.</summary>
+        public (double X, double Y) OffsetBefore = (double.NaN, double.NaN);
+
+        /// <summary>The same 2 s after the border.</summary>
+        public (double X, double Y) OffsetAfter = (double.NaN, double.NaN);
+
+        /// <summary>The distance between the two places on the deck, in metres; NaN when one is not known.</summary>
+        public double PlaceError = double.NaN;
+
+        /// <summary>The distance between the rider and the deck at the end of the track, in metres (an upper bound of whether it is still with it).</summary>
+        public double Apart = double.NaN;
+
+        /// <summary>The rider is within <paramref name="limit"/> metres of its place on the deck 2 s after the border. False when that was never told.</summary>
+        public bool OnTheDeck(double limit)
+        {
+            return !double.IsNaN(PlaceError) && PlaceError <= limit;
+        }
+
+        private static (double X, double Y) At(IReadOnlyList<CrossingSample> series, double t)
+        {
+            CrossingSample s = InForce(series, t);
+            double dt = Math.Max(0.0, Math.Min(t - s.T, 1.0));
+            return (s.X + s.Vx * dt, s.Y + s.Vy * dt);
+        }
+
+        private static double Middle(List<double> values)
+        {
+            values.Sort();
+            return values.Count == 0 ? double.NaN : values[values.Count / 2];
+        }
+
+        /// <summary>
+        /// The rider's place on the deck, from the deck's and the rider's updates in order of arrival. <paramref name="borderTime"/> is when the deck passed the border (<see cref="CrossingAnalysis.BorderTime"/>; NaN when it did not).
+        /// A rider with no update at or before the time asked is not placed there.
+        /// </summary>
+        public static RiderOnDeck Analyse(IReadOnlyList<CrossingSample> deck, IReadOnlyList<CrossingSample> rider, double borderTime)
+        {
+            RiderOnDeck r = new RiderOnDeck();
+            if (deck.Count == 0 || rider.Count == 0 || double.IsNaN(borderTime))
+                return r;
+
+            List<double> xs = new List<double>(), ys = new List<double>();
+            for (double t = borderTime - 1.5; t <= borderTime - 0.5 + 1e-9; t += 0.1)
+            {
+                if (rider[0].T > t || deck[0].T > t)
+                    continue;
+                (double rx, double ry) = At(rider, t);
+                (double dx, double dy) = At(deck, t);
+                xs.Add(rx - dx);
+                ys.Add(ry - dy);
+            }
+            if (xs.Count > 0)
+                r.OffsetBefore = (Middle(xs), Middle(ys));
+
+            double after = borderTime + SettleSeconds;
+            if (rider[^1].T >= after && deck[^1].T >= after)
+            {
+                (double rx, double ry) = At(rider, after);
+                (double dx, double dy) = At(deck, after);
+                r.OffsetAfter = (rx - dx, ry - dy);
+            }
+
+            if (!double.IsNaN(r.OffsetBefore.X) && !double.IsNaN(r.OffsetAfter.X))
+                r.PlaceError = Math.Sqrt((r.OffsetAfter.X - r.OffsetBefore.X) * (r.OffsetAfter.X - r.OffsetBefore.X) + (r.OffsetAfter.Y - r.OffsetBefore.Y) * (r.OffsetAfter.Y - r.OffsetBefore.Y));
+
+            CrossingSample last = rider[^1], carrier = deck[^1];
+            r.Apart = Math.Sqrt((last.X - carrier.X) * (last.X - carrier.X) + (last.Y - carrier.Y) * (last.Y - carrier.Y));
+            return r;
+        }
+
+        private static CrossingSample InForce(IReadOnlyList<CrossingSample> series, double t)
+        {
+            CrossingSample found = series[0];
+            foreach (CrossingSample s in series)
+            {
+                if (s.T > t)
+                    break;
+                found = s;
+            }
+            return found;
         }
     }
 }

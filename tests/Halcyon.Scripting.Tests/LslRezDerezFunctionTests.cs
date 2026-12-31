@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c>, <c>llDetectedRezzer</c> and <c>OBJECT_REZZER_KEY</c> (handoff brief 105 batch S1-4), through the real compiler and API in a
+    /// <c>llRezObjectWithParams</c>, <c>llGetStartString</c>, <c>llDerezObject</c>, <c>llDetectedRezzer</c> and <c>OBJECT_REZZER_KEY</c>, through the real compiler and API in a
     /// real scene. SECURITY: these change what other residents own and see, so the tests are the permission table of docs/lsl-coverage.md: the rez is the one rez of <c>llRezObject</c> (every refusal of it
     /// is a refusal here), no option passes a check, a list that is wrong rezzes nothing, and <c>llDerezObject</c> answers FALSE to everything the wiki's rule does not allow, without a word of why.
     /// </summary>
@@ -48,11 +48,11 @@ namespace Halcyon.Scripting.Tests
 
         // ---------------------------------------------------------------- the setup
 
-        private SceneObjectGroup NewGroup(string name, UUID? owner = null, int parts = 1)
+        private SceneObjectGroup NewGroup(string name, UUID? owner = null, int parts = 1, float x = 100f)
         {
             UUID who = owner ?? Owner;
             m_nextY += 4;
-            SceneObjectPart root = new SceneObjectPart(who, PrimitiveBaseShape.CreateBox(), new Vector3(100f, m_nextY, 40f), Quaternion.Identity, Vector3.Zero, false) { Name = name, OwnerID = who, CreatorID = who };
+            SceneObjectPart root = new SceneObjectPart(who, PrimitiveBaseShape.CreateBox(), new Vector3(x, m_nextY, 40f), Quaternion.Identity, Vector3.Zero, false) { Name = name, OwnerID = who, CreatorID = who };
             root.Shape.PCode = (byte)PCode.Prim;
             SceneObjectGroup group = new SceneObjectGroup(root);
             for (int i = 1; i < parts; i++)
@@ -114,7 +114,7 @@ namespace Halcyon.Scripting.Tests
 
         private SceneObjectGroup Rezzed(string key)
         {
-            Assert.That(UUID.TryParse(key, out UUID id), Is.True, "a key: " + key);
+            Assert.That(UUID.TryParse(key, out UUID id), Is.True, "a key: " + key + " said: " + string.Join(" | ", Say.Debug));
             SceneObjectGroup group = World.SceneContents.GetGroupByPrim(id);
             Assert.That(group, Is.Not.Null, "in the scene");
             return group;
@@ -144,7 +144,69 @@ namespace Halcyon.Scripting.Tests
             string source = "list r; default { state_entry() { r = [" + string.Join(", ", names) + "]; } }";
             Assert.That(((LSLList)Run(source).ScriptState.Globals[0]).Data, Is.EqualTo(values.Cast<object>().ToArray()));
             Assert.That(typeof(ScriptBaseClass).GetField("REZ_FLAG_PHYSICAL").GetRawConstantValue(), Is.EqualTo(2), "the engine's own constants agree");
-            Assert.That(Compiles("default { state_entry() { integer d = REZ_DAMAGE; } }"), Is.False, "REZ_DAMAGE comes with the damage batch");
+            Assert.That(Compiles("default { state_entry() { integer d = REZ_DAMAGE; integer t = REZ_DAMAGE_TYPE; } }"), Is.True, "the damage batch built them (8 and 12)");
+        }
+
+        // ---------------------------------------------------------------- REZ_DAMAGE and REZ_DAMAGE_TYPE
+
+        [Test]
+        public void TheDamageOptionsSetEveryPrimOfTheRezzedObject()
+        {
+            World.ChangeCombatSettings(s => s.EntireRegionDamage = true);   // a prim rezzed where damage is off carries none (A3, below)
+            SceneObjectGroup template = NewGroup("template", parts: 3);
+            SceneObjectGroup rezzer = NewGroup("rezzer");
+            Put(rezzer, "thing", template);
+            World.DeleteSceneObject(template, false);
+            LSLSystemAPI api = ApiFor(rezzer.RootPart);
+
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", ScriptBaseClass.REZ_DAMAGE, 25.5f, ScriptBaseClass.REZ_DAMAGE_TYPE, ScriptBaseClass.DAMAGE_TYPE_FIRE));
+
+            Assert.That(rezzed.GetParts().Count, Is.EqualTo(3));
+            foreach (SceneObjectPart part in rezzed.GetParts())
+                Assert.That((part.Damage, part.DamageType), Is.EqualTo((25.5f, 5)), part.Name);
+            Assert.That(Say.Debug, Is.Empty, "the list was not refused");
+        }
+
+        [Test]
+        public void TheDamageOptionsAreSeparateAndAnAmountIsCutAtTheLimit()
+        {
+            World.ChangeCombatSettings(s => s.EntireRegionDamage = true);
+            SceneObjectGroup template = NewGroup("template", parts: 2);
+            foreach (SceneObjectPart part in template.GetParts())
+            {
+                part.Damage = 50f;
+                part.DamageType = 3;
+                part.Health = 10f;
+            }
+            SceneObjectGroup rezzer = NewGroup("rezzer");
+            Put(rezzer, "thing", template);
+            World.DeleteSceneObject(template, false);
+            LSLSystemAPI api = ApiFor(rezzer.RootPart);
+
+            SceneObjectGroup amountOnly = Rezzed(RezWith(api, "thing", ScriptBaseClass.REZ_DAMAGE, 500.0f));
+            foreach (SceneObjectPart part in amountOnly.GetParts())
+                Assert.That((part.Damage, part.DamageType, part.Health), Is.EqualTo((100f, 3, 10f)), "the amount is limited to 100, the type and the health are the template's");
+
+            SceneObjectGroup typeOnly = Rezzed(RezWith(api, "thing", ScriptBaseClass.REZ_DAMAGE_TYPE, -1));
+            foreach (SceneObjectPart part in typeOnly.GetParts())
+                Assert.That((part.Damage, part.DamageType), Is.EqualTo((50f, -1)), "the type alone leaves the amount");
+
+            SceneObjectGroup neither = Rezzed(RezWith(api, "thing"));
+            foreach (SceneObjectPart part in neither.GetParts())
+                Assert.That((part.Damage, part.DamageType, part.Health), Is.EqualTo((50f, 3, 10f)), "no option: what the object had is kept (the stored object carries it)");
+        }
+
+        [Test]
+        public void ADamageOptionThatIsNotANumberRezzesNothing()
+        {
+            var (rezzer, api) = Rezzer();
+            int before = ObjectsNamedThing();
+
+            string key = RezWith(api, "thing", ScriptBaseClass.REZ_DAMAGE, "lots");
+
+            Assert.That(key, Is.EqualTo(string.Empty));
+            Assert.That(ObjectsNamedThing(), Is.EqualTo(before), "nothing was rezzed");
+            Assert.That(Say.Debug, Has.Count.EqualTo(1));
         }
 
         // ---------------------------------------------------------------- llRezObjectWithParams: the one rez
@@ -291,14 +353,184 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void TheFlagsThatNeedTheCollisionAndDamageRulesAreAcceptedAndChangeNothingYet()
+        public void TheThreeCollisionFlagsAreKeptOnTheRootAndDieOnNoentryIsAcceptedAndChangesNothingYet()
         {
             var (rezzer, api) = Rezzer();
 
             SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_DIE_ON_COLLIDE | ScriptBaseClass.REZ_FLAG_DIE_ON_NOENTRY | ScriptBaseClass.REZ_FLAG_NO_COLLIDE_OWNER | ScriptBaseClass.REZ_FLAG_NO_COLLIDE_FAMILY));
 
             Assert.That(rezzed.RootPart.Flags & (PrimFlags.TemporaryOnRez | PrimFlags.Phantom | PrimFlags.Physics), Is.EqualTo((PrimFlags)0));
-            Assert.That(Say.Debug, Is.Empty, "no shout: they are documented, and listed in docs/lsl-coverage.md as not enforced yet");
+            Assert.That((rezzed.RootPart.DieOnCollide, rezzed.RootPart.NoCollideOwner, rezzed.RootPart.NoCollideFamily), Is.EqualTo((true, true, true)), "the three act now (ADR scripting/0010 point 9)");
+            Assert.That(Say.Debug, Is.Empty, "no shout: they are documented");
+        }
+
+        [TestCase(ScriptBaseClass.REZ_FLAG_DIE_ON_COLLIDE, true, false, false)]
+        [TestCase(ScriptBaseClass.REZ_FLAG_NO_COLLIDE_OWNER, false, true, false)]
+        [TestCase(ScriptBaseClass.REZ_FLAG_NO_COLLIDE_FAMILY, false, false, true)]
+        [TestCase(ScriptBaseClass.REZ_FLAG_TEMP | ScriptBaseClass.REZ_FLAG_PHANTOM | ScriptBaseClass.REZ_FLAG_DIE_ON_NOENTRY, false, false, false)]
+        public void EachCollisionFlagSetsItsOwnBitOnTheRootAndNoOtherPrim(int flags, bool die, bool owner, bool family)
+        {
+            var (rezzer, api) = Rezzer();
+
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 1, flags));
+
+            Assert.That((rezzed.RootPart.DieOnCollide, rezzed.RootPart.NoCollideOwner, rezzed.RootPart.NoCollideFamily), Is.EqualTo((die, owner, family)));
+            Assert.That(rezzed.RootPart.ServerFlags & 0x70000u, Is.EqualTo((die ? 0x10000u : 0u) | (owner ? 0x20000u : 0u) | (family ? 0x40000u : 0u)), "the bits of the root prim's server flags");
+        }
+
+        // ---------------------------------------------------------------- a damage prim rezzed where damage is off carries none (A3)
+
+        private SceneObjectGroup DamageTemplateRezzer(out LSLSystemAPI api)
+        {
+            SceneObjectGroup template = NewGroup("template", parts: 2);
+            foreach (SceneObjectPart part in template.GetParts())
+            {
+                part.Damage = 40f;
+                part.DamageType = 5;
+            }
+            SceneObjectGroup rezzer = NewGroup("rezzer");
+            Put(rezzer, "thing", template);
+            World.DeleteSceneObject(template, false);
+            api = ApiFor(rezzer.RootPart);
+            return rezzer;
+        }
+
+        [Test]
+        public void ADamagePrimRezzedWhereDamageIsOffCarriesNoDamageAndAReadSaysSo()
+        {
+            DamageTemplateRezzer(out LSLSystemAPI api);
+
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing"));
+
+            foreach (SceneObjectPart part in rezzed.GetParts())
+                Assert.That(part.Damage, Is.EqualTo(0f), part.Name + ": the amount is cleared at the rez, so a later read of PRIM_DAMAGE says 0");
+        }
+
+        [Test]
+        public void TheRezDamageOptionDoesNotGetAroundIt()
+        {
+            DamageTemplateRezzer(out LSLSystemAPI api);
+
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", ScriptBaseClass.REZ_DAMAGE, 60f, ScriptBaseClass.REZ_DAMAGE_TYPE, 3));
+
+            foreach (SceneObjectPart part in rezzed.GetParts())
+                Assert.That(part.Damage, Is.EqualTo(0f), part.Name);
+        }
+
+        [Test]
+        public void ADamagePrimRezzedWhereDamageIsOnKeepsItWhetherTheRegionOrTheParcelTurnedItOn()
+        {
+            DamageTemplateRezzer(out LSLSystemAPI api);
+
+            World.ChangeCombatSettings(s => s.EntireRegionDamage = true);
+            SceneObjectGroup byRegion = Rezzed(RezWith(api, "thing"));
+            Assert.That(byRegion.GetParts().Select(p => p.Damage), Is.All.EqualTo(40f), "the region is entirely damage-enabled");
+
+            World.ChangeCombatSettings(s => s.EntireRegionDamage = false);
+            m_parcel.landData.Flags |= (uint)ParcelFlags.AllowDamage;
+            SceneObjectGroup byParcel = Rezzed(RezWith(api, "thing"));
+            Assert.That(byParcel.GetParts().Select(p => p.Damage), Is.All.EqualTo(40f), "the parcel allows it");
+        }
+
+        [Test]
+        public void ARezWhereTheOldRegionSettingIsOffCarriesNoDamageEvenWithTheSwitchOn()
+        {
+            DamageTemplateRezzer(out LSLSystemAPI api);
+            World.ChangeCombatSettings(s => s.EntireRegionDamage = true);
+            World.RegionInfo.RegionSettings.AllowDamage = false;
+
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing"));
+
+            Assert.That(rezzed.GetParts().Select(p => p.Damage), Is.All.EqualTo(0f), "damage is off where the old setting is off");
+        }
+
+        // ---------------------------------------------------------------- A3 is kept for the object's life
+
+        /// <summary>Land east of x 150 has damage on (a parcel of its own); the rest has none: a rezzer at x 100 is on the safe side of the line.</summary>
+        private void DamageLandEastOfTheLine()
+        {
+            ILandObject east = Substitute.For<ILandObject>();
+            east.landData.Returns(new LandData { SimwidePrims = 0, Flags = (uint)ParcelFlags.AllowDamage });
+            east.getSimulatorMaxPrimCount(Arg.Any<ILandObject>()).Returns(100000);
+            m_land.GetLandObject(Arg.Is<float>(x => x >= 150f), Arg.Any<float>()).Returns(east);
+            m_land.GetLandObject(Arg.Is<int>(x => x >= 150), Arg.Any<int>()).Returns(east);
+            World.ChangeCombatSettings(s => s.EntireRegionDamage = false);
+            World.RegionInfo.RegionSettings.AllowDamage = true;
+        }
+
+        [Test]
+        public void ABulletRezzedOnSafeLandCannotGetItsDamageBackWhateverItsScriptCalls()
+        {
+            DamageLandEastOfTheLine();
+            DamageTemplateRezzer(out LSLSystemAPI api);
+            SceneObjectGroup bullet = Rezzed(RezWith(api, "thing"));
+            Assert.That(bullet.RootPart.Damage, Is.EqualTo(0f), "cleared at the rez, as before");
+            LSLSystemAPI bulletApi = ApiFor(bullet.RootPart);
+
+            bulletApi.llSetDamage(100f);   // on_rez() { llSetDamage(100.0); }, the ordinary pattern, or the same from a timer a frame later
+            Assert.That(bullet.RootPart.Damage, Is.EqualTo(0f), "llSetDamage does nothing");
+
+            bulletApi.llSetLinkPrimitiveParamsFast(ScriptBaseClass.LINK_SET, new LSLList(new object[] { ScriptBaseClass.PRIM_DAMAGE, 100f, 0 }));
+            foreach (SceneObjectPart part in bullet.GetParts())
+                Assert.That(part.Damage, Is.EqualTo(0f), part.Name + ": PRIM_DAMAGE does nothing on any prim of the object");
+
+            LSLList read = bulletApi.llGetPrimitiveParams(new LSLList(new object[] { ScriptBaseClass.PRIM_DAMAGE }));
+            Assert.That(read.Data[0], Is.EqualTo(0.0f).Or.EqualTo(0.0), "and a read of PRIM_DAMAGE says 0");
+        }
+
+        [Test]
+        public void ABulletRezzedAMetreAcrossTheLineFromASafeRezzerIsBarredToo()
+        {
+            DamageLandEastOfTheLine();
+            DamageTemplateRezzerAt(147f, out LSLSystemAPI api);   // three metres short of the line (a rez is within ten metres of its rezzer)
+
+            SceneObjectGroup bullet = Rezzed(RezWith(api, "thing", 2, new Vector3(151f, 100f, 40f), 0, 1));   // REZ_POS, in region coordinates, at the root
+
+            Assert.That(bullet.RootPart.AbsolutePosition.X, Is.GreaterThan(150f), "rezzed on the damage side");
+            Assert.That(bullet.GetParts().Select(p => p.Damage), Is.All.EqualTo(0f), "damage is off where its rezzer is");
+            Assert.That(bullet.RootPart.DamageBarred, Is.True);
+            ApiFor(bullet.RootPart).llSetDamage(100f);
+            Assert.That(bullet.RootPart.Damage, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void ABulletRezzedByARezzerOnDamageLandAndLandingOnSafeLandIsBarred()
+        {
+            DamageLandEastOfTheLine();
+            DamageTemplateRezzerAt(153f, out LSLSystemAPI eastApi);
+
+            SceneObjectGroup bullet = Rezzed(RezWith(eastApi, "thing", 2, new Vector3(-7f, 0f, 0f), 1, 1));
+
+            Assert.That(bullet.RootPart.DamageBarred, Is.True, "damage is off where it was rezzed");
+            Assert.That(bullet.GetParts().Select(p => p.Damage), Is.All.EqualTo(0f));
+        }
+
+        [Test]
+        public void ABulletRezzedByARezzerOnDamageLandAtAPlaceOnDamageLandKeepsItsDamageAndMaySetMore()
+        {
+            DamageLandEastOfTheLine();
+            DamageTemplateRezzerAt(153f, out LSLSystemAPI eastApi);
+
+            SceneObjectGroup bullet = Rezzed(RezWith(eastApi, "thing", 2, new Vector3(7f, 0f, 0f), 1, 1));
+
+            Assert.That((bullet.RootPart.DamageBarred, bullet.GetParts().Select(p => p.Damage).Distinct().Single()), Is.EqualTo((false, 40f)));
+            ApiFor(bullet.RootPart).llSetDamage(60f);
+            Assert.That(bullet.RootPart.Damage, Is.EqualTo(60f), "an ordinary damage prim of damage land");
+        }
+
+        /// <summary>A rezzer at <paramref name="x"/> (east of 150 is damage land) with the damage template in its contents.</summary>
+        private void DamageTemplateRezzerAt(float x, out LSLSystemAPI api)
+        {
+            SceneObjectGroup template = NewGroup("template", parts: 2);
+            foreach (SceneObjectPart part in template.GetParts())
+            {
+                part.Damage = 40f;
+                part.DamageType = 5;
+            }
+            SceneObjectGroup rezzer = NewGroup("east rezzer", x: x);
+            Put(rezzer, "thing", template);
+            World.DeleteSceneObject(template, false);
+            api = ApiFor(rezzer.RootPart);
         }
 
         [Test]
@@ -350,7 +582,7 @@ namespace Halcyon.Scripting.Tests
             var (rezzer, api) = Rezzer(permissions: All & ~(uint)PermissionMask.Copy);
             TaskInventoryItem item = ItemNamed(rezzer, "thing");
 
-            foreach (object[] bad in new[] { new object[] { 99, 1 }, new object[] { 2, "<1,2,3>", 0, 0 }, new object[] { 4, new Vector3(float.NaN, 0f, 0f), 0, 0 }, new object[] { 8, 5f }, new object[] { 0 } })
+            foreach (object[] bad in new[] { new object[] { 99, 1 }, new object[] { 2, "<1,2,3>", 0, 0 }, new object[] { 4, new Vector3(float.NaN, 0f, 0f), 0, 0 }, new object[] { 8, "5" }, new object[] { 0 } })
             {
                 Say.Debug.Clear();
                 Assert.That(RezWith(api, "thing", bad), Is.EqualTo(string.Empty), "the empty key");
@@ -573,7 +805,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(standing.Data.Single().ToString(), Is.EqualTo(UUID.Zero.ToString()), "not sitting: none (the wiki is silent)");
         }
 
-        // ---------------------------------------------------------------- REZ_OMEGA is bounded as each case computes the spin (review finding A2)
+        // ---------------------------------------------------------------- REZ_OMEGA is bounded as each case computes the spin
 
         [Test]
         public void ASpinOnANonPhysicalObjectIsBoundedAlthoughItsGainIsIgnoredThere()
@@ -877,7 +1109,7 @@ namespace Halcyon.Scripting.Tests
             AssertRefused(api, target, ScriptBaseClass.DEREZ_TO_INVENTORY, "not an object item");
         }
 
-        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY never loosens the item's permissions (review finding A1)
+        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY never loosens the item's permissions
 
         private const uint NoTransfer = All & ~(uint)PermissionMask.Transfer;
 
@@ -976,6 +1208,169 @@ namespace Halcyon.Scripting.Tests
             Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
 
             Assert.That((item.CurrentPermissions, item.NextPermissions, item.BasePermissions), Is.EqualTo((current, next, baseMask)));
+        }
+
+        // ---------------------------------------------------------------- derez follow-ups
+
+        [Test]
+        public void ToInventoryMasksTheEveryoneAndGroupPermissionsToo()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            item.EveryonePermissions = All;
+            item.GroupPermissions = All;
+            target.RootPart.EveryoneMask = (uint)PermissionMask.Move;      // what a take of the object would give everyone: move only
+            target.RootPart.GroupMask = (uint)PermissionMask.Move | (uint)PermissionMask.Copy;
+            ItemPermissionBlock take = target.GetNewItemPermissions(Owner);
+            Assert.That(take.EveryOnePermissions & (uint)PermissionMask.Copy, Is.Zero, "the setup: a take gives everyone no copy");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.EveryonePermissions & (uint)(PermissionMask.All | PermissionMask.Export), Is.EqualTo(take.EveryOnePermissions & (uint)(PermissionMask.All | PermissionMask.Export)), "everyone");
+            Assert.That(item.GroupPermissions & (uint)(PermissionMask.All | PermissionMask.Export), Is.EqualTo(take.GroupPermissions & (uint)(PermissionMask.All | PermissionMask.Export)), "group");
+            Assert.That(item.EveryonePermissions & (uint)PermissionMask.Copy, Is.Zero, "everyone cannot copy what the object's parts do not let everyone copy");
+            Assert.That(item.GroupPermissions & (uint)PermissionMask.Modify, Is.Zero);
+        }
+
+        [Test]
+        public void ToInventoryNeverLoosensTheEveryoneAndGroupPermissionsOfTheItem()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            item.EveryonePermissions = 0;
+            item.GroupPermissions = (uint)PermissionMask.Move;
+            target.RootPart.EveryoneMask = All;
+            target.RootPart.GroupMask = All;
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.EveryonePermissions, Is.Zero, "a derez only ever takes permissions away");
+            Assert.That(item.GroupPermissions & (uint)(PermissionMask.All | PermissionMask.Export), Is.EqualTo((uint)PermissionMask.Move));
+        }
+
+        [Test]
+        public void ThereIsNoMomentWhenTheItemHoldsTheNewAssetWithTheOldPermissions()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            item.EveryonePermissions = All;
+            item.GroupPermissions = All;
+            target.RootPart.NextOwnerMask &= ~(uint)PermissionMask.Transfer;
+            target.RootPart.EveryoneMask = 0;
+            UUID oldAsset = item.AssetID;
+            var seen = new List<(bool Swapped, uint Next, uint Everyone, uint Group)>();
+            // the changed event of the inventory is raised by the swap itself, before it lets go of the item
+            World.EventManager.OnScriptChangedEvent += (localId, change) =>
+            {
+                if (localId == rezzer.RootPart.LocalId && (change & (uint)Changed.INVENTORY) != 0)
+                    seen.Add((item.AssetID != oldAsset, item.NextPermissions, item.EveryonePermissions, item.GroupPermissions));
+            };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            var swap = seen.Where(x => x.Swapped).ToList();
+            Assert.That(swap, Is.Not.Empty, "the setup: the swap raised the event");
+            foreach (var moment in swap)
+            {
+                Assert.That(moment.Next & (uint)PermissionMask.Transfer, Is.Zero, "next owner, as the swap showed it");
+                Assert.That(moment.Everyone, Is.Zero, "everyone, as the swap showed it");
+            }
+        }
+
+        // BoundSpin takes the smaller of both bounds whatever the physics state the caller read: the object may be made physical (or not) after the rez
+        [Test]
+        public void ASpinOnAnObjectThatIsNotPhysicalIsAlsoBoundedAsIfItWerePhysical()
+        {
+            var (rezzer, api) = Rezzer();
+
+            // not asked to be physical, and a gain that would multiply the spin out of bounds if the object turned physical later
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 7, new Vector3(1f, 0f, 0f), 1, 50.0f, 1e6f));
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => rezzed.RootPart.AngularVelocity.Length() > 0f, 5000), Is.True, "it still spins");
+            Assert.That(rezzed.RootPart.AngularVelocity.Length() * 1e6f, Is.LessThanOrEqualTo(LSLSystemAPI.MaxRezSpin + 0.01f), "spin times gain stays inside the bound too");
+        }
+
+
+        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY: the target's scripts run while it is stored
+
+        [Test]
+        public void AScriptOfTheTargetThatTakesOutANoTransferItemWhileTheAssetIsWrittenCannotMakeTheItemTransferable()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            PutNotecard(target.RootPart, NoTransfer);
+            World.DerezStageHook = (stage, group) => ApiFor(group.RootPart).llRemoveInventory("someone else's thing");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero, "the stored asset holds the no-transfer item, so the item that holds it is no-transfer");
+            Assert.That(item.BasePermissions & (uint)PermissionMask.Transfer, Is.Zero);
+            Assert.That(CanBeGivenToAStranger(rezzer, item), Is.False);
+        }
+
+        [Test]
+        public void ARestrictionTheObjectHadAtEitherLookIsKept()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            PutNotecard(target.RootPart, NoTransfer);
+            TaskInventoryItem inside = target.RootPart.TaskInventory.Values.Single(i => i.Name == "someone else's thing");
+            // a change the claim's refusals did not stop (the item is taken out underneath them): what was folded before the write still counts
+            World.DerezStageHook = (stage, group) => { group.ReleaseClaim(); group.RootPart.Inventory.RemoveInventoryItem(inside.ItemID); Assert.That(group.TryClaim(), Is.True); };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero, "the fold before the write saw the no-transfer item");
+        }
+
+        [Test]
+        public void ARestrictionPutInWhileTheAssetIsWrittenIsKeptToo()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            World.DerezStageHook = (stage, group) =>
+            {
+                // underneath the claim's refusals again: the fold after the write sees what the first one did not
+                group.RootPart.OwnerMask &= ~(uint)PermissionMask.Transfer;
+            };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero);
+        }
+
+        [Test]
+        public void ADerezToInventoryClaimsTheObjectSoATakeOfItCannotAlsoSucceed()
+        {
+            var (rezzer, api, target) = Pair();
+            bool claimedInTheWindow = false;
+            bool secondTakeWon = true;
+            World.DerezStageHook = (stage, group) => { claimedInTheWindow = group.IsBeingDerezzed; secondTakeWon = group.TryClaim(); };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(claimedInTheWindow, Is.True, "the object is claimed while its asset is written");
+            Assert.That(secondTakeWon, Is.False, "so a take of it, a return or a transfer cannot also store it");
+        }
+
+        [Test]
+        public void ADerezToInventoryOfAnObjectATakeHasClaimedIsRefused()
+        {
+            var (rezzer, api, target) = Pair();
+            Assert.That(target.TryClaim(), Is.True, "a take has it");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.Zero);
+        }
+
+        [Test]
+        public void AFailedDerezToInventoryReleasesTheClaim()
+        {
+            var (rezzer, api, target) = Pair();
+            ItemNamed(rezzer, "thing").Type = (int)AssetType.Notecard;   // not an object item: the derez is refused
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.Zero);
+
+            Assert.That(target.IsBeingDerezzed, Is.False, "the object can be taken or derezzed later");
         }
 
         // ---------------------------------------------------------------- llDerezObject through a script

@@ -7,8 +7,8 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The edge kit (brief 107): what the block's regions carry across their shared boundaries, built from the block's layout. A region is the owner of what it carries (the object's root is inside it); the
-    /// manifest names the regions an object reaches. Items 1 to 3 and 5 to 9 of the brief are objects, item 4 (unequal terrain at the seams) is <see cref="LabTerrain"/>.
+    /// The edge kit: what the block's regions carry across their shared boundaries, built from the block's layout. A region is the owner of what it carries (the object's root is inside it); the
+    /// manifest names the regions an object reaches. The unequal terrain at the seams is <see cref="LabTerrain"/>; the rest are objects.
     /// <para>A position along a boundary is <c>t</c> metres from the south or west end, the depth <c>d</c> is metres inside the owner (negative: outside it). East: x = 256 - d, y = t; west: x = d, y = t; north: y = 256 - d, x = t;
     /// south: y = d, x = t.</para>
     /// </summary>
@@ -101,7 +101,7 @@ namespace Halcyon.SeedBuilder
             }
         }
 
-        // ---- items 1: straight crossings ------------------------------------------------------------------
+        // ---- straight crossings ------------------------------------------------------------------
 
         private static void StraightCrossings(LabBuilder lab, LabSide side, LabRegion neighbour, float[,] theirs)
         {
@@ -120,7 +120,7 @@ namespace Halcyon.SeedBuilder
                 Facts(lab, side, neighbour, theirs, rx, ry, ("depthInside", 0.5), ("length", 200.0)));
         }
 
-        // ---- item 3: linksets -----------------------------------------------------------------------------
+        // ---- linksets -----------------------------------------------------------------------------
 
         private static void LinksetInto(LabBuilder lab, LabSide side, LabRegion neighbour)
         {
@@ -138,7 +138,7 @@ namespace Halcyon.SeedBuilder
             }
         }
 
-        // ---- item 5: altitude across a seam ---------------------------------------------------------------
+        // ---- altitude across a seam ---------------------------------------------------------------
 
         private static void Altitudes(LabBuilder lab, LabSide side, LabRegion neighbour, float[,] theirs)
         {
@@ -162,9 +162,9 @@ namespace Halcyon.SeedBuilder
             }
         }
 
-        // ---- item 8: excluded kinds ----------------------------------------------------------------------
+        // ---- excluded kinds ----------------------------------------------------------------------
 
-        // The physical box is deliberately not at rest: it stands 1 m inside the boundary on the owner's ground and reaches 1 m over it, where the neighbour's ground differs (item 4), so the physics
+        // The physical box is deliberately not at rest: it stands 1 m inside the boundary on the owner's ground and reaches 1 m over it, where the neighbour's ground differs, so the physics
         // pushes it across and back again for as long as the region runs. That is what the item is for (a physical object at an edge); a box that could never move would test nothing. The manifest says so
         // ("mayMove"), and a count of what a region stores must not expect the box in any one region: the container tests count it lab-wide.
         private static void PhysicalAndPhantom(LabBuilder lab, LabSide side, LabRegion neighbour)
@@ -180,7 +180,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.Phantom(phantom);
         }
 
-        // ---- item 2: corners -------------------------------------------------------------------------------
+        // ---- corners -------------------------------------------------------------------------------
 
         /// <summary>The lab regions that share the corner of <paramref name="region"/> on the sides <paramref name="sx"/> and <paramref name="sy"/>: the east or west neighbour, the north or south one and the diagonal one, those that exist.</summary>
         public static IReadOnlyList<LabRegion> CornerNeighbours(LabRegion region, LabSide sx, LabSide sy)
@@ -242,7 +242,7 @@ namespace Halcyon.SeedBuilder
             }
         }
 
-        // ---- item 6: water across a seam ---------------------------------------------------------------------
+        // ---- water across a seam ---------------------------------------------------------------------
 
         private static void WaterSeam(LabBuilder lab, Func<LabRegion, float[,]> heightsOf)
         {
@@ -265,7 +265,7 @@ namespace Halcyon.SeedBuilder
                 ("ownerCentreIsDry", lab.Ground(x, y) > LabTerrain.WaterOf(owner)), ("neighbourEdgeIsWet", theirGround < LabTerrain.WaterOf(neighbour)));
         }
 
-        // ---- item 9: many at once -----------------------------------------------------------------------------
+        // ---- many at once -----------------------------------------------------------------------------
 
         private static void ColumnOf60(LabBuilder lab)
         {

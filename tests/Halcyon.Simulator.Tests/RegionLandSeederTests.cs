@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// <c>[Startup] seed_land</c> (handoff brief 107, stage 2b): a region's parcels, their environments, the region's script override and the switch "parcels may override", read from one JSON file, once, into a region whose land is still the
+    /// <c>[Startup] seed_land</c>: a region's parcels, their environments, the region's script override and the switch "parcels may override", read from one JSON file, once, into a region whose land is still the
     /// one a new region has. Off when the key is unset; the marker <c>seed/&lt;region UUID&gt;.land.done</c> only after everything is applied; a file that is not acceptable is refused whole before anything changes; a failure leaves the
     /// region running with the land it had and writes no marker.
     /// </summary>
@@ -59,6 +59,7 @@ namespace Halcyon.Simulator.Tests
             public bool ImportRegionEnvironment(string llsdXml) { return false; }
             public bool ImportParcelEnvironment(UUID parcelId, int parcelLocalId, string llsdXml) { return false; }
             public bool ImportScriptOverrides(UUID parcelId, int parcelLocalId, IReadOnlyList<object> rules) { return false; }
+            public int ReplaceEnvironment(UUID ownerId, UUID scriptId, Vector3 position, string environment, int trackNo, int dayLength, int dayOffset, System.Func<string, UUID?> findInObject, out string reason, out bool say) { reason = null; say = false; return -3; }
         }
 
         private static readonly UUID Owner = new UUID("5d8a2c10-0000-4000-8000-000000ac0001");

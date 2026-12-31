@@ -1,4 +1,4 @@
-# Second Life's answers for llSetEnvironment, as the check 16-llsetenvironment said them (handoff brief 96, the reconcile of 2026-11-26).
+# Second Life's answers for llSetEnvironment, as the check 16-llsetenvironment said them (the reconcile of 2026-11-26).
 # Harness sl-harness 2, suite environment-set 2, channel Second Life Server, server version 2026-10-21.39669442371, run 2026-11-26 (the grid, main or beta, was not recorded), viewer not recorded.
 # One case line (the harness's own notecard line, unchanged) and then the harness's own R line (the answer Second Life gave), in the order the notecard ran them (the throttle makes the answers depend on that order).
 # What was run: the script's owner is an estate manager of the region (the notes say the owner was made one) and, as the answers show, may not change the parcels at the positions the cases name (not the owner's, or parcel environments were off: the notes do not say), so every call on a parcel was refused with -9 (the 21 parcel-* cases, the track-parcel-*,

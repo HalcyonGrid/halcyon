@@ -87,7 +87,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// The most remote presences taken from one update: a viewer's draw distance is at most 512 m, which is 24 regions around the one it is in, and 32 leaves room for the region it came
-        /// from. The rest of a longer list is not read (review of brief 64b, item 3).
+        /// from. The rest of a longer list is not read.
         /// </summary>
         public const int MaxRemotePresences = 32;
 
@@ -147,7 +147,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 // The presences come from another region's message: the region they name is believed for its handle only, and must be one the grid registered; the host and ports kept (and later sent
-                // the grid key and the avatar's data) are the grid's, never the message's (handoff brief 64 stage b, item 2).
+                // the grid key and the avatar's data) are the grid's, never the message's.
                 SimpleRegionInfo registered = _scene.GetKnownRegion(handle);
                 if (registered == null)
                 {
@@ -239,6 +239,21 @@ namespace Halcyon.Region.Framework.Scenes
 
             _scene.EventManager.OnMakeRootAgent -= EventManager_OnMakeRootAgent;
             _scene.EventManager.OnMakeChildAgent -= EventManager_OnMakeChildAgent;
+        }
+
+        /// <summary>
+        /// Takes up the presences of a root that was made a child agent for a transit that failed (<see cref="GetEstablishedRemotePresenceList"/>, read before it was). The viewer is still connected to those regions: a
+        /// presence established anew would close each of its circuits there and open another.
+        /// </summary>
+        internal void ResumePresences(IEnumerable<AvatarRemotePresence> presences)
+        {
+            if (_sp.IsBot || _closed) return;
+
+            lock (_remotePresences)
+            {
+                foreach (AvatarRemotePresence presence in presences)
+                    _remotePresences.TryAdd(presence.PresenceInfo.RegionInfo.RegionHandle, presence);
+            }
         }
 
         /// <summary>
@@ -533,6 +548,7 @@ namespace Halcyon.Region.Framework.Scenes
             req.Timeout = HTTP_SP_WAIT_TIMEOUT;
             req.ReadWriteTimeout = HTTP_SP_WAIT_TIMEOUT;
             req.Method = "GET";
+            req.DiscardBody = true;   // a 200 is all that is wanted
 
             try
             {

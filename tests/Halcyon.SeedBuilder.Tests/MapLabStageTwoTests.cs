@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The map lab, stage 2 (handoff brief 107): the region environments the archives carry (04 night, 05 fog, 06 dusk, 08 fog; 0b and 07 the default), applied through the environment store's own entry
+    /// The map lab: the region environments the archives carry (04 night, 05 fog, 06 dusk, 08 fog; 0b and 07 the default), applied through the environment store's own entry
     /// point as an archive load applies them, the 200 lamps of 04, and the two parcel regions' scene. Parcels are not here: an archive carries none (the loader neither reads nor writes land data).
     /// </summary>
     [TestFixture]
@@ -51,9 +51,9 @@ namespace Halcyon.SeedBuilder.Tests
         // ---- who is built -------------------------------------------------------------------------------------
 
         [Test]
-        public void AllElevenRegionsAreBuiltNow()
+        public void AllThirteenRegionsAreBuiltNow()
         {
-            Assert.That(s_lab.Select(l => l.Region.Number), Is.EquivalentTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b }));
+            Assert.That(s_lab.Select(l => l.Region.Number), Is.EquivalentTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d }));
             Assert.That(File.Exists(Path.Combine(s_output, "lab-07.oar")) && File.Exists(Path.Combine(s_output, "lab-08.oar")), Is.True);
         }
 
@@ -238,7 +238,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void PlantsStandCentredOnTheBoundaryBetweenTwoParcelsThatDifferInTheirEnvironmentsInBothParcelRegions()
         {
-            // The parcels split the region at x 128 and y 128 (the quadrants of the brief); a plant centred on each of the two lines.
+            // The parcels split the region at x 128 and y 128; a plant centred on each of the two lines.
             foreach (int number in new[] { 7, 8 })
             {
                 LabRecord[] onLine = Lab(number).Records.Where(r => r.Feature == LabPlants.ParcelBoundary).ToArray();
@@ -252,10 +252,10 @@ namespace Halcyon.SeedBuilder.Tests
         // ---- the manifest ---------------------------------------------------------------------------------------------
 
         [Test]
-        public void TheManifestDescribesEachRegionsEnvironmentAndHoldsAllElevenRegions()
+        public void TheManifestDescribesEachRegionsEnvironmentAndHoldsAllThirteenRegions()
         {
             JsonElement[] regions = s_manifest.GetProperty("regions").EnumerateArray().ToArray();
-            Assert.That(regions.Length, Is.EqualTo(11));
+            Assert.That(regions.Length, Is.EqualTo(13));
             JsonElement Of(string hex) { return regions.Single(r => r.GetProperty("number").GetString() == hex); }
 
             Assert.That(Of("0b").GetProperty("environment").GetProperty("kind").GetString(), Is.EqualTo("default"));

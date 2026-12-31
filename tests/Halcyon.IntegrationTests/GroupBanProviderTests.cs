@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// A group's ban list in the groups provider (handoff brief 20 session B item 5, <c>docs/groups.md</c> "The ban list"), against the real MySQL the integration tests share: an account is banned
+    /// A group's ban list in the groups provider (<c>docs/groups.md</c> "The ban list"), against the real MySQL the integration tests share: an account is banned
     /// from a group once, a group holds at most the limit it is given however many bans race for the last places, a ban is lifted once, one group's bans are not another's, and a banned account is
     /// not added to the group by any path that adds members.
     /// </summary>

@@ -8,15 +8,15 @@ using LibreMetaverse;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The options list of <c>llRezObjectWithParams</c> (handoff brief 105 batch S1-4), read once and whole before anything is rezzed, so that a list that is wrong rezzes nothing and uses up no
-    /// no-copy item. SECURITY: the list is a script's. An identifier this build does not know (so <c>REZ_DAMAGE</c> and <c>REZ_DAMAGE_TYPE</c> until the damage batch), a missing or mistyped
+    /// The options list of <c>llRezObjectWithParams</c>, read once and whole before anything is rezzed, so that a list that is wrong rezzes nothing and uses up no
+    /// no-copy item. SECURITY: the list is a script's. An identifier this build does not know, a missing or mistyped
     /// argument, a number that is not finite and a list longer than <see cref="MaxEntries"/> refuse the whole list with one fixed phrase that quotes nothing the script passed; an unknown flag bit is
     /// ignored; the start string is cut at 1024 bytes. A later entry for an identifier replaces an earlier one.
     /// </summary>
     internal sealed class RezParamSet
     {
         // The identifiers are Second Life's (the wiki's table).
-        private const int RezParam = 0, RezFlags = 1, RezPos = 2, RezRot = 3, RezVel = 4, RezAccel = 5, RezOmega = 7, RezSound = 9, RezSoundCollide = 10, RezLockAxes = 11, RezParamString = 13;
+        private const int RezParam = 0, RezFlags = 1, RezPos = 2, RezRot = 3, RezVel = 4, RezAccel = 5, RezOmega = 7, RezDamage = 8, RezSound = 9, RezSoundCollide = 10, RezLockAxes = 11, RezDamageType = 12, RezParamString = 13;
 
         /// <summary>The longest list read (entries, identifiers and arguments together): the largest legal list is under 60, and a longer one is a mistake or an attack.</summary>
         public const int MaxEntries = 512;
@@ -35,6 +35,8 @@ namespace Halcyon.Scripting
         public bool HasSound; public string Sound; public float SoundVolume; public bool SoundLoop;
         public bool HasCollideSound; public string CollideSound; public float CollideVolume;
         public bool HasLockAxes; public Vector3 LockAxes;
+        public bool HasDamage; public float Damage;           // the limit of -100 to 100 is applied by the prims that take it, not by the list
+        public bool HasDamageType; public int DamageType;
         public string StartString;
 
         /// <summary>The text shouted on the debug channel when a list is refused: fixed, so that nothing a script passed is echoed.</summary>
@@ -91,6 +93,14 @@ namespace Halcyon.Scripting
                     case RezOmega:
                         if (!Vec(options, ref i, out result.OmegaAxis) || !Bool(options, ref i, out result.OmegaLocal) || !Num(options, ref i, out result.OmegaSpin) || !Num(options, ref i, out result.OmegaGain)) return false;
                         result.HasOmega = true;
+                        break;
+                    case RezDamage:
+                        if (!Num(options, ref i, out result.Damage)) return false;
+                        result.HasDamage = true;
+                        break;
+                    case RezDamageType:
+                        if (!Int(options, ref i, out result.DamageType)) return false;
+                        result.HasDamageType = true;
                         break;
                     case RezSound:
                         if (!Text(options, ref i, out result.Sound) || !Num(options, ref i, out result.SoundVolume) || !Bool(options, ref i, out result.SoundLoop)) return false;

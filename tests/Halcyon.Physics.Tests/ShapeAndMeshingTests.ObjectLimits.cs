@@ -8,7 +8,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Shapes at the edges of what the viewer's build tool and a script's <c>llSetPrimitiveParams</c> can ask for or, for Halcyon, a little beyond (brief 70, decision 2): Halcyon keeps a hollow of up to 0.99
+    /// Shapes at the edges of what the viewer's build tool and a script's <c>llSetPrimitiveParams</c> can ask for or, for Halcyon, a little beyond: Halcyon keeps a hollow of up to 0.99
     /// and a torus hole size below 0.05 on the script path where Second Life reads 0.95 and 0.05 back, so the physics path must make a usable shape of each, whatever is stored. No crash, no NaN,
     /// no degenerate (empty or flat) hull, in the mesher; the scene tests are in <c>JoltPrimTests.ObjectLimits.cs</c>.
     /// </summary>

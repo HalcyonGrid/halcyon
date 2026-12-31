@@ -20,10 +20,11 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [admin-api.md](admin-api.md), [admin-cli.md](admin-cli.md), [admin-operations.md](admin-operations.md) | The `/v1` admin API, its command-line client, and every operator task |
 | [metrics.md](metrics.md) | The metrics every process exports |
 | [security.md](security.md) | Password storage, the login and TLS |
-| [grid-pages.md](grid-pages.md) | The splash, terms, about, help, destinations and status pages |
+| [grid-pages.md](grid-pages.md) | The splash, terms, about, help, destinations, status and sign-up pages |
+| [getting-in.md](getting-in.md) | How residents get an account: sign-up, the account service channel, and the switches that turn each on |
+| [map-change-notices.md](map-change-notices.md) | What a region tells a map tile service when it changes |
 | [compatibility.md](compatibility.md) | What a website toolkit and other operator tooling depend on |
 | [asset-provenance.md](asset-provenance.md) | Where every binary asset Halcyon ships comes from |
-| [issue-triage.md](issue-triage.md) | The open issues and pull requests, sorted |
 
 ## Residents' features, as the grid provides them
 
@@ -48,7 +49,6 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [lsl-json.md](lsl-json.md), [lsl-string-codec.md](lsl-string-codec.md) | The JSON functions and the string codec |
 | [bot-lsl-functions/](bot-lsl-functions/) | The bot functions, with examples |
 | [script-editor-syntax.md](script-editor-syntax.md) | The syntax file a script editor uses |
-| [physics-validation.md](physics-validation.md) | What to expect of the physics, and what to check in a viewer |
 
 ## Developers
 
@@ -56,12 +56,12 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | --- | --- |
 | [architecture.md](architecture.md) | The processes and how they talk |
 | [developing.md](developing.md) | Running a grid while you work |
+| [releasing.md](releasing.md) | The release runbook: patch against minor, the branches, the version, tags and what CD publishes |
 | [adr/](adr/README.md) | Architecture decision records (and `<project>/adr/` for each project's own) |
 | [service-host.md](service-host.md) | Building a grid-side service |
 | [aperture/](aperture/README.md), [inventory/](inventory/api.md), [offline-messages/](offline-messages/api.md) | The protocols of the grid services |
 | [phlox/](phlox/architecture.md) | The LSL compiler and virtual machine |
 | [chattel/](chattel/releasing.md) | The asset library: modernization notes and release runbook |
-| [viewer-validation.md](viewer-validation.md), [wire-comparison.md](wire-comparison.md) | Checking behaviour against a real viewer |
+| [wire-comparison.md](wire-comparison.md) | Checking behaviour against a real viewer |
 | [legacy-viewer-paths.md](legacy-viewer-paths.md) | Which old viewer paths are retired and why |
-| [legacy-comparison.md](legacy-comparison.md) | Halcyon 10 measured against v0.9.45: crossings, physics, scripts |
 | [grid-features.md](grid-features.md) | The audit of which grid features Halcyon provides itself |

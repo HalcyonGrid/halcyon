@@ -157,7 +157,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
     /// <summary>
     /// The viewer's region console (the <c>SimConsoleAsync</c> capability of an estate manager). It answers <c>help</c> and
-    /// nothing else. There is no remote console (brief 43 stage 5): it used to hand every line to the process's console
+    /// nothing else. There is no remote console: it used to hand every line to the process's console
     /// once a god-level estate manager sent <c>set console on</c>, which ran any console command (<c>config save</c>,
     /// <c>command-script</c>, <c>quit</c>...) with no admin API scope, audit line or rate limit. A line is run only against
     /// this module's own command table, which holds <c>help</c>; the process's console is never reached.

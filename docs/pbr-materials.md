@@ -343,11 +343,8 @@ override. So the region sends **each prim's whole override set** after a change 
   its turn comes is skipped and costs no message, and a prim that is unlinked while it waits is told as the prim it is. A 255-prim linkset whose overrides all change is told to a viewer over eight intervals (two seconds). **The bound is per prim *and* per
   viewer**, which is what a per-object limit would not give: the one object of 255 prims cannot cost a viewer 255 messages in an interval. Why the shared class: the two messages want the same thing (a state per prim, told to the viewers that have it,
   bounded in rate and in queue length) and differ only in the message built when a prim's turn comes, which is the one action each passes in.
-- **A first send** is outside the budget. In the place animated mesh sends a prim's animations to a viewer that is sent the prim (`SceneView.SendPartUpdate`: it arrives, the prim comes into its draw distance, a worn attachment is shown) the
-  region sends the prim's override set **right after it queues the object update**, **only if it has any**, so a viewer that arrives, or logs back in, draws the override as the owner saw it. **The message may reach the viewer before the object update**: the
-  update leaves in the client's update queue (`LLClientView`'s full update queue, flushed on its own timer) and the message goes at once, and **this was Measured** (`PbrOverrideTests`, a viewer that logs in afterwards received the message first). That is safe by the viewer's own design:
-  it keeps a message for an object it does not know, by region and local id, and applies it when the object arrives (**Documented**, `llgltfmateriallist.cpp`, `cacheFullUpdateGLTFOverride`, `applyQueuedOverrides`; LibreMetaverse's `Simulator.GLTFMaterialOverrides` does the same,
-  and the harness reads the override on the cube's own face after the cube arrives). Animated mesh's list has the same order and the same cure. That message is one for each prim the viewer is sent anyway and is not part of the budget. A prim with no override sends nothing.
+- **A first send** is outside the budget, and **paced by the viewer's circuit** ([row 372](compatibility.md)). In the place animated mesh sends a prim's animations to a viewer that is sent the prim (`SceneView.SendPartUpdate`: it arrives, the prim comes into its draw distance, a worn attachment is shown) the
+  region asks the circuit to send the prim's override set **after the object update**, **only if it has any**, so a viewer that arrives, or logs back in, draws the override as the owner saw it. The circuit (`LLClientView`) keeps the request in a list and sends it **after the prim updates of a pull, a few messages at a time, oldest first, and never before the prim's own update has left**; the message is made then, from the prim as it is then, and a prim asked for twice while it waits is one message. A kill of the prim takes the message with its update. **This replaced the message going into the outgoing queue at once**, which put a region of thousands of override prims (about 1.5 KB each) into the queue in a second: past its 6 MiB the queue drops every packet, reliable ones included and for good, and the region's prim updates, made only when the Task queue has run empty, waited behind all of it for minutes at a child agent's throttle. **The order on the wire** is now the object, then its message (it was the message first, **Measured** with `PbrOverrideTests`); a viewer keeps a message for an object it does not know, by region and local id, and applies it when the object arrives (**Documented**, `llgltfmateriallist.cpp`, `cacheFullUpdateGLTFOverride`, `applyCacheMiscExtras`; LibreMetaverse's `Simulator.GLTFMaterialOverrides` does the same), so either order is drawn; the new one shows the base material for a moment first. That message is one for each prim the viewer is sent anyway and is not part of the budget. A prim with no override sends nothing.
 - **The refusal echo** of a refused `ModifyMaterialParams` entry (`GltfMaterialService.SendAsItIs`) sends the asker the prim's object update **and its override message** (an empty set for a prim with none, which clears the viewer's predicted
   override), to the asker alone and only for a prim it was sent.
 - **The set is read when it is sent**, from `part.Shape.RenderMaterials` as it is then and never kept (the shape object is replaced by a copy when the extra parameters are set, and the service changes the record in place under its own lock; the record has a lock
@@ -455,7 +452,7 @@ The other limits are not settings: 30 reads of the agent's inventory for a reque
 - **A prim that goes out of a viewer's view and comes back is told again on the first send** even if nothing changed (a message for each prim it is sent anyway).
 - **Only the prim is addressed, never a link set**: each prim of a linkset is its own message; a 255-prim linkset is up to 255 messages over several intervals.
 - **Terrain PBR is its own section** ([Terrain](#terrain)). **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
-- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md)): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
+- **Real-viewer checks are the owner's** (a hand check in a viewer): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
 
 ## Terrain
 
@@ -543,7 +540,7 @@ rate limited before any read, at most four asset reads and no inventory read. A 
 ### Known limits of terrain PBR
 
 - **Cool VL Viewer re-reads the overrides only when a handshake changed its terrain ids or heights** (**Documented**, `llviewerregion.cpp`, the `RegionInfo` handler: it calls `GET ModifyRegion` only `if (changed)`). Firestorm GETs on every handshake. So a **transform-only** POST is followed by a handshake with the same ids and heights, and a Cool VL Viewer in view may keep the old transforms; the extra handshake does not make a Cool VL Viewer that held `ModifyRegion` late fetch; and the `texturecommit`
-  handshake of a material change can reach it before the POST. The candidate fix (a handshake with four null ids and the real heights after an effective POST, which Cool VL Viewer counts as a change and Firestorm ignores) leans on two viewers' internals and is not built ([viewer-validation.md](viewer-validation.md) has the real-viewer check).
+  handshake of a material change can reach it before the POST. The candidate fix (a handshake with four null ids and the real heights after an effective POST, which Cool VL Viewer counts as a change and Firestorm ignores) leans on two viewers' internals and is not limit.
 - **A filtered archive load trusts the creator data the archive itself supplies.** The whitelist of a filtered load is checked against the creators the archive's own assets and objects name (the same trust model as the filtering of objects), so a filtered load is not a security boundary against a hostile archive: an operator who loads an archive they do not trust has already given it the region.
 - **Classifying an id loads the whole asset** (see "What `texturedetail` does"): no metadata-only lookup exists in Chattel or WHIP. A real fix is a WHIP extension that answers an asset's type and size without its body; nothing here depends on it.
 - **The map tile is made from the legacy textures** and misrepresents a region whose manager chose PBR.
@@ -578,6 +575,14 @@ goes on**. The faces and overrides themselves ride in the object as stored (obje
 - **No database upgrade, no setting, nothing to run.** `docs/compatibility.md` row 31 says so for operators.
 - **The legacy fields are the fallback.** Applying a material never touches a face's legacy texture, colour or Blinn-Phong material (**Documented**, `LLSelectMgr::selectionSetGLTFMaterial` sends only the
   capability request), so a viewer that does not draw PBR keeps showing them.
+
+## Test content
+
+The Compose test grid's map lab holds PBR samples for a map renderer to read, all generated by the seed builder ([deploy/compose/maplab/README.md](../deploy/compose/maplab/README.md#pbr-panels-region-03-and-04)):
+
+- **Region 03 (Map Lab Matériaux):** a row of panels F1 to F11. They cover a rough dielectric, a rough metal, a mirror, the alpha modes, a texture transform, emission, a full texture set, an override, visibility, and curved faces.
+- **Region 04 (Map Lab Night):** a copy of the emissive panel, and two spheres, one under a point light and one under a projector.
+- **Region 0d (Map Lab PBR Terrain):** a textured terrain material set with an override.
 
 ## Tests
 

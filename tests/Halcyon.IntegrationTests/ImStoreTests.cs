@@ -8,7 +8,7 @@ using static Halcyon.IntegrationTests.OfflineTestSupport;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The instant-message bridge's own MySQL access against the real schema (brief 41 stage 1 item 3; the tables are the base dump's, <c>im_links</c> from core upgrade 9): the link
+    /// The instant-message bridge's own MySQL access against the real schema (the tables are the base dump's, <c>im_links</c> from core upgrade 9): the link
     /// by account and by avatar, the recipient's mute list read the way the region reads it (<c>AgentID</c> is the recipient, <c>MuteID</c> the sender, by avatar id), an account's
     /// name words and the grid's own blocked-account rule (the website toolkit's two markers, decided by <c>PasswordVerifier.IsBlocked</c> and never by the bridge's own SQL), and
     /// the last-used time from the database's clock. Every test uses ids of its own: the database is shared.

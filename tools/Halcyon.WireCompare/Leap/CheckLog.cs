@@ -24,7 +24,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The check log (brief 66): <c>&lt;run&gt;.check.jsonl</c> in the owner's private directory, one JSON object a line: a header, one <c>check</c> line per run of a check, and the run's outcome. **A closed schema of labels, counts and
+    /// The check log: <c>&lt;run&gt;.check.jsonl</c> in the owner's private directory, one JSON object a line: a header, one <c>check</c> line per run of a check, and the run's outcome. **A closed schema of labels, counts and
     /// booleans, each checked against its set or alphabet before it is written, and an error names the slot and never the value. It holds no text of any line, no name, no id and no position**: what the harness said is in the chat file.
     /// </summary>
     internal sealed class CheckLogWriter : IDisposable

@@ -151,7 +151,7 @@ namespace Halcyon.Framework
 
         public bool IsTrustedPeer(IPEndPoint endPoint)
         {
-            // A trusted proxy that did not say who called (ForwardedAddress.Resolve, brief 35 stage 2): nobody is trusted, a "*" line included.
+            // A trusted proxy that did not say who called (ForwardedAddress.Resolve): nobody is trusted, a "*" line included.
             if (ForwardedAddress.IsUnknown(endPoint)) return false;
 
             lock (_lock)

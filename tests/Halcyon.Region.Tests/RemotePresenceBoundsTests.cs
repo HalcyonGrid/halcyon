@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Review of brief 64b, item 3: the remote presences of a child agent update are the sender's list, and every region of it that is not a known neighbour is a question to the grid server (3 s
+    /// The remote presences of a child agent update are the sender's list, and every region of it that is not a known neighbour is a question to the grid server (3 s
     /// when it does not answer) asked on the handler's thread. The list is deduplicated, cut, and the questions are limited in number and in time.
     /// </summary>
     [TestFixture]

@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Database.Tests
 {
-    /// <summary>The check that follows the economy part of core upgrade 21 (handoff brief 117 stage 4): what it says, and that it only says. The query itself runs in the integration tests.</summary>
+    /// <summary>The check that follows the economy part of core upgrade 21: what it says, and that it only says. The query itself runs in the integration tests.</summary>
     [TestFixture]
     public class EconomyAuditTests
     {

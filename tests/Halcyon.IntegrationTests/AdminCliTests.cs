@@ -21,7 +21,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// <c>halcyon-admin</c> (handoff brief 12 stage 1) against the user server's real route groups over a real core database (MySQL in a container) and an in-process
+    /// <c>halcyon-admin</c> against the user server's real route groups over a real core database (MySQL in a container) and an in-process
     /// listener with the memory token store: what an operator types to log in, create and manage accounts, give and take access, define regions and make a region token,
     /// and what comes back, including the honest revocation outcome. The administrator is made the way the first one is (the administrator template applied from the server),
     /// since nothing in the API makes the first.

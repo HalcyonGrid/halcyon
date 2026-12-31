@@ -5,7 +5,7 @@ using System.Linq;
 namespace Halcyon.AdminApi.Content
 {
     /// <summary>
-    /// What <c>[AdminApi] content_directory</c> may not be (review of brief 43 stage 3): the folder is where an administrator puts archives and where the API writes saves and temporary files, and a save can
+    /// What <c>[AdminApi] content_directory</c> may not be: the folder is where an administrator puts archives and where the API writes saves and temporary files, and a save can
     /// replace a file with <c>overwrite</c>, so it must not be, or hold, what a process owns: the configuration directory, the data directory (the blacklist, script states, the database's files), a directory
     /// that contains either, or one that holds a configuration file (<c>*.ini</c>) or the blacklist (<c>blacklist.txt</c>). The folder is per process: it is not shared with another process's.
     /// A problem is a sentence for the log naming the setting and the reason, never a file's content.

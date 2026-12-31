@@ -17,7 +17,7 @@ using static Halcyon.IntegrationTests.OfflineTestSupport;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The offline message service over the real MySQL (brief 37 stage 2): the service in process on a free port (the host of stage 1), the grid's
+    /// The offline message service over the real MySQL: the service in process on a free port (the host), the grid's
     /// core database from the shared fixture, a unique agent id in every test (the database is shared). Every claim, acknowledgement and store goes
     /// over HTTP as a region sends it; SQL is used to arrange (an expired row, a lapsed lease) and to look (is the row still there).
     /// </summary>
@@ -144,7 +144,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task AStaleFailedAcknowledgementReleasesNothingAndLeavesTheNewClaimsLeaseIntact()
         {
-            // The mutation that removes "AND claimId = @claim" from the release passes every other test (review of stage 2, finding 4).
+            // The mutation that removes "AND claimId = @claim" from the release passes every other test.
             using (Service service = new Service(null))
             {
                 string agent = CreateAccount();
@@ -166,7 +166,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public async Task EveryClaimCountsAnAttemptSoARowNeverAcknowledgedStopsBeingClaimedAndStaysUntilItExpires()
         {
-            // Review of stage 2, finding 2: a lapsed lease used to cost no attempt, so a message that kills the region, or a region whose ack always fails, was
+            // A lapsed lease used to cost no attempt, so a message that kills the region, or a region whose ack always fails, was
             // redelivered at every login for the message's whole life. An attempt is a hand-over: each claim counts one, a failed id adds none of its own.
             using (Service service = new Service(s => s.MaxAttempts = 3))
             {
@@ -658,6 +658,24 @@ namespace Halcyon.IntegrationTests
                 Assert.That(third["stored"].GetValue<bool>(), Is.False);
                 Assert.That(third["reason"].GetValue<string>(), Is.EqualTo("rate_limited"));
                 Assert.That(other["stored"].GetValue<bool>(), Is.True);
+            }
+        }
+
+        /// <summary>What a region says itself, "your object was returned", has the empty id for a sender in every region of the grid: the hour of one sender does not hold it, and the share of one mailbox does.</summary>
+        [Test]
+        public async Task TheRegionsOwnMessagesShareNoHourlyRateAndKeepToOneSendersShareOfAMailbox()
+        {
+            using (Service service = new Service(s => { s.MaxPerSenderPerHour = 2; s.MaxPerSenderPerAgent = 3; }))
+            {
+                string grid = Guid.Empty.ToString();
+                for (int i = 0; i < 6; i++)
+                    Assert.That((await service.Store(Message(CreateAccount(), from: grid, dialog: (int)InstantMessageDialog.MessageFromObject)))["stored"].GetValue<bool>(), Is.True, "owner " + i);
+
+                string agent = CreateAccount();
+                for (int i = 0; i < 3; i++)
+                    Assert.That((await service.Store(Message(agent, from: grid, dialog: (int)InstantMessageDialog.MessageFromObject)))["stored"].GetValue<bool>(), Is.True, "return " + i);
+                Assert.That((await service.Store(Message(agent, from: grid, dialog: (int)InstantMessageDialog.MessageFromObject)))["reason"].GetValue<string>(), Is.EqualTo("rate_limited"));
+                Assert.That(Rows(agent), Is.EqualTo(3));
             }
         }
 

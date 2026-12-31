@@ -10,6 +10,7 @@
     <Authors>Ricky Curtice</Authors>
     <Copyright>Copyright 2015-2026 InWorldz Halcyon developers and Ricky Curtice</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseTextSource>$(MSBuildProjectDirectory)/../Chattel/LICENSE</PackageLicenseTextSource>
     <PackageReadmeSource>$(MSBuildProjectDirectory)/../Chattel/README.md</PackageReadmeSource>
     <Nullable>enable</Nullable>
     <Description>JPEG and JPEG 2000 image decoding for Chattel assets using SkiaSharp.</Description>

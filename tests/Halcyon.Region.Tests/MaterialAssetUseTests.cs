@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Which material assets an agent may name (handoff brief 17 stage d, ADR 0042 point 5): each rule allows what it should and nothing else, the asset must be a stored, checked material, an id is read
+    /// Which material assets an agent may name (ADR 0042 point 5): each rule allows what it should and nothing else, the asset must be a stored, checked material, an id is read
     /// once a request, and the race of the item that is still arriving in the object is waited out once, for two seconds at most, in all. The rule is Halcyon's own, written with lambdas for the
     /// things it asks (the inventory, the library, the asset store); the same rule wired to the real ones is tested in <see cref="MaterialAssetWiringTests"/>.
     /// </summary>
@@ -317,7 +317,7 @@ namespace Halcyon.Region.Tests
             Assert.That(clock.ElapsedMilliseconds, Is.InRange(1800, 3000), "two seconds in all for the request, not two for each entry");
         }
 
-        // ---- the inventory is read once a request, and only for an id that is a stored material (brief 17 review, finding 3)
+        // ---- the inventory is read once a request, and only for an id that is a stored material
 
         [Test]
         public void ARequestOf255DistinctUnnamedIdsReadsTheInventoryOnceAndTheLibraryOnce()
@@ -376,7 +376,7 @@ namespace Halcyon.Region.Tests
             Assert.That((asked, agentReads), Is.EqualTo((1, 1)));
         }
 
-        // ---- the wait gate (brief 17 review, finding 2): the wait holds the HTTP thread, so a request waits only when the gate lets it, and leaves the gate however the wait ends
+        // ---- the wait gate: the wait holds the HTTP thread, so a request waits only when the gate lets it, and leaves the gate however the wait ends
 
         /// <summary>A rule with a wait gate whose enter and leave are counted; an asset nothing names (so a request that waits) is stored.</summary>
         private static MaterialAssetUse Gated(Func<bool> enter, Action leave, int grace = 1500)
@@ -454,7 +454,7 @@ namespace Halcyon.Region.Tests
             Assert.That(clock.ElapsedMilliseconds, Is.GreaterThanOrEqualTo(250));
         }
 
-        // ---- stage 17f: the script's rule (rules 1 to 3 only: the null id, the blank material, what the linkset holds; never the agent's inventory, the library or a wait)
+        // ---- the script's rule (rules 1 to 3 only: the null id, the blank material, what the linkset holds; never the agent's inventory, the library or a wait)
 
         [Test]
         public void ThePartOfTheRuleAScriptGetsNamesTheNullIdTheBlankMaterialAndWhatTheLinksetHoldsAndNothingElse()

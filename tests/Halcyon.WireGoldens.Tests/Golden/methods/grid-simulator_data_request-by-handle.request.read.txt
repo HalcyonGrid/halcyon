@@ -1,0 +1,5 @@
+method: "simulator_data_request"
+params: 1
+Hashtable[1]
+  "region_handle":
+    String "1100611139659776"

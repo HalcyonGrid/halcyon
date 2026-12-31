@@ -13,7 +13,7 @@ using MySqlConnector;
 
 namespace Halcyon.AdminApi.Auth
 {
-    /// <summary>What every process that hosts the API does with it besides serving routes (brief 10 stage 3 items 1 and 4).</summary>
+    /// <summary>What every process that hosts the API does with it besides serving routes.</summary>
     public static class AdminApiHosting
     {
         /// <summary>
@@ -21,7 +21,7 @@ namespace Halcyon.AdminApi.Auth
         /// viewer login's throttle (if on) counts in it, so every process sharing the store counts together.
         /// </summary>
         /// <param name="coreConnection">The core database's connection string: a revocation the store cannot take (it is away) is
-        /// recorded there, so a restart does not lose it (review F4). Null or empty: kept in memory only.</param>
+        /// recorded there, so a restart does not lose it. Null or empty: kept in memory only.</param>
         public static void Attach(AdminApiServer server, IConfig security, string coreConnection = null)
         {
             if (server == null)
@@ -120,29 +120,68 @@ namespace Halcyon.AdminApi.Auth
         /// (<see cref="GrantsFrom(string)"/> says so at start-up).
         /// </summary>
         /// <param name="users">The process's user data layer: when given, the account routes (<see cref="AccountRoutes"/>: create, read, search, password, block, unblock, delete) are served in the <c>users</c> group beside the access routes, which share its path segment.</param>
+        /// <param name="applicationDays">How long an approved application may be finished (<c>[SignUp] application_days</c>): the lifetime of the invitation that approving makes.</param>
+        /// <param name="terms">When given, <c>GET /v1/users/{id}/terms</c> (<c>users:read</c>, <see cref="Grid.UserTermsRoutes"/>) is served in the <c>users</c> group too: the user server holds the record of what an account accepted.</param>
+        /// <param name="endWebSessions">When given, <c>DELETE /v1/users/{id}/web-sessions</c> (<c>sessions:write</c>, <see cref="Grid.WebSessionRoutes"/>) is served in the <c>users</c> group too: the login service keeps the browser sessions and says how many it ended.</param>
+        /// <param name="passwordReset">When given, <c>POST</c> and <c>DELETE /v1/users/{id}/password-reset-code</c> (<c>users:write</c>, <see cref="Grid.PasswordResetRoutes"/>) are served in the <c>users</c> group too: the operator's code of the password reset.</param>
+        /// <param name="credentials">When given, <c>POST /v1/users/credentials:check</c> (<c>users:authenticate</c>, <see cref="CredentialsRoutes"/>) is served in the <c>users</c> group too: a website's password check, through the viewer login's own throttle.</param>
+        /// <param name="homeRegion">Where <c>PUT /v1/users/{id}/home</c> asks the grid server for a region by id (as the login asks for a home region): null for an unknown region, an exception while the grid server does not answer. Without it the route answers 503.</param>
         /// <param name="logoff">When given, <c>POST /v1/users/{id}/logoff</c> (<c>sessions:write</c>, <see cref="Grid.LogoffRoutes"/>) is served in the <c>users</c> group too: the user server knows where an account is.</param>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null)
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null, Func<Guid, int> endWebSessions = null, Halcyon.Framework.Communications.Services.AccountTwoFactor twoFactor = null, Grid.PasswordResetControl passwordReset = null, CredentialsControl credentials = null, Func<Guid, HomeRegion> homeRegion = null)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
 
-            Action<RouteGroupBuilder> accountRoutes = users == null ? null : group =>
-            {
-                AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
-                if (logoff != null)
-                    Grid.LogoffRoutes.Map(group, logoff);
-            };
-            // The look-alike policy of the names (handoff brief 62, part B): the user layer's own guard when the process gave it one, the default (refuse) otherwise.
+            // The look-alike policy of the names: the user layer's own guard when the process gave it one, the default (refuse) otherwise.
             MySQLNameStore nameStore = new MySQLNameStore(coreConnection);
             NameGuard guard = users?.Names ?? new NameGuard(nameStore, new NamePolicySettings());
 
+            Action<RouteGroupBuilder> accountRoutes = users == null ? null : group =>
+            {
+                AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
+                // What an account is (ADR 0052 point 5): its name now, and the routes that share its rules after it.
+                AccountChangeRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection), guard, homeRegion);
+                if (logoff != null)
+                    Grid.LogoffRoutes.Map(group, logoff);
+                if (terms != null)
+                    Grid.UserTermsRoutes.Map(group, terms);
+                if (endWebSessions != null)
+                    Grid.WebSessionRoutes.Map(group, endWebSessions);
+                // The second factor (ADR 0051 decisions 12 and 14): served where the accounts are, and only on a grid that has switched it on.
+                if (twoFactor != null)
+                {
+                    MySQLAdminAccounts accountRows = new MySQLAdminAccounts(coreConnection);
+                    Grid.TwoFactorRoutes.Map(group, new Grid.TwoFactorControl
+                    {
+                        Read = id => accountRows.Find(id) == null ? null : Grid.TwoFactorRoutes.ModelOf(twoFactor.Status(id)),
+                        Lacking = (id, held) => accountRows.LacksToTakeOver(id, held),
+                        Reset = twoFactor.TurnOff,
+                        ForgetComputers = twoFactor.ForgetComputers,
+                        // A reset logs the account's viewer session off too (L4 of the C5 review); the account having no agent record, or being gone, is nothing to log off.
+                        LogOff = logoff == null ? null : id => logoff(id, Grid.TwoFactorRoutes.LogOffMessage) == Grid.LogoffResult.Done,
+                        ConfirmedAccounts = twoFactor.ConfirmedAccounts,
+                    });
+                }
+
+                // Password reset by the resident (ADR 0051 decisions 9 and 14): the operator's code, served where the accounts are and answering "off" on a grid with no channel configured.
+                if (passwordReset != null)
+                    Grid.PasswordResetRoutes.Map(group, passwordReset);
+
+                // A website's password check (ADR 0052 point 4): the viewer login's own gate, throttle and two-factor rule behind a scope granted one by one.
+                if (credentials != null)
+                    CredentialsRoutes.Map(group, credentials);
+            };
             List<AdminApiRouteGroup> groups = AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes)
                 .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection), guard) })
                 .ToList();
             if (users != null)
+            {
                 groups.Add(Names.NameRoutes.Group(nameStore, guard));
+                // The invitation codes of sign-up (ADR 0051 decisions 5 and 14): served where the accounts are.
+                groups.Add(SignUp.SignUpRoutes.Group(new SignUpInviteStore(coreConnection), new SignUpApplicationStore(coreConnection), applicationDays));
+            }
 
-            // The estates (ADR 0037, brief 43 stage 3): where the accounts are, because an owner or a manager must be one.
+            // The estates (ADR 0037): where the accounts are, because an owner or a manager must be one.
             if (users != null)
             {
                 MySQLEstateStore estates = new MySQLEstateStore();

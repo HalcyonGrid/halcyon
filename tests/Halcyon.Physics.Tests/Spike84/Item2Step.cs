@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike84
 {
     /// <summary>
-    /// Brief 84 item 2: what one link set costs the physics step (<c>JoltScene.Simulate</c>, timed on the simulation thread: the world step, the contact events, the sync of the dynamic prims, the avatars), as
+    /// What one link set costs the physics step (<c>JoltScene.Simulate</c>, timed on the simulation thread: the world step, the contact events, the sync of the dynamic prims, the avatars), as
     /// a median, the 95th percentile and the worst of the frames. One size, kind and physicality per process (SPIKE84_N, SPIKE84_KIND box|hollow, SPIKE84_PHYS 0 static | 1 physical | 2 kinematic).
     /// The frame budget is read from the code: the physics step is 15 ms (<c>JoltScene.TIMESTEP</c>), the region's frame is 31 ms (<c>Scene.m_timespanMS</c>).
     /// </summary>

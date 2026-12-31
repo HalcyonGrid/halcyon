@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The grid server's XML-RPC module against a fake data layer, with no database and no process: what each reply carries (handoff brief 31, ADR 0030:
+    The grid server's XML-RPC module against a fake data layer, with no database and no process: what each reply carries (ADR 0030:
     the region's public_uri in every reply that carries sim_ip). The grid server as a process, over MySQL, is in tests/Halcyon.IntegrationTests.
   -->
   <PropertyGroup>

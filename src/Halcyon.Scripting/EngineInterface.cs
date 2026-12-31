@@ -66,6 +66,9 @@ namespace Halcyon.Scripting
         Scene _scene;
         ScriptLoader _scriptLoader;
         ExecutionScheduler _exeScheduler;
+
+        /// <summary>For tests: the scheduler of the engine.</summary>
+        internal ExecutionScheduler Scheduler { get { return _exeScheduler; } }
         MasterScheduler _masterScheduler;
         SupportedEventList _eventList = new SupportedEventList();
         EventRouter _eventRouter;
@@ -232,7 +235,7 @@ namespace Halcyon.Scripting
             }
         }
 
-        /// <summary>A crossed object has arrived: the loader starts getting the programs of its scripts ready while the object is built into the region (handoff brief 109).</summary>
+        /// <summary>A crossed object has arrived: the loader starts getting the programs of its scripts ready while the object is built into the region.</summary>
         void EventManager_OnPrepareScriptPrograms(SceneObjectGroup sog)
         {
             if (!_scene.ScriptsEnabled || _scene.RegionInfo.RegionSettings.DisableScripts)
@@ -252,7 +255,7 @@ namespace Halcyon.Scripting
         {
             if (_log.IsDebugEnabled && !sog.IsAttachment)
             {
-                // The object's scripts stop here for the crossing (handoff brief 63d, docs/crossings.md): the group's id and the time only.
+                // The object's scripts stop here for the crossing (docs/crossings.md): the group's id and the time only.
                 _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} object scripts stopped for the crossing at {1}", sog.UUID, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
 
@@ -411,6 +414,7 @@ namespace Halcyon.Scripting
                 {
                     RequestType = LoadUnloadRequest.LUType.Unload,
                     LocalId = localID,
+                    CrossedInto = part?.ParentGroup?.ScriptCrossing,
                     PostUnloadCallback = callback,
                     CallbackParams = new LoadUnloadRequest.UnloadCallbackParams
                     {
@@ -583,6 +587,11 @@ namespace Halcyon.Scripting
 
         public bool PostScriptEvent(LibreMetaverse.UUID itemID, Halcyon.Scripting.Shared.EventParams parms)
         {
+            return PostScriptEvent(itemID, parms, false);
+        }
+
+        private bool PostScriptEvent(LibreMetaverse.UUID itemID, Halcyon.Scripting.Shared.EventParams parms, bool noDefer)
+        {
             FunctionSig eventInfo = _eventList.GetEventByName(parms.EventName);
             Halcyon.Phlox.VM.DetectVariables[] detectVars = this.DetectParamsArrayToDetectVariablesArray(parms.DetectParams);
 
@@ -595,9 +604,103 @@ namespace Halcyon.Scripting
 
             evt.Normalize();
 
-            _exeScheduler.PostEvent(itemID, evt);
+            _exeScheduler.PostEvent(itemID, evt, noDefer);
 
             return true;
+        }
+
+        /// <summary>
+        /// A reply to a request of a script (llHTTPRequest, the dataserver), addressed by the id of the prim that made it. While the prim is in the region it is posted as it always was (to the prim's scripts). When it is not
+        /// (its object has crossed, and the reply came after the object left the scene) it is posted to the script's item, and is not kept for a script that may be loaded here later: it goes on to the region the object
+        /// crossed to, or is dropped.
+        /// </summary>
+        public bool PostReplyEvent(uint localID, LibreMetaverse.UUID itemID, Halcyon.Scripting.Shared.EventParams parms)
+        {
+            if (World.SceneGraph.GetPrimByLocalId(localID) != null)
+            {
+                this.PostObjectEvent(localID, parms);
+                return true;    // the prim is in this region: the reply is its scripts'
+            }
+
+            // The prim has left the scene (its object is crossing): the reply is for every script of the prim, as it is while the prim is here, so each script that is loaded, or that this region forwards for, gets it
+            // (the requester too, whose record may be gone), and each is forwarded or dropped by what the region does for it.
+            HashSet<LibreMetaverse.UUID> scripts = new HashSet<LibreMetaverse.UUID>(_exeScheduler.ScriptsOfPrim(localID));
+            if (itemID != LibreMetaverse.UUID.Zero)
+                scripts.Add(itemID);
+            foreach (LibreMetaverse.UUID script in scripts)
+                this.PostScriptEvent(script, parms, true);
+
+            return false;
+        }
+
+        /// <summary>The events a posted event may be, by their index: what an event forwarded from another region is checked against.</summary>
+        private static readonly Dictionary<int, FunctionSig> _eventsByIndex = new SupportedEventList().All.ToDictionary(sig => sig.TableIndex);
+
+        /// <summary>The most detected-object records an event of another region may carry (a sensor reports sixteen).</summary>
+        private const int MaxForwardedDetectVars = 32;
+
+        /// <summary>
+        /// An event that reached a script in the region its object left, sent here (<see cref="IScriptModule.PostForwardedScriptEvent"/>). The bytes are the other region's: they are read and checked as what they
+        /// are (the event must be one of the supported events, with the arguments of its signature, of the types of its signature; no program or function value is allowed anywhere in it; it takes the script
+        /// to no other state) and posted as the event of the script, which keeps it until the script is loaded if it is not yet. False when the bytes are not such an event: nothing is posted.
+        /// </summary>
+        public bool PostForwardedScriptEvent(LibreMetaverse.UUID itemID, byte[] serializedEvent)
+        {
+            Halcyon.Phlox.VM.PostedEvent evt = Halcyon.Phlox.Serialization.SerializedPostedEvent.FromBytes(serializedEvent);
+            if (!IsForwardedEventValid(evt))
+                return false;
+
+            evt.Normalize();
+            _exeScheduler.PostEvent(itemID, evt, noDefer: false, forwarded: true);
+            return true;
+        }
+
+        internal static bool IsForwardedEventValid(Halcyon.Phlox.VM.PostedEvent evt)
+        {
+            if (evt == null || evt.TransitionToState != Halcyon.Phlox.VM.PostedEvent.NO_TRANSITION || evt.Args == null)
+                return false;
+
+            // A timer, a control and a game_control are not sent between regions as events (ExecutionScheduler.IsCarriedElsewhere): one that comes is refused, as the sender never sends it.
+            if (ExecutionScheduler.IsCarriedElsewhere(evt.EventType))
+                return false;
+
+            if (!_eventsByIndex.TryGetValue((int)evt.EventType, out FunctionSig sig) || sig.ParamTypes.Length != evt.Args.Length)
+                return false;
+
+            // the mode snapshot belongs to a queued game_control event, which crosses in the script's state and never as a forwarded event (above): nothing forwarded carries one
+            if (evt.GameControl != null)
+                return false;
+
+            if (evt.DetectVars != null && (evt.DetectVars.Length > MaxForwardedDetectVars || evt.DetectVars.Any(d => d == null)))
+                return false;
+
+            for (int i = 0; i < evt.Args.Length; i++)
+            {
+                if (!ForwardedArgumentValid(sig.ParamTypes[i], evt.Args[i]))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static bool ForwardedArgumentValid(Halcyon.Phlox.Types.VarType type, object value)
+        {
+            switch (type)
+            {
+                case Halcyon.Phlox.Types.VarType.Integer: return value is int;
+                case Halcyon.Phlox.Types.VarType.Float: return value is float;
+                case Halcyon.Phlox.Types.VarType.Vector: return value is LibreMetaverse.Vector3;
+                case Halcyon.Phlox.Types.VarType.Rotation: return value is LibreMetaverse.Quaternion;
+                case Halcyon.Phlox.Types.VarType.Key:
+                case Halcyon.Phlox.Types.VarType.String: return value is string;
+                case Halcyon.Phlox.Types.VarType.List:
+                    {
+                        // a list of the values of a script (no list in a list, which a script cannot make, and no function value, which is a program's)
+                        Halcyon.Phlox.Types.LSLList list = value as Halcyon.Phlox.Types.LSLList ?? (value is object[] raw ? new Halcyon.Phlox.Types.LSLList(raw) : null);
+                        return list != null && list.Members.All(m => m is int || m is float || m is string || m is LibreMetaverse.Vector3 || m is LibreMetaverse.Quaternion || m is Halcyon.Phlox.Types.LSLKeyValue);
+                    }
+                default: return false;
+            }
         }
 
         public bool PostObjectEvent(uint localID, Halcyon.Scripting.Shared.EventParams parms)
@@ -764,6 +867,12 @@ namespace Halcyon.Scripting
             }
         }
 
+        public void ResumeAfterDerezStop(IEnumerable<UUID> itemIds)
+        {
+            foreach (UUID itemId in itemIds)
+                _exeScheduler.ChangeEnabledStatus(itemId, EnableDisableFlag.DerezEnable);
+        }
+
         /// <summary>How long a caller on an HTTP thread waits for the scheduler to say which scripts are running.</summary>
         private const int RUNNING_REQUEST_TIMEOUT = 2000;
 
@@ -847,9 +956,85 @@ namespace Halcyon.Scripting
             return this.PostScriptEvent(itemID, new Halcyon.Scripting.Shared.EventParams(name, args, null));
         }
 
+        /// <summary>The <c>game_control</c> event of a post (ADR scripting/0009 points 4 and 11): the avatar, the button levels and the six axes, with the mode's snapshot riding along for the three mode functions.</summary>
+        internal static Halcyon.Phlox.VM.PostedEvent GameControlEvent(Halcyon.Region.Framework.Interfaces.GameControlPost post)
+        {
+            return new Halcyon.Phlox.VM.PostedEvent
+            {
+                EventType = Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL,
+                Args = new object[] { post.Avatar.ToString(), post.ButtonLevels, new Halcyon.Phlox.Types.LSLList(post.Axes.Select(a => (object)a).ToArray()) },
+                DetectVars = new Halcyon.Phlox.VM.DetectVariables[0],
+                GameControl = new Halcyon.Phlox.VM.GameControlSnapshot { Mode = post.Mode, ModeButtons = post.ModeButtons, ModeAxes = post.ModeAxes ?? new short[0] },
+            };
+        }
+
+        /// <summary>Posts a <c>game_control</c> event to one script. It is not kept for a script that is not loaded.</summary>
+        public bool PostGameControl(LibreMetaverse.UUID itemID, Halcyon.Region.Framework.Interfaces.GameControlPost post)
+        {
+            if (post == null)
+                return false;
+            _exeScheduler.PostEvent(itemID, GameControlEvent(post), noDefer: true);
+            return true;
+        }
+
         public bool PostObjectEvent(uint localId, string name, object[] args)
         {
             return this.PostObjectEvent(localId, new Halcyon.Scripting.Shared.EventParams(name, args, null));
+        }
+
+        /// <summary>The detected record of a damage event: what <c>llDetected*</c> answers about its source, and the damage numbers <c>llDetectedDamage</c> reads when the event has no batch (an event carried to another region).</summary>
+        internal static Halcyon.Phlox.VM.DetectVariables DamageDetectVariables(Halcyon.Region.Framework.Interfaces.DamageDetail detail)
+        {
+            return new Halcyon.Phlox.VM.DetectVariables
+            {
+                Key = detail.Key.ToString(),
+                BotID = LibreMetaverse.UUID.Zero.ToString(),
+                Group = detail.Group.ToString(),
+                LinkNumber = detail.LinkNumber,
+                Name = detail.Name ?? string.Empty,
+                Owner = detail.Owner.ToString(),
+                Pos = detail.Position,
+                Rot = detail.Rotation,
+                Type = detail.DetectedType,
+                Vel = detail.Velocity,
+                Rezzer = detail.Rezzer == LibreMetaverse.UUID.Zero ? null : detail.Rezzer.ToString(),
+                DamageAmount = detail.Amount,
+                DamageType = detail.DamageType,
+                DamageOriginal = detail.Original,
+            };
+        }
+
+        /// <summary>
+        /// Posts an <c>on_damage</c> or <c>final_damage</c> event to every script of a prim (ADR scripting/0010 point 7) and answers how many scripts it went to: the region waits for that many reports (<see cref="DamagePost.Ended"/>)
+        /// before it settles the batch. Each script's event has its own record of the damage and, for <c>on_damage</c>, the batch; it is never kept for a script that is not loaded.
+        /// </summary>
+        public int PostDamageEvent(uint localId, Halcyon.Region.Framework.Interfaces.DamagePost post)
+        {
+            SceneObjectPart part = World.SceneGraph.GetPrimByLocalId(localId);
+            if (part == null || post == null || post.Details == null)
+                return 0;
+
+            if (!_eventList.HasEventByName(post.EventName))
+                return 0;
+
+            FunctionSig eventInfo = _eventList.GetEventByName(post.EventName);
+
+            int posted = 0;
+            foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+            {
+                Halcyon.Phlox.VM.PostedEvent evt = new Halcyon.Phlox.VM.PostedEvent
+                {
+                    EventType = (SupportedEventList.Events)eventInfo.TableIndex,
+                    Args = new object[] { post.Details.Length },
+                    DetectVars = post.Details.Select(DamageDetectVariables).ToArray(),
+                    Context = post.Batch,
+                    Ended = post.Ended,
+                };
+                _exeScheduler.PostEvent(script.ItemID, evt, noDefer: true);
+                posted++;
+            }
+
+            return posted;
         }
 
         #endregion

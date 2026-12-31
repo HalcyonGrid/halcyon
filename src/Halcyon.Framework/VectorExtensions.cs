@@ -33,8 +33,8 @@ namespace Halcyon.Framework
     /// Copy-with-one-component-changed helpers for the LibreMetaverse math and colour types.
     /// </summary>
     /// <remarks>
-    /// The vector, quaternion and colour structs became immutable in LibreMetaverse 3, so the
-    /// old idiom <c>v.X = n;</c> is now written <c>v = v.WithX(n);</c>.
+    /// The vector, quaternion and colour structs became immutable in LibreMetaverse 3, so a
+    /// component is changed by <c>v = v.WithX(n);</c>, not <c>v.X = n;</c>.
     /// </remarks>
     public static class VectorExtensions
     {

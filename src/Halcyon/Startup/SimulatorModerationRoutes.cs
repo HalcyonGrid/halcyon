@@ -46,7 +46,7 @@ namespace Halcyon
     public sealed record DeletedResult(int Deleted);
 
     /// <summary>
-    /// The <c>moderation</c> routes of a region process (ADR 0037, brief 43 stage 2; <c>moderation:write</c>): the blacklist (entries are added and removed by kind and value, and nothing is deleted by adding
+    /// The <c>moderation</c> routes of a region process (ADR 0037; <c>moderation:write</c>): the blacklist (entries are added and removed by kind and value, and nothing is deleted by adding
     /// one: the console's add deleted every matching object), and the two routes that delete content, per region, with <c>confirm</c>, a dry run and a job: <c>nuke</c> (the owner's objects) and
     /// <c>blacklist:purge</c> (the objects an entry names). **Deleting a region's content is always one of these two explicit, confirmed operations; nothing else in the API does it.**
     /// </summary>

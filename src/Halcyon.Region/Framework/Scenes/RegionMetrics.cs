@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Reflection;
 using System.Threading;
+using Halcyon.Region.CoreModules.Avatar.Combat;
 using LibreMetaverse;
 using log4net;
 
@@ -79,9 +80,34 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly Histogram<double> CrossingPhaseDuration = Meter.CreateHistogram<double>(
             "halcyon.region.crossing.phase.duration", "s", "How long one phase of a crossing took in this region, by kind and phase", null, CrossingBuckets);
 
+        /// <summary>Seconds, from 1 ms to 1 s: the delay of a control forwarded to the region an avatar crossed into.</summary>
+        private static readonly InstrumentAdvice<double> ControlsDelayBuckets = new InstrumentAdvice<double>
+        {
+            HistogramBucketBoundaries = new double[] { 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1 },
+        };
+
+        public static readonly ObservableCounter<long> CrossingControls = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.controls", ObserveControls, "{message}",
+            "The viewer's controls forwarded from the region an avatar crossed out of to the region it entered, by direction and outcome, since the region started");
+
+        public static readonly Histogram<double> CrossingControlsDelay = Meter.CreateHistogram<double>(
+            "halcyon.region.crossing.controls.delay", "s", "From the region left receiving the viewer's update to the region entered applying it, without the network between them", null, ControlsDelayBuckets);
+
+        public static readonly ObservableCounter<long> CrossingProvisional = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.provisional", ObserveProvisional, "{avatar}",
+            "Avatars the region simulated before their viewer arrived, by what became of them, since the region started");
+
+        public static readonly ObservableCounter<long> CrossingAuthorityMessages = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.authority_messages", ObserveAuthorityMessages, "{message}",
+            "Cancels and epoch queries between the region an avatar left and the region it entered, by kind, direction and answer, since the region started");
+
+        public static readonly ObservableCounter<long> CrossingEpochRefused = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.epoch_refused", () => Observe("halcyon.region.crossing.epoch_refused", m => m.EpochRefused), "{crossing}",
+            "Crossings and teleports into this region that were refused because their authority epoch was not higher than the one held for the avatar, since the region started");
+
         public static readonly ObservableCounter<long> ChatRelayedOut = Meter.CreateObservableCounter<long>(
             "halcyon.region.chat.relayed_out", () => Observe("halcyon.region.chat.relayed_out", m => m.ChatRelayedOut), "{message}",
-            "Chat messages this region sent to a neighbouring region in another process (handoff brief 110), since the region started");
+            "Chat messages this region sent to a neighbouring region in another process, since the region started");
 
         public static readonly ObservableCounter<long> ChatRelayedIn = Meter.CreateObservableCounter<long>(
             "halcyon.region.chat.relayed_in", () => Observe("halcyon.region.chat.relayed_in", m => m.ChatRelayedIn), "{message}",
@@ -94,6 +120,18 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly ObservableCounter<long> SoundDropped = Meter.CreateObservableCounter<long>(
             "halcyon.region.sound.dropped", () => Observe("halcyon.region.sound.dropped", m => m.SoundDropped), "{sound}",
             "Sound packets dropped because the object that sent them was over 22 sounds a second, since the region started");
+
+        public static readonly ObservableCounter<long> DamageEvents = Meter.CreateObservableCounter<long>(
+            "halcyon.region.damage.events", ObserveDamage, "{event}",
+            "Damage events the region applied to an avatar (a heal counts as one), by where they came from, since the region started");
+
+        public static readonly ObservableCounter<long> DamageDroppedEvents = Meter.CreateObservableCounter<long>(
+            "halcyon.region.damage.dropped", ObserveDamageDropped, "{event}",
+            "Damage events the region dropped after it had accepted them (its inbox was full, a target already had 256 waiting, the target left, or the region's throttle left nothing of it), by reason, since the region started");
+
+        public static readonly ObservableCounter<long> Deaths = Meter.CreateObservableCounter<long>(
+            "halcyon.region.deaths", () => Observe("halcyon.region.deaths", m => m.Deaths), "{death}",
+            "Avatars whose health fell to 0 in the region, since the region started");
 
         /// <summary>The attribute value of <c>halcyon.frame.phase</c> for the periodic work of a frame (updates, events, backup, terrain, land).</summary>
         public const string PhaseOther = "other";
@@ -199,6 +237,61 @@ namespace Halcyon.Region.Framework.Scenes
             });
         }
 
+        private static IEnumerable<Measurement<long>> ObserveControls()
+        {
+            return Safe<long>("halcyon.region.crossing.controls", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddControlsMeasurements(measurements);
+                return measurements;
+            });
+        }
+
+        private static IEnumerable<Measurement<long>> ObserveDamage()
+        {
+            return Safe<long>("halcyon.region.damage.events", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddDamageMeasurements(measurements);
+                return measurements;
+            });
+        }
+
+        private static IEnumerable<Measurement<long>> ObserveDamageDropped()
+        {
+            return Safe<long>("halcyon.region.damage.dropped", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddDamageDroppedMeasurements(measurements);
+                return measurements;
+            });
+        }
+
+        private static IEnumerable<Measurement<long>> ObserveProvisional()
+        {
+            return Safe<long>("halcyon.region.crossing.provisional", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddProvisionalMeasurements(measurements);
+                return measurements;
+            });
+        }
+
+        private static IEnumerable<Measurement<long>> ObserveAuthorityMessages()
+        {
+            return Safe<long>("halcyon.region.crossing.authority_messages", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddAuthorityMeasurements(measurements);
+                return measurements;
+            });
+        }
+
         private static IEnumerable<Measurement<long>> ObservePackets()
         {
             return Safe<long>("halcyon.region.udp.packets", () =>
@@ -215,7 +308,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// What one scene's metrics read and write (brief 45 decisions 6 to 8): the counts the frame loop already computes, the totals the
+    /// What one scene's metrics read and write: the counts the frame loop already computes, the totals the
     /// network threads add to, and the tag lists made once. A plain object of fields, so an observable callback takes no lock and calls
     /// nothing in the scene. Owned by the scene's <see cref="SimStatsReporter"/>; the reporter's own fields reset every three seconds
     /// for the viewer's statistics bar, these never do.
@@ -234,6 +327,8 @@ namespace Halcyon.Region.Framework.Scenes
         private readonly TagList m_otherPhaseTags;
 
         private long m_frames;
+        private double m_frameMs;
+        private double m_otherMs;
         private float m_timeDilation;
         private int m_rootAgents;
         private int m_childAgents;
@@ -247,10 +342,24 @@ namespace Halcyon.Region.Framework.Scenes
         private long m_chatRelayedIn;
         private long m_chatRelayDropped;
         private long m_soundDropped;
+        private long m_epochRefused;
+        private readonly long[] m_controls = new long[2 * ControlsOutcomes.Count];
+        private readonly TagList[] m_controlTags = new TagList[2 * ControlsOutcomes.Count];
+        private readonly long[] m_damage = new long[DamageSources];
+        private readonly TagList[] m_damageTags = new TagList[DamageSources];
+        private long m_deaths;
+        private readonly long[] m_damageDropped = new long[Enum.GetValues(typeof(DamageDropReason)).Length];
+        private readonly TagList[] m_damageDroppedTags = new TagList[Enum.GetValues(typeof(DamageDropReason)).Length];
+        private readonly long[] m_provisional = new long[Enum.GetValues(typeof(ProvisionalOutcome)).Length];
+        private readonly TagList[] m_provisionalTags = new TagList[Enum.GetValues(typeof(ProvisionalOutcome)).Length];
+        // kind (2) x direction (2) x answer
+        private readonly long[] m_authority = new long[4 * CrossingAuthorityNames.AnswerCount];
+        private readonly TagList[] m_authorityTags = new TagList[4 * CrossingAuthorityNames.AnswerCount];
 
         public RegionMeasurements(UUID regionId, string regionName)
         {
             RegionId = regionId;
+            Sampler = new SimStatsSampler(this);
 
             Tags = new TagList
             {
@@ -264,6 +373,32 @@ namespace Halcyon.Region.Framework.Scenes
             ReceiveTags = With("network.io.direction", "receive");
             TransmitTags = With("network.io.direction", "transmit");
             m_otherPhaseTags = With("halcyon.frame.phase", RegionMetrics.PhaseOther);
+
+            for (int source = 0; source < DamageSources; source++)
+                m_damageTags[source] = With("halcyon.damage.source", ((DamageSource)source).ToString().ToLowerInvariant());
+            for (int reason = 0; reason < m_damageDroppedTags.Length; reason++)
+                m_damageDroppedTags[reason] = With("halcyon.damage.drop.reason", DropReasonName((DamageDropReason)reason));
+            for (int outcome = 0; outcome < m_provisionalTags.Length; outcome++)
+                m_provisionalTags[outcome] = With("halcyon.provisional.outcome", CrossingAuthorityNames.Of((ProvisionalOutcome)outcome));
+            for (int kind = 0; kind < 2; kind++)
+                for (int direction = 0; direction < 2; direction++)
+                    for (int answer = 0; answer < CrossingAuthorityNames.AnswerCount; answer++)
+                    {
+                        TagList tags = With("halcyon.crossing.message", CrossingAuthorityNames.Of((CrossingMessageKind)kind));
+                        tags.Add("halcyon.controls.direction", direction == 0 ? "sent" : "received");
+                        tags.Add("halcyon.crossing.answer", CrossingAuthorityNames.Of((CrossingAnswer)answer));
+                        m_authorityTags[(kind * 2 + direction) * CrossingAuthorityNames.AnswerCount + answer] = tags;
+                    }
+
+            for (int direction = 0; direction < 2; direction++)
+            {
+                for (int outcome = 0; outcome < ControlsOutcomes.Count; outcome++)
+                {
+                    TagList tags = With("halcyon.controls.direction", direction == (int)ControlsDirection.Sent ? "sent" : "received");
+                    tags.Add("halcyon.controls.outcome", ControlsOutcomes.Name((ControlsOutcome)outcome));
+                    m_controlTags[direction * ControlsOutcomes.Count + outcome] = tags;
+                }
+            }
         }
 
         private TagList With(string key, string value)
@@ -272,6 +407,18 @@ namespace Halcyon.Region.Framework.Scenes
             list.Add(key, value);
             return list;
         }
+
+        /// <summary>How the frames' length is smoothed for <c>llGetSimStats</c>: each frame moves the figure a tenth of the way to its own, about the last second of frames at the heartbeat's rate. One writer, the frame loop.</summary>
+        private const double FrameSmoothing = 0.1;
+
+        /// <summary>The frame's length in milliseconds, smoothed (see <see cref="FrameSmoothing"/>); 0 before the first frame.</summary>
+        internal double FrameMs { get { return Volatile.Read(ref m_frameMs); } }
+
+        /// <summary>The <c>other</c> phase's length in milliseconds, smoothed the same way.</summary>
+        internal double OtherMs { get { return Volatile.Read(ref m_otherMs); } }
+
+        /// <summary>The rates <c>llGetSimStats</c> answers, made from the totals above; its first window starts when the measurements are made, with the region.</summary>
+        public readonly SimStatsSampler Sampler;
 
         internal long Frames { get { return Volatile.Read(ref m_frames); } }
         internal float TimeDilation { get { return Volatile.Read(ref m_timeDilation); } }
@@ -287,6 +434,76 @@ namespace Halcyon.Region.Framework.Scenes
         internal long ChatRelayedIn { get { return Interlocked.Read(ref m_chatRelayedIn); } }
         internal long ChatRelayDropped { get { return Interlocked.Read(ref m_chatRelayDropped); } }
         internal long SoundDropped { get { return Interlocked.Read(ref m_soundDropped); } }
+        internal long EpochRefused { get { return Interlocked.Read(ref m_epochRefused); } }
+
+        /// <summary>Forwarded controls by direction and outcome (tests).</summary>
+        internal long ControlsTotal(ControlsDirection direction, ControlsOutcome outcome)
+        {
+            return Interlocked.Read(ref m_controls[(int)direction * ControlsOutcomes.Count + (int)outcome]);
+        }
+
+        /// <summary>The totals that are not zero, with their tags made once: a series appears when its first message does.</summary>
+        internal void AddControlsMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_controls.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_controls[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_controlTags[i]));
+            }
+        }
+
+        private static readonly int DamageSources = Enum.GetValues(typeof(DamageSource)).Length;
+
+        internal long Deaths { get { return Interlocked.Read(ref m_deaths); } }
+
+        /// <summary>Damage events applied, by source (tests).</summary>
+        internal long DamageTotal(DamageSource source)
+        {
+            return Interlocked.Read(ref m_damage[(int)source]);
+        }
+
+        internal void AddDamageMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_damage.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_damage[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_damageTags[i]));
+            }
+        }
+
+        /// <summary>What became of provisional avatars, by outcome (tests).</summary>
+        internal long ProvisionalTotal(ProvisionalOutcome outcome)
+        {
+            return Interlocked.Read(ref m_provisional[(int)outcome]);
+        }
+
+        /// <summary>Cancels and queries by kind, direction and answer (tests).</summary>
+        internal long AuthorityMessagesTotal(CrossingMessageKind kind, ControlsDirection direction, CrossingAnswer answer)
+        {
+            return Interlocked.Read(ref m_authority[((int)kind * 2 + (int)direction) * CrossingAuthorityNames.AnswerCount + (int)answer]);
+        }
+
+        internal void AddProvisionalMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_provisional.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_provisional[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_provisionalTags[i]));
+            }
+        }
+
+        internal void AddAuthorityMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_authority.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_authority[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_authorityTags[i]));
+            }
+        }
 
         /// <summary>Starts being observed: called when the scene starts.</summary>
         public void Register()
@@ -304,6 +521,8 @@ namespace Halcyon.Region.Framework.Scenes
         public void RecordFrame(TimeSpan frame, TimeSpan other)
         {
             Volatile.Write(ref m_frames, m_frames + 1);
+            Volatile.Write(ref m_frameMs, Smooth(m_frameMs, frame.TotalMilliseconds, m_frames == 1));
+            Volatile.Write(ref m_otherMs, Smooth(m_otherMs, other.TotalMilliseconds, m_frames == 1));
             try
             {
                 RegionMetrics.FrameDuration.Record(frame.TotalSeconds, Tags);
@@ -317,9 +536,14 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// One phase of a crossing, after it ended (handoff brief 63). Crossings are rare, a handful a minute in a busy region, so each is one
+        /// One phase of a crossing, after it ended. Crossings are rare, a handful a minute in a busy region, so each is one
         /// record with a tag list made here: this is not a hot path.
         /// </summary>
+        private static double Smooth(double current, double sample, bool first)
+        {
+            return first ? sample : current + (sample - current) * FrameSmoothing;
+        }
+
         public void RecordCrossingPhase(CrossingKind kind, CrossingPhase phase, TimeSpan duration)
         {
             try
@@ -368,13 +592,65 @@ namespace Halcyon.Region.Framework.Scenes
         public void SetActiveScripts(int count) { Volatile.Write(ref m_activeScripts, count); }
 
         // The network threads. A cumulative total updated with one Interlocked add, where the per-client counters already are: never a
-        // Counter.Add per packet (brief 45 decision 7).
+        // Counter.Add per packet.
 
         public void PacketReceived() { Interlocked.Increment(ref m_packetsReceived); }
         public void PacketSent() { Interlocked.Increment(ref m_packetsSent); }
         public void UnackedChanged(int delta) { Interlocked.Add(ref m_unackedBytes, delta); }
 
-        // Chat relayed to and from the neighbouring regions (handoff brief 110): totals added with one Interlocked add per message and published by the observable counters, never a Counter.Add.
+        // Chat relayed to and from the neighbouring regions: totals added with one Interlocked add per message and published by the observable counters, never a Counter.Add.
+
+        // Forwarded controls: at most 40 a second for one avatar and for a few seconds after a crossing, so one Interlocked add on a total, published by the observable counter, never a Counter.Add.
+
+        public void ControlsCounted(ControlsDirection direction, ControlsOutcome outcome) { Interlocked.Increment(ref m_controls[(int)direction * ControlsOutcomes.Count + (int)outcome]); }
+        public void EpochWasRefused() { Interlocked.Increment(ref m_epochRefused); }
+
+        // Damage: one Interlocked add on a total for each event applied and each death, published by observable counters.
+        public void DamageCounted(DamageSource source) { Interlocked.Increment(ref m_damage[(int)source]); }
+        public void DeathCounted() { Interlocked.Increment(ref m_deaths); }
+        public void DamageDropped(DamageDropReason reason) { Interlocked.Increment(ref m_damageDropped[(int)reason]); }
+
+        /// <summary>Damage events dropped for a reason (tests).</summary>
+        internal long DroppedTotal(DamageDropReason reason) { return Interlocked.Read(ref m_damageDropped[(int)reason]); }
+
+        private static string DropReasonName(DamageDropReason reason)
+        {
+            switch (reason)
+            {
+                case DamageDropReason.InboxFull: return "inbox_full";
+                case DamageDropReason.WaitingFull: return "waiting_full";
+                case DamageDropReason.Throttled: return "throttled";
+                case DamageDropReason.LogFull: return "log_full";
+                default: return "target_left";
+            }
+        }
+
+        internal void AddDamageDroppedMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_damageDropped.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_damageDropped[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_damageDroppedTags[i]));
+            }
+        }
+
+        // The provisional root and its cancels and queries: a few a crossing, one Interlocked add on a total each, published by observable counters.
+        public void ProvisionalCounted(ProvisionalOutcome outcome) { Interlocked.Increment(ref m_provisional[(int)outcome]); }
+        public void AuthorityMessageCounted(CrossingMessageKind kind, ControlsDirection direction, CrossingAnswer answer) { Interlocked.Increment(ref m_authority[((int)kind * 2 + (int)direction) * CrossingAuthorityNames.AnswerCount + (int)answer]); }
+
+        /// <summary>The delay of one forwarded control that changed the keys (and of the first of a window): at most a few a crossing, so a record is fine here.</summary>
+        public void RecordControlsDelay(TimeSpan delay)
+        {
+            try
+            {
+                RegionMetrics.CrossingControlsDelay.Record(delay.TotalSeconds, Tags);
+            }
+            catch (Exception e)
+            {
+                RegionMetrics.Complain("halcyon.region.crossing.controls.delay", e);
+            }
+        }
 
         public void ChatWasRelayedOut() { Interlocked.Increment(ref m_chatRelayedOut); }
         public void ChatWasRelayedIn() { Interlocked.Increment(ref m_chatRelayedIn); }

@@ -13,13 +13,13 @@
 # An overlay on compose.yaml (use both files, the overlay last):
 #   HALCYON_PUBLIC_HOST=grid.example.org HALCYON_REGION_HOST=sim.example.org HALCYON_REGION_IP=203.0.113.10 HALCYON_BIND=0.0.0.0 \
 #     docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.tls.yaml up --wait
-# Without this overlay, compose.yaml is plain HTTP on 127.0.0.1, as before: no authority will issue a certificate for that.
+# Without this overlay, compose.yaml is plain HTTP on 127.0.0.1: no authority will issue a certificate for that.
 #
 # What it changes:
 #   * `proxy` (Caddy; its routing table, config/proxy/Caddyfile, is GENERATED: do not edit it) listens on 443 and nothing else. It runs in
 #     a container of its own, because the other Halcyon containers share the `net` container's network namespace and would clash on the
 #     ports; it reaches them across the `edge` network (a fixed address each, below).
-#   * The plain TCP viewer ports are no longer published: only the proxy publishes 443. The regions' UDP ports (9000/udp, 9001/udp and the map lab's from 9002/udp) are
+#   * The plain TCP viewer ports are not published: only the proxy publishes 443. The regions' UDP ports (9000/udp, 9001/udp and the map lab's from 9002/udp) are
 #     still published by `net`: the viewer's circuit is not covered by TLS (nothing encrypts it in any viewer), and neither is any call
 #     from one Halcyon process to another, which stays plain HTTP on the private network inside the shared namespace.
 #   * Every address a viewer is handed is the proxy's, with the prefix of its route: each region's `[Network] public_url`,
@@ -92,6 +92,8 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0C_PORT:-9013}:9013/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0D_PORT:-9014}:9014/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_07_PORT:-9008}:9008/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_08_PORT:-9009}:9009/udp"
     networks:
@@ -100,7 +102,7 @@ services:
         ipv4_address: ${HALCYON_EDGE_NET_IP:-172.30.91.2}
 
   proxy:
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -148,6 +150,8 @@ services:
   gridpages:
     environment:
       HALCYON__GRIDPAGES__PUBLIC_URL: *grid-url
+      # The pages believe the one proxy the user server does, so the visitor's address (which the account service counts its limits under) is the browser's.
+      HALCYON__GRIDPAGES__TRUSTED_PROXIES: ${HALCYON_EDGE_PROXY_IP:-172.30.91.3}
       HALCYON__GRIDPAGES__LOGIN_URL: https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/login
 
   region-a:
@@ -204,6 +208,16 @@ services:
     environment:
       <<: *region-public
       HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0b
+
+  region-lab-0c:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0c
+
+  region-lab-0d:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0d
 
   region-lab-07:
     environment:

@@ -262,7 +262,7 @@ waterline; the faces alone left a block bobbing). A floating body is **not allow
 risk is the one S2 found for a long thin body spinning at the limit: a 1 m rod tunnelled a 0.1 m wall in 1 of 8 starts at 100 as at Second Life's 62.8. 200 rad/s needs two collision
 steps (6 of 8 tunnelled at one step), which cost about 50% more of Jolt's step for free bodies and more with contacts; that is the owner's option, not the default.
 
-**Rolling resistance**: a torque of **C_rr N r** against a body's rolling, N the contact's normal force and r the distance from the centre of mass to the contact, for every contact a
+**Rolling resistance**: a torque of **C_rr N r** against a body's rolling, N the contact's normal force (the weight, less what the sea lifts the body with) and r the distance from the centre of mass to the contact, for every contact a
 round body rolls on. C_rr belongs to the pair and is the **larger** of the two sides' values (the softer surface deforms; a modelling choice, **unsourced**): metal 0.0012 (hardened
 steel on steel, sourced), rubber 0.012 (tyres on concrete, sourced), glass 0.001, stone 0.002, wood 0.005, plastic 0.005, flesh 0.05, terrain 0.05 (all **unsourced**). Under it a
 rolling body stops in (1 + I / (m r^2)) v^2 / (2 C_rr g): 1.4 times v^2 / (2 C_rr g) for a solid ball, 5/3 for a hollow one, because it carries the energy of its spin too. 79a tests
@@ -386,13 +386,13 @@ owner checks the look in Part 3.
 | the vehicle limits of `VehicleDynamics.cs` | **kept** (vehicles are exempt) |
 
 **`llPushObject` on an avatar** keeps its energy rule; the speed it gives is the impulse over the avatar's real mass, so a 70 kg avatar moves about seven times less than the
-10 kg one did. Riding is unchanged (check 19 of `docs/physics-validation.md` must still hold with the real weight on a 1000 kg platform, a 50 kg raft and a 2 kg board: 79b).
+10 kg one did. Riding is unchanged (the hand check of riding must still hold with the real weight on a 1000 kg platform, a 50 kg raft and a 2 kg board: 79b).
 
 ### 10. How far Second Life is from reality: the comparison
 
 Second Life's column is what earlier checks measured (briefs 72 to 76, physics/0005's amendments) or "not measured"; check `79-air-water` (Part 2) fills the air, water, wind and
 roll rows when it runs. The real world's is item 1's (with its unsourced marks). "Last release" is v0.9.45 read from its constants; "today" is this branch's readings above.
-Part 3 copies this table into `docs/physics-validation.md`.
+Part 3 copies this table into the owner's hand checks.
 
 | Quantity | Second Life | Real world | Halcyon last release | Halcyon today | Halcyon after |
 | --- | --- | --- | --- | --- | --- |
@@ -443,7 +443,7 @@ By name: the **push decision** ("An avatar's push is bounded") **and its review-
 
 - Part 3 implements this record in three briefs, as the brief plans: 79a the world (materials, pairs, air, sea, rolling, the spin limit, the stored-data fixes, the viewer's panel,
   the hollow prim's mass), 79b the avatar (mass, push, gait, jump, step-up), 79c wind (the module, every plugin's field to the physics, borders, the sleep rule and cadence, the
-  `hal` controls). Each writes its tests red first from the spikes that pass, updates `docs/upgrading.md`, `docs/physics-validation.md` and the `docs/compatibility` rows, and ends
+  `hal` controls). Each writes its tests red first from the spikes that pass, updates `docs/upgrading.md`, the owner's hand checks and the `docs/compatibility` rows, and ends
   with an owner walk on the dev grid.
 - Second Life content tuned around Second Life's gaps (no buoyancy, no drag, 1000 kg/m^3 for everything) behaves differently, on purpose; check `79-air-water` records how far.
 - The physics costs more where things move: about 0.17 us a face a step for each body in the air model and nothing for a body asleep under the sleep rule (S6: 0.8 ms a step for 1250
@@ -552,7 +552,7 @@ The text above is unchanged; where it disagrees with this section, this section 
 
 ## Amendment 2026-12-04: the last release, measured
 
-The text above is unchanged; where it disagrees with this section, this section rules. "Halcyon before" (the last release, "read from its constants; PhysX is not run here") and the "Halcyon last release" column of item 10 were read from v0.9.45's constants. On 2026-12-04 v0.9.45 was built from its tag and run on the same machine as Halcyon 10, through the same headless harness. The method, the raw data and the limits are in [legacy-comparison.md](../../legacy-comparison.md), whose tables have the same rows from both versions.
+The text above is unchanged; where it disagrees with this section, this section rules. "Halcyon before" (the last release, "read from its constants; PhysX is not run here") and the "Halcyon last release" column of item 10 were read from v0.9.45's constants. On 2026-12-04 v0.9.45 was built from its tag and run on the same machine as Halcyon 10, through the same headless harness. The method, the raw data and the limits are in the comparison's own record, whose tables have the same rows from both versions.
 
 **How each source is labelled, as in ADR physics/0005:**
 - **Measured** means one of three sources:
@@ -585,4 +585,19 @@ The last column is Halcyon 10 measured the same way, as a check of "Halcyon afte
 | Avatar's terminal speed | 55 (clamp) | **Measured**: 55.0 m/s falling from 400 m (rig) | 49.5 m/s at the end of the same fall (the rig's avatar) |
 | `llApplyImpulse` cap | 20000 | **Recalled** (not measured) | none |
 
-The same column of [physics-validation.md](../../physics-validation.md)'s copies of this table is to be read through this one.
+## Amendment 2026-12-07: the car's turn on the ground is tighter than the last release's, and stays so (brief 123, item A7)
+
+The text above is unchanged; where it disagrees with this section, this section rules. The amendment of 2026-12-04 measured the car preset's circle on the terrain at 22.4 m across (22.1 to 26.5), 0.70 rad/s on the last release and 19.7 m, 0.81 rad/s here, with the same `VehicleDynamics` table and motors and the same material pair; the straight run was the same on both (86.4 and 87.1 m in 10 s).
+
+- **The cause, verified.** The vehicle code is the same on both engines, so the difference is the engine's contact. A vehicle's turn about the vertical, with the angular motor's torque and the angular friction timescale fixed, is held against by the ground's friction on the footprint. The same car with no friction at all turns at 0.95 rad/s on Jolt, with item 2's coefficient (0.45) at 0.83 rad/s, and a coefficient that would give the last release's circle (about 0.70 rad/s) shortens the straight run by 1.4%. Jolt's contact friction resists a turn about the vertical less than PhysX's did, and no coefficient of the pair table mends that without spoiling the straight run.
+- **Decision (the owner): nothing is added to make up for it.** A turning resistance about the contact's normal, with a fitted factor of 2 on the pair's friction, was built and measured (circle 22.8 m at 0.69 rad/s and 23.7 m at 0.66 rad/s, the straight run unchanged) and removed: no magic factor in the physics. A car on the ground turns in 19.04 to 19.39 m at 0.81 to 0.83 rad/s (the two ways the rig drives it), where the last release's circle was 22.4 m at 0.70 rad/s. The straight run is held within 1% of the last release's (`JoltPrimTests.TheCarsStraightRunKeepsTheLastReleasesDistance`) and the circle is pinned at today's figures as a recorded known difference (`TheCarsCircleOnTheTerrainIsTighterThanTheLastReleasesAndIsRecordedAsSuch`, `BaselineCarCircle`).
+- **Planned.** More realistic vehicle physics are planned, and the car's turn on the ground is one of the points it is to settle: a vehicle's resistance to turning should come from a real contact model and not from a factor. It was recorded as a known difference of the comparison of 2026-12-04 (its difference 2).
+- **What a script sees.** Nothing differs from 10.0.x here: a vehicle on the ground turns as it did in 10.0.
+
+## Amendment 2026-12-29: a body sleeps only when it is still
+
+Jolt puts a body to sleep when three points of it have each stayed within a sphere for half a second (the time and 3 cm/s give a sphere of 15 mm), whatever its speed is at that moment, and then sets its speed to zero. A body that turns round does stay so near one place: at an acceleration of 0.48 m/s^2, a ball's on a slope of 7 %, for about half a second, and on a gentler slope for longer. A ball pushed up a slope of 3 % slept at its highest point at 14 of 16 speeds tried, and nothing held it there.
+
+A body has Jolt's leave to sleep (`Body.AllowSleeping`) only while its speed is under 5 mm/s and its spin under 0.01 rad/s, looked at after each step; Jolt starts its half second afresh when the leave is given, so a body sleeps when it has been still for that long. A body that gathers speed at 0.02 m/s^2 or more is not still for so long; one that gathers less, as a ball on a slope that its rolling resistance all but balances, may sleep. A body that has not got 5 mm away in 256 steps (4 s) may sleep though it is not still, so one that trembles, sways or turns where it is does not cost the region a body for ever. A vehicle that asks to stay awake does so as before.
+
+Waking a body after Jolt had put it to sleep, with the speed it had, was tried and left: the contacts of a stack of eight boxes start from nothing then, and each waking shook the stack at up to 10 cm/s. Left awake, its sway of 18 mm/s dies away by itself, and it sleeps after about 5 s.

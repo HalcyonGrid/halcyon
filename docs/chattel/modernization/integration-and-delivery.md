@@ -10,7 +10,7 @@ or NuGet publication were performed. The pre-modernization stash remains untouch
   restart replay and local read without upstream access; and a real WHIP server
   write/read, missing read and persistence through container restart.
 - A Testcontainers Dockerfile fetches HalcyonGrid/whip-server source at
-  2b80d01b0029d93a4bfcc2fc2c0900002bedbfb3. Ubuntu 20.04 Boost/SQLite replace
+  2b80d01b0029d93a4bfcc2fc2c0900002bedbfb3. Ubuntu 24.04 Boost/SQLite replace
   the old Conan build recipe; server/protocol source is unchanged. This is a
   test-only image. Build/startup failures fail the test rather than skip it.
   The first uncached test run took about five minutes; the final cached run took

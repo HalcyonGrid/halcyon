@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The media commands of <c>llParcelMediaCommandList</c>, <c>llParcelMediaQuery</c>, <c>llSetPrimMediaParams</c> and <c>llGetPrimMediaParams</c> (handoff brief 105 batch S1-11). The first two used to
+    /// The media commands of <c>llParcelMediaCommandList</c>, <c>llParcelMediaQuery</c>, <c>llSetPrimMediaParams</c> and <c>llGetPrimMediaParams</c>. The first two used to
     /// shout "not implemented" (and, through an <c>Enum.Parse</c> of the script's own value, throw for a string) for any command number they have no case for; every command the wiki documents is handled,
     /// and a number nobody documented is skipped without a word (a script's list is its own affair and a shout per entry is a flood). <c>llGetPrimMediaParams</c> answered 0 for
     /// <c>PRIM_MEDIA_ALT_IMAGE_ENABLE</c> whatever the script had set.

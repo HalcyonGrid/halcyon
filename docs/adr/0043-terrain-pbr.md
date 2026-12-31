@@ -309,7 +309,7 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
 | T1 | the rdb 4 upgrade and its checklist; `StoredTerrainMaterials` and the three store methods; the strict `GltfOverride` LLSD reader and writer with hostile tests | small |
 | T2 | `Scene.TerrainMaterials` (the memory and the one writer); `MaterialAssetUse` for land; the `texturedetail` path (parse, classify, rule, limits, alert, the changed event); the handshake that carries the set; the seed's 32 KiB bound and the `SimulatorFeatures` trigger | large |
 | T3 | the `ModifyRegion` module (GET, POST, limits, the handshake after a change); the announcement; `capability-names.txt`; the harness tests; the real-viewer check of Cool VL Viewer's override fetch (point 5), and the null-id handshake only if it shows the limit | medium |
-| T4 | archives (write, gather, load); docs (`docs/pbr-materials.md` gets a "Terrain" section, `viewer-support.md`, `compatibility.md`, `upgrading.md`, `database.md`, `estate-capabilities.md`); `docs/viewer-validation.md`'s new block; the whole harness once | medium |
+| T4 | archives (write, gather, load); docs (`docs/pbr-materials.md` gets a "Terrain" section, `viewer-support.md`, `compatibility.md`, `upgrading.md`, `database.md`, `estate-capabilities.md`); the hand-check items for a viewer; the whole harness once | medium |
 
 ## Security analysis
 
@@ -387,7 +387,7 @@ The first draft carried a recommendation for each. Two changed after the viewers
    recommended two sets so that Cool VL Viewer would not lose its terrain; the source shows it is aware by default and draws by whichever kind of id loads, so every target is told the same.
    Dropped: the seed's body reading, the `Caps` flag, per-viewer handshake content. Kept: the seed's 32 KiB bound and the `SimulatorFeatures` handshake (a viewer handshaken before it held
    `ModifyRegion` still needs one). Cost accepted: viewers from before 2024 do not draw the terrain as designed on a region whose manager chose PBR. The owner's check of Cool VL Viewer in its
-   default renderer (`docs/viewer-validation.md`) is still wanted, to see whether a told material draws well there.
+   default renderer (a hand check in a viewer) is still wanted, to see whether a told material draws well there.
 3. **The asset rule for land** (point 4). **Decided: relax to copy.** A manager's own material needs copy; modify and transfer are not required. The first draft required all three, as for a face;
    land has no next owner to carry restrictions to, and Cool VL Viewer's own picker asks for copy alone.
 4. **A `texturedetail` message that is not four materials or four textures is refused whole, and a textures message that changes an id clears the PBR set** (point 3). **Accepted**, with a fixed

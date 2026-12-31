@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Who may change an extended environment, against the real permissions module (handoff brief 16 items 3, review M3 and H2): a region's by an estate manager (non-god), the estate owner or a god and
+    /// Who may change an extended environment, against the real permissions module: a region's by an estate manager (non-god), the estate owner or a god and
     /// nobody else; a parcel's by its owner, a member of the owning group with the land-environment power, an estate manager, or a god while the region allows parcel environments; and, once an estate
     /// manager has switched them off, only by a god. A refusal changes nothing, and an unknown parcel is not found.
     /// </summary>
@@ -159,7 +159,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AnEstateManagerWithNoRightOnTheParcelIsRefusedItThroughTheViewerAsItIsByScript()
         {
-            // Brief 98, measured in Second Life: every control of About Land > Environment is disabled for an estate manager who is no more than a member of the owning group.
+            // Measured in Second Life: every control of About Land > Environment is disabled for an estate manager who is no more than a member of the owning group.
             CapsAnswer set = For(m_manager).Set(Parcel, Body("Manager's parcel day"));
             Assert.That(Status(set), Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That(set.Body, Does.Contain("may not change the environment of this parcel"));

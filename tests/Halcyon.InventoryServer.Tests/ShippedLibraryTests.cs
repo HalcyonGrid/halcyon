@@ -13,7 +13,7 @@ namespace Halcyon.InventoryServer.Tests
 {
     /// <summary>
     /// The library files the grid ships (<c>bin/inventory</c>), loaded as the inventory server loads them and fetched through both
-    /// capabilities a viewer reads the library by (FetchLibDescendents2 and LibraryAPIv3): every item must arrive (handoff brief 59).
+    /// capabilities a viewer reads the library by (FetchLibDescendents2 and LibraryAPIv3): every item must arrive.
     /// </summary>
     [TestFixture]
     public class ShippedLibraryTests

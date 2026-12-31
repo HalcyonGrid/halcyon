@@ -16,7 +16,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Simulator.Tests
 {
-    /// <summary>The map lab's land files (handoff brief 107, stage 2b) applied to a region by the start-up step that reads them: the parcels, their environments, the switch and 06's override are in the region and its stores.</summary>
+    /// <summary>The map lab's land files applied to a region by the start-up step that reads them: the parcels, their environments, the switch and 06's override are in the region and its stores.</summary>
     [TestFixture]
     [NonParallelizable]
     public sealed class MapLabLandApplyTests

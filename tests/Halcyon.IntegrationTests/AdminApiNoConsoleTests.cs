@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// There is no remote console (handoff brief 43 stage 5, ADR 0037 decision 14), on every process of a grid that hosts the admin API: the simulator, the user server and the grid server (the
+    /// There is no remote console (ADR 0037 decision 14), on every process of a grid that hosts the admin API: the simulator, the user server and the grid server (the
     /// messaging server and the services of the service host host no console group; the instant-message bridge's own group is tested with it). A request for either old path is the ordinary
     /// <c>404</c> with a token that holds every scope there is, with a login and with no token at all; neither path is described; no scope of that name can be made, granted or put in a template; and
     /// a configuration that still sets <c>console_passthrough</c> starts, with one warning per process. Real processes, MySQL and a Valkey container for the tokens.
@@ -26,7 +26,7 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class AdminApiNoConsoleTests
     {
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
         private const string Password = "no-console-test-password";
 
         private IContainer m_valkey;
@@ -127,7 +127,7 @@ namespace Halcyon.IntegrationTests
             (HttpStatusCode loginStatus, JsonElement login) = await Call(m_users, HttpMethod.Post, "/v1/auth/login", null, new { name = "NoConsole " + last, password = Password });
             Assert.That(loginStatus, Is.EqualTo(HttpStatusCode.OK), login.ToString() + m_grid.UserServer.OutputTail());
             string adminToken = login.GetProperty("token").GetString();
-            (HttpStatusCode madeStatus, JsonElement made) = await Call(m_users, HttpMethod.Post, "/v1/tokens", adminToken, new { label = "every scope there is", scopes = AdminScopes.Grantable });
+            (HttpStatusCode madeStatus, JsonElement made) = await Call(m_users, HttpMethod.Post, "/v1/tokens", adminToken, new { label = "every scope a template gives", scopes = AdminScopes.Grantable.Where(s => !AdminScopes.GrantedOneByOne.Contains(s)).ToArray() });
             Assert.That(madeStatus, Is.EqualTo(HttpStatusCode.Created), made.ToString());
             string everything = made.GetProperty("token").GetString();
 

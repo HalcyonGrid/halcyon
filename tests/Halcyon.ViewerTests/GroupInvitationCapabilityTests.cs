@@ -12,7 +12,7 @@ using static Halcyon.IntegrationTests.Viewer.GroupTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Group invitations and their capabilities through a real simulator (handoff brief 20 session B item 3, <c>docs/invitations.md</c>): <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c>
+    /// Group invitations and their capabilities through a real simulator (<c>docs/invitations.md</c>): <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c>
     /// (<c>POST {cap}</c> with <c>{ group }</c>, Firestorm <c>response_group_invitation_coro</c>). The invitation is the one sent to the caller for that group; it is answered once, not after it has
     /// expired, and by the same code the instant message uses, so the role, the Owners role and the number of groups are held to the same rule by either way.
     /// </summary>

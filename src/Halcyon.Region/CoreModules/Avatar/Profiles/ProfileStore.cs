@@ -14,7 +14,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
     /// </summary>
     public sealed class ProfileStore
     {
-        /// <summary>The text a note had before the viewers stopped sending an empty one: filtered out, as it always was.</summary>
+        /// <summary>The text a note had before the viewers stopped sending an empty one: filtered out.</summary>
         private const string LegacyEmptyNote = "No notes currently for this avatar!";
 
         private readonly ConnectionFactory m_factory;

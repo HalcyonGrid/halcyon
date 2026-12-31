@@ -8,7 +8,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
-    /// The notices with an attachment a process has told members about and not heard back on (brief 38, decision 11): at most
+    /// The notices with an attachment a process has told members about and not heard back on: at most
     /// 1,000, the oldest going first, none older than 24 hours, and an entry belongs to the member it was sent to.
     /// </summary>
     [TestFixture]

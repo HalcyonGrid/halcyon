@@ -18,7 +18,7 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Terrain PBR through a real simulator (handoff brief 61, ADR 0043, docs/pbr-materials.md "Terrain"), driven as the viewers' Terrain tab drives it: the four material ids go in the old
+    /// Terrain PBR through a real simulator (ADR 0043, docs/pbr-materials.md "Terrain"), driven as the viewers' Terrain tab drives it: the four material ids go in the old
     /// <c>texturedetail</c> <c>EstateOwnerMessage</c> (then <c>textureheights</c> and <c>texturecommit</c>), the overrides in an LLSD XML POST to <c>ModifyRegion</c>
     /// (<c>LLPBRTerrainFeatures::queueModify</c>), and every viewer learns the ids only in <c>RegionHandshake</c> and the overrides with a GET of the same capability. LibreMetaverse 3.3.0's
     /// <c>TerrainManager.SetTerrainMaterialOverridesAsync</c> and <c>GetTerrainMaterialOverridesAsync</c> are driven once; every other request is built by hand in the viewer's shape.

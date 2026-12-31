@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The block a viewer reads a parcel's environment version from (handoff brief 16): <c>ParcelEnvironmentBlock</c> with <c>ParcelEnvironmentVersion</c> and
+    /// The block a viewer reads a parcel's environment version from: <c>ParcelEnvironmentBlock</c> with <c>ParcelEnvironmentVersion</c> and
     /// <c>RegionAllowEnvironmentOverride</c> in the <c>ParcelProperties</c> event, beside everything the message already carried.
     /// </summary>
     [TestFixture]

@@ -48,8 +48,8 @@ namespace Halcyon.Physics
     }
 
     /// <summary>
-    /// Which contact notifications a part asks for. These were PhysX pair flags in filter word 0;
-    /// the values are PhysX's so that the meaning of the old code is unchanged.
+    /// Which contact notifications a part asks for. These are PhysX pair flags in filter word 0;
+    /// the values are PhysX's so that their meaning is the same.
     /// </summary>
     [Flags]
     internal enum ContactNotify : uint

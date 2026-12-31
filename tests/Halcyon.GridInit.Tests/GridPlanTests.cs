@@ -92,7 +92,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void ARegionFileSetsNoPrimLimitsSoTheDefaultsApply()
         {
-            // nonphysical_prim_max is the region's prim COUNT limit in spite of its name (RegionInfo.PrimLimit, brief 65); grid init wrote 256 there, meaning to limit the size
+            // nonphysical_prim_max is the region's prim COUNT limit in spite of its name (RegionInfo.PrimLimit); grid init wrote 256 there, meaning to limit the size
             // of a prim, and every region it made had room for 256 prims. The sizes are max_prim_size and physical_prim_max, the [Startup] defaults 256 and 10 when unset.
             // What the region does with the file as written is PrimCountAndSizeLimitsTests in the region tests.
             GridPlan plan = PlanOf(Answers.Make(("regions", "2")));
@@ -118,7 +118,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void TheCurrencySymbolIsHalByDefaultAndOneAnswerSetsItForTheUserServerAndTheRegions()
         {
-            // Brief 53 D1: the two processes cannot see each other's setting, so the one answer is written to both. The user server's file used to say
+            // The two processes cannot see each other's setting, so the one answer is written to both. The user server's file used to say
             // currency_symbol="" (which overrode any default and showed the viewer's own OS$ on the login screen).
             foreach ((string symbol, string expected) in new[] { (null, "hal$"), ("Elsewhere$", "Elsewhere$") })
             {
@@ -265,6 +265,52 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheAccountServiceSecretIsOneValueInTheUserServersFileAndTheGridPagesAndInNoOtherProcessAndTheRegionsDoNotHoldIt()
+        {
+            GridPlan plan = PlanOf(WithEverything());
+            string secret = plan.Secrets[SecretNames.AccountServiceToken];
+
+            Assert.That(secret, Is.Not.EqualTo(plan.Secrets[SecretNames.PagesToken]), "its own secret: not the pages' region token, not the grid key");
+            Assert.That(secret, Is.Not.EqualTo(plan.Secrets[SecretNames.GridKey]));
+            Assert.That(plan.Services.Single(s => s.Name == "userserver").Secrets.Single(p => p.Key == "HALCYON__ACCOUNTSERVICE__TOKEN").Value, Is.EqualTo(secret));
+            Assert.That(plan.Services.Single(s => s.Name == "gridpages").Secrets.Single(p => p.Key == "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN").Value, Is.EqualTo(secret));
+            Assert.That(plan.Services.Where(s => s.Name != "userserver" && s.Name != "gridpages").SelectMany(s => s.Secrets.Concat(s.Env)).Select(p => p.Value), Does.Not.Contain(secret));
+            Assert.That(EnvFile.Parse(Text(plan, "secrets/secrets.env"))[SecretNames.AccountServiceToken], Is.EqualTo(secret));
+            foreach (PlannedFile file in plan.Files.Where(f => !f.Path.StartsWith("secrets/", StringComparison.Ordinal)))
+                Assert.That(file.Content, Does.Not.Contain(secret), file.Path + " is not a secrets file");
+        }
+
+        [Test]
+        public void TheTwoFactorKeyIsInTheUserServersSecretsFileAndInNoOtherProcessAndTheSwitchIsLeftOff()
+        {
+            GridPlan plan = PlanOf(WithEverything());
+            string key = plan.Secrets[SecretNames.TwoFactorKey];
+
+            Assert.That(key, Has.Length.EqualTo(64).And.Matches("^[0-9a-f]{64}$"));
+            Assert.That(plan.Services.Single(s => s.Name == "userserver").Secrets.Single(p => p.Key == "HALCYON__TWOFACTOR__SECRET_KEY").Value, Is.EqualTo(key));
+            Assert.That(plan.Services.Where(s => s.Name != "userserver").SelectMany(s => s.Secrets.Concat(s.Env).Concat(s.ComposeEnv).Concat(s.SystemdEnv)).Select(p => p.Value), Does.Not.Contain(key), "the pages, the regions and the other servers never hold it");
+            Assert.That(plan.Services.Single(s => s.Name == "userserver").Env.Concat(plan.Services.Single(s => s.Name == "userserver").ComposeEnv).Select(p => p.Key), Does.Not.Contain("HALCYON__TWOFACTOR__ENABLED"), "two-factor login is off until the operator turns it on");
+            Assert.That(EnvFile.Parse(Text(plan, "secrets/secrets.env"))[SecretNames.TwoFactorKey], Is.EqualTo(key));
+            foreach (PlannedFile file in plan.Files.Where(f => !f.Path.StartsWith("secrets/", StringComparison.Ordinal)))
+                Assert.That(file.Content, Does.Not.Contain(key), file.Path + " is not a secrets file");
+        }
+
+        [Test]
+        public void TheGridPagesAreToldWhereTheUserServerIsAndWhichProxiesAreBelieved()
+        {
+            GridPlan plain = PlanOf(Answers.Make(("emit", "compose")));
+            GridPlan caddy = PlanOf(WithEverything(("emit", "compose"), ("tls", "caddy"), ("region-address", "regions.example.org"), ("region-ip", "203.0.113.5"), ("public-address", "grid.example.org")));
+
+            Assert.That(plain.Services.Single(s => s.Name == "gridpages").Env.Single(p => p.Key == "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL").Value,
+                Is.EqualTo("http://" + plain.Answers.ServicesAddress + ":" + GridPorts.UserServer), "the user server's own port on the private network");
+            string[] userProxies = caddy.Services.Single(s => s.Name == "userserver").ComposeEnv.Where(p => p.Key == "HALCYON__USERSERVER__TRUSTED_PROXIES").Select(p => p.Value).ToArray();
+            string[] pagesProxies = caddy.Services.Single(s => s.Name == "gridpages").ComposeEnv.Where(p => p.Key == "HALCYON__GRIDPAGES__TRUSTED_PROXIES").Select(p => p.Value).ToArray();
+            Assert.That(pagesProxies, Is.EqualTo(userProxies), "the pages believe the proxy the user server does");
+            Assert.That(pagesProxies, Is.Not.Empty);
+            Assert.That(plain.Services.Single(s => s.Name == "gridpages").ComposeEnv.Select(p => p.Key), Does.Not.Contain("HALCYON__GRIDPAGES__TRUSTED_PROXIES"), "no proxy, none believed");
+        }
+
+        [Test]
         public void ThePasswordOfTheLimitedAccountIsTheOnlyAccountTheProcessesConnectAs()
         {
             GridPlan plan = PlanOf(WithEverything());
@@ -307,7 +353,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void WithTheBridgeThePlanHasNoBuiltInOfflineServiceAndTheBridgeHasNoUpstreamToIt()
         {
-            // The bridge and the built-in offline message service are exclusive on a grid (ADR messaging/0001 amendment 5): a region cannot use both, and the bridge no longer chains to the service.
+            // The bridge and the built-in offline message service are exclusive on a grid (ADR messaging/0001 amendment 5): a region cannot use both, and the bridge does not chain to the service.
             GridPlan plan = PlanOf(WithEverything());
 
             Assert.That(plan.Services.Select(s => s.Name), Does.Not.Contain("offlinemessages"));

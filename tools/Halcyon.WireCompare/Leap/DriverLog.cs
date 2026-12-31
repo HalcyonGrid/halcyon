@@ -28,7 +28,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The driver log (brief 51 stage C): a JSON-lines file in the owner's private directory, written by the driver and read by <c>reduce --driver-log</c>. A closed schema, like the signature's: step starts and ends by the
+    /// The driver log: a JSON-lines file in the owner's private directory, written by the driver and read by <c>reduce --driver-log</c>. A closed schema, like the signature's: step starts and ends by the
     /// number and kind of the step and a code, the markers it sent, the viewer's start-up states, the viewer's update records (relative, made by <see cref="ViewerUpdateTracker"/> before they reach the log) and the outcome.
     /// It holds the wall clock (<c>tus</c>) the reducer relates to the capture's, so it is **deleted with the capture** (the <c>run</c> command does it); it holds no position, name, id, chat or reply of the viewer. Every value is
     /// checked against its closed set or alphabet before it is written, and an error names the slot, never the value.

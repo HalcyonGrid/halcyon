@@ -1,0 +1,13 @@
+method: "region_startup"
+params: 1
+Hashtable[5]
+  "RegionHandle":
+    String "1099511628032000"
+  "RegionUUID":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "http_port":
+    String "9000"
+  "region_name":
+    String "Caf\u00e9 & <Co>"
+  "sim_ip":
+    String "10.0.0.1"

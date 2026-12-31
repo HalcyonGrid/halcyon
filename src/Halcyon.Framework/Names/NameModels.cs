@@ -3,7 +3,7 @@ using System;
 namespace Halcyon.Framework.Names
 {
     /// <summary>
-    /// The sets of names that are unique (handoff brief 62, part B item 4): each is unique <b>by skeleton within its own set</b>, so a group may share a skeleton with a region and an estate with an account.
+    /// The sets of names that are unique: each is unique <b>by skeleton within its own set</b>, so a group may share a skeleton with a region and an estate with an account.
     /// The numbers are stored (<c>name_skeletons.name_set</c>): never renumber.
     /// </summary>
     public enum NameSet : byte

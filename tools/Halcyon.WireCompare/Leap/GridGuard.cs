@@ -9,7 +9,7 @@ using Halcyon.WireCompare.Signature;
 namespace Halcyon.WireCompare.Leap
 {
     /// <summary>
-    /// The rule of the attended-only decision (owner, 2026-11-22; brief 51): <b>no unattended Second Life login, by any tool in this repository</b>. **The tool never starts a login of any kind**: no <c>--autologin</c>, no <c>--login</c>, no
+    /// The attended-only rule: <b>no unattended Second Life login, by any tool in this repository</b>. **The tool never starts a login of any kind**: no <c>--autologin</c>, no <c>--login</c>, no
     /// password and no login setting is ever on a viewer's command line, in any mode. The owner logs in themself, and the driver only attaches to the viewer's LEAP child. An unattended run (Halcyon test accounts only) means only that the owner
     /// is not asked to type <c>/wire</c>; it goes on only when the viewer, once it is logged in, reports a grid that the grid-label file maps to the label asked for, and that label is a Halcyon label. The checks:
     /// <list type="number">
@@ -67,7 +67,7 @@ namespace Halcyon.WireCompare.Leap
         public static string RefuseLabel(string label)
         {
             if (IsSecondLife(label))
-                return "Unattended runs are for Halcyon test accounts only and never log in to Second Life (the owner's decision: attended runs only on Second Life). Log in by hand and use `halcyon-wire viewer`, then `/wire`.";
+                return "Unattended runs are for Halcyon test accounts only and never log in to Second Life (attended runs only on Second Life). Log in by hand and use `halcyon-wire viewer`, then `/wire`.";
             if (!IsHalcyonLabel(label))
                 return "An unattended run is for a grid the grid-label file names with a Halcyon label (halcyon, halcyon-...); that is not one. Attended runs are for every other grid.";
             return null;

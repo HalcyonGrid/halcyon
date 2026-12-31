@@ -1,0 +1,8 @@
+fault: False
+Hashtable[3]
+  "Big":
+    Int32 2147483647
+  "Value":
+    Double 1.5
+  "When":
+    DateTime 2024-03-09T07:05:03.0000000 kind=Unspecified

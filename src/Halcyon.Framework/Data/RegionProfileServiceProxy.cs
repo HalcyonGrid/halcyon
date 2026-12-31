@@ -45,7 +45,7 @@ namespace Halcyon.Data
             Hashtable requestData = new Hashtable();
             requestData[keyField] = keyValue;
             requestData["authkey"] = gridserverSendkey;
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(requestData);
 
             string methodName = "simulator_data_request";

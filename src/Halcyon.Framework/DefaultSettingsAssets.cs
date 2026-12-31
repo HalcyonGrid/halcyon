@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Framework
 {
     /// <summary>
-    /// The ids of Halcyon's default sky, water and day cycle, the settings assets a new settings item names (handoff brief 16, docs/environment.md). The assets themselves are made by
+    /// The ids of Halcyon's default sky, water and day cycle, the settings assets a new settings item names (docs/environment.md). The assets themselves are made by
     /// <c>DefaultEnvironments</c> in the region project and shipped in <c>bin/assets/EnvironmentPresetsAssetSet</c>; a test there fails if these ids and that code's ever differ. The ids never change once
     /// a release holds them. The inventory service, which cannot see the region project, creates a settings item with them.
     /// </summary>

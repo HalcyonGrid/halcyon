@@ -36,7 +36,7 @@ namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
     /// The login response against the rules of the XML-RPC reader that Linden Lab's viewer has used since July 2024
-    /// (Firestorm 7; handoff brief 27 item 1). That reader is stricter than the one before it: numbers are read with
+    /// (Firestorm 7). That reader is stricter than the one before it: numbers are read with
     /// std::stoi / std::stod, so an empty or non-numeric int or boolean fails the whole response; a value has at most
     /// one child element; a member holds only a name and a value, and the name is not empty; an array holds exactly
     /// one data element. The checks below are written from those rules and walk the XML of the real response.

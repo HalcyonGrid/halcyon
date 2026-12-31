@@ -327,7 +327,7 @@ namespace Halcyon.Framework
         public const int ExtendedMeshParamSize = 4;
 
         /// <summary>
-        /// The extended mesh parameter's flag word (handoff brief 15, animated mesh). Zero, the default, is "no parameter": it is not in the extra parameters sent
+        /// The extended mesh parameter's flag word (animated mesh). Zero, the default, is "no parameter": it is not in the extra parameters sent
         /// to viewers and not in the object XML, so an object that is not animated is stored and sent exactly as before. Only the root prim's value means anything.
         /// Persisted in the extra parameters bytes (the region database and the Thoosa snapshot) and as <c>ExtendedMeshFlags</c> in object XML.
         /// </summary>
@@ -364,7 +364,7 @@ namespace Halcyon.Framework
         private GltfFaceMaterial[] m_gltfMaterials = new GltfFaceMaterial[0];
 
         /// <summary>
-        /// The material asset each face names (handoff brief 17 stage a, ADR 0042 point 1): sorted by face, at most one entry per face, never a null asset, at most 14 entries,
+        /// The material asset each face names (ADR 0042 point 1): sorted by face, at most one entry per face, never a null asset, at most 14 entries,
         /// every face below 45. Empty, the default, is "no parameter": it is not in the extra parameters sent to viewers and not in the object XML, so an object with no PBR is stored
         /// and sent exactly as before. Persisted in the extra parameters bytes (the region database and the Thoosa snapshot) and as <c>GltfMaterials</c> in object XML.
         /// </summary>
@@ -419,6 +419,8 @@ namespace Halcyon.Framework
                 length += 2 + 4 + 28;
             if (ExtendedMeshFlags != 0)
                 length += 2 + 4 + ExtendedMeshParamSize;
+            if (m_reflectionProbe)
+                length += 2 + 4 + ReflectionProbeParamSize;
 
             return length + 2 + 4 + 1 + (uint)(GltfMaterialEntrySize * count) <= MaxExtraParamsBytes;
         }
@@ -485,6 +487,118 @@ namespace Halcyon.Framework
         public bool ShouldSerializeXmlGltfMaterials()
         {
             return m_gltfMaterials.Length > 0;
+        }
+
+        /// <summary>The extra parameter type of a reflection probe (the viewer's <c>PARAMS_REFLECTION_PROBE</c>): an ambiance (a 32-bit float), a clip distance (a 32-bit float) and a flag byte, little-endian.</summary>
+        public const ushort ReflectionProbeParamType = 0x90;
+
+        /// <summary>The size of a reflection probe's data: 4 + 4 + 1 bytes.</summary>
+        public const int ReflectionProbeParamSize = 9;
+
+        /// <summary>The probe's flags (the viewer's <c>EFlags</c>, and <c>PRIM_REFLECTION_PROBE_BOX</c>, <c>_DYNAMIC</c> and <c>_MIRROR</c>): a box volume, dynamic objects drawn into it, a mirror.</summary>
+        public const byte ReflectionProbeBox = 1;
+        public const byte ReflectionProbeDynamic = 2;
+        public const byte ReflectionProbeMirror = 4;
+
+        /// <summary>The bits of the probe's flag byte that mean something; the others are dropped from whatever source they come.</summary>
+        public const byte ReflectionProbeFlagMask = ReflectionProbeBox | ReflectionProbeDynamic | ReflectionProbeMirror;
+
+        /// <summary>The range of a probe's ambiance (the viewer clamps to it) and of its clip distance, in metres.</summary>
+        public const float ReflectionProbeMaxAmbiance = 100f;
+        public const float ReflectionProbeMaxClipDistance = 1024f;
+
+        private bool m_reflectionProbe;
+        private float m_probeAmbiance;
+        private float m_probeClipDistance;
+        private byte m_probeFlags;
+
+        /// <summary>True when the prim is a reflection probe (the extra parameter is in use). False, the default, is "no parameter": it is not in the extra parameters sent to viewers and not in object XML.</summary>
+        [XmlIgnore]
+        public bool ReflectionProbeEntry
+        {
+            get { return m_reflectionProbe; }
+        }
+
+        /// <summary>The brightness the probe adds to the surfaces in its volume, 0 to 100; 0 when the prim is no probe.</summary>
+        [XmlIgnore]
+        public float ReflectionProbeAmbiance
+        {
+            get { return m_reflectionProbe ? m_probeAmbiance : 0f; }
+        }
+
+        /// <summary>The distance from the probe's centre inside which nothing is drawn into its image, 0 to 1024 metres; 0 when the prim is no probe.</summary>
+        [XmlIgnore]
+        public float ReflectionProbeClipDistance
+        {
+            get { return m_reflectionProbe ? m_probeClipDistance : 0f; }
+        }
+
+        /// <summary>The probe's flags, a combination of <see cref="ReflectionProbeBox"/>, <see cref="ReflectionProbeDynamic"/> and <see cref="ReflectionProbeMirror"/>; 0 when the prim is no probe.</summary>
+        [XmlIgnore]
+        public byte ReflectionProbeFlags
+        {
+            get { return m_reflectionProbe ? m_probeFlags : (byte)0; }
+        }
+
+        /// <summary>Makes the prim a reflection probe, or changes it. Out of range values are brought into range (a number that is not a number is 0) and a flag nobody defined is dropped.</summary>
+        public void SetReflectionProbe(float ambiance, float clipDistance, int flags)
+        {
+            m_reflectionProbe = true;
+            m_probeAmbiance = ProbeRange(ambiance, ReflectionProbeMaxAmbiance);
+            m_probeClipDistance = ProbeRange(clipDistance, ReflectionProbeMaxClipDistance);
+            m_probeFlags = (byte)(flags & ReflectionProbeFlagMask);
+        }
+
+        /// <summary>Takes the probe off. Nothing of it is kept: a probe that is later turned on again starts from the numbers it is given (what is stored, in a blob or object XML, has no probe's numbers either).</summary>
+        public void ClearReflectionProbe()
+        {
+            m_reflectionProbe = false;
+            m_probeAmbiance = 0f;
+            m_probeClipDistance = 0f;
+            m_probeFlags = 0;
+        }
+
+        private static float ProbeRange(float value, float max)
+        {
+            return float.IsNaN(value) ? 0f : Math.Clamp(value, 0f, max);
+        }
+
+        /// <summary>The object XML form of a probe: written, after every other element, only when the prim is a probe.</summary>
+        public class ReflectionProbeXml
+        {
+            public float Ambiance;
+            public float ClipDistance;
+            public int Flags;
+        }
+
+        /// <summary>
+        /// Object XML has no extra parameters blob, so a probe has an element of its own, written only when the prim is a probe, after <c>GltfMaterials</c> (so the order of every existing element is unchanged).
+        /// Read with the blob's rules: the numbers are brought into range, and an element that is there, even empty, is a probe.
+        /// </summary>
+        [XmlElement("ReflectionProbe")]
+        public ReflectionProbeXml XmlReflectionProbe
+        {
+            get { return new ReflectionProbeXml { Ambiance = m_probeAmbiance, ClipDistance = m_probeClipDistance, Flags = m_probeFlags }; }
+            set
+            {
+                if (value == null)
+                    ClearReflectionProbe();
+                else
+                    SetReflectionProbe(value.Ambiance, value.ClipDistance, value.Flags);
+            }
+        }
+
+        public bool ShouldSerializeXmlReflectionProbe()
+        {
+            return m_reflectionProbe;
+        }
+
+        private void ReadReflectionProbeData(byte[] data, int pos)
+        {
+            SetReflectionProbe(
+                System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(pos, 4)),
+                System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(pos + 4, 4)),
+                data[pos + 8]);
         }
 
         #endregion
@@ -825,6 +939,13 @@ namespace Halcyon.Framework
                 TotalBytesLength += 2 + 4;// type
             }
 
+            if (m_reflectionProbe)
+            {
+                ExtraParamsNum++;
+                TotalBytesLength += ReflectionProbeParamSize;// data
+                TotalBytesLength += 2 + 4;// type
+            }
+
             // A face's PBR material is the last parameter, written only when there is an entry. The whole field is at most 255 bytes: if the entries would not fit,
             // they are dropped from the highest face down until they do (only a hostile stored blob can come to this: the worst real prims are 239 and 233 bytes).
             GltfFaceMaterial[] gltfMaterials = m_gltfMaterials;
@@ -920,6 +1041,22 @@ namespace Halcyon.Framework
                 returnbytes[i++] = (byte)((ExtendedMeshFlags >> 24) & 0xFF);
             }
 
+            if (m_reflectionProbe)
+            {
+                // type (2 bytes), size (4), then the ambiance and the clip distance as floats and the flag byte, all little-endian
+                returnbytes[i++] = (byte)(ReflectionProbeParamType & 0xFF);
+                returnbytes[i++] = (byte)((ReflectionProbeParamType >> 8) & 0xFF);
+                returnbytes[i++] = (byte)ReflectionProbeParamSize;
+                returnbytes[i++] = 0;
+                returnbytes[i++] = 0;
+                returnbytes[i++] = 0;
+                System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(returnbytes.AsSpan(i, 4), m_probeAmbiance);
+                i += 4;
+                System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(returnbytes.AsSpan(i, 4), m_probeClipDistance);
+                i += 4;
+                returnbytes[i++] = m_probeFlags;
+            }
+
             if (gltfCount > 0)
             {
                 // type (2 bytes), size (4) = 1 + 17n, then the count byte and n times the face index byte and the id's 16 bytes, all little-endian
@@ -939,7 +1076,7 @@ namespace Halcyon.Framework
                 }
             }
 
-            if (!FlexiEntry && !LightEntry && !SculptEntry && !ProjectionEntry && ExtendedMeshFlags == 0 && gltfCount == 0)
+            if (!FlexiEntry && !LightEntry && !SculptEntry && !ProjectionEntry && ExtendedMeshFlags == 0 && !m_reflectionProbe && gltfCount == 0)
             {
                 byte[] returnbyte = new byte[1];
                 returnbyte[0] = 0;
@@ -1003,6 +1140,17 @@ namespace Halcyon.Framework
                     ReadExtendedMeshData(data, 0);
                     break;
 
+                case ReflectionProbeParamType:
+                    if (!inUse)
+                    {
+                        ClearReflectionProbe();
+                        return;
+                    }
+                    // A parameter that says it is in use without nine bytes to read changes nothing: there is no probe to make of it.
+                    if (data != null && data.Length >= ReflectionProbeParamSize)
+                        ReadReflectionProbeData(data, 0);
+                    break;
+
                 case RenderMaterialParamType:
                     // The viewer never sends this parameter (LLViewerObject::parameterChanged asserts it): a face's material is applied through ModifyMaterialParams, which
                     // checks the asset. A client that sends it must not get round that check, so it changes nothing, in use or not.
@@ -1032,6 +1180,7 @@ namespace Halcyon.Framework
             bool lGotFilter = false;
             bool lGotExtendedMesh = false;
             bool lGotGltfMaterials = false;
+            bool lGotReflectionProbe = false;
 
             int i = 0;
             byte extraParamCount = 0;
@@ -1100,6 +1249,15 @@ namespace Halcyon.Framework
                         }
                         break;
 
+                    case ReflectionProbeParamType:
+                        // The viewers take nine bytes; a stored parameter longer than that is read from its first nine, a shorter one is no probe.
+                        if (length >= ReflectionProbeParamSize)
+                        {
+                            ReadReflectionProbeData(data, i);
+                            lGotReflectionProbe = true;
+                        }
+                        break;
+
                     case RenderMaterialParamType:
                         if (ReadGltfMaterialData(data, i, length))
                             lGotGltfMaterials = true;
@@ -1123,6 +1281,8 @@ namespace Halcyon.Framework
                 ProjectionEntry = false;
             if (!lGotExtendedMesh)
                 ExtendedMeshFlags = 0;
+            if (!lGotReflectionProbe)
+                ClearReflectionProbe();
             if (!lGotGltfMaterials)
                 m_gltfMaterials = new GltfFaceMaterial[0];
         }

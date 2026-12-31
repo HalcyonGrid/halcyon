@@ -13,8 +13,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llGetAttachedListFiltered</c> (with <c>FILTER_*</c> and <c>ATTACH_ANY_HUD</c>), <c>llGetVisualParams</c>, <c>llGetCenterOfMass</c> and <c>llCollisionFilter</c> of handoff brief 105
-    /// batch S1-2, through the real compiler and VM.
+    /// <c>llGetAttachedListFiltered</c> (with <c>FILTER_*</c> and <c>ATTACH_ANY_HUD</c>), <c>llGetVisualParams</c>, <c>llGetCenterOfMass</c> and <c>llCollisionFilter</c>
+    /// through the real compiler and VM.
     /// </summary>
     [TestFixture]
     public class LslAvatarAndPhysicsReadsTests : LslLinksetFixture

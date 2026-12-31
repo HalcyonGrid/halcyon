@@ -5,8 +5,8 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The text a name search is made from (brief 20 session C review): the characters the legacy search keeps are the letters, marks and digits of any script (account names are Unicode since brief 62, part B),
-    /// the apostrophe and the hyphen-minus an account name may hold, and the space between a first and a last name; a text with none of them finds nothing, where it used to build <c>LIKE '%'</c> and list
+    /// The text a name search is made from: the characters the legacy search keeps are the letters, marks and digits of any script (account names are Unicode),
+    /// the apostrophe and the hyphen-minus an account name may hold, and the space between a first and a last name; a text with none of them finds nothing, where a <c>LIKE '%'</c> would list
     /// the first hundred accounts.
     /// </summary>
     [TestFixture]
@@ -45,7 +45,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(PickerNameText.Characters(cleaned), Is.EqualTo(expected));
         }
 
-        // Brief 62: the display-name half of the picker searches the text as the user typed it (a display name is any Unicode text); the spaces are made regular, the periods the viewer
+        // The display-name half of the picker searches the text as the user typed it (a display name is any Unicode text); the spaces are made regular, the periods the viewer
         // uses for the space between names are spaces, and the text is composed, as display names are stored.
         [TestCase("\u00C9ric", "\u00C9ric")]
         [TestCase("  Jo%hn   Sm!th ", "Jo%hn Sm!th")]

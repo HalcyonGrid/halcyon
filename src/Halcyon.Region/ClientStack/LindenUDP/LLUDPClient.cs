@@ -138,6 +138,9 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// <summary>Holds the Environment.TickCount value of when the next OnQueueEmpty can be fired</summary>
         private int m_nextOnQueueEmpty = 1;
 
+        /// <summary>Set by <see cref="RequestQueueEmpty"/>: the next time the outgoing loop finds the Task queue empty, the callback fires at once, whatever is left of its interval. Cleared when it does.</summary>
+        private volatile bool m_queueEmptyRequested;
+
         /// <summary>Throttle bucket for this agent's connection</summary>
         private readonly TokenBucket m_throttle;
         /// <summary>Throttle buckets for each packet category</summary>
@@ -172,7 +175,10 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// <summary>
         /// The last time a packet drop was reported to the console
         /// </summary>
-        private DateTime _lastDropReport = DateTime.Now;
+        private DateTime _lastDropReport = DateTime.MinValue;
+        private DateTime _lastShouldDropReport = DateTime.MinValue;
+        private DateTime _lastCriticalDropReport = DateTime.MinValue;
+        private int _droppedSinceReport, _shouldDropSinceReport, _criticalDropSinceReport;
         private object _dropReportLock = new object();
 
         /// <summary>
@@ -428,39 +434,37 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         public void TestReportPacketDrop(OutgoingPacket packet)
         {
-            lock (_dropReportLock)
-            {
-                if (DateTime.Now - _lastDropReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
-                {
-                    _lastDropReport = DateTime.Now;
-                    m_log.WarnFormat("[LLUDP] Packets are being dropped for {0} due to overfilled outbound queue, last packet type {1}",
-                        AgentID, packet.Type);
-                }
-            }
+            ReportDrop(ref _lastDropReport, ref _droppedSinceReport, packet,
+                "Packets are being dropped for {0} due to overfilled outbound queue, last packet type {1} ({2} dropped since the last report)");
         }
 
         public void TestReportPacketShouldDrop(OutgoingPacket packet)
         {
-            lock (_dropReportLock)
-            {
-                if (DateTime.Now - _lastDropReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
-                {
-                    _lastDropReport = DateTime.Now;
-                    m_log.WarnFormat("[LLUDP] Packet should've been dropped for {0} due to overfilled outbound queue, but was reliable. Last packet type {1}",
-                        AgentID, packet.Type);
-                }
-            }
+            ReportDrop(ref _lastShouldDropReport, ref _shouldDropSinceReport, packet,
+                "Packet should've been dropped for {0} due to overfilled outbound queue, but was reliable. Last packet type {1} ({2} kept since the last report)");
         }
 
         public void TestReportCriticalPacketDrop(OutgoingPacket packet)
         {
+            ReportDrop(ref _lastCriticalDropReport, ref _criticalDropSinceReport, packet,
+                "Reliable packets are being dropped for {0} due to overfilled outbound queue. Last packet type {1} ({2} dropped since the last report, and none of them will be resent)");
+        }
+
+        /// <summary>
+        /// Counts a drop and says so at most once a minute for its kind. Each kind has its own clock (they shared one, so a minute with an unreliable drop in it hid a reliable one, and the critical
+        /// kind, where an update is lost for good, was never seen in a log), and the first of a kind is said at once.
+        /// </summary>
+        private void ReportDrop(ref DateTime lastReport, ref int sinceReport, OutgoingPacket packet, string format)
+        {
             lock (_dropReportLock)
             {
-                if (DateTime.Now - _lastDropReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
+                sinceReport++;
+                DateTime now = DateTime.Now;
+                if (now - lastReport > TimeSpan.FromSeconds(MIN_DROP_REPORT_INTERVAL))
                 {
-                    _lastDropReport = DateTime.Now;
-                    m_log.WarnFormat("[LLUDP] Reliable packets are being dropped for {0} due to overfilled outbound queue. Last packet type {1}",
-                        AgentID, packet.Type);
+                    lastReport = now;
+                    m_log.WarnFormat(format, AgentID, packet.Type, sinceReport);
+                    sinceReport = 0;
                 }
             }
         }
@@ -677,10 +681,15 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// for</param>
         private void BeginFireQueueEmpty(ThrottleOutPacketTypeFlags categories)
         {
-            if (m_nextOnQueueEmpty != 0 && (Environment.TickCount & Int32.MaxValue) >= m_nextOnQueueEmpty)
+            int next = Volatile.Read(ref m_nextOnQueueEmpty);
+            // A request (a pause for a crossing) is for the Task queue: a pass for other categories leaves it standing
+            bool requested = m_queueEmptyRequested && (categories & ThrottleOutPacketTypeFlags.Task) != 0;
+            if (next != 0 && (requested || (Environment.TickCount & Int32.MaxValue) >= next))
             {
+                if (requested)
+                    m_queueEmptyRequested = false;
                 // Use a value of 0 to signal that FireQueueEmpty is running
-                m_nextOnQueueEmpty = 0;
+                Volatile.Write(ref m_nextOnQueueEmpty, 0);
                 // Asynchronously run the callback
                 Util.FireAndForget(FireQueueEmpty, categories);
             }
@@ -708,9 +717,35 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 catch (Exception e) { m_log.Error("[LLUDPCLIENT]: OnQueueEmpty(" + categories + ") threw an exception: " + e.Message, e); }
             }
 
-            m_nextOnQueueEmpty = start + MIN_CALLBACK_MS;
-            if (m_nextOnQueueEmpty == 0)
-                m_nextOnQueueEmpty = 1;
+            int nextOnQueueEmpty = start + MIN_CALLBACK_MS;
+            if (nextOnQueueEmpty == 0)
+                nextOnQueueEmpty = 1;
+            // after everything the callback queued: IsTaskQueueIdle reads this to know none is running
+            Volatile.Write(ref m_nextOnQueueEmpty, nextOnQueueEmpty);
+        }
+
+        /// <summary>
+        /// True when the Task queue holds nothing, no packet is held back for the throttle and no queue-empty callback is running (a running one may be about to queue prim updates), so
+        /// that every packet the callback made before an <see cref="LLClientView.PauseUpdatesAndFlush"/> has gone out. Read from the pausing thread, not the outgoing loop's: a stale read can only say "not idle".
+        /// </summary>
+        internal bool IsTaskQueueIdle
+        {
+            get
+            {
+                if (Volatile.Read(ref m_nextOnQueueEmpty) == 0)
+                    return false;
+                int task = (int)ThrottleOutPacketType.Task;
+                return m_packetOutboxes[task].Count == 0 && Volatile.Read(ref m_nextPackets[task]) == null;
+            }
+        }
+
+        /// <summary>
+        /// Asks for the queue-empty callback the next time the outgoing loop finds the Task queue empty, instead of when its <c>MIN_CALLBACK_MS</c> interval is over (the interval itself,
+        /// which paces prim updates for every viewer, is not changed). The pause for a crossing uses it when packets are still queued.
+        /// </summary>
+        internal void RequestQueueEmpty()
+        {
+            m_queueEmptyRequested = true;
         }
 
         /// <summary>

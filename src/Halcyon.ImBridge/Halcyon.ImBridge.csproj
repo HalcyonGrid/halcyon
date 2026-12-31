@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The instant-message bridge (ADR messaging/0001, handoff brief 41): the grid process that holds an XEP-0114 component stream to an XMPP
+    The instant-message bridge (ADR messaging/0001): the grid process that holds an XEP-0114 component stream to an XMPP
     server the grid does not own, so that in-world instant messages reach a resident's phone and the phone's answers reach the avatar. Built
     on Halcyon.ServiceHost, which carries the health endpoints, the shutdown drain, configuration and the token. Depends on Halcyon.ServiceHost
     (and so Halcyon.Framework), never on Halcyon.Region. "Halcyon.ImBridge" and [ImBridge] are working names.

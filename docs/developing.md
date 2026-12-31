@@ -24,7 +24,7 @@ grid and keeps its database and assets, `mise run grid:dev:reset` stops it and d
 The tasks run `docker compose` through `hc-devgrid compose`, which sets `HALCYON_DEV_UID` and `HALCYON_DEV_GID` to your
 user and group (the containers run as you, so the files under `run/` and your build output are yours; both default to
 1000) and creates `run/<service>/var` first (Docker would make a missing directory as root). To run the two files by
-hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,offlinemessages,region-a,region-b,region-lab-{01,02,03,04,05,06,07,08,09,0a,0b}}/var`,
+hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,offlinemessages,region-a,region-b,region-lab-{01,02,03,04,05,06,07,08,09,0a,0b,0c}}/var`,
 then `HALCYON_DEV_UID=$(id -u) HALCYON_DEV_GID=$(id -g) docker compose -f deploy/compose/compose.yaml -f
 deploy/compose/compose.dev.yaml up --wait`.
 
@@ -62,7 +62,7 @@ cannot be shared with the Compose test grid, which uses some of the same ones. S
 | 8008 | the offline message service: the regions' calls and health |
 | 9000 TCP and UDP | Test Region A (1000, 1000) |
 | 9001 TCP and UDP | Test Region B (1001, 1000) |
-| 9002 to 9012 TCP and UDP | the map lab's regions (`region-lab-NN` at 9002 + NN - 1; [deploy/compose/maplab/README.md](../deploy/compose/maplab/README.md)) |
+| 9002 to 9013 TCP and UDP | the map lab's regions (`region-lab-NN` at 9002 + NN - 1; [deploy/compose/maplab/README.md](../deploy/compose/maplab/README.md)) |
 | 3306 | MySQL (published on `127.0.0.1` only; `HALCYON_DEV_MYSQL_PORT` moves it) |
 | 32700 | the WHIP test server (published on `127.0.0.1` only) |
 | 9090, 3000 | with the `metrics` profile only: Prometheus (`HALCYON_PROMETHEUS_PORT`) and Grafana (`HALCYON_GRAFANA_PORT`), published on `127.0.0.1` |
@@ -151,6 +151,33 @@ The existing entries (Simulator, User Server, ...) still run from `run/` as befo
 To attach to something already running, "Attach to process" works on a host process (not one in a container: the runtime
 image has diagnostics off, `DOTNET_EnableDiagnostics=0`, so that nothing in a container opens sockets in `/tmp`).
 
+## Your own settings
+
+The developer grid's user server and grid pages also read an environment file of your own if it is there: `run/userserver.local.env` and `run/gridpages.local.env` (under `HALCYON_DEV_RUN` when that is set). Each line is one setting as `HALCYON__SECTION__KEY=value`, the form [configuration.md](configuration.md) names for the environment. `run/` is not in git, and with no file nothing changes. A key that `compose.dev.yaml` sets itself wins over the file, so two settings are variables:
+
+- `HALCYON_DEV_PAGES_URL` moves the grid pages' address (`[GridPages] public_url`) for the user server, the grid pages and the regions. The default is `http://127.0.0.1:8009`. The regions register on `127.0.0.1`, so a signed-in built-in browser (`[WebSession] enabled`, with `allow_plain_http`) needs the pages on another host name: `http://localhost:8009`.
+- `HALCYON_TWO_FACTOR_KEY` is the two-factor key (`openssl rand -hex 32`). It has no default, as in `compose.yaml`.
+
+Set the two in your shell or in `mise.local.toml` (`[env]`, not in git). A change takes effect when the service is made again: run `mise run grid:dev` again, and the services whose settings changed restart. The viewer keeps the grid's information from when the grid was added, so refresh the grid in its grid manager after moving the pages.
+
+## The admin API
+
+The developer grid's admin API listens on `127.0.0.1:9701` (the user server) and on the regions' ports (9702 on). Test User holds no scope when the grid makes it, so it cannot log in to the API until it is given some. One task does both steps:
+
+```sh
+mise run grid:dev:admin-login                                 # Test User gets the administrator template, then logs in
+export HALCYON_ADMIN_TOKEN_FILE=$PWD/run/admin-token          # or HALCYON_ADMIN_TOKEN_FILE = "{{config_root}}/run/admin-token" in mise.local.toml's [env]
+mise run admin -- token whoami
+mise run admin -- user list
+```
+
+- **Giving the template again is harmless.** It copies the template's scopes onto the account, so a run after a build that added scopes picks them up.
+- **The token is a login token.** It lasts an hour idle and twelve hours in all. A command that exits with 3 (the token was refused) means it is time to run the task again.
+- **The token is written to `run/admin-token`** with mode 0600. `run/` is not in git.
+- **With two-factor login on for Test User**, the login asks for the code at the terminal (a recovery code works too), or reads it from `HALCYON_DEV_ADMIN_CODE` when that is set. Turning two-factor login on also ends the account's admin tokens, so run the task again after it.
+
+The task uses the database's throwaway root password and `HALCYON_TEST_PASSWORD`, as the grid does. It is for the developer grid only; a real grid's operator logs in as their own account ([admin-cli.md](admin-cli.md#getting-a-token)).
+
 ## Resetting, and ports that are taken
 
 `mise run grid:dev:reset` deletes the grid's volumes (MySQL, WHIP's assets) and `run/<service>/var`; the next
@@ -207,7 +234,7 @@ divides the fixtures by weight (`tests/Halcyon.ViewerTests/shard-weights.json`, 
 the file gets the median weight**, so a new fixture is never left out), starts the shards with one results directory each
 (`artifacts/viewer-tests/<time>/shard-N`: results, output and timing report), and then **fails when the tests that ran do not add
 up to the tests that were listed, fixture by fixture**, or when any shard failed. `TlsViewerTests` and `TlsLoadMeasurementTests`
-always share a shard (they start Caddy on the host network, one per host). `HALCYON_TEST_REUSE_DB` is ignored with more than one
+always share a shard (they start Caddy on the host network, one per host). The crossing harness against earlier releases (`CrossingPreviousWestTests`, `CrossingPreviousNorthTests`, `CrossingPreviousSouthTests`) is not run by `test:viewer` unless named with `--only`: it fetches those releases and measures, so it is a gate run of its own ([crossings.md](crossings.md)). An `[Explicit]` test is listed but never run by a filter, so the runner keeps a count of them per fixture (`EXPLICIT_TESTS`): a new one fails the totals check until it is added there. `HALCYON_TEST_REUSE_DB` is ignored with more than one
 shard: several processes would race to create the one reused container. After a change that moves the time between fixtures,
 refresh the weights from a finished run with `python3 eng/viewer_shards.py --update-weights artifacts/viewer-tests/<time>`
 (or `--update-weights-after` on the run itself), and commit the file. The runner's own tests need no Docker: `mise run test:viewer:runner`.
@@ -215,7 +242,7 @@ refresh the weights from a finished run with `python3 eng/viewer_shards.py --upd
 Things to know about shards. A shard is a whole world, about 3 GB of memory and about 20 processes, and a shard's own start (30
 to 50 s) and stop are paid by each of them, so the gain stops at a few shards; four loaded this machine's 32 cores. The tests that
 measure time (the walk and crossing fixtures, `NeighbourTests`) need CPU to spare, so keep the shard count at or under cores / 8.
-CI runs the suite serially (`test:integration:ci`: `test:integration` without the crossing measurements, which are the fixtures of category `CrossingMeasurement` and need a quiet machine; on a hosted runner with four cores none of them got a viewer to the neighbouring region); its runners have two to four cores. Run them with `mise run test:integration` or `dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingMeasurement`.
+CI runs the suite serially (`test:integration:ci`: `test:integration` without the crossing measurements, which are the fixtures of category `CrossingMeasurement` and need a quiet machine; on a hosted runner with four cores none of them got a viewer to the neighbouring region); its runners have two to four cores. Run them with `mise run test:integration` or `dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingMeasurement`. The fixtures that cross to a region of an earlier release (`CrossingPreviousWestTests`, `...NorthTests`, `...SouthTests`; setting `HALCYON_CROSSING_PREVIOUS`) are in that category too and in `CrossingPrevious`, which picks them alone; the first run fetches the release with `gh` ([docs/crossings.md](crossings.md#crossings-with-an-older-neighbour)).
 
 The test MySQL container runs without durability: no binary log, the redo log flushed once a second, no doublewrite buffer and the
 data directory in memory (`HalcyonDatabase.cs`, shared by both integration suites). A test database is thrown away at the end of

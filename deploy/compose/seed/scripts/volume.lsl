@@ -1,5 +1,5 @@
 // The volume-detect box of the walk field (region B): solid to nothing, but it tells what enters and leaves it.
-// Checklist: avatars against objects, phantoms and volumes (docs/physics-validation.md, checks 13 and 17).
+// Checked by hand in a viewer: avatars against objects, phantoms and volumes.
 
 default
 {

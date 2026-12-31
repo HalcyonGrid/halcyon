@@ -139,7 +139,9 @@ namespace Halcyon.Physics
             // Whether this grab is allowed is the scene's to decide (see SetGrabSpinVelocity).
             lock (_properties)
             {
-                _properties.GrabTarget = target;
+                _grabTargetBeforeWrap = target;
+                _grabTargetWrapped = _suspended;
+                _properties.GrabTarget = _suspended ? WrapIntoRegion(target) : target;   // as SetMoveToTarget
                 _properties.GrabTargetTau = tau;
             }
 
@@ -150,7 +152,11 @@ namespace Halcyon.Physics
         {
             lock (_properties)
             {
-                _properties.MoveTarget = target;
+                // A script that runs after the suspend for a crossing (the suspend wrapped the target it found into the region entered's frame, and the properties are serialized a moment later) gives
+                // its target in the frame of the region left: put it in the other's as the suspend did, or the region entered pulls the object towards a place 256 m off.
+                _moveTargetBeforeWrap = target;   // what the script gave, for a crossing that does not happen (ResumePhysicsSync)
+                _moveTargetWrapped = _suspended;
+                _properties.MoveTarget = _suspended ? WrapIntoRegion(target) : target;   // read under the lock the suspend wraps under, so the suspend's write is seen
                 _properties.MoveTargetTau = tau;
             }
 

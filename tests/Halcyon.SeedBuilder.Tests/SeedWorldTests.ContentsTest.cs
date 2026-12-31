@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The contents test box next to the welcome sign in region A (the owner's request of 2026-11-19, for GitHub issue 71, "Prim contents stop at 26 items in Firestorm"): one object whose task inventory holds
+    /// The contents test box next to the welcome sign in region A (for GitHub issue 71, "Prim contents stop at 26 items in Firestorm"): one object whose task inventory holds
     /// 100 items of mixed kinds, with ordered names, so that a viewer that lists fewer shows where the list stops.
     /// </summary>
     public sealed partial class SeedWorldTests
@@ -42,7 +42,7 @@ namespace Halcyon.SeedBuilder.Tests
 
             Assert.That(box.RootPart.Text, Is.EqualTo(ContentsTestHover));
             Assert.That(box.RootPart.Text.Length, Is.LessThanOrEqualTo(254), "hover text is cut at 254 characters");
-            Assert.That(B.Objects.Any(o => o.RootPart.Name == box.RootPart.Name), Is.False, "one box, in region A");
+            Assert.That(B.Seeded.Any(o => o.RootPart.Name == box.RootPart.Name), Is.False, "one box, in region A");
             Assert.That(box.GetParts().Count, Is.EqualTo(1));
             Assert.That(box.RootPart.OwnerID, Is.EqualTo(SeedIdsTestAccount));
             Assert.That(box.RootPart.CreatorID, Is.EqualTo(SeedIdsTestAccount));

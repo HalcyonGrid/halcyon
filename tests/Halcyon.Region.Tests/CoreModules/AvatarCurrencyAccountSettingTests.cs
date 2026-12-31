@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>[Economy] CurrencyAccount</c> takes an account's id or its name (handoff brief 118): a value that parses as a UUID is the id (never looked up by name), anything else is the account's name as
+    /// <c>[Economy] CurrencyAccount</c> takes an account's id or its name: a value that parses as a UUID is the id (never looked up by name), anything else is the account's name as
     /// the grid shows it (<c>First Last</c>, <c>first.last</c> or <c>First</c> for a single-name account, Unicode as stored) and is resolved once, when the module loads, to the id through the
     /// <c>users</c> table the economy already reads. A name that finds no account, or more than one, or a lookup that failed, leaves the fee account unresolved: nothing priced is charged, never a fall back to
     /// the default id. After that every payer uses the one resolved <c>CurrencyAccountID</c>. The statements run against <see cref="EconomyLedger"/>.

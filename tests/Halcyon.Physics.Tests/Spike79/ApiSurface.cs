@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// Brief 79 part 1: what JoltPhysicsSharp 2.23 exposes of the calls the spikes need (character mass and strength, buoyancy,
+    /// What JoltPhysicsSharp 2.23 exposes of the calls the spikes need (character mass and strength, buoyancy,
     /// motion properties, contact settings). Prints the members; asserts nothing.
     /// </summary>
     [TestFixture, Explicit, Category("Spike79")]

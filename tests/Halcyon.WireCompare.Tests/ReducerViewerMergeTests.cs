@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The viewer's update records merged into a signature (brief 51 stage C): the driver's records carry the wall clock; the reducer relates it to the capture (both are the owner's one machine's clock, the capture's
+    /// The viewer's update records merged into a signature: the driver's records carry the wall clock; the reducer relates it to the capture (both are the owner's one machine's clock, the capture's
     /// first packet is the origin), writes <c>t</c> relative to it and never the wall clock, keeps the time order, and says how many records it could not place.
     /// </summary>
     [TestFixture]

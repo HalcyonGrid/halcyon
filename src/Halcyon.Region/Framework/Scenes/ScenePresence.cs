@@ -91,7 +91,7 @@ namespace Halcyon.Region.Framework.Scenes
         FullyInRegion = CompleteMovementReceived|FetchedProfile|InitialDataReady
     }
 
-    public class ScenePresence : EntityBase
+    public partial class ScenePresence : EntityBase
     {
         const float DEFAULT_AV_HEIGHT = 1.56f;
         const float FLY_LAUNCH_FORCE = 2.0f;
@@ -115,6 +115,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public UUID currentParcelUUID = UUID.Zero;
         private AnimationSet m_animations = new AnimationSet();
+        private readonly AnimationOverrides m_animationOverrides = new AnimationOverrides();
+        private readonly object m_animationApplyLock = new object();
         private Dictionary<UUID, ScriptControllers> m_scriptedcontrols = new Dictionary<UUID, ScriptControllers>();
         private ScriptControlled IgnoredControls = ScriptControlled.CONTROL_ZERO;
         private ScriptControlled LastCommands = ScriptControlled.CONTROL_ZERO;
@@ -149,8 +151,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         private float m_godlevel;
 
-        private bool m_invulnerable = true;
-
         private Vector3 m_LastChildAgentUpdatePosition;
 //        private Vector3 m_lastChildAgentUpdateCamPosition;
         private Vector3 m_LastRegionPosition = new Vector3(128, 128, 128);
@@ -164,7 +164,7 @@ namespace Halcyon.Region.Framework.Scenes
         private string m_previousMovement = String.Empty;        // this doubles as our thread reentrancy lock (critical region) on anim updates
         private long m_animPersistUntil = 0;
 
-        /// <summary>The clock the timed movement animations read, in ticks of 100 ns (the wall clock). A test sets it to a clock it keeps, so that a fall of a given length is timed by the physics steps it ran and not by how fast the test ran them (brief 114).</summary>
+        /// <summary>The clock the timed movement animations read, in ticks of 100 ns (the wall clock). A test sets it to a clock it keeps, so that a fall of a given length is timed by the physics steps it ran and not by how fast the test ran them.</summary>
         internal Func<long> AnimationClock { get; set; } = () => DateTime.Now.Ticks;
         private bool m_allowFalling = false;
         private bool m_useFlySlow = false;
@@ -194,18 +194,18 @@ namespace Halcyon.Region.Framework.Scenes
                     var pa = PhysicsActor;
                     if (pa != null)
                         pa.Rotation = ReportedRotationOf(value);
-                    if (m_scene != null)
-                        SendTerseUpdateToAllClients();
                 }
+
+                // The send looks at the avatar's privacy zone (ADR 0049 point 1), which reads the land (its list's lock) and may sweep the other avatars (their position locks): never under this one, as the prim
+                // recount holds the land list and reads a bot's position.
+                if (m_scene != null)
+                    SendTerseUpdateToAllClients();
             }
         }
 
         public bool IsRestrictedToRegion;
 
         public string JID = String.Empty;
-
-        // Agent moves with a PID controller causing a force to be exerted.
-        private float m_health = 100f;
 
         // Default AV Height
         private float m_avHeight = DEFAULT_AV_HEIGHT;
@@ -332,11 +332,11 @@ namespace Halcyon.Region.Framework.Scenes
         object m_callbackLock = new object();
         string m_callbackURI;
         ulong m_rootRegionHandle;
-        /// <summary>The record this region resolved for the region the avatar came from, when the avatar arrived: what the release call is sent to (review of brief 64b, item 4).</summary>
+        /// <summary>The record this region resolved for the region the avatar came from, when the avatar arrived: what the release call is sent to.</summary>
         volatile SimpleRegionInfo m_departingRegion;
         internal SimpleRegionInfo DepartingRegion { get { return m_departingRegion; } }
 
-        /// <summary>The least time between two re-reads of the avatar's group membership caused by child agent updates that name an active group the avatar is not in (review of brief 64b, item 7).</summary>
+        /// <summary>The least time between two re-reads of the avatar's group membership caused by child agent updates that name an active group the avatar is not in.</summary>
         internal TimeSpan GroupRefreshInterval { get; set; } = TimeSpan.FromSeconds(10);
         private long m_lastGroupRefresh = long.MinValue;
         ulong m_callbackTime;
@@ -376,6 +376,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         private bool m_restoredConstantForceIsLocal;
 
+        /// <summary>
+        /// The own velocity a crossing carried and its floor's share of it (ADR 0050 point 9), set by the update that brings the avatar and taken by the
+        /// character made for it (<see cref="AddToPhysicalScene"/>), as the constant force is.
+        /// </summary>
+        private Vector3 m_restoredOwnVelocity;
+        private Vector3 m_restoredFloorVelocity;
+
         #region Properties
 
         public bool Closed
@@ -400,11 +407,6 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_updateflag; }
         }
 
-        public bool Invulnerable
-        {
-            set { m_invulnerable = value; }
-            get { return m_invulnerable; }
-        }
 
         public float GodLevel
         {
@@ -618,6 +620,27 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void ForceAgentPositionInRegion()
         {
+            ForceAgentPositionInRegion(RiderMayBeAt(AbsolutePositionOfThePosInfo()));
+        }
+
+        /// <summary>The position as the presence has stored it, read once under the lock: what a rider is asked about before the lock is held for a correction.</summary>
+        private Vector3 AbsolutePositionOfThePosInfo()
+        {
+            lock (m_posInfo)
+                return m_posInfo.Position;
+        }
+
+        /// <summary>
+        /// Whether the avatar is a rider that may be at this position outside the region (ADR 0050 points 5 and 10): the question is asked outside the lock that the correction runs under (the neighbour's copy and the
+        /// avatar's facts are read for it, which may reach a service), and only for a position that is outside.
+        /// </summary>
+        private bool RiderMayBeAt(Vector3 position)
+        {
+            return m_ride != null && !Util.IsValidRegionXY(position) && MayStayOutside(position);
+        }
+
+        private void ForceAgentPositionInRegion(bool riderMayStayOutside)
+        {
             const float BORDER_DISTANCE = 2.0f;
             Vector3 previous;
             Vector3 pos;
@@ -631,6 +654,10 @@ namespace Halcyon.Region.Framework.Scenes
 
                 pos = m_posInfo.Position;
                 previous = pos;
+
+                // A rider that the neighbour's copy lets be where its ride took it, up to the reach, is not brought back (the reach is checked here too: the position may have moved since it was asked about)
+                if (riderMayStayOutside && WithinReach(pos))
+                    return;
 
                 // Bring it nearby on a correction, but not 
                 if (pos.X < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
@@ -654,6 +681,9 @@ namespace Halcyon.Region.Framework.Scenes
         {
             Vector3 pos;
             Vector3 oldVelocity;
+
+            // A rider's position outside the region is asked of the neighbour's copy at the real position (ADR 0050 point 10), before the lock is taken.
+            bool riderMayStayOutside = parent == null && RiderMayBeAt(agentPos);
 
             lock (m_posInfo)
             {
@@ -682,7 +712,7 @@ namespace Halcyon.Region.Framework.Scenes
                 m_posInfo.Set(agentPos, parent, parentPos);
                 oldVelocity = m_velocity;
                 m_velocity = velocity;
-                ForceAgentPositionInRegion();
+                ForceAgentPositionInRegion(riderMayStayOutside);
                 pos = m_posInfo.Position;
             }
 
@@ -747,6 +777,8 @@ namespace Halcyon.Region.Framework.Scenes
                 if (checkParcelChange && mayHaveChangedParcels)    // needs re-check
                 {
                     ILandObject parcel = Scene.LandChannel.GetLandObject(ppos.X, ppos.Y);
+                    if (parcel == null && m_ride != null && parent == null && !Util.IsValidRegionXY(ppos))
+                        MayStayOutside(ppos);   // a rider outside: no parcel of this region is there, and the neighbour's copy is asked at the real position (a ban over its parcel ends the ride-along: RideAlongEnded)
                     if (parcel != null)
                     {
                         ParcelPropertiesStatus reason;
@@ -978,12 +1010,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public float Health
-        {
-            get { return m_health; }
-            set { m_health = value; }
-        }
-
         /// <summary>
         /// These are the region handles known by the avatar.
         /// </summary>
@@ -1016,6 +1042,10 @@ namespace Halcyon.Region.Framework.Scenes
         {
             get { return (m_AgentInRegionFlags & AgentInRegionFlags.FullyInRegion) == AgentInRegionFlags.FullyInRegion; }
         }
+        /// <summary>
+        /// Whether the avatar may leave the region (a vehicle it sits on may cross): its viewer has arrived, or it is held, which crosses on inside the vehicle's own message and never holds the vehicle for its viewer
+        /// (ADR 0048 point 1).
+        /// </summary>
         public bool CanExitRegion
         {
             get { return (m_AgentInRegionFlags & AgentInRegionFlags.CanExitRegion) == AgentInRegionFlags.CanExitRegion; }
@@ -1156,15 +1186,40 @@ namespace Halcyon.Region.Framework.Scenes
             m_controllingClient.OnSetAlwaysRun += HandleSetAlwaysRun;
             m_controllingClient.OnStartAnim += HandleStartAnim;
             m_controllingClient.OnStopAnim += HandleStopAnim;
+            m_controllingClient.OnRevokePermissions += HandleRevokePermissions;
             m_controllingClient.OnForceReleaseControls += HandleForceReleaseControls;
             m_controllingClient.AddGenericPacketHandler("autopilot", HandleAutopilotMessage);
             m_controllingClient.OnLogout += m_controllingClient_OnLogout;
             m_controllingClient.OnActivateGroup += HandleActivateGroup;
         }
 
+        /// <summary>
+        /// Lets go of what <see cref="RegisterToEvents"/> registered on the presence's client, before another client becomes the presence's (a held avatar's stand-in and the viewer's parked client, ADR 0048 point 2).
+        /// The autopilot's generic handler stays: a client offers no way to remove one, and <see cref="HandleAutopilotMessage"/> takes a request only from the presence's own client.
+        /// </summary>
+        private void UnregisterFromEvents()
+        {
+            m_controllingClient.OnRequestWearables -= SendWearables;
+            m_controllingClient.OnSetAppearance -= SetAppearance;
+            m_controllingClient.OnCompleteMovementToRegion -= CompleteMovement;
+            m_controllingClient.OnAgentUpdate -= FilterAgentUpdate;
+            m_controllingClient.OnAgentFOV -= HandleAgentFieldOfView;
+            m_controllingClient.OnAgentHeightWidth -= HandleAgentHeightWidth;
+            m_controllingClient.OnAgentRequestSit -= HandleAgentRequestSit;
+            m_controllingClient.OnAgentSit -= HandleAgentSit;
+            m_controllingClient.OnSetAlwaysRun -= HandleSetAlwaysRun;
+            m_controllingClient.OnStartAnim -= HandleStartAnim;
+            m_controllingClient.OnStopAnim -= HandleStopAnim;
+            m_controllingClient.OnRevokePermissions -= HandleRevokePermissions;
+            m_controllingClient.OnForceReleaseControls -= HandleForceReleaseControls;
+            m_controllingClient.OnLogout -= m_controllingClient_OnLogout;
+            m_controllingClient.OnActivateGroup -= HandleActivateGroup;
+        }
+
         void m_controllingClient_OnLogout(IClientAPI obj)
         {
-            m_remotePresences.TerminateAllNeighbors();
+            EndTheRidesSession();
+            m_remotePresences?.TerminateAllNeighbors();
         }
 
         /// <summary>
@@ -1259,6 +1314,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public SceneObjectPart MakeRootAgent(Vector3 pos)
         {
+            m_rootBefore = null;        // what the root was before it left is for a take-back of that crossing only (TakeBackAsRoot has read it)
+            StopControlsForwarding();   // a crossing that is taken back, or an avatar that arrives: nothing more of this avatar's is forwarded
+            ClearKeptControls();        // what was kept belongs to the crossing it was kept in: an avatar that returns and crosses out again must not carry the earlier snapshot over what it holds now
+            GameControlModule?.ResumeAfterTransit(UUID);   // a controller state kept while the avatar was in transit that the scripts have not had is posted now (ADR scripting/0009 point 7.1)
             SceneObjectPart part = GetSitTargetPart();
 
             DumpDebug("MakeRootAgent", "n/a");
@@ -1272,19 +1331,33 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (m_requestedSitTargetID == 0)
             {
-                //interpolate
-                if (_childAgentUpdateTime != 0)
+                // An avatar that arrives standing holds nobody's controls
+                lock (m_scriptedcontrols)
                 {
-                    const float MAX_CROSSING_INTERP_SECS = 3f;
+                    m_scriptedcontrols.Clear();
+                    IgnoredControls = ScriptControlled.CONTROL_ZERO;
+                }
 
-                    float timePassed = Math.Min((Util.GetLongTickCount() - _childAgentUpdateTime) / 1000.0f, MAX_CROSSING_INTERP_SECS);
-
-                    pos = pos + (Velocity * timePassed);
+                // A provisional avatar has been simulated since the crossing's acceptance: it takes the character's pose, and there is nothing to dead reckon (ADR 0045 point 2).
+                bool fromProvisional = TakeProvisionalCharacter(out Vector3 provisionalPos);
+                if (fromProvisional)
+                {
+                    pos = provisionalPos;
+                    m_characterIsProvisional = true;   // PostProcessMakeRootAgent must not add a second character
+                }
+                //interpolate
+                else if (_childAgentUpdateTime != 0)
+                {
+                    // The time the avatar was suspended in the region it left (when that region says) and this region's own time since the update.
+                    ulong now = CrossingClock();
+                    float sinceReceipt = now > _childAgentUpdateTime ? (float)(now - _childAgentUpdateTime) : 0f;
+                    pos = CrossingMotion.MovedOn(pos, Velocity, m_crossingSuspendedMilliseconds, sinceReceipt);
                     _childAgentUpdateTime = 0;
+                    m_crossingSuspendedMilliseconds = 0f;
                     Util.ForceValidRegionXYZ(ref pos);  // don't let interpolation initiate a second crossing
                 }
 
-                if (!Util.IsValidRegionXYZ(pos))
+                if (!IsPlaceableAt(pos))   // a rider kept outside by its ride, within the reach, is where its ride took it (ADR 0050 point 5)
                 {
                     Vector3 emergencyPos = new Vector3(128, 128, 128);
 
@@ -1295,17 +1368,15 @@ namespace Halcyon.Region.Framework.Scenes
                     pos = emergencyPos;
                 }
 
-                float posZLimit = (float)m_scene.Heightmap[(int)pos.X, (int)pos.Y];
-                float newPosZ = posZLimit + m_avHeight / 2;
-                if (posZLimit >= (pos.Z - (m_avHeight / 2)) && !(Single.IsInfinity(newPosZ) || Single.IsNaN(newPosZ)))
-                {
-                    pos = pos.WithZ(newPosZ);
-                }
+                if (!fromProvisional)
+                    pos = LiftedAboveTerrain(pos);   // a provisional avatar was lifted when it started (BeginProvisionalRoot) and has moved since: its character is where the physics put it
 
                 SetAgentPositionInfo(null, true, pos, null, Vector3.Zero, m_velocity);
 
                 // get a new localid
                 SwapToRootAgent();
+                if (fromProvisional && PhysicsActor != null)
+                    PhysicsActor.LocalID = m_localId;   // the character was made under the child's id
                 m_isChildAgent = false;
                 if (!IsBot)
                     m_scene.CommsManager.UserService.MakeLocalUser(m_uuid);
@@ -1331,7 +1402,21 @@ namespace Halcyon.Region.Framework.Scenes
                 ContinueSitAsRootAgent(m_controllingClient, part, m_requestedSitTargetOffset);
             }
 
+            NoteBecameRoot();
             return m_posInfo.Parent;
+        }
+
+        /// <summary>
+        /// The position of an arrival lifted onto the ground when it is inside it (the avatar's centre is half its height above the terrain): what <see cref="MakeRootAgent"/> does to a non-provisional arrival and
+        /// <see cref="BeginProvisionalRoot"/> to a provisional one, so that a crossing's character does not start under the terrain either.
+        /// </summary>
+        internal Vector3 LiftedAboveTerrain(Vector3 pos)
+        {
+            float posZLimit = (float)m_scene.Heightmap[(int)pos.X, (int)pos.Y];
+            float newPosZ = posZLimit + m_avHeight / 2;
+            if (posZLimit >= (pos.Z - (m_avHeight / 2)) && !(Single.IsInfinity(newPosZ) || Single.IsNaN(newPosZ)))
+                pos = pos.WithZ(newPosZ);
+            return pos;
         }
 
         /// <summary>
@@ -1351,7 +1436,11 @@ namespace Halcyon.Region.Framework.Scenes
             // Now that all the presence members are updated, add the physicsActor if needed.
             if (parent == null)
             {
-                AddToPhysicalScene(isFlying);
+                // The character a provisional avatar was simulated with is the root's: a second one would be a second body
+                bool keepCharacter = m_characterIsProvisional && PhysicsActor != null;
+                m_characterIsProvisional = false;
+                if (!keepCharacter)
+                    AddToPhysicalScene(isFlying);
                 if (m_forceFly)
                 {
                     PhysicsActor.Flying = true;
@@ -1363,51 +1452,13 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             //if we have attachments to rez, do it up
-            if (m_serializedAttachmentData != null)
-            {
-                var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
-                long attachmentsTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-                bool attachedByCrossing = (m_locomotionFlags & AgentLocomotionFlags.Crossing) != 0;
+            RezAttachmentsFromUpdate();
 
-                m_log.InfoFormat("[SCENE PRESENCE]: CompleteMovement: Rezzing {0} attachments for {1}",
-                    m_serializedAttachmentData.Count, this.UUID);
-
-                HashSet<UUID> itemsThisUpdate = new HashSet<UUID>();
-                List<byte[]> incoming = LimitIncomingAttachments(m_serializedAttachmentData);
-                for (int index = 0; index < incoming.Count; index++)
-                {
-                    // What the previous region sent is checked before it is rezzed (handoff brief 64 stage b, item 2).
-                    if (!TryAcceptIncomingAttachment(incoming[index], out SceneObjectGroup attachment, itemsThisUpdate))
-                        continue;
-
-                    attachment.ScriptsStoppedByCrossing = CrossingStop.From(m_attachmentsStoppedBySender, index, m_attachmentsReceivedTimestamp);
-
-                    if (m_scene.AddSceneObjectFromOtherRegion(attachment.UUID, attachment, (m_locomotionFlags & AgentLocomotionFlags.Teleport) != 0))
-                    {
-                        UUID itemID = attachment.GetFromItemID();
-                        UUID assetID = attachment.UUID;
-
-                        if (!attachment.IsTempAttachment)
-                        {
-                            m_appearance.SetAttachment(attachment.AttachmentPoint, false, itemID, assetID);
-                        }
-
-                        attachment.CreateScriptInstances(0, ScriptStartFlags.FromCrossing, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
-                        attachment.ScriptsStoppedByCrossing = null;   // each script's load request holds it now (handoff brief 109)
-                    }
-                }
-
-                m_serializedAttachmentData = null;
-                m_attachmentsStoppedBySender = null;
-
-                if (attachedByCrossing)
-                    CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar, UUID, CrossingPhase.Attachments, System.Diagnostics.Stopwatch.GetElapsedTime(attachmentsTimestamp));
-            }
-
+            SettlePrivacy(arriving: true);   // a new root's zone is looked at before anything of the others is sent to it, and what its viewer saw from next door and may not see from here is killed (ADR 0049 points 1, 4)
             List<ScenePresence> AnimAgents = m_scene.GetScenePresences();
             foreach (ScenePresence p in AnimAgents)
             {
-                if (p != this)
+                if (p != this && ParcelPrivacy.MaySee(this, p))
                     p.SendAnimPackToClient(ControllingClient);
             }
 
@@ -1427,7 +1478,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Builds one attachment of a child agent update and decides whether this avatar may wear it here. What the previous region sent is not believed (handoff brief 64 stage b, item 2): the number of
+        /// Builds one attachment of a child agent update and decides whether this avatar may wear it here. What the previous region sent is not believed: the number of
         /// parts is bounded before any is built, the compiled scripts it carries are dropped, and it must be an attachment owned, in every part, by this avatar. The check that its inventory item is one
         /// this avatar owns is <see cref="IncomingAttachmentItemIsTheAvatars"/> (docs/security.md); an attachment whose item fails it is dropped, not the avatar. <paramref name="itemsThisUpdate"/> holds
         /// the items already accepted from the same update, so that one item is not worn twice.
@@ -1528,10 +1579,15 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
-        private void ClearSceneView()
+        /// <param name="killedAs">The local id under which every viewer here was sent this avatar's kill, or 0 when none was.</param>
+        private void ClearSceneView(uint killedAs = 0)
         {
             foreach (ScenePresence sp in Scene.GetScenePresences())
+            {
                 sp.SceneView.ClearFromScene(this);
+                if (killedAs != 0)
+                    sp.SceneView.ForgetDrawn(killedAs);
+            }
             SceneView.ClearScene();
         }
 
@@ -1553,6 +1609,12 @@ namespace Halcyon.Region.Framework.Scenes
 
                     m_requestedSitTargetUUID = part.UUID;
                     m_requestedSitTargetID = part.LocalId;
+                    if (m_arrivingSeatedByScript)
+                    {
+                        m_seatedByScript = true;   // the mark came with the avatar (ADR scripting/0008 point 9)
+                        m_seatHoldTold = false;
+                        m_arrivingSeatedByScript = false;
+                    }
 
                     if (m_avatarMovesWithPart)
                     {
@@ -1593,7 +1655,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
             else
             {
-                m_log.ErrorFormat("[SCENE PRESENCE]: ContinueSitAsRootAgent could not find seated prim {0} for agent {1}", part.UUID.ToString(), client.AgentId.ToString());
+                m_log.ErrorFormat("[SCENE PRESENCE]: ContinueSitAsRootAgent could not find seated prim {0} for agent {1}", m_requestedSitTargetUUID.ToString(), client.AgentId.ToString());
             }
         }
 
@@ -1609,6 +1671,7 @@ namespace Halcyon.Region.Framework.Scenes
             DumpDebug("MakeChildAgent", "n/a");
             m_log.Info("[SCENE]: " + Scene.RegionInfo.RegionName + ": MakeChildAgent...");
 
+            RememberTheRoot();
             m_animations.Clear(m_scene.AvatarIsInTransitOnPrim(UUID));
 
             // Clear controls in the child SP. (They'll be set again if the root agent returns, if needed.
@@ -1629,6 +1692,7 @@ namespace Halcyon.Region.Framework.Scenes
             RemoveFromPhysicalScene();
             m_requestedSitTargetID = 0;
             m_requestedSitTargetUUID = UUID.Zero;
+            ClearSeatMark();
             lock (m_posInfo)
             {
                 Vector3 restorePos = m_posInfo.Parent == null ? AbsolutePosition : m_posInfo.m_parentPos;
@@ -1753,13 +1817,23 @@ namespace Halcyon.Region.Framework.Scenes
                 UUID.ToString(), Name, Scene.RegionInfo.RegionName, (uint)this.AgentInRegion);
             DumpDebug("CompleteMovement", "n/a");
 
+            // The viewer's arrival at a held avatar is a takeover (ADR 0048 point 4): it runs the viewer-facing half of an arrival, before the check below, which a held avatar's flags would stop.
+            if (TakeOverHeld())
+                return;
+
             if (this.AgentInRegion != AgentInRegionFlags.None)
                 return; // Duplicate parallel request? Avoid duplicate online notifications and other problems.
+
+            if (ArrivalIsRefused())
+                return; // the crossing was cancelled or timed out here: the region left has the avatar, and no second root is made
+            AfterArrivalCheck?.Invoke();
 
             // this.AgentInRegion is initialized to AgentInRegionFlags.None
             long completeMovementTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             bool arrivedByCrossing = m_isChildAgent && (m_locomotionFlags & AgentLocomotionFlags.Crossing) != 0;
             CrossingKind arrivalKind = m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar;
+            bool refusedLate = false;
+            bool rerunAfterFootPass = false;
             long acceptedAt = System.Threading.Interlocked.Exchange(ref CrossingAcceptedAt, 0);
             if (arrivedByCrossing && acceptedAt != 0)
                 CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.ViewerArrival, System.Diagnostics.Stopwatch.GetElapsedTime(acceptedAt));
@@ -1776,7 +1850,26 @@ namespace Halcyon.Region.Framework.Scenes
 
                     lock (m_posInfo)
                     {
+                        // The decision is taken once more in the step that makes the root: a time-out or a cancel that ran to its end since the first look has recorded its tombstone under this lock (CancelProvisionalRoot),
+                        // so either it is seen here or the state is still there to be taken, and once this step has made the root neither can take it. The region left is told unknown for a tombstoned crossing and takes the
+                        // avatar back: no second root (ADR 0045 point 6).
+                        if (arrivedByCrossing && ArrivalIsRefused())
+                        {
+                            refusedLate = true;
+                            return;
+                        }
+                        if (System.Threading.Volatile.Read(ref m_footPassing) != 0)
+                        {
+                            // The avatar began to be passed on to the next region (ADR 0048 point 12) after the first look: the arrival is decided again when that is over, on its outcome.
+                            refusedLate = true;
+                            rerunAfterFootPass = true;
+                            return;
+                        }
+
                         m_isChildAgent = false;
+                        m_arrivalWatch = null;
+                        if (arrivedByCrossing)
+                            RecordCrossingTaken();   // before anything can send the avatar on: a region left that asks later is told superseded, never unknown
                         flying = ((m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_FLY) != 0);
                         // m_log.Warn("[SCENE PRESENCE]: CompleteMovement, flying=" + flying.ToString());
 
@@ -1830,9 +1923,17 @@ namespace Halcyon.Region.Framework.Scenes
             finally
             {
                 m_log.DebugFormat("[SCENE PRESENCE]: CompleteMovement {0} ms", Environment.TickCount - completeMovementStart);
-                if (arrivedByCrossing)
-                    CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.CompleteMovement, System.Diagnostics.Stopwatch.GetElapsedTime(completeMovementTimestamp));
-                this.AgentInRegion |= AgentInRegionFlags.CompleteMovementReceived;  // just in case
+                if (!refusedLate)   // a refused arrival is as if it had not come: a retry's arrival is not taken for a duplicate
+                {
+                    if (arrivedByCrossing)
+                        CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.CompleteMovement, System.Diagnostics.Stopwatch.GetElapsedTime(completeMovementTimestamp));
+                    this.AgentInRegion |= AgentInRegionFlags.CompleteMovementReceived;  // just in case
+                }
+                if (rerunAfterFootPass)
+                {
+                    WaitForFootPassOn();
+                    CompleteMovement();
+                }
             }
         }
 
@@ -1912,7 +2013,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             Vector3 center;
             Vector3 size;
-            if (Animations.DefaultAnimation.AnimID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
+            if (Animations.StateAnimationID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
             {
                 // This is for ground sitting avatars
                 float height = Appearance.AvatarHeight / 2.66666667f;
@@ -1961,16 +2062,32 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void HandleAgentUpdate(IClientAPI remoteClient, AgentUpdateArgs agentData)
         {
+            if (IsHeld)
+                return;   // nothing comes from a held avatar's own viewer: its keys are forwarded (ADR 0048 point 2)
+
+            // The viewer's own update reached this region: whatever the region it left forwards from now on is older, and is refused (ADR 0045 point 3).
+            m_incomingControls?.CloseForDirectUpdate();
+
             if (m_isChildAgent)
             {
-                //m_log.Warn("[CROSSING]: HandleAgentUpdate from child agent ignored "+agentData.AgentID.ToString());
+                // A child agent's update is not applied; the region the avatar crossed out of keeps its viewer's updates for a few seconds and sends them to the region entered (ADR 0045 point 3).
+                ForwardControlsToRegionEntered(agentData);
                 return;
             }
             if (IsInTransit)
             {
-                // m_log.Error("[CROSSING]: AgentUpdate called during transit! Ignored.");
+                // Not applied (the physics is suspended), but kept: the crossing's update carries the freshest the viewer said (ADR 0045 point 3).
+                KeepControlsInTransit(agentData);
                 return;
             }
+
+            ApplyAgentUpdate(agentData);
+        }
+
+        /// <summary>What <see cref="HandleAgentUpdate"/> does with the update of a root avatar that is not in transit, and what the region entered does with a message the region left forwarded for a root.</summary>
+        private void ApplyAgentUpdate(AgentUpdateArgs agentData)
+        {
+            ClearKeptControls();
 
             SceneObjectPart part = m_posInfo.Parent;
             EntityBase.PositionInfo posInfo = GetPosInfo();
@@ -2016,7 +2133,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             bool doCullingCheck = false;
             bool update_rotation = false;
-            if (m_sceneView != null && m_sceneView.UseCulling)
+            bool provisional = m_isChildAgent;   // a provisional avatar: the movement below, and nothing that reaches a viewer or a neighbour
+            if (!provisional && m_sceneView != null && m_sceneView.UseCulling)
             {
                 if (!m_sceneView.NeedsFullSceneUpdate && (Environment.TickCount - m_lastCullCheckMS) > 0 &&
                     Vector3.DistanceSquared(agentData.CameraCenter, m_lastCameraCenter) > m_sceneView.DistanceBeforeCullingRequired * m_sceneView.DistanceBeforeCullingRequired)
@@ -2049,10 +2167,11 @@ namespace Halcyon.Region.Framework.Scenes
             if (m_DrawDistance != agentData.Far)
             {
                 m_DrawDistance = agentData.Far;
-                UpdateForDrawDistanceChange().FireAndForget(); // FireAndForget prevents exceptions from crashing the system and logs them. As opposed to awiting around for thi s to finish or never getting any of the exceptions.
+                if (!provisional)
+                    UpdateForDrawDistanceChange().FireAndForget(); // FireAndForget prevents exceptions from crashing the system and logs them. As opposed to awiting around for thi s to finish or never getting any of the exceptions.
             }
 
-            if ((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_STAND_UP) != 0)
+            if ((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_STAND_UP) != 0 && !SeatRefusesToLetGo())   // a seat that holds the avatar: a control flag the region does not act on
             {
                 StandUp(false, true);
                 bodyRotation = m_bodyRot;   // if standing, preserve the current rotation
@@ -2085,6 +2204,10 @@ namespace Halcyon.Region.Framework.Scenes
             m_jumpKeyEdge = false;
             m_jumpKeyEdgeWhileScriptMoved = false;
 
+            // The viewer's turn controls (it sets them while its avatar's pelvis lags the way the body faces, which is also the moment a walk is let go) change the state Turning Left or Right, which no collision
+            // event ends on ground that holds the avatar still: a state read at the update that let the key go would be kept until the next key or collision. The change is read here (standing walk).
+            bool turnControlChanged = ((flags ^ m_AgentControlFlags) & TURN_CONTROLS) != 0;
+
             m_AgentControlFlags = flags;
             m_headrotation = agentData.HeadRotation;
             m_state = (AgentState)agentData.State;
@@ -2111,7 +2234,7 @@ namespace Halcyon.Region.Framework.Scenes
                 Vector3 agent_control_v3 = Vector3.Zero;
 
                 // Update the physactor's rotation. This communicates the rotation to the character controller: the avatar's reported rotation (the yaw, plus the look pitch in mouselook, as Second Life's), which the character
-                // turns a local force and its falling drag box by. The camera's pitch alters no movement vector (brief 112): that is GaitTarget's, from m_bodyRot.
+                // turns a local force and its falling drag box by. The camera's pitch alters no movement vector: that is GaitTarget's, from m_bodyRot.
                 physActor.Rotation = ReportedRotationOf(bodyRotation);
 
                 bool oldflying = physActor.Flying;
@@ -2129,6 +2252,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (physActor.Flying && physActor.CollidingGround)
                     {
+                        m_takeoffUntil = AnimationClock() + (long)(TAKEOFF_HOLD * TimeSpan.TicksPerSecond);   // Taking Off, for as long as the hold (a flight that starts in the air has none)
                         physActor.AddForce(new Vector3(0f, 0f, FLY_LAUNCH_FORCE) * physActor.Mass, ForceType.GlobalLinearImpulse);
                     }
                 }
@@ -2347,14 +2471,14 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 
                 // A flight ends when the viewer's fly control goes (ADR physics/0008 item 8: the viewer lands by its own rule, the down key held near what is under it): the region has no landing of its
-                // own. It used to play Landing, with a full update, at every update with the down key and the ground under the avatar while the viewer still flew (owner card 37, finding 67).
+                // own. It used to play Landing, with a full update, at every update with the down key and the ground under the avatar while the viewer still flew.
 
                 if (m_newPhysActorNeedsUpdate && physActor != null)
                     update_movementflag = true;
 
                 if (!m_sittingGround && (update_movementflag || (update_rotation && DCFlagKeyPressed)))
                 {
-                    // Owner card 38: the one place the viewer's pitch steers a movement is a flight in mouselook, by the keys the viewer sent (DCFlagKeyPressed: an autopilot's control is in the heading frame and stays so).
+                    // The one place the viewer's pitch steers a movement is a flight in mouselook, by the keys the viewer sent (DCFlagKeyPressed: an autopilot's control is in the heading frame and stays so).
                     // The flag is the viewer's own mouselook control of this update, so a viewer that left mouselook is level from its next update.
                     AddNewMovement(agent_control_v3, bodyRotation, m_mouseLook && DCFlagKeyPressed);
 
@@ -2371,6 +2495,9 @@ namespace Halcyon.Region.Framework.Scenes
                     SendTerseUpdateToAllClients();
                 }
 
+                if (turnControlChanged && !update_movementflag && !m_sittingGround)
+                    UpdateMovementAnimations();
+
                 // an edge no movement call took (the avatar sits on the ground, say) is gone with this update
                 m_jumpKeyEdge = false;
                 m_jumpKeyEdgeWhileScriptMoved = false;
@@ -2383,8 +2510,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         #region Click-to-walk
 
-        /// <summary>Whether a click-to-walk is under way (for tests and diagnostics).</summary>
-        internal bool AutoWalkActive
+        /// <summary>Whether a click-to-walk is under way: <c>AGENT_AUTOPILOT</c> of <c>llGetAgentInfo</c>.</summary>
+        public bool AutoWalkActive
         {
             get { lock (m_autoWalkLock) return m_autoWalk != null; }
         }
@@ -2593,6 +2720,20 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// Raised when what the acceptance of a crossing registered is taken back (<see cref="UndoHeld"/>, a cancel of a held ride): a script that took this avatar's controls lets go of them <b>without</b> giving up the permission it
+        /// holds or the controls it recorded in its state, so that the script is as the crossing left it and a later arrival of the same ride takes them again, as it does in 10.0.x (ADR 0047 point 7). A stand is
+        /// <see cref="OnMustReleaseControls"/>, which gives them up for good.
+        /// </summary>
+        public event StandUpDelegate OnMustWithdrawControls;
+
+        public void TriggerOnWithdrawControls(ScenePresence presence, SceneObjectPart part, TaskInventoryItem item, bool silent)
+        {
+            StandUpDelegate handler = OnMustWithdrawControls;
+            if (handler != null)
+                handler(this, part, item, silent);
+        }
+
         private void DumpDebug(string where, string fromCrossing)
         {
             if (Scene.DebugCrossingsLevel == 0)
@@ -2611,10 +2752,66 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Takes from the scripts of <paramref name="group"/> what this avatar's seat or worn object granted them without a dialog (<see cref="TaskInventoryItem.AutomaticPermissionsEndedByLeaving"/>): the avatar stood
+        /// up from the object, or the object it wore was dropped to the ground. What the avatar granted in the viewer's dialog, and <c>PERMISSION_TRIGGER_ANIMATION</c>, stay. A script is not told (as for a viewer's revoke,
+        /// <see cref="Scene.RevokeAnimationPermissions"/>), and the controller module stops sending it events when it finds the item no longer holds the permission.
+        /// </summary>
+        internal void RevokeAutomaticPermissionsOf(SceneObjectGroup group)
+        {
+            RevokeAutomaticPermissionsOf(group, false);
+        }
+
+        /// <param name="letGoOfControls">The scripts that hold <c>PERMISSION_TAKE_CONTROLS</c> from the seat or the wearing let go of the avatar's controls first (a worn object dropped to the ground goes on running; a stand does this for every script already).</param>
+        internal void RevokeAutomaticPermissionsOf(SceneObjectGroup group, bool letGoOfControls)
+        {
+            if (letGoOfControls)
+            {
+                foreach (SceneObjectPart prim in group.GetParts())
+                {
+                    List<TaskInventoryItem> taking;
+                    lock (prim.TaskInventory)
+                    {
+                        taking = prim.TaskInventory.Values.Where(i => i.PermsGranter == UUID && (i.PermsMask & 0x4 & ~i.DialogGrantedMask) != 0).ToList();
+                    }
+                    foreach (TaskInventoryItem item in taking)
+                        TriggerOnReleaseControls(this, prim, item, false);
+                }
+            }
+
+            foreach (SceneObjectPart prim in group.GetParts())
+            {
+                bool taken = false;
+                lock (prim.TaskInventory)
+                {
+                    foreach (TaskInventoryItem item in prim.TaskInventory.Values)
+                    {
+                        if (item.RevokeAutomaticPermissions(UUID) != 0)
+                            taken = true;
+                    }
+                }
+
+                if (taken)
+                {
+                    prim.Inventory.ForceInventoryPersistence();
+                    group.HasGroupChanged = true;
+                }
+            }
+        }
+
+        /// <summary>
         /// Perform the logic necessary to stand the client up.  This method also executes
         /// the stand animation.
         /// </summary>
         public void StandUp(bool fromCrossing, bool recheckGroupForAutoreturn)
+        {
+            StandUp(fromCrossing, recheckGroupForAutoreturn, null);
+        }
+
+        /// <param name="departedSeat">
+        /// The seat when the vehicle it belongs to has left this region (it is no longer in the scene to be found): a held avatar that stayed behind when its vehicle crossed stands where the seat was (ADR 0048 point 8), and
+        /// the vehicle's scripts and its parcel are not told, as the vehicle is not here.
+        /// </param>
+        internal void StandUp(bool fromCrossing, bool recheckGroupForAutoreturn, SceneObjectPart departedSeat)
         {
             SceneObjectPart part = null;
             float partTop = 0.0f;
@@ -2641,6 +2838,8 @@ namespace Halcyon.Region.Framework.Scenes
                         part = Scene.GetSceneObjectPart(m_requestedSitTargetUUID);  // stand from sit target
                     else
                         part = info.Parent;     // stand from prim without sit target
+                    if (part == null)
+                        part = departedSeat;
 
                     if (part == null)
                     {
@@ -2670,8 +2869,13 @@ namespace Halcyon.Region.Framework.Scenes
                             }
                         }
 
+                        // What the seat granted the object's scripts without a dialog ends with the seat (ADR scripting/0009); a stand for a crossing is not the end of the ride, and the
+                        // vehicle that left is not here to take anything from.
+                        if (!fromCrossing && departedSeat == null)
+                            RevokeAutomaticPermissionsOf(part.ParentGroup);
+
                         // This avatar is no longer seated.
-                        part.RemoveSeatedAvatar(this, !fromCrossing);
+                        part.RemoveSeatedAvatar(this, !fromCrossing && departedSeat == null);
                         m_avatarMovesWithPart = true;  // reset SP to legacy mode, not avatar-as-a-prim
 
                         if (!fromCrossing)
@@ -2699,11 +2903,13 @@ namespace Halcyon.Region.Framework.Scenes
                             partTop = part.BoundingBox.Center.Z + Math.Abs(bbox.Z) / 2.0f;
                         }
 
-                        m_scene.InspectForAutoReturn(part.ParentGroup);
+                        if (departedSeat == null)
+                            m_scene.InspectForAutoReturn(part.ParentGroup);
                     }
 
                     m_requestedSitTargetID = 0;
                     m_requestedSitTargetUUID = UUID.Zero;
+                    ClearSeatMark();
 
                     if (fromCrossing)
                     {
@@ -2798,45 +3004,32 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        private SceneObjectPart FindNextAvailableSitTarget(UUID targetID)
+        /// <summary>What a seating decided, for the sends that follow it outside the lock: the part sat on and what the viewer is told of it.</summary>
+        private sealed class SitSeating
         {
-            SceneObjectPart targetPart = m_scene.GetSceneObjectPart(targetID);
-            if (targetPart == null)
-                return null;
-
-            // If the primitive the player clicked on has a sit target and that sit target is not full, that sit target is used.
-            // If the primitive the player clicked on has no sit target, and one or more other linked objects have sit targets that are not full, the sit target of the object with the lowest link number will be used.
-
-            // Get our own copy of the part array, and sort into the order we want to test
-            var allParts = targetPart.ParentGroup.GetParts();
-            SceneObjectPart[] partArray = allParts.ToArray();
-
-            Array.Sort(partArray, delegate(SceneObjectPart p1, SceneObjectPart p2)
-                       {
-                           // we want the originally selected part first, then the rest in link order -- so make the selected part link num (-1)
-                           int linkNum1 = p1==targetPart ? -1 : p1.LinkNum;
-                           int linkNum2 = p2==targetPart ? -1 : p2.LinkNum;
-                           return linkNum1 - linkNum2;
-                       }
-                );
-
-            //look for prims with explicit sit targets that are available
-            foreach (SceneObjectPart part in partArray)
-            {
-                // Is a sit target available?
-                SitTargetInfo sitInfo = part.ParentGroup.SitTargetForPart(part.UUID);
-                if (sitInfo.IsActive && !sitInfo.HasSitter)
-                {
-                    //switch the target to this prim
-                    return part;
-                }
-            }
-
-            // no explicit sit target found - use original target
-            return targetPart;
+            public SceneObjectPart Part;
+            public UUID ParentID;
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public Vector3 CameraAtOffset;
+            public Vector3 CameraEyeOffset;
+            public bool ForceMouselook;
         }
 
-        private void SendSitResponse(IClientAPI remoteClient, UUID targetID, Vector3 offset)
+        private void SendSitResponse(IClientAPI remoteClient, UUID targetID, Vector3 offset, bool byScript = false)
+        {
+            SitSeating seating = SeatOnTarget(remoteClient, targetID, byScript);
+            if (seating != null)
+                SendSeating(remoteClient, seating);
+        }
+
+        /// <summary>
+        /// The first half of a sit response, under the scene lock: the target's part is found, the avatar is put on it (the physics character removed, the position, the part's seated avatars) and <b>the seating's
+        /// mark is set</b>: seated by a script when <paramref name="byScript"/>, else not, and the seat has not yet told the avatar that it holds it. Null when no seat could be found (the avatar is told). A seating
+        /// of any other kind than a script's thus never carries the mark of an earlier one. Nothing is sent to a viewer here: <see cref="SendSeating"/> does that, and a caller that holds the lock for more than this
+        /// (<see cref="SitByScript"/>) sends after it lets go.
+        /// </summary>
+        private SitSeating SeatOnTarget(IClientAPI remoteClient, UUID targetID, bool byScript)
         {
             // The viewer requires parent ID, position and rotation to be relative to the root prim.
             // Internally, we will continue to track parentID, offset and m_bodyRot relative to the child prim.
@@ -2857,12 +3050,12 @@ namespace Halcyon.Region.Framework.Scenes
             SceneObjectPart part = null;
             lock (m_scene.SyncRoot)
             {
-                part = FindNextAvailableSitTarget(targetID);
+                part = FindNextAvailableSitTarget(targetID, byScript, out _);
                 if (part == null)
                 {
                     m_log.Error("[SCENE PRESENCE]: SendSitResponse could not find part " + targetID.ToString());
                     remoteClient.SendAgentAlertMessage("Could not sit - seat could not be found in region.", false);
-                    return;
+                    return null;
                 }
 
                 SitTargetInfo sitInfo = part.ParentGroup.SitTargetForPart(part.UUID);
@@ -2938,6 +3131,7 @@ namespace Halcyon.Region.Framework.Scenes
                     SetAgentPositionInfo(null, true, avSitPos, part, part.AbsolutePosition, Vector3.Zero);
                     // now update the part to reflect the new avatar
                     part.AddSeatedAvatar(this, true);
+                    EndInvulnerability();   // sitting down ends what a death gave (ADR scripting/0010 Amendment A9); the re-seat of a crossing is not this path
                     // Now update the SP.Rotation with the sit rotation
                     // m_bodyRot also needs the root rotation
                     m_bodyRot = avSitRot;
@@ -2950,20 +3144,30 @@ namespace Halcyon.Region.Framework.Scenes
                 m_requestedSitTargetUUID = part.UUID;
                 m_requestedSitTargetID = part.LocalId;
 
-                // This calls HandleAgentSit twice, once from here, and the client calls
-                // HandleAgentSit itself after it gets to the location
-                // It doesn't get to the location until we've moved them there though
-                // which happens in HandleAgentSit :P
+                // The mark belongs to this seating and is set with it (ADR scripting/0008 point 5): a seating of the avatar's own request never holds what an earlier one marked.
+                m_seatedByScript = byScript;
+                m_seatHoldTold = false;
+
+                return new SitSeating { Part = part, ParentID = vParentID, Position = vPos, Rotation = vRot, CameraAtOffset = cameraAtOffset, CameraEyeOffset = cameraEyeOffset, ForceMouselook = forceMouselook };
             }
+        }
+
+        /// <summary>The second half of a sit response, outside the scene lock: the sit animation and the sends to the viewer and the other viewers.</summary>
+        private void SendSeating(IClientAPI remoteClient, SitSeating seating)
+        {
+            // This calls HandleAgentSit twice, once from here, and the client calls
+            // HandleAgentSit itself after it gets to the location
+            // It doesn't get to the location until we've moved them there though
+            // which happens in HandleAgentSit :P
 
             //we're sitting on a prim, so definitely not on the ground anymore
             //this should've been cleared by a previous sit request, but setting here is safe
             SetSittingGround(false);
 
             HandleAgentSit(remoteClient, UUID);
-            ControllingClient.SendSitResponse(vParentID, vPos, vRot, false, cameraAtOffset, cameraEyeOffset, forceMouselook);
+            ControllingClient.SendSitResponse(seating.ParentID, seating.Position, seating.Rotation, false, seating.CameraAtOffset, seating.CameraEyeOffset, seating.ForceMouselook);
             SceneView.SendFullUpdateToAllClients();
-            part.ParentGroup.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);//Tell all avatars about this object, as otherwise avatars will show up at <0,0,0> on the radar if they have not seen this object before (culling)
+            seating.Part.ParentGroup.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);//Tell all avatars about this object, as otherwise avatars will show up at <0,0,0> on the radar if they have not seen this object before (culling)
         }
 
         public void HandleAgentRequestSit(IClientAPI remoteClient, UUID agentID, UUID targetID, Vector3 offset)
@@ -2973,6 +3177,10 @@ namespace Halcyon.Region.Framework.Scenes
                 remoteClient.SendAgentAlertMessage("Cannot sit on an object in a different region.", false);
                 return;
             }
+
+            // A seat that holds this avatar, and an object whose free targets are all scripted-only, refuse a sit before the avatar is touched (ADR scripting/0008 point 5).
+            if (SitRequestRefused(targetID))
+                return;
 
             StandUp(false, true);
 
@@ -3008,6 +3216,9 @@ namespace Halcyon.Region.Framework.Scenes
         {
 //            m_log.InfoFormat("[SCENE PRESENCE]: HandleAgentRequestSit agent {0} at {1} requesing sit at {2} ", agentID.ToString(), m_pos.ToString(), offset.ToString());
 //            m_movementflag = 0;
+
+            if (SitRequestRefused(targetID))
+                return;
 
             StandUp(false, true);
 
@@ -3136,6 +3347,93 @@ namespace Halcyon.Region.Framework.Scenes
             return animIDs;
         }
 
+        /// <summary>
+        /// A script's override of the animation the avatar plays in <paramref name="state"/> (llSetAnimationOverride): <paramref name="state"/> is read as Second Life's names, forgivingly;
+        /// <paramref name="animID"/> is the animation asset, <paramref name="name"/> what the script called it (llGetAnimationOverride answers it) and <paramref name="objectID"/> the object the viewers are sent it with.
+        /// The avatar plays it from now on in that state, at once if it is in it. Returns String.Empty on success, otherwise an error to shout on DEBUG_CHANNEL if scripted.
+        /// </summary>
+        public string SetAnimationOverride(string state, UUID animID, string name, UUID objectID)
+        {
+            if (m_isChildAgent)
+                return "Could not override an animation from a different region";
+            if (!AnimationOverrides.TryParseState(state, out string canonical))
+                return "Unknown animation state '" + state + "'";
+            if (animID == UUID.Zero)
+                return "Could not find animation '" + name + "'";
+
+            m_animationOverrides.Set(new AnimationOverrideEntry { State = canonical, AnimID = animID, Name = name ?? String.Empty, ObjectID = objectID });
+            RefreshStateAnimation();
+            return String.Empty;
+        }
+
+        /// <summary>Takes the override of <paramref name="state"/> away, or of every state for "ALL" (llResetAnimationOverride). Returns String.Empty on success, otherwise an error to shout.</summary>
+        public string ResetAnimationOverride(string state)
+        {
+            if (m_isChildAgent)
+                return "Could not reset an animation override from a different region";
+            if (AnimationOverrides.IsAll(state))
+                m_animationOverrides.Clear();
+            else if (AnimationOverrides.TryParseState(state, out string canonical))
+                m_animationOverrides.Remove(canonical);
+            else
+                return "Unknown animation state '" + state + "'";
+
+            RefreshStateAnimation();
+            return String.Empty;
+        }
+
+        /// <summary>The name of the animation played in <paramref name="state"/> (Second Life's spelling): the script's choice or the name of the default.</summary>
+        public string GetAnimationOverrideName(string state)
+        {
+            AnimationOverrideEntry entry = m_animationOverrides.Get(state);
+            return entry != null ? entry.Name : AnimationOverrides.DefaultName(state);
+        }
+
+        /// <summary>Plays the avatar's current state again, under the overrides as they are now, and tells the viewers; the state itself has not changed (no CHANGED_ANIMATION).</summary>
+        private void RefreshStateAnimation()
+        {
+            if (m_isChildAgent)
+                return;
+            string movement = m_movementAnimation;
+            if (movement == "DEFAULT")
+                movement = (m_posInfo.Parent == null) ? "STAND" : "SIT";
+            ApplyStateAnimation(movement);
+            SendAnimPack();
+        }
+
+        /// <summary>
+        /// Sets the main animation for a movement animation of the presence: the built-in animation of its state, or the script's override of the state. The state's built-in animation is kept as the state
+        /// (<see cref="AnimationSet.StateAnimationID"/>), whatever the viewers are told. A script's Sitting on Ground is played beside the built-in one, which the viewer needs (the wiki).
+        /// </summary>
+        private void ApplyStateAnimation(string anim)
+        {
+            lock (m_animationApplyLock)
+            {
+                int sequence = m_controllingClient.NextAnimationSequenceNumber;
+                string state = AnimationOverrides.StateOfMovement(anim);
+                string builtIn = AnimationOverrides.BuiltInOf(anim);   // Taking Off plays Hovering Up's animation: the state is named, the animation does not tell it
+                AnimationOverrideEntry entry = state == null ? null : m_animationOverrides.Get(state);
+                if (entry == null || !AnimationSet.Animations.AnimsUUID.TryGetValue(builtIn, out UUID stateAnim))
+                {
+                    m_animations.SetOverlay(UUID.Zero, sequence, UUID.Zero);
+                    m_animations.TrySetDefaultAnimation(builtIn, sequence, UUID.Zero);
+                }
+                else if (state == "Sitting on Ground")
+                {
+                    m_animations.TrySetDefaultAnimation(builtIn, sequence, UUID.Zero);
+                    m_animations.SetOverlay(entry.AnimID, sequence, entry.ObjectID);
+                }
+                else
+                {
+                    m_animations.SetOverlay(UUID.Zero, sequence, UUID.Zero);
+                    m_animations.SetStateAnimation(stateAnim, entry.AnimID, sequence, entry.ObjectID);
+                }
+
+                // after the animations: setting one forgets the name of the state before it
+                m_animations.SetStateName(builtIn != anim ? state : null);
+            }
+        }
+
         public void HandleStartAnim(IClientAPI remoteClient, UUID animID)
         {
             AddAnimation(animID, UUID.Zero);
@@ -3143,14 +3441,101 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void HandleStopAnim(IClientAPI remoteClient, UUID animID)
         {
+            if (animID == UUID.Zero)
+            {
+                // A stop of the null animation is the viewer's "clear any animation state overrides" (Stop Animating Me sends it after it stopped every animation; Firestorm sends it from its own animation
+                // overrider's reload, Pose Stand and "Reset Skeleton and Animations" too). The wiki: Stop Animating Me resets the overrides of the objects that are not attached to the granter, so a worn
+                // object's stay, however it was asked.
+                ResetOverridesOfObjectsNotWorn();
+                return;
+            }
+
             RemoveAnimation(animID);
+        }
+
+        /// <summary>
+        /// Takes away the overrides set by objects that this avatar does not wear (the objects in the region that are not attached to it, other avatars' attachments included, and objects that are no longer in
+        /// the region), and plays the state again. A worn object's overrides stay (the wiki, llSetAnimationOverride: with the object attached to the granter, "Stop Animating Me" resets nothing of it).
+        /// </summary>
+        private void ResetOverridesOfObjectsNotWorn()
+        {
+            if (m_isChildAgent)
+                return;
+
+            AnimationOverrideEntry[] entries = m_animationOverrides.ToArray();
+            if (entries != null)
+            {
+                HashSet<UUID> notWorn = new HashSet<UUID>();
+                foreach (AnimationOverrideEntry entry in entries)
+                {
+                    if (!IsWornByThisAvatar(entry.ObjectID))
+                        notWorn.Add(entry.ObjectID);
+                }
+
+                if (notWorn.Count > 0)
+                    m_animationOverrides.RemoveSetBy(notWorn);
+            }
+
+            RefreshStateAnimation();
+        }
+
+        /// <summary>Whether the part (an override's object: the prim of the script that set it) is one of this avatar's attachments' prims.</summary>
+        private bool IsWornByThisAvatar(UUID partId)
+        {
+            SceneObjectPart part = m_scene.GetSceneObjectPart(partId);
+            SceneObjectGroup group = part == null ? null : part.ParentGroup;
+            return group != null && group.IsAttachment && group.RootPart.AttachedAvatar == m_uuid;
+        }
+
+        /// <summary>
+        /// A viewer took back the script permissions this avatar gave (RevokePermissions, "Stop Animating Me"): the scene clears them from the scripts that hold them from this avatar, and stops what those objects started
+        /// and takes away the overrides they set.
+        /// </summary>
+        public void HandleRevokePermissions(IClientAPI remoteClient, UUID target, uint permissions)
+        {
+            // The region's id asks for a scan of every object in the region (and takes a lock on each one's task inventory), and nothing says which objects hold what: the viewer sends it once for each click of its
+            // menu item, so one a second is enough and the rest are dropped. A revoke of one object is cheap and asked for by name: never limited. A mask with none of the revocable bits is no revoke.
+            if (target == m_scene.RegionInfo.RegionID && (permissions & (uint)Scene.RevocableScriptPermissions) != 0)
+            {
+                long now = AnimationClock();
+                lock (m_revokeLock)
+                {
+                    if (m_lastRegionRevoke != 0 && now - m_lastRegionRevoke < REGION_REVOKE_INTERVAL)
+                        return;
+                    m_lastRegionRevoke = now;
+                }
+            }
+
+            m_scene.RevokeAnimationPermissions(m_uuid, target, permissions);
+        }
+
+        /// <summary>The shortest time between two region-wide revokes (RevokePermissions naming the region) of one avatar, in clock ticks: a second.</summary>
+        private const long REGION_REVOKE_INTERVAL = TimeSpan.TicksPerSecond;
+
+        private readonly object m_revokeLock = new object();
+
+        /// <summary>The animation clock's time of the last region-wide revoke that was done (0: none).</summary>
+        private long m_lastRegionRevoke;
+
+        /// <summary>Stops the animations that one of <paramref name="objectIds"/> started on this avatar and takes away the overrides they set, and tells the viewers.</summary>
+        internal void StopWhatObjectsStarted(ICollection<UUID> objectIds, ICollection<UUID> overrideObjectIds)
+        {
+            if (m_isChildAgent)
+                return;
+
+            bool stopped = objectIds.Count > 0 && m_animations.RemoveStartedBy(objectIds);
+            bool reset = overrideObjectIds.Count > 0 && m_animationOverrides.RemoveSetBy(overrideObjectIds);
+            if (reset)
+                RefreshStateAnimation();   // tells the viewers
+            else if (stopped)
+                SendAnimPack();
         }
 
         /// <summary>
         /// The movement animation is reserved for "main" animations
         /// that are mutually exclusive, e.g. flying and sitting.
         /// </summary>
-        protected void TrySetMovementAnimation(string anim)
+        protected internal void TrySetMovementAnimation(string anim)
         {
             //m_log.DebugFormat("[SCENE PRESENCE]: Updating movement animation to {0}", anim);
             
@@ -3168,7 +3553,7 @@ namespace Halcyon.Region.Framework.Scenes
                     m_movementAnimation = anim;
                 }
 
-                m_animations.TrySetDefaultAnimation(anim, m_controllingClient.NextAnimationSequenceNumber, UUID.Zero);
+                ApplyStateAnimation(anim);
                 // other code can change the default anims, so don't check for changes before notifying the viewers
                 // for example, if anyone has called ResetDefaultAnimation() to stop an anim, when we call it above, it will return false.
                 if ((m_scriptEngines != null) && (!IsInTransit))
@@ -3210,9 +3595,15 @@ namespace Halcyon.Region.Framework.Scenes
                     return "SIT";
                 return m_movementAnimation;
             }
+            else if (m_takeoffUntil > AnimationClock() && PhysicsActor != null && PhysicsActor.Flying)
+            {
+                // The flight was switched on from the ground a moment ago: Taking Off (Halcyon's own rule, docs/lsl-coverage.md, animation states).
+                m_allowFalling = true;
+                return "TAKEOFF";
+            }
             else if (PhysicsActor != null && PhysicsActor.IsClimbing && !PhysicsActor.Flying)
             {
-                // A climb (brief 113) is a jump that goes up a ledge: the character reports itself in the air through it, and in its settle onto the top it touches what it climbed; the jump's pose is held
+                // A climb is a jump that goes up a ledge: the character reports itself in the air through it, and in its settle onto the top it touches what it climbed; the jump's pose is held
                 // until the arrival, which UpdateMovementAnimations ends with CLIMB_ENDING_ANIMATION.
                 return "JUMP";
             }
@@ -3223,8 +3614,8 @@ namespace Halcyon.Region.Framework.Scenes
                 JoltCharacter pa = PhysicsActor;
                 if (pa != null && pa.IsColliding)
                 {
-                    // Brief 115: a fall that ends on the ground with a key down. Second Life cuts LAND short at once (the walk begins: no case below) but runs SOFT_LAND and STANDUP to their ends
-                    // whatever the key does (measured, card 39), so those two are returned here, with their hold, ahead of the key's own animation.
+                    // A fall that ends on the ground with a key down. Second Life cuts LAND short at once (the walk begins: no case below) but runs SOFT_LAND and STANDUP to their ends
+                    // whatever the key does (measured), so those two are returned here, with their hold, ahead of the key's own animation.
                     if (m_movementAnimation == "FALLDOWN" && !pa.Flying)
                     {
                         string landing = LandingAfterFall(FallDuration(), out float landingHold);
@@ -3241,7 +3632,7 @@ namespace Halcyon.Region.Framework.Scenes
                         //Down key is being pressed.
                         if (pa.Flying)
                         {
-                            // Owner card 37, finding 67: on the ground with the fly control still on the avatar has not landed (the viewer ends the flight by its own rule, ADR physics/0008 item 8): the
+                            // On the ground with the fly control still on the avatar has not landed (the viewer ends the flight by its own rule, ADR physics/0008 item 8): the
                             // flying animation, Hovering Down for the down key, until the flight ends (it played Landing from the first touch).
                             return FlyingMoveAnimation();
                         }
@@ -3271,6 +3662,11 @@ namespace Halcyon.Region.Framework.Scenes
                             {
                                 // if (m_movementAnimation != "JUMP") m_log.DebugFormat("[SCENE PRESENCE]: GetMovementAnimation: {0} --> JUMP", m_movementAnimation);
                                 return "JUMP";
+                            }
+                            else if (StrideDue())
+                            {
+                                // Striding: stuck on the rim of an object or on top of another avatar, with or without a key (Second Life's rule, Halcyon's reading of it: see TrackStride).
+                                return "STRIDE";
                             }
                             else if (m_setAlwaysRun)
                             {
@@ -3334,7 +3730,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //But we are colliding.
                     if (m_movementAnimation == "FALLDOWN")
                     {
-                        // Brief 115: the landing animation is chosen by how long the fall lasted, as Second Life's is (LandingAfterFall).
+                        // The landing animation is chosen by how long the fall lasted, as Second Life's is (LandingAfterFall).
                         string landing = LandingAfterFall(FallDuration(), out float landingHold);
                         if (landing != null)
                         {
@@ -3352,9 +3748,14 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         return "PREJUMP";
                     }
+                    else if (StrideDue())
+                    {
+                        // Stuck on the rim of an object or on top of another avatar with no key held: the avatar walks in place all the same (see TrackStride).
+                        return "STRIDE";
+                    }
                     else if (!pa.Flying && (m_movementAnimation == "JUMP" || m_movementAnimation == "HOVER_DOWN"))
                     {
-                        // The soft landing is a landing: with the fly control still on (the down key let go on the ground) the avatar has not landed and hovers (owner card 37, finding 67).
+                        // The soft landing is a landing: with the fly control still on (the down key let go on the ground) the avatar has not landed and hovers.
                         //Make sure we don't change state for a bit
                         if (m_movementAnimation != "SOFT_LAND")
                             m_animPersistUntil = AnimationClock() + (1 * TimeSpan.TicksPerSecond);
@@ -3379,6 +3780,11 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     else
                     {
+                        // Turning in place: the viewer's own turn controls (it sets them while the avatar's pelvis lags the direction it faces), standing on the ground. Both set cancel out.
+                        bool turnLeft = (m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_LEFT) != 0;
+                        bool turnRight = (m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_RIGHT) != 0;
+                        if (turnLeft != turnRight)
+                            return turnLeft ? "TURNLEFT" : "TURNRIGHT";
                         return "STAND";
                     }
 
@@ -3404,6 +3810,10 @@ namespace Halcyon.Region.Framework.Scenes
                         // Try to recognize that by not falling from STAND until you move.
                         return m_movementAnimation;
                     }
+                    else if (m_movementAnimation == "TURNLEFT" || m_movementAnimation == "TURNRIGHT")
+                    {
+                        return "STAND";   // a turn is a stand: the same unsure ground
+                    }
                     else
                     {
                         //Record the time we enter this state so we know whether to "land" or not
@@ -3426,37 +3836,95 @@ namespace Halcyon.Region.Framework.Scenes
             return (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_POS) != 0 ? "HOVER_UP" : "HOVER_DOWN";
         }
 
-        /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s, card 39: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
+        /// <summary>
+        /// How long Taking Off is played when the fly control is switched on with the avatar on the ground, in seconds. Halcyon's own: Second Life publishes no timing for the state (the wiki's table names it and gives
+        /// hover_up as its animation, no more), so it is the time of the lift-off the launch gives, the same short hover_up the viewer plays, then the flight's own state.
+        /// </summary>
+        internal const float TAKEOFF_HOLD = 0.5f;
+
+        /// <summary>When the flight was switched on from the ground, the animation clock's time until which the avatar is taking off (0: it was not).</summary>
+        private long m_takeoffUntil;
+
+        /// <summary>
+        /// How long the avatar stays perched (<see cref="Halcyon.Physics.JoltCharacter.Perched"/>) before it is Striding, in seconds: a hold that keeps a step over a rim, or the first touch of a head on the way
+        /// down, or the lip of every step of a stair, from flickering the state: the physics does not hold an avatar on a rim (it rolls off in about a second), so the hold is short. Halcyon's own, as Second Life's wiki gives no number.
+        /// </summary>
+        internal const float STRIDE_WAIT = 0.25f;
+
+        /// <summary>The viewer's turn controls: the bits of the control flags that Turning Left and Turning Right follow.</summary>
+        private const uint TURN_CONTROLS = (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_LEFT | (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_RIGHT;
+
+        /// <summary>The animation clock's time at which the avatar began to be perched (0: it is not).</summary>
+        private long m_strideSince;
+
+        /// <summary>
+        /// Reads whether the avatar is stuck, as often as it is asked (once for each movement update, and each frame from <see cref="UpdateTimedMovementAnimations"/>). Second Life's wiki gives Striding "when the
+        /// avatar is stuck on the edge of an object or on top of another avatar" and nothing more (no key, no speed, no time). Halcyon's reading: the avatar is held up by something it cannot stand on properly
+        /// (<see cref="Halcyon.Physics.JoltCharacter.Perched"/>: another avatar, or the rim of an object that the shoes cannot hold), on the ground, not flying or seated or crouching. No key is needed: the wiki ties
+        /// the state to being stuck, not to a key, so an avatar on another's head strides in place with its controls at rest. A slow walk and a push against a wall are walks (the avatar is not held up by anything
+        /// it cannot stand on), and it ends with the perch, whatever the keys do. <see cref="GetMovementAnimation"/> reads the time it began.
+        /// </summary>
+        private void TrackStride()
+        {
+            JoltCharacter pa = PhysicsActor;
+            if (pa == null || (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_NEG) != 0
+                || pa.Flying || pa.Perched == Perch.None || m_posInfo.Parent != null || m_sittingGround)
+            {
+                m_strideSince = 0;
+                return;
+            }
+
+            if (m_strideSince == 0)
+                m_strideSince = AnimationClock();
+        }
+
+        /// <summary>Whether the avatar has been perched for <see cref="STRIDE_WAIT"/>: it is Striding.</summary>
+        private bool StrideDue()
+        {
+            long since = m_strideSince;
+            return since != 0 && AnimationClock() - since >= (long)(STRIDE_WAIT * TimeSpan.TicksPerSecond);
+        }
+
+        /// <summary>
+        /// The movement animations that <c>llGetAgentInfo</c> reports <c>AGENT_WALKING</c> for: the viewer's own table of them (<c>AGENT_WALK_ANIMS</c>), which groups walking, running, crouch walking, turning left
+        /// and turning right, and leaves Striding out.
+        /// </summary>
+        public static bool IsAWalkingAnimation(string movementAnimation)
+        {
+            return movementAnimation == "WALK" || movementAnimation == "RUN" || movementAnimation == "CROUCHWALK" || movementAnimation == "TURNLEFT" || movementAnimation == "TURNRIGHT";
+        }
+
+        /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
         internal const float LAND_HOLD = 0.45f;
 
-        /// <summary>How long SOFT_LAND is held after a fall of the middle band, in seconds (Second Life: about 1.16 s, card 39: 1.16 s in all six drops at 8 and 12 m, 1.13 s with a key held).</summary>
+        /// <summary>How long SOFT_LAND is held after a fall of the middle band, in seconds (Second Life: about 1.16 s: 1.16 s in all six drops at 8 and 12 m, 1.13 s with a key held).</summary>
         internal const float SOFT_LAND_HOLD = 1.16f;
 
         /// <summary>
-        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb does not end with it (it ends with Landing, <see cref="CLIMB_ENDING_ANIMATION"/>, owner card 40).
+        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, with a key held or not). The climb does not end with it (it ends with Landing, <see cref="CLIMB_ENDING_ANIMATION"/>).
         /// </summary>
         internal const float STANDUP_HOLD = 2.47f;
 
         /// <summary>
-        /// The fall duration, in seconds, from which SOFT_LAND replaces LAND: the midpoint of the measured gap (Second Life: LAND at a fall of 1.16 s, 6 m; SOFT_LAND at 1.29 s, 8 m; card 39, so 1.16 to 1.29 s, a touchdown
+        /// The fall duration, in seconds, from which SOFT_LAND replaces LAND: the midpoint of the measured gap (Second Life: LAND at a fall of 1.16 s, 6 m; SOFT_LAND at 1.29 s, 8 m; so 1.16 to 1.29 s, a touchdown
         /// speed of 10.4 to 11.6 m/s). A tunable guess inside the gap, not a measured edge.
         /// </summary>
         internal const float SOFT_LAND_FALL = 1.2f;
 
         /// <summary>
-        /// The fall duration, in seconds, from which STANDUP replaces SOFT_LAND: the midpoint of the measured gap (Second Life: SOFT_LAND at a fall of 1.60 s, 12 m; STANDUP at 1.84 s, 16 m; card 39, so 1.60 to 1.84 s, a
+        /// The fall duration, in seconds, from which STANDUP replaces SOFT_LAND: the midpoint of the measured gap (Second Life: SOFT_LAND at a fall of 1.60 s, 12 m; STANDUP at 1.84 s, 16 m; so 1.60 to 1.84 s, a
         /// touchdown speed of 14.7 to 16.9 m/s). A tunable guess inside the gap, not a measured edge.
         /// </summary>
         internal const float STANDUP_FALL = 1.7f;
 
         /// <summary>
-        /// The shortest fall, in seconds, that plays a landing animation. Not measured: the shortest drop on card 39 fell 0.31 s (0.5 m) and played LAND, so this is set just under it; a shorter FALLDOWN is an
+        /// The shortest fall, in seconds, that plays a landing animation. Not measured: the shortest drop measured fell 0.31 s (0.5 m) and played LAND, so this is set just under it; a shorter FALLDOWN is an
         /// avatar that lost the ground for a few steps over a bump or down a slope, which stands (the rule the 1 s of the old LAND test also served).
         /// </summary>
         internal const float LAND_MIN_FALL = 0.25f;
 
         /// <summary>
-        /// The landing animation after a fall that lasted <paramref name="fallTicks"/> (brief 115, Second Life's measured table, card 39): LAND below <see cref="SOFT_LAND_FALL"/>, SOFT_LAND below
+        /// The landing animation after a fall that lasted <paramref name="fallTicks"/> (Second Life's measured table): LAND below <see cref="SOFT_LAND_FALL"/>, SOFT_LAND below
         /// <see cref="STANDUP_FALL"/>, STANDUP from there; null for a fall under <see cref="LAND_MIN_FALL"/> (no landing). <paramref name="hold"/> is how long the animation is held, in seconds.
         /// </summary>
         internal static string LandingAfterFall(long fallTicks, out float hold)
@@ -3489,6 +3957,34 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Ends the states that last for a time without a key or a collision to end them, once a frame (from <see cref="Update"/>): <see cref="UpdateMovementAnimations"/> runs only on a change of the movement
+        /// keys, on a collision, on an auto-walk and for a bot, so a hold that runs out in the air (Taking Off: the avatar lifts off the ground it collided with, and the flags stay the same for as long as it hovers) or
+        /// a wait that is over (Striding: <see cref="STRIDE_WAIT"/>, and the end of a stride when the avatar is free of what held it) would otherwise last until the next one. The timed holds of the landing animations
+        /// (m_animPersistUntil) are not here: they end where they always have, with the avatar's next collision or key.
+        /// </summary>
+        private void UpdateTimedMovementAnimations()
+        {
+            long now = AnimationClock();
+            bool due = false;
+
+            long takeoff = m_takeoffUntil;
+            if (takeoff != 0 && now >= takeoff)
+            {
+                // the compare keeps a take-off a viewer's thread began since the read (HandleAgentUpdate sets it)
+                if (Interlocked.CompareExchange(ref m_takeoffUntil, 0, takeoff) == takeoff)
+                    due = true;
+            }
+
+            // the stride is read here too: a perch may begin (a rim slid onto, an avatar that walks under) with no collision event and no key change, and end the same way
+            TrackStride();
+            if (StrideDue() != (m_movementAnimation == "STRIDE"))
+                due = true;   // the stride is due and not on, or on and no longer due: UpdateMovementAnimations says which state it is
+
+            if (due)
+                UpdateMovementAnimations();
+        }
+
+        /// <summary>
         /// Update the movement animation of this avatar according to its current state
         /// </summary>
         public void UpdateMovementAnimations()
@@ -3496,6 +3992,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (IsInTransit)
                 return;
 
+            TrackStride();
             string movementAnimation;
             JoltCharacter arrived = PhysicsActor;
             if (arrived != null && arrived.TakeClimbArrival())
@@ -3527,7 +4024,7 @@ namespace Halcyon.Region.Framework.Scenes
             TrySetMovementAnimation(movementAnimation);
         }
 
-        /// <summary>The share of the movement vector's direction that is up above which the jump key is taken to be down (the old rule: 2 of the walk's 3.84 m/s, 0.52).</summary>
+        /// <summary>The share of the movement vector's direction that is up above which the jump key is taken to be down (2 of the walk's 3.84 m/s, 0.52).</summary>
         private const float JUMP_KEY_SHARE = 2.0f / 3.84f;
 
         /// <summary>The last usable heading (a unit vector in the horizontal plane): kept when a rotation says none.</summary>
@@ -3537,7 +4034,7 @@ namespace Halcyon.Region.Framework.Scenes
         private const float HEADING_AXIS_MIN = 1e-3f;
 
         /// <summary>
-        /// The heading of a body rotation: the unit vector in the horizontal plane that the avatar faces, from the yaw alone (brief 112: the pitch and roll of the viewer's rotation, its camera's up and down,
+        /// The heading of a body rotation: the unit vector in the horizontal plane that the avatar faces, from the yaw alone (the pitch and roll of the viewer's rotation, its camera's up and down,
         /// steer no movement). The forward axis projected on the plane gives it; when the body points almost straight up or down that axis is no source (it is a point), and the left axis, which the pitch does
         /// not move, projected and turned a quarter, gives it; a rotation that gives neither (zero, not a number) keeps the last heading.
         /// </summary>
@@ -3655,7 +4152,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The animation that ends a climb (ADR physics/0009 section 6, amended 2026-11-30, the owner's decision after card 40): the viewer's built-in "Landing", the animation a short fall plays. Second Life's check found
+        /// The animation that ends a climb (ADR physics/0009 section 6, as amended): the viewer's built-in "Landing", the animation a short fall plays. Second Life's check found
         /// that "Standing Up" is the long-fall animation, and the owner chose Landing for the climb instead. One place for the ending with <see cref="CLIMB_ENDING_HOLD"/>; a first-party climb animation replaces it in 10.x.
         /// </summary>
         internal const string CLIMB_ENDING_ANIMATION = "LAND";
@@ -3743,7 +4240,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// runs at twice that), flying the constant 15.36 m/s, both times a bot's speed modifier as the old walk was; a jump is a take-off speed of sqrt(2 g x 0.5 L) of its own, asked for when the key is down
         /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground. The direction is the heading of the rotation (its yaw alone: the pitch and roll of a viewer's
         /// camera steer nothing, as in Second Life) for the horizontal keys, and the world's vertical for the up and down keys; the jump key is the share of the vector's own up part.
-        /// The one exception (owner card 38) is <paramref name="followLook"/>, set for a flight in mouselook with a movement key down: the forward and back keys then go along the look direction (the heading turned up
+        /// The one exception is <paramref name="followLook"/>, set for a flight in mouselook with a movement key down: the forward and back keys then go along the look direction (the heading turned up
         /// or down by the body's pitch, <see cref="LookPitch"/>), the strafe keys stay horizontal and the up and down keys stay the world's vertical, all normalised to the flight speed, so a pitch adds no speed.
         /// </summary>
         public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed, bool followLook = false)
@@ -3788,7 +4285,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="followLook">A flight in mouselook with a movement key down: the forward and back keys follow the look direction, the pitch included (see <see cref="GaitTarget"/>). Never for an autopilot's control.</param>
         public void AddNewMovement(Vector3 vec, Quaternion rotation, bool followLook = false)
         {
-            if (m_isChildAgent)
+            if (m_isChildAgent && m_provisional == null)
             {
                 m_log.Debug("[SCENE PRESENCE]: AddNewMovement: child agent");
                 return;
@@ -3807,7 +4304,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_jumpKeyEdgeWhileScriptMoved = false;
             if (pa != null && jumpSpeed > 0f)
             {
-                // brief 113: the jump key's edge at a ledge is a climb when everything the presence checks allows it, and the jump of brief 112 everywhere else (the character says which, as it knows what it faces)
+                // The jump key's edge at a ledge is a climb when everything the presence checks allows it, and the plain jump everywhere else (the character says which, as it knows what it faces)
                 bool climb = keyEdge && MayClimb(pa, HeadingOf(rotation), scriptMoved);
                 // The land and the region's edge were tested at this place, now: the character gives the request up as the jump if the avatar is put somewhere else before it resolves it (a teleport, a relocation)
                 pa.JumpOrClimb(jumpSpeed, HeadingOf(rotation), climb, pa.Position);
@@ -3831,11 +4328,22 @@ namespace Halcyon.Region.Framework.Scenes
 
         public override void Update()
         {
+            if (!m_isChildAgent)
+                RefreshPrivacy();   // the zone, once a frame (ADR 0049 point 1): from the position, the line and the land as they are now
+
             if (m_sceneView != null)
                 m_sceneView.SendPrimUpdates();
 
+            if (m_held != null)
+            {
+                // No border crossing and no parcel or module updates for a held avatar (ADR 0048 point 3): its time is watched, and standing it is kept inside the region.
+                UpdateHeld();
+                return;
+            }
+
             if ((!IsChildAgent) && !(IsInTransit))
             {
+                UpdateTimedMovementAnimations();
                 UpdateAutoWalk();
 
                 if (m_movementflag != 0) // scripted movement (?)
@@ -3853,6 +4361,15 @@ namespace Halcyon.Region.Framework.Scenes
                 CheckForBorderCrossing();
                 CheckForSignificantMovement(); // sends update to the modules.
             }
+            else if (m_provisional != null)
+            {
+                // No border crossing and no parcel or module updates for an avatar the viewer has not arrived with (ADR 0045 point 2): it is kept inside the region, and removed if its viewer does not come.
+                UpdateProvisional();
+            }
+            else if (m_arrivalWatch != null)
+            {
+                UpdateArrivalWatch();   // an acknowledged crossing that runs no avatar here: the same time-out
+            }
         }
 
 #endregion
@@ -3865,6 +4382,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="remoteClient"></param>
         public void SendTerseUpdateToClient(ScenePresence presence)
         {
+            if (m_isChildAgent)
+                return;   // a child's viewer is in another region, or none is attached yet (a provisional avatar): the viewers are told of the avatar from its root
+
             // If the client is inactive, it's getting its updates from another
             // server.
             if (!presence.ControllingClient.IsActive)
@@ -3890,7 +4410,7 @@ namespace Halcyon.Region.Framework.Scenes
             vParentID = (parent == null) ? 0 : parent.LocalId;  // parent localID to send to viewer
             vPos = pos;     // viewer position of avatar relative to root prim
             // viewer rotation of avatar relative to root prim. A standing avatar is sent upright, its yaw alone: the viewer builds an upright body from the yaw, and a rotation with the pitch of its own third-person
-            // frame, sent back, starts the Standing Up landing motion tilted (owner card 37, check 64). In mouselook it is the yaw plus the look pitch, as Second Life reports it (check 112). A seated avatar's is the seat's, below.
+            // frame, sent back, starts the Standing Up landing motion tilted. In mouselook it is the yaw plus the look pitch, as Second Life reports it. A seated avatar's is the seat's, below.
             vRot = (parent == null) ? ReportedRotationOf(rot) : rot;
 
             SceneObjectPart part = parent;
@@ -3965,6 +4485,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void SendTerseUpdateToAllClients()
         {
+            if (m_isChildAgent)
+                return;   // the viewers are told nothing of an avatar that has no root here yet (ADR 0045 point 2)
+
+            RefreshPrivacy();   // no update leaves with a position whose zone was not looked at (ADR 0049 point 1)
+
             m_perfMonMS = Environment.TickCount;
 
             m_scene.Broadcast(SendTerseUpdateToClient);
@@ -4017,10 +4542,11 @@ namespace Halcyon.Region.Framework.Scenes
             m_scene.StatsReporter.AddAgentTime(Environment.TickCount - m_perfMonMS);
         }
 
-        public static void CollectCoarseLocations(Scene scene, out List<Vector3> CoarseLocations, out List<UUID> AvatarUUIDs)
+        public static void CollectCoarseLocations(Scene scene, out List<Vector3> CoarseLocations, out List<UUID> AvatarUUIDs, out List<UUID> Zones)
         {
             CoarseLocations = new List<Vector3>();
             AvatarUUIDs = new List<UUID>();
+            Zones = new List<UUID>();   // the privacy zone of each (ADR 0049 point 2): a viewer is sent the entries of the avatars it may see
             lock (scene.SyncRoot)
             {
                 List<ScenePresence> avatars = scene.GetAvatars();
@@ -4038,6 +4564,7 @@ namespace Halcyon.Region.Framework.Scenes
                         CoarseLocations.Add(avatar.AbsolutePosition);
                     }
                     AvatarUUIDs.Add(avatar.UUID);
+                    Zones.Add(avatar.Privacy.Zone);   // looked at before the lock (Scene.UpdateCoarseLocations)
                 }
             }
         }
@@ -4108,6 +4635,9 @@ namespace Halcyon.Region.Framework.Scenes
         {
             //m_log.WarnFormat("[SP]: Sending avatar appearance for {0} to {1}. Face[0]: {2}, Owner: {3}", this.Name, avatar.Name,
             //    m_appearance.Texture.FaceTextures[0] != null ? m_appearance.Texture.FaceTextures[0].TextureID.ToString() : "null", m_appearance.Owner);
+
+            if (!ParcelPrivacy.MaySee(otherAvatar, this))
+                return;   // a viewer that may not see the avatar is not told how it looks (ADR 0049 point 2)
 
             float hover = (this.AgentPrefs != null) ? (float)this.AgentPrefs.HoverHeight : 0.0f;
             otherAvatar.ControllingClient.SendAppearance(m_appearance, new Vector3(0.0f, 0.0f, (float)hover));
@@ -4278,8 +4808,14 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
 //            m_log.WarnFormat("[SCENE PRESENCE]: Sending anim pack to {0}.", this.Name);
+            RefreshPrivacy();
             m_scene.Broadcast(
-                delegate(IClientAPI client) { client.SendAnimations(animations, seqs, m_controllingClient.AgentId, objectIDs); });
+                delegate(ScenePresence observer)
+                {
+                    // only to the viewers that may see the avatar (ADR 0049 point 2)
+                    if (ParcelPrivacy.MaySee(observer, this))
+                        observer.ControllingClient.SendAnimations(animations, seqs, m_controllingClient.AgentId, objectIDs);
+                });
         }
 
         public void SendAnimPackToClient(IClientAPI client)
@@ -4384,6 +4920,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             AgentPosition agentpos = new AgentPosition();
             agentpos.CopyFrom(cadu);
+            if (!m_isChildAgent)
+                agentpos.ParcelPrivacy = Privacy.ToReport();   // the zone this avatar is in and its parcel's avatar sound options: the neighbours hold it for its child agents (ADR 0049 point 6)
 
             m_scene.SendOutChildAgentUpdates(agentpos, this);
         }
@@ -4428,11 +4966,13 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 if (IsInTransit)
                     return;
+                if (RideAlongInProgress != null)
+                    return;   // its ride's crossing carries it (ADR 0050 point 8): a ride-along holds the lock as any transit does
                 if (m_posInfo.Parent != null)
                     return;   // let the prim we're sitting on drag the presence across
 
                 // The position as the physics has it, like the velocity: the scene's copy is made after this check (CheckForSignificantMovement), so it is a heartbeat old,
-                // and a crossing read from it starts a heartbeat late (docs/legacy-comparison.md, "Diagnosed").
+                // and a crossing read from it starts a heartbeat late (found by measuring crossings against an earlier release).
                 Vector3 vel = Velocity;
                 JoltCharacter pa = PhysicsActor;
                 pos = (pa != null) ? pa.Position : m_posInfo.Position;
@@ -4462,7 +5002,50 @@ namespace Halcyon.Region.Framework.Scenes
             ulong neighborHandle = 0;
             SimpleRegionInfo neighborInfo = null;
 
+            // A rider that its ride carries over the line, within the reach and where the neighbour's copy lets it be, starts no crossing of its own: the ride's crossing takes it (ADR 0050 points 5 and 8). Any of the
+            // three ending (the ride, the reach, the permission) starts it, in this heartbeat, as for any avatar: the region entered answers it as a walker.
+            UpdateRide();
+            WarmAccessFacts();
+            if (m_ride != null && !Util.IsValidRegionXY(pos2) && MayStayOutside(pos2) && MayStayOutside(pos))
+                return;
+
             // Checks if where it's headed exists a region
+            neighbor = FindNeighbourAcrossBorder(pos2, ref fix, ref neighborHandle, ref neighborInfo);
+
+            // Makes sure avatar does not end up outside region
+            if (PhysicsActor != null)
+            {
+                if (neighbor < 0)
+                {
+                    AbsolutePosition = new Vector3(
+                                                    pos.X + 3 * fix[0],
+                                                    pos.Y + 3 * fix[1],
+                                                    pos.Z);
+                    PhysicsActor.ClearCarriedVelocity();     // bounced back from an edge with no neighbour: as a teleport
+                }
+            }
+
+            // Makes sure avatar does not end up outside region
+            if (PhysicsActor != null)
+            {
+                if (neighbor > 0)
+                {
+                    pos2 = pos2.WithX(pos2.X + fix[0]);
+                    pos2 = pos2.WithY(pos2.Y + fix[1]);
+
+                    Interlocked.Increment(ref m_crossingsStartedByPosition);
+                    CrossToNewRegion(neighborHandle, neighborInfo, pos2);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Where a position the avatar is headed to lies in relation to this region: 0 when it is inside, the direction (<see cref="Cardinals"/>) of the neighbour when it is outside and there is a region there, and
+        /// the same direction negated when it is outside and there is none (<c>HaveNeighbor</c>). Shared by the root's crossing (<see cref="CheckForBorderCrossing"/>) and the held avatar on foot's (ADR 0048 point 12).
+        /// </summary>
+        private int FindNeighbourAcrossBorder(Vector3 pos2, ref float[] fix, ref ulong neighborHandle, ref SimpleRegionInfo neighborInfo)
+        {
+            int neighbor = 0;
             if (pos2.X < 0)
             {
                 if (pos2.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
@@ -4490,36 +5073,13 @@ namespace Halcyon.Region.Framework.Scenes
                 neighbor = HaveNeighbor(Cardinals.N, ref fix, ref neighborHandle, ref neighborInfo);
             }
 
-            // Makes sure avatar does not end up outside region
-            if (PhysicsActor != null)
-            {
-                if (neighbor < 0)
-                {
-                    AbsolutePosition = new Vector3(
-                                                    pos.X + 3 * fix[0],
-                                                    pos.Y + 3 * fix[1],
-                                                    pos.Z);
-                    PhysicsActor.ClearCarriedVelocity();     // bounced back from an edge with no neighbour: as a teleport
-                }
-            }
-
-            // Makes sure avatar does not end up outside region
-            if (PhysicsActor != null)
-            {
-                if (neighbor > 0)
-                {
-                    pos2 = pos2.WithX(pos2.X + fix[0]);
-                    pos2 = pos2.WithY(pos2.Y + fix[1]);
-
-                    CrossToNewRegion(neighborHandle, neighborInfo, pos2);
-                }
-            }
+            return neighbor;
         }
 
         protected int HaveNeighbor(Cardinals car, ref float[] fix, ref ulong neighborHandle, ref SimpleRegionInfo neighborInfo)
         {
-            uint neighbourx = m_regionInfo.RegionLocX;
-            uint neighboury = m_regionInfo.RegionLocY;
+            uint neighbourx = m_scene.RegionInfo.RegionLocX;   // the scene's own record: the presence of a child (a provisional avatar's) has not been given its region's
+            uint neighboury = m_scene.RegionInfo.RegionLocY;
 
             float fixX = 0;
             float fixY = 0;
@@ -4554,8 +5114,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (neighborInfo == null)
             {
 
-                fix[0] = (float)(int)(m_regionInfo.RegionLocX - neighbourx);
-                fix[1] = (float)(int)(m_regionInfo.RegionLocY - neighboury);
+                fix[0] = (float)(int)(m_scene.RegionInfo.RegionLocX - neighbourx);
+                fix[1] = (float)(int)(m_scene.RegionInfo.RegionLocY - neighboury);
                 
                 return dir * (-1);
             }
@@ -4651,12 +5211,33 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         private ulong _childAgentUpdateTime = 0;
+        private float m_crossingSuspendedMilliseconds;
+
+        /// <summary>The clock (milliseconds) the time since a child agent update was received is read from; tests set a fixed one.</summary>
+        internal Func<ulong> CrossingClock = Util.GetLongTickCount;
+
         public void ChildAgentDataUpdate2(AgentData cAgentData)
         {
             if (!IsChildAgent)
                 return;
 
             _childAgentUpdateTime = cAgentData.AgentDataCreatedOn;
+            if ((cAgentData.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0)
+            {
+                // A new crossing or teleport of the avatar to this region: what it passed on earlier is over. The pointer is kept aside, for a hold that this update leads to and that is then cancelled (ScenePresence.Held.cs).
+                lock (m_posInfo)
+                {
+                    bool wasPassedOn = m_passedOn;
+                    m_passedOn = false;
+                    ForwardPointer removed = m_scene.ForwardPointers.Remove(UUID);
+                    if (removed != null || wasPassedOn)
+                    {
+                        m_forgottenPointer = removed;
+                        m_forgottenPassedOn = wasPassedOn || removed != null;
+                    }
+                }
+            }
+            m_crossingSuspendedMilliseconds = (cAgentData.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 ? cAgentData.SuspendedMilliseconds : 0f;
             CopyFrom(cAgentData);
         }
 
@@ -4680,11 +5261,16 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.Error("[SCENE PRESENCE]: ChildAgentPositionUpdate is NOT child agent - refused.");
                 return;
             }
+            // The zone the root region says its avatar is in (ADR 0049 point 6): none is the open zone, as an update of a region of the previous minor says.
+            PrivacyRecord reported = PrivacyRecord.FromReport(cAgentData.ParcelPrivacy);
             if (IsInTransit)
             {
+                ReportPrivacy(reported);   // the region entered may tell it before this region has ended its part of the crossing, and tells it once
                 m_log.Info("[SCENE PRESENCE]: ChildAgentPositionUpdate while in transit - ignored.");
                 return;
             }
+
+            bool seated = false;
             if (cAgentData.Position != NO_POSITION) // if valid, use it.
             {
                 lock (m_posInfo)
@@ -4695,14 +5281,21 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         m_log.InfoFormat("[SCENE PRESENCE]: ChildAgentPositionUpdate move to {0} refused for agent already sitting at {1}.",
                                         cAgentData.Position.ToString(), cAgentData.Position.ToString());
-                        return;
+                        seated = true;
                     }
-                    AbsolutePosition = new Vector3(cAgentData.Position.X + shiftx, cAgentData.Position.Y + shifty, cAgentData.Position.Z);
+                    else
+                        AbsolutePosition = new Vector3(cAgentData.Position.X + shiftx, cAgentData.Position.Y + shifty, cAgentData.Position.Z);
                 }
+            }
+            if (seated)
+            {
+                ReportPrivacy(reported);   // outside the position's lock: it sends to viewers
+                return;
             }
 
             // Do this after updating the position!
             m_DrawDistance = cAgentData.Far;    // update the SP draw distance *before* checking culling
+            ReportPrivacy(reported);    // a change of zone is applied at once, from where the avatar is now: this region shows the viewer what its zone allows from this moment
             if (m_sceneView != null && m_sceneView.UseCulling)
             {
                 //Check for things that may have just entered the draw distance of the user
@@ -4756,6 +5349,20 @@ namespace Halcyon.Region.Framework.Scenes
                 cAgent.ControlFlags = m_AgentControlFlags;
                 cAgent.AlwaysRun = m_setAlwaysRun;
 
+                // An avatar in transit has been given no update to apply, but the viewer went on sending: the freshest of what it said goes in the update (ADR 0045 point 3).
+                ControlsSnapshot kept = TakeKeptControlsForUpdate();
+                if (kept != null)
+                {
+                    cAgent.HeadRotation = kept.HeadRotation;
+                    cAgent.BodyRotation = kept.BodyRotation;
+                    cAgent.ControlFlags = kept.ControlFlags;
+                    cAgent.Center = kept.CameraCenter;
+                    cAgent.AtAxis = kept.CameraAtAxis;
+                    cAgent.LeftAxis = kept.CameraLeftAxis;
+                    cAgent.UpAxis = kept.CameraUpAxis;
+                    cAgent.Far = kept.Far;
+                }
+
                 if (m_posInfo.Parent != null)
                 {
                     cAgent.SatOnPrimOffset = m_posInfo.Position;
@@ -4772,6 +5379,8 @@ namespace Halcyon.Region.Framework.Scenes
                 cAgent.PresenceFlags |= (ulong)PresenceFlags.LimitNeighbors;
             if (ControllingClient.DebugCrossings)
                 cAgent.PresenceFlags |= (ulong)PresenceFlags.DebugCrossings;
+            if (m_seatedByScript && cAgent.SatOnPrim != UUID.Zero)
+                cAgent.PresenceFlags |= (ulong)PresenceFlags.SeatedByScript;   // optional: a region of 10.0.x ignores the bit (ADR scripting/0008 point 9)
             if (m_scene.Permissions.IsGod(cAgent.AgentID))
                 cAgent.GodLevel = (byte)m_godlevel;
             else 
@@ -4786,6 +5395,7 @@ namespace Halcyon.Region.Framework.Scenes
                 cAgent.Anims = m_animations.ToArray();
             }
             catch { }
+            cAgent.AnimationOverrides = m_animationOverrides.ToArray();   // null with none: the message has no field
 
             List<RemotePresenceInfo> presInfo 
                 = new List<RemotePresenceInfo>(m_remotePresences.GetRemotePresenceList().Select((AvatarRemotePresence pres) => { return pres.PresenceInfo; }));
@@ -4800,7 +5410,18 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 cAgent.ConstantForces = pa.ConstantForce;
                 cAgent.ConstantForcesAreLocal = pa.ConstantForceIsLocal;
+
+                // What its controls do not give it crosses too (ADR 0050 point 9). Zero is not written, and a region of the previous minor ignores it.
+                if (cAgent.SatOnPrim == UUID.Zero)
+                {
+                    cAgent.OwnVelocity = pa.CrossingOwnVelocity;
+                    cAgent.FloorVelocity = pa.CrossingFloorVelocity;
+                    FillRide(cAgent);   // the link set it stands on and where on it (ADR 0050 point 2): nothing when it rides nothing
+                }
             }
+
+            // The health it has and the invulnerability it has left cross with it (ADR scripting/0010 points 3 and 17)
+            FillHealth(cAgent);
 
             //group data
             List<AgentGroupData> groupPowers = m_controllingClient.GetAllGroupPowers();
@@ -4861,12 +5482,17 @@ namespace Halcyon.Region.Framework.Scenes
 
             lock(m_posInfo)
             {
+                // The update is the word on this avatar's seating: a mark left from an earlier ride (a hold that was cancelled or passed on) is not part of it, whichever branch follows.
+                ClearSeatMark();
+
                 // Now handle position info first, and other quick fields inside the lock
                 if (satOnPart != null)
                 {
+                    m_arrivalRide = UUID.Zero;   // a seated avatar rides what it sits on: seated riders keep today's rules
                     m_requestedSitTargetID = satOnPart.LocalId;
                     m_requestedSitTargetUUID = cAgent.SatOnPrim;
                     m_requestedSitTargetOffset = cAgent.SatOnPrimOffset;
+                    m_arrivingSeatedByScript = (cAgent.PresenceFlags & (ulong)PresenceFlags.SeatedByScript) != 0;   // restored when the avatar is seated again (ContinueSitAsRootAgent)
 
                     if (cAgent.Anims == null || cAgent.Anims.Length == 0)
                     {
@@ -4880,7 +5506,10 @@ namespace Halcyon.Region.Framework.Scenes
                     cAgent.SatOnGroup = UUID.Zero;
                     m_requestedSitTargetID = 0;
                     m_requestedSitTargetUUID = UUID.Zero;
+                    m_arrivingSeatedByScript = false;
                     m_posInfo.Set(cAgent.Position, null, Vector3.Zero);
+                    m_arrivalRide = cAgent.StandingOnGroup;   // put on at the provisional root (BeginProvisionalRoot), if it is there
+                    m_arrivalPlace = cAgent.StandingOffset;
                 }
 
                 // Velocity = Vector3.Zero;
@@ -4903,6 +5532,8 @@ namespace Halcyon.Region.Framework.Scenes
 
                 m_restoredConstantForce = cAgent.ConstantForces;
                 m_restoredConstantForceIsLocal = cAgent.ConstantForcesAreLocal;
+                m_restoredOwnVelocity = cAgent.OwnVelocity;
+                m_restoredFloorVelocity = cAgent.FloorVelocity;
             }
             if ((cAgent.Throttles != null) && cAgent.Throttles.Length > 0)
                 ControllingClient.SetChildAgentThrottle(cAgent.Throttles);
@@ -4911,7 +5542,7 @@ namespace Halcyon.Region.Framework.Scenes
             ControllingClient.NeighborsRange = ((cAgent.PresenceFlags & (ulong)PresenceFlags.LimitNeighbors) != 0) ? 1U : 2U;
 
             // The god level in the message is the sender's word: it is kept only for an account the permissions module says is a god, and only up to the level the user server has for it.
-            // An account the user server cannot produce is no god (handoff brief 64 stage b, item 2).
+            // An account the user server cannot produce is no god.
             if (m_scene.Permissions.IsGod(cAgent.AgentID))
             {
                 UserProfileData godProfile = m_scene.CommsManager.UserService.GetUserProfile(cAgent.AgentID);
@@ -4928,9 +5559,11 @@ namespace Halcyon.Region.Framework.Scenes
                 m_animations.FromArray(cAgent.Anims);
             }
             catch {  }
+            // A region of the previous minor sends none: the avatar then has none here (ADR 0047).
+            m_animationOverrides.Restore(cAgent.AnimationOverrides);
 
             // The group powers in the message are the sender's word and are never applied: this region's own groups service gave the client its table (when it connected). The active group the
-            // message names is taken only when the avatar is a member, with the powers the service gave; an avatar who joined a moment ago is found by one re-read (handoff brief 64 stage b, item 2).
+            // message names is taken only when the avatar is a member, with the powers the service gave; an avatar who joined a moment ago is found by one re-read.
             if (cAgent.ActiveGroupID != UUID.Zero)
             {
                 ulong? powers = m_controllingClient.GetGroupPowersOrNull(cAgent.ActiveGroupID);
@@ -4963,6 +5596,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (cAgent.SerializedAttachments != null)
                 m_attachmentsReceivedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             m_locomotionFlags = cAgent.LocomotionFlags;
+            ApplyHealth(cAgent);
 
             if (cAgent.RemoteAgents != null && !IsBot)
             {
@@ -5026,7 +5660,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Adds a physical representation of the avatar to the Physics plugin
         /// </summary>
-        public void AddToPhysicalScene(bool isFlying)
+        public void AddToPhysicalScene(bool isFlying, JoltPrim rideOn = null)
         {
             if (PhysicsActor != null)
             {
@@ -5041,14 +5675,15 @@ namespace Halcyon.Region.Framework.Scenes
                 new LibreMetaverse.Vector3(AbsolutePosition.X, AbsolutePosition.Y,
                                     AbsolutePosition.Z);
             LibreMetaverse.Quaternion pRot = Rotation;
+            TakeArrivalVelocity(Velocity, out Vector3 command, out Vector3 ownVelocity, out Vector3 floorVelocity);
             JoltCharacter pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
                                                 new Vector3(0, 0, m_avHeight), isFlying,
-                                                Velocity, AvatarMass, AvatarHipHeight);
+                                                command, AvatarMass, AvatarHipHeight, ownVelocity, floorVelocity, rideOn);
 
             PhysicsActor = pa;
 
             // The run state lives on the presence (it travels in AgentData.AlwaysRun, and a SetAlwaysRun can arrive before there is a character):
-            // a new character is told it, or an avatar that ran drops to walking speed at a region border (brief 63a2).
+            // a new character is told it, or an avatar that ran drops to walking speed at a region border.
             pa.SetAlwaysRun = m_setAlwaysRun;
             pa.GroundSitHeld = m_sittingGround;
 
@@ -5068,6 +5703,42 @@ namespace Halcyon.Region.Framework.Scenes
 
         void m_physicsActor_OnPositionUpdate()
         {
+        }
+
+        /// <summary>
+        /// What the character of an avatar that arrives from another region is made with (ADR 0050 point 9): the command of its controls, its own velocity and the floor's share of it. The command is the whole velocity less
+        /// what is its own: field 6 of the message holds the avatar's velocity as the sender's character reported it, which has all of its own velocity in it (the speed of a floor under its feet too: the report adds what the
+        /// floor's carry moved it by). An update with no own velocity (the previous minor, an avatar with none) gives today's seed: the whole velocity is the command. What the update carried is taken once.
+        /// </summary>
+        private void TakeArrivalVelocity(Vector3 whole, out Vector3 command, out Vector3 own, out Vector3 floor)
+        {
+            own = m_restoredOwnVelocity;
+            floor = m_restoredFloorVelocity;
+            m_restoredOwnVelocity = Vector3.Zero;
+            m_restoredFloorVelocity = Vector3.Zero;
+
+            command = whole;
+            if (own == Vector3.Zero)
+            {
+                floor = Vector3.Zero;
+                return;
+            }
+
+            command = whole - own;
+
+            if (m_ride != null)
+            {
+                // An avatar put on its ride (ADR 0050 point 6): the deck gives its speed each step, and the own velocity the sender reported has that speed in it (the floor's share); seeded as it is the floor would be counted twice.
+                // What is left is the avatar's own on the deck, and nothing is taken from a floor.
+                own = own - floor.WithZ(0f);
+                floor = Vector3.Zero;
+            }
+
+            // What is left of a component that is the controls' is what the controls gave; a few centimetres a second is the reported velocity's own noise (the character does not report less than 0.05 m/s of shortfall).
+            const float Noise = 0.05f;
+            if (Math.Abs(command.X) < Noise) command = command.WithX(0f);
+            if (Math.Abs(command.Y) < Noise) command = command.WithY(0f);
+            if (Math.Abs(command.Z) < Noise) command = command.WithZ(0f);
         }
 
         /// <summary>
@@ -5123,6 +5794,13 @@ namespace Halcyon.Region.Framework.Scenes
         // Event called by the physics plugin to tell the avatar about a collision.
         private void PhysicsCollisionUpdate(EventArgs e)
         {
+            ForwardCollisionUpdate(e);
+            UpdateMovementAnimations();
+        }
+
+        /// <summary>Hands a collision of the avatar to its attachments, and to the groups registered for its collisions, and works out the impact of a prim on it; what <see cref="PhysicsCollisionUpdate"/> does before the animations.</summary>
+        internal void ForwardCollisionUpdate(EventArgs e)
+        {
             CollisionEventUpdate collisionData = (CollisionEventUpdate)e;
 
             List<SceneObjectGroup> attList = this.GetAttachments();
@@ -5135,14 +5813,14 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (part != null)
                     {
-                        HandleDamage(part);
+                        HandleImpact(part);
                     }
                     
                     foreach (SceneObjectGroup group in attList)
                     {
                         if (group.WantsCollisionEvents)
                         {
-                            group.RootPart.PhysicsCollision(e);
+                            group.RootPart.PhysicsCollisionForwarded(e);
                         }
                     }
                     
@@ -5157,7 +5835,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         if (group.WantsCollisionEvents)
                         {
-                            group.RootPart.PhysicsCollision(e);
+                            group.RootPart.PhysicsCollisionForwarded(e);
                         }
                     }
                     break;
@@ -5169,66 +5847,11 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         if (group.WantsRepeatingCollisionEvents)
                         {
-                            group.RootPart.PhysicsCollision(e);
+                            group.RootPart.PhysicsCollisionForwarded(e);
                         }
                     }
                     break;
             }
-
-            UpdateMovementAnimations();
-        }
-
-        private void HandleDamage(SceneObjectPart part)
-        {
-            float starthealth = m_health;
-            uint killerObj = 0;
-
-            if (!m_invulnerable)
-            {
-                m_health -= CalculateDamage(part);
-
-                if (m_health <= 0)
-                {
-                    killerObj = part.LocalId;
-                }
-
-                if (starthealth != m_health)
-                {
-                    //we can not fire TriggerAvatarKill from this thread because we're 
-                    //inside the physics thread and some of the actions that need to 
-                    //happen for an avatar kill are physics related. This will cause 
-                    //the physics thread to wait on itself
-                    Util.FireAndForget(delegate(object o)
-                    {
-                        ControllingClient.SendHealth(m_health);
-
-                        if (m_health <= 0)
-                        {
-                            m_scene.EventManager.TriggerAvatarKill(killerObj, this);
-                        }
-                    });
-                }
-            }
-        }
-
-        private float CalculateDamage(SceneObjectPart part)
-        {
-            //sort of a guesstimate on a reasonable amount of total force for an instant kill
-            const float KILL_FORCE = 3000;
-
-            SceneObjectPart parentPart = part.ParentGroup.RootPart;
-            JoltPrim grpActor = parentPart.PhysActor;
-
-            if (grpActor != null)
-            {
-                float force = Vector3.Mag(grpActor.Velocity) * grpActor.Mass;
-                float damage = (force / KILL_FORCE) * 100;
-
-                if (damage < 1.0f) return 0;
-                else return damage;
-            }
-
-            return 0.0f;
         }
 
         public void Close()
@@ -5255,6 +5878,12 @@ namespace Halcyon.Region.Framework.Scenes
                 m_attachments.Clear();
             }
             
+            m_provisional = null;
+            m_arrivalWatch = null;
+            m_held = null;
+            m_parkedClient = null;
+            ReleaseHeldSlotOnce();
+            m_characterIsProvisional = false;
             RemoveFromPhysicalScene();
 
             if (!IsBot)
@@ -5262,7 +5891,7 @@ namespace Halcyon.Region.Framework.Scenes
             
             m_closed = true;
 
-            ClearSceneView();
+            ClearSceneView(m_localId);
             SceneView.ClearAllTracking();
             m_sceneView = null; // free the reference
             m_controllingClient = null;
@@ -5419,6 +6048,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="presence"></param>
         public void SendFullUpdateForAttachments(ScenePresence presence)
         {
+            if (!ParcelPrivacy.MaySee(presence, this))
+                return;   // an attachment takes its wearer's zone (ADR 0049 point 2)
+
             List<SceneObjectGroup> attachments = GetAttachments();
 
             // Validate
@@ -5450,6 +6082,21 @@ namespace Halcyon.Region.Framework.Scenes
             lock (m_attachments)
             {
                 m_attachments.Clear();
+            }
+        }
+
+        /// <summary>The given attachments, and only those, are deleted from the scene and the presence's list: the old copies a crossing left behind when the avatar has come back with its own.</summary>
+        internal void AttachmentsCrossedToNewRegion(List<SceneObjectGroup> only)
+        {
+            foreach (SceneObjectGroup gobj in only)
+            {
+                m_scene.DeleteSceneObject(gobj, true, true, true);
+            }
+
+            lock (m_attachments)
+            {
+                foreach (SceneObjectGroup gobj in only)
+                    m_attachments.Remove(gobj);
             }
         }
 
@@ -5735,7 +6382,8 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            StandUp(false, true); // SL stands up the user on a forced controls release
+            if (!SeatRefusesToLetGo())   // the controls above are released either way; a seat that holds the avatar keeps it (ADR scripting/0008 point 5)
+                StandUp(false, true); // SL stands up the user on a forced controls release
 
             if (!found) // fail-safe... do *something* when this is called.
                 ControllingClient.SendTakeControls2(-1, false, false, -1, false, true);
@@ -5748,6 +6396,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="agentID"></param>
         public void ResendVehicleControls()
         {
+            // A held avatar's viewer is not attached to be sent it: it is sent at the takeover (ADR 0048 point 4).
+            if (DeferResendVehicleControls())
+                return;
             if (IsChildAgent)
             {
                 m_log.Info("[SCENE PRESENCE]: ResendVehicleControls: Request from child agent - " + this.UUID.ToString());
@@ -5944,13 +6595,16 @@ namespace Halcyon.Region.Framework.Scenes
         static private Dictionary<UUID, ulong> s_needsInitialRez = new Dictionary<UUID, ulong>();
         private List<byte[]> m_serializedAttachmentData;
 
-        /// <summary>For each of <see cref="m_serializedAttachmentData"/>, how long the sender had its scripts stopped when it wrote the update (handoff brief 109), and when this region received it.</summary>
+        /// <summary>For each of <see cref="m_serializedAttachmentData"/>, how long the sender had its scripts stopped when it wrote the update, and when this region received it.</summary>
         private List<double> m_attachmentsStoppedBySender;
         private long m_attachmentsReceivedTimestamp;
         private AgentLocomotionFlags m_locomotionFlags;
 
         /// <summary>When (<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>) this region accepted the child agent update of a crossing into it, 0 if it has not: the viewer's arrival is timed from here (docs/crossings.md).</summary>
         internal long CrossingAcceptedAt;
+
+        /// <summary>The authority epoch this region holds for the avatar and the region it came from (ADR 0045 point 1). Nothing else of the presence reads or writes it.</summary>
+        public AuthorityRecord Authority { get; } = new AuthorityRecord();
         
         static public void SetNeedsInitialAttachmentRez(UUID userId)
         {

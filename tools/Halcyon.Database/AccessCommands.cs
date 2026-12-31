@@ -149,7 +149,7 @@ namespace Halcyon.Database
             foreach (string scope in held.Concat(plan.AlreadyHeld).Distinct(StringComparer.Ordinal))
                 Audit(output, "access.grant", userId, scope, template.Name, "already held");
             foreach (string scope in plan.Skipped)
-                Audit(output, "access.grant", userId, scope, template.Name, "skipped: not a scope an account may hold");
+                Audit(output, "access.grant", userId, scope, template.Name, "skipped: " + AdminScopes.SkipReason(scope));
 
             output.WriteLine("Applied the template {0} to account {1}: {2} granted, {3} already held{4}.", template.Name, userId, granted.Count,
                 held.Concat(plan.AlreadyHeld).Distinct(StringComparer.Ordinal).Count(), plan.Skipped.Count == 0 ? string.Empty : ", " + plan.Skipped.Count + " skipped");
@@ -207,7 +207,7 @@ namespace Halcyon.Database
             IEnumerable<string> affected = removing.Contains(AdminScopes.AuthLogin, StringComparer.Ordinal)
                 ? access.GrantsOf(userId).Select(g => g.Scope).Union(removing, StringComparer.Ordinal)
                 : removing;
-            foreach (string scope in affected.Where(AdminScopes.CanBeHeld).OrderBy(sc => sc, StringComparer.Ordinal))
+            foreach (string scope in affected.Where(AdminScopes.HasLastHolderGuard).OrderBy(sc => sc, StringComparer.Ordinal))
             {
                 if (access.HoldersOf(scope, 0, int.MaxValue / 2).Any(h => h.UserId == userId && h.Counts) && access.CountHolders(scope) == 1)
                     lastOf.Add(scope);

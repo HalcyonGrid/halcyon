@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// An avatar sitting on the ground is held by its physics character (brief 79d, ADR physics/0008 item 6): the presence tells the character when it sits on the ground and when it stands, and a new
+    /// An avatar sitting on the ground is held by its physics character (ADR physics/0008 item 6): the presence tells the character when it sits on the ground and when it stands, and a new
     /// character made for a sitting presence starts held. The physics side is in <c>JoltPrimTests.AvatarOnSlopes</c>.
     /// </summary>
     [TestFixture]

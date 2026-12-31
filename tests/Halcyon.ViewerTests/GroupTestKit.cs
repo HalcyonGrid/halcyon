@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What a test that needs groups shares with <see cref="GroupTests"/> (moved out of that fixture by handoff brief 48 stage 3, for the group-owned task
+    /// What a test that needs groups shares with <see cref="GroupTests"/> (shared with the fixture for the group-owned task
     /// notecard): a resident with a viewer that records what the groups module sends it, a group made and joined the way a resident does it, and a wait that
     /// polls. A test that does not need a second region never names one.
     /// </summary>

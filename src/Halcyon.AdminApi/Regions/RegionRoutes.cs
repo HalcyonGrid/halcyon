@@ -18,8 +18,8 @@ using Halcyon.Framework.Names;
 namespace Halcyon.AdminApi.Regions
 {
     /// <summary>
-    /// The <c>regions</c> route group (ADR 0020 point 2, handoff brief 11 stage 2): <b>region definitions</b>, the rows of <c>region_definitions</c> (core upgrade 8), and
-    /// nothing about running regions (brief 43's <c>/v1/running-regions</c> is a process's own and never confused with a row). Create, read, search, update and delete a
+    /// The <c>regions</c> route group (ADR 0020 point 2): <b>region definitions</b>, the rows of <c>region_definitions</c> (core upgrade 8), and
+    /// nothing about running regions (<c>/v1/running-regions</c> is a process's own and never confused with a row). Create, read, search, update and delete a
     /// definition; <c>GET /v1/regions/by-port/{port}</c>, which a region process uses to read its own (and which can answer as the website toolkit's region XML,
     /// <c>?format=regionxml</c>); and <c>POST /v1/regions/{id}/tokens</c>, which makes the <c>region:self</c> token such a process holds. Served wherever <c>auth</c> is
     /// (the user server), by <see cref="AdminApiHosting.AccessGroups"/>.
@@ -43,7 +43,7 @@ namespace Halcyon.AdminApi.Regions
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         /// <param name="definitions">The region definitions in the core database.</param>
-        /// <param name="names">The look-alike policy (handoff brief 62, part B): a region's name is unique by skeleton among the regions and is not a reserved pattern unless the caller asks for the override and holds
+        /// <param name="names">The look-alike policy: a region's name is unique by skeleton among the regions and is not a reserved pattern unless the caller asks for the override and holds
         /// <c>names:override</c>. Null: no check (a test double).</param>
         public static AdminApiRouteGroup Group(MySQLRegionDefinitions definitions, NameGuard names = null)
         {
@@ -165,7 +165,7 @@ namespace Halcyon.AdminApi.Regions
             if (body.Name != null)
             {
                 // ADR 0044 (acceptance): a name that exists is never affected; the rule governs the choosing of a new name. A request that sends the stored name back (a client that re-sends the whole definition) is no choosing,
-                // and neither is one that differs from it only by case (owner's decision, 2026-11-22: a look-alike pair that exists can be re-cased). The name written is the one sent, so the casing asked for is stored.
+                // and neither is one that differs from it only by case (a look-alike pair that exists can be re-cased). The name written is the one sent, so the casing asked for is stored.
                 RegionDefinition stored = await Task.Run(() => definitions.Find(regionId));
                 bool unchanged = stored != null && RegionDefinitionRules.IsSameName(stored.Name, body.Name);
                 (JsonHttpResult<ApiError> unavailable, bool used) = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName, unchanged);
@@ -192,7 +192,7 @@ namespace Halcyon.AdminApi.Regions
         }
 
         /// <summary>
-        /// The look-alike policy of a region's name (handoff brief 62, part B): no refusal when the name may be used, the one refusal otherwise (it names neither the rule, the pattern nor the other region). A name that
+        /// The look-alike policy of a region's name: no refusal when the name may be used, the one refusal otherwise (it names neither the rule, the pattern nor the other region). A name that
         /// matches a reserved pattern is let through when the request asks for the override <b>and</b> the caller holds <c>names:override</c>; asking for it without the scope is refused whatever the name. <c>Overridden</c>
         /// says the override was used: <b>the caller writes its audit line when the write succeeded</b>, so the log never says a reserved name was let through for a request whose write then failed.
         /// <paramref name="unchanged"/> is an update that sends the region's stored name back: nothing is checked (a name that exists is never affected, ADR 0044), but the override flag is still judged.

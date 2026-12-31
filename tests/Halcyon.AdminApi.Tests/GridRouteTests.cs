@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The <c>grid</c> routes and the log-off route of handoff brief 43 stage 2 through HTTP: each setting is read and written through delegates that stand for the shared data (the user server's login
+    /// The <c>grid</c> routes and the log-off route through HTTP: each setting is read and written through delegates that stand for the shared data (the user server's login
     /// service, the grid server's registration row), one scope per route, a value that is not acceptable is <c>400</c> and a database that cannot take it is <c>503</c>, and nothing of a value or a message is audited.
     /// </summary>
     [TestFixture]
@@ -27,6 +27,9 @@ namespace Halcyon.AdminApi.Tests
             public IReadOnlyList<string> Regions = new[] { "Plaza/1/2/3" };
             public IReadOnlyList<string> Logins = new[] { "Start/4/5/6" };
             public bool Registration = true;
+            public IReadOnlyList<string> SignUp = Array.Empty<string>();
+            public string Terms;
+            public IReadOnlyList<string> TermsRequire = Array.Empty<string>();
             public Exception StoreFails;
             public readonly List<(Guid User, string Message)> LoggedOff = new List<(Guid, string)>();
             public LogoffResult LogoffAnswer = LogoffResult.Done;
@@ -52,7 +55,30 @@ namespace Halcyon.AdminApi.Tests
                             },
                         },
                         new LocationListControl { Read = () => Regions, Set = list => Set(list, v => Regions = v) },
-                        new LocationListControl { Read = () => Logins, Set = list => Set(list, v => Logins = v) });
+                        new LocationListControl { Read = () => Logins, Set = list => Set(list, v => Logins = v) },
+                        new SignUpControl
+                        {
+                            Read = () => SignUp,
+                            Set = modes =>
+                            {
+                                if (StoreFails != null)
+                                    throw StoreFails;
+                                SignUp = Halcyon.Framework.Communications.Services.SignUpModes.Normalise(modes);
+                            },
+                        },
+                        new TermsControl
+                        {
+                            Read = () => new TermsModel(Terms, TermsRequire),
+                            Set = version =>
+                            {
+                                if (StoreFails != null)
+                                    throw StoreFails;
+                                string problem = Halcyon.Framework.Communications.Services.TermsRules.VersionProblem(version);
+                                if (problem != null)
+                                    throw new ArgumentException(problem);
+                                Terms = version;
+                            },
+                        });
                 AdminApiRouteGroup logoff = new AdminApiRouteGroup("users", g => LogoffRoutes.Map(g, (user, message) =>
                 {
                     lock (LoggedOff) LoggedOff.Add((user, message));
@@ -202,6 +228,179 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await f.Call(HttpMethod.Post, "/v1/users/" + user + "/logoff", logger)).Body.GetProperty("error").GetString(), Is.EqualTo("agent_not_found"));
         }
 
+        // ---- sign-up modes (ADR 0051 decision 14) ----
+
+        [Test]
+        public async Task TheSignUpModesAreReadWithDiagnosticsAndWrittenWithGridWriteAndNeitherScopeDoesTheOthers()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string reader = await f.Token("diagnostics:read");
+            string writer = await f.Token("grid:write");
+
+            (HttpStatusCode read, JsonElement body) = await f.Call(HttpMethod.Get, "/v1/grid/sign-up", reader);
+            Assert.That((read, body.GetProperty("modes").GetArrayLength()), Is.EqualTo((HttpStatusCode.OK, 0)), "every switch is off");
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/grid/sign-up", writer)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "grid:write does not read");
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/sign-up", reader, new { modes = new[] { "invite" } })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "diagnostics:read does not write");
+            Assert.That(f.SignUp, Is.Empty, "a refused write changed nothing");
+
+            (HttpStatusCode put, JsonElement after) = await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = new[] { "approval", "invite" } });
+            Assert.That((put, after.GetProperty("modes").EnumerateArray().Select(e => e.GetString())), Is.EqualTo((HttpStatusCode.OK, new[] { "invite", "approval" })));
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = new[] { "invite", "approval" } })).Status, Is.EqualTo(HttpStatusCode.OK), "idempotent");
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/grid/sign-up", reader)).Body.GetProperty("modes").GetArrayLength(), Is.EqualTo(2));
+        }
+
+        [Test]
+        public async Task AnEmptyListTurnsSignUpOffAndNoListAtAllIsNotAnEmptyOne()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+            await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = new[] { "open" } });
+
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(f.SignUp, Is.EqualTo(new[] { "open" }), "no list changed nothing");
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = Array.Empty<string>() })).Body.GetProperty("modes").GetArrayLength(), Is.EqualTo(0));
+            Assert.That(f.SignUp, Is.Empty);
+        }
+
+        [TestCase("anyone")]
+        [TestCase("invite,anyone")]
+        [TestCase("open,approval")]
+        [TestCase("")]
+        public async Task AnUnknownModeOrOpenWithApprovalIs400AndStoresNothing(string modes)
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+            await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = new[] { "invite" } });
+
+            (HttpStatusCode status, JsonElement body) = await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = modes.Split(',') });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(body.GetProperty("message").GetString(), Does.Not.Contain("anyone"), "a typed word is not echoed");
+            Assert.That(f.SignUp, Is.EqualTo(new[] { "invite" }), "nothing was stored");
+        }
+
+        [Test]
+        public async Task ASignUpModeThatCannotBeStoredIs503WithNothingChanged()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+            f.StoreFails = new InvalidOperationException("database is down: secret-connection-detail");
+
+            (HttpStatusCode status, JsonElement body) = await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = new[] { "invite" } });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(body.GetProperty("message").GetString(), Does.Not.Contain("secret-connection-detail"));
+            Assert.That(f.SignUp, Is.Empty);
+        }
+
+        [Test]
+        public async Task TheAuditLineOfASignUpChangeNamesTheRouteAndTheProcessAndNoModeAndNoToken()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+
+            using Halcyon.AdminApi.Tests.LogCapture log = new Halcyon.AdminApi.Tests.LogCapture();
+            await f.Call(HttpMethod.Put, "/v1/grid/sign-up", writer, new { modes = new[] { "approval" } });
+
+            string audit = String.Join("\n", log.Lines.Where(l => l.Contains("grid.sign-up")));
+            Assert.That(audit, Does.Contain("grid.sign-up").And.Contain("userserver-9"));
+            Assert.That(audit, Does.Not.Contain("approval"));
+            Assert.That(audit, Does.Not.Contain(writer));
+        }
+
+        // ---- the terms version (ADR 0051 decisions 8.1 and 14) ----
+
+        [Test]
+        public async Task TheTermsVersionIsReadWithDiagnosticsAndWrittenWithGridWriteAndNeitherScopeDoesTheOthers()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            f.TermsRequire = new[] { "signup", "login" };
+            string reader = await f.Token("diagnostics:read");
+            string writer = await f.Token("grid:write");
+
+            (HttpStatusCode read, JsonElement body) = await f.Call(HttpMethod.Get, "/v1/grid/terms", reader);
+            Assert.That(read, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(body.GetProperty("version").ValueKind, Is.EqualTo(JsonValueKind.Null), "none set");
+            Assert.That(body.GetProperty("require").EnumerateArray().Select(e => e.GetString()), Is.EqualTo(new[] { "signup", "login" }), "where the terms are asked, as configured");
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/grid/terms", writer)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "grid:write does not read");
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/terms", reader, new { version = "2027-01-01" })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "diagnostics:read does not write");
+            Assert.That(f.Terms, Is.Null, "a refused write changed nothing");
+
+            (HttpStatusCode put, JsonElement after) = await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version = "2027-01-01" });
+            Assert.That((put, after.GetProperty("version").GetString()), Is.EqualTo((HttpStatusCode.OK, "2027-01-01")));
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version = "2027-01-01" })).Status, Is.EqualTo(HttpStatusCode.OK), "idempotent");
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/grid/terms", reader)).Body.GetProperty("version").GetString(), Is.EqualTo("2027-01-01"));
+        }
+
+        [TestCase("")]
+        [TestCase("two words")]
+        [TestCase("abcdefghijklmnopqrstuvwxyz0123456")]
+        [TestCase("a/b")]
+        [TestCase("caf\u00e9")]
+        public async Task AVersionOutsideTheRuleIs400StoresNothingAndIsNotEchoed(string version)
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+            await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version = "v1" });
+
+            (HttpStatusCode status, JsonElement body) = await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
+            if (version.Length > 0)
+                Assert.That(body.GetProperty("message").GetString(), Does.Not.Contain(version), "what was typed is not echoed");
+            Assert.That(f.Terms, Is.EqualTo("v1"), "nothing was stored");
+        }
+
+        [Test]
+        public async Task NoVersionAtAllIs400AndChangesNothing()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+            await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version = "v1" });
+
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version = (string)null })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(f.Terms, Is.EqualTo("v1"));
+        }
+
+        [Test]
+        public async Task ATermsVersionThatCannotBeStoredIs503WithNothingChanged()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+            f.StoreFails = new InvalidOperationException("database is down: secret-connection-detail");
+
+            (HttpStatusCode status, JsonElement body) = await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version = "v2" });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(body.GetProperty("message").GetString(), Does.Not.Contain("secret-connection-detail"));
+            Assert.That(f.Terms, Is.Null);
+        }
+
+        [Test]
+        public async Task TheAuditLineOfATermsChangeNamesTheRouteAndTheProcessAndNoVersionAndNoToken()
+        {
+            using Fixture f = new Fixture(gridServer: false);
+            string writer = await f.Token("grid:write");
+
+            using Halcyon.AdminApi.Tests.LogCapture log = new Halcyon.AdminApi.Tests.LogCapture();
+            await f.Call(HttpMethod.Put, "/v1/grid/terms", writer, new { version = "2027-06-30" });
+
+            string audit = String.Join("\n", log.Lines.Where(l => l.Contains("grid.terms")));
+            Assert.That(audit, Does.Contain("grid.terms").And.Contain("userserver-9"));
+            Assert.That(audit, Does.Not.Contain("2027-06-30"));
+            Assert.That(audit, Does.Not.Contain(writer));
+        }
+
+        [Test]
+        public async Task AGridServerHasNoTermsRoute()
+        {
+            using Fixture f = new Fixture(gridServer: true);
+            string reader = await f.Token("diagnostics:read");
+
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/grid/terms", reader)).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        }
+
         // ---- the scope of every route, derived from the endpoint metadata (a new route cannot be left out) ----
 
         private static List<(string Method, string Pattern, string Scope)> GridRoutesOf(Fixture f)
@@ -221,16 +420,16 @@ namespace Halcyon.AdminApi.Tests
 
         private static string Snapshot(Fixture f)
         {
-            return f.Level + "|" + f.Text + "|" + String.Join(",", f.Regions) + "|" + String.Join(",", f.Logins) + "|" + f.Registration + "|" + f.LoggedOff.Count;
+            return f.Level + "|" + f.Text + "|" + String.Join(",", f.Regions) + "|" + String.Join(",", f.Logins) + "|" + f.Registration + "|" + String.Join(",", f.SignUp) + "|" + f.Terms + "|" + f.LoggedOff.Count;
         }
 
-        [TestCase(false, 7)]
+        [TestCase(false, 11)]
         [TestCase(true, 2)]
         public async Task EveryGridRouteRequiresExactlyItsScopeAndNothingChangesWithAnyOtherAndARegionSelfTokenAndAnObserverAreRefused(bool gridServer, int expected)
         {
             using Fixture f = new Fixture(gridServer);
             List<(string Method, string Pattern, string Scope)> routes = GridRoutesOf(f);
-            Assert.That(routes.Count, Is.EqualTo(expected), string.Join(", ", routes.Select(r => r.Method + " " + r.Pattern)) + ": login (2), the two lists (4) and the log-off (1) of the user server; registration (2) of the grid server");
+            Assert.That(routes.Count, Is.EqualTo(expected), string.Join(", ", routes.Select(r => r.Method + " " + r.Pattern)) + ": login (2), the two lists (4), sign-up (2), terms (2) and the log-off (1) of the user server; registration (2) of the grid server");
             string before = Snapshot(f);
 
             Halcyon.AdminApi.Tokens.IssuedToken self = await f.Auth.Store.CreateAsync(new Halcyon.AdminApi.Tokens.NewPrincipal

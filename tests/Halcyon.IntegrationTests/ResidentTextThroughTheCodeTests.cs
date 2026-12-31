@@ -20,7 +20,7 @@ using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// An emoji in the text a resident types, through the code that stores it (brief 42): until the columns were utf8mb4 and the
+    /// An emoji in the text a resident types, through the code that stores it: until the columns were utf8mb4 and the
     /// session said so, each of these came back cut at the first emoji. The columns themselves are covered one by one by
     /// EmojiRoundTripTests; these are the paths that reach them: groups, inventory, profiles, bot outfits, the region's objects and
     /// parcels, estates and the offline message table.

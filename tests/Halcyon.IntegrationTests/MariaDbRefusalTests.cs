@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// MariaDB is not supported (brief 42): hc-database refuses it for --init and for --upgrade before it creates anything, with
+    /// MariaDB is not supported: hc-database refuses it for --init and for --upgrade before it creates anything, with
     /// one message. A throwaway MariaDB container, for these tests only; the unit tests cover the detection (UpgradeGuidanceTests).
     /// </summary>
     [TestFixture]

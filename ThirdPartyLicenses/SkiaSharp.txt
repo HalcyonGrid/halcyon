@@ -1,4 +1,4 @@
-SkiaSharp 3.119.4 and its native assets (Linux, macOS and Windows), MIT. The licence file of the package follows, unchanged.
+SkiaSharp 4.159.0 and its native assets (Linux, macOS and Windows), MIT. The licence file of the package follows, unchanged.
 The native library contains Google's Skia (BSD-3-Clause) and the libraries listed in SkiaSharp-native-notices.txt.
 
 --------------------------------------------------------------------------------

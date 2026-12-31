@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The canary extended to the comparer's report (ADR 0041, "Security and privacy" point 3; brief 51 stage B). The report must hold no more than the two signatures hold, and a signature is untrusted input: so
+    /// The canary extended to the comparer's report (ADR 0041, "Security and privacy" point 3). The report must hold no more than the two signatures hold, and a signature is untrusted input: so
     /// a pair built from the canary capture, and a hostile pair made from it by putting every seeded value into every slot the closed schema allows and into the keys and record kinds it does not read, must not
     /// make a report that holds a seeded value. The checker is <see cref="CanaryTests.Findings(string, CanaryCapture)"/> (every UUID form, text, number, address, position), and it is itself shown to find a leak
     /// in a report, and a comparer that printed what the file says (the mutant) is shown to leak.

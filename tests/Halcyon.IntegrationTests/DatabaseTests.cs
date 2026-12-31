@@ -100,7 +100,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ABotOutfitKeepsWhereEachAttachmentComesFromAndItsName()
         {
-            // Brief 23 item 6: botattachments has a source (the owner's inventory, or the asset of a prim's item) and a name.
+            // Botattachments has a source (the owner's inventory, or the asset of a prim's item) and a name.
             MySQLUserData users = new MySQLUserData();
             users.Initialize(HalcyonDatabase.CoreConnectionString);
             UUID owner = UUID.Random();

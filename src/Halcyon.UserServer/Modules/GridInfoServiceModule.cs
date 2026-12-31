@@ -59,6 +59,16 @@ namespace Halcyon.Grid.UserServer.Modules
 
         }
 
+        /// <summary>
+        /// Tells the grid info where the sign-up modes in force are (the <c>signup_modes</c> row of <c>gridsettings</c>, or the configuration while there is none), so that <c>register</c> is published while
+        /// there is a way to sign up and withdrawn when an operator closes it, on every copy, with no restart (ADR 0051 decision 4.2).
+        /// </summary>
+        public void UseSignUpModes(System.Func<System.Collections.Generic.IReadOnlyList<string>> modes)
+        {
+            if (m_gridInfoService != null)
+                m_gridInfoService.SignUpModes = modes;
+        }
+
         public void RegisterHandlers(BaseHttpServer httpServer)
         {
             m_httpServer = httpServer;

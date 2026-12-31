@@ -1,9 +1,9 @@
-// The test vehicle of the crossing measurement (handoff brief 63, tests/Halcyon.ViewerTests/CrossingMeasurement.cs, docs/crossings.md).
+// The test vehicle of the crossing measurement (tests/Halcyon.ViewerTests/CrossingMeasurement.cs, docs/crossings.md).
 // A hovering sled: when an avatar sits on it, it waits a moment (the harness starts recording), then holds SPEED metres a second along its own x axis
 // at HEADING degrees from east, with gravity cancelled, so that it flies straight over the border at a speed the test chooses. After LIFE seconds it removes itself.
 // The harness replaces SPEED, HEADING, LIFE and STEERABLE in the text before it saves the script into the prim.
 //
-// STEERABLE (handoff brief 63c-0, the turn at the border): with 1 the sled also asks the driver for PERMISSION_TAKE_CONTROLS, takes CONTROL_ROT_LEFT (the controls pass on to the avatar as well,
+// STEERABLE (the turn at the border): with 1 the sled also asks the driver for PERMISSION_TAKE_CONTROLS, takes CONTROL_ROT_LEFT (the controls pass on to the avatar as well,
 // so the region's own record of the driver's controls still shows the key) and, on the key going down, turns left for TURN_TIME seconds at TURN_RATE radians a second with the angular motor,
 // once. The sled's rotation is then free about z. With 0 (every guard) the script is what it always was: the extra lines do not run.
 float SPEED = 10.0;

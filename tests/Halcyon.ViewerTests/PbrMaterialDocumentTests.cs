@@ -12,7 +12,7 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// PBR material documents through a real region (handoff brief 17 stage b, ADR 0042 points 3 and 6): a material asset a viewer uploads over UDP is stored only when it passes the checker, and
+    /// PBR material documents through a real region (ADR 0042 points 3 and 6): a material asset a viewer uploads over UDP is stored only when it passes the checker, and
     /// <c>NewFileAgentInventory</c> takes no material (the viewer never uploads one that way: the editor uses the <c>UpdateMaterial*</c> capabilities, and today an unknown type would be stored as a texture).
     /// </summary>
     [TestFixture]
@@ -98,7 +98,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        // Changed on purpose (brief 17 review, finding 4): this was "...IsStoredAsSent". A passing material is stored as Halcyon's rewrite of the checked values, never the bytes the viewer sent.
+        // Changed on purpose: this was "...IsStoredAsSent". A passing material is stored as Halcyon's rewrite of the checked values, never the bytes the viewer sent.
         [Test]
         public async Task AMaterialThatPassesTheCheckUploadedOverUdpIsStoredAsHalcyonsRewrite()
         {

@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A measurement, not a regression test (handoff brief 58, stage 3): what a viewer is told while its avatar walks. The owner sees an avatar that sometimes glides on the ground (the
+    /// A measurement, not a regression test: what a viewer is told while its avatar walks. The owner sees an avatar that sometimes glides on the ground (the
     /// legs slow while the avatar keeps moving, with <c>stand*</c> in Developer > Avatar > Animation Info). A viewer paces the walk animation from the horizontal velocity the region reports, and the
     /// region picks STAND whenever it believes no movement control is held. This session holds its controls steadily, so it is free of what a remote-desktop key path might do to a held key; if it
     /// shows no glide and no stray RUN, the region is cleared.
@@ -314,7 +314,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
         /// <summary>
         /// A model of candidate (i), not a measurement of the owner's remote-desktop key path (which is only Recalled): forward is held, but the key reaches the viewer as a release and a press every 200 ms, so that
-        /// the viewer's updates carry AT_POS for 150 ms and nothing for 50 ms. It shows what the region does with brief drops of a held key, for the owner to set beside his Animation Info reading.
+        /// the viewer's updates carry AT_POS for 150 ms and nothing for 50 ms. It shows what the region does with brief drops of a held key, to set beside an Animation Info reading.
         /// </summary>
         [Test]
         public async Task ForwardHeldButDroppedFor50msEvery200msWhatTheRegionDoesWithBriefDropsOfAHeldKey()

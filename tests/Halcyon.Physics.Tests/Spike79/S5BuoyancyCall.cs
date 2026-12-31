@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Physics.Tests.Spike79
 {
-    /// <summary>Brief 79 part 1, spike S5: what the binding's ApplyBuoyancyImpulse does to one box half under a surface, by both entry points.</summary>
+    /// <summary>What the binding's ApplyBuoyancyImpulse does to one box half under a surface, by both entry points.</summary>
     [TestFixture, Explicit, Category("Spike79")]
     public class S5BuoyancyCall
     {

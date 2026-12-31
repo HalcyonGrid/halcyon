@@ -1,0 +1,483 @@
+many faces byte[262]
+0000: 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 00 01 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01
+0020: 01 02 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 02 08 00 00 00 00 00 00 40 00 80 00 00 00 00
+0040: 00 01 03 81 00 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 04 84 80 80 80 80 80 00 00 00 00 00
+0060: 00 00 40 00 80 00 00 00 00 00 01 05 00 00 00 00 00 01 c0 80 40 00 02 00 ff ff 80 81 00 ff 00 ff
+0080: 00 00 00 00 80 3f 01 00 00 00 40 00 00 00 80 3f 01 00 00 40 40 00 00 00 01 00 40 81 00 ff 7f 00
+00a0: 00 00 01 00 c0 00 00 00 01 8f 1e 00 00 02 e4 08 45 00 00 08 03 00 00 01 3f 84 80 80 80 80 80 00
+00c0: ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00 00 00 00 00 00 40 00 80 00 00 00 00
+00e0: 00 01 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 81 00 00 00 00 00 00 00 40 00 80 00
+0100: 00 00 00 00 01 11
+read back
+TextureEntry
+  DefaultTexture = TextureEntryFace
+    Valid = Boolean False
+    RGBA = Color4 1 1 1 1
+    RepeatU = float 1
+    RepeatV = float 1
+    OffsetU = float 0
+    OffsetV = float 0
+    Rotation = float 0
+    Glow = float 0
+    Bump = Bumpiness.None
+    Shiny = Shininess.None
+    Fullbright = Boolean False
+    MediaFlags = Boolean False
+    TexMapType = MappingType.Default
+    TextureID = UUID 00000000-0000-4000-8000-000000000100
+    MaterialID = UUID 00000000-0000-0000-0000-000000000000
+    RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+    MaterialOverride = null
+  FaceTextures = TextureEntryFace[][45]
+    [0] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 0.24705883860588074 0.49803924560546875 0.7490196228027344 1
+        RepeatU = float 2
+        RepeatV = float 3
+        OffsetU = float 0.5000152587890625
+        OffsetV = float -0.5000152587890625
+        Rotation = float 1.5000414848327637
+        Glow = float 0.24705882370471954
+        Bump = Bumpiness.None
+        Shiny = Shininess.None
+        Fullbright = Boolean False
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000101
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+    [1] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 1 0 0 0.49803924560546875
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 0
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 0
+        Bump = Bumpiness.Bark
+        Shiny = Shininess.High
+        Fullbright = Boolean True
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000102
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+    [2] = null
+    [3] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 1 1 1 1
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 0
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 0
+        Bump = Bumpiness.Bricks
+        Shiny = Shininess.Low
+        Fullbright = Boolean False
+        MediaFlags = Boolean True
+        TexMapType = MappingType.Planar
+        TextureID = UUID 00000000-0000-4000-8000-000000000103
+        MaterialID = UUID 00000000-0000-4000-8000-000000000110
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+    [4] = null
+    [5] = null
+    [6] = null
+    [7] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 0 1 0 1
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 1
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 0
+        Bump = Bumpiness.None
+        Shiny = Shininess.None
+        Fullbright = Boolean False
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000104
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-4000-8000-000000000111
+        MaterialOverride = null
+    [8] = null
+    [9] = null
+    [10] = null
+    [11] = null
+    [12] = null
+    [13] = null
+    [14] = null
+    [15] = null
+    [16] = null
+    [17] = null
+    [18] = null
+    [19] = null
+    [20] = null
+    [21] = null
+    [22] = null
+    [23] = null
+    [24] = null
+    [25] = null
+    [26] = null
+    [27] = null
+    [28] = null
+    [29] = null
+    [30] = null
+    [31] = null
+    [32] = null
+    [33] = null
+    [34] = null
+    [35] = null
+    [36] = null
+    [37] = null
+    [38] = null
+    [39] = null
+    [40] = null
+    [41] = null
+    [42] = null
+    [43] = null
+    [44] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 1 1 1 1
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 0
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 1
+        Bump = Bumpiness.None
+        Shiny = Shininess.None
+        Fullbright = Boolean False
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000105
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+written again byte[262]
+0000: 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 00 01 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01
+0020: 01 02 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 02 08 00 00 00 00 00 00 40 00 80 00 00 00 00
+0040: 00 01 03 81 00 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 04 84 80 80 80 80 80 00 00 00 00 00
+0060: 00 00 40 00 80 00 00 00 00 00 01 05 00 00 00 00 00 01 c0 80 40 00 02 00 ff ff 80 81 00 ff 00 ff
+0080: 00 00 00 00 80 3f 01 00 00 00 40 00 00 00 80 3f 01 00 00 40 40 00 00 00 01 00 40 81 00 ff 7f 00
+00a0: 00 00 01 00 c0 00 00 00 01 8f 1e 00 00 02 e4 08 45 00 00 08 03 00 00 01 3f 84 80 80 80 80 80 00
+00c0: ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00 00 00 00 00 00 40 00 80 00 00 00 00
+00e0: 00 01 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 81 00 00 00 00 00 00 00 40 00 80 00
+0100: 00 00 00 00 01 11
+same bytes True
+default only byte[80]
+0000: 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 80 3f 00 00 00 80 3f 00
+0020: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0040: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+white byte[80]
+0000: 57 48 de cc f6 29 46 1c 9a 36 a3 5a 22 1f e2 1f 00 00 00 00 00 00 00 00 80 3f 00 00 00 80 3f 00
+0020: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0040: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+empty input TextureEntry
+  DefaultTexture = TextureEntryFace
+    Valid = Boolean False
+    RGBA = Color4 1 1 1 1
+    RepeatU = float 1
+    RepeatV = float 1
+    OffsetU = float 0
+    OffsetV = float 0
+    Rotation = float 0
+    Glow = float 0
+    Bump = Bumpiness.None
+    Shiny = Shininess.None
+    Fullbright = Boolean False
+    MediaFlags = Boolean False
+    TexMapType = MappingType.Default
+    TextureID = UUID 00000000-0000-0000-0000-000000000000
+    MaterialID = UUID 00000000-0000-0000-0000-000000000000
+    RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+    MaterialOverride = null
+  FaceTextures = TextureEntryFace[][45]
+    [0] = null
+    [1] = null
+    [2] = null
+    [3] = null
+    [4] = null
+    [5] = null
+    [6] = null
+    [7] = null
+    [8] = null
+    [9] = null
+    [10] = null
+    [11] = null
+    [12] = null
+    [13] = null
+    [14] = null
+    [15] = null
+    [16] = null
+    [17] = null
+    [18] = null
+    [19] = null
+    [20] = null
+    [21] = null
+    [22] = null
+    [23] = null
+    [24] = null
+    [25] = null
+    [26] = null
+    [27] = null
+    [28] = null
+    [29] = null
+    [30] = null
+    [31] = null
+    [32] = null
+    [33] = null
+    [34] = null
+    [35] = null
+    [36] = null
+    [37] = null
+    [38] = null
+    [39] = null
+    [40] = null
+    [41] = null
+    [42] = null
+    [43] = null
+    [44] = null
+one byte input TextureEntry
+  DefaultTexture = TextureEntryFace
+    Valid = Boolean False
+    RGBA = Color4 1 1 1 1
+    RepeatU = float 1
+    RepeatV = float 1
+    OffsetU = float 0
+    OffsetV = float 0
+    Rotation = float 0
+    Glow = float 0
+    Bump = Bumpiness.None
+    Shiny = Shininess.None
+    Fullbright = Boolean False
+    MediaFlags = Boolean False
+    TexMapType = MappingType.Default
+    TextureID = UUID 00000000-0000-0000-0000-000000000000
+    MaterialID = UUID 00000000-0000-0000-0000-000000000000
+    RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+    MaterialOverride = null
+  FaceTextures = TextureEntryFace[][45]
+    [0] = null
+    [1] = null
+    [2] = null
+    [3] = null
+    [4] = null
+    [5] = null
+    [6] = null
+    [7] = null
+    [8] = null
+    [9] = null
+    [10] = null
+    [11] = null
+    [12] = null
+    [13] = null
+    [14] = null
+    [15] = null
+    [16] = null
+    [17] = null
+    [18] = null
+    [19] = null
+    [20] = null
+    [21] = null
+    [22] = null
+    [23] = null
+    [24] = null
+    [25] = null
+    [26] = null
+    [27] = null
+    [28] = null
+    [29] = null
+    [30] = null
+    [31] = null
+    [32] = null
+    [33] = null
+    [34] = null
+    [35] = null
+    [36] = null
+    [37] = null
+    [38] = null
+    [39] = null
+    [40] = null
+    [41] = null
+    [42] = null
+    [43] = null
+    [44] = null
+truncated input TextureEntry
+  DefaultTexture = TextureEntryFace
+    Valid = Boolean False
+    RGBA = Color4 1 1 1 1
+    RepeatU = float 1
+    RepeatV = float 1
+    OffsetU = float 0
+    OffsetV = float 0
+    Rotation = float 0
+    Glow = float 0.0313725508749485
+    Bump = Bumpiness.None
+    Shiny = Shininess.None
+    Fullbright = Boolean False
+    MediaFlags = Boolean False
+    TexMapType = MappingType.Default
+    TextureID = UUID 00000000-0000-4000-8000-000000000100
+    MaterialID = UUID 00000000-0000-0000-0000-000000000000
+    RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+    MaterialOverride = null
+  FaceTextures = TextureEntryFace[][45]
+    [0] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 0.24705883860588074 0.49803924560546875 0.7490196228027344 1
+        RepeatU = float 2
+        RepeatV = float 3
+        OffsetU = float 0.5000152587890625
+        OffsetV = float -0.5000152587890625
+        Rotation = float 1.5000414848327637
+        Glow = float 0
+        Bump = Bumpiness.None
+        Shiny = Shininess.None
+        Fullbright = Boolean False
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000101
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+    [1] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 1 0 0 0.49803924560546875
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 0
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 0
+        Bump = Bumpiness.Bark
+        Shiny = Shininess.High
+        Fullbright = Boolean True
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000102
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+    [2] = null
+    [3] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 1 1 1 1
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 0
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 0.0313725508749485
+        Bump = Bumpiness.Bricks
+        Shiny = Shininess.Low
+        Fullbright = Boolean False
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000103
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+    [4] = null
+    [5] = null
+    [6] = null
+    [7] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 0 1 0 1
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 1
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 0.0313725508749485
+        Bump = Bumpiness.None
+        Shiny = Shininess.None
+        Fullbright = Boolean False
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000104
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+    [8] = null
+    [9] = null
+    [10] = null
+    [11] = null
+    [12] = null
+    [13] = null
+    [14] = null
+    [15] = null
+    [16] = null
+    [17] = null
+    [18] = null
+    [19] = null
+    [20] = null
+    [21] = null
+    [22] = null
+    [23] = null
+    [24] = null
+    [25] = null
+    [26] = null
+    [27] = null
+    [28] = null
+    [29] = null
+    [30] = null
+    [31] = null
+    [32] = null
+    [33] = null
+    [34] = null
+    [35] = null
+    [36] = null
+    [37] = null
+    [38] = null
+    [39] = null
+    [40] = null
+    [41] = null
+    [42] = null
+    [43] = null
+    [44] = TextureEntryFace
+        Valid = Boolean True
+        RGBA = Color4 1 1 1 1
+        RepeatU = float 1
+        RepeatV = float 1
+        OffsetU = float 0
+        OffsetV = float 0
+        Rotation = float 0
+        Glow = float 0.0313725508749485
+        Bump = Bumpiness.None
+        Shiny = Shininess.None
+        Fullbright = Boolean False
+        MediaFlags = Boolean False
+        TexMapType = MappingType.Default
+        TextureID = UUID 00000000-0000-4000-8000-000000000105
+        MaterialID = UUID 00000000-0000-0000-0000-000000000000
+        RenderMaterialID = UUID 00000000-0000-0000-0000-000000000000
+        MaterialOverride = null
+from a copy of the object byte[262]
+0000: 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 00 01 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01
+0020: 01 02 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 02 08 00 00 00 00 00 00 40 00 80 00 00 00 00
+0040: 00 01 03 81 00 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 04 84 80 80 80 80 80 00 00 00 00 00
+0060: 00 00 40 00 80 00 00 00 00 00 01 05 00 00 00 00 00 01 c0 80 40 00 02 00 ff ff 80 81 00 ff 00 ff
+0080: 00 00 00 00 80 3f 01 00 00 00 40 00 00 00 80 3f 01 00 00 40 40 00 00 00 01 00 40 81 00 ff 7f 00
+00a0: 00 00 01 00 c0 00 00 00 01 8f 1e 00 00 02 e4 08 45 00 00 08 03 00 00 01 3f 84 80 80 80 80 80 00
+00c0: ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00 00 00 00 00 00 40 00 80 00 00 00 00
+00e0: 00 01 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 81 00 00 00 00 00 00 00 40 00 80 00
+0100: 00 00 00 00 01 11
+osd <llsd><array><map><key>colors</key><array><real>1</real><real>1</real><real>1</real><real>1</real></array><key>scales</key><real>1</real><key>scalet</key><real>1</real><key>offsets</key><real>0</real><key>offsett</key><real>0</real><key>imagerot</key><real>0</real><key>bump</key><integer>0</integer><key>shiny</key><integer>0</integer><key>fullbright</key><boolean>0</boolean><key>media_flags</key><integer>0</integer><key>mapping</key><integer>0</integer><key>glow</key><real>0</real><key>imageid</key><uuid>00000000-0000-4000-8000-000000000100</uuid><key>materialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid><key>rendermaterialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid></map><map><key>face_number</key><integer>0</integer><key>colors</key><array><real>0.25</real><real>0.5</real><real>0.75</real><real>1</real></array><key>scales</key><real>2</real><key>scalet</key><real>3</real><key>offsets</key><real>0.5</real><key>offsett</key><real>-0.5</real><key>imagerot</key><real>1.5</real><key>bump</key><integer>0</integer><key>shiny</key><integer>0</integer><key>fullbright</key><boolean>0</boolean><key>media_flags</key><integer>0</integer><key>mapping</key><integer>0</integer><key>glow</key><real>0.25</real><key>imageid</key><uuid>00000000-0000-4000-8000-000000000101</uuid><key>materialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid><key>rendermaterialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid></map><map><key>face_number</key><integer>1</integer><key>colors</key><array><real>1</real><real>0</real><real>0</real><real>0.5</real></array><key>scales</key><real>1</real><key>scalet</key><real>1</real><key>offsets</key><real>0</real><key>offsett</key><real>0</real><key>imagerot</key><real>0</real><key>bump</key><integer>4</integer><key>shiny</key><integer>192</integer><key>fullbright</key><boolean>1</boolean><key>media_flags</key><integer>0</integer><key>mapping</key><integer>0</integer><key>glow</key><real>0</real><key>imageid</key><uuid>00000000-0000-4000-8000-000000000102</uuid><key>materialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid><key>rendermaterialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid></map><map><key>face_number</key><integer>3</integer><key>colors</key><array><real>1</real><real>1</real><real>1</real><real>1</real></array><key>scales</key><real>1</real><key>scalet</key><real>1</real><key>offsets</key><real>0</real><key>offsett</key><real>0</real><key>imagerot</key><real>0</real><key>bump</key><integer>5</integer><key>shiny</key><integer>64</integer><key>fullbright</key><boolean>0</boolean><key>media_flags</key><integer>1</integer><key>mapping</key><integer>2</integer><key>glow</key><real>0</real><key>imageid</key><uuid>00000000-0000-4000-8000-000000000103</uuid><key>materialid</key><uuid>00000000-0000-4000-8000-000000000110</uuid><key>rendermaterialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid></map><map><key>face_number</key><integer>7</integer><key>colors</key><array><real>0</real><real>1</real><real>0</real><real>1</real></array><key>scales</key><real>1</real><key>scalet</key><real>1</real><key>offsets</key><real>1</real><key>offsett</key><real>0</real><key>imagerot</key><real>0</real><key>bump</key><integer>0</integer><key>shiny</key><integer>0</integer><key>fullbright</key><boolean>0</boolean><key>media_flags</key><integer>0</integer><key>mapping</key><integer>0</integer><key>glow</key><real>0</real><key>imageid</key><uuid>00000000-0000-4000-8000-000000000104</uuid><key>materialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid><key>rendermaterialid</key><uuid>00000000-0000-4000-8000-000000000111</uuid></map><map><key>face_number</key><integer>44</integer><key>colors</key><array><real>1</real><real>1</real><real>1</real><real>1</real></array><key>scales</key><real>1</real><key>scalet</key><real>1</real><key>offsets</key><real>0</real><key>offsett</key><real>0</real><key>imagerot</key><real>0</real><key>bump</key><integer>0</integer><key>shiny</key><integer>0</integer><key>fullbright</key><boolean>0</boolean><key>media_flags</key><integer>0</integer><key>mapping</key><integer>0</integer><key>glow</key><real>1</real><key>imageid</key><uuid>00000000-0000-4000-8000-000000000105</uuid><key>materialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid><key>rendermaterialid</key><uuid>00000000-0000-0000-0000-000000000000</uuid></map></array></llsd>
+texture animation byte[16]
+0000: 13 03 08 02 00 00 00 3f 00 00 80 41 00 00 20 40
+texture animation read TextureAnimation
+  Flags = TextureAnimMode.ANIM_ON, LOOP, SMOOTH
+  Face = UInt32 3
+  SizeX = UInt32 8
+  SizeY = UInt32 2
+  Start = float 0.5
+  Length = float 16
+  Rate = float 2.5
+texture animation default byte[16]
+0000: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00

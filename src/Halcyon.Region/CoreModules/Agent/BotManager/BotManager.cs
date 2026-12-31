@@ -130,7 +130,13 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                     }
                 }
 
-                UserProfileData userCheckData = m_scene.CommsManager.UserService.GetUserProfile(firstName, lastName);
+                UserProfileData userCheckData = m_scene.CommsManager.UserService.LookUpUserProfile(firstName, lastName, false, out bool nameAnswered);
+                if (userCheckData == null && !nameAnswered)
+                {
+                    // A name that could not be looked up is not a free one: no bot takes the name of an account the user service could not tell of.
+                    reason = "The bot's name could not be checked just now. Please try again.";
+                    return UUID.Zero;
+                }
                 if (userCheckData != null)
                 {
                     reason = "Invalid name: This name has already been taken.";
@@ -374,7 +380,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                 group = LoadAttachmentObject(item);
                 if (group == null)
                 {
-                    refusal = "'" + item.Name + "' does not hold an object that can be attached.";
+                    refusal = "'" + item.Name + "' does not hold an object that can be attached (asset " + item.AssetID + ").";
                     return null;
                 }
 
@@ -480,7 +486,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         /// <summary>
         /// Rezzes the attachments on a thread of its own, as the bot is made (the rez takes a while). Nothing may escape the
-        /// thread: an exception on a raw thread ends the whole simulator, and this one now reads an asset for every
+        /// thread: an exception on a raw thread ends the whole simulator, and this one reads an asset for every
         /// attachment from a prim, so the asset store or the rez can throw.
         /// </summary>
         private void StartAttachmentRez(ScenePresence sp, List<AvatarAttachment> attachments, UUID originalOwner, bool isSavedOutfit)
@@ -749,7 +755,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                 return false;
 
             // Save a copy that also says each attachment's name (what botOutfitRemove matches); saving sp.Appearance itself
-            // would also change its owner, as it always has, which nothing needs.
+            // would also change its owner, which nothing needs.
             AvatarAppearance outfit = new AvatarAppearance(sp.Appearance);
             outfit.SetAttachments(outfit.GetAttachments().Select(a =>
             {

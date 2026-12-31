@@ -126,10 +126,24 @@ namespace Halcyon.Region.CoreModules.World.Estate
             else
                 m_scene.RegionInfo.RegionSettings.BlockFly = false;
 
-            if (allowDamage)
-                m_scene.RegionInfo.RegionSettings.AllowDamage = true;
-            else
-                m_scene.RegionInfo.RegionSettings.AllowDamage = false;
+            // "Allow Damage" is the region's own switch for damage everywhere in it (ADR scripting/0010 point 2 and Amendment A3). Ticking it also turns the old setting on, so that a region that was without damage is without
+            // it no more; unticking clears the switch only: the old setting is the region's, kept as it was (a parcel's own flag still turns damage on where it is set).
+            // The window sends every setting of its tab whenever it is applied, so a box that is as the viewer was shown it changes nothing: an operator's plan (the switch on while the old setting is off, which the viewer
+            // shows unticked) is not undone by a change of some other setting.
+            bool shown = m_scene.RegionInfo.RegionSettings.AllowDamage && m_scene.CombatSettings.EntireRegionDamage;
+            if (allowDamage != shown)
+            {
+                bool stored = m_scene.CombatSettings.EntireRegionDamage == allowDamage || m_scene.ChangeCombatSettings(s => s.EntireRegionDamage = allowDamage);
+                if (stored)
+                {
+                    if (allowDamage)
+                        m_scene.RegionInfo.RegionSettings.AllowDamage = true;
+                }
+                else
+                {
+                    m_log.WarnFormat("[ESTATE]: the damage switch of region {0} could not be stored: the \"Allow Damage\" box was not applied", m_scene.RegionInfo.RegionName);
+                }
+            }
 
             if (blockLandResell)
                 m_scene.RegionInfo.RegionSettings.AllowLandResell = false;
@@ -167,7 +181,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
             sendRegionInfoPacketToAll();
         }
 
-        /// <summary><c>texturedetail</c> messages one manager may send in a minute (the viewer sends one a Terrain tab commit; handoff brief 61, ADR 0043 point 3).</summary>
+        /// <summary><c>texturedetail</c> messages one manager may send in a minute (the viewer sends one a Terrain tab commit, ADR 0043 point 3).</summary>
         public const int TerrainChangesPerMinute = 10;
 
         public const string TerrainTooManyAlert = "Too many terrain changes.";
@@ -179,13 +193,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
         private enum TerrainIdKind { Texture, Material }
 
         /// <summary>
-        /// The estate tools' <c>texturedetail</c> message, decided as one message (handoff brief 61 stage T2, ADR 0043 point 3), on the manager's own packet thread: the <c>textureheights</c> and
+        /// The estate tools' <c>texturedetail</c> message, decided as one message (ADR 0043 point 3), on the manager's own packet thread: the <c>textureheights</c> and
         /// <c>texturecommit</c> that follow must see its result. The permission (the estate owner, a manager, a god: the test every estate message uses), then <b>one rate-limit unit before anything is
         /// read</b>, then each id is classified (a material: the blank material or an id of the region's current set, no read; a texture: an id equal to a current legacy id, no read; otherwise read
         /// <b>once</b> through the asset store, a material when stored with type 57), then:
         /// <list type="bullet">
-        /// <item><b>all textures</b>: today's behaviour exactly, per entry; then the material set and its overrides are cleared (whatever the ids: brief 95) and the manager is told, when there was something to clear;</item>
-        /// <item><b>all four materials</b>, every one stored, of type 57 and passing the checker (<see cref="MaterialAssetUse.MayNameOnLand"/>; no inventory or copy test, as the legacy texture path has none: brief 98): the set is stored (nothing is written for the set the region
+        /// <item><b>all textures</b>: today's behaviour exactly, per entry; then the material set and its overrides are cleared (whatever the ids) and the manager is told, when there was something to clear;</item>
+        /// <item><b>all four materials</b>, every one stored, of type 57 and passing the checker (<see cref="MaterialAssetUse.MayNameOnLand"/>; no inventory or copy test, as the legacy texture path has none): the set is stored (nothing is written for the set the region
         /// already has; the overrides are kept);</item>
         /// <item><b>anything else</b> (a mixture, fewer than four slots, a refused id, a read that failed: an outage must not turn four materials into four "textures" over the legacy slots): the
         /// whole message is refused, nothing changes, and the manager is told with a fixed phrase that says nothing of whether an id exists.</item>
@@ -311,7 +325,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
             }
 
             // A message of textures is the manager choosing textures, whatever the ids: while the region has a set it tells every viewer the materials and never the legacy ids, so a viewer in texture
-            // mode was not "given" these ids and cannot be sending them back unchanged. (Brief 95: the guard "only when an id differs from the stored legacy one" left the set in place when the manager
+            // mode was not "given" these ids and cannot be sending them back unchanged. (A guard "only when an id differs from the stored legacy one" would leave the set in place when the manager
             // chose exactly the textures the region had kept.) Clear changes nothing, writes nothing and says nothing when there is no set and no override.
             TerrainMaterialService terrain = m_scene.TerrainMaterials;
             if (terrain.Available)
@@ -498,7 +512,11 @@ namespace Halcyon.Region.CoreModules.World.Estate
             ScenePresence sp = m_scene.GetScenePresence(AgentId);
             if (sp != null)
             {
-                if (!sp.IsChildAgent)
+                if (sp.EndHeldSessionWith("You have been banned from this estate. You may log back in to a different region."))
+                {
+                    // a held rider (ADR 0048) has no viewer to send away: its session ends, and its parked circuit is told why
+                }
+                else if (!sp.IsChildAgent)
                 {
                     UserProfileData UserProfile = m_scene.CommsManager.UserService.GetUserProfile(AgentId);
                     if ((UserProfile != null) && (UserProfile.HomeRegionID == m_scene.RegionInfo.RegionID))
@@ -1509,7 +1527,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
                     telehub.RegionID = client.Scene.RegionInfo.RegionID;
                     if (telehub.TelehubLoc.X == 0 && telehub.TelehubLoc.Y == 0)
                         return; //No spawns without a telehub
-                    telehub.SpawnPos.Add(part.AbsolutePosition - telehub.TelehubLoc); //Spawns are offsets
+                    telehub.SpawnPos.Add(part.AbsolutePosition - telehub.TelehubLoc); //Spawns are offsets from the telehub, in the world frame (as every release stores them: the viewer is sent them turned, SendTelehubInfo)
                     m_scene.StorageManager.EstateDataStore.AddTelehub(telehub);
                     SendTelehubInfo(client);
                 }
@@ -1528,7 +1546,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
                         telehub = new Telehub();
                     telehub.RegionID = client.Scene.RegionInfo.RegionID;
                     telehub.TelehubLoc = part.AbsolutePosition;
-                    telehub.TelehubRot = part.ParentGroup.Rotation;
+                    telehub.TelehubRot = part.GetWorldRotation();
                     telehub.ObjectUUID = part.UUID;
                     telehub.Name = part.Name;
                     m_scene.StorageManager.EstateDataStore.AddTelehub(telehub);
@@ -1549,7 +1567,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
             }
             else
             {
-                client.SendTelehubInfo(telehub.TelehubLoc, telehub.TelehubRot, telehub.SpawnPos, telehub.ObjectUUID, telehub.Name);
+                // The viewer draws the spawn points from the telehub object's present position and rotation when it knows the object, so those are what is sent and what the offsets are worked out from.
+                // A visitor still lands at the stored place plus the stored offset. With the object not in the scene, the stored position and rotation stand in.
+                SceneObjectPart part = m_scene.GetSceneObjectPart(telehub.ObjectUUID);
+                Vector3 position = part?.AbsolutePosition ?? telehub.TelehubLoc;
+                Quaternion rotation = part?.GetWorldRotation() ?? telehub.EffectiveRotation;
+                List<Vector3> spawnPoints = telehub.SpawnPos.ConvertAll(offset => telehub.ViewerFrameOffset(offset, position, rotation));
+                client.SendTelehubInfo(position, rotation, spawnPoints, telehub.ObjectUUID, telehub.Name);
             }
         }
 
@@ -1561,7 +1585,8 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
             // Fully implemented
             //
-            if (m_scene.RegionInfo.RegionSettings.AllowDamage)
+            // The flag says the region is entirely damage-enabled, and only where damage really is on: the switch and the region setting (the setting is on in nearly every region, so it says little alone).
+            if (m_scene.RegionInfo.RegionSettings.AllowDamage && m_scene.CombatSettings.EntireRegionDamage)
                 flags |= RegionFlags.AllowDamage;
             if (m_scene.RegionInfo.RegionSettings.BlockTerraform)
                 flags |= RegionFlags.BlockTerraform;

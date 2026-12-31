@@ -95,7 +95,7 @@ namespace Halcyon.WireCompare.Tests
         }
 
         /// <summary>
-        /// A viewer update record (brief 57's record, merged by the driver): with <paramref name="corr"/> a position and its prediction that far apart; an origin, a snap or a stale update carry no numbers, as the reducer writes them.
+        /// A viewer update record (merged by the driver): with <paramref name="corr"/> a position and its prediction that far apart; an origin, a snap or a stale update carry no numbers, as the reducer writes them.
         /// </summary>
         public Sig Viewer(double tMs, int rseq = 0, long pid = 0, double? corr = null, bool stale = false, bool snap = false, bool org = false, bool full = false, double dil = 1.0)
         {

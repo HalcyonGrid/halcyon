@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What ADR 0045 targets, measured (handoff brief 63c-0, docs/crossings.md "What ADR 0045 targets, measured"): the scenarios that the guards do not drive. A stop at the border (the forward key let go
+    /// What ADR 0045 targets, measured (docs/crossings.md "What ADR 0045 targets, measured"): the scenarios that the guards do not drive. A stop at the border (the forward key let go
     /// before it and just past it), a turn of a vehicle at the border, and an avatar that wears scripted attachments across it. The scenarios are in <see cref="CrossingSmoothnessTargetsTests"/>; this is what they
     /// share with the guards' base: the viewer's session, the recording, the regions' lines and the interpretation of a run.
     /// </summary>
@@ -22,7 +22,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private static readonly uint TurnFlag = (uint)AgentManager.ControlFlags.AGENT_CONTROL_YAW_POS;
 
         /// <summary>
-        /// Waits until the machine is quiet (the one-minute load average under 4, the brief's bar for a timing run), at most <c>HALCYON_CROSSING_QUIET_WAIT_MINUTES</c> (default 20), and returns the load it found: a measurement
+        /// Waits until the machine is quiet (the one-minute load average under 4, the bar for a timing run), at most <c>HALCYON_CROSSING_QUIET_WAIT_MINUTES</c> (default 20), and returns the load it found: a measurement
         /// that starts on a busy machine says so in its load column, and does not stop.
         /// </summary>
         internal static async Task<double> WaitForQuietMachine()
@@ -315,7 +315,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 CrossingRun[] g = group.ToArray();
                 CrossingRun[] valid = g.Where(Counts).ToArray();
-                text.AppendLine(Row(group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
+                text.AppendLine(Row(group.Key.Item1, group.First().Direction, g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(CrossingAnalysis.Spread(valid.Where(r => !double.IsNaN(r.DecisionX)).Select(r => (r.DecisionX - Border) * (r.East ? 1.0 : -1.0)))),
                     Cell(Of(valid, r => r.Overshoot)), Cell(Of(valid, r => r.Blackout), "0"), string.Join(" ", valid.Select(r => r.AppliedBy).Where(a => a.Length > 0).GroupBy(a => a).Select(a => a.Count() + "x" + a.Key)), Loads(g)));
             }
@@ -349,7 +349,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 CrossingRun[] g = group.ToArray();
                 CrossingRun[] valid = g.Where(r => r.Avatar != null).ToArray();
-                text.AppendLine(Row(group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
+                text.AppendLine(Row(group.Key.Item1, group.First().Direction, g.Length, string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
                     Cell(Of(valid, r => r.HeadingChange), "0.0"), Cell(Of(valid, r => r.Lateral)), Cell(Of(valid, r => r.HeadingChangeFinal), "0.0"), Cell(Of(valid, r => r.Blackout), "0"),
                     string.Join(" ", valid.Select(r => r.AppliedBy).Where(a => a.Length > 0).GroupBy(a => a).Select(a => a.Count() + "x" + a.Key)), Loads(g)));
             }
@@ -381,7 +381,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 n++;
                 double attachments = r.PhaseMilliseconds("attachments");
-                text.AppendLine(Row(n + " (repetition " + r.Repetition + ")", r.East ? "A to B" : "B to A", r.Outcome, r.AttachmentsBrought, F(attachments, "0.0"), r.ScriptStarts.Count, Cell(CrossingAnalysis.Spread(r.ScriptStarts), "0"), r.ScriptStarts.Count == 0 ? "-" : F(attachments + r.ScriptStarts.Max(), "0"), F(r.Load, "0.0")));
+                text.AppendLine(Row(n + " (repetition " + r.Repetition + ")", r.Direction, r.Outcome, r.AttachmentsBrought, F(attachments, "0.0"), r.ScriptStarts.Count, Cell(CrossingAnalysis.Spread(r.ScriptStarts), "0"), r.ScriptStarts.Count == 0 ? "-" : F(attachments + r.ScriptStarts.Max(), "0"), F(r.Load, "0.0")));
             }
             return text.ToString();
         }
@@ -400,7 +400,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private static string AttachmentScript(int number)
         {
             // Distinct text per script (a distinct asset each), and what a worn script does: it listens, holds a timer and a little state.
-            return "// worn script " + number + " of the crossing measurement (handoff brief 63c-0)\n" +
+            return "// worn script " + number + " of the crossing measurement\n" +
                 "integer count = " + number + ";\nstring last = \"\";\n" +
                 "default\n{\n    state_entry()\n    {\n        llListen(" + (100 + number) + ", \"\", NULL_KEY, \"\");\n        llSetTimerEvent(20.0);\n        llSay(0, \"ready\");\n    }\n" +
                 "    listen(integer channel, string name, key id, string message)\n    {\n        last = message;\n        count += 1;\n    }\n" +

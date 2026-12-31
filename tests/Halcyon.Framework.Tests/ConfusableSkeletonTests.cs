@@ -7,8 +7,8 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The confusable skeleton (handoff brief 62, part B; UTS 39): two names whose skeletons are equal look alike. The data is generated from the Unicode Consortium's confusables.txt, so the
-    /// vectors below are entries of that file (read with a grep, not typed from memory), then the pairs the brief names, then legitimate names that must stay apart. Invisible characters are
+    /// The confusable skeleton (part B, UTS 39): two names whose skeletons are equal look alike. The data is generated from the Unicode Consortium's confusables.txt, so the
+    /// vectors below are entries of that file (read with a grep, not typed from memory), then the known pairs, then legitimate names that must stay apart. Invisible characters are
     /// written as code points (<see cref="U"/>), never as literal characters.
     /// </summary>
     [TestFixture]

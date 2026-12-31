@@ -226,6 +226,26 @@ namespace Halcyon.SharedStore
                 db.KeyDelete(set);
             }
 
+            if ((features & SharedStoreFeatures.Hashes) != 0)
+            {
+                m_probeFamily = "hashes (HSET, HGETALL, HDEL, PEXPIRE, PTTL)";
+                db.HashSet(set, "probe", "1");
+                db.KeyExpire(set, brief);
+                if (db.HashGetAll(set).Length != 1 || db.KeyTimeToLive(set) == null)
+                    throw new RedisException("The hash probe did not read back.");
+                db.HashDelete(set, "probe");
+                db.KeyDelete(set);
+            }
+
+            if ((features & SharedStoreFeatures.SingleUse) != 0)
+            {
+                m_probeFamily = "single-use values (SET NX PX, GETDEL)";
+                if (!db.StringSet(set, "1", brief, When.NotExists) || db.StringSet(set, "2", brief, When.NotExists))
+                    throw new RedisException("SET NX did not hold.");
+                if (db.StringGetDelete(set) != "1" || db.StringGetDelete(set).HasValue)
+                    throw new RedisException("GETDEL did not read and delete.");
+            }
+
             if ((features & (SharedStoreFeatures.Counters | SharedStoreFeatures.Transactions)) != 0)
             {
                 m_probeFamily = "counters (MULTI/EXEC with INCR, SET NX, PTTL)";
@@ -253,7 +273,7 @@ namespace Halcyon.SharedStore
         private string m_probeFamily = "TIME";
 
         /// <summary>
-        /// Review M5: a not-valid-before marker has no expiry and a registration is written once a minute, so a server that
+        /// A not-valid-before marker has no expiry and a registration is written once a minute, so a server that
         /// evicts keys under memory pressure (any <c>allkeys-*</c> or <c>volatile-*</c> <c>maxmemory-policy</c>) can drop them: a
         /// revoked token comes back, a viewer's capability is unknown until the region renews it. Warns when the server says it may;
         /// says nothing when it will not say (managed servers often refuse <c>CONFIG</c>), and never stops start-up.
@@ -530,7 +550,7 @@ namespace Halcyon.SharedStore
 
         /// <summary>
         /// Counts one on a counter that lives <paramref name="ttlIfNew"/> from its first count, in one transaction so a failure between
-        /// two commands cannot leave it with no expiry (review M3); returns the count and the lifetime it has left.
+        /// two commands cannot leave it with no expiry; returns the count and the lifetime it has left.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException">The lifetime is out of range.</exception>
         public Task<(long Count, TimeSpan Remaining)> IncrementAsync(RedisKey key, TimeSpan ttlIfNew, CancellationToken caller = default)

@@ -20,7 +20,7 @@ using XmlRpcCore;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage b, item 1: an avatar arriving at a region over the wire (the user server's <c>expect_user</c> at login, a REST <c>POST /agent/</c> for a teleport or a child agent) is checked
+    /// An avatar arriving at a region over the wire (the user server's <c>expect_user</c> at login, a REST <c>POST /agent/</c> for a teleport or a child agent) is checked
     /// against the user server's record of the session the avatar logged in with. Before, the region trusted whatever circuit the caller registered, and the check that existed (<c>Scene.AuthenticateUser</c>) was
     /// never called. A positive answer is kept for a few seconds (a crossing or a burst of child agents asks once); a negative one, or no answer, refuses the arrival with a fixed text.
     /// </summary>
@@ -67,7 +67,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AFloodOfQuestionsIsCappedAndTheOnesOverTheCapAreRefusedAtOnce()
         {
-            // review of brief 64b, item 5: every question holds a thread for up to 3 s when the user server is slow
+            // Every question holds a thread for up to 3 s when the user server is slow
             using ManualResetEventSlim release = new ManualResetEventSlim();
             int inFlight = 0;
             ArrivalSessionCheck check = new ArrivalSessionCheck((agent, session) =>

@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The Compose grid's Valkey (review of brief 10 stage 4, F6): the admin API's tokens live there, so anyone who can write to it
+    /// The Compose grid's Valkey: the admin API's tokens live there, so anyone who can write to it
     /// can make an administrator token. It asks for a throwaway password set through the environment like the other test-grid
     /// secrets, is not published, and the files say it is for a test grid only. The files are read; no Docker is needed.
     /// </summary>

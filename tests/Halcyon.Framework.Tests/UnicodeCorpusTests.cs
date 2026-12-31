@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The round-trip corpus (handoff brief 62, <c>docs/unicode.md</c>) through the framework's paths that carry a person's text: the LLUDP string packers (with the largest string they allow, so a
+    /// The round-trip corpus (<c>docs/unicode.md</c>) through the framework's paths that carry a person's text: the LLUDP string packers (with the largest string they allow, so a
     /// cut can fall inside a character), the tar archive a region archive is, the region name rule and the XML-RPC wire.
     /// </summary>
     [TestFixture]
@@ -336,7 +336,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void AnInventoryNameCutAtItsLimitCountsCodePointsAndKeepsAnEmojiWholeOrDropsIt()
         {
-            // The item model's limit is 64 code points (brief 80; the column is varchar(64) in utf8mb4, which counts characters): 63 letters then an emoji is 64 characters and fits.
+            // The item model's limit is 64 code points (the column is varchar(64) in utf8mb4, which counts characters): 63 letters then an emoji is 64 characters and fits.
             Halcyon.Framework.InventoryItemBase item = new Halcyon.Framework.InventoryItemBase();
             item.Name = new string('a', 63) + "\U0001F600";
 
@@ -348,7 +348,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(item.Name, Is.EqualTo(new string('a', 64)));
             Assert.That(item.Name.Any(char.IsSurrogate), Is.False, "no half of a pair");
 
-            // Sixty-four emoji are kept (128 UTF-16 units; before brief 80 only 32 were).
+            // Sixty-four emoji are kept (128 UTF-16 units).
             string emoji = string.Concat(Enumerable.Repeat("\U0001F600", 64));
             item.Name = emoji + emoji;
 

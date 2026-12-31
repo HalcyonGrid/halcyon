@@ -8,7 +8,7 @@ page is the contract. The simulator side is `src/Halcyon.Region/CoreModules/Capa
 All routes are GET. Every reply carries `Accept-Ranges: bytes`. Replies are never chunked: `Content-Length` is always set.
 A *capability ID* (cap) is a UUID in either form (`01234567-89ab-cdef-0123-456789abcdef` or the 32 digits alone). The
 simulator makes one per avatar and hands the viewer its URL, `http://{region host}:{port}/CAPS/HTT/{cap}`, for both
-`GetTexture` and `GetMesh`: one capability, so one bandwidth limit and one pause cover both.
+`GetTexture` and `GetMesh`: one capability, so one pause and one share of the send limit cover both.
 
 ## Paths
 
@@ -22,15 +22,15 @@ A path split at `/` has, counting the empty piece before the first `/` as piece 
 | 3 | the verb: `ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT` | the capability ID |
 | 4 | the token | (the query string follows) |
 | 5 | the capability ID | |
-| 6 | the bandwidth in bytes per second (`ADDCAP`: optional, `LIMIT`: required) | |
+| 6 | a bandwidth in bytes per second, checked and ignored (`ADDCAP`: optional, `LIMIT`: required) | |
 
 | Route | Used by |
 | --- | --- |
 | `/CAPS/HTT/TEST` | An operator checking that Aperture is up. Answers `200 OK` with the text `OK`. |
-| `/CAPS/HTT/ADDCAP/{token}/{cap}/{bandwidth?}` | The simulator, when an avatar's capabilities are registered |
+| `/CAPS/HTT/ADDCAP/{token}/{cap}/{bandwidth?}` | The simulator, when an avatar's capabilities are registered (with no bandwidth; a region of the previous minor may send one) |
 | `/CAPS/HTT/REMCAP/{token}/{cap}` | The simulator, when they are deregistered (twice: for `GetTexture` and `GetMesh`) |
 | `/CAPS/HTT/PAUSE/{token}/{cap}`, `/CAPS/HTT/RESUME/{token}/{cap}` | The simulator, around a region crossing |
-| `/CAPS/HTT/LIMIT/{token}/{cap}/{bandwidth}` | The simulator, when the viewer's bandwidth slider changes |
+| `/CAPS/HTT/LIMIT/{token}/{cap}/{bandwidth}` | A region of the previous minor, when the viewer's bandwidth setting changes; answered and ignored, removed in 11.0 |
 | `/CAPS/HTT/{cap}/?texture_id={uuid}`, `?mesh_id={uuid}`, or `?{asset type name}_id={uuid}` (ViewerAsset, below) | The viewer |
 
 ## Control routes
@@ -41,19 +41,19 @@ case and all. A wrong token is `400` and changes nothing. A reply that succeeds 
 
 | Route | What it does | Answers |
 | --- | --- | --- |
-| `ADDCAP` | Registers the capability. With a bandwidth, limits it to that many bytes per second; without, or with 0, it is not limited. | `200`. Registering one that is registered is `200` too, and a bandwidth replaces its limit. `400`: a bandwidth that is not a whole number of 0 or more. |
+| `ADDCAP` | Registers the capability. A bandwidth is checked and ignored (below). | `200`. Registering one that is registered is `200` too. `400`: a bandwidth that is not a whole number of 0 or more. |
 | `REMCAP` | Removes the capability. Requests held for it (paused) are read and answered from the store as it goes; `REMCAP` answers without waiting for those reads. | `200`, also if it is not registered. |
 | `PAUSE` | Holds every request for the capability from now on, up to 50; the 51st takes the oldest out with `503`. No thread is held: a held request waits on a task. | `200`, also twice, and also if the capability is not registered (nothing is remembered then). |
 | `RESUME` | Lets every held request through, their reads starting in the order they came in, and new ones too. It answers at once, as the C++ server did; each held request is answered when its own read completes. | `200`, also if not paused or not registered. |
-| `LIMIT` | Sets the capability's limit, in bytes per second, replacing the old one; 0 lifts it. A limit of 319,000 or more (the viewer slider's maximum) is raised to at least 625,000, so a viewer asking for the most gets about 5 Mbit. | `200`. `400`: no bandwidth, one that is not a whole number of 0 or more, or a capability that is not registered. |
+| `LIMIT` | Nothing: it is checked and ignored (below). | `200` for a registered capability. `400`: no bandwidth, one that is not a whole number of 0 or more, or a capability that is not registered. |
 
-### Bandwidth limits
+### Bandwidth: checked and ignored
 
-A capability's limit is a token bucket, ported from the C++ server. The bucket holds one second's worth of bytes, starts
-full and refills with time. A reply is written in pieces of at most that size, each when the bucket has the tokens for it;
-otherwise the reply waits 15 ms and asks again. All the capability's requests share the bucket. A new limit starts a new
-bucket, and it applies to a transfer already under way, from its next piece. `ADDCAP`'s limit is used as given; only `LIMIT`
-raises 319,000 and more (the simulator sends no limit with `ADDCAP`).
+Aperture limits no single capability ([ADR aperture/0001](adr/0001-downloads-share-one-limit-per-process-not-the-viewers-setting.md)). The viewer's bandwidth setting is for its UDP circuit, and the simulator sends Aperture nothing from it. `LIMIT`, and `ADDCAP`'s bandwidth, are checked (the token, the number, and for `LIMIT` that the capability is registered) and answered with the same `200` or `400`, and change nothing: a region of the previous minor sends them during a rolling upgrade ([ADR 0047](../adr/0047-rolling-upgrades-within-a-major.md)). **Both are removed in 11.0.**
+
+### The send limit
+
+What Aperture sends is limited only by `[Server] MaxSendBytesPerSecond` ([README.md](README.md#limiting-what-it-sends)), one limit for the whole process, off by default. With no limit a reply is written straight out. With one, the capabilities sending at that moment take turns round-robin, and a capability's turn goes to its oldest waiting reply (the one that began first), so a reply waits only for the bytes of its capability's replies that began before it; a capability that cannot use its share leaves it to the others. A reply is written in pieces of at most 16 KiB, each when its capability's turn comes and it is the capability's oldest waiting reply: a turn is one piece's worth of bytes, taken from a queue that a timer wakes when the limit allows the next piece. The allowance holds one piece and 50 ms of the limit, so a quiet server answers the first piece at once. A reply waiting for its turn holds no thread; a viewer that stops reading holds up only its own reply, and one that disconnects gives its turn back at once. Several instances each have their own limit.
 
 ## Asset route
 
@@ -106,7 +106,7 @@ What Halcyon writes: `Halcyon.Framework.J2K.Encode` (and `EncodeLossy`), a bare 
 ## ViewerAsset
 
 `ViewerAsset` is the one capability modern viewers fetch every asset by ID through (ADR 0022, ADR 0027 point 8). Aperture
-serves it on the route above, under the same capability registration, pause queue and bandwidth bucket as `GetTexture` and
+serves it on the route above, under the same capability registration, pause queue and share of the send limit as `GetTexture` and
 `GetMesh`: the simulator registers the same URL, `http://{host}:{port}/CAPS/HTT/{cap}`, as the viewer's `ViewerAsset`
 capability; the simulator does nothing else for it.
 
@@ -173,6 +173,7 @@ simulator could notice (ADR 0027 point 3). Every difference that remains is here
 | `PAUSE` of a capability that is not registered | Remembers the pause, so a later `ADDCAP` of that ID starts paused | 200, and nothing is remembered | A defect nobody can rely on. |
 | `REMCAP` while requests are held for the capability | They are never answered | They are answered from the store as the capability goes | A held connection that never completes is a defect. |
 | `ADDCAP` with a bandwidth that is not a whole number | An uncaught exception for text; a negative number is accepted | 400 | A defect. |
+| `LIMIT`, and `ADDCAP`'s bandwidth | A token bucket per capability; `LIMIT` of 319,000 or more raised to at least 625,000 | Checked and answered the same way, and ignored; one optional limit for the process: round-robin between capabilities, oldest reply first within one | The viewer's setting is for UDP, and a fixed limit per viewer starved large replies ([ADR aperture/0001](adr/0001-downloads-share-one-limit-per-process-not-the-viewers-setting.md)). |
 | Unserved assets and the negative cache | None | An asset of a type that is not served is remembered for `NegativeCacheItemLifetimeSeconds` | f-stop's cache, kept. |
 | `UseSSL` | None | None: Aperture terminates no TLS (Kestrel would need a certificate). A proxy in front does, and the simulator hands viewers `[Startup] aperture_server_url`, which is then `https://...` (ADR 0030) | |
 | An asset server that is down when Aperture starts | Starts, answers 500 until connected | Waits, retrying every 5 seconds, and logs each failure | Chattel's WHIP client connects when it is created. |

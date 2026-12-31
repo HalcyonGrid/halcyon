@@ -13,7 +13,7 @@ using NUnit.Framework;
 
 namespace Halcyon.AdminApi.Tests
 {
-    /// <summary>The plumbing every typed operation stands on (brief 43 stage 1 item 1): jobs, events, confirmation, the countdown, the audit line, idempotency and the settings.</summary>
+    /// <summary>The plumbing every typed operation stands on: jobs, events, confirmation, the countdown, the audit line, idempotency and the settings.</summary>
     [TestFixture]
     public sealed class OperationPlumbingTests
     {
@@ -351,7 +351,7 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("diagnostics:read").And.Contain("jobs:read"));
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("announce:write").And.Not.Contain("process:control"));
-            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("content:read").And.Contain("estates:read"), "the owner's decision of 2026-11-18: an observer may look at content and estates");
+            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("content:read").And.Contain("estates:read"), "an observer may look at content and estates");
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("content:write").And.Not.Contain("estates:write").And.Not.Contain("diagnostics:write"), "and change nothing (the log level is a write)");
         }
     }

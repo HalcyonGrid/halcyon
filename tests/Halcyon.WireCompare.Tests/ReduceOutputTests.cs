@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// What <c>reduce</c> does to the file system (second review, F8): the signature and its <c>.part</c> are private from the first byte, a planted <c>.part</c> is refused and never followed, an
+    /// What <c>reduce</c> does to the file system: the signature and its <c>.part</c> are private from the first byte, a planted <c>.part</c> is refused and never followed, an
     /// output inside a git work tree is refused, and a capture that changed under the two reads ends in the tool's own refusal with nothing left behind.
     /// </summary>
     [TestFixture]

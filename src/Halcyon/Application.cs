@@ -114,6 +114,9 @@ namespace Halcyon
                 return;
             }
 
+            // Before a request is sent: the runtime would keep memory for each one.
+            Halcyon.Framework.Metrics.HttpClientMetrics.TurnOff();
+
             // A one-off tool, not a start-up: converts old configuration files to TOML (ADR 0016).
             if (Halcyon.Configuration.ConfigConvertCommand.IsRequested(args))
             {
@@ -131,6 +134,7 @@ namespace Halcyon
             AppDomain.CurrentDomain.UnhandledException +=
                 new UnhandledExceptionEventHandler(CurrentDomain_UnhandledException);
 
+            // Limits only the HttpWebRequest calls that remain; the calls between Halcyon processes go through GridKeyRequest.Pooled, which has no connection limit.
             ServicePointManager.DefaultConnectionLimit = 12;
 
             // Add the arguments supplied when running the application to the configuration

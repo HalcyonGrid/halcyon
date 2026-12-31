@@ -6,7 +6,7 @@ using LibreMetaverse;
 
 namespace Halcyon.Region.Tests.Terrain
 {
-    /// <summary>A viewer in a test region (handoff brief 61): a mock client with a scene presence, so that a broadcast and a lookup by agent id reach it.</summary>
+    /// <summary>A viewer in a test region: a mock client with a scene presence, so that a broadcast and a lookup by agent id reach it.</summary>
     internal static class TerrainTestViewers
     {
         private static int s_nextLocalId = 7000;

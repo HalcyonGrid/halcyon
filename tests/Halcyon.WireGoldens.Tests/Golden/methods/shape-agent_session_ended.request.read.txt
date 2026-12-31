@@ -1,0 +1,11 @@
+method: "agent_session_ended"
+params: 1
+Hashtable[4]
+  "agent_id":
+    String "11111111-2222-4333-8444-555555555555"
+  "message":
+    String "Your viewer did not reach the region your vehicle had gone into in time, so you were logged out. Please log in again."
+  "region_handle":
+    String "1099511628032000"
+  "session_id":
+    String "01234567-89ab-4cde-8f01-23456789abcd"

@@ -10,8 +10,8 @@ using NUnit.Framework;
 namespace Halcyon.GridInit.Tests
 {
     /// <summary>
-    /// <c>grid init --tls</c> (ADR 0030 decisions 7, 9 and 10, handoff brief 31 stage 2b): the grid behind one proxy tier on 443 with two host names. <c>none</c> (the default) is the grid it always
-    /// made; <c>caddy</c> (Compose) adds a Caddy service with ACME certificates, and the plain TCP ports are no longer published; <c>external</c> is the operator's own proxy (an ingress, a balancer,
+    /// <c>grid init --tls</c> (ADR 0030 decisions 7, 9 and 10): the grid behind one proxy tier on 443 with two host names. <c>none</c> (the default) is the grid it always
+    /// made; <c>caddy</c> (Compose) adds a Caddy service with ACME certificates, and the plain TCP ports are not published; <c>external</c> is the operator's own proxy (an ingress, a balancer,
     /// their own Caddy), given the same generated routing table. Every address a viewer is handed is https on one of the two names under the prefix of a route; server-to-server calls stay on the
     /// services' address; the user server believes the proxy and no one else. A secret, a certificate or a key is never written into the table.
     /// </summary>
@@ -86,6 +86,26 @@ namespace Halcyon.GridInit.Tests
             Assert.That(Answer(("tls", "caddy"), ("public-address", "203.0.113.11")).Problems, Has.Some.Contain("--public-address"));
             Assert.That(Answer(("tls", "caddy"), ("public-address", "localhost")).Problems, Has.Some.Contain("--public-address"));
             Assert.That(Answer(("tls", "caddy"), ("region-address", "sim.example.org"), ("public-address", "grid.example.org")).Problems, Is.Empty);
+        }
+
+        [TestCase("region.grid.example.org")]
+        [TestCase("a.b.grid.example.org")]
+        [TestCase("REGION.Grid.Example.ORG")]
+        public void ARegionsNameUnderTheGridsNameIsRefusedToo(string regionAddress)
+        {
+            GridAnswers answers = Answer(("tls", "caddy"), ("region-address", regionAddress), ("public-address", "grid.example.org"));
+
+            Assert.That(answers.Problems, Has.Some.Contain("--region-address").And.Some.Contain("under"),
+                "a script on a sub-domain of the pages' name reads a cookie scoped to the pages' name (ADR 0051 decision 10.8): the session's host and every name under it are the pages' alone");
+        }
+
+        [TestCase("notgrid.example.org")]
+        [TestCase("xgrid.example.org")]
+        [TestCase("grid.example.net")]
+        [TestCase("example.org")]
+        public void ARegionsNameThatMerelyEndsLikeTheGridsNameIsNotUnderIt(string regionAddress)
+        {
+            Assert.That(Answer(("tls", "caddy"), ("region-address", regionAddress), ("public-address", "grid.example.org")).Problems, Is.Empty);
         }
 
         [Test]

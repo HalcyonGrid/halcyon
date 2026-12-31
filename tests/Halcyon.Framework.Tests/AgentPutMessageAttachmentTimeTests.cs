@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The child agent update between regions (the agent message) gained one optional field in handoff brief 109: for each attachment it carries, the milliseconds the sender had its scripts stopped
+    /// The child agent update between regions (the agent message) has one optional field: for each attachment it carries, the milliseconds the sender had its scripts stopped
     /// when it wrote the message, so that the region entered gives the attachment's timers the time back. A message from a region that does not send it reads as null (the timers behave as before),
     /// and a region that does not know the field reads the rest as before.
     /// </summary>

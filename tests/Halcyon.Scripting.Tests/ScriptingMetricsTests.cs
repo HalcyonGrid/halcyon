@@ -14,7 +14,7 @@ using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Scripting.Tests
 {
-    /// <summary>The script engine's instruments (ADR 0038, docs/metrics.md, brief 45 stage B).</summary>
+    /// <summary>The script engine's instruments (ADR 0038, docs/metrics.md).</summary>
     [TestFixture]
     public class ScriptingMetricsTests
     {

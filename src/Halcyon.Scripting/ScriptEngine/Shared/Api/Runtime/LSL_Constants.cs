@@ -85,10 +85,17 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PERMISSION_SILENT_ESTATE_MANAGEMENT = 16384;   // 0x4000
         public const int PERMISSION_OVERRIDE_ANIMATIONS = 32768;        // 0x8000
         public const int PERMISSION_RETURN_OBJECTS = 65536;             //0x10000
+        public const int PERMISSION_PRIVILEGED_LAND_ACCESS = 524288;    // 0x80000: the parcel owner lets the script put the parcel up for sale
+        public const int HAL_PERMISSION_FORCE_SIT = 0x20000;           // the viewers' own "Force your avatar to sit": the avatar lets the script seat it (llSitOnLink, ADR scripting/0008)
+        public const int HAL_PERMISSION_TRANSFER_OWNERSHIP = 0x40000000; // the object's owner lets the script give the object to anyone else (llTransferOwnership, ADR scripting/0006)
 
         public const int AGENT_FLYING = 1;
         public const int AGENT_ATTACHMENTS = 2;
         public const int AGENT_SCRIPTED = 4;
+        public const int AGENT_AUTOPILOT = 8192;
+        public const int AGENT_AUTOMATED = 16384;
+        public const int AGENT_BY_LEGACY_NAME = 1;
+        public const int AGENT_BY_USERNAME = 16;
         public const int AGENT_MOUSELOOK = 8;
         public const int AGENT_SITTING = 16;
         public const int AGENT_ON_OBJECT = 32;
@@ -197,6 +204,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int VEHICLE_FLAG_MOUSELOOK_STEER = 128;
         public const int VEHICLE_FLAG_MOUSELOOK_BANK = 256;
         public const int VEHICLE_FLAG_CAMERA_DECOUPLED = 512;
+        public const int VEHICLE_FLAG_BLOCK_INTERFERENCE = 1024;
 
         public const int INVENTORY_ALL = -1;
         public const int INVENTORY_NONE = -1;
@@ -271,11 +279,11 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int ATTACH_HIND_RFOOT = 55;
         public const int ATTACH_ANY_HUD = -1;
 
-        // llGetAttachedListFiltered (brief 105 batch S1-2)
+        // llGetAttachedListFiltered
         public const int FILTER_INCLUDE = 1;
         public const int FILTER_FLAGS = 2;
         public const int BEACON_MAP = 1;   // llMapBeacon
-        // linkset data (brief 105 batch S2-1): the returns of the write and delete functions, then the actions of the linkset_data event
+        // linkset data: the returns of the write and delete functions, then the actions of the linkset_data event
         public const int LINKSETDATA_OK = 0;
         public const int LINKSETDATA_EMEMORY = 1;
         public const int LINKSETDATA_ENOKEY = 2;
@@ -343,6 +351,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int CHANGED_REGION_RESTART = 1024;
         public const int CHANGED_MEDIA = 2048;
         public const int CHANGED_ANIMATION = 16384;
+        public const int CHANGED_RENDER_MATERIAL = 4096;
         public const int TYPE_INVALID = 0;
         public const int TYPE_INTEGER = 1;
         public const int TYPE_FLOAT = 2;
@@ -360,6 +369,10 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int HTTP_METHOD = 0;
         public const int HTTP_MIMETYPE = 1;
         public const int HTTP_BODY_MAXLENGTH = 2;
+        public const int HTTP_USER_AGENT = 7;
+        public const int HTTP_ACCEPT = 8;
+        public const int HTTP_EXTENDED_ERROR = 9;
+        public const int HTTP_BODY_TRUNCATED = 0;
         public const int HTTP_VERIFY_CERT = 3;
 
         public const int PRIM_MATERIAL = 2;
@@ -394,8 +407,127 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_ALLOW_UNSIT = 39;
         public const int PRIM_SCRIPTED_SIT_ONLY = 40;
         public const int PRIM_SIT_TARGET = 41;
+        public const int PRIM_SIT_FLAGS = 50;
+        public const int SIT_FLAG_SIT_TARGET = 0x1;
+        public const int SIT_FLAG_ALLOW_UNSIT = 0x2;
+        public const int SIT_FLAG_SCRIPTED_ONLY = 0x4;
+        public const int SIT_FLAG_NO_COLLIDE = 0x10;
+        public const int SIT_FLAG_NO_DAMAGE = 0x20;
+        public const int SIT_OK = 1;
+        public const int SIT_NO_SIT_TARGET = -3;
+        public const int SIT_INVALID_AGENT = -4;
+        public const int SIT_INVALID_LINK = -5;
+        public const int SIT_NO_ACCESS = -6;
+        public const int SIT_INVALID_OBJECT = -7;
+        public const int HAL_SIT_NO_PERMISSION = -2;      // llSitOnLink: the avatar has not granted HAL_PERMISSION_FORCE_SIT (ADR scripting/0008)
+        // Game-controller input (ADR scripting/0009): the 79 names with Second Life's values.
+        public const int GAME_CONTROL_AXIS_LEFTX = 0;
+        public const int GAME_CONTROL_AXIS_LEFTY = 1;
+        public const int GAME_CONTROL_AXIS_RIGHTX = 2;
+        public const int GAME_CONTROL_AXIS_RIGHTY = 3;
+        public const int GAME_CONTROL_AXIS_TRIGGERLEFT = 4;
+        public const int GAME_CONTROL_AXIS_TRIGGERRIGHT = 5;
+        public const int GAME_CONTROL_BUTTON_A = 0x1;
+        public const int GAME_CONTROL_BUTTON_B = 0x2;
+        public const int GAME_CONTROL_BUTTON_X = 0x4;
+        public const int GAME_CONTROL_BUTTON_Y = 0x8;
+        public const int GAME_CONTROL_BUTTON_BACK = 0x10;
+        public const int GAME_CONTROL_BUTTON_GUIDE = 0x20;
+        public const int GAME_CONTROL_BUTTON_START = 0x40;
+        public const int GAME_CONTROL_BUTTON_LEFTSTICK = 0x80;
+        public const int GAME_CONTROL_BUTTON_RIGHTSTICK = 0x100;
+        public const int GAME_CONTROL_BUTTON_LEFTSHOULDER = 0x200;
+        public const int GAME_CONTROL_BUTTON_RIGHTSHOULDER = 0x400;
+        public const int GAME_CONTROL_BUTTON_DPAD_UP = 0x800;
+        public const int GAME_CONTROL_BUTTON_DPAD_DOWN = 0x1000;
+        public const int GAME_CONTROL_BUTTON_DPAD_LEFT = 0x2000;
+        public const int GAME_CONTROL_BUTTON_DPAD_RIGHT = 0x4000;
+        public const int GAME_CONTROL_BUTTON_MISC1 = 0x8000;
+        public const int GAME_CONTROL_BUTTON_PADDLE1 = 0x10000;
+        public const int GAME_CONTROL_BUTTON_PADDLE2 = 0x20000;
+        public const int GAME_CONTROL_BUTTON_PADDLE3 = 0x40000;
+        public const int GAME_CONTROL_BUTTON_PADDLE4 = 0x80000;
+        public const int GAME_CONTROL_BUTTON_TOUCHPAD = 0x100000;
+        public const int GAME_CONTROL_BUTTON_SOUTH = 0x1;
+        public const int GAME_CONTROL_BUTTON_EAST = 0x2;
+        public const int GAME_CONTROL_BUTTON_WEST = 0x4;
+        public const int GAME_CONTROL_BUTTON_NORTH = 0x8;
+        public const int PERMISSION_GAME_CONTROL = 0x100000;
+        public const int GAME_CONTROL_MODE_AVATAR = 0;
+        public const int GAME_CONTROL_MODE_MOUSELOOK = 1;
+        public const int GAME_CONTROL_MODE_FLYCAM = 2;
+        public const int GAME_CONTROL_MODE_CAPTIVE = 3;
+        public const int GAME_CONTROL_MODE_CURSOR = 4;
+        public const int GAME_CONTROL_AXIS_STRAFE = 0;
+        public const int GAME_CONTROL_AXIS_ADVANCE = 1;
+        public const int GAME_CONTROL_AXIS_TURN = 2;
+        public const int GAME_CONTROL_AXIS_LOOK = 3;
+        public const int GAME_CONTROL_AXIS_RISE = 4;
+        public const int GAME_CONTROL_AXIS_TRUCK = 0;
+        public const int GAME_CONTROL_AXIS_DOLLY = 1;
+        public const int GAME_CONTROL_AXIS_PAN = 2;
+        public const int GAME_CONTROL_AXIS_TILT = 3;
+        public const int GAME_CONTROL_AXIS_BOOM = 4;
+        public const int GAME_CONTROL_AXIS_ROLL = 5;
+        public const int GAME_CONTROL_AXIS_ZOOM = 6;
+        public const int GAME_CONTROL_BUTTON_JUMP = 0x1;
+        public const int GAME_CONTROL_BUTTON_CROUCH = 0x2;
+        public const int GAME_CONTROL_BUTTON_SIT = 0x4;
+        public const int GAME_CONTROL_BUTTON_TOGGLE_CURSOR = 0x10;
+        public const int GAME_CONTROL_BUTTON_TOGGLE_SPEAK = 0x20;
+        public const int GAME_CONTROL_BUTTON_TOGGLE_MOUSELOOK = 0x40;
+        public const int GAME_CONTROL_BUTTON_TOGGLE_FLYCAM = 0x100;
+        public const int GAME_CONTROL_BUTTON_ADVANCE_FORWARD = 0x800;
+        public const int GAME_CONTROL_BUTTON_ADVANCE_BACK = 0x1000;
+        public const int GAME_CONTROL_BUTTON_STRAFE_LEFT = 0x2000;
+        public const int GAME_CONTROL_BUTTON_STRAFE_RIGHT = 0x4000;
+        public const int GAME_CONTROL_BUTTON_CURSOR_BUTTON_LEFT = 0x200;
+        public const int GAME_CONTROL_BUTTON_CURSOR_BUTTON_RIGHT = 0x400;
+        public const int GAME_CONTROL_BUTTON_ZOOM_OUT = 0x1;
+        public const int GAME_CONTROL_BUTTON_PAN_RIGHT = 0x2;
+        public const int GAME_CONTROL_BUTTON_PAN_LEFT = 0x4;
+        public const int GAME_CONTROL_BUTTON_ZOOM_IN = 0x8;
+        public const int GAME_CONTROL_BUTTON_TOGGLE_ALT_ZOOM = 0x10;
+        public const int GAME_CONTROL_BUTTON_TOGGLE_FOLLOW = 0x40;
+        public const int GAME_CONTROL_BUTTON_RESET = 0x80;
+        public const int GAME_CONTROL_BUTTON_ROLL_CCW = 0x200;
+        public const int GAME_CONTROL_BUTTON_ROLL_CW = 0x400;
+        public const int GAME_CONTROL_BUTTON_DOLLY_FORWARD = 0x800;
+        public const int GAME_CONTROL_BUTTON_DOLLY_BACK = 0x1000;
+        public const int GAME_CONTROL_BUTTON_TRUCK_LEFT = 0x2000;
+        public const int GAME_CONTROL_BUTTON_TRUCK_RIGHT = 0x4000;
+        public const int GAME_CONTROL_AXIS_LEFT_TRIGGER = 4;
+        public const int GAME_CONTROL_AXIS_RIGHT_TRIGGER = 5;
+        public const int GAME_CONTROL_BUTTON_SELECT = 0x10;
+        public const int GAME_CONTROL_BUTTON_HOME = 0x20;
         public const int PRIM_CLICK_ACTION = 43;
         public const int PRIM_COLLISION_SOUND = 53;
+        public const string COMBAT_LOG_ID = "45e0fcfa-2268-4490-a51c-3e51bdfe80d1";
+        public const int COMBAT_CHANNEL = 2147483646;
+        public const int DAMAGEABLE = 0x20;
+        public const int DAMAGE_TYPE_IMPACT = -1;
+        public const int DAMAGE_TYPE_GENERIC = 0;
+        public const int DAMAGE_TYPE_ACID = 1;
+        public const int DAMAGE_TYPE_BLUDGEONING = 2;
+        public const int DAMAGE_TYPE_COLD = 3;
+        public const int DAMAGE_TYPE_ELECTRIC = 4;
+        public const int DAMAGE_TYPE_FIRE = 5;
+        public const int DAMAGE_TYPE_FORCE = 6;
+        public const int DAMAGE_TYPE_NECROTIC = 7;
+        public const int DAMAGE_TYPE_PIERCING = 8;
+        public const int DAMAGE_TYPE_POISON = 9;
+        public const int DAMAGE_TYPE_PSYCHIC = 10;
+        public const int DAMAGE_TYPE_RADIANT = 11;
+        public const int DAMAGE_TYPE_SLASHING = 12;
+        public const int DAMAGE_TYPE_SONIC = 13;
+        public const int DAMAGE_TYPE_EMOTIONAL = 14;
+        public const int OBJECT_HEALTH = 50;
+        public const int OBJECT_DAMAGE = 51;
+        public const int OBJECT_DAMAGE_TYPE = 52;
+        public const int PRIM_DAMAGE = 51;
+        public const int PRIM_HEALTH = 52;
+        public const int REZ_DAMAGE = 8;
+        public const int REZ_DAMAGE_TYPE = 12;
         public const int SOUND_PLAY = 0;
         public const int SOUND_LOOP = 1;
         public const int SOUND_TRIGGER = 2;
@@ -511,6 +643,14 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_SCULPT_TYPE_CYLINDER = 4;
         public const int PRIM_SCULPT_FLAG_INVERT = 64;
         public const int PRIM_SCULPT_FLAG_MIRROR = 128;
+        public const int PRIM_SCULPT_TYPE_MESH = 5;
+        public const int PRIM_SCULPT_TYPE_MASK = 7;
+        public const int PRIM_SCULPT_FLAG_ANIMESH = 32;
+        public const int PRIM_PROJECTOR = 42;
+        public const int PRIM_REFLECTION_PROBE = 44;
+        public const int PRIM_REFLECTION_PROBE_BOX = 1;
+        public const int PRIM_REFLECTION_PROBE_DYNAMIC = 2;
+        public const int PRIM_REFLECTION_PROBE_MIRROR = 4;
 
         public const int PRIM_PHYSICS_SHAPE_PRIM = 0;
         public const int PRIM_PHYSICS_SHAPE_NONE = 1;
@@ -526,6 +666,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int MASK_GROUP = 2;
         public const int MASK_EVERYONE = 3;
         public const int MASK_NEXT = 4;
+        public const int MASK_COMBINED = 16;
 
         public const int PERM_TRANSFER = 8192;
         public const int PERM_MODIFY = 16384;
@@ -641,7 +782,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int OBJECT_BODY_SHAPE_TYPE = 26;
         public const int OBJECT_LAST_OWNER_ID = 27;
         public const int OBJECT_CLICK_ACTION = 28;
-        // llGetObjectDetails details added by brief 105 batch S1-2
+        // llGetObjectDetails details
         public const int OBJECT_OMEGA = 29;
         public const int OBJECT_PRIM_COUNT = 30;
         public const int OBJECT_TOTAL_INVENTORY_COUNT = 31;
@@ -686,6 +827,8 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int OBJECT_PERMS = 53;
         public const int OBJECT_PERMS_COMBINED = 54;
         public const int OBJECT_VOLUME_DETECT = 56;
+        public const int OBJECT_SELECT_COUNT = 37;
+        public const int OBJECT_LOCKED = 55;
         public const int OBJECT_UNKNOWN_DETAIL = -1;
         public const int IW_OBJECT_SCRIPT_MEMORY_USED = 10001;
 
@@ -736,6 +879,87 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PARCEL_DETAILS_AREA = 4;
         public const int PARCEL_DETAILS_ID = 5;
         public const int PARCEL_DETAILS_SEE_AVATARS = 6;
+        public const int PARCEL_DETAILS_PRIM_CAPACITY = 7;
+        public const int PARCEL_DETAILS_PRIM_USED = 8;
+        public const int PARCEL_DETAILS_LANDING_POINT = 9;
+        public const int PARCEL_DETAILS_LANDING_LOOKAT = 10;
+        public const int PARCEL_DETAILS_TP_ROUTING = 11;
+        public const int PARCEL_DETAILS_FLAGS = 12;
+        public const int PARCEL_DETAILS_SCRIPT_DANGER = 13;
+        public const int PARCEL_SALE_OK = 0;
+        public const int PARCEL_SALE_ERROR_NO_PARCEL = 1;
+        public const int PARCEL_SALE_PRICE = 1;
+        public const int PARCEL_SALE_AGENT = 2;
+        public const int PARCEL_SALE_ERROR_NO_PERMISSIONS = 2;
+        public const int PARCEL_SALE_ERROR_IN_ESCROW = 3;
+        public const int PARCEL_SALE_OBJECTS = 3;
+        public const int PARCEL_SALE_ERROR_INVALID_PRICE = 4;
+        public const int PARCEL_SALE_ERROR_BAD_PARAMS = 5;
+        public const int TP_ROUTING_BLOCKED = 0;
+        public const int TP_ROUTING_LANDINGP = 1;
+        public const int TP_ROUTING_FREE = 2;
+        public const int TERRAIN_DETAIL_1 = 0;
+        public const int TERRAIN_DETAIL_2 = 1;
+        public const int TERRAIN_DETAIL_3 = 2;
+        public const int TERRAIN_DETAIL_4 = 3;
+        public const int TERRAIN_HEIGHT_RANGE_SW = 4;
+        public const int TERRAIN_HEIGHT_RANGE_SE = 5;
+        public const int TERRAIN_HEIGHT_RANGE_NW = 6;
+        public const int TERRAIN_HEIGHT_RANGE_NE = 7;
+        public const int TERRAIN_PBR_SCALE_1 = 8;
+        public const int TERRAIN_PBR_SCALE_2 = 9;
+        public const int TERRAIN_PBR_SCALE_3 = 10;
+        public const int TERRAIN_PBR_SCALE_4 = 11;
+        public const int TERRAIN_PBR_ROTATION_1 = 12;
+        public const int TERRAIN_PBR_ROTATION_2 = 13;
+        public const int TERRAIN_PBR_ROTATION_3 = 14;
+        public const int TERRAIN_PBR_ROTATION_4 = 15;
+        public const int TERRAIN_PBR_OFFSET_1 = 16;
+        public const int TERRAIN_PBR_OFFSET_2 = 17;
+        public const int TERRAIN_PBR_OFFSET_3 = 18;
+        public const int TERRAIN_PBR_OFFSET_4 = 19;
+        public const int SIM_STAT_PCT_CHARS_STEPPED = 0;
+        public const int SIM_STAT_PHYSICS_FPS = 1;
+        public const int SIM_STAT_AGENT_UPDATES = 2;
+        public const int SIM_STAT_FRAME_MS = 3;
+        public const int SIM_STAT_NET_MS = 4;
+        public const int SIM_STAT_OTHER_MS = 5;
+        public const int SIM_STAT_PHYSICS_MS = 6;
+        public const int SIM_STAT_AGENT_MS = 7;
+        public const int SIM_STAT_IMAGE_MS = 8;
+        public const int SIM_STAT_SCRIPT_MS = 9;
+        public const int SIM_STAT_AGENT_COUNT = 10;
+        public const int SIM_STAT_CHILD_AGENT_COUNT = 11;
+        public const int SIM_STAT_ACTIVE_SCRIPT_COUNT = 12;
+        public const int SIM_STAT_PACKETS_IN = 13;
+        public const int SIM_STAT_PACKETS_OUT = 14;
+        public const int SIM_STAT_ASSET_DOWNLOADS = 15;
+        public const int SIM_STAT_ASSET_UPLOADS = 16;
+        public const int SIM_STAT_UNACKED_BYTES = 17;
+        public const int SIM_STAT_PHYSICS_STEP_MS = 18;
+        public const int SIM_STAT_PHYSICS_SHAPE_MS = 19;
+        public const int SIM_STAT_PHYSICS_OTHER_MS = 20;
+        public const int SIM_STAT_SCRIPT_EPS = 21;
+        public const int SIM_STAT_SPARE_MS = 22;
+        public const int SIM_STAT_SLEEP_MS = 23;
+        public const int SIM_STAT_IO_PUMP_MS = 24;
+        public const int SIM_STAT_SCRIPT_RUN_PCT = 25;
+        public const int SIM_STAT_AI_MS = 26;
+
+        // llGiveAgentInventory and llTransferOwnership: the options and the answers
+        public const int TRANSFER_BAD_OPTS = -1;
+        public const int TRANSFER_BAD_ROOT = -5;
+        public const int TRANSFER_DEST = 0;
+        public const int TRANSFER_FLAGS = 1;
+        public const int TRANSFER_FLAG_COPY = 4;
+        public const int TRANSFER_FLAG_RESERVED = 1;
+        public const int TRANSFER_FLAG_TAKE = 2;
+        public const int TRANSFER_NO_ATTACHMENT = -7;
+        public const int TRANSFER_NO_ITEMS = -4;
+        public const int TRANSFER_NO_PERMS = -6;
+        public const int TRANSFER_NO_TARGET = -2;
+        public const int TRANSFER_OK = 0;
+        public const int TRANSFER_THROTTLE = -3;
 
         // constants for llSetClickAction
         public const int CLICK_ACTION_NONE = 0;
@@ -774,6 +998,12 @@ namespace Halcyon.Scripting.Shared.ScriptBase
 
         public const int PRIM_MEDIA_CONTROLS_STANDARD = 0;
         public const int PRIM_MEDIA_CONTROLS_MINI = 1;
+        public const int PRIM_MEDIA_MAX_HEIGHT_PIXELS = 2048;
+        public const int PRIM_MEDIA_MAX_URL_LENGTH = 1024;
+        public const int PRIM_MEDIA_MAX_WHITELIST_COUNT = 64;
+        public const int PRIM_MEDIA_MAX_WHITELIST_SIZE = 1024;
+        public const int PRIM_MEDIA_MAX_WIDTH_PIXELS = 2048;
+        public const int PRIM_MEDIA_PARAM_MAX = 14;
 
         public const int PRIM_MEDIA_PERM_NONE = 0;
         public const int PRIM_MEDIA_PERM_OWNER = 1;
@@ -796,6 +1026,17 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const string TEXTURE_PLYWOOD = "89556747-24cb-43ed-920b-47caed15465f";
         public const string TEXTURE_TRANSPARENT = "8dcd4a48-2d37-4909-9f78-f7a9eb4ef903";
         public const string TEXTURE_MEDIA = "8b5fec65-8d8d-9dc5-cda8-8fdf2716e361";
+        public const string IMG_USE_BAKED_HEAD = "5a9f4a74-30f2-821c-b88d-70499d3e7183";
+        public const string IMG_USE_BAKED_UPPER = "ae2de45c-d252-50b8-5c6e-19f39ce79317";
+        public const string IMG_USE_BAKED_LOWER = "24daea5f-0539-cfcf-047f-fbc40b2786ba";
+        public const string IMG_USE_BAKED_EYES = "52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a";
+        public const string IMG_USE_BAKED_SKIRT = "43529ce8-7faa-ad92-165a-bc4078371687";
+        public const string IMG_USE_BAKED_HAIR = "09aac1fb-6bce-0bee-7d44-caac6dbb6c63";
+        public const string IMG_USE_BAKED_LEFTARM = "ff62763f-d60a-9855-890b-0c96f8f8cd98";
+        public const string IMG_USE_BAKED_LEFTLEG = "8e915e25-31d1-cc95-ae08-d58a47488251";
+        public const string IMG_USE_BAKED_AUX1 = "9742065b-19b5-297c-858a-29711d539043";
+        public const string IMG_USE_BAKED_AUX2 = "03642e83-2bd1-4eb9-34b4-4c47ed586d2d";
+        public const string IMG_USE_BAKED_AUX3 = "edd51b77-fc10-ce7a-4b3d-011dfc349e4f";
 
         // llGetAgentList and iwGetAgentList scopes
         public const int AGENT_LIST_PARCEL = 1;

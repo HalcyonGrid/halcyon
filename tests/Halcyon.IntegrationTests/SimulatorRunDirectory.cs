@@ -94,17 +94,12 @@ namespace Halcyon.IntegrationTests
                 config.Configs["Assets"].Set("LocalStoragePath", "./assets-local");
             }
 
-            foreach (IConfig section in config.Configs)
-            {
-                foreach (string key in section.GetKeys())
-                {
-                    string value = section.GetString(key);
-                    if (value.Contains("192.168.147.100"))
-                        section.Set(key, value.Replace("192.168.147.100", "127.0.0.1"));
-                }
-            }
+            // The sample sets no host, address or token (they are examples in comments): the ones a test grid needs are set here.
+            // A test with its own Aperture gives the simulator that Aperture's token afterwards.
+            config.Configs["Startup"].Set("aperture_server_caps_token", "integration-tests-default-token");
 
             IConfig network = config.Configs["Network"];
+            network.Set("hostname", "127.0.0.1");
             network.Set("grid_server_url", "http://127.0.0.1:" + grid.GridServerPort);
             network.Set("grid_send_key", GridEndpoints.Key);
             network.Set("grid_recv_key", GridEndpoints.Key);

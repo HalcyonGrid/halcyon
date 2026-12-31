@@ -10,9 +10,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Handoff brief 110, parts 1 and 2: what chat does at a region border, region by region. Second Life carries whisper, say and shout across a border, from the chat bar and from scripts alike
-    /// (measured by the owner on 2026-11-29: see docs/compatibility.md); Halcyon carried it only between regions of one process. Part 1 wrote these as characterisations (what worked, and what did not, as
-    /// <c>[Explicit]</c> tests that were red); part 2 relays chat to a neighbour in another process and to the listens of a neighbour in this one, and the explicit tests became ordinary ones.
+    /// What chat does at a region border, region by region. Second Life carries whisper, say and shout across a border, from the chat bar and from scripts alike
+    /// (see docs/compatibility.md). Chat is relayed between regions of one process and to a neighbour in another process, and to the listens of a neighbour in this one.
     /// <para>
     /// Two of <see cref="ChatProcess"/> are two processes on a grid, a region each, neighbours of each other and answering on their own HTTP ports; one with two regions is two regions co-hosted in a process. The
     /// avatars stand 5 m either side of the border between region (1000, 1000) and region (1001, 1000), 10 m apart.
@@ -72,7 +71,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(listener.ChatLines.Count, Is.EqualTo(heard ? 1 : 0));
         }
 
-        // The obsolete chat type 3 is a say, everywhere (owner decision on the review of brief 110, finding 5): it had no distance of its own, and reached every avatar of a region and of the co-hosted ones.
+        // The obsolete chat type 3 is a say, everywhere (a decision): it has no distance of its own, and reaches every avatar of a region and of the co-hosted ones.
 
         [TestCase(10f, 250f, false)]   // speaker 10 m inside the west region, listener 250 m inside the east one: 496 m apart
         [TestCase(251f, 20f, true)]    // 5 + 20 = 25 m

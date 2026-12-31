@@ -5,7 +5,7 @@ namespace Halcyon.Configuration.Tests.Characterization
 {
     /// <summary>
     /// Base of every characterization fixture. The behaviours were captured from nini-core 0.9.2.16 while it was
-    /// still in the repository (brief 07, stage 1) and are pinned here for <see cref="LegacyIniConfigSource"/>; a
+    /// still in the repository and are pinned here for <see cref="LegacyIniConfigSource"/>; a
     /// "Deliberate difference" comment marks each place the layer departs from what Nini did.
     /// </summary>
     [TestFixtureSource(typeof(Engines), nameof(Engines.All))]

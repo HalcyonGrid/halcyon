@@ -4,7 +4,7 @@ namespace Halcyon.Phlox.Compiler.Passes
 {
     /// <summary>
     /// Defines every symbol and gives identifiers their scope: the port of the Def.g tree
-    /// grammar (brief 22). Def.g was a filter grammar: on the way down each node was tried
+    /// grammar. Def.g was a filter grammar: on the way down each node was tried
     /// against its topdown patterns, on the way up against its bottomup ones, and the first
     /// pattern that matched ran its action. Every pattern here is decided by the node's type,
     /// and the actions are Def.g's, in the same order.

@@ -11,7 +11,7 @@ namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// A server's worker threads belong to the time it listens. The pool used to be made with the server and never shut down, so every server a
-    /// test built and stopped left two "HttpServer" threads running: about 4,400 of them and 14 GB by the end of the region tests, which killed the CI runner (brief 120 row B).
+    /// test built and stopped left two "HttpServer" threads running: about 4,400 of them and 14 GB by the end of the region tests, which killed the CI runner.
     /// </summary>
     [TestFixture]
     public class BaseHttpServerThreadsTests

@@ -5,7 +5,7 @@ using Halcyon.Framework;
 namespace Halcyon.Region.Communications.OGS1
 {
     /// <summary>
-    /// What this region remembers of the grid server's answers about regions it asked for by handle (review of brief 64b, item 3). It is bounded in size and in age: a region the grid knows is kept
+    /// What this region remembers of the grid server's answers about regions it asked for by handle. It is bounded in size and in age: a region the grid knows is kept
     /// <see cref="FoundLifetime"/>, a region the grid answered "no such region" for <see cref="NotFoundLifetime"/> (short: a region that registers a moment after is found soon), the cache holds at most
     /// <see cref="Capacity"/> answers, and when it is full the expired answers go first and then the oldest. A grid that could not be asked (a transport failure, a timeout) is never recorded here: only
     /// an answer is, so a grid that is down for a minute is not remembered as "no such region" for longer than that.

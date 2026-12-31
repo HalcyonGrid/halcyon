@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The ride platform (handoff brief 63d, stage A; the owner's request of 2026-11-27): a 2 m box that waits at its home, non-physical, and when it is started turns physical and drives round trips over the A/B border
+    /// The ride platform: a 2 m box that waits at its home, non-physical, and when it is started turns physical and drives round trips over the A/B border
     /// with a rider seated or standing on it, so that the owner sees in Firestorm what a ridden physical object does at a border, and the headless viewer measures it (<c>CrossingPlatformTests</c>). The script is the owner's
     /// platform script (<c>llMoveToTarget</c>, tau 0.3, every 0.1 s, a target held in global coordinates, rotation locked, buoyancy 1) with a start, a stop and a home added (<c>deploy/compose/seed/scripts/ride-platform.lsl</c>).
     /// <para><b>Where it is.</b> Region A, on the lane y = 104, clear of everything the crossing harness uses: its vehicle lane (112), the bridge (122, 120.5 to 123.5), the border path (128) and the trench (rim y 115 to 141),
@@ -30,7 +30,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The speed (m/s), the travel east of home (m) and the round trips, as the description holds them.</summary>
         public const float Speed = 2f, Travel = 60f, Trips = 1f;
 
-        /// <summary>The channel the platform listens on (7000 and the number of check 62 of docs/physics-validation.md): <c>go</c> starts it for a rider who wants to stand on it, <c>home</c> sends it home.</summary>
+        /// <summary>The channel the platform listens on (7000 and the number of the hand check of riding it): <c>go</c> starts it for a rider who wants to stand on it, <c>home</c> sends it home.</summary>
         public const int Channel = 7062;
 
         /// <summary>The description: speed, travel and round trips.</summary>
@@ -60,7 +60,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The manifest's account of the platform in <paramref name="region"/>: its lane, home and the far end of its travel in global metres, the speed and travel, and each object's name, text and whether it is physical; null for a region without it.</summary>
         public static object Manifest(BuiltRegion region)
         {
-            List<SceneObjectGroup> objects = region.Objects.Where(o => o.RootPart.Name == PlatformName || o.RootPart.Name == SignName).ToList();
+            List<SceneObjectGroup> objects = region.Seeded.Where(o => o.RootPart.Name == PlatformName || o.RootPart.Name == SignName).ToList();
             if (objects.Count == 0)
                 return null;
 

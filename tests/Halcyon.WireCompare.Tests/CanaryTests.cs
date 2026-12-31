@@ -15,8 +15,8 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The canary (ADR 0041, "Security and privacy" point 3; brief 51 stage 1). A synthetic capture seeded with secrets and other people's data is reduced, and neither the signature nor the
-    /// <c>show</c> output may hold any of it, in any encoding. The comparer's report joins this test in stage B. A checker that cannot see a leak proves nothing, so the checker is itself
+    /// The canary (ADR 0041, "Security and privacy" point 3). A synthetic capture seeded with secrets and other people's data is reduced, and neither the signature nor the
+    /// <c>show</c> output may hold any of it, in any encoding. The comparer's report is held to the same. A checker that cannot see a leak proves nothing, so the checker is itself
     /// tested against deliberately leaking text (<see cref="The_checker_finds_each_kind_of_leak"/>).
     /// </summary>
     [TestFixture]

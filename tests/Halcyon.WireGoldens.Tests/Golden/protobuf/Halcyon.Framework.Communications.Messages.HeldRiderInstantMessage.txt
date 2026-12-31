@@ -1,0 +1,114 @@
+Halcyon.Framework.Communications.Messages.HeldRiderInstantMessage
+=== Null
+written byte[2]
+0000: 4a 00
+read back
+HeldRiderInstantMessage
+  FromAgentId = Guid 00000000-0000-0000-0000-000000000000
+  FromAgentName = null
+  ToAgentId = Guid 00000000-0000-0000-0000-000000000000
+  Dialog = UInt32 0
+  FromGroup = Boolean False
+  Message = null
+  ImSessionId = Guid 00000000-0000-0000-0000-000000000000
+  Offline = UInt32 0
+  Position = Vector3 0 0 0
+  BinaryBucket = null
+  ParentEstateId = UInt32 0
+  RegionId = Guid 00000000-0000-0000-0000-000000000000
+  Timestamp = UInt32 0
+written again byte[2]
+0000: 4a 00
+=== Empty
+written byte[8]
+0000: 12 00 32 00 4a 00 52 00
+read back
+HeldRiderInstantMessage
+  FromAgentId = Guid 00000000-0000-0000-0000-000000000000
+  FromAgentName = ""
+  ToAgentId = Guid 00000000-0000-0000-0000-000000000000
+  Dialog = UInt32 0
+  FromGroup = Boolean False
+  Message = ""
+  ImSessionId = Guid 00000000-0000-0000-0000-000000000000
+  Offline = UInt32 0
+  Position = Vector3 0 0 0
+  BinaryBucket = byte[0] 
+  ParentEstateId = UInt32 0
+  RegionId = Guid 00000000-0000-0000-0000-000000000000
+  Timestamp = UInt32 0
+written again byte[8]
+0000: 12 00 32 00 4a 00 52 00
+=== Full
+written byte[163]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 11 76 61 6c 75 65 20 33 20 c3 a9
+0020: e4 b8 ad f0 9f 98 80 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 04 20 b0 c2 1e 28
+0040: 01 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80 3a 12 09 00 00 00 00 00 00 00 40 11
+0060: 80 00 00 00 00 00 00 08 40 bc f7 36 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 08 0b
+0080: 2a 49 68 87 a6 c5 e4 58 a5 9f 49 62 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0d 68
+00a0: eb b9 55
+read back
+HeldRiderInstantMessage
+  FromAgentId = Guid 00000000-0000-4000-8000-000000000002
+  FromAgentName = "value 3 é中😀"
+  ToAgentId = Guid 00000000-0000-4000-8000-000000000004
+  Dialog = UInt32 500016
+  FromGroup = Boolean True
+  Message = "value 7 é中😀"
+  ImSessionId = Guid 00000000-0000-4000-8000-000000000008
+  Offline = UInt32 900028
+  Position = Vector3 10.5 -20 2.5
+  BinaryBucket = byte[8] 0b2a496887a6c5e4
+  ParentEstateId = UInt32 1200037
+  RegionId = Guid 00000000-0000-4000-8000-00000000000d
+  Timestamp = UInt32 1400043
+written again byte[163]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 11 76 61 6c 75 65 20 33 20 c3 a9
+0020: e4 b8 ad f0 9f 98 80 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 04 20 b0 c2 1e 28
+0040: 01 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80 3a 12 09 00 00 00 00 00 00 00 40 11
+0060: 80 00 00 00 00 00 00 08 40 bc f7 36 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 08 0b
+0080: 2a 49 68 87 a6 c5 e4 58 a5 9f 49 62 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0d 68
+00a0: eb b9 55
+=== an empty message
+read
+HeldRiderInstantMessage
+  FromAgentId = Guid 00000000-0000-0000-0000-000000000000
+  FromAgentName = null
+  ToAgentId = Guid 00000000-0000-0000-0000-000000000000
+  Dialog = UInt32 0
+  FromGroup = Boolean False
+  Message = null
+  ImSessionId = Guid 00000000-0000-0000-0000-000000000000
+  Offline = UInt32 0
+  Position = Vector3 0 0 0
+  BinaryBucket = null
+  ParentEstateId = UInt32 0
+  RegionId = Guid 00000000-0000-0000-0000-000000000000
+  Timestamp = UInt32 0
+written byte[2]
+0000: 4a 00
+=== a full message with fields 99999 of every wire type added
+read
+HeldRiderInstantMessage
+  FromAgentId = Guid 00000000-0000-4000-8000-000000000002
+  FromAgentName = "value 3 é中😀"
+  ToAgentId = Guid 00000000-0000-4000-8000-000000000004
+  Dialog = UInt32 500016
+  FromGroup = Boolean True
+  Message = "value 7 é中😀"
+  ImSessionId = Guid 00000000-0000-4000-8000-000000000008
+  Offline = UInt32 900028
+  Position = Vector3 10.5 -20 2.5
+  BinaryBucket = byte[8] 0b2a496887a6c5e4
+  ParentEstateId = UInt32 1200037
+  RegionId = Guid 00000000-0000-4000-8000-00000000000d
+  Timestamp = UInt32 1400043
+written byte[163]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 11 76 61 6c 75 65 20 33 20 c3 a9
+0020: e4 b8 ad f0 9f 98 80 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 04 20 b0 c2 1e 28
+0040: 01 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80 3a 12 09 00 00 00 00 00 00 00 40 11
+0060: 80 00 00 00 00 00 00 08 40 bc f7 36 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 08 0b
+0080: 2a 49 68 87 a6 c5 e4 58 a5 9f 49 62 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0d 68
+00a0: eb b9 55
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

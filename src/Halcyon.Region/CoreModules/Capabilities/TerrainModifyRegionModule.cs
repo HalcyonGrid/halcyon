@@ -18,7 +18,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
-    /// The <c>ModifyRegion</c> capability (handoff brief 61 stage T3, ADR 0043 point 6, docs/pbr-materials.md "Terrain"; Firestorm <c>llpbrterrainfeatures.cpp</c>: <c>LLPBRTerrainFeatures::queryRegionCoro</c>
+    /// The <c>ModifyRegion</c> capability (ADR 0043 point 6, docs/pbr-materials.md "Terrain"; Firestorm <c>llpbrterrainfeatures.cpp</c>: <c>LLPBRTerrainFeatures::queryRegionCoro</c>
     /// and <c>modifyRegionCoro</c>): the overrides of the region's four terrain materials. <b>GET</b> answers any agent that holds the capability (root or child: every viewer asks every region it has
     /// a circuit to) <c>{ success, overrides: [four maps] }</c> from memory; <b>POST</b> is the estate rule's (<c>CanIssueEstateCommand</c>), from a root agent standing in the region, one rate-limit unit before
     /// the body is parsed, an LLSD XML body of exactly four maps, all four applied or none. The material ids are not here: they travel in the handshake (<see cref="Halcyon.Region.CoreModules.World.Estate.EstateManagementModule"/>).

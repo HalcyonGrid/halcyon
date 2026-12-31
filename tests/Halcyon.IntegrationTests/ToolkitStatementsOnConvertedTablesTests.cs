@@ -8,7 +8,7 @@ namespace Halcyon.IntegrationTests
     /// The website toolkit's connection says nothing about a character set (its connection strings have none and its data layer
     /// is an older MySql.Data), so it talks in whatever the server offers: three-byte utf8, latin1, or the server's default utf8mb4.
     /// These run the statements the canaries already hold (users, offlines, economy_transaction with its trigger, inventoryfolders,
-    /// events) through each kind of session against the columns that became utf8mb4 (brief 42): accented text comes back identical
+    /// events) through each kind of session against the columns that became utf8mb4: accented text comes back identical
     /// to the session that wrote it, nothing throws, and an emoji written by another session is read as a question mark by a session
     /// that cannot say it. The statements are not the canaries (those stay unchanged and run on the default session): this is the
     /// regression net for the sessions the canaries do not use.

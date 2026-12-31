@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Core upgrade 5 and region upgrade 1 (brief 42): resident text becomes utf8mb4. The databases they run on are the frozen
+    /// Core upgrade 5 and region upgrade 1: resident text becomes utf8mb4. The databases they run on are the frozen
     /// dumps (Fixtures/*-before-utf8mb4.sql), loaded as they were, on the tool's own server with MySQL's default sql_mode.
     /// </summary>
     public partial class HalcyonDatabaseToolTests
@@ -152,7 +152,7 @@ namespace Halcyon.IntegrationTests
             List<string> bytesBefore = Fingerprint(schema, "core");
             List<string> shapesBefore = Shapes(schema, "core");
             // The tool applies every script the database has not had, so core upgrade 6 runs after 5 and widens offlines.fromAgentName from 36 to 64
-            // characters: the one deliberate difference between the shapes before and after (brief 37). Everything else about the 39 is as before.
+            // characters: the one deliberate difference between the shapes before and after. Everything else about the 39 is as before.
             int widened = TextColumnFile.Text("core").OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal)
                 .Select(c => c.ToString()).ToList().IndexOf("core.offlines.fromAgentName");
             shapesBefore[widened] = shapesBefore[widened].Replace("varchar(36)", "varchar(64)");
@@ -168,10 +168,10 @@ namespace Halcyon.IntegrationTests
             Assert.That(Fingerprint(schema, "core"), Is.EqualTo(bytesBefore), "every value has the same bytes");
             Assert.That(Shapes(schema, "core"), Is.EqualTo(shapesBefore), "type, nullability, default and position of all 39");
             Assert.That(CharacterSets(schema, "core", s_identifiers), Is.EqualTo(identifiersBefore), "no identifier column moved");
-            // Core upgrades 6 (brief 37), 7 (brief 44) and 8 (brief 11) also run, and create offlinesenderrate, the three admin API access tables and region_definitions, which the frozen dump never had:
+            // Core upgrades 6, 7 and 8 also run, and create offlinesenderrate, the three admin API access tables and region_definitions, which the frozen dump never had:
             // the tables that are not in the "before" list.
             Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_type = 'BASE TABLE' " +
-                    "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links', 'gridsettings', 'notecard_checked', 'notecard_embedded', 'display_names', 'friend_offers', 'group_bans', 'name_skeletons', 'reserved_name_patterns') ORDER BY 1"),
+                    "AND table_name NOT IN ('account_terms', 'account_two_factor', 'account_recovery_codes', 'account_remembered_computers', 'password_reset_codes', 'signup_applications', 'signup_invites', 'signup_invite_uses', 'offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links', 'gridsettings', 'notecard_checked', 'notecard_embedded', 'display_names', 'friend_offers', 'group_bans', 'name_skeletons', 'reserved_name_patterns') ORDER BY 1"),
                 Is.EqualTo(tableDefaultsBefore), "no table default moved");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(s_bothUpgrades));
 
@@ -199,7 +199,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Fingerprint(schema, "rdb"), Is.EqualTo(bytesBefore));
             Assert.That(Shapes(schema, "rdb"), Is.EqualTo(shapesBefore));
             Assert.That(CharacterSets(schema, "rdb", s_identifiers), Is.EqualTo(identifiersBefore));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(new[] { "rdb 1", "rdb 2", "rdb 3", "rdb 4" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(new[] { "rdb 1", "rdb 2", "rdb 3", "rdb 4", "rdb 5", "rdb 6", "rdb 7", "rdb 8" }));
 
             Assert.That(RunTool(UpgradeArguments("rdb", schema)).Output, Does.Contain("up to date"));
         }
@@ -225,7 +225,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "core 17", "core 18", "core 19", "core 20", "core 21", "major " + Halcyon.VersionInfo.MajorInterfaceVersion, "rdb 1", "rdb 2", "rdb 3", "rdb 4" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "core 17", "core 18", "core 19", "core 20", "core 21", "core 22", "core 23", "core 24", "core 25", "core 26", "core 27", "major " + Halcyon.VersionInfo.MajorInterfaceVersion, "rdb 1", "rdb 2", "rdb 3", "rdb 4", "rdb 5", "rdb 6", "rdb 7", "rdb 8" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);
@@ -389,7 +389,7 @@ namespace Halcyon.IntegrationTests
             var second = RunTool(UpgradeArguments("core", schema));
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             AssertAllTextIsUtf8mb4(schema, "core");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(SeriesUpTo(21)));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(SeriesUpTo(27)));
         }
 
         [Test]

@@ -94,7 +94,7 @@ namespace Halcyon.Scripting.Tests
 
         // Second Life's own answer to the cases above that Halcyon answers differently today. Explicit: it fails until the owner's
         // decision changes Halcyon, so it is run on purpose to list the differences.
-        [Explicit("known differences from Second Life, pending the owner's decision; run to list them")]
+        [Explicit("known differences from Second Life, pending a decision; run to list them")]
         [TestCaseSource(nameof(KnownDifferencesAsSecondLifeAnswers))]
         public void AnswersAsSecondLifeDoes(string id, string expected, string why)
         {

@@ -52,6 +52,9 @@ namespace Halcyon.Aperture {
 				return HealthCheckCommand.Run(args);
 			}
 
+			// Before a request is sent: the runtime would keep memory for each one.
+			HttpClientMetrics.TurnOff();
+
 			// First line, hook the appdomain to the crash reporter
 			AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
 
@@ -200,6 +203,9 @@ namespace Halcyon.Aperture {
 			}
 
 			LOG.Info($"Listening on {string.Join(", ", server.Addresses)}");
+			LOG.Info(settings.Options.MaxSendBytesPerSecond > 0
+				? $"Sending at most {settings.Options.MaxSendBytesPerSecond} bytes per second to all viewers together, shared between the capabilities that are sending ([Server] {ApertureSettings.SEND_LIMIT_KEY})."
+				: $"No send limit ([Server] {ApertureSettings.SEND_LIMIT_KEY} is 0 or not set): replies are sent as fast as the connections take them.");
 
 			pidFileManager.SetStatus(PIDFileManager.Status.Running);
 

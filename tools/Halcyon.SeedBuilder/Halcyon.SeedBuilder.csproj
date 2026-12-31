@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The builder of the Compose test grid's ready-made world (handoff brief 32): writes one region archive (OAR) for each of the two test
+    The builder of the Compose test grid's ready-made world: writes one region archive (OAR) for each of the two test
     regions, from source in this repository, with Halcyon's own object types and serializer. Not packed, not in the release archives.
     `mise run seed:build` runs it; the archives are build output (artifacts/seed), never committed.
   -->

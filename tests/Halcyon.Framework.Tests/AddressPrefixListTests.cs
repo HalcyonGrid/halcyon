@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Framework.Tests
 {
-    /// <summary>bans.txt and trustednetworks.txt lines (brief 35 stage 2 review F5): prefix semantics as before, ordinal, no blank or comment lines.</summary>
+    /// <summary>bans.txt and trustednetworks.txt lines: prefix semantics as before, ordinal, no blank or comment lines.</summary>
     [TestFixture]
     public class AddressPrefixListTests
     {

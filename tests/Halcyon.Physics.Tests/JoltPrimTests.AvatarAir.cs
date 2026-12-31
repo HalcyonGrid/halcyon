@@ -6,9 +6,9 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79b stage 3 (ADR physics/0007 item 3, decision 12): the avatar in the air model. Its faces are its bounding box (0.45 x 0.6 x height, upright); the drag acts only while it falls (in the
+    /// ADR physics/0007 item 3, decision 12: the avatar in the air model. Its faces are its bounding box (0.45 x 0.6 x height, upright); the drag acts only while it falls (in the
     /// air and not flying, a jump's airborne phase included); its terminal speed comes from the drag (about 58 m/s at 70 kg), the clamp of 55 m/s is gone; the air's velocity is an input that is zero
-    /// until the wind brief feeds it.
+    /// until the wind feeds it.
     /// </summary>
     public partial class JoltPrimTests
     {
@@ -35,7 +35,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(peak, Is.GreaterThan(56f), "above the clamp it replaces");
         }
 
-        /// <summary>Falling horizontally at speed v the avatar slows as v / (1 + k v t): the drag of its side, no longer the old 1 a second of the speed.</summary>
+        /// <summary>Falling horizontally at speed v the avatar slows as v / (1 + k v t): the drag of its side.</summary>
         [Test]
         public void AFallingAvatarThatWasPushedSidewaysSlowsByTheDrag()
         {
@@ -68,7 +68,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(avatar.Velocity.X, Is.EqualTo(v0).Within(0.3f), "no drag while flying");
         }
 
-        /// <summary>Standing on the ground the drag does not act: the avatar's pushed speed falls by the foot's braking only (a steady k mu g, 13.4 m/s^2 on the terrain, brief 111), which the drag of 20 m/s would add 4 m/s^2 to.</summary>
+        /// <summary>Standing on the ground the drag does not act: the avatar's pushed speed falls by the foot's braking only (a steady k mu g, 13.4 m/s^2 on the terrain), which the drag of 20 m/s would add 4 m/s^2 to.</summary>
         [Test]
         public void AnAvatarOnTheGroundFeelsOnlyTheFoot()
         {
@@ -82,7 +82,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(v0 - avatar.Velocity.X, Is.EqualTo(BrakingOnTerrain() * 0.5f).Within(0.5f), "a steady foot friction");
         }
 
-        /// <summary>The wind is an input that is zero until the wind brief: nothing in the avatar's fall moves it sideways today.</summary>
+        /// <summary>The wind is an input that is zero until the wind exists: nothing in the avatar's fall moves it sideways today.</summary>
         [Test]
         public void StillAirDoesNotMoveAFallingAvatarSideways()
         {
@@ -94,7 +94,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// Brief 82 item 2 (review finding F4): an avatar's speed is bounded as Jolt bounds a body, at 500 m/s, wherever a force or an impulse reaches it. An attachment's impulse of 1e9 N s put its
+        /// An avatar's speed is bounded as Jolt bounds a body, at 500 m/s, wherever a force or an impulse reaches it. An attachment's impulse of 1e9 N s put its
         /// wearer 428 km up after one step; a constant force of 1e9 N did the same. Both are held to 500 m/s, so the avatar is at most 1500 m away after 3 s (a constant force acts along the ground, so the test pushes along x).
         /// </summary>
         [TestCase(ForceType.GlobalLinearImpulse)]

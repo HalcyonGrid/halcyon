@@ -92,9 +92,9 @@ namespace Halcyon.Data
     }
 
     /// <summary>
-    /// Every rule that keeps a change to an account's folders from damaging its inventory (handoff brief 27 item 3),
+    /// Every rule that keeps a change to an account's folders from damaging its inventory,
     /// in one place. A viewer's UDP messages (<c>CheckedInventoryStorage</c> calls this for the simulator's handlers)
-    /// and, later, the grid's AISv3 service (brief 18) ask the same class, so the two cannot disagree.
+    /// and, later, the grid's AISv3 service ask the same class, so the two cannot disagree.
     ///
     /// The rules, by what they protect:
     /// <list type="bullet">
@@ -105,7 +105,7 @@ namespace Halcyon.Data
     /// <item>System folders (a type from <see cref="InventorySkeleton"/>, directly under the root): not re-typed, not moved out
     /// of the root, not removed; a second folder of the type is not created, moved or re-typed under the root.</item>
     /// <item>Creation: a folder of type 8 (the root's) is never created, a zero ID is never created, and a create never
-    /// replaces a folder that exists (the store would rewrite its parent and type: the old way to damage a root).</item>
+    /// replaces a folder that exists (the store would rewrite its parent and type, which damages a root).</item>
     /// <item>Update: when the type or parent in an update is refused, the name alone is applied, so a rename still works.</item>
     /// </list>
     /// Each Check method returns null when the change is allowed, or the rule that refuses it, having logged a warning with

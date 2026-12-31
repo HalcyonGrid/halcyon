@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review fixes 3 and 4 of brief 43 stage 1. Once a stop has been committed (the countdown is over and the process will stop) a cancel is <c>409 job_committed</c> and never reports
+    /// Once a stop has been committed (the countdown is over and the process will stop) a cancel is <c>409 job_committed</c> and never reports
     /// "cancelled" while the process still stops; and the agents are told a countdown was aborted only when somebody cancelled it, never when the process itself is stopping.
     /// </summary>
     [TestFixture]

@@ -193,7 +193,7 @@ namespace Halcyon.InventoryServer.Tests
     [Category("Integration")]
     public sealed class RespRegistrationStoreTests : RegistrationStoreContract
     {
-        public const string Valkey = "valkey/valkey:9.1";
+        public const string Valkey = "valkey/valkey:9.2";
         public const string Garnet = "ghcr.io/microsoft/garnet:2.2.12";
 
         private const string Timeouts = ",connectTimeout=3000,syncTimeout=3000,asyncTimeout=3000";

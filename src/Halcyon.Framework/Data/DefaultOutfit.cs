@@ -69,7 +69,7 @@ namespace Halcyon.Data
     }
 
     /// <summary>
-    /// The outfit a new account is dressed in (handoff brief 49): a folder of the library (<c>[Library] default_outfit</c>, a path
+    /// The outfit a new account is dressed in: a folder of the library (<c>[Library] default_outfit</c>, a path
     /// below the library root such as <c>Initial Outfits/Default</c>) whose wearable items are copied into the new account, linked
     /// from its Current Outfit folder and from a folder of My Outfits, and written as its stored appearance, so that its first
     /// login hands a viewer a dressed avatar and not a cloud.

@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.OfflineMessages.Tests
 {
     /// <summary>
-    /// The empty service's wire contract (brief 37 stage 1 item 3). The host's health, token (with a rotation) and path contracts against the real
+    /// The empty service's wire contract. The host's health, token (with a rotation) and path contracts against the real
     /// service are inherited from <see cref="ServiceContractTests{TSettings}"/>: the service says how its settings are made and which route needs
     /// the token, and runs none of them by hand. What is here is the service's own: its one route, <c>GET /offline/v1/status</c>, pinned by a golden
     /// file, and that nothing else exists yet. The service is built and listens in process on a free port; it opens no database yet, so the

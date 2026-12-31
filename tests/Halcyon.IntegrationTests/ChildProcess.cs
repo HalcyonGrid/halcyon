@@ -142,16 +142,42 @@ namespace Halcyon.IntegrationTests
 
         /// <param name="environment">Environment variables to add for this process, or null.</param>
         public ChildProcess(string project, string assembly, string workingDirectory, string[] arguments, IDictionary<string, string> environment)
+            : this(assembly, StartOfBuiltAssembly(project, assembly, workingDirectory, arguments, environment))
         {
-            Name = assembly;
+        }
 
+        /// <summary>
+        /// A program that is not part of this build, run as it is (the apphost of a release's archive, the earlier version the crossing harness stands beside region A), in the working directory given.
+        /// </summary>
+        /// <param name="name">What the process is called in a failure message.</param>
+        /// <param name="executable">The program's file.</param>
+        public static ChildProcess FromExecutable(string name, string executable, string workingDirectory, string[] arguments, IDictionary<string, string> environment = null)
+        {
+            Assert.That(File.Exists(executable), Is.True, "Program not found at " + executable);
+            ProcessStartInfo start = StartInfo(executable, workingDirectory, environment);
+            foreach (string argument in arguments)
+                start.ArgumentList.Add(argument);
+            return new ChildProcess(name, start);
+        }
+
+        private static ProcessStartInfo StartOfBuiltAssembly(string project, string assembly, string workingDirectory, string[] arguments, IDictionary<string, string> environment)
+        {
             // .../artifacts/bin/Halcyon.IntegrationTests/<configuration>/ -> .../artifacts/bin/<project>/<configuration>/
             DirectoryInfo testOutput = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
             string dll = Path.Combine(testOutput.Parent.Parent.FullName, project, testOutput.Name, assembly + ".dll");
 
             Assert.That(File.Exists(dll), Is.True, "Build output not found at " + dll);
 
-            ProcessStartInfo start = new ProcessStartInfo(DotnetHost())
+            ProcessStartInfo start = StartInfo(DotnetHost(), workingDirectory, environment);
+            start.ArgumentList.Add(dll);
+            foreach (string argument in arguments)
+                start.ArgumentList.Add(argument);
+            return start;
+        }
+
+        private static ProcessStartInfo StartInfo(string fileName, string workingDirectory, IDictionary<string, string> environment)
+        {
+            ProcessStartInfo start = new ProcessStartInfo(fileName)
             {
                 WorkingDirectory = workingDirectory,
                 RedirectStandardOutput = true,
@@ -165,10 +191,12 @@ namespace Halcyon.IntegrationTests
                 foreach (KeyValuePair<string, string> variable in environment)
                     start.Environment[variable.Key] = variable.Value;
             }
-            start.ArgumentList.Add(dll);
-            foreach (string argument in arguments)
-                start.ArgumentList.Add(argument);
+            return start;
+        }
 
+        private ChildProcess(string name, ProcessStartInfo start)
+        {
+            Name = name;
             m_process = new Process { StartInfo = start };
             m_process.OutputDataReceived += Collect;
             m_process.ErrorDataReceived += Collect;

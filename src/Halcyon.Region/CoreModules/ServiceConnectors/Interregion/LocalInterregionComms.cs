@@ -27,6 +27,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Halcyon.Framework.Communications.Messages;
+using Halcyon.Region.Framework;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
@@ -199,8 +201,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             {
                 if (s.RegionInfo.RegionHandle == regionHandle)
                 {
-                    //m_log.Debug("[LOCAL COMMS]: Found region to SendCloseAgent");
-                    return s.IncomingCloseAgent(id);
+                    // Another region of this process closing its child agent here: the same rule as the close over the wire, a child agent only (a root, a held rider included, is refused and kept).
+                    return s.IncomingCloseAgentFromRemote(id) == Scene.RemoteCloseResult.Closed;
                 }
             }
             //m_log.Debug("[LOCAL COMMS]: region not found in SendCloseAgent");
@@ -223,7 +225,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
          */
 
         public bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion,
-            bool isAttachment)
+            bool isAttachment, HeldRiderCarriage heldRiders = null)
         {
             foreach (Scene s in m_sceneList)
             {
@@ -234,18 +236,32 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     {
                         if (!isAttachment)
                         {
+                            sog.OriginalEnteringScenePosition = sog.AbsolutePosition;   // where it stood in the region left, for what arrives to be measured from
                             sog.OffsetForNewRegion(posInOtherRegion);
                         }
 
                         // We need to make a local copy of the object
                         ISceneObject sogClone = sog.CloneForNewScene();
                         sogClone.SetState(sog.GetStateSnapshot(true), s.RegionInfo.RegionID);
-                        return s.IncomingCreateObject(sogClone, avatars);
+                        if (!s.IncomingCreateObject(sogClone, avatars, heldRiders))
+                            return false;
+
+                        // The region is of this process and takes what reaches the scripts in the region left as its own scene would answer the route, so this is a crossing that forwards. The
+                        // crossing's identifier is the one thing a window and a sender share: nothing else here is shared by a nonce of a post.
+                        if (!isAttachment && sogClone is SceneObjectGroup entered)
+                        {
+                            long crossingId = LocalCrossingId();
+                            sog.ScriptCrossing = s.OpenScriptForwardWindows(entered.UUID, crossingId, RESTInterregionComms.ScriptItemIds(entered))
+                                ? new ScriptCrossing(s.RegionInfo, entered.UUID, crossingId)
+                                : ScriptCrossing.NotForwarded;
+                        }
+
+                        return true;
                     }
                     else
                     {
                         // Use the object as it came through the wire
-                        return s.IncomingCreateObject(sog, avatars);
+                        return s.IncomingCreateObject(sog, avatars, heldRiders);
                     }
                 }
             }
@@ -263,6 +279,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     if (sog != null)
                     {
                         m_log.InfoFormat("[LOCAL COMMS]: Crossing abort - deleting object {0} named '{1}'.", sog.UUID, sog.Name);
+                        s.UndoHeldRidersOf(sog);   // the held riders that came with it are the sender's again, or gone, before the object is
                         s.DeleteSceneObject(sog, false, true, false);
                         return true;
                     }
@@ -306,6 +323,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
                     // Don't replace the existing estate settings unless we were able to successfully fully load them.
                     s.RegionInfo.EstateSettings = es;
+                    s.AccessDataChanged();   // the estate's lists and flags are part of what the neighbours hold a copy of
                     return true;
                 }
             }
@@ -334,6 +352,71 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         }
 
         #endregion
+
+        private static long LocalCrossingId()
+        {
+            long id;
+            do
+                id = BitConverter.ToInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8), 0);
+            while (id == 0);
+            return id;
+        }
+
+        /// <summary>Script events forwarded to a region of this process: the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedScriptEvents(SimpleRegionInfo regionInfo, UUID objectId, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            ScriptForwardOutcome outcome = scene.IncomingForwardedScriptEvents(objectId, message);
+            return System.Threading.Tasks.Task.FromResult((ScriptForwardOutcomes.StatusOf(outcome), ScriptForwardOutcomes.WordOf(outcome)));
+        }
+
+        /// <summary>A forwarded control for a region of this process (ADR 0045 point 3): the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            ControlsOutcome outcome = scene.IncomingForwardedControls(agentId, message);
+            return System.Threading.Tasks.Task.FromResult((ControlsOutcomes.StatusOf(outcome), ControlsOutcomes.WordOf(outcome)));
+        }
+
+        /// <summary>A cancel or a query for a region of this process: the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            CrossingAnswer answer = kind == CrossingMessageKind.Cancel
+                ? scene.IncomingCrossingCancel(agentId, senderHandle, chain, epoch)
+                : scene.IncomingCrossingQuery(agentId, senderHandle, chain, epoch);
+            return System.Threading.Tasks.Task.FromResult((CrossingAuthorityNames.StatusOf(answer), CrossingAuthorityNames.WordOf(answer)));
+        }
+
+        /// <summary>The rider query for a region of this process: the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            return System.Threading.Tasks.Task.FromResult((200, scene.IncomingRiderQuery(agentId, sessionId, hops).ToBody()));
+        }
+
+        /// <summary>An avatar on foot held and sent to a region of this process (ADR 0048 point 12): the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 404.</summary>
+        public System.Threading.Tasks.Task<HeldAvatarReply> SendHeldAvatar(SimpleRegionInfo regionInfo, HeldRiderEntry entry)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult(new HeldAvatarReply { Status = 404 });
+
+            bool taken = scene.IncomingHeldAvatar(entry, out string capsPath);
+            return System.Threading.Tasks.Task.FromResult(new HeldAvatarReply { Status = 200, Taken = taken, CapsPath = capsPath });
+        }
 
         public ChildAgentUpdate2Response SendChildAgentUpdate2(SimpleRegionInfo regionInfo, AgentData data)
         {

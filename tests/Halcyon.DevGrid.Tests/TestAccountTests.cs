@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.DevGrid.Tests
 {
     /// <summary>
-    /// The Test User of the Compose test grid and the developer grid has the password <c>password</c> (owner decision, 2026-11-18). It is a
+    /// The Test User of the Compose test grid and the developer grid has the password <c>password</c>. It is a
     /// test account: the grids that make it are never reachable from outside, and a grid made by <c>grid init</c> has no such account.
     /// </summary>
     [TestFixture]
@@ -26,7 +26,7 @@ namespace Halcyon.DevGrid.Tests
         {
             string mise = File.ReadAllText(Path.Combine(RepositoryRoot(), "mise.toml"));
 
-            Assert.That(Regex.Matches(mise, @"\$\{HALCYON_TEST_PASSWORD:-password\}").Count, Is.EqualTo(2), "grid:up and grid:dev print it");
+            Assert.That(Regex.Matches(mise, @"\$\{HALCYON_TEST_PASSWORD:-password\}").Count, Is.EqualTo(3), "grid:up and grid:dev print it, and grid:dev:admin-login logs in with it");
             Assert.That(mise, Does.Not.Contain("halcyon-test-pass"));
         }
 
@@ -34,7 +34,7 @@ namespace Halcyon.DevGrid.Tests
         public void NoDocumentNamesTheOldDefault()
         {
             string root = RepositoryRoot();
-            foreach (string path in new[] { "deploy/compose/README.md", "docs/developing.md", "docs/viewer-validation.md", "docs/containers.md" })
+            foreach (string path in new[] { "deploy/compose/README.md", "docs/developing.md", "docs/containers.md" })
                 Assert.That(File.ReadAllText(Path.Combine(root, path)), Does.Not.Contain("halcyon-test-pass"), path);
         }
 

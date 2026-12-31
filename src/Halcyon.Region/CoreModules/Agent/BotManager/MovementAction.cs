@@ -251,8 +251,8 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                 m_nodeGraph.Clear();
             //Send the stop message
             m_movementFlag = (uint)AgentManager.ControlFlags.NONE;
-            // A bot has no viewer to land it: the physics character used to end its flight on a touch of the ground, and does not any more (ADR physics/0008 item 8: flight is the fly control alone), so a
-            // bot that has arrived on the ground stops flying here and lands, as it did.
+            // A bot has no viewer to land it: the physics character does not end its flight on a touch of the ground (ADR physics/0008 item 8: flight is the fly control alone), so a
+            // bot that has arrived on the ground stops flying here and lands.
             if (KeepsFlyingWhenStopped(fly, botPresence.PhysicsActor != null && botPresence.PhysicsActor.CollidingGround))
             {
                 m_movementFlag |= (uint)AgentManager.ControlFlags.AGENT_CONTROL_FLY;

@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage b, item 3: <c>DELETE /object2/&lt;id&gt;/&lt;handle&gt;/</c> is the sender's way of cancelling an object whose create it gave up on. It used to remove ANY object of the region
+    /// <c>DELETE /object2/&lt;id&gt;/&lt;handle&gt;/</c> is the sender's way of cancelling an object whose create it gave up on. It used to remove ANY object of the region
     /// by id for a caller with the grid key, and to store any nonce for five minutes with no bound. Now it acts only on an object that came in through a create with that nonce (or, for a create that has not
     /// arrived yet, records a bounded, short-lived cancel for exactly that object and nonce), and is single use.
     /// </summary>
@@ -113,7 +113,7 @@ namespace Halcyon.Region.Tests
             SceneObjectPart root = new SceneObjectPart(UUID.Random(), shape, new Vector3(100, 100, 40), Quaternion.Identity, Vector3.Zero, false);
             root.Name = "A crossing object";
             root.OwnerID = UUID.Random();
-            ((TestCommunicationsManager)_scene.CommsManager).Profiles.Set(root.OwnerID, 0);   // an object that crosses has an owner the grid knows (handoff brief 64 stage b, item 5)
+            ((TestCommunicationsManager)_scene.CommsManager).Profiles.Set(root.OwnerID, 0);   // an object that crosses has an owner the grid knows
             root.CreatorID = root.OwnerID;
             root.LocalId = 99;
             return new SceneObjectGroup(root);

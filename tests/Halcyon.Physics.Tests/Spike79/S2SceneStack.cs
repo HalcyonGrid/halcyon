@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79 part 1, spike S2's control: a 20-box stack of 0.5 m stone boxes in the production scene (one collision step), to tell
+    /// Spike S2's control: a 20-box stack of 0.5 m stone boxes in the production scene (one collision step), to tell
     /// whether the bare world's collapse at one step is the region's too. Prints; asserts nothing.
     /// </summary>
     public partial class JoltPrimTests

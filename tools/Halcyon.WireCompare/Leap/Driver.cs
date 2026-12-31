@@ -64,7 +64,7 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>Where a line for the viewer's log goes (the child's standard error). Fixed sentences only.</summary>
         public TextWriter Log { get; init; } = TextWriter.Null;
 
-        /// <summary>The waits and bounds of a check run (<c>/wire check</c>, brief 66); only the tests change them.</summary>
+        /// <summary>The waits and bounds of a check run (<c>/wire check</c>); only the tests change them.</summary>
         public CheckTimings Check { get; init; } = new CheckTimings();
 
         /// <summary>How old a check bundle may be and still be one the owner just made.</summary>
@@ -84,7 +84,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// The LEAP child (brief 51 stage C): <c>halcyon-wire drive</c>. The viewer starts it with <c>--leap</c> and speaks LEAP on its standard input and output; it executes a scenario's steps through the patch's <c>FSTest</c> and the viewer's
+    /// The LEAP child: <c>halcyon-wire drive</c>. The viewer starts it with <c>--leap</c> and speaks LEAP on its standard input and output; it executes a scenario's steps through the patch's <c>FSTest</c> and the viewer's
     /// own stock APIs, on the owner's command and on nothing else. **It takes input from the viewer's pipe, from the catalogue's embedded scenarios and, only when the viewer has no patch, from the private trigger pipe; it opens no socket; the
     /// one chat format it sends is the marker line.** A separate subscription receives the flight probe's measurements and drop confirmations. The commands are <c>&lt;scenario&gt; [runs]</c>, <c>stop</c>, <c>next</c>,
     /// <c>list</c>, <c>status</c>, and the viewer-only <c>flight-capture</c>. Exit codes: 0 the viewer closed the pipe, 1 a fault (the viewer broke the protocol, the patch is another version), 3 an unattended run refused.
@@ -133,7 +133,7 @@ namespace Halcyon.WireCompare.Leap
         }
     }
 
-    /// <summary>What the main loop runs next: a scenario some times, or a check bundle (brief 66).</summary>
+    /// <summary>What the main loop runs next: a scenario some times, or a check bundle.</summary>
     internal sealed class WorkItem
     {
         public ScenarioFile Scenario { get; init; }
@@ -709,7 +709,7 @@ namespace Halcyon.WireCompare.Leap
         }
 
         /// <summary>
-        /// The rule of a check run (brief 66; the attended-only rule extended): a check rezzes, fills and touches an object, so it is stricter than a scenario. **On Second Life a check runs only attended and only when the owner types
+        /// The rule of a check run (the attended-only rule extended): a check rezzes, fills and touches an object, so it is stricter than a scenario. **On Second Life a check runs only attended and only when the owner types
         /// <c>/wire check</c> in the viewer**: the trigger pipe (anything running as the owner may write to it) never starts one there, nor in an attended driver on any grid, and an unattended run on Second Life is refused. An unattended
         /// run (Halcyon test accounts) is refused too unless the unattended rules hold (the grid-label file names the label asked for, and the viewer's own grid maps to it) and it has no scenario of its own to run. Returns a fixed sentence, or null.
         /// </summary>

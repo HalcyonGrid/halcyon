@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The archiver's file operations as the admin API's content routes use them (ADR 0037 decision 8, brief 43 stage 3): a save is written to a temporary file and renamed when it is complete (a failed
+    /// The archiver's file operations as the admin API's content routes use them (ADR 0037 decision 8): a save is written to a temporary file and renamed when it is complete (a failed
     /// or cancelled save leaves nothing under the name), a load touches nothing of the region until the whole archive has been read (so a cancelled or failed load leaves the region as it was), and a
     /// scan or an inspection changes nothing.
     /// </summary>
@@ -263,7 +263,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_scene.CountAllObjects(), Is.EqualTo(before));
         }
 
-        // ---- review F4: bounds on what an archive may make the process read, and no DTD in its XML ----
+        // ---- Bounds on what an archive may make the process read, and no DTD in its XML ----
 
         private const string EntityBomb = "<?xml version=\"1.0\"?><!DOCTYPE lolz [<!ENTITY lol \"lol\"><!ENTITY lol2 \"&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;\">]><SceneObjectGroup>&lol2;</SceneObjectGroup>";
 

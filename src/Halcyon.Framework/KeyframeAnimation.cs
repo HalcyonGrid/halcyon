@@ -75,6 +75,79 @@ namespace Halcyon.Framework
             RotationList = new Quaternion[0];
         }
 
+        /// <summary>
+        /// The keyframe a motion starts from: the first, and for a reverse motion the last. A stopped motion is back at it.
+        /// </summary>
+        public int StartPosition
+        {
+            get
+            {
+                int count = TimeList == null ? 0 : TimeList.Length;
+                return CurrentMode == Modes.Reverse && count > 0 ? count - 1 : 0;
+            }
+        }
+
+        /// <summary>
+        /// A motion that runs once, forward or in reverse, and ends. A loop and a ping-pong never do.
+        /// </summary>
+        public bool IsOneShot
+        {
+            get { return CurrentMode == Modes.Forward || CurrentMode == Modes.Reverse; }
+        }
+
+        /// <summary>
+        /// Leaves the motion as <c>KFM_CMD_STOP</c> does: stopped and back at its first keyframe, with no time run on it. A one-shot motion that has run
+        /// to its last keyframe is left this way, so a stored one is not started by a load; <c>KFM_CMD_PLAY</c> plays it again from the prim's place.
+        /// </summary>
+        public void Stop()
+        {
+            CurrentCommand = Commands.Stop;
+            CurrentAnimationPosition = StartPosition;
+            TimeElapsed = 0;
+            TimeLastTick = 0;
+        }
+
+        /// <summary>
+        /// Brings <see cref="CurrentAnimationPosition"/> inside the keyframes. A motion that ran once is left past its last keyframe (before its first, in
+        /// reverse) by the region that stored it, and so is stopped where the prim stands. A loop or a ping-pong that was stored with a position outside the
+        /// keyframes is put on the nearest one and runs on. Returns whether anything was changed.
+        /// </summary>
+        public bool RepairPosition()
+        {
+            if (TimeList == null)
+                TimeList = new TimeSpan[0];
+            int count = TimeList.Length;
+            if (count == 0)
+            {
+                CurrentAnimationPosition = 0;
+                return false;
+            }
+            if (CurrentAnimationPosition >= 0 && CurrentAnimationPosition < count)
+                return false;
+
+            if (IsOneShot)
+                Stop();
+            else
+                CurrentAnimationPosition = CurrentAnimationPosition < 0 ? 0 : count - 1;
+            return true;
+        }
+
+        /// <summary>
+        /// The translation of a keyframe: none when the motion has no position list or the list has no entry for it.
+        /// </summary>
+        public Vector3 PositionAt(int keyframe)
+        {
+            return PositionList != null && keyframe >= 0 && keyframe < PositionList.Length ? PositionList[keyframe] : Vector3.Zero;
+        }
+
+        /// <summary>
+        /// The rotation of a keyframe: none when the motion has no rotation list or the list has no entry for it.
+        /// </summary>
+        public Quaternion RotationAt(int keyframe)
+        {
+            return RotationList != null && keyframe >= 0 && keyframe < RotationList.Length ? RotationList[keyframe] : Quaternion.Identity;
+        }
+
         public int CurrentAnimationPosition { get; set; }
         public bool PingPongForwardMotion { get; set; }
         public Modes CurrentMode { get; set; }

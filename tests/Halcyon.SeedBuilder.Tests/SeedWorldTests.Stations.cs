@@ -16,26 +16,26 @@ using NUnit.Framework;
 
 namespace Halcyon.SeedBuilder.Tests
 {
-    /// <summary>Stations 5 to 11 of the world (handoff brief 32, stage 2): the shape gallery, the texture wall, the giver box, the teleporter pads, the no-copy cube, the physical objects and the mesh ramp.</summary>
+    /// <summary>Stations 5 to 11 of the world: the shape gallery, the texture wall, the giver box, the teleporter pads, the no-copy cube, the physical objects and the mesh ramp.</summary>
     public sealed partial class SeedWorldTests
     {
         private static IEnumerable<SceneObjectPart> Parts(BuiltRegion region)
         {
-            return region.Objects.SelectMany(o => o.GetParts());
+            return region.Seeded.SelectMany(o => o.GetParts());
         }
 
         private static IEnumerable<SceneObjectGroup> Named(BuiltRegion region, string prefix)
         {
-            return region.Objects.Where(o => o.RootPart.Name.StartsWith(prefix, StringComparison.Ordinal));
+            return region.Seeded.Where(o => o.RootPart.Name.StartsWith(prefix, StringComparison.Ordinal));
         }
 
         [Test]
         public void TheWorldHasTheObjectsOfEveryStationAndNoMore()
         {
-            Assert.That(A.Objects.Count, Is.EqualTo(56), "region A: the contents test box 1, the sign 1, the path 8, the crossing bridge 1 and its sign 1, the ride platform 1 and its sign 1, the post 1, the chair 1, the Hello box 1, the giver 1, the pad 1, the no-copy cube 1, the gallery 15, the wall 10, the physical objects 10, the ramp 1");
-            Assert.That(A.PrimCount, Is.EqualTo(61), "the chair is six prims");
-            Assert.That(B.Objects.Count, Is.EqualTo(45), "region B: the path 6, the crossing bridge 1, the post 1, the sign 1, the pad 1, the Hello box 1, the walk field 34");
-            Assert.That(B.PrimCount, Is.EqualTo(52), "the walk field has 34 objects in 41 prims: the corner, the two doorways and the fence are linksets");
+            Assert.That(A.Seeded.Count, Is.EqualTo(56), "region A: the contents test box 1, the sign 1, the path 8, the crossing bridge 1 and its sign 1, the ride platform 1 and its sign 1, the post 1, the chair 1, the Hello box 1, the giver 1, the pad 1, the no-copy cube 1, the gallery 15, the wall 10, the physical objects 10, the ramp 1");
+            Assert.That(A.Seeded.Sum(g => g.GetParts().Count), Is.EqualTo(61), "the chair is six prims");
+            Assert.That(B.Seeded.Count, Is.EqualTo(45), "region B: the path 6, the crossing bridge 1, the post 1, the sign 1, the pad 1, the Hello box 1, the walk field 34");
+            Assert.That(B.Seeded.Sum(g => g.GetParts().Count), Is.EqualTo(52), "the walk field has 34 objects in 41 prims: the corner, the two doorways and the fence are linksets");
         }
 
         [Test]
@@ -43,7 +43,7 @@ namespace Halcyon.SeedBuilder.Tests
         {
             foreach (BuiltRegion region in s_world)
             {
-                foreach (SceneObjectGroup group in region.Objects)
+                foreach (SceneObjectGroup group in region.Seeded)
                 {
                     Vector3 root = group.RootPart.GroupPosition;
                     Assert.That(root.X, Is.InRange(0f, 255.99f), group.Name);
@@ -54,7 +54,7 @@ namespace Halcyon.SeedBuilder.Tests
                     Assert.That(lowest, Is.GreaterThanOrEqualTo(ground - 0.001), group.Name + " is below the ground");
                     bool physical = (group.RootPart.ObjectFlags & (uint)PrimFlags.Physics) != 0;
 
-                    // The tiles of the border path that cross the trench are a bridge: they float over it on purpose (brief 58), at the path height.
+                    // The tiles of the border path that cross the trench are a bridge: they float over it on purpose, at the path height.
                     if (group.RootPart.Name.StartsWith("Border path ", StringComparison.Ordinal) || group.RootPart.Name.StartsWith("Crossing bridge ", StringComparison.Ordinal) && group.RootPart.Name != "Crossing bridge sign")
                         continue;
                     Assert.That(lowest, Is.LessThanOrEqualTo(physical ? ground + 4.0 : ground + 0.001), group.Name + (physical ? " starts too high" : " floats"));
@@ -65,7 +65,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheShapeGalleryHasOneOfEachPrimitiveTypeAndCutHollowTwistAndTaperVariantsAllSolid()
         {
-            SceneObjectPart Shape(string name) { return A.Objects.Single(o => o.RootPart.Name == "Shape: " + name).RootPart; }
+            SceneObjectPart Shape(string name) { return A.Seeded.Single(o => o.RootPart.Name == "Shape: " + name).RootPart; }
 
             // One of each type: the profile (cross-section) and the path they are swept along.
             Assert.That((Shape("Box").Shape.ProfileShape, Shape("Box").Shape.PathCurve), Is.EqualTo((ProfileShape.Square, (byte)Extrusion.Straight)));
@@ -204,7 +204,7 @@ namespace Halcyon.SeedBuilder.Tests
             // The landing points are where the signs stand next to the path: B's at 24, 128 (its sign is 8 m north), A's at the welcome sign's 128, 128.
             Assert.That(Find(B, "Landing sign").RootPart.GroupPosition.X, Is.EqualTo(24f));
             Assert.That(Find(A, "Welcome sign").RootPart.GroupPosition.X, Is.EqualTo(128f));
-            Assert.That(B.Objects.Where(o => o.Name.StartsWith("Border path ", StringComparison.Ordinal)).Any(t => Math.Abs(t.RootPart.GroupPosition.X - 24f) <= t.RootPart.Scale.X / 2f), Is.True, "the landing point is on the path");
+            Assert.That(B.Seeded.Where(o => o.Name.StartsWith("Border path ", StringComparison.Ordinal)).Any(t => Math.Abs(t.RootPart.GroupPosition.X - 24f) <= t.RootPart.Scale.X / 2f), Is.True, "the landing point is on the path");
         }
 
         [Test]
@@ -220,7 +220,7 @@ namespace Halcyon.SeedBuilder.Tests
             Assert.That(cube.RootPart.Text, Does.Contain("No-copy").And.Contain("may not copy"));
 
             // Nothing else is no-copy: the other stations are copyable.
-            foreach (SceneObjectGroup other in A.Objects.Concat(B.Objects).Where(o => o != cube))
+            foreach (SceneObjectGroup other in A.Seeded.Concat(B.Seeded).Where(o => o != cube))
                 Assert.That(other.RootPart.BaseMask & copy, Is.EqualTo(copy), other.Name);
         }
 

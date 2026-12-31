@@ -62,7 +62,7 @@ namespace Halcyon.Region.Framework
     }
 
     /// <summary>
-    /// The region's use of the notecard record (handoff brief 48, ADR inventory/0004): every path that stores a notecard asset calls <see cref="RecordSave"/>,
+    /// The region's use of the notecard record (ADR inventory/0004): every path that stores a notecard asset calls <see cref="RecordSave"/>,
     /// <see cref="RecordCarried"/> or <see cref="RecordNone"/> before the asset is stored and before an item points at it, and the copy out of a notecard calls
     /// <see cref="FindForCopy"/>, which reads the record and never the notecard's bytes, except for the one-time bridge of a notecard saved before the record
     /// existed. A record that cannot be written means a save that does not go on; a record that cannot be read means a copy that does not, and is never taken

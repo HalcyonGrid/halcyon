@@ -5,7 +5,7 @@ using Halcyon.Phlox.VM;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Review of brief 64b, item 10: the loader uses a state it loaded (from disk, or from the object that crossed in) only when it fits the script. A state that does not is dropped and the script
+    /// The loader uses a state it loaded (from disk, or from the object that crossed in) only when it fits the script. A state that does not is dropped and the script
     /// starts new, so that nothing in it can throw in the scheduler's loop (<see cref="RuntimeStateValidator"/> says what is checked and the Phlox tests hold it to every state the VM writes).
     /// </summary>
     [TestFixture]

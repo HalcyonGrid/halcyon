@@ -6,7 +6,7 @@ namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
     /// The text a resident types into a group's names, roles, titles, notice subjects and charters is written without control, format (bidi, zero width), surrogate,
-    /// private-use and unassigned characters (brief 38 review, item 10); only a notice's body and a charter keep their newlines.
+    /// private-use and unassigned characters; only a notice's body and a charter keep their newlines.
     /// </summary>
     [TestFixture]
     public class GroupTextTests
@@ -63,7 +63,7 @@ namespace Halcyon.Region.Tests.Groups
             Assert.That(GroupText.Body(typed), Is.EqualTo(stored));
         }
 
-        // Review F1: a joiner between two letters is invisible, so "Adm" + joiner + "ins" would read as "Admins" and not be the same name.
+        // A joiner between two letters is invisible, so "Adm" + joiner + "ins" would read as "Admins" and not be the same name.
         [TestCase("Adm\u200Dins", "Admins", Description = "Latin")]
         [TestCase("\u0410\u0434\u200D\u043C\u0438\u043D", "\u0410\u0434\u043C\u0438\u043D", Description = "Cyrillic")]
         [TestCase("\u0391\u200D\u0392", "\u0391\u0392", Description = "Greek")]

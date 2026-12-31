@@ -13,8 +13,9 @@ Halcyon 10 is a complete grid on its own:
 | Restarting regions and sending alerts | The admin API ([admin-operations.md](../../admin-operations.md)) |
 | Storing offline messages | The offline message service ([offline-messages/api.md](../../offline-messages/api.md)) |
 | A splash page, terms, help and grid status | The grid pages ([grid-pages.md](../../grid-pages.md)) |
+| Sign-up, password reset and a page for a resident's own account | The grid pages, each off until you turn it on ([getting-in.md](../../getting-in.md)) |
 
-What it does not have is a website for residents (sign-up forms, account pages, an economy front end). If you need that, run a toolkit.
+What it does not have is an economy front end or a website of your own design. If you need that, run a toolkit.
 
 ## Setting it up beside a new grid
 

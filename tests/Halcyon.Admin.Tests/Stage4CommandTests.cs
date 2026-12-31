@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Admin.Tests
 {
     /// <summary>
-    /// The commands of handoff brief 43 stage 4 (diagnostics): <c>log tail</c>, <c>log set-level</c>, <c>running-region owners|object</c>, <c>agent caps</c> and <c>user password-stats</c>, and the region
+    /// The diagnostics commands: <c>log tail</c>, <c>log set-level</c>, <c>running-region owners|object</c>, <c>agent caps</c> and <c>user password-stats</c>, and the region
     /// column of <c>running-region agents</c>. <c>CommandTableTests</c> holds each to the API's OpenAPI document and the docs' route table; here, what the tool sends and prints: the log is text a
     /// server sent, so it is cleaned before it reaches a terminal, and a stream that is not the one asked for is a bad answer.
     /// </summary>

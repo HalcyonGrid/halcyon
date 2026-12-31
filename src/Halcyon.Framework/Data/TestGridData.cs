@@ -14,7 +14,7 @@ using Halcyon.Framework.Communications.Cache;
 namespace Halcyon.Data
 {
     /// <summary>
-    /// The data a test grid comes with besides its accounts (handoff brief 59): two accounts that are friends with full rights, a group they both
+    /// The data a test grid comes with besides its accounts: two accounts that are friends with full rights, a group they both
     /// belong to, and a "Test Kit" folder in each account's inventory with one of each kind of thing a viewer test needs. Run by the user server's
     /// console command <c>ensure test-data</c> from a start-up command file, once the accounts are there, like <c>ensure user</c>: every part
     /// does nothing when it is already done, so a restart changes nothing, and nothing a resident owns is ever deleted or changed. Never run on a

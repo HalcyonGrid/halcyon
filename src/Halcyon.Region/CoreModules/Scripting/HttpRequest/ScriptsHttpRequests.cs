@@ -178,11 +178,6 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         private int m_numLowPriorityQueued;
 
 
-        public HttpRequestModule()
-        {
-            ServicePointManager.ServerCertificateValidationCallback += ValidateServerCertificate;
-        }
-
         #region IRegionModule Members
 
         public void Initialize(Scene scene, IConfigSource config)
@@ -261,109 +256,44 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             }
         }
 
-        // Called only from HTTP_CUSTOM_HEADER.
-        private bool ScriptCanChangeHeader(string key)
+        public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body, UUID regionId)
         {
-            string targetKey = key.ToLowerInvariant();
-
-            // Content-type must be set via HTTP_MIMETYPE
-            if (targetKey == "content-type")
-                return false;
-
-            // These are reserved for internal use only.
-            // if (targetKey == "user-agent")   // SL allows appending multi-line text on the end of the URL to achieve this.
-            //    return false;                 // instead we'll just allow it normally.
-            if (targetKey.StartsWith("x-secondlife", StringComparison.Ordinal))
-                return false;
-
-            return true;
+            return StartHttpRequest(sogId, localID, itemID, url, parms, headers, body, regionId, out _);
         }
 
-        public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body)
+        public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body, UUID regionId, out string throttleNotice)
         {
-            //if there are already too many requests globally, reject this one
-            if (RequestQueueFreeSpacePercentage == 0.0f) return UUID.Zero;
+            throttleNotice = null;
+            // The options list is read first: a script that asked for the extended error (HTTP_EXTENDED_ERROR) is answered for every way the request can fail to start, and the flag may be anywhere in the list.
+            HttpRequestOptions options = HttpRequestOptions.Parse(parms, headers);
+            HttpFailure failure = options.Failure;
 
             // fast exit for the common case of scripter error passing an empty URL
-            if (String.IsNullOrEmpty(url)) return UUID.Zero;
+            if (failure == null && String.IsNullOrEmpty(url))
+                failure = new HttpFailure(471, "Invalid URL", "the URL is empty");
 
-            if (BlockedByBlacklist(url)) return UUID.Zero;
+            if (failure == null && BlockedByBlacklist(url))
+                failure = new HttpFailure(471, "Invalid URL", "the region does not allow requests to that address");
+
+            //if there are already too many requests globally, reject this one
+            if (failure == null && RequestQueueFreeSpacePercentage == 0.0f)
+            {
+                failure = new HttpFailure(420, "Throttled", "the region has too many requests waiting");
+                throttleNotice = ThrottleNotice(options, failure, MAX_REQUEST_QUEUE_SIZE);
+            }
+
+            if (failure != null)
+                return Failed(sogId, localID, itemID, options.ExtendedError, failure, regionId);
 
             UUID reqID = UUID.Random();
             HttpRequestObject htc = new HttpRequestObject();
 
-            // Partial implementation: support for parameter flags needed
-            //   see http://wiki.secondlife.com/wiki/LlHTTPRequest
-            //
-            // Parameters are expected in {key, value, ... , key, value}
-            try
-            {
-                int i = 0;
-                while (i < parms.Length)
-                {
-                    switch (Int32.Parse(parms[i++]))
-                    {
-                        case (int)HttpRequestConstants.HTTP_METHOD:
-                            // This one was validated to be one of the valid values for method in LSLSystemAPI.cs
-                            htc.HttpMethod = parms[i++];
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_MIMETYPE:
-                            htc.HttpMIMEType = parms[i++];
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_BODY_MAXLENGTH:
-                            htc.HttpBodyMaxLength = int.Parse(parms[i++]);
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_VERIFY_CERT:
-                            htc.HttpVerifyCert = (int.Parse(parms[i++]) != 0);
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_VERBOSE_THROTTLE:
-                            htc.HttpVerboseThrottle = (int.Parse(parms[i++]) != 0);
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_CUSTOM_HEADER:
-                            string key = parms[i++];
-                            string value = parms[i++];
-                            // The script is not allowed to override some of the headers.
-                            if (ScriptCanChangeHeader(key))
-                            {
-                                if (headers.ContainsKey(key))
-                                {
-                                    // In SL, duplicate headers add to the existing header after a comma+space
-                                    headers[key] += ", " + value;
-                                }
-                                else
-                                {
-                                    headers.Add(key, value);
-                                }
-                            }
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_PRAGMA_NO_CACHE:
-                            // What if there is more than one pragma header defined?
-                            bool noCache = (int.Parse(parms[i++]) != 0);
-                            if (noCache == true)
-                                headers.Add("Pragma", "no-cache");
-                            else if (headers.ContainsKey("Pragma"))
-                                headers.Remove("Pragma");
-                            break;
-
-                        default:
-                            // Invalid Parameter Type.  Log an error?
-                            // Fail the request by returning a Null Key
-                            return UUID.Zero;
-                    }
-                }
-            }
-            catch (System.IndexOutOfRangeException)
-            {
-                // They passed us junk, we stepped past the end of the array.
-                // We'll fail the request by returning a NULL_KEY
-                return UUID.Zero;
-            }
+            if (options.Method != null) htc.HttpMethod = options.Method;
+            if (options.MimeType != null) htc.HttpMIMEType = options.MimeType;
+            if (options.BodyMaxLength.HasValue) htc.HttpBodyMaxLength = options.BodyMaxLength.Value;
+            if (options.VerifyCert.HasValue) htc.HttpVerifyCert = options.VerifyCert.Value;
+            if (options.VerboseThrottle.HasValue) htc.HttpVerboseThrottle = options.VerboseThrottle.Value;
+            htc.AcceptTypes = options.Accept;
 
             if (m_debugLevel >= 1)
                 MainConsole.Instance.OutputFormat("httprequest: LocalID={0} URL={1}", localID, url);
@@ -371,6 +301,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             htc.LocalID = localID;
             htc.ItemID = itemID;
             htc.SogID = sogId;
+            htc.RegionID = regionId;
             htc.Url = url;
             htc.ReqID = reqID;
             htc.HttpTimeout = HTTP_TIMEOUT;
@@ -385,7 +316,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 //if there are already too many requests for this script running, reject this one
                 if (!TryIncrementObjectQueue(sogId))
                 {
-                    return UUID.Zero;
+                    HttpFailure busy = new HttpFailure(420, "Throttled", "the object has too many requests waiting");
+                    throttleNotice = ThrottleNotice(options, busy, MAX_SINGLE_OBJECT_QUEUE_SIZE);
+                    return Failed(sogId, localID, itemID, options.ExtendedError, busy, regionId);
                 }
 
                 prio = GetObjectPriority(sogId);
@@ -399,7 +332,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                     else
                     {
                         DecrementObjectQueue(sogId);
-                        return UUID.Zero;
+                        HttpFailure slow = new HttpFailure(420, "Throttled", "the region has too many slow requests waiting");
+                        throttleNotice = ThrottleNotice(options, slow, MAX_SLOW_REQUEST_QUEUE_SIZE);
+                        return Failed(sogId, localID, itemID, options.ExtendedError, slow, regionId);
                     }
                 }
 
@@ -416,6 +351,38 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             }
 
             return reqID;
+        }
+
+        /// <summary>
+        /// The line a script's debug channel gets when a throttle refuses its request: what the limit is and how big, in Halcyon's words. Null when the script turned <c>HTTP_VERBOSE_THROTTLE</c> off; the option
+        /// is on unless the list gives it.
+        /// </summary>
+        private static string ThrottleNotice(HttpRequestOptions options, HttpFailure failure, int limit)
+        {
+            if (options.VerboseThrottle == false)
+                return null;
+            return "llHTTPRequest refused: " + failure.Detail + " (the limit is " + limit + ")";
+        }
+
+        /// <summary>
+        /// A request that did not start. Without <c>HTTP_EXTENDED_ERROR</c> the script gets the null key; with it a key, and an <c>http_response</c> under that key with the status and the
+        /// problem-details body.
+        /// </summary>
+        private UUID Failed(UUID sogId, uint localID, UUID itemID, bool extendedError, HttpFailure failure, UUID regionId)
+        {
+            if (!extendedError)
+                return UUID.Zero;
+
+            UUID reqID = UUID.Random();
+            HttpRequestObject answer = HttpRequestObject.Failed(reqID, sogId, localID, itemID, failure, regionId);
+            lock (m_httpListLock)
+                m_completedRequests.Enqueue(answer);
+            return reqID;
+        }
+
+        public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parms, string detail, UUID regionId)
+        {
+            return Failed(sogId, localID, itemID, HttpRequestOptions.ExtendedErrorRequested(parms), new HttpFailure(472, "Parameter error", detail), regionId);
         }
 
         private bool TryIncrementObjectQueue(UUID sogId)
@@ -508,8 +475,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 UpdatePriorityTimestamp(req.SogID);
             }
 
-            //also if this request was low priority, maintain the counts
-            --m_numLowPriorityQueued;
+            // A request queued as slow gives its place in the slow queue back; any other request never took one.
+            if (req.IsLowPriority)
+                --m_numLowPriorityQueued;
         }
 
         private void UpdatePriorityTimestamp(UUID sogId)
@@ -636,58 +604,6 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             }
         }    
     
-        public static bool ValidateServerCertificate(
-            object sender,
-            X509Certificate certificate,
-            X509Chain chain,
-            SslPolicyErrors sslPolicyErrors)
-        {
-            HttpWebRequest Request = (HttpWebRequest) sender;
-
-            if (Request.Headers.Get("NoVerifyCert") != null)
-                return true;
-            
-              // If the certificate is a valid, signed certificate, return true.
-              if (sslPolicyErrors == System.Net.Security.SslPolicyErrors.None)
-                return true;
-
-              // If there are errors in the certificate chain, look at each error to determine the cause.
-              if ((sslPolicyErrors & System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors) != 0)
-              {
-                if (chain != null && chain.ChainStatus != null)
-                {
-                      foreach (System.Security.Cryptography.X509Certificates.X509ChainStatus status in chain.ChainStatus)
-                      {
-                        if ((certificate.Subject == certificate.Issuer) &&
-                               (status.Status == System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.UntrustedRoot))
-                        {
-                              // Self-signed certificates with an untrusted root are valid. 
-                              continue;
-                        }
-                        else
-                        {
-                              if (status.Status != System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.NoError)
-                              {
-                                // If there are any other errors in the certificate chain, the certificate is invalid,
-                                 // so the method returns false.
-                                return false;
-                              }
-                        }
-                      }
-                }
-
-                // When processing reaches this line, the only errors in the certificate chain are 
-                // untrusted root errors for self-signed certificates. These certificates are valid
-                // for default Exchange server installations, so return true.
-                return true;
-              }
-              else
-              {
-                 // In all other cases, return false.
-                return false;
-              }
-        }
-
         #region Blacklist Checks
 
         private List<string> _hostsBlacklist = new List<string>();

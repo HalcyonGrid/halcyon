@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The rate limits of brief 41 decision 11 over the memory counters and a fake clock (the shared store's counters are tested against a real server in the integration tests, with
+    /// The rate limits over the memory counters and a fake clock (the shared store's counters are tested against a real server in the integration tests, with
     /// the same expectations): the minute, the day, first contacts, <c>phone</c> commands and the pairing flood limit; what a refusal does and does not spend; the bound with two
     /// copies; and that a counter that cannot be read refuses.
     /// </summary>

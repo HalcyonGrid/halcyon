@@ -5,8 +5,11 @@ using Halcyon.AdminApi.Tokens;
 
 namespace Halcyon.AdminApi.Auth
 {
-    /// <summary>The body of <c>POST /v1/auth/login</c>: an avatar's name (<c>First Last</c>) and password.</summary>
-    public sealed record LoginRequest(string Name, string Password);
+    /// <summary>
+    /// The body of <c>POST /v1/auth/login</c>: an avatar's name (<c>First Last</c>) and password, and, for an account with a second factor, <c>code</c> (a code from the authenticator app, or a recovery code). The code is
+    /// optional: an account without a second factor ignores it.
+    /// </summary>
+    public sealed record LoginRequest(string Name, string Password, string Code = null);
 
     /// <summary>The body of <c>POST /v1/tokens</c>: what the service token is for, what it may do, and when it ends (none: when revoked).</summary>
     public sealed record CreateTokenRequest(string Label, IReadOnlyList<string> Scopes, DateTimeOffset? ExpiresAt);
@@ -100,31 +103,56 @@ namespace Halcyon.AdminApi.Auth
     internal static class ApiErrors
     {
         public const string InvalidCredentials = "invalid_credentials";
+
+        /// <summary>The password was right and the account has a second factor, and <c>code</c> was missing or wrong (<c>POST /v1/auth/login</c>, ADR 0051 decision 14).</summary>
+        public const string SecondFactorRequired = "second_factor_required";
         public const string InvalidRequest = "invalid_request";
         public const string ScopeNotHeld = "scope_not_held";
 
-        // Access routes (ADR 0036, handoff brief 44 stage B).
+        // Access routes (ADR 0036).
         public const string TemplateNotFound = "template_not_found";
         public const string InvalidTemplateName = "invalid_template_name";
         public const string UnknownScope = "unknown_scope";
+
+        /// <summary>A role template that lists a scope granted one by one (<c>400</c>, ADR 0052 point 3): no template can hold it.</summary>
+        public const string ScopeGrantedOneByOne = "scope_granted_one_by_one";
         public const string LastHolder = "last_holder";
         public const string UserNotFound = "user_not_found";
         public const string TooManyTemplates = "too_many_templates";
 
-        // Account routes (handoff brief 11 stage 1).
+        // Account routes.
         public const string NameTaken = "name_taken";
 
-        /// <summary>The name looks like another of its set or matches a reserved pattern (handoff brief 62, part B): one code and one message for both, that names neither the rule, the pattern nor the name that matched.</summary>
+        /// <summary>The name looks like another of its set or matches a reserved pattern: one code and one message for both, that names neither the rule, the pattern nor the name that matched.</summary>
         public const string NameUnavailable = "name_unavailable";
 
-        // The names routes (handoff brief 62, part B).
+        /// <summary>An account change on a soft-deleted account (<c>409</c>, ADR 0052 point 5): undo the delete first.</summary>
+        public const string UserDeleted = "user_deleted";
+
+        /// <summary>A partnership of an account that has a partner other than the one asked for (<c>409</c>, ADR 0052 point 5): the answer names neither account.</summary>
+        public const string PartnerTaken = "partner_taken";
+
+        /// <summary>An email change that cannot carry a website's block, on an account whose only password is a legacy hash (<c>409</c>, ADR 0052 point 5): the change would lose the password.</summary>
+        public const string PasswordWouldBeLost = "password_would_be_lost";
+
+        /// <summary>A rename of an account that is logged in (<c>409</c>, ADR 0052 point 5): log it off first.</summary>
+        public const string UserOnline = "user_online";
+
+        // The names routes.
         public const string PatternExists = "pattern_exists";
         public const string PatternListFull = "pattern_list_full";
         public const string PatternNotFound = "pattern_not_found";
         public const string KeyNotFound = "key_not_found";
         public const string PasswordRequired = "password_required";
 
-        // Region definition routes (handoff brief 11 stage 2). name_taken is shared with the account routes.
+        // The sign-up invitation codes.
+        public const string InviteNotFound = "invite_not_found";
+        public const string InviteEnded = "invite_ended";
+        public const string InviteUsable = "invite_usable";
+        public const string ApplicationNotFound = "application_not_found";
+        public const string ApplicationDecided = "application_decided";
+
+        // Region definition routes. name_taken is shared with the account routes.
         public const string RegionNotFound = "region_not_found";
         public const string RegionExists = "region_exists";
         public const string LocationTaken = "location_taken";

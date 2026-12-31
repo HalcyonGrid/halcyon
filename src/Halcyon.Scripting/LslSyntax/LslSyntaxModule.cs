@@ -16,7 +16,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Scripting.LslSyntax
 {
     /// <summary>
-    /// The capabilities <c>LSLSyntax</c> and <c>ScriptDefinitions</c> and the simulator feature <c>LSLSyntaxId</c> (handoff brief 20 session C item 7, <c>docs/script-editor-syntax.md</c>): the script
+    /// The capabilities <c>LSLSyntax</c> and <c>ScriptDefinitions</c> and the simulator feature <c>LSLSyntaxId</c> (<c>docs/script-editor-syntax.md</c>): the script
     /// editor's keyword and tooltip file, generated from Phlox's tables (<see cref="LslSyntaxDocument"/>). A viewer asks the region for the file when the id in the simulator features is one it has no copy of,
     /// and keeps the copy per id, so the file is fetched once per change of Phlox's tables and not once per login. The answer is the cached text: no work per request.
     /// </summary>

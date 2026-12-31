@@ -7,11 +7,11 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Starting and turning take longer on a slippery surface (brief 116, the amendment of ADR physics/0008): a grounded avatar's own walk changes by at most a_max x dt a step, a_max = k mu g with
-    /// k = <see cref="JoltCharacter.TRACTION_FACTOR"/> (1.6) and mu the friction of the shoes with what it stands on (the pair of brief 111), never below 0.2 m/s^2. The terrain (a_max 8.6 m/s^2) is
+    /// Starting and turning take longer on a slippery surface (the amendment of ADR physics/0008): a grounded avatar's own walk changes by at most a_max x dt a step, a_max = k mu g with
+    /// k = <see cref="JoltCharacter.TRACTION_FACTOR"/> (1.6) and mu the friction of the shoes with what it stands on (the pair of the shoes and the ground), never below 0.2 m/s^2. The terrain (a_max 8.6 m/s^2) is
     /// not slowed (the walk's 0.6 s ramp asks 2.6 m/s^2 of a walk and 5.2 of a run at the middle sliders); a floor of friction 0.01 (pair 0.078, a_max 1.2) takes 1.3 s to a walk and 2.6 s to a run.
     /// A turn, a reversal or a slowing with the key held has the pivot's larger limit (<see cref="JoltCharacter.TRACTION_TURN_BOOST"/>, fading with the grip). Not in the air, in flight, on a ground
-    /// sit, on a slope the shoes cannot hold, while a push goes on. The numbers are rough and wait for brief 108.
+    /// sit, on a slope the shoes cannot hold, while a push goes on. The numbers are rough.
     /// </summary>
     public partial class JoltPrimTests
     {
@@ -211,7 +211,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(t, Is.GreaterThan(0.4f), "the turn on ice takes a good fraction of a second at least");
         }
 
-        /// <summary>On ice an avatar still stops (brief 111: a push is braked at k mu g) and starts again at the ice's pace.</summary>
+        /// <summary>On ice an avatar still stops (a push is braked at k mu g) and starts again at the ice's pace.</summary>
         [Test]
         public void OnIceAnAvatarStillStopsAndStartsAgain()
         {
@@ -285,7 +285,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(t, Is.EqualTo(RampSeconds).Within(OneStepOrFivePercent(RampSeconds)), "as it was");
         }
 
-        /// <summary>A push that goes on (a script pushing again and again) keeps the avatar's own rule as before brief 116: the key's walk is not limited while it lasts.</summary>
+        /// <summary>A push that goes on (a script pushing again and again) keeps the avatar's own rule: the key's walk is not limited while it lasts.</summary>
         [Test]
         public void WhileAPushGoesOnTheWalkIsNotLimited()
         {

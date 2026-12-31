@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests.Security
 {
     /// <summary>
-    /// The per-address share of the login gate (owner decision 2026-11-18): one client address may hold at most
+    /// The per-address share of the login gate: one client address may hold at most
     /// <c>login_max_pending_per_address</c> of the slots, so that whoever abuses the gate can do it only from behind one NAT layer.
     /// </summary>
     [TestFixture]

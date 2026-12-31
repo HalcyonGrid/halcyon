@@ -4,13 +4,13 @@ using System.Text;
 namespace Halcyon.Framework.Names
 {
     /// <summary>
-    /// Which characters a name may hold or is blind to (handoff brief 62, part B), from the data generated out of the Unicode Consortium's files (<see cref="UnicodeNameData"/>): the UTS 39 identifier
+    /// Which characters a name may hold or is blind to, from the data generated out of the Unicode Consortium's files (<see cref="UnicodeNameData"/>): the UTS 39 identifier
     /// profile for an account name, and the default ignorable characters the confusable skeleton drops. Static tables, searched in place: nothing is allocated.
     /// </summary>
     public static class NameCharacters
     {
         /// <summary>
-        /// Whether the profile allows the character in an account name: <c>Identifier_Status=Allowed</c> of UTS 39, plus the additions of ADR 0044 decision 1 as amended on 2026-11-22 (every <c>Unified_Ideograph</c>,
+        /// Whether the profile allows the character in an account name: <c>Identifier_Status=Allowed</c> of UTS 39, plus the additions of ADR 0044 decision 1 as amended (every <c>Unified_Ideograph</c>,
         /// and the letters of the small and historic kana blocks: <c>tools/Halcyon.UnicodeData/identifier-additions.txt</c>). That keeps the letters, marks and digits of the living scripts, the apostrophe, the hyphen-minus
         /// and a few more (U+002E, U+005F, U+00B7, U+2010, U+2019), and refuses whitespace of every kind, controls, format and invisible characters (direction marks, zero width joiners), symbols and emoji.
         /// The additions change what can be typed, never what is the same name: the skeleton is the one of confusables.txt, so 𠮷田 (U+20BB7) is the name 吉田 (U+5409) to the grid.

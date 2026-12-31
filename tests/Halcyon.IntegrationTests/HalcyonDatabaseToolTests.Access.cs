@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 7 and the <c>--access-*</c> commands (handoff brief 44 stage A, ADR 0036), on a server with MySQL's default sql_mode.</summary>
+    /// <summary>Core upgrade 7 and the <c>--access-*</c> commands (ADR 0036), on a server with MySQL's default sql_mode.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         /// <summary>What core upgrade 7 grants to a god-level-250 account: the first ten scopes, console:execute and console:read among them. Core upgrade 15 then deletes those two (ADR 0037 decision 14), so a whole upgrade leaves eight.</summary>
@@ -89,7 +89,7 @@ namespace Halcyon.IntegrationTests
             var again = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
             Assert.That(again.Output, Does.Contain("0 granted, " + count + " already held"));
 
-            // The remote console's two scopes are not scopes any more (brief 43 stage 5): the tool refuses them like any other name, and nothing is written.
+            // The remote console's two scopes are not scopes any more: the tool refuses them like any other name, and nothing is written.
             foreach (string removed in AdminScopes.Removed)
             {
                 var refused = RunTool(AccessArguments(schema, "--access-grant", removed, "--account", "Site Operator"));
@@ -147,8 +147,8 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AStrayGrantRowOfARemovedConsoleScopeIsRemovedByNameAndStillRefusedForGranting()
         {
-            // Brief 43 stage 5, review 4: a copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and
-            // --access-remove names it one at a time (it used to refuse the name as "not a scope", leaving only "all"); --access-grant still refuses it.
+            // A copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and
+            // --access-remove names it one at a time; --access-grant still refuses it.
             string schema = "tool_access_stray";
             Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
             const string id = "bbbbbbbb-0000-0000-0000-000000000007";
@@ -228,6 +228,25 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void ACustomTemplateThatListsAScopeGrantedOneByOneIsAppliedWithoutItAndSaysItWasSkipped()
+        {
+            string schema = "tool_access_skip_one_by_one";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000009";
+            AddUser(schema, id, "Direct", "Write", 0);
+            // Only a direct database write can put it there: the route refuses such a template.
+            Execute("INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES ('sneaky', 'x', UTC_TIMESTAMP(), UTC_TIMESTAMP())", schema);
+            Execute("INSERT INTO adminapi_role_template_scopes (template, scope) VALUES ('sneaky', 'auth:login'), ('sneaky', 'regions:read'), ('sneaky', 'users:authenticate')", schema);
+
+            var result = RunTool(AccessArguments(schema, "--access-apply", "sneaky", "--account", "Direct Write"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("2 granted").And.Contain("1 skipped"));
+            Assert.That(result.Output, Does.Contain("users:authenticate via sneaky outcome skipped").And.Contain("granted one by one"));
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "auth:login", "regions:read" }), "the scope was not granted");
+        }
+
+        [Test]
         public void ARemovalRecordsTheRevocationWarnsOfALastHolderAndGrantingBackRestores()
         {
             string schema = "tool_access_remove";
@@ -251,6 +270,29 @@ namespace Halcyon.IntegrationTests
             Assert.That(all.Output, Does.Contain("Removed " + AdminScopes.Observer.Count + " scope(s)"));
             Assert.That(Grants(schema, id), Is.Empty);
             Assert.That(RunTool(AccessArguments(schema, "--access-remove", "all", "--account", "Only Holder")).Output, Does.Contain("holds nothing to remove"));
+        }
+
+        [Test]
+        public void TheScopeGrantedOneByOneIsNotInAdministratorIsGrantedOnPurposeAndItsLastHolderIsRemovedWithNoWarning()
+        {
+            string schema = "tool_access_one_by_one";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000007";
+            AddUser(schema, id, "Web", "Site", 0);
+
+            var applied = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Web Site"));
+            Assert.That(applied.ExitCode, Is.EqualTo(0), applied.Output);
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Not.Contain("users:authenticate"), "the template never grants it");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Contain("grid:read"));
+
+            var granted = RunTool(AccessArguments(schema, "--access-grant", "users:authenticate", "--account", "Web Site"));
+            Assert.That(granted.ExitCode, Is.EqualTo(0), granted.Output);
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Contain("users:authenticate"));
+
+            var removed = RunTool(AccessArguments(schema, "--access-remove", "users:authenticate", "--account", "Web Site"));
+            Assert.That(removed.ExitCode, Is.EqualTo(0), removed.Output);
+            Assert.That(removed.Output, Does.Not.Contain("last holder"), "no last_holder for a scope granted one by one: nothing is left behind that the API cannot grant again by an operator");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Does.Not.Contain("users:authenticate"));
         }
 
         [Test]

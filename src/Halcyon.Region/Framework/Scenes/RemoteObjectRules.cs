@@ -4,7 +4,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// What a region requires of an object (or an attachment) that another region sends it (handoff brief 64 stage b, item 5). The sender is a region holding the grid key, which proves nothing about
+    /// What a region requires of an object (or an attachment) that another region sends it. The sender is a region holding the grid key, which proves nothing about
     /// what it sends, so what arrives is bounded before it is built, stripped of what the receiver must not run, and checked against what the receiver itself can know.
     /// </summary>
     public static class RemoteObjectRules

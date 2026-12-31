@@ -16,7 +16,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
-    /// <c>UpdateMaterialAgentInventory</c> and <c>UpdateMaterialTaskInventory</c> (handoff brief 17 stage c, ADR 0042 point 6, docs/pbr-materials.md): how a viewer saves a PBR material in its inventory or in an object
+    /// <c>UpdateMaterialAgentInventory</c> and <c>UpdateMaterialTaskInventory</c> (ADR 0042 point 6, docs/pbr-materials.md): how a viewer saves a PBR material in its inventory or in an object
     /// (<c>LLMaterialEditor::updateInventoryItem</c>). <c>POST { item_id }</c> (the agent capability) or <c>POST { task_id, item_id }</c> (the task capability) answers an uploader to send the bytes to once
     /// (<c>state: upload</c>), or <c>state: error</c> when the agent may not change that item; the bytes are checked (<see cref="GltfMaterialDocument"/>) and stored as Halcyon's rewrite of the document, a new
     /// asset, and the uploader answers <c>complete</c> with it only when it was stored and the item now names it. The viewer never sends a <c>task_id</c> to the agent capability (it uses the task one,

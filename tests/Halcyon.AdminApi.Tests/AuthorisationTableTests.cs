@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The authorisation model of the typed operations (brief 43, "The review"): a table built from the route metadata of every typed group, so a route added
+    /// The authorisation model of the typed operations ("The review"): a table built from the route metadata of every typed group, so a route added
     /// later cannot be left out, that tries each route as an attacker with the wrong scope. Each route must require <b>exactly</b> its scope: no token gets the
     /// one 401, every scope but its own gets 403 and nothing ran, its own scope alone passes authorisation, and a <c>region:self</c> token gets nothing.
     /// </summary>
@@ -47,7 +47,7 @@ namespace Halcyon.AdminApi.Tests
                 AccessRule rule = endpoint.Metadata.GetMetadata<AccessRule>();
                 Assert.That(rule, Is.Not.Null, endpoint.RoutePattern.RawText + " declares an access rule (the server checks this at start-up too)");
                 if (rule.Anonymous || rule.Scope == null)
-                    continue; // login, whoami and the like: brief 10's, one valid token of any scope
+                    continue; // login, whoami and the like: the authentication routes: one valid token of any scope
 
                 foreach (string method in endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods)
                     routes.Add(new Route(method, endpoint.RoutePattern.RawText.TrimEnd('/'), rule.Scope));

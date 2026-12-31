@@ -1,6 +1,6 @@
 # Upgrading a grid from Halcyon 0.9.45 to 10.0
 
-This guide takes a running Halcyon 0.9.45 grid to the latest 10.0 release, step by step, in the order you do the work. It is written for the person who runs the grid. Every step says what to do, and links the reference page that holds the detail; what 10.0 brings is in the [10.0.0 release notes](../release-notes/10.0.0.md).
+This guide takes a running Halcyon 0.9.45 grid to the latest 10.x release, step by step, in the order you do the work. It is written for the person who runs the grid. Every step says what to do, and links the reference page that holds the detail; what it brings is in the [10.0.0 release notes](../release-notes/10.0.0.md) and in those of each minor release after it ([10.1.0](../release-notes/10.1.0.md)). Where this page says 10.0 it means the major release: it holds for every 10.x.
 
 > [!IMPORTANT]
 > 10.0 is a major release. **Nothing from 0.9.x runs beside it**: a 0.9.45 region and a 10.0 grid server refuse each other, and so do a 0.9.45 user server and a 10.0 region. You stop the whole grid, upgrade every program and every database, and start it again. Plan for an evening, not a few minutes, and read this whole page before you stop anything.
@@ -33,7 +33,7 @@ If you would rather run 10.0 in containers, the images and how they are laid out
 
 ### What you need
 
-- The **10.0 release** for your platform from the [releases page](https://github.com/HalcyonGrid/halcyon/releases) (`halcyon-<version>-linux-x64.tar.gz` or `-win-x64.zip`, checked against `SHA256SUMS`), or the container images `ghcr.io/halcyongrid/halcyon-*` at that version. One archive holds every program: the simulator, the user, grid and messaging servers, Aperture, the inventory service, the offline message service, the grid pages, `halcyon-admin` and `hc-database`.
+- The **newest 10.x release** for your platform from the [releases page](https://github.com/HalcyonGrid/halcyon/releases) (`halcyon-<version>-linux-x64.tar.gz` or `-win-x64.zip`, checked against `SHA256SUMS`), or the container images `ghcr.io/halcyongrid/halcyon-*` at that version. One archive holds every program: the simulator, the user, grid and messaging servers, Aperture, the inventory service, the offline message service, the grid pages, `halcyon-admin` and `hc-database`.
 - A **MySQL 8.4** server for the grid's data, and an administrative account on it (`root`).
 - A **Valkey or Garnet** server for the admin API's tokens (Valkey 9.1 and Garnet 2.2.12 are the tested versions). A small one is enough.
 - **Disk space** on the database server for a second copy of your largest table, usually `inventoryitems` or `prims`.
@@ -211,7 +211,7 @@ A process that cannot start says why in **one line at the top of its log** and e
 
 1. **No process is restarting** and no log has a fatal line.
 2. **Every process answers `/health/ready`**, and the user server's `/simstatus/` answers `OK`.
-3. **The start-up log names version 10.0** and lists each configuration file it read (`[CONFIG] Layer: ...`).
+3. **The start-up log names the version you installed** and lists each configuration file it read (`[CONFIG] Layer: ...`).
 4. **You can manage the grid.** Log in to the admin API as one of the administrators you counted in step 1, and look at who has access:
 
    ```sh
@@ -221,7 +221,7 @@ A process that cannot start says why in **one line at the top of its log** and e
    ```
 
 5. **A viewer logs in**, sees the region, can rez an object, and its inventory opens. An account registered through the website logs in too.
-6. **Scripts carried on.** A scripted object keeps its state after the region restarts, and `llGetEnv("sim_version")` says `10.0.x`. A script that restarted instead is logged with one Info line naming it and why; many such lines mean the script folder of step 2 is missing.
+6. **Scripts carried on.** A scripted object keeps its state after the region restarts, and `llGetEnv("sim_version")` says the version you installed. A script that restarted instead is logged with one Info line naming it and why; many such lines mean the script folder of step 2 is missing.
 7. **Offline messages arrive.** Send one to an account that is logged out; it should arrive at that account's next login.
 8. **The counts match.** Repeat the counts of step 1 and compare.
 9. **The website's tools work**, if you use them: registration, a password reset, region XML, and the grid manager's three actions.

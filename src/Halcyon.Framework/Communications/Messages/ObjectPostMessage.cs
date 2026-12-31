@@ -68,10 +68,18 @@ namespace Halcyon.Framework.Communications.Messages
 
         /// <summary>
         /// Optional: the milliseconds between the sender suspending the object's physics (the start of its crossing) and writing this message. A duration and not a timestamp, so that no clock has to agree between
-        /// the regions. A region that does not send it (an older release) leaves it null. Handoff brief 63c-0; ADR 0045 point 5.
+        /// the regions. A region that does not send it (an older release) leaves it null. ADR 0045 point 5.
         /// </summary>
         [ProtoMember(5)]
         public double? SuspendedMilliseconds;
+
+        /// <summary>
+        /// Optional (ADR 0048 point 3; AGENTS.md rule 5: an optional field, added at the end): the held riders of the vehicle, each an avatar whose viewer is late that crosses on with the vehicle. A held rider is not in
+        /// <see cref="Avatars"/>, so that a region of the previous minor, which ignores this field, does not wait for a rider who will never come there. The region entered says which entries it took in the
+        /// <see cref="HeldRiderWire.ConfirmationHeader"/> of its answer.
+        /// </summary>
+        [ProtoMember(6)]
+        public List<HeldRiderMessage> HeldRiders;
 
         static ObjectPostMessage()
         {

@@ -1,0 +1,85 @@
+Chattel.Stratus.StratusAsset
+=== Null
+written byte[6]
+0000: 2a 04 08 01 10 0f
+read back
+StratusAsset
+  Id = Guid 00000000-0000-0000-0000-000000000000
+  Type = SByte 0
+  Local = Boolean False
+  Temporary = Boolean False
+  CreateTime = DateTime 0001-01-01T00:00:00.0000000Z
+  Name = null
+  Description = null
+  Data = null
+  StorageFlags = UInt32 0
+written again byte[6]
+0000: 2a 04 08 01 10 0f
+=== Empty
+written byte[12]
+0000: 2a 04 08 01 10 0f 32 00 3a 00 42 00
+read back
+StratusAsset
+  Id = Guid 00000000-0000-0000-0000-000000000000
+  Type = SByte 0
+  Local = Boolean False
+  Temporary = Boolean False
+  CreateTime = DateTime 0001-01-01T00:00:00.0000000Z
+  Name = ""
+  Description = ""
+  Data = byte[0] 
+  StorageFlags = UInt32 0
+written again byte[12]
+0000: 2a 04 08 01 10 0f 32 00 3a 00 42 00
+=== Full
+written byte[95]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 fc ff ff ff ff ff ff ff ff 01 18
+0020: 01 20 01 2a 08 08 96 a8 bc 95 0d 10 03 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80
+0040: 3a 11 76 61 6c 75 65 20 38 20 c3 a9 e4 b8 ad f0 9f 98 80 42 06 09 28 47 66 85 a4 48 df 84 3d
+read back
+StratusAsset
+  Id = Guid 00000000-0000-4000-8000-000000000002
+  Type = SByte -4
+  Local = Boolean True
+  Temporary = Boolean True
+  CreateTime = DateTime 2026-01-02T09:04:11.0000000Z
+  Name = "value 7 é中😀"
+  Description = "value 8 é中😀"
+  Data = byte[6] 0928476685a4
+  StorageFlags = UInt32 1000031
+written again byte[95]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 fc ff ff ff ff ff ff ff ff 01 18
+0020: 01 20 01 2a 08 08 96 a8 bc 95 0d 10 03 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80
+0040: 3a 11 76 61 6c 75 65 20 38 20 c3 a9 e4 b8 ad f0 9f 98 80 42 06 09 28 47 66 85 a4 48 df 84 3d
+=== an empty message
+read
+StratusAsset
+  Id = Guid 00000000-0000-0000-0000-000000000000
+  Type = SByte 0
+  Local = Boolean False
+  Temporary = Boolean False
+  CreateTime = DateTime 0001-01-01T00:00:00.0000000Z
+  Name = null
+  Description = null
+  Data = null
+  StorageFlags = UInt32 0
+written byte[6]
+0000: 2a 04 08 01 10 0f
+=== a full message with fields 99999 of every wire type added
+read
+StratusAsset
+  Id = Guid 00000000-0000-4000-8000-000000000002
+  Type = SByte -4
+  Local = Boolean True
+  Temporary = Boolean True
+  CreateTime = DateTime 2026-01-02T09:04:11.0000000Z
+  Name = "value 7 é中😀"
+  Description = "value 8 é中😀"
+  Data = byte[6] 0928476685a4
+  StorageFlags = UInt32 1000031
+written byte[95]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 fc ff ff ff ff ff ff ff ff 01 18
+0020: 01 20 01 2a 08 08 96 a8 bc 95 0d 10 03 32 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f 98 80
+0040: 3a 11 76 61 6c 75 65 20 38 20 c3 a9 e4 b8 ad f0 9f 98 80 42 06 09 28 47 66 85 a4 48 df 84 3d
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

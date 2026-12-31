@@ -17,7 +17,7 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// PBR material items and saving (handoff brief 17 stage c, ADR 0042 point 6, docs/pbr-materials.md "Material items and saving"): a new material item names the blank material, and
+    /// PBR material items and saving (ADR 0042 point 6, docs/pbr-materials.md "Material items and saving"): a new material item names the blank material, and
     /// <c>UpdateMaterialAgentInventory</c> and <c>UpdateMaterialTaskInventory</c> replace the asset of an item with the checked, rewritten document a viewer uploads. The inventory type of a
     /// material is 26 (<c>IT_MATERIAL</c>), its asset type 57 (<c>AT_MATERIAL</c>): llinventorytype.h, the table's "57 AT_MATERIAL" row.
     /// </summary>
@@ -119,7 +119,7 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task AUdpLinkInventoryItemMakesNoItemOfAnyTypeNowThatTheMessageIsRetired()
         {
-            // Brief 17 review, finding 1: the region once made an item of any type naming any asset id from this message, with full permissions; the fix made it make links only. Brief 19 retired the message
+            // The region does not make an item of any type naming any asset id from this message. The message is retired
             // (Firestorm and Cool VL Viewer send it only when the region offers no AISv3, Kokua never): the region answers none of it, so the forged ones, which are the attack, and the genuine link, which the
             // viewers now make through AISv3 (AisTests), all make nothing. This test stays as the canary that the message cannot come back to life without its rule.
             ViewerAccount alice = await World.CreateAccount();

@@ -2,7 +2,7 @@
 
   <!--
     The configuration layer (ADR 0016). The Characterization folder pins what nini-core did, captured from nini-core
-    itself in brief 07 stage 1 and kept as the specification of LegacyIniConfigSource, which reads the old INI files.
+    itself and kept as the specification of LegacyIniConfigSource, which reads the old INI files.
   -->
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>

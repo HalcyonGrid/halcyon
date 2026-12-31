@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>login</name>
+                        <value>
+                            <string>false</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>message</name>
+                        <value>
+                            <string>Enter the code from your authenticator app, or one of your recovery codes.</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>message_id</name>
+                        <value>
+                            <string>LoginFailedAuthenticationMFARequired</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>reason</name>
+                        <value>
+                            <string>mfa_challenge</string>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

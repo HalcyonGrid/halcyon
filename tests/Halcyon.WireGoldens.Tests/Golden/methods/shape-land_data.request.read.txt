@@ -1,0 +1,9 @@
+method: "land_data"
+params: 1
+Hashtable[3]
+  "region_handle":
+    String "1099511628032000"
+  "x":
+    Int32 128
+  "y":
+    Int32 128

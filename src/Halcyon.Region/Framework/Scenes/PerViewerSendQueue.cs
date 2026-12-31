@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
-    /// The coalescing and the per-viewer budget that animated mesh's <c>ObjectAnimation</c> messages and PBR's override messages share (handoff brief 17 stage e; the design is
+    /// The coalescing and the per-viewer budget that animated mesh's <c>ObjectAnimation</c> messages and PBR's override messages share (the design is
     /// <c>docs/animated-mesh.md</c> "Telling the viewers"). Two users, one concrete class, no interface: each brings its own message as the <c>send</c> action of <see cref="Flush"/>.
     /// </summary>
     /// <remarks>

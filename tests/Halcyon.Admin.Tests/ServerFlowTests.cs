@@ -182,7 +182,7 @@ namespace Halcyon.Admin.Tests
         [OneTimeSetUp]
         public async Task StartValkey()
         {
-            m_valkey = new RedisBuilder("valkey/valkey:9.1").WithLabel("halcyon.integration-tests", "resp").Build();
+            m_valkey = new RedisBuilder("valkey/valkey:9.2").WithLabel("halcyon.integration-tests", "resp").Build();
             await m_valkey.StartAsync();
         }
 

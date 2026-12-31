@@ -43,7 +43,7 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// What the notecard tests share (handoff brief 48): the database as the other viewer tests read it, a notecard asset in the format a
+    /// What the notecard tests share: the database as the other viewer tests read it, a notecard asset in the format a
     /// Linden viewer writes, the requests a viewer makes to save one and to copy an item out of one, and the pieces to put a notecard in an object.
     /// </summary>
     public static class NotecardTestKit

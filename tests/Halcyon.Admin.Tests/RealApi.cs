@@ -133,23 +133,33 @@ namespace Halcyon.Admin.Tests
                 group =>
                 {
                     AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable));
+                    AccountChangeRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable), new Halcyon.Framework.Names.NameGuard(new MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NamePolicySettings()), _ => null);
                     Halcyon.AdminApi.Grid.LogoffRoutes.Map(group, (user, message) => Halcyon.AdminApi.Grid.LogoffResult.Done);
+                    Halcyon.AdminApi.Grid.UserTermsRoutes.Map(group, user => null);
+                    Halcyon.AdminApi.Grid.WebSessionRoutes.Map(group, user => 0);
+                    Halcyon.AdminApi.Grid.TwoFactorRoutes.Map(group, new Halcyon.AdminApi.Grid.TwoFactorControl { Read = user => null, Lacking = (user, held) => null, Reset = user => false, ForgetComputers = user => 0, ConfirmedAccounts = () => System.Array.Empty<System.Guid>() });
+                    Halcyon.AdminApi.Grid.PasswordResetRoutes.Map(group, new Halcyon.AdminApi.Grid.PasswordResetControl { Enabled = () => true, Issue = (user, held, by) => null, Cancel = (user, held) => null });
+                    Halcyon.AdminApi.Auth.CredentialsRoutes.Map(group, new Halcyon.AdminApi.Auth.CredentialsControl { Enabled = () => true, Check = request => null });
                 }));
             // The grid's settings: the user server's (login, the two lists) and the grid server's (registration) are one group named grid, each serving its own routes; every route is described here.
             groups.Add(Halcyon.AdminApi.Grid.GridRoutes.Group("test-9000",
                 new Halcyon.AdminApi.Grid.LoginSettingsControl { Read = () => new Halcyon.AdminApi.Grid.LoginSettingsModel(0, string.Empty), Update = (level, text) => { } },
                 new Halcyon.AdminApi.Grid.LocationListControl { Read = () => System.Array.Empty<string>(), Set = list => { } },
                 new Halcyon.AdminApi.Grid.LocationListControl { Read = () => System.Array.Empty<string>(), Set = list => { } },
-                () => true, enabled => { }));
+                () => true, enabled => { },
+                new Halcyon.AdminApi.Grid.SignUpControl { Read = () => System.Array.Empty<string>(), Set = modes => { } },
+                new Halcyon.AdminApi.Grid.TermsControl { Read = () => new Halcyon.AdminApi.Grid.TermsModel(null, System.Array.Empty<string>()), Set = version => { } },
+                new Halcyon.AdminApi.Grid.GridCountsControl { Read = () => null }));
             groups.Add(RegionRoutes.Group(new MySQLRegionDefinitions(Unreachable)));
             groups.Add(Halcyon.AdminApi.Estates.EstateRoutes.Group(new Halcyon.AdminApi.Estates.EstateControl()));
             groups.Add(Halcyon.AdminApi.Names.NameRoutes.Group(new Halcyon.Data.MySQL.MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NameGuard(new Halcyon.Data.MySQL.MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NamePolicySettings())));
+            groups.Add(Halcyon.AdminApi.SignUp.SignUpRoutes.Group(new Halcyon.Data.MySQL.SignUpInviteStore(Unreachable), new Halcyon.Data.MySQL.SignUpApplicationStore(Unreachable)));
             groups.Add(ImRoutes.Group(new ImStore(Unreachable)));
 
-            // The process's log and its level (brief 43 stage 4): described, not read, so no console appender is needed.
+            // The process's log and its level: described, not read, so no console appender is needed.
             groups.Add(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(null));
 
-            // A region process's typed operations (brief 43): process, running-regions, jobs and events. The scenes and the process's controls are not needed to describe them.
+            // A region process's typed operations: process, running-regions, jobs and events. The scenes and the process's controls are not needed to describe them.
             groups.AddRange(SimulatorOperationRoutes.Groups(new Halcyon.Region.Framework.Scenes.SceneManager(), new Halcyon.AdminApi.Operations.ProcessControl
             {
                 Name = "simulator-9000",

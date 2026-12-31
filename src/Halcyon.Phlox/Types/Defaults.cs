@@ -4390,6 +4390,139 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"number"},
                 TableIndex = 625
             }},
+            {"llGetInventoryAcquireTime", new FunctionSig {
+                FunctionName =  "llGetInventoryAcquireTime",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"item"},
+                TableIndex = 626
+            }},
+            {"llGetSimStats", new FunctionSig {
+                FunctionName =  "llGetSimStats",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"stat_type"},
+                TableIndex = 627
+            }},
+            {"llSetGroundTexture", new FunctionSig {
+                FunctionName =  "llSetGroundTexture",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.List},
+                ParamNames = new string[] {"changes"},
+                TableIndex = 628
+            }},
+            {"llSetParcelForSale", new FunctionSig {
+                FunctionName =  "llSetParcelForSale",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.List},
+                ParamNames = new string[] {"ForSale", "Options"},
+                TableIndex = 629
+            }},
+            {"llGiveAgentInventory", new FunctionSig {
+                FunctionName =  "llGiveAgentInventory",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.String, VarType.List, VarType.List},
+                ParamNames = new string[] {"agent", "folder", "inventory", "options"},
+                TableIndex = 630
+            }},
+            {"llTransferOwnership", new FunctionSig {
+                FunctionName =  "llTransferOwnership",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer, VarType.List},
+                ParamNames = new string[] {"agent_id", "flags", "options"},
+                TableIndex = 631
+            }},
+            {"llTeleportAgent", new FunctionSig {
+                FunctionName =  "llTeleportAgent",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.String, VarType.Vector, VarType.Vector},
+                ParamNames = new string[] {"agent", "landmark", "position", "look_at"},
+                TableIndex = 632
+            }},
+            {"llTeleportAgentGlobalCoords", new FunctionSig {
+                FunctionName =  "llTeleportAgentGlobalCoords",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Vector, VarType.Vector, VarType.Vector},
+                ParamNames = new string[] {"agent", "global_coordinates", "region_coordinates", "look_at"},
+                TableIndex = 633
+            }},
+            {"llReplaceEnvironment", new FunctionSig {
+                FunctionName =  "llReplaceEnvironment",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Vector, VarType.String, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"position", "environment", "track_no", "day_length", "day_offset"},
+                TableIndex = 634
+            }},
+            {"llSetLinkSitFlags", new FunctionSig {
+                FunctionName =  "llSetLinkSitFlags",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"link", "flags"},
+                TableIndex = 635
+            }},
+            {"llGetLinkSitFlags", new FunctionSig {
+                FunctionName =  "llGetLinkSitFlags",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"link"},
+                TableIndex = 636
+            }},
+            {"llSitOnLink", new FunctionSig {
+                FunctionName =  "llSitOnLink",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer},
+                ParamNames = new string[] {"agent_id", "link"},
+                TableIndex = 637
+            }},
+            {"llGetGameControlMode", new FunctionSig {
+                FunctionName =  "llGetGameControlMode",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 638
+            }},
+            {"llGetGameControlModeAxes", new FunctionSig {
+                FunctionName =  "llGetGameControlModeAxes",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 639
+            }},
+            {"llGetGameControlModeButtons", new FunctionSig {
+                FunctionName =  "llGetGameControlModeButtons",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 640
+            }},
+            {"llGetHealth", new FunctionSig {
+                FunctionName =  "llGetHealth",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 641
+            }},
+            {"llDetectedDamage", new FunctionSig {
+                FunctionName =  "llDetectedDamage",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"number"},
+                TableIndex = 642
+            }},
+            {"llAdjustDamage", new FunctionSig {
+                FunctionName =  "llAdjustDamage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Float},
+                ParamNames = new string[] {"number", "new_damage"},
+                TableIndex = 643
+            }},
+            {"llDamage", new FunctionSig {
+                FunctionName =  "llDamage",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Float, VarType.Integer},
+                ParamNames = new string[] {"target", "damage", "damage_type"},
+                TableIndex = 644
+            }},
      };
 	}
 }

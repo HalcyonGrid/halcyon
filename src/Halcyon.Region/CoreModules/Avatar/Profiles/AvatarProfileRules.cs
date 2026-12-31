@@ -8,7 +8,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.CoreModules.Avatar.Profiles
 {
     /// <summary>
-    /// What the two ways of writing and reading a profile have in common (handoff brief 20 item 2, <c>docs/profiles.md</c>): the UDP messages (<c>AvatarProperties*</c>, in
+    /// What the two ways of writing and reading a profile have in common (<c>docs/profiles.md</c>): the UDP messages (<c>AvatarProperties*</c>, in
     /// <see cref="AvatarProfilesModule"/>) and the capability <c>AgentProfile</c> (<see cref="AgentProfileModule"/>) both clean a profile text, bound it and describe the account type through
     /// these, so that a profile reads the same whichever a viewer asked by.
     /// </summary>

@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 79b stage 1 (ADR physics/0007 item 7): the physics character of an avatar weighs what its sliders say, from the first moment it exists, and a shape changed in a session
+    /// ADR physics/0007 item 7: the physics character of an avatar weighs what its sliders say, from the first moment it exists, and a shape changed in a session
     /// changes the weight at the next appearance message. The same number is the presence's own (<c>AvatarMass</c>), which <c>llGetObjectMass</c> and an attachment's <c>llGetMass</c> answer.
     /// </summary>
     [TestFixture]

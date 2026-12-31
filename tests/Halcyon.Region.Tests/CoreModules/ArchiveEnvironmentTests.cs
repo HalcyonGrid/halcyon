@@ -21,7 +21,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A region's extended environment in a region archive (handoff brief 16 session 2): a save writes it as <c>environment/&lt;region&gt;.xml</c>, a load puts it back (checked as any viewer's
+    /// A region's extended environment in a region archive: a save writes it as <c>environment/&lt;region&gt;.xml</c>, a load puts it back (checked as any viewer's
     /// request is), an archive without it (every archive made before) loads as it always did and leaves the region's environment alone, and a bad one does not fail the load. Parcels are not in an
     /// archive at all (no land data), so a parcel's environment is not either.
     /// </summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Halcyon.IntegrationTests.Viewer;
@@ -6,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The arithmetic of the crossing measurement (handoff brief 63 stage 63a): <see cref="CrossingAnalysis"/> is compiled into the viewer tests, where the numbers come from a real viewer's updates, and
+    /// The arithmetic of the crossing measurement: <see cref="CrossingAnalysis"/> is compiled into the viewer tests, where the numbers come from a real viewer's updates, and
     /// here, where a synthetic track whose answer is known shows that the pop, the dip, the speed change, the gaps and the passes are computed as the documentation says.
     /// </summary>
     [TestFixture]
@@ -66,6 +67,24 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void ABodyHeldStillAtTheLineWhenTheOldRegionSentItsLastUpdateStillHasTheTimeItPassed()
+        {
+            // A platform frozen at the border while the neighbour takes it over: its last update from the old region has no speed and is on the line.
+            List<CrossingSample> track = new List<CrossingSample>
+            {
+                new CrossingSample(0.0, A, false, 250.0, 122, 25, 10, 0, 0),
+                new CrossingSample(0.6, A, false, 256.0, 122, 25, 0, 0, 0),
+                new CrossingSample(1.5, B, false, 256.0, 122, 25, 10, 0, 0),
+                new CrossingSample(2.5, B, false, 266.0, 122, 25, 10, 0, 0),
+            };
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.BorderTime, Is.EqualTo(0.6).Within(1e-9));
+            Assert.That(a.BorderToFirstUpdate, Is.EqualTo(0.9).Within(1e-9));
+        }
+
+        [Test]
         public void ADipAtTheCrossingIsTheHeightHeldAwayFromTheBorderMinusTheLowestInTheWindow()
         {
             List<CrossingSample> track = Steady(6.0, 0.25);
@@ -90,6 +109,54 @@ namespace Halcyon.Region.Tests
             Assert.That(a.SpeedBefore, Is.EqualTo(10.0).Within(1e-9));
             Assert.That(a.SpeedAfter, Is.EqualTo(4.0).Within(1e-9));
             Assert.That(a.SpeedChange, Is.EqualTo(-6.0).Within(1e-9));
+        }
+
+        [Test]
+        public void ASpeedThatSwingsAboutASteadyOneIsNoChangeOfTheMeanWhereverInTheSwingTheBorderFalls()
+        {
+            double widest = 0;
+            for (double phase = 0; phase < 2 * Math.PI; phase += 0.1)
+            {
+                List<CrossingSample> track = Steady(2.0, 0.05).Select(s => s with { Vx = 2.04 + 0.42 * Math.Sin(2 * Math.PI * s.T / 0.3 + phase) }).ToList();
+                CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+                widest = Math.Max(widest, Math.Abs(a.SpeedChange));
+                Assert.That(a.MeanSpeedChange, Is.EqualTo(0).Within(0.1), "at phase " + phase);
+            }
+            Assert.That(widest, Is.GreaterThan(0.65), "two moments of the same track differ by most of the swing");
+        }
+
+        [Test]
+        public void AChangeOfSpeedThatLastsIsTheChangeOfTheMean()
+        {
+            List<CrossingSample> track = Steady(10.0, 0.1).Select(s => s.Region == B ? s with { Vx = 4.0 } : s).ToList();
+
+            Assert.That(CrossingAnalysis.Analyse(track, true, A, B).MeanSpeedChange, Is.EqualTo(-6.0).Within(1e-9));
+        }
+
+        [Test]
+        public void AStopOfHalfASecondAfterTheBorderIsHalfTheSpeedInTheMean()
+        {
+            List<CrossingSample> track = Steady(2.0, 0.1);
+            double border = track.First(s => s.Region == B).T;
+            track = track.Select(s => s.Region == B && s.T < border + 0.45 ? s with { Vx = 0.0 } : s).ToList();
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.MeanSpeedChange, Is.EqualTo(-1.0).Within(0.01));
+        }
+
+        [Test]
+        public void ABurstOfSpeedThatIsOverBeforeHalfASecondIsSeenAsABurstAndNotAsAChange()
+        {
+            List<CrossingSample> track = Steady(3.0, 0.1);
+            Assert.That(CrossingAnalysis.Analyse(track, true, A, B).SpeedBurst, Is.EqualTo(0).Within(1e-9), "a steady crossing has none");
+
+            int first = track.FindIndex(s => s.Region == B);
+            track[first] = track[first] with { Vx = 6.0 };
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.SpeedBurst, Is.EqualTo(3.0).Within(1e-9));
+            Assert.That(a.SpeedChange, Is.EqualTo(0).Within(1e-9));
         }
 
         [Test]
@@ -147,6 +214,83 @@ namespace Halcyon.Region.Tests
 
             Assert.That((min, median, max), Is.EqualTo((1.0, 2.5, 10.0)));
             Assert.That(CrossingAnalysis.Spread(Enumerable.Empty<double>()).Median, Is.NaN);
+        }
+
+        // ---- a standing rider on a deck: where it is on the deck before the border and 2 s after it
+
+        /// <summary>A deck at <paramref name="speed"/> m/s eastwards from x = 236 and the rider on it at <paramref name="offsetX"/>, <paramref name="offsetY"/>, each reported every 0.25 s (the rider's own updates come from the region it is in, as the deck's do). The rider is where the deck's velocity puts it plus its offset, <paramref name="slipAfter"/> metres further behind from <paramref name="slipFrom"/> seconds on.</summary>
+        private static (List<CrossingSample> Deck, List<CrossingSample> Rider) OnDeck(double speed, double offsetX, double offsetY, double slipAfter = 0.0, double slipFrom = 99.0, bool riderStopsAtTheLine = false)
+        {
+            List<CrossingSample> deck = new List<CrossingSample>(), rider = new List<CrossingSample>();
+            double borderT = 20.0 / speed;
+            for (double t = 0; t < borderT + 4.0; t += 0.25)
+            {
+                string region = t >= borderT ? B : A;
+                deck.Add(new CrossingSample(t, region, false, 236 + speed * t, 122, 25, speed, 0, 0));
+                double x = 236 + speed * t + offsetX - (t >= slipFrom ? slipAfter : 0.0);
+                if (riderStopsAtTheLine && t >= borderT)
+                    x = 256.0 - 0.2;
+                rider.Add(new CrossingSample(t, region, false, x, 122 + offsetY, 25.4, riderStopsAtTheLine && t >= borderT ? 0.0 : speed, 0, 0));
+            }
+            return (deck, rider);
+        }
+
+        [Test]
+        public void ARiderThatKeepsItsPlaceOnTheDeckIsZeroMetresFromItAndOnTheDeck()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.5, -0.3);
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.PlaceError, Is.EqualTo(0.0).Within(0.05));
+            Assert.That(r.OffsetBefore.X, Is.EqualTo(0.5).Within(0.05));
+            Assert.That(r.OffsetBefore.Y, Is.EqualTo(-0.3).Within(0.05));
+            Assert.That(r.Apart, Is.EqualTo(Math.Sqrt(0.5 * 0.5 + 0.3 * 0.3)).Within(0.05));
+            Assert.That(r.OnTheDeck(0.5), Is.True);
+        }
+
+        [Test]
+        public void ARiderThatSettlesBehindItsPlaceIsThatFarFromItAndOnTheDeckOnlyWithinTheLimit()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.0, 0.0, slipAfter: 0.3, slipFrom: 2.0 + 1.0);   // the border is passed at 2.0 s: 2 s after it is 4.0 s, the slip has begun
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.PlaceError, Is.EqualTo(0.3).Within(0.05));
+            Assert.That(r.OnTheDeck(0.5), Is.True);
+            Assert.That(r.OnTheDeck(0.2), Is.False);
+        }
+
+        [Test]
+        public void ARiderLeftAtTheLineIsFarFromItsPlaceAndNotOnTheDeck()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.0, 0.0, riderStopsAtTheLine: true);
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.PlaceError, Is.GreaterThan(10.0));
+            Assert.That(r.OnTheDeck(0.5), Is.False);
+        }
+
+        [Test]
+        public void ARiderWithNoUpdateAfterTheBorderIsNotOnTheDeck()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.0, 0.0);
+            rider = rider.Where(s => s.T < 2.0).ToList();
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.OnTheDeck(0.5), Is.False, "the rider was never told it was anywhere 2 s after the border");
+            Assert.That(r.PlaceError, Is.NaN);
+        }
+
+        [Test]
+        public void NoRiderAtAllIsNotOnTheDeck()
+        {
+            (List<CrossingSample> deck, _) = OnDeck(10.0, 0.0, 0.0);
+
+            Assert.That(RiderOnDeck.Analyse(deck, new List<CrossingSample>(), 2.0).OnTheDeck(0.5), Is.False);
+            Assert.That(RiderOnDeck.Analyse(deck, new List<CrossingSample>(), double.NaN).OnTheDeck(0.5), Is.False);
         }
     }
 }

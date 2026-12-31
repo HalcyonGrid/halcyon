@@ -385,7 +385,7 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// The per-face PBR overrides (handoff brief 17 stage a, ADR 0042 point 1): member 2, sorted by face, one per face, none empty. An empty list writes no bytes, so a prim
+        /// The per-face PBR overrides (ADR 0042 point 1): member 2, sorted by face, one per face, none empty. An empty list writes no bytes, so a prim
         /// with no override is stored exactly as before; a reader of the older contract keeps the legacy materials and drops this member. Always read through
         /// <see cref="AfterDeserialization"/>. Guarded by the same lock as <see cref="Materials"/>.
         /// </summary>

@@ -213,5 +213,75 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(_states.PendingSave(_script.ItemId).Enabled, Is.True);
         }
+
+        // ---------------------------------------------------------------- a script stopped for a derez that did not go through
+
+        private void Queue(Interpreter script)
+        {
+            script.ScriptState.RunState = RuntimeState.Status.Running;
+            _scheduler.ChangeEnabledStatus(script.ItemId, EnableDisableFlag.GeneralDisable);
+            Assert.That(_scheduler.DoEnableDisable(), Is.True);
+            _scheduler.ChangeEnabledStatus(script.ItemId, EnableDisableFlag.GeneralEnable);
+            Assert.That(_scheduler.DoEnableDisable(), Is.True);
+            Assert.That(_scheduler.IsQueuedToRun(script.ItemId), Is.True, "the setup: the script runs");
+        }
+
+        private void StopForDerez(Interpreter script)
+        {
+            StateDataRequest request = new StateDataRequest(script.ItemId, true) { DisableScriptReason = StopScriptReason.Derez };
+            _scheduler.RequestStateData(request);
+            while (_scheduler.DoNextStateRequest()) { }
+            Assert.That(_scheduler.IsQueuedToRun(script.ItemId), Is.False, "the setup: the state snapshot of a derez stopped the script");
+        }
+
+        [Test]
+        public void AScriptStoppedForADerezRunsAgainWhenTheDerezIsUndone()
+        {
+            Queue(_script);
+            StopForDerez(_script);
+
+            _scheduler.ChangeEnabledStatus(_script.ItemId, EnableDisableFlag.DerezEnable);
+            Assert.That(_scheduler.DoEnableDisable(), Is.True);
+
+            Assert.That(_scheduler.IsQueuedToRun(_script.ItemId), Is.True);
+            Assert.That(_script.ScriptState.Enabled, Is.True);
+        }
+
+        [Test]
+        public void ARunningScriptThatWasNeverStoppedIsLeftAloneByTheRestart()
+        {
+            Queue(_script);
+
+            _scheduler.ChangeEnabledStatus(_script.ItemId, EnableDisableFlag.DerezEnable);
+            Assert.That(() => _scheduler.DoEnableDisable(), Throws.Nothing, "it is in the run queue once already");
+
+            Assert.That(_scheduler.IsQueuedToRun(_script.ItemId), Is.True);
+        }
+
+        [Test]
+        public void ARestartIsNoStartForAScriptTheOwnerSwitchedOff()
+        {
+            Queue(_script);
+            StopForDerez(_script);
+            Change(EnableDisableFlag.GeneralDisable);
+
+            _scheduler.ChangeEnabledStatus(_script.ItemId, EnableDisableFlag.DerezEnable);
+            _scheduler.DoEnableDisable();
+
+            Assert.That(_scheduler.IsQueuedToRun(_script.ItemId), Is.False, "a script that is not running is not made to run by the undoing of a derez");
+        }
+
+        [Test]
+        public void TheRestartIsOnceOnlyForOneStop()
+        {
+            Queue(_script);
+            StopForDerez(_script);
+            _scheduler.ChangeEnabledStatus(_script.ItemId, EnableDisableFlag.DerezEnable);
+            _scheduler.DoEnableDisable();
+
+            _scheduler.ChangeEnabledStatus(_script.ItemId, EnableDisableFlag.DerezEnable);
+            Assert.That(() => _scheduler.DoEnableDisable(), Throws.Nothing);
+            Assert.That(_scheduler.IsQueuedToRun(_script.ItemId), Is.True);
+        }
     }
 }

@@ -6,7 +6,7 @@ using Halcyon.Configuration;
 namespace Halcyon.Region.CoreModules.Avatar.Friends
 {
     /// <summary>
-    /// The friendship offer rules of a grid (handoff brief 20 session B item 3, <c>docs/invitations.md</c>), read from <c>[Friends]</c>. Every key is optional.
+    /// The friendship offer rules of a grid (<c>docs/invitations.md</c>), read from <c>[Friends]</c>. Every key is optional.
     /// </summary>
     public sealed class FriendSettings
     {

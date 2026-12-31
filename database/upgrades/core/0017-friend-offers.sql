@@ -1,4 +1,4 @@
--- Core upgrade 17: pending friendship offers (handoff brief 20 session B item 3, docs/invitations.md).
+-- Core upgrade 17: pending friendship offers (docs/invitations.md).
 --
 -- One new table, utf8mb4 with utf8mb4_unicode_520_ci from the start. Until now a friendship offer left no trace in the grid: the offer's instant message carried the offering agent's id as its
 -- transaction id, and an accept that named any id made the two accounts friends, whether or not an offer had ever been made. A friendship now needs an offer on record, and the one who

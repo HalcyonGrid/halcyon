@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The round-trip corpus (brief 62, docs/unicode.md) through the columns that hold a name a person reads and the code that looks one up: an account's first and last name
+    /// The round-trip corpus (docs/unicode.md) through the columns that hold a name a person reads and the code that looks one up: an account's first and last name
     /// (<c>users.username</c>, <c>users.lastname</c>) and a region's name (<c>regions.regionName</c>), which were three-byte utf8 until core upgrade 19. The login lookup and the unique key
     /// on the account name now use the unicode 520 collation.
     /// </summary>
@@ -136,7 +136,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ADecomposedLoginNameFindsTheAccountStoredComposedUnderTheCollation()
         {
-            // The collation treats canonically equivalent spellings as equal, so a viewer or a script that sends the decomposed form finds the account (the login path also normalises: brief 62, part B).
+            // The collation treats canonically equivalent spellings as equal, so a viewer or a script that sends the decomposed form finds the account (the login path also normalises).
             MySQLUserData users = Users();
             string last = Unique("Nfc");
             UserProfileData profile = Profile("Caf\u00E9", last);

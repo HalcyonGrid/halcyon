@@ -8,7 +8,7 @@ using Halcyon.Framework;
 namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>
-    /// A stored instant message in the shape the <c>ReadOfflineMsgs</c> answer carries it (handoff brief 20 session B item 4, <c>docs/offline-messages/viewer-capability.md</c>), which is the shape
+    /// A stored instant message in the shape the <c>ReadOfflineMsgs</c> answer carries it (<c>docs/offline-messages/viewer-capability.md</c>), which is the shape
     /// the viewer reads it in (Firestorm <c>LLIMProcessing::requestOfflineMessagesCoro</c>: <c>from_agent_id</c>, <c>to_agent_id</c>, <c>from_group</c>, <c>offline</c>, <c>dialog</c>,
     /// <c>transaction-id</c>, <c>timestamp</c>, <c>from_agent_name</c>, <c>message</c>, <c>parent_estate_id</c>, <c>region_id</c>, <c>position</c>, <c>binary_bucket</c>; the hyphen in
     /// <c>transaction-id</c> is the viewer's own spelling).

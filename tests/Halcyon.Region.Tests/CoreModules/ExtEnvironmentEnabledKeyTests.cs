@@ -12,7 +12,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>[Environment] Enabled</c> switched the legacy Windlight module, which brief 19 removed; the extended (EEP) environment is always on and the key is ignored (docs/configuration.md, docs/environment.md).
+    /// <c>[Environment] Enabled</c> switched the legacy Windlight module, which does not exist; the extended (EEP) environment is always on and the key is ignored (docs/configuration.md, docs/environment.md).
     /// An operator who kept <c>Enabled = false</c> to silence the legacy module must not lose the whole environment: no <c>ExtEnvironment</c>, no <c>IExtEnvironment</c>.
     /// </summary>
     [TestFixture]

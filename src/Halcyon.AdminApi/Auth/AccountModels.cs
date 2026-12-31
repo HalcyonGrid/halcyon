@@ -45,6 +45,35 @@ namespace Halcyon.AdminApi.Auth
         }
     }
 
+    /// <summary>A position or a direction in a home: three numbers, in metres for a position, a unit vector for a look-at.</summary>
+    public sealed record HomeVectorView(float X, float Y, float Z);
+
+    /// <summary>An account's home: the region's id, the position in it and the direction the avatar faces on arriving. A zero region id and zero numbers are an account that has none stored.</summary>
+    public sealed record AccountHomeView(Guid RegionId, HomeVectorView Position, HomeVectorView LookAt)
+    {
+        public static AccountHomeView Of(AccountHome home)
+        {
+            return new AccountHomeView(home.RegionId, new HomeVectorView(home.X, home.Y, home.Z), new HomeVectorView(home.LookAtX, home.LookAtY, home.LookAtZ));
+        }
+    }
+
+    /// <summary>An account's preferences: instant messages to its email, and listing in the directory.</summary>
+    public sealed record AccountPreferencesView(bool ImToEmail, bool ListedInDirectory);
+
+    /// <summary>
+    /// An account as <c>GET /v1/users/{id}</c> shows it (ADR 0052 point 5): <see cref="AccountView"/>'s members, and its <see cref="Home"/>, its <see cref="PartnerId"/> (null for none) and its <see cref="Preferences"/> (the in-world
+    /// defaults when none are stored). A list of accounts has none of the three.
+    /// </summary>
+    public sealed record AccountDetailView(Guid Id, string FirstName, string LastName, string Name, string Email, DateTimeOffset? Created, DateTimeOffset? LastLogin, string State, AccountHomeView Home, Guid? PartnerId, AccountPreferencesView Preferences)
+    {
+        public static AccountDetailView Of(AccountDetail detail)
+        {
+            AccountView view = AccountView.Of(detail.Row);
+            return new AccountDetailView(view.Id, view.FirstName, view.LastName, view.Name, view.Email, view.Created, view.LastLogin, view.State, AccountHomeView.Of(detail.Home), detail.PartnerId,
+                new AccountPreferencesView(detail.Preferences.ImToEmail, detail.Preferences.ListedInDirectory));
+        }
+    }
+
     /// <summary>The answer of <c>GET /v1/users/password-stats</c>: counts of accounts by password state, the names of <see cref="PasswordStats"/>'s. <see cref="UnsaltedLegacy"/> is part of <see cref="LegacyOnly"/>; <see cref="Total"/> is Argon2id, legacy-only and blocked.</summary>
     public sealed record PasswordStatsView(long Argon2id, long LegacyOnly, long UnsaltedLegacy, long Blocked, long Total);
 

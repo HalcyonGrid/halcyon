@@ -20,7 +20,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.World.Estate
 {
     /// <summary>
-    /// The capabilities <c>EstateAccess</c>, <c>EstateChangeInfo</c> and <c>DispatchRegionInfo</c> (handoff brief 20 session C item 6, <c>docs/estate-capabilities.md</c>): how the current viewers' estate
+    /// The capabilities <c>EstateAccess</c>, <c>EstateChangeInfo</c> and <c>DispatchRegionInfo</c> (<c>docs/estate-capabilities.md</c>): how the current viewers' estate
     /// tools read the access lists and write the estate's and the region's settings besides the <c>EstateOwnerMessage</c> messages. They run on the one logic of the messages
     /// (<see cref="EstateManagementModule.ChangeEstateInfo"/> and <see cref="EstateManagementModule.SetRegionInfo"/>) and the same permission test (<c>CanIssueEstateCommand</c>), so the two ways agree.
     /// The messages stay.
@@ -308,7 +308,8 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 bool ok = true;
                 bool blockTerraform = Flag(map, "block_terraform", current.BlockTerraform, ref ok);
                 bool blockFly = Flag(map, "block_fly", current.BlockFly, ref ok);
-                bool allowDamage = Flag(map, "allow_damage", current.AllowDamage, ref ok);
+                // a field the viewer leaves out is the box as it was shown: ticked only when the switch and the old setting are both on
+                bool allowDamage = Flag(map, "allow_damage", current.AllowDamage && m_scene.CombatSettings.EntireRegionDamage, ref ok);
                 bool allowResell = Flag(map, "allow_land_resell", current.AllowLandResell, ref ok);
                 bool restrictPush = Flag(map, "restrict_pushobject", current.RestrictPushing, ref ok);
                 bool allowParcelChanges = Flag(map, "allow_parcel_changes", current.AllowLandJoinDivide, ref ok);

@@ -15,7 +15,7 @@ namespace Halcyon.Region.Tests.CoreModules
     /// <summary>
     /// Who may change an environment, as <c>llSetEnvironment</c> asks it of the script's OWNER (docs/environment.md "llSetEnvironment"): the pure rule <see cref="EnvironmentPermission.MayChange"/> against the
     /// real permissions module the simulator loads. It is the rule the <c>ExtEnvironment</c> capability applies to a person, so a script can do nothing its owner could not do from the viewer: a region by an
-    /// estate manager (the estate owner, a god); a parcel by its owner, a member of the owning group with the land-environment power (group power 46) or a god (an estate manager only when one of those holds for them: brief 98), and, once an estate manager
+    /// estate manager (the estate owner, a god); a parcel by its owner, a member of the owning group with the land-environment power (group power 46) or a god (an estate manager only when one of those holds for them), and, once an estate manager
     /// has switched parcel environments off, by a god only.
     /// </summary>
     [TestFixture]
@@ -126,7 +126,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AnEstateManagerWithNoRightOnAParcelMayNotChangeItEvenThoughTheRegionsIsTheirs()
         {
-            // Brief 98, measured in Second Life: an estate manager who is no more than a member of the group that owns the parcel changes nothing there. There is no estate-manager clause for a parcel.
+            // Measured in Second Life: an estate manager who is no more than a member of the group that owns the parcel changes nothing there. There is no estate-manager clause for a parcel.
             Assert.That(May(m_manager, m_parcel), Is.False, "resident-owned land (not measured in Second Life: the same rule)");
             Assert.That(May(m_estateOwner, m_parcel), Is.False, "the estate owner is an estate manager too");
             Assert.That(May(m_manager, null), Is.True, "the region's own environment stays theirs");

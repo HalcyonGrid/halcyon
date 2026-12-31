@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.Region.CoreModules.Avatar.Chat
 {
     /// <summary>
-    /// The sending side of chat relayed to a neighbouring region in another process (handoff brief 110 part 2): one ordered, bounded queue per (sending region, neighbour), each with one task that sends
+    /// The sending side of chat relayed to a neighbouring region in another process: one ordered, bounded queue per (sending region, neighbour), each with one task that sends
     /// its messages one at a time, so two lines from one speaker never arrive swapped and a script that shouts in a loop costs one small request per message and no more. A full queue drops its
     /// <b>oldest</b> message to take a new one, and counts it. A neighbour of the previous minor has no endpoint: its <c>404</c> is "not there" (ADR 0047), the messages meanwhile are dropped, and it is not
     /// asked again for <see cref="ChatRelayRules.NotThereBackoff"/>. A neighbour that does not answer at all is left alone for <see cref="ChatRelayRules.NoAnswerBackoff"/>.
@@ -152,12 +152,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         private static async Task<int> SendOverHttp(SimpleRegionInfo target, byte[] body, string gridKey)
         {
-            HttpWebRequest request = GridKeyRequest.Create(target.InsecurePublicHTTPServerURI + "/chat/", gridKey);
+            PooledRequest request = GridKeyRequest.Create(target.InsecurePublicHTTPServerURI + "/chat/", gridKey);
             request.Method = "POST";
             request.ContentType = "application/json";
             request.ContentLength = body.Length;
             request.Timeout = ChatRelayRules.SendTimeoutMilliseconds;
             request.ReadWriteTimeout = ChatRelayRules.SendTimeoutMilliseconds;
+            request.DiscardBody = true;   // only the status is wanted
 
             try
             {
@@ -167,7 +168,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                     using (Stream stream = await request.GetRequestStreamAsync().ConfigureAwait(false))
                         await stream.WriteAsync(body, 0, body.Length, cancel.Token).ConfigureAwait(false);
 
-                    using (HttpWebResponse response = (HttpWebResponse)await request.GetResponseAsync().ConfigureAwait(false))
+                    using (PooledResponse response = await request.GetResponseAsync().ConfigureAwait(false))
                     {
                         using (Stream answer = response.GetResponseStream())
                             await answer.CopyToAsync(Stream.Null, cancel.Token).ConfigureAwait(false);
@@ -175,7 +176,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                     }
                 }
             }
-            catch (WebException e) when (e.Response is HttpWebResponse refused)
+            catch (WebException e) when (e.Response is PooledResponse refused)
             {
                 int status = (int)refused.StatusCode;
                 refused.Dispose();

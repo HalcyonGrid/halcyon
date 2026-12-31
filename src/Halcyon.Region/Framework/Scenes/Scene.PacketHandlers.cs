@@ -135,7 +135,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             SceneObjectGroup obj = this.GetGroupByPrim(primLocalID);
 
-            if (obj != null)
+            if (obj != null && ParcelPrivacy.MaySeeAttachment(obj, remoteClient))   // a hidden avatar's attachment is an unknown object to this viewer (ADR 0049 point 2)
             {
                 //The viewer didn't have the cached prim like we thought - force a full update 
                 // so that they will get the full prim
@@ -154,11 +154,13 @@ namespace Halcyon.Region.Framework.Scenes
         {
             SceneObjectGroup group = m_sceneGraph.GetGroupByPrim(primLocalID);
             if (group == null) return;
+            if (!ParcelPrivacy.MaySeeAttachment(group, remoteClient)) return;   // a hidden avatar's attachment is an unknown object to this viewer (ADR 0049 point 2)
 
             if (group.LocalId == primLocalID)
             {
                 group.GetProperties(remoteClient);
                 group.IsSelected = true;
+                group.RecordSelection(remoteClient.AgentId, primLocalID, true);
 
                 // A prim is only tainted if it's allowed to be edited by the person clicking it.
                 if (Permissions.CanEditObject(group.UUID, remoteClient.AgentId,0)
@@ -172,6 +174,7 @@ namespace Halcyon.Region.Framework.Scenes
                 //it's one of the child prims
                 SceneObjectPart part = group.GetChildPart(primLocalID);
                 part.GetProperties(remoteClient);
+                group.RecordSelection(remoteClient.AgentId, primLocalID, true);
             }
         }
 
@@ -189,7 +192,10 @@ namespace Halcyon.Region.Framework.Scenes
             // The prim is in the process of being deleted.
             if (null == part.ParentGroup.RootPart)
                 return;
-            
+
+            // OBJECT_SELECT_COUNT counts the agent's selection of every prim, the children too (the rest of this method is the root's alone).
+            part.ParentGroup.RecordSelection(remoteClient.AgentId, primLocalID, false);
+
             // A deselect packet contains all the local prims being deselected.  However, since selection is still
             // group based we only want the root prim to trigger a full update - otherwise on objects with many prims
             // we end up sending many duplicate ObjectUpdates
@@ -244,14 +250,14 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// A parcel purchase in three steps that do not depend on the order modules were loaded in (handoff brief 117): the validators (land, then economy) say whether it may happen; the economy charges
+        /// A parcel purchase in three steps that do not depend on the order modules were loaded in: the validators (land, then economy) say whether it may happen; the economy charges
         /// the buyer (<see cref="EventManager.OnLandBuy"/>) and says what it debited in <see cref="EventManager.LandBuyArgs.amountDebited"/>; and only when it did, the parcel changes hands
         /// (<see cref="EventManager.OnLandBuyPaid"/>). A parcel that was not paid for stays with its seller.
         /// </summary>
         public virtual void ProcessParcelBuy(EventManager.LandBuyArgs args)
         {
             // A parcel belongs to this region: one buyer at a time, from the first look at the parcel to its transfer, so a second buyer is validated after the first one's purchase finished (the parcel
-            // is then the first buyer's and no longer for sale) and is not charged (handoff brief 117, review finding F2). No database lock is held here: the economy's transfer takes its own.
+            // is then the first buyer's and no longer for sale) and is not charged. No database lock is held here: the economy's transfer takes its own.
             using (SaleLock.Hold((RegionInfo.RegionID, args.requestLocalID)))
             {
                 // First, allow all validators a stab at it
@@ -285,9 +291,9 @@ namespace Halcyon.Region.Framework.Scenes
 
                     SceneObjectPart part = obj.GetChildPart(localID);
 
-                    int touchEvents = ((int)ScriptEvents.touch_start | (int)ScriptEvents.touch | (int)ScriptEvents.touch_end);
+                    long touchEvents = ((long)ScriptEvents.touch_start | (long)ScriptEvents.touch | (long)ScriptEvents.touch_end);
 
-                    bool hasTouchEvent = (((int)part.ScriptEvents & touchEvents) != 0);
+                    bool hasTouchEvent = (((long)part.ScriptEvents & touchEvents) != 0);
 
                     // If the touched prim handles touches, deliver it
                     if (hasTouchEvent)

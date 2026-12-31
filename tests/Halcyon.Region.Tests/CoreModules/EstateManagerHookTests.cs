@@ -15,7 +15,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Adding or removing an estate manager revokes that avatar's admin API tokens (ADR 0019 point 3, review F5): these tests
+    /// Adding or removing an estate manager revokes that avatar's admin API tokens (ADR 0019 point 3): these tests
     /// drive the estate module's access-delta handler (what the viewer's estate tools send) and fail if either hook line is deleted.
     /// Nothing else the handler does may revoke.
     /// </summary>

@@ -5,7 +5,7 @@ using LibreMetaverse;
 namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
-    /// What the rest of the region needs to know of the extended (EEP) environments (handoff brief 16, docs/environment.md): the version a parcel's <c>ParcelProperties</c> carries, so that the
+    /// What the rest of the region needs to know of the extended (EEP) environments (docs/environment.md): the version a parcel's <c>ParcelProperties</c> carries, so that the
     /// viewers on it ask for the environment again when it changed, and the region's switch for parcel environments.
     /// </summary>
     public interface IExtEnvironment
@@ -36,6 +36,15 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         int SetEnvironment(UUID ownerId, UUID scriptId, Vector3 position, System.Collections.Generic.IReadOnlyList<object> rules, System.Func<string, UUID?> resolveTexture, out string reason);
 
+        /// <summary>
+        /// <c>llReplaceEnvironment</c> (docs/environment.md "llReplaceEnvironment"): the script's owner <paramref name="ownerId"/> replaces the environment of the region (<c>x</c> and <c>y</c> both -1) or the parcel at the position with a
+        /// settings asset (a sky, a water or a day cycle), on one track (-1 all, 0 the water, 1 to 4 the sky tracks), and sets the day length and offset (-1 leaves one as it is). An empty <paramref name="environment"/> or the null key removes the
+        /// environment (all tracks: back to the region's, or to the default day; tracks 2 to 4: that track emptied; the water and the ground track: refused). <paramref name="environment"/> is a name looked up by <paramref name="findInObject"/>
+        /// (the settings items of the script's own prim, returning the asset of one the owner may use), else an asset id the owner has a right to name as a viewer would. Returns the wiki's <c>ENV_*</c> value; when it is not <c>ENV_OK</c>,
+        /// <paramref name="reason"/> is a fixed phrase and <paramref name="say"/> says whether the debug channel gets it (it never echoes the arguments).
+        /// </summary>
+        int ReplaceEnvironment(UUID ownerId, UUID scriptId, Vector3 position, string environment, int trackNo, int dayLength, int dayOffset, System.Func<string, UUID?> findInObject, out string reason, out bool say);
+
         /// <summary>The region's environment for a region archive: LLSD XML <c>{ environment: ... }</c>, the shape the capability answers with; null when there is nothing to write.</summary>
         string ExportRegionEnvironment();
 
@@ -43,7 +52,7 @@ namespace Halcyon.Region.Framework.Interfaces
         bool ImportRegionEnvironment(string llsdXml);
 
         /// <summary>
-        /// <b>Trusted: for the start-up step that seeds a region's land (handoff brief 107), called by no capability, script function or admin route</b> (a test holds the surface). A parcel's environment, <c>{ environment: ... }</c> as
+        /// <b>Trusted: for the start-up step that seeds a region's land, called by no capability, script function or admin route</b> (a test holds the surface). A parcel's environment, <c>{ environment: ... }</c> as
         /// <see cref="ImportRegionEnvironment"/> takes it, applied through the store's trusted path and stored as a viewer's is (source 1), checked whole before anything is stored; the agents on the parcel are told. False, and nothing
         /// changed, when the parcel is not in the region (<paramref name="parcelId"/> is its global id, <paramref name="parcelLocalId"/> its local one) or the environment is not acceptable.
         /// </summary>

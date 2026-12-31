@@ -95,7 +95,14 @@ namespace Halcyon.Grid.UserServer.Modules
                 return "Malformed Param [" + param + "]";
             }
 
-            userProfile = m_userDataBaseService.GetUserProfile(id);
+            userProfile = m_userDataBaseService.LookUpUserProfile(id, false, out bool answered);
+
+            if (userProfile == null && !answered)
+            {
+                // The database did not answer: that is not a missing account.
+                httpResponse.StatusCode = 503;
+                return "The user could not be looked up just now.";
+            }
 
             if (userProfile == null)
             {
@@ -256,7 +263,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             UUID userId = UUID.Zero;
             UUID.TryParse((string)requestData["userId"], out userId);
@@ -303,7 +310,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
             
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             UUID userId = UUID.Zero;
             UUID.TryParse((string)requestData["userId"], out userId);
@@ -338,14 +345,16 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
             
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             List<AvatarPickerAvatar> returnAvatar = new List<AvatarPickerAvatar>();
             UUID queryID = new UUID(UUID.Zero.ToString());
 
             if (requestData.Contains("avquery") && requestData.Contains("queryid"))
             {
                 queryID = new UUID((string)requestData["queryid"]);
-                returnAvatar = m_userDataBaseService.GenerateAgentPickerRequestResponse(queryID, (string)requestData["avquery"]);
+                returnAvatar = m_userDataBaseService.LookUpAgentPicker(queryID, (string)requestData["avquery"], out bool answered);
+                if (!answered)
+                    return LookupFailedResponse();   // a search that could not be made is not one that found no one
             }
 
             m_log.InfoFormat("[AVATARINFO]: Servicing Avatar Query: " + (string)requestData["avquery"]);
@@ -359,32 +368,31 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable responseData = new Hashtable();
             string returnstring = "FALSE";
 
             if (requestData.Contains("avatar_id") && requestData.Contains("region_handle") &&
                 requestData.Contains("region_uuid"))
             {
-                // ulong cregionhandle = 0;
                 UUID regionUUID;
                 UUID avatarUUID;
+                ulong regionHandle;
 
-                UUID.TryParse((string)requestData["avatar_id"], out avatarUUID);
-                UUID.TryParse((string)requestData["region_uuid"], out regionUUID);
+                UUID.TryParse(Convert.ToString(requestData["avatar_id"]), out avatarUUID);
 
-                if (avatarUUID != UUID.Zero)
+                // session_id is optional (nothing in 10.1 sends it yet, a caller that knows its session may): the session whose region it is, or none and then the one the row has now. A session_id that is no id
+                // is no session either, and then nothing is written; nor is a region that is no id or a handle that is no number.
+                UUID session = UUID.Zero;
+                bool sessionOk = !requestData.Contains("session_id") || UUID.TryParse(Convert.ToString(requestData["session_id"]), out session);
+
+                if (avatarUUID != UUID.Zero && sessionOk
+                    && UUID.TryParse(Convert.ToString(requestData["region_uuid"]), out regionUUID) && regionUUID != UUID.Zero
+                    && ulong.TryParse(Convert.ToString(requestData["region_handle"]), out regionHandle))
                 {
-                    // Force a refresh for this due to Commit below.
-                    UserProfileData userProfile = m_userDataBaseService.GetUserProfile(avatarUUID,true);
-                    userProfile.CurrentAgent.Region = regionUUID;
-                    userProfile.CurrentAgent.Handle = (ulong)Convert.ToInt64((string)requestData["region_handle"]);
-                    //userProfile.CurrentAgent.
-                    m_userDataBaseService.CommitAgent(ref userProfile);
-                    //setUserProfile(userProfile);
-
-
-                    returnstring = "TRUE";
+                    // the region and its handle only, in one conditional statement; the online mark is the login's and agent_location's, never this call's
+                    if (WriteLocation(avatarUUID, session, regionUUID, regionHandle, false, "[REGION UPDATE]"))
+                        returnstring = "TRUE";
                 }
             }
             responseData.Add("returnString", returnstring);
@@ -399,7 +407,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
 
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             UserProfileData userProfile;
             if (requestData.Contains("avatar_name"))
             {
@@ -414,7 +422,9 @@ namespace Halcyon.Grid.UserServer.Modules
 
                 if (querysplit.Length == 2)
                 {
-                    userProfile = m_userDataBaseService.GetUserProfile(querysplit[0], querysplit[1]);
+                    userProfile = m_userDataBaseService.LookUpUserProfile(querysplit[0], querysplit[1], false, out bool answered);
+                    if (userProfile == null && !answered)
+                        return LookupFailedResponse();
                     if (userProfile == null)
                     {
                         return Util.CreateUnknownUserErrorResponse();
@@ -433,6 +443,17 @@ namespace Halcyon.Grid.UserServer.Modules
             return ProfileToXmlRPCResponse(userProfile);
         }
 
+        /// <summary>The answer to a lookup the database did not answer (<c>lookup_failed</c>): not <c>unknown_user</c>, which a caller takes for "there is no such account" and may act on or remember.</summary>
+        private static XmlRpcResponse LookupFailedResponse()
+        {
+            XmlRpcResponse failed = new XmlRpcResponse();
+            Hashtable failure = new Hashtable();
+            failure["error_type"] = "lookup_failed";
+            failure["error_desc"] = "The user could not be looked up just now";
+            failed.Value = failure;
+            return failed;
+        }
+
         public XmlRpcResponse XmlRPCGetUserMethodUUID(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             // Check IP Endpoint Access
@@ -440,7 +461,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse());
             
             // XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             UserProfileData userProfile;
             //CFK: this clogs the UserServer log and is not necessary at this time.
             //CFK: m_log.Debug("METHOD BY UUID CALLED");
@@ -450,7 +471,12 @@ namespace Halcyon.Grid.UserServer.Modules
                 {
                     UUID guess = new UUID((string)requestData["avatar_uuid"]);
 
-                    userProfile = m_userDataBaseService.GetUserProfile(guess);
+                    userProfile = m_userDataBaseService.LookUpUserProfile(guess, out bool answered);
+                    if (userProfile == null && !answered)
+                    {
+                        // The store could not be read: that is not "no such account", and the caller must not take it for one (a region remembers an unknown owner for a minute)
+                        return LookupFailedResponse();
+                    }
                 }
                 catch (FormatException)
                 {
@@ -477,7 +503,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             if (requestData.Contains("avatar_uuid"))
             {
@@ -490,7 +516,10 @@ namespace Halcyon.Grid.UserServer.Modules
                     return Util.CreateUnknownUserErrorResponse();
                 }
 
-                UserAgentData agentData = m_userDataBaseService.GetUserAgent(guess);
+                UserAgentData agentData = m_userDataBaseService.LookUpUserAgent(guess, false, out bool answered);
+
+                if (agentData == null && !answered)
+                    return LookupFailedResponse();
 
                 if (agentData == null)
                 {
@@ -537,7 +566,7 @@ namespace Halcyon.Grid.UserServer.Modules
             
             m_log.Debug("[UserManager]: Got request to update user profile.");
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable responseData = new Hashtable();
 
             if (!requestData.Contains("avatar_uuid"))
@@ -546,14 +575,16 @@ namespace Halcyon.Grid.UserServer.Modules
             }
 
             UUID UserUUID = new UUID((string)requestData["avatar_uuid"]);
-            UserProfileData userProfile = m_userDataBaseService.GetUserProfile(UserUUID);
+            UserProfileData userProfile = m_userDataBaseService.LookUpUserProfile(UserUUID, false, out bool answered);
+            if (null == userProfile && !answered)
+                return LookupFailedResponse();
             if (null == userProfile)
             {
                 return Util.CreateUnknownUserErrorResponse();
             }
 
             // A 10.0.1 region names the fields it changed ("changed"); its other values are from a copy that may be minutes old, so only the
-            // named ones are applied and written. A request that names none (a 10.0.0 region) is applied and written whole, as it always was.
+            // named ones are applied and written. A request that names none (a 10.0.0 region) is applied and written whole.
             UserProfileFields fields = requestData.Contains("changed") ? ParseProfileFields(requestData["changed"] as string) : UserProfileFields.All;
             bool all = fields == UserProfileFields.All;
             // don't know how yet.
@@ -755,7 +786,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             if (requestData.Contains("avatar_uuid"))
             {
@@ -773,11 +804,23 @@ namespace Halcyon.Grid.UserServer.Modules
                         (float)Convert.ToDouble((string)requestData["lookat_y"]),
                         (float)Convert.ToDouble((string)requestData["lookat_z"]));
 
-                    handlerLogOffUser = OnLogOffUser;
-                    if (handlerLogOffUser != null)
-                        handlerLogOffUser(userUUID);
+                    // session_id is optional (a 10.1 region sends it, a 10.0.x region does not): the session that ends is that one, or the one the log-off reads. A session_id that is no id is no session
+                    // either, and then nothing is ended: taking it for "none" would end whatever session the row has now, which is what naming a session is there to prevent.
+                    UUID session = UUID.Zero;
+                    if (requestData.Contains("session_id") && !UUID.TryParse(Convert.ToString(requestData["session_id"]), out session))
+                    {
+                        m_log.Warn("[LOGOUT]: logout_of_simulator named a session that is not an id: nothing was ended");
+                        return response;
+                    }
 
-                    m_userDataBaseService.LogOffUser(userUUID, RegionID, regionhandle, position, lookat);
+                    // the messaging servers are told the agent left unless the log-off found the session was not the agent's current one (a newer login has replaced it: the agent is online)
+                    UserProfileManager.LogoffOutcome outcome = m_userDataBaseService.LogOffSession(userUUID, session, RegionID, regionhandle, position, lookat);
+                    if (outcome != UserProfileManager.LogoffOutcome.NotCurrent)
+                    {
+                        handlerLogOffUser = OnLogOffUser;
+                        if (handlerLogOffUser != null)
+                            handlerLogOffUser(userUUID);
+                    }
                 }
                 catch (FormatException)
                 {
@@ -798,15 +841,44 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public void HandleAgentLocation(UUID agentID, UUID regionID, ulong regionHandle)
         {
-            // Force a refresh for this due to Commit below.
-            UserProfileData userProfile = m_userDataBaseService.GetUserProfile(agentID, true);
-            if (userProfile != null)
+            HandleAgentLocation(agentID, regionID, regionHandle, UUID.Zero);
+        }
+
+        /// <summary>
+        /// The messaging servers' <c>agent_location</c>: the agent is online in this region. Of the agent's row it writes the region, its handle and the online mark, in one conditional statement that matches the
+        /// session (<see cref="UserProfileManager.UpdateAgentLocation"/>), never the whole row. The session is the one the region named (<paramref name="session"/>, which a 10.1 region sends), or, with none (a 10.0.x region,
+        /// <see cref="UUID.Zero"/>), the one the row has now: a login that commits a newer session after that read, or a call for a session that has been replaced, writes nothing.
+        /// </summary>
+        public void HandleAgentLocation(UUID agentID, UUID regionID, ulong regionHandle, UUID session)
+        {
+            WriteLocation(agentID, session, regionID, regionHandle, true, "[LOCATION]");
+        }
+
+        /// <summary>The one conditional write of both paths; true when the session was the agent's current one. A statement that could not be run is logged and nothing more.</summary>
+        private bool WriteLocation(UUID agentID, UUID session, UUID regionID, ulong regionHandle, bool markOnline, string tag)
+        {
+            if (session == UUID.Zero)
             {
-                userProfile.CurrentAgent.AgentOnline = true;
-                userProfile.CurrentAgent.Region = regionID;
-                userProfile.CurrentAgent.Handle = regionHandle;
-                m_userDataBaseService.CommitAgent(ref userProfile);
+                // the region named none: the session of the row as it is read now, forced past any cache
+                UserProfileData userProfile = m_userDataBaseService.GetUserProfile(agentID, true);
+                if (userProfile == null || userProfile.CurrentAgent == null)
+                    return false;
+                session = userProfile.CurrentAgent.SessionID;
             }
+
+            try
+            {
+                if (m_userDataBaseService.UpdateAgentLocation(agentID, session, regionID, regionHandle, markOnline))
+                    return true;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("{0}: the location of {1} could not be written: {2}", tag, agentID, e.GetType().Name);
+                return false;
+            }
+
+            m_log.DebugFormat("{0}: the session the location of {1} names is not the agent's current one: nothing written", tag, agentID);
+            return false;
         }
 
         public void HandleAgentLeaving(UUID agentID, UUID regionID, ulong regionHandle)
@@ -820,16 +892,27 @@ namespace Halcyon.Grid.UserServer.Modules
                     UserAgentData userAgent = userProfile.CurrentAgent;
                     if (userAgent != null && userAgent.AgentOnline)
                     {
-                        userAgent.AgentOnline = false;
-                        userAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-                        if (regionID != UUID.Zero)
+                        // one conditional statement for the session just read, never the whole row: a login that committed since the read is not overwritten, and then nobody is told the agent left
+                        int logoutTime = Util.UnixTimeSinceEpoch();
+                        AgentLogoffPlace place = new AgentLogoffPlace { Region = regionID, Handle = regionHandle };   // an agent_leaving carries no position: the stored one stays
+                        bool ended;
+                        try
                         {
-                            userAgent.Region = regionID;
+                            ended = m_userDataBaseService.EndAgentSession(agentID, userAgent.SessionID, logoutTime, place);
                         }
-                        userAgent.Handle = regionHandle;
-                        userProfile.LastLogin = userAgent.LogoutTime;
+                        catch (Exception e) when (!(e is OutOfMemoryException))
+                        {
+                            m_log.ErrorFormat("[LOGOUT]: the session of {0} could not be marked offline: {1}", agentID, e.GetType().Name);
+                            return;
+                        }
+                        if (!ended)
+                        {
+                            m_log.DebugFormat("[LOGOUT]: agent_leaving: the session read for {0} is not the agent's current one: nothing written", agentID);
+                            return;
+                        }
 
-                        m_userDataBaseService.CommitAgent(ref userProfile);
+                        userProfile.LastLogin = logoutTime;
+                        m_userDataBaseService.UpdateUserProfile(userProfile, UserProfileFields.LastLogin);
 
                         handlerLogOffUser = OnLogOffUser;
                         if (handlerLogOffUser != null)

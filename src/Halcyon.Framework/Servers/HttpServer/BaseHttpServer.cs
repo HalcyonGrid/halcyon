@@ -64,7 +64,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         protected Dictionary<string, LLSDMethod> m_llsdHandlers = new Dictionary<string, LLSDMethod>();
         protected Dictionary<string, IRequestHandler> m_streamHandlers = new Dictionary<string, IRequestHandler>();
         protected Dictionary<string, GenericHTTPMethod> m_HTTPHandlers = new Dictionary<string, GenericHTTPMethod>();
-        // The checks made before a generic HTTP handler's body is read, by the same key as the handler (handoff brief 64 stage a).
+        // The checks made before a generic HTTP handler's body is read, by the same key as the handler.
         protected Dictionary<string, HttpHandlerGuard> m_HTTPHandlerGuards = new Dictionary<string, HttpHandlerGuard>();
 
         /// <summary>
@@ -83,7 +83,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         /// <summary>
         /// What a server nobody configured reads at most for a body-dispatched request: 1 MiB, which holds the largest message the grid, user and messaging servers' own senders make
         /// (the greatest is a grid or user server XML-RPC call carrying one avatar's or region's record: a few KiB; the region's <c>expect_user</c> with a full appearance is the biggest, at
-        /// <c>InterregionBounds.XmlRpcControlBytes</c>, which is the same 1 MiB). Setting a property to 0 reads whatever arrives, as before.
+        /// <c>InterregionBounds.XmlRpcControlBytes</c>, which is the same 1 MiB). Setting a property to 0 reads whatever arrives.
         /// </summary>
         public const long DefaultBodyBytes = 1024 * 1024;
 
@@ -104,8 +104,8 @@ namespace Halcyon.Framework.Servers.HttpServer
         private long m_lastNoForwardedWarning = long.MinValue;
 
         /// <summary>
-        /// The proxies whose <c>X-Forwarded-For</c> this server believes (the user server's <c>[UserServer] trusted_proxies</c>, brief 35 stage 2).
-        /// None by default: the header is then never read and every handler sees the TCP peer, as it always did.
+        /// The proxies whose <c>X-Forwarded-For</c> this server believes (the user server's <c>[UserServer] trusted_proxies</c>).
+        /// None by default: the header is then never read and every handler sees the TCP peer.
         /// </summary>
         public TrustedProxies TrustedProxies
         {
@@ -489,7 +489,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                             break;
 
                         // An LLSD content type goes to the LLSD route only where an LLSD handler is registered for the path (below): any other path is a body that no handler wants, and it meets the
-                        // HTTP handlers' guards (a guarded /agent/ is answered 401 from the headers) or the bounded XML-RPC entry, not a read of its whole body (review of brief 64a).
+                        // HTTP handlers' guards (a guarded /agent/ is answered 401 from the headers) or the bounded XML-RPC entry, not a read of its whole body.
                         case "application/llsd+xml":
                         case "application/xml+llsd":
                         case "application/llsd+json":
@@ -696,7 +696,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 request.RemoteIPEndPoint);
 
             if (DebugLevel >= 5)
-                LogIncomingInDetail(request, requestHandler is XmlRpcStreamHandler xmlRpcHandler && xmlRpcHandler.Authorize != null);
+                LogIncomingInDetail(request, requestHandler is IGuardedStreamHandler || (requestHandler is XmlRpcStreamHandler xmlRpcHandler && xmlRpcHandler.Authorize != null));
         }
 
         private void LogIncomingToContentTypeHandler(OSHttpRequest request)
@@ -752,21 +752,42 @@ namespace Halcyon.Framework.Servers.HttpServer
 
             using (StreamReader reader = new StreamReader(Util.Copy(input), Encoding.UTF8))
             {
-                string output;
+                // The whole body (it is at most MaxLoggedBodyBytes) is read and redacted before any of it is cut, so that a secret that starts inside the sample is not left half shown.
+                string output = RedactLoginSecrets(reader.ReadToEnd());
 
                 if (debugLevel == 5)
                 {
                     const int sampleLength = 80;
-                    char[] sampleChars = new char[sampleLength];
-                    int read = reader.Read(sampleChars, 0, sampleLength);
-                    output = new string(sampleChars, 0, read);
-                }
-                else
-                {
-                    output = reader.ReadToEnd();
+                    if (output.Length > sampleLength)
+                        output = Halcyon.Framework.TextLimits.TruncateCodePoints(output, sampleLength);
                 }
 
                 return output.Replace("\n", @"\n") + "...";
+            }
+        }
+
+        // The credentials a login carries (the viewer's login_to_simulator: the password hash, the second-factor code, a remembered computer's value and a web login key), as an XML-RPC member, a JSON member or a form
+        // field. The part before the value is kept in the group "pre" (the same name in each alternative), the value is replaced.
+        private static readonly System.Text.RegularExpressions.Regex s_loginSecrets = new System.Text.RegularExpressions.Regex(
+            @"(?<pre><name>\s*(?:passwd|token|mfa_hash|web_login_key)\s*</name>\s*<value>\s*(?:<string>)?)[^<]*"
+            + @"|(?<pre>""(?:passwd|token|mfa_hash|web_login_key)""\s*:\s*"")(?:[^""\\]|\\.)*"
+            + @"|(?<pre>(?<![A-Za-z0-9_])(?:passwd|token|mfa_hash|web_login_key)=)[^&\s]*",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled,
+            TimeSpan.FromMilliseconds(200));
+
+        /// <summary>
+        /// A body with the values of <c>passwd</c>, <c>token</c>, <c>mfa_hash</c> and <c>web_login_key</c> replaced (L7 of the C5 security review): the debug dump of an unguarded handler must not write a login's credentials
+        /// into the file log. Whatever else the body says is kept.
+        /// </summary>
+        internal static string RedactLoginSecrets(string body)
+        {
+            try
+            {
+                return s_loginSecrets.Replace(body, "${pre}(redacted)");
+            }
+            catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+            {
+                return "(body not logged: it could not be checked for credentials)";
             }
         }
 
@@ -910,12 +931,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             if ((xmlRprcRequest == null) || (methodName == null))
             {
                 //HandleLLSDRequests(request, response);
-                response.ContentType = "text/plain";
-                response.StatusCode = 404;
-                response.StatusDescription = "Not Found";
-                response.ProtocolVersion = new System.Version("1.0");
-                responseString = "Not found";
-                response.KeepAlive = false;
+                responseString = SetNotFoundResponse(response);
 
                 if (DebugLevel >= 1)
                 {
@@ -963,7 +979,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     }
                     catch(Exception e)
                     {
-                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack (handoff brief 64 stage a).
+                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack.
                         m_log.ErrorFormat("[BASE HTTP SERVER]: Requested method [{0}] from {1} threw exception: {2}", methodName, request.RemoteIPEndPoint.Address, e);
 
                         // if the registered XmlRpc method threw an exception, we pass a fault-code along
@@ -1439,7 +1455,7 @@ namespace Halcyon.Framework.Servers.HttpServer
 
         /// <summary>
         /// Runs a generic HTTP handler: its guard first (<c>401</c> from the headers alone when <see cref="HttpHandlerGuard.Authorize"/> refuses; <c>413</c> when the body is over
-        /// <see cref="HttpHandlerGuard.MaxRequestBytes"/>, unread), then the body is read and the handler called. A handler with no guard reads whatever arrives, as it always did.
+        /// <see cref="HttpHandlerGuard.MaxRequestBytes"/>, unread), then the body is read and the handler called. A handler with no guard reads whatever arrives.
         /// </summary>
         private byte[] RunHTTPHandler(GenericHTTPMethod processor, string pattern, Hashtable keysvals, OSHttpRequest request, OSHttpResponse response)
         {
@@ -1612,6 +1628,30 @@ namespace Halcyon.Framework.Servers.HttpServer
             return buffer;
         }
 
+        /// <summary>
+        /// Fills in the answer of a POST to a path nothing is registered for: <c>404</c>, <c>text/plain</c>, "Not found", HTTP/1.0 and the connection closed. A handler that must be indistinguishable from "no such path" (the account
+        /// service's refusal of a call without its token) answers with this, so the two cannot drift apart. Returns the body.
+        /// </summary>
+        public static string SetNotFoundResponse(OSHttpResponse response)
+        {
+            response.ContentType = "text/plain";
+            response.StatusCode = 404;
+            response.StatusDescription = "Not Found";
+            response.ProtocolVersion = new System.Version("1.0");
+            response.KeepAlive = false;
+            return "Not found";
+        }
+
+        /// <summary><see cref="SetNotFoundResponse"/> with its body as bytes, ready to return from a stream handler.</summary>
+        public static byte[] SendPlainNotFound(OSHttpResponse response)
+        {
+            byte[] buffer = Encoding.UTF8.GetBytes(SetNotFoundResponse(response));
+            response.ContentLength64 = buffer.LongLength;
+            response.ContentEncoding = Encoding.UTF8;
+            response.SendChunked = false;
+            return buffer;
+        }
+
         public byte[] SendHTML404(OSHttpResponse response)
         {
             response.StatusCode = 404;
@@ -1685,11 +1725,8 @@ namespace Halcyon.Framework.Servers.HttpServer
                 if (previous != null)
                     previous.Shutdown();
 
-                m_httpListener = new HttpListener();
-                m_httpListener.Prefixes.Add(ListenerPrefix(m_listenIPAddress, Port));
-
                 // Start Listening
-                m_httpListener.Start();
+                m_httpListener = StartListenerWithRetry();
                 m_httpListener.BeginGetContext(new AsyncCallback(OnRequest), m_httpListener);
             }
             catch (Exception e)
@@ -1702,6 +1739,57 @@ namespace Halcyon.Framework.Servers.HttpServer
                 // We want this exception to halt the entire server since in current configurations we aren't too
                 // useful without inbound HTTP.
                 throw;
+            }
+        }
+
+        /// <summary>How many times the listener is started before the server gives up (<see cref="StartListenerWithRetry"/>).</summary>
+        protected const int ListenerStartAttempts = 5;
+
+        /// <summary>The pause between two starts of the listener, in milliseconds.</summary>
+        protected const int ListenerStartRetryMilliseconds = 100;
+
+        /// <summary>
+        /// Starts the runtime's <see cref="HttpListener"/>; a seam for tests. Nothing else calls <see cref="HttpListener.Start"/>.
+        /// </summary>
+        protected virtual void StartListener(HttpListener listener)
+        {
+            listener.Start();
+        }
+
+        /// <summary>
+        /// Builds and starts the listener, and starts it again (up to <see cref="ListenerStartAttempts"/> times, a short pause between) when the runtime's
+        /// own start-up race fires. The managed listener of .NET on Unix begins to accept connections inside the constructor of its endpoint listener,
+        /// before it has made the set it keeps the accepted connections in, so a connection that is already waiting when the port opens (a load
+        /// balancer's health check, a neighbouring region retrying) makes <c>Start</c> throw an <see cref="ArgumentNullException"/> from <c>Monitor.Enter</c>
+        /// (dotnet/runtime <c>HttpEndPointListener.cs</c>). The failed attempt leaves its socket bound until it is collected, so the retry collects it
+        /// first; and a start that fails the same way every time is thrown, as any other failure to listen is.
+        /// </summary>
+        private HttpListener StartListenerWithRetry()
+        {
+            bool raced = false;
+            for (int attempt = 1; ; attempt++)
+            {
+                HttpListener listener = new HttpListener();
+                listener.Prefixes.Add(ListenerPrefix(m_listenIPAddress, Port));
+                try
+                {
+                    StartListener(listener);
+                    if (raced)
+                        m_log.InfoFormat("[BASE HTTP SERVER]: The HTTP listener on port {0} started at attempt {1}", Port, attempt);
+                    return listener;
+                }
+                catch (Exception e) when (attempt < ListenerStartAttempts && (e is ArgumentNullException || (raced && e is HttpListenerException)))
+                {
+                    // An ArgumentNullException out of a Start that takes no argument is the runtime's race; the HttpListenerException after one is the
+                    // earlier attempt's socket still holding the port.
+                    raced = true;
+                    m_log.WarnFormat("[BASE HTTP SERVER]: The HTTP listener on port {0} failed to start ({1}, most likely a connection arrived while the runtime was starting it); attempt {2} of {3}, trying again",
+                        Port, e.GetType().Name, attempt, ListenerStartAttempts);
+                    try { listener.Close(); } catch (Exception) { }
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    Thread.Sleep(ListenerStartRetryMilliseconds);
+                }
             }
         }
 

@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// How an admin API token ends, end to end against real processes (handoff brief 10 stage 4 item 3, ported by brief 43 stage 5 from the console routes, which are gone): a grid region (the user, grid and
+    /// How an admin API token ends, end to end against real processes (the console routes do not exist): a grid region (the user, grid and
     /// messaging servers beside it, one set for the fixture) with the API on, and the user server's API on too, both with their tokens in one Valkey container, as in a grid. An open event stream ends when its
     /// token is revoked one by one or its login lapses, and an access change made with <c>hc-database</c> on the server revokes the running processes' tokens while a grant revokes nothing. (The first test of
     /// this fixture, a command through the console, went with the console; the log stream and the job events carry the same heartbeat re-check.)
@@ -29,7 +29,7 @@ namespace Halcyon.IntegrationTests
     public class AdminApiAccessRevocationTests
     {
         /// <summary>The Valkey the Compose grid runs (deploy/compose/compose.yaml) and the admin API's own tests use.</summary>
-        private const string ValkeyImage = "valkey/valkey:9.1";
+        private const string ValkeyImage = "valkey/valkey:9.2";
 
         private const string Password = "console-test-password";
 
@@ -230,7 +230,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "the login lapsed");
         }
 
-        // ---- access by granted scopes (handoff brief 44, ADR 0036): the real simulator, MySQL, Valkey and hc-database ----
+        // ---- access by granted scopes (ADR 0036): the real simulator, MySQL, Valkey and hc-database ----
 
         /// <summary>Runs the real hc-database against the shared core database, as the operator on the server does.</summary>
         private (int ExitCode, string Output) HcDatabase(params string[] command)
@@ -277,7 +277,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "god level alone gives nothing");
 
             string token = await Login(last);
-            Assert.That(await ScopesOf(await WhoAmI(m_users, token)), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+            Assert.That(await ScopesOf(await WhoAmI(m_users, token)), Is.EquivalentTo(AdminScopes.Administrator.Where(sc => sc != AdminScopes.AuthLogin)));
 
             // hc-database removes a scope; the running simulator, which the tool cannot reach, collects the recorded revocation within seconds.
             string account = "Console " + last;
@@ -328,7 +328,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "no auth:login, whatever else it holds");
             (exit, output) = HcDatabase("--access-grant", AdminScopes.AuthLogin, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
-            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Is.EquivalentTo(AdminScopes.Administrator.Where(sc => sc != AdminScopes.AuthLogin)));
         }
     }
 }

@@ -26,7 +26,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The region's animated object animations (handoff brief 15 session 2): the start and stop the LSL functions make, the limits that bound them, and the <c>ObjectAnimation</c> messages
+    /// The region's animated object animations: the start and stop the LSL functions make, the limits that bound them, and the <c>ObjectAnimation</c> messages
     /// that tell observers. The state is on each prim (<see cref="PartObjectAnimations"/>); this holds what is shared: which prims have any (so a region-wide limit and the sending need no
     /// scan of the scene) and which changed since the last send.
     /// </summary>
@@ -36,7 +36,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// <see cref="Reconcile"/>, which the places that change a linkset call (link, unlink, delete, restore after a failed take) and by <see cref="ClearGroup"/> (the mark taken off): a prim
     /// that is not part of an animated object any more is stopped and its viewers are told, and one whose group is deleted is not counted. Once an interval the send also finds
     /// any that a path missed.
-    /// <b>Sending</b> is <see cref="PerViewerSendQueue"/>, which the PBR override messages share (handoff brief 17 stage e); what follows is what it does. A change marks its prim; at most once every <see cref="AnimatedObjectSettings.UpdateIntervalMs"/> (from the frame loop) the marked prims are put in the queue of each viewer
+    /// <b>Sending</b> is <see cref="PerViewerSendQueue"/>, which the PBR override messages share; what follows is what it does. A change marks its prim; at most once every <see cref="AnimatedObjectSettings.UpdateIntervalMs"/> (from the frame loop) the marked prims are put in the queue of each viewer
     /// that has been sent them, and each viewer is sent the prims at the head of its queue, up to <see cref="AnimatedObjectSettings.MaxMessagesPerViewerPerInterval"/>: the whole current list of the
     /// prim, as it is when its turn comes, so a change made while it waited is what is sent, and a prim that is changed again while it is queued keeps its place and is sent once. The queue is
     /// first in, first out, so a prim that changes every interval cannot keep the others waiting, and it holds each prim at most once, so it is bounded by the prims the viewer has been sent
@@ -280,7 +280,11 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             // Its list as it is now: what changed while it waited is what is sent.
-            m_queue.Flush((presence, part) => part.SendObjectAnimationsTo(presence.ControllingClient));
+            m_queue.Flush((presence, part) =>
+            {
+                if (ParcelPrivacy.MaySeeAttachment(presence, part.ParentGroup))   // an attachment's animations only to a viewer that may see its wearer (ADR 0049 point 2)
+                    part.SendObjectAnimationsTo(presence.ControllingClient);
+            });
         }
 
         /// <summary>

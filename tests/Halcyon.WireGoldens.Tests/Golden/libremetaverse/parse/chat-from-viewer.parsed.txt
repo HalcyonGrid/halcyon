@@ -1,0 +1,13 @@
+type ChatFromViewer sequence 77 end 65
+ChatFromViewerPacket
+  AgentData = AgentDataBlock
+    AgentID = UUID 00000000-0000-4000-8000-000000000001
+    SessionID = UUID 00000000-0000-4000-8000-000000000002
+  ChatData = ChatDataBlock
+    Message = byte[17] 48656c6c6f20c3a9e4b8ad20f09f988000
+    Channel = Int32 -5
+header: reliable=True resent=False zerocoded=True appended acks=False acks=
+written again, 66 bytes
+0000: c0 00 00 00 4d 00 ff ff 00 50 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 01 00 00 00 00 00 00
+0020: 40 00 80 00 00 00 00 00 00 02 11 00 48 65 6c 6c 6f 20 c3 a9 e4 b8 ad 20 f0 9f 98 80 00 01 fb ff
+0040: ff ff

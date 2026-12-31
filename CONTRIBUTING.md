@@ -61,4 +61,4 @@ A simulator is a region of a grid and does not run alone: it needs MySQL with th
 - [docs/architecture.md](docs/architecture.md): the processes, who talks to whom and over what.
 - [docs/adr/](docs/adr/README.md): why things are the way they are. Read the relevant record before changing something structural.
 - [docs/compatibility.md](docs/compatibility.md): what operator tooling depends on, and the canary tests that fail when it changes.
-- [docs/viewer-validation.md](docs/viewer-validation.md): every viewer-facing capability and message and the test that checks it.
+- [docs/viewer-support.md](docs/viewer-support.md): the viewers Halcyon targets and what each does with it; the headless viewer tests in `tests/Halcyon.ViewerTests` check each viewer-facing capability and message.

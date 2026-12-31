@@ -8,7 +8,7 @@ namespace Halcyon.Framework
     /// <c>[Network] public_url</c> (ADR 0030): the address a viewer is handed for everything the region serves itself (the seed capability, every
     /// capability behind it, uploads, a neighbour's seed in a teleport or a crossing), written <c>scheme://host[:port][/prefix]</c>. A proxy in front of the region's
     /// HTTP port terminates TLS and forwards to it, so the address can name another scheme and port than the ones the process listens on. Unset means
-    /// <c>http://&lt;host&gt;:&lt;listen port&gt;</c>, exactly as before.
+    /// <c>http://&lt;host&gt;:&lt;listen port&gt;</c>.
     /// <para>
     /// The check is strict and textual, not a call to <see cref="Uri"/>: the value goes into every capability a viewer is given, so it has to be exactly an
     /// <c>http</c> or <c>https</c> scheme, a plain ASCII host name, an IPv4 or bracketed IPv6 address, and a port from 1 to 65535. No user name or password,
@@ -211,12 +211,24 @@ namespace Halcyon.Framework
                 || !Halcyon.Framework.Communications.Services.GridPagesUrls.TryNormalizePublicUrl(pagesText, out pages, out problem))
                 return null;
 
-            if (!String.Equals(HostOf(region), HostOf(pages), StringComparison.OrdinalIgnoreCase))
-                return null;
+            string regionHost = HostOf(region);
+            string pagesHost = HostOf(pages);
+            if (String.Equals(regionHost, pagesHost, StringComparison.OrdinalIgnoreCase))
+            {
+                return "[" + Section + "] " + Key + " and [GridPages] public_url have the same host. A script can serve any content type, HTML included, from a region's public address, and cookies are scoped by "
+                    + "host and ignore the port, so a region on the host of the grid's pages (or of any page that keeps a cookie or a login) puts residents' content beside them. Give the regions a host name of their own "
+                    + "(ADR 0030, docs/security.md). This is a warning, not an error: a private or test grid may not care.";
+            }
 
-            return "[" + Section + "] " + Key + " and [GridPages] public_url have the same host. A script can serve any content type, HTML included, from a region's public address, and cookies are scoped by "
-                + "host and ignore the port, so a region on the host of the grid's pages (or of any page that keeps a cookie or a login) puts residents' content beside them. Give the regions a host name of their own "
-                + "(ADR 0030, docs/security.md). This is a warning, not an error: a private or test grid may not care.";
+            // A name under the pages' name is no better (ADR 0051 decision 10.8): the viewer hands its browser the session cookie for the pages' host, and the design assumes the browser also sends it to sub-domains. An address that is an IP has no sub-domains.
+            if (regionHost.EndsWith("." + pagesHost, StringComparison.OrdinalIgnoreCase))
+            {
+                return "[" + Section + "] " + Key + " is a sub-domain of the host of [GridPages] public_url. A script can serve any content type, HTML included, from a region's public address, and the cookie a viewer hands its "
+                    + "browser for the pages' host may be sent to every sub-domain of it, so a region under the grid's pages' name could read the signed-in browser's session cookie. Give the regions a host name that is neither the pages' name "
+                    + "nor under it (ADR 0051 decision 10.8, docs/security.md). This is a warning, not an error: a private or test grid may not care.";
+            }
+
+            return null;
         }
 
         /// <summary>The host of a normalized public address (no scheme, port or prefix; an IPv6 address in its brackets).</summary>

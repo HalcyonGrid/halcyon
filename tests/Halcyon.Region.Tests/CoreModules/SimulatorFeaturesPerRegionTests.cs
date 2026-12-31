@@ -14,7 +14,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// What the SimulatorFeatures capability says that is a region's own (handoff brief 53 D1 and D2): the prim limits and the currency symbol.
+    /// What the SimulatorFeatures capability says that is a region's own: the prim limits and the currency symbol.
     /// The module is shared by every region of a process, so each answer comes from the region the agent's capabilities were made for; the
     /// limits are per region (a region definition overrides the process setting), and the tests below ask the capability the way a viewer does,
     /// through the handler registered for each scene.
@@ -43,7 +43,7 @@ namespace Halcyon.Region.Tests.CoreModules
         /// <summary>
         /// A region whose limits are as its definition made them. The scene reads them from the region definition and <c>[Startup]</c> when it is made, and the
         /// definition's <c>nonphysical_prim_max</c> and <c>physical_prim_max</c> are what every generated grid sets (256 and 10, <c>grid init</c>); the fields are
-        /// what the resize paths enforce, so the tests set the fields (the definition's own reading is another matter, see the report of brief 53).
+        /// what the resize paths enforce, so the tests set the fields (the definition's own reading is another matter).
         /// </summary>
         private static Scene SceneWith(uint x, string name, float nonPhysicalMax, float physicalMax)
         {
@@ -91,7 +91,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void EachRegionOfOneProcessAnnouncesItsOwnLimitsAndNotTheLastRegionAdded()
         {
-            // The module is shared; it used to keep the last scene added, so the capability of every region would have answered for one of them.
+            // The module is shared; each region's capability answers for its own scene.
             m_a = SceneWith(1000, "Region A", 200, 10);
             m_b = SceneWith(1001, "Region B", 100, 5);
             ModuleFor("[Startup]\n", m_a, m_b);

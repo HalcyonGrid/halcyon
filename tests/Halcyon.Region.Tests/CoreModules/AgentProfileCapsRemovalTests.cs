@@ -12,7 +12,7 @@ namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// The profile capability answers a PUT at its own URL; when the agent's capabilities are removed (logout) the PUT must go with the GET, or a holder of the old URL could still change that agent's
-    /// profile (review of brief 20 session A, item 2). The route lookup is what the server answers 404 from.
+    /// profile. The route lookup is what the server answers 404 from.
     /// </summary>
     [TestFixture]
     public class AgentProfileCapsRemovalTests

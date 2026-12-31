@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Offline messages end to end (brief 37 stage 3): a LibreMetaverse client per resident on a real grid, the regions' <c>OfflineMessageModule</c> talking to the built-in
+    /// Offline messages end to end: a LibreMetaverse client per resident on a real grid, the regions' <c>OfflineMessageModule</c> talking to the built-in
     /// offline message service (two copies behind a round-robin proxy, over the one MySQL). The sender is told "saved", the row is in <c>offlines</c>, the recipient logs in and
     /// the message arrives unchanged, and the row is gone once the region has acknowledged it. A failed acknowledgement keeps the message.
     /// </summary>

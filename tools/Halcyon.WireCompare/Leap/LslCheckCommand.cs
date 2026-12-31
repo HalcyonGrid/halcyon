@@ -71,7 +71,7 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
-    /// <c>halcyon-wire lsl-check</c> (brief 66): prepares the Second Life LSL checks, waits while the owner starts them in the viewer, and reads what came back. It never starts a viewer, never logs in, never types into the viewer and has no unattended mode:
+    /// <c>halcyon-wire lsl-check</c>: prepares the Second Life LSL checks, waits while the owner starts them in the viewer, and reads what came back. It never starts a viewer, never logs in, never types into the viewer and has no unattended mode:
     /// **the only start of a check is the owner typing <c>/wire check</c> in the viewer.** It writes the bundle the driver reads; afterwards it turns each run's chat file into a results file with the checks helper, compares the answers with the recorded fixture,
     /// marks the register and prints the summary. Exit codes: 0 every run complete and its self-test passed, 1 otherwise, 2 a bad command line or description, 3 refused (the attended rules), 4 nothing started.
     /// </summary>

@@ -90,9 +90,6 @@ namespace Halcyon.Admin.Tests
         {
             foreach (string[] args in new[]
             {
-                new[] { "user", "show", "../tokens" },
-                new[] { "user", "show", Id + "/password" },
-                new[] { "user", "show", Id + "?x=1" },
                 new[] { "access", "grant", Id, "users:read/../../x" },
                 new[] { "access", "grant", Id, "Users:Read" },
                 new[] { "access", "remove", Id, "users:read\n" },
@@ -110,6 +107,23 @@ namespace Halcyon.Admin.Tests
                 Assert.That(result.Exit, Is.EqualTo(2), string.Join(" ", args) + " -> " + result.Out);
                 Assert.That(handler.Sent, Is.Empty, string.Join(" ", args));
                 Assert.That(result.Error, Does.Not.Contain(Token), "a token given as an identifier is not echoed");
+            }
+        }
+
+        [Test]
+        public async Task AnAccountNameThatLooksLikeAPathOrAQueryOnlyEverReachesTheSearchAsAnEscapedValue()
+        {
+            foreach (string typed in new[] { "../tokens", Id + "/password", Id + "?x=1", "a&limit=1", "x#y" })
+            {
+                RecordingHandler handler = new RecordingHandler(200, "{\"users\":[],\"offset\":0,\"limit\":200,\"next\":null}");
+                CliResult result = await Cli.Run(Shell(), new[] { "user", "show", typed }, handler: handler);
+
+                Assert.That(result.Exit, Is.EqualTo(1), typed);
+                Assert.That(handler.Sent, Has.Count.EqualTo(1), typed);
+                Uri sent = new Uri(handler.Sent[0].Uri);
+                Assert.That(sent.AbsolutePath, Is.EqualTo("/v1/users"), typed);
+                Assert.That(sent.Query.TrimStart('?').Split('&').Select(p => p.Split('=')[0]), Is.EqualTo(new[] { "name", "limit", "offset" }), typed + ": it adds no parameter");
+                Assert.That(handler.Sent[0].Method, Is.EqualTo("GET"));
             }
         }
 

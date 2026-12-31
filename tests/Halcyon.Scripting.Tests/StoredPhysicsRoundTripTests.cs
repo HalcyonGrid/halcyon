@@ -16,8 +16,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Brief 79a stage 6 (brief 79, "Stored data"): an object restored from any store behaves as it did when the same version stored it. Eight objects (a boat held by llSetBuoyancy(1.0), a block of a custom
-    /// density, a sheet of a custom density, a vehicle, a prim whose friction, density and gravity were set from the viewer's panel, an object hovering by llSetForce, and, from brief 79c, a sheet that does
+    /// Stored data: an object restored from any store behaves as it did when the same version stored it. Eight objects (a boat held by llSetBuoyancy(1.0), a block of a custom
+    /// density, a sheet of a custom density, a vehicle, a prim whose friction, density and gravity were set from the viewer's panel, an object hovering by llSetForce, and, a sheet that does
     /// not feel the wind and a sheet whose six air and sea controls are all set) are stored and restored through every path
     /// (the database column's bytes, the object XML an archive, the assets in it and the inventory fallback write, the Thoosa snapshot of the inventory and of a crossing, a duplicate, a phantom toggle,
     /// physics turned off and on) and, ten seconds of simulated time later, each is where a copy that was never stored is. The last two stand in a gale of 12 m/s (the others are in still air), so that a
@@ -286,7 +286,8 @@ namespace Halcyon.Scripting.Tests
                 Assert.That(Math.Abs((all[label].AbsolutePosition - starts[label]).X), Is.LessThan(0.5f), label + ": still out of the air");
             // the controls did what each object is for: the boat and the hovering object hung, the others moved
             Assert.That(Math.Abs((all["control/boat"].AbsolutePosition - starts["control/boat"]).Z), Is.LessThan(0.5f), "the boat hangs by llSetBuoyancy(1.0)");
-            Assert.That(Math.Abs((all["control/hover"].AbsolutePosition - starts["control/hover"]).Z), Is.LessThan(0.5f), "the object hovers by llSetForce");
+            // gravity has it for one step before the force does, so it starts at 0.14 m/s down, and only the air's buoyancy (0.02 m/s2) stops it, some 0.55 m lower
+            Assert.That(Math.Abs((all["control/hover"].AbsolutePosition - starts["control/hover"]).Z), Is.LessThan(1f), "the object hovers by llSetForce");
             Assert.That((all["control/vehicle"].AbsolutePosition - starts["control/vehicle"]).X, Is.GreaterThan(5f), "the vehicle's motor drives it");
             Assert.That((all["control/block"].AbsolutePosition - starts["control/block"]).Z, Is.LessThan(-20f), "the block falls");
         }

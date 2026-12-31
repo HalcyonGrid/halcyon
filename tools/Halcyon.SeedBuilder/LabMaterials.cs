@@ -11,7 +11,7 @@ using SkiaSharp;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// Region 03, "Map Lab Mat&#233;riaux" (brief 107): what a face can look like, on a row of panels on the flat land: opacity, alpha and masks, full bright and glow, repeats, offsets and rotations, eight faces on one prim, textures of
+    /// Region 03, "Map Lab Mat&#233;riaux": what a face can look like, on a row of panels on the flat land: opacity, alpha and masks, full bright and glow, repeats, offsets and rotations, eight faces on one prim, textures of
     /// three sizes and of different kinds (alpha, grey, the layout a viewer reads and the wrapped file it does not), faces that name a texture that is not in the store, an asset that is not a texture and a texture cut short,
     /// a PBR material and a legacy material with a normal map and a specular map. Every texture is generated here (first-party content): a viewer-layout file by <see cref="J2K.Encode(SKBitmap, bool)"/>, the wrapped one by the
     /// library's own default.

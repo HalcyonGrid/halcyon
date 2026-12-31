@@ -41,7 +41,7 @@ namespace Halcyon.Framework.Materials
 
     /// <summary>
     /// A PBR material as the viewer holds it once it has read a material asset (<c>LLGLTFMaterial::setFromModel</c> in <c>llgltfmaterial.cpp</c> and <c>setFromTexture</c> in <c>llgltfmaterial_templates.h</c>,
-    /// handoff brief 17 stage b, ADR 0042 point 3): four texture ids and their transforms, the factors, the alpha mode and cutoff, double sidedness and the two <c>extras</c> flags. Everything else a
+    /// ADR 0042 point 3): four texture ids and their transforms, the factors, the alpha mode and cutoff, double sidedness and the two <c>extras</c> flags. Everything else a
     /// glTF document can say is not part of a Halcyon material. The defaults are the glTF defaults (<c>LLGLTFMaterial::sDefault</c>). The texture slots are in the viewer's order: base colour, normal,
     /// metallic-roughness, emissive; a null id (<see cref="Guid.Empty"/>) is "no texture".
     /// </summary>

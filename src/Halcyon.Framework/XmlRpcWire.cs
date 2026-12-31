@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -32,7 +33,9 @@ namespace Halcyon.Framework
     /// it hands back are exactly what XmlRpcCs produced, because the grid servers, the viewers and the
     /// operators' tools do not change when this process does (AGENTS.md rule 5), and the handlers cast
     /// what they receive to <see cref="Hashtable"/> and <see cref="ArrayList"/>.
-    /// Where XmlRpcCore differs, it is overridden here; <c>XmlRpcWireTests</c> pins each of them.
+    /// Where XmlRpcCore differs, it is overridden here; <c>XmlRpcWireTests</c> pins each of them, and the golden
+    /// files of <c>Halcyon.WireGoldens.Tests</c> hold the bytes themselves (recorded on XmlRpcCore 3.2, which wrote
+    /// the same bytes as 4.0 does once the values are turned into the types it knows: see <see cref="ToWriterTypes"/>).
     /// </summary>
     public static class XmlRpcWire
     {
@@ -43,13 +46,13 @@ namespace Halcyon.Framework
         /// </summary>
         public static string Serialize(XmlRpcRequest request)
         {
-            return SerializeToString(new XmlRpcRequestSerializer(), request);
+            return SerializeToString(writer => WriteRequest(writer, request));
         }
 
         /// <summary>As <see cref="Serialize(XmlRpcRequest)"/>, for a response.</summary>
         public static string Serialize(XmlRpcResponse response)
         {
-            return SerializeToString(new XmlRpcResponseSerializer(), response);
+            return SerializeToString(writer => WriteResponse(writer, response));
         }
 
         /// <summary>
@@ -65,7 +68,21 @@ namespace Halcyon.Framework
                 XmlTextWriter writer = new XmlTextWriter(stream, new UTF8Encoding(false));
                 writer.Formatting = Formatting.Indented;
                 writer.Indentation = 4;
-                new XmlRpcResponseSerializer().Serialize(writer, response);
+                WriteResponse(writer, response);
+                writer.Flush();
+                return stream.ToArray();
+            }
+        }
+
+        /// <summary>
+        /// A request as the bytes a client sends (<see cref="Send(XmlRpcRequest, string, int)"/>): unindented, UTF-8 without a byte-order mark and declared <c>encoding="utf-8"</c>.
+        /// </summary>
+        public static byte[] SerializeRequestToUtf8(XmlRpcRequest request)
+        {
+            using (MemoryStream stream = new MemoryStream())
+            {
+                XmlTextWriter writer = new XmlTextWriter(stream, new UTF8Encoding(false));
+                WriteRequest(writer, request);
                 writer.Flush();
                 return stream.ToArray();
             }
@@ -80,17 +97,127 @@ namespace Halcyon.Framework
             public override Encoding Encoding { get; } = new UTF8Encoding(false);
         }
 
-        private static string SerializeToString(XmlRpcSerializer serializer, object value)
+        private static string SerializeToString(System.Action<XmlWriter> write)
         {
             StringWriter text = new Utf8DeclaredStringWriter();
             XmlTextWriter writer = new XmlTextWriter(text);
             writer.Formatting = Formatting.Indented;
             writer.Indentation = 4;
-            serializer.Serialize(writer, value);
+            write(writer);
             writer.Flush();
             string result = text.ToString();
             writer.Close();
             return result;
+        }
+
+        /// <summary>
+        /// The envelope of a call. XmlRpcCore 4 has no request serializer (3 had one); this is its 3 envelope, written with the library's own
+        /// <see cref="XmlRpcSerializer.SerializeObject"/> for the values.
+        /// </summary>
+        private static void WriteRequest(XmlWriter output, XmlRpcRequest request)
+        {
+            // Converted first, so a value that cannot be written fails before the first byte does (a Send then has opened nothing).
+            List<object> parameters = new List<object>(request.Params.Count);
+            foreach (object parameter in request.Params)
+            {
+                parameters.Add(ToWriterTypes(parameter));
+            }
+
+            output.WriteStartDocument();
+            output.WriteStartElement(XmlRpcXmlTokens.METHOD_CALL);
+            output.WriteElementString(XmlRpcXmlTokens.METHOD_NAME, request.MethodName);
+            output.WriteStartElement(XmlRpcXmlTokens.PARAMS);
+            foreach (object parameter in parameters)
+            {
+                output.WriteStartElement(XmlRpcXmlTokens.PARAM);
+                output.WriteStartElement(XmlRpcXmlTokens.VALUE);
+                XmlRpcSerializer.SerializeObject(output, parameter);
+                output.WriteEndElement();
+                output.WriteEndElement();
+            }
+
+            output.WriteEndElement();
+            output.WriteEndElement();
+        }
+
+        private static void WriteResponse(XmlWriter output, XmlRpcResponse response)
+        {
+            XmlRpcResponse toWrite = new XmlRpcResponse { IsFault = response.IsFault, FaultCode = response.FaultCode, FaultString = response.FaultString };
+            if (response.IsFault)
+            {
+                // A fault is its code and its text, whatever the Value holds.
+                toWrite.Value = new Dictionary<string, object>
+                {
+                    { XmlRpcXmlTokens.FAULT_CODE, response.FaultCode },
+                    { XmlRpcXmlTokens.FAULT_STRING, response.FaultString },
+                };
+            }
+            else
+            {
+                toWrite.Value = ToWriterTypes(response.Value);
+            }
+
+            new XmlRpcResponseSerializer().Serialize(output, toWrite);
+        }
+
+        /// <summary>
+        /// Turns a value into what <see cref="XmlRpcSerializer.SerializeObject"/> of XmlRpcCore 4 writes as XmlRpcCore 3 did: 3 wrote the types XML-RPC has, any
+        /// <see cref="IList"/> as an array and any <see cref="IDictionary"/> as a struct (in the order it enumerates, with the keys as strings: another key type is an
+        /// <see cref="InvalidCastException"/>), and every other type as an empty value, where 4 would write its text as a string (a Guid, a long, a float, an enum, a char: the callers
+        /// convert those to text themselves, and a sender that forgot has always put an empty value on the wire).
+        /// </summary>
+        private static object ToWriterTypes(object value)
+        {
+            switch (value)
+            {
+                case null:
+                case byte[] _:
+                case string _:
+                case int _:
+                case DateTime _:
+                case double _:
+                case bool _:
+                    return value;
+                case IList<object> typedList:
+                {
+                    List<object> items = new List<object>(typedList.Count);
+                    foreach (object item in typedList)
+                    {
+                        items.Add(ToWriterTypes(item));
+                    }
+                    return items;
+                }
+                case IList list:
+                {
+                    List<object> items = new List<object>(list.Count);
+                    foreach (object item in list)
+                    {
+                        items.Add(ToWriterTypes(item));
+                    }
+                    return items;
+                }
+                case IDictionary<string, object> typedMembers:
+                {
+                    // A Dictionary enumerates in insertion order while nothing is removed from it, which is how the members are kept in the order the source had.
+                    Dictionary<string, object> members = new Dictionary<string, object>(typedMembers.Count);
+                    foreach (KeyValuePair<string, object> member in typedMembers)
+                    {
+                        members[member.Key] = ToWriterTypes(member.Value);
+                    }
+                    return members;
+                }
+                case IDictionary table:
+                {
+                    Dictionary<string, object> members = new Dictionary<string, object>(table.Count);
+                    foreach (object key in table.Keys)
+                    {
+                        members[(string)key] = ToWriterTypes(table[key]);
+                    }
+                    return members;
+                }
+                default:
+                    return null;
+            }
         }
 
         /// <summary>
@@ -100,7 +227,7 @@ namespace Halcyon.Framework
         /// </summary>
         public static XmlRpcRequest DeserializeRequest(string xml)
         {
-            XmlRpcRequest request = (XmlRpcRequest)new XmlRpcRequestDeserializer().Deserialize(xml);
+            XmlRpcRequest request = (XmlRpcRequest)Read(() => new XmlRpcRequestDeserializer().Deserialize(xml));
 
             // A call with no methodName element has a null MethodName in XmlRpcCs, and the HTTP servers answer
             // it with a 404; XmlRpcCore gives it an empty one, which would be looked up as a method.
@@ -109,33 +236,58 @@ namespace Halcyon.Framework
                 request.MethodName = null;
             }
 
-            // ParamsGeneric is a copy on every call, so convert the copy and assign it back.
-            IList<object> parameters = request.ParamsGeneric;
+            IList<object> parameters = request.Params;
             for (int i = 0; i < parameters.Count; i++)
             {
                 parameters[i] = ToLegacyTypes(parameters[i]);
             }
-            request.ParamsGeneric = parameters;
             return request;
         }
 
         /// <summary>As <see cref="DeserializeRequest"/>, for a response.</summary>
         public static XmlRpcResponse DeserializeResponse(string xml)
         {
-            return ConvertResponse((XmlRpcResponse)new XmlRpcResponseDeserializer().Deserialize(xml));
+            return ConvertResponse((XmlRpcResponse)Read(() => new XmlRpcResponseDeserializer().Deserialize(xml)));
         }
 
         /// <summary>As <see cref="DeserializeRequest"/>, for a response.</summary>
         public static XmlRpcResponse DeserializeResponse(TextReader xml)
         {
-            return ConvertResponse((XmlRpcResponse)new XmlRpcResponseDeserializer().Deserialize(xml));
+            return ConvertResponse((XmlRpcResponse)Read(() => new XmlRpcResponseDeserializer().Deserialize(xml)));
+        }
+
+        /// <summary>
+        /// XmlRpcCore 4 wraps whatever its reader throws in an <see cref="XmlRpcException"/> and keeps no more of an <see cref="XmlException"/> than its message (and type name, in
+        /// <see cref="Exception.Data"/>). The HTTP servers answer a request that is not well-formed XML (a refused document type declaration included) with a 404 because
+        /// they catch an <see cref="XmlException"/>, as they did with XmlRpcCore 3, which let it through: so an <see cref="XmlException"/> is rethrown as one.
+        /// </summary>
+        private static object Read(Func<object> read)
+        {
+            try
+            {
+                return read();
+            }
+            catch (XmlRpcException e) when (e.Data["InnerExceptionType"] as string == typeof(XmlException).FullName)
+            {
+                throw new XmlException(e.Data["InnerExceptionMessage"] as string ?? e.Message, e);
+            }
         }
 
         private static XmlRpcResponse ConvertResponse(XmlRpcResponse response)
         {
-            // XmlRpcCore reads a fault's code and text back out of a Dictionary<string, object>, so a fault
-            // keeps the value it was parsed into.
-            if (!response.IsFault)
+            // A fault keeps the value it was parsed into (a Dictionary<string, object>, as XmlRpcCore 3 had it); XmlRpcCore 4 does not fill the code and the text in from it. One that is
+            // not a struct of an int faultCode and a string faultString has 0 and null (XmlRpcCore 3 threw when they were asked for).
+            if (response.IsFault)
+            {
+                if (response.Value is IDictionary<string, object> fault
+                    && fault.TryGetValue(XmlRpcXmlTokens.FAULT_CODE, out object code) && code is int faultCode
+                    && fault.TryGetValue(XmlRpcXmlTokens.FAULT_STRING, out object text) && text is string faultString)
+                {
+                    response.FaultCode = faultCode;
+                    response.FaultString = faultString;
+                }
+            }
+            else
             {
                 response.Value = ToLegacyTypes(response.Value);
             }
@@ -183,16 +335,12 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a call to a region's interregion XML-RPC handler: the request carries <c>Authorization: Basic base64(key:key)</c>
-        /// (<see cref="Util.GenerateHttpAuthorization"/>), which the receiving region checks before it reads the body (handoff brief 64 stage a).
+        /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a URL that is <b>not a Halcyon process</b>: the one a script chose (<c>llSendRemoteData</c>), the external groups service, the legacy proxy helper. It is
+        /// made as one plain request: an <see cref="HttpWebRequest"/> through the system's default proxy, with the certificate check of an outside request (<see cref="OutsideCertificateCheck"/>: only a certificate the system trusts is
+        /// accepted, a self-signed one is not), and no redirect followed. A call between Halcyon processes is <see cref="Send(XmlRpcRequest, string, int)"/> and shares connections; an outside call does not move.
+        /// <c>InterregionSendersGuardTests</c> holds the outside callers to this method.
         /// </summary>
-        /// <param name="gridKey">The sender's <c>grid_send_key</c>; null or empty sends no header.</param>
-        public static XmlRpcResponse SendWithGridKey(this XmlRpcRequest request, string url, int timeout, string gridKey)
-        {
-            return Send(request, url, timeout, string.IsNullOrEmpty(gridKey) ? null : Util.GenerateHttpAuthorization(gridKey));
-        }
-
-        private static XmlRpcResponse Send(XmlRpcRequest request, string url, int timeout, string authorization)
+        public static XmlRpcResponse SendOutside(this XmlRpcRequest request, string url, int timeout = 0)
         {
             HttpWebRequest webRequest = (HttpWebRequest)WebRequest.Create(url);
             if (webRequest == null)
@@ -204,8 +352,45 @@ namespace Halcyon.Framework
             webRequest.Method = "POST";
             webRequest.ContentType = "text/xml";
             webRequest.AllowWriteStreamBuffering = true;
-            // Never follow a redirect: the call can carry the grid key in Authorization, and a redirect (from a compromised or misconfigured peer, or a proxy) could name another host.
+            // Never follow a redirect, as every XML-RPC call of the framework.
             webRequest.AllowAutoRedirect = false;
+            OutsideCertificateCheck.Apply(webRequest);
+            if (timeout > 0)
+            {
+                webRequest.Timeout = timeout;
+            }
+
+            byte[] body = SerializeRequestToUtf8(request);
+
+            using (Stream requestStream = webRequest.GetRequestStream())
+            {
+                requestStream.Write(body, 0, body.Length);
+            }
+
+            using (HttpWebResponse webResponse = (HttpWebResponse)webRequest.GetResponse())
+            using (StreamReader reader = new StreamReader(webResponse.GetResponseStream()))
+            {
+                return DeserializeResponse(reader);
+            }
+        }
+
+        /// <summary>
+        /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a call to a region's interregion XML-RPC handler: the request carries <c>Authorization: Basic base64(key:key)</c>
+        /// (<see cref="Util.GenerateHttpAuthorization"/>), which the receiving region checks before it reads the body.
+        /// </summary>
+        /// <param name="gridKey">The sender's <c>grid_send_key</c>; null or empty sends no header.</param>
+        public static XmlRpcResponse SendWithGridKey(this XmlRpcRequest request, string url, int timeout, string gridKey)
+        {
+            return Send(request, url, timeout, string.IsNullOrEmpty(gridKey) ? null : Util.GenerateHttpAuthorization(gridKey));
+        }
+
+        private static XmlRpcResponse Send(XmlRpcRequest request, string url, int timeout, string authorization)
+        {
+            // Sent through the shared pooled client (GridKeyRequest.Pooled), which never follows a redirect: the call can carry the grid key in Authorization, and a redirect (from a compromised or misconfigured
+            // peer, or a proxy) could name another host. Calls to one peer share a connection whatever their time-outs.
+            PooledRequest webRequest = new PooledRequest(url);
+            webRequest.Method = "POST";
+            webRequest.ContentType = "text/xml";
             if (authorization != null)
                 webRequest.Headers[HttpRequestHeader.Authorization] = authorization;
             if (timeout > 0)
@@ -213,12 +398,15 @@ namespace Halcyon.Framework
                 webRequest.Timeout = timeout;
             }
 
-            XmlTextWriter writer = new XmlTextWriter(webRequest.GetRequestStream(), new UTF8Encoding(false));
-            new XmlRpcRequestSerializer().Serialize(writer, request);
-            writer.Flush();
-            writer.Close();
+            // Written before the connection is used, so a value that cannot be written fails with nothing sent.
+            byte[] body = SerializeRequestToUtf8(request);
 
-            using (HttpWebResponse webResponse = (HttpWebResponse)webRequest.GetResponse())
+            using (Stream requestStream = webRequest.GetRequestStream())
+            {
+                requestStream.Write(body, 0, body.Length);
+            }
+
+            using (PooledResponse webResponse = webRequest.GetResponse())
             using (StreamReader reader = new StreamReader(webResponse.GetResponseStream()))
             {
                 return DeserializeResponse(reader);

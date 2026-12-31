@@ -60,7 +60,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
     /// Handles new client connections
     /// Constructor takes a single Packet and authenticates everything
     /// </summary>
-    public class LLClientView : IClientAPI, IClientCore, IClientIM, IClientChat, IClientIPEndpoint
+    public class LLClientView : IClientAPI, IClientCore, IClientIM, IClientChat, IClientIPEndpoint, IPacedOverrideClient
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -143,11 +143,15 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             public uint Flags;
             public Vector3 LPos;
 
-            public PrimFullUpdate(SceneObjectPart part, uint flags, Vector3 lPos)
+            /// <summary>The scene's word for this viewer that it may not hear the prim's looping sound (ADR 0049 point 7): the object update is written with no sound.</summary>
+            public bool WithoutSound;
+
+            public PrimFullUpdate(SceneObjectPart part, uint flags, Vector3 lPos, bool withoutSound = false)
             {
                 this.Part = part;
                 this.Flags = flags;
                 this.LPos = lPos;
+                this.WithoutSound = withoutSound;
             }
         }
 
@@ -156,6 +160,13 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         private C5.HashedLinkedList<SceneObjectPart> m_primTerseUpdates
             = new C5.HashedLinkedList<SceneObjectPart>();
+
+        /// <summary>
+        /// The prims whose PBR override messages wait for their turn, oldest first (<see cref="QueuePrimOverrides"/>), and the local ids of the same prims. Both under <c>m_primUpdatesLock</c>, as the
+        /// prim updates are.
+        /// </summary>
+        private readonly Queue<SceneObjectPart> m_pendingOverrides = new Queue<SceneObjectPart>();
+        private readonly HashSet<uint> m_pendingOverrideIds = new HashSet<uint>();
 
 
         private readonly UUID m_agentId;
@@ -761,17 +772,25 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public void Kick(string message)
         {
             if (!ChildAgentStatus())
-            {
-                KickUserPacket kupack = (KickUserPacket)PacketPool.Instance.GetPacket(PacketType.KickUser);
-                kupack.UserInfo.AgentID = AgentId;
-                kupack.UserInfo.SessionID = SessionId;
-                kupack.TargetBlock.TargetIP = 0;
-                kupack.TargetBlock.TargetPort = 0;
-                kupack.UserInfo.Reason = Util.StringToBytes256(message);
-                OutPacket(kupack, ThrottleOutPacketType.Task);
-                // You must sleep here or users get no message!
-                Thread.Sleep(500);
-            }
+                SendKickUser(message);
+        }
+
+        public void KickEvenIfChild(string message)
+        {
+            SendKickUser(message);
+        }
+
+        private void SendKickUser(string message)
+        {
+            KickUserPacket kupack = (KickUserPacket)PacketPool.Instance.GetPacket(PacketType.KickUser);
+            kupack.UserInfo.AgentID = AgentId;
+            kupack.UserInfo.SessionID = SessionId;
+            kupack.TargetBlock.TargetIP = 0;
+            kupack.TargetBlock.TargetPort = 0;
+            kupack.UserInfo.Reason = Util.StringToBytes256(message);
+            OutPacket(kupack, ThrottleOutPacketType.Task);
+            // You must sleep here or users get no message!
+            Thread.Sleep(500);
         }
 
         #endregion
@@ -1080,6 +1099,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
                 m_lastSentFull = sentAllTerse || sentAllFull;
 
+                // The PBR override messages follow the prim updates of the pull, a few at a time: while updates still wait, a quarter of what the pull may convert (they are about six times the size of an update);
+                // when none waits, as many as it may convert. They were all put in the queue when the viewer was first sent a prim, which kept the region's updates (made only when the Task queue has run
+                // empty) waiting behind all of them, for minutes at a child agent's throttle, and past the queue's limit dropped them for good.
+                if (_hasMadeRegionHandshake)
+                    ProcessPendingOverrides(m_primFullUpdates.Count > 0 ? Math.Max(4, m_maxUpdates / 4) : m_maxUpdates);
+
                 //if (lastLatency > 35)
                 if ((m_udpClient.OutboundQueueSize > 0) && (m_udpClient.OutboundQueueSize != m_prevOutboundQueueSize))
                 {
@@ -1092,7 +1117,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         # endregion
 
         // Previously ClientView.API partial class
-        public event Action<int> OnSetThrottles;
         public event BinaryGenericMessage OnBinaryGenericMessage;
         public event Action<IClientAPI> OnLogout;
         public event ObjectPermissions OnObjectPermissions;
@@ -1116,11 +1140,13 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event ObjectDrop OnObjectDrop;
         public event GenericCall2 OnCompleteMovementToRegion;
         public event UpdateAgent OnAgentUpdate;
+        public event GameControlData OnGameControlData;
         public event AgentRequestSit OnAgentRequestSit;
         public event AgentSit OnAgentSit;
         public event AvatarPickerRequest OnAvatarPickerRequest;
         public event StartAnim OnStartAnim;
         public event StopAnim OnStopAnim;
+        public event RevokePermissions OnRevokePermissions;
         public event Action<IClientAPI> OnRequestAvatarsData;
         public event LinkObjects OnLinkObjects;
         public event DelinkObjects OnDelinkObjects;
@@ -1888,25 +1914,96 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             kill.ObjectData[0].ID = localID;
             kill.Header.Reliable = true;
             kill.Header.Zerocoded = true;
+            DropQueuedUpdatesOf(new[] { localID });
             OutPacket(kill, ThrottleOutPacketType.Task);
         }
 
         public void SendNonPermanentKillObjects(ulong regionHandle, uint[] localIDs)
         {
+            DropQueuedUpdatesOf(localIDs);
             for (int i = 0; i < localIDs.Length; i += 10)
             {
                 int amt = Math.Min(localIDs.Length - i, 10);
                 KillObjectPacket kill = (KillObjectPacket)PacketPool.Instance.GetPacket(PacketType.KillObject);
                 // TODO: don't create new blocks if recycling an old packet
                 kill.ObjectData = new KillObjectPacket.ObjectDataBlock[amt];
-                for (int amtCnt = i; amtCnt < amt; amtCnt++)
+                for (int amtCnt = 0; amtCnt < amt; amtCnt++)
                 {
                     kill.ObjectData[amtCnt] = new KillObjectPacket.ObjectDataBlock();
-                    kill.ObjectData[amtCnt].ID = localIDs[i];
+                    kill.ObjectData[amtCnt].ID = localIDs[i + amtCnt];   // the block of each id carries its own id (it carried the first of the message's ids in every block, and a message after the first had no blocks)
                 }
                 kill.Header.Reliable = true;
                 kill.Header.Zerocoded = true;
                 OutPacket(kill, ThrottleOutPacketType.Task);
+            }
+        }
+
+        /// <summary>
+        /// The updates of these local ids that still wait in this client's queues (the prim full and terse updates and the avatar terse updates) are dropped, as a kill is sent for them: nothing queued before a kill
+        /// leaves after it, where the viewer would meet an update of an object it was told is gone (ADR 0049 point 4: an attachment's update arriving after its avatar's kill sits in the viewer as an orphan). Called by
+        /// both kinds of kill, so every object that is killed, whatever the reason, is dropped from the queues.
+        /// </summary>
+        private void DropQueuedUpdatesOf(uint[] localIDs)
+        {
+            if (localIDs == null || localIDs.Length == 0)
+                return;
+            if (m_primFullUpdates.Count == 0 && m_primTerseUpdates.Count == 0 && m_avatarTerseUpdates.Count == 0 && m_pendingOverrideIds.Count == 0)
+                return;   // nothing waits (a count read without the lock can only be a moment stale, and a kill of an object nothing was queued for is the common one)
+
+            HashSet<uint> ids = new HashSet<uint>(localIDs);
+            lock (m_primUpdatesLock)
+            {
+                if (m_primFullUpdates.Count > 0)
+                {
+                    List<PrimFullUpdate> doomed = null;
+                    foreach (PrimFullUpdate update in m_primFullUpdates)
+                    {
+                        if (ids.Contains(update.Part.LocalId))
+                            (doomed ??= new List<PrimFullUpdate>()).Add(update);
+                    }
+                    if (doomed != null)
+                        foreach (PrimFullUpdate update in doomed)
+                            m_primFullUpdates.Remove(update);
+                }
+
+                if (m_pendingOverrideIds.Count > 0 && ids.Any(m_pendingOverrideIds.Contains))
+                {
+                    // the override messages of a prim that is killed go with its update: the viewer is not told about a prim it was told is gone
+                    List<SceneObjectPart> kept = m_pendingOverrides.Where(part => !ids.Contains(part.LocalId)).ToList();
+                    m_pendingOverrides.Clear();
+                    foreach (SceneObjectPart part in kept)
+                        m_pendingOverrides.Enqueue(part);
+                    m_pendingOverrideIds.ExceptWith(ids);
+                }
+
+                if (m_primTerseUpdates.Count > 0)
+                {
+                    List<SceneObjectPart> doomed = null;
+                    foreach (SceneObjectPart part in m_primTerseUpdates)
+                    {
+                        if (ids.Contains(part.LocalId))
+                            (doomed ??= new List<SceneObjectPart>()).Add(part);
+                    }
+                    if (doomed != null)
+                        foreach (SceneObjectPart part in doomed)
+                            m_primTerseUpdates.Remove(part);
+                }
+            }
+
+            lock (m_avatarTerseUpdates)
+            {
+                if (m_avatarTerseUpdates.Count > 0)
+                {
+                    List<ImprovedTerseObjectUpdatePacket.ObjectDataBlock> doomed = null;
+                    foreach (ImprovedTerseObjectUpdatePacket.ObjectDataBlock block in m_avatarTerseUpdates)
+                    {
+                        if (ids.Contains(unchecked((uint)BitConverter.ToInt32(block.Data, 0))))   // the block's first four bytes are the local id, as the queue's comparer reads them
+                            (doomed ??= new List<ImprovedTerseObjectUpdatePacket.ObjectDataBlock>()).Add(block);
+                    }
+                    if (doomed != null)
+                        foreach (ImprovedTerseObjectUpdatePacket.ObjectDataBlock block in doomed)
+                            m_avatarTerseUpdates.Remove(block);
+                }
             }
         }
 
@@ -2842,8 +2939,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             viewertime.TimeInfo.SunDirection = Position;
             viewertime.TimeInfo.SunAngVelocity = Velocity;
 
-            // Sun module used to add 6 hours to adjust for linden sun hour, adding here
-            // to prevent existing code from breaking if it assumed that 6 hours were included.
+            // The viewer's sun hour is 6 hours ahead of the region's, so 6 hours are added here.
             // 21600 == 6 hours * 60 minutes * 60 Seconds
             viewertime.TimeInfo.UsecSinceStart = CurrentTime + 21600;
 
@@ -3040,7 +3136,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         }
 
         /// <summary>
-        /// The animations running on one prim of an animated mesh object (handoff brief 15 session 2). The message carries the prim's whole list; the viewer joins the lists of
+        /// The animations running on one prim of an animated mesh object. The message carries the prim's whole list; the viewer joins the lists of
         /// the prims of the linkset. Reliable: it is a state, not a stream, and a lost one would leave the viewer wrong until the next change.
         /// </summary>
         public void SendObjectAnimation(UUID objectId, UUID[] animIDs, int[] seqs)
@@ -3196,6 +3292,17 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
         }
 
+        /// <summary>
+        /// The byte of a coarse location's X or Y: the whole metres, kept in 0 to 255. A rider that its ride has carried outside the region (ADR 0050 point 10) is at the nearest edge of the map, not at the far side of it
+        /// (a cast of 258 wraps to 2); a number that is not one is at 0.
+        /// </summary>
+        public static byte CoarseCoordinate(float metres)
+        {
+            if (!(metres > 0f))
+                return 0;
+            return metres >= 255f ? (byte)255 : (byte)metres;
+        }
+
         public void SendCoarseLocationUpdate(List<UUID> users, List<Vector3> CoarseLocations)
         {
             if (!IsActive) return; // We don't need to update inactive clients.
@@ -3213,8 +3320,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             {
                 CoarseLocationUpdatePacket.LocationBlock lb =
                     new CoarseLocationUpdatePacket.LocationBlock();
-                lb.X = (byte)CoarseLocations[i].X;
-                lb.Y = (byte)CoarseLocations[i].Y;
+                lb.X = CoarseCoordinate(CoarseLocations[i].X);
+                lb.Y = CoarseCoordinate(CoarseLocations[i].Y);
 
                 lb.Z = CoarseLocations[i].Z > 1024 ? (byte)0 : (byte)(CoarseLocations[i].Z * 0.25);
                 loc.Location[i] = lb;
@@ -3297,7 +3404,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                     return;
                 }
 
-                PrimFullUpdate pfu = new PrimFullUpdate(part, flags, lPos);
+                PrimFullUpdate pfu = new PrimFullUpdate(part, flags, lPos, (updateFlags & PrimUpdateFlags.WithoutSound) != 0);
 
                 if (!m_primFullUpdates.Contains(pfu))
                 {
@@ -3362,7 +3469,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 (sop.RegionHandle, (ushort)(sop.ParentGroup.GetTimeDilation() * (float)ushort.MaxValue), sop.LocalId, sop.Shape,
                 position, velocity, acceleration, rotation, angularVelocity, update.Flags, sop.UUID, sop.OwnerID,
                 sop.Text, color, sop.ParentID, sop.ParticleSystem, sop.ClickAction, (byte)sop.Material, sop.TextureAnimation, sop.ParentGroup.IsAttachment,
-                sop.AttachmentPoint, sop.FromItemID, sop.Sound, sop.SoundGain, sop.SoundOptions, sop.SoundRadius);
+                sop.AttachmentPoint, sop.FromItemID, update.WithoutSound ? UUID.Zero : sop.Sound, sop.SoundGain, sop.SoundOptions, sop.SoundRadius, sop.MediaUrl);
         }
 
         // Normalize a floating point value to be the same value as the (16-bit) terse update would encode,
@@ -3378,7 +3485,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             Vector3 pos, Vector3 velocity, Vector3 acceleration, Quaternion rotation, Vector3 rotational_velocity,
             uint flags,
             UUID objectID, UUID ownerID, string text, byte[] textColor, uint parentID, byte[] particleSystem,
-            byte clickAction, byte material, byte[] textureanim, bool attachment, uint AttachPoint, UUID AssetId, UUID SoundId, double SoundGain, byte SoundFlags, double SoundRadius)
+            byte clickAction, byte material, byte[] textureanim, bool attachment, uint AttachPoint, UUID AssetId, UUID SoundId, double SoundGain, byte SoundFlags, double SoundRadius, string mediaUrl)
         {
             if (rotation.X == rotation.Y && rotation.Y == rotation.Z && rotation.Z == rotation.W && rotation.W == 0)
                 rotation = Quaternion.Identity;
@@ -3398,6 +3505,9 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             objectData.PSBlock = particleSystem;
             objectData.ClickAction = clickAction;
             objectData.Material = material;
+
+            // The prim's media version string (x-mv:NNNNNNNNNN/agent), raised on each media change: a viewer fetches the prim's media again when it differs from the one it holds. Empty for a prim with no media.
+            objectData.MediaURL = Util.StringToBytes256(mediaUrl);
 
             if (attachment)
             {
@@ -3452,6 +3562,61 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
 
             return objectData;
+        }
+
+        /// <summary>
+        /// <see cref="IPacedOverrideClient"/>: the prim's override message waits in the list for the pull (<see cref="ProcessPendingOverrides"/>) instead of going into the outbound queue now.
+        /// </summary>
+        public void QueuePrimOverrides(SceneObjectPart part)
+        {
+            if (m_closeActive == 1)
+                return;
+
+            lock (m_primUpdatesLock)
+            {
+                if (_pastKills.ContainsKey(part.LocalId))
+                    return;
+                if (m_pendingOverrideIds.Add(part.LocalId))
+                    m_pendingOverrides.Enqueue(part);
+            }
+        }
+
+        /// <summary>
+        /// Sends the override messages whose turn it is, at most <paramref name="budget"/> of them, oldest first: the head waits while its prim's update is still in the list of updates (so a message never
+        /// leaves before its object's update, which goes out first in the same queue), and a prim killed since it was asked for, or in transit, is not told. Run by the pull, after the prim updates.
+        /// A paused circuit (<see cref="PauseUpdatesAndFlush"/>) is not pulled: what waits stays, as the prim updates that wait stay, and goes after the resume.
+        /// </summary>
+        private void ProcessPendingOverrides(int budget)
+        {
+            GltfMaterialService service = ((Scene)m_scene).GltfMaterials;
+            lock (m_primUpdatesLock)
+            {
+                // Each message is made and queued inside the lock, after the kill check: a kill (which takes this lock to record the id and to drop what waits, and only then queues its own
+                // packet) cannot land between the check and the send, so a message never leaves after the kill of its prim.
+                int taken = 0;
+                while (taken < budget && m_pendingOverrides.Count > 0)
+                {
+                    SceneObjectPart part = m_pendingOverrides.Peek();
+                    if (m_primFullUpdates.Contains(new PrimFullUpdate(part, 0, Vector3.Zero)))
+                        break;   // its object's update has not been made yet: after it
+
+                    m_pendingOverrides.Dequeue();
+                    m_pendingOverrideIds.Remove(part.LocalId);
+                    if (_pastKills.ContainsKey(part.LocalId) || part.ParentGroup == null || part.ParentGroup.IsDeleted || part.ParentGroup.InTransit)
+                        continue;
+
+                    taken++;
+                    try
+                    {
+                        service.SendOverridesNow(this, part);
+                    }
+                    catch (Exception e)
+                    {
+                        // one prim that cannot be told (made from a prim that is being disposed, say) must not cost the others their turn
+                        m_log.WarnFormat("[LLCLIENTVIEW]: The override message of prim {0} could not be sent to {1}: {2}", part.LocalId, Name, e.Message);
+                    }
+                }
+            }
         }
 
         bool ProcessPrimFullUpdates(int updatesToSend)
@@ -4293,6 +4458,11 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             updateMessage.SimWideMaxPrims = simObjectCapacity;
 
+            // The three parcel privacy settings: a viewer enables the See Avatars checkbox and the avatar sound controls only when it is sent all three (LLParcel::unpackMessage).
+            updateMessage.SeeAVs = landData.SeeAVs;
+            updateMessage.AnyAVSounds = landData.AnyAVSounds;
+            updateMessage.GroupAVSounds = landData.GroupAVSounds;
+
             updateMessage.OwnerPrims = landData.OwnerPrims;
             updateMessage.GroupPrims = landData.GroupPrims;
             updateMessage.OtherPrims = landData.OtherPrims;
@@ -4321,7 +4491,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
         }
 
-        public void SendLandAccessListData(List<UUID> avatars, uint accessFlag, int localLandID)
+        public void SendLandAccessListData(List<ParcelAccessEntry> entries, uint accessFlag, int localLandID)
         {
             ParcelAccessListReplyPacket replyPacket = (ParcelAccessListReplyPacket)PacketPool.Instance.GetPacket(PacketType.ParcelAccessListReply);
             replyPacket.Data.AgentID = AgentId;
@@ -4330,18 +4500,27 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             replyPacket.Data.SequenceID = 0;
 
             List<ParcelAccessListReplyPacket.ListBlock> list = new List<ParcelAccessListReplyPacket.ListBlock>();
-            foreach (UUID avatar in avatars)
+            foreach (ParcelAccessEntry entry in entries)
             {
                 ParcelAccessListReplyPacket.ListBlock block = new ParcelAccessListReplyPacket.ListBlock();
                 block.Flags = accessFlag;
-                block.ID = avatar;
-                block.Time = 0;
+                block.ID = entry.AgentID;
+                block.Time = ParcelAccessWireTime(entry);
                 list.Add(block);
             }
 
             replyPacket.List = list.ToArray();
             replyPacket.Header.Zerocoded = true;
             OutPacket(replyPacket, ThrottleOutPacketType.Task);
+        }
+
+        /// <summary>
+        /// The time of an access list entry as the viewer's list shows it: the moment the entry expires, in seconds since 1970 (a viewer counts what is left from its own clock and shows "(N minutes remaining)"), or 0 for an
+        /// entry that does not expire. The wiki does not say what the field is; this is the reading of the viewer's list (the viewer's list shows "N remaining" as this minus its own clock, and its ban-duration dialog sends the same kind of absolute time).
+        /// </summary>
+        internal static int ParcelAccessWireTime(ParcelAccessEntry entry)
+        {
+            return LandData.AccessTimeToWire(entry);
         }
 
         public void SendForceClientSelectObjects(List<uint> ObjectIDs)
@@ -4730,6 +4909,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.SetAlwaysRun, HandleSetAlwaysRun, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.CompleteAgentMovement, HandleCompleteAgentMovement, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.AgentAnimation, HandleAgentAnimation, PacketHandlingDisposition.HandleSynchronized);
+            AddLocalPacketHandler(PacketType.RevokePermissions, HandleRevokePermissions, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.AgentRequestSit, HandleAgentRequestSit, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.AgentSit, HandleAgentSit, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.SoundTrigger, HandleSoundTrigger, PacketHandlingDisposition.HandleSynchronized);
@@ -4802,7 +4982,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.TeleportLocationRequest, HandleTeleportLocationRequest, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.UUIDNameRequest, HandleUUIDNameRequest, PacketHandlingDisposition.HandleInhibited);
 
-            // The UDP inventory messages retired (docs/legacy-viewer-paths.md item 3: brief 19's four, then the five writers, docs/inventory/udp-writers-migration.md): no answer, but one
+            // The UDP inventory messages retired (docs/legacy-viewer-paths.md item 3, docs/inventory/udp-writers-migration.md): no answer, but one
             // Debug line per type and one alert per circuit instead of the generic unhandled-packet warning for every packet. The type is bound here, not read from the packet, which is back
             // in the pool when an async handler runs.
             m_retiredNotices = new RetiredPacketNotices(() => Name + " (" + AgentId + ")", line => m_log.Debug("[CLIENT]: " + line), alert => SendAgentAlertMessage(alert, false));
@@ -5012,6 +5192,28 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 if (handlerAgentUpdate != null)
                     handlerAgentUpdate(this, agenUpdate.AgentData);
             }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The viewer's game-controller state (<c>GameControlData</c>, ADR scripting/0009), decoded by <see cref="GameControlWire"/> because the packet library does not know the message. As for the AgentUpdate,
+        /// a message that names another agent or another session changes nothing. Returns false for such a message, true when it was handled (a frozen avatar's is ignored).
+        /// </summary>
+        public bool HandleGameControlData(GameControlPacket packet)
+        {
+            if (m_frozenUser) return true;
+
+            if (packet.SessionId != m_sessionId || packet.AgentId != m_agentId)
+            {
+                // The agent ids only: a session id is a credential and is never logged (docs/security.md, "What is never logged").
+                m_log.WarnFormat("GameControlData: Agent/Session mismatch - agent {0}, packet claims agent {1}", m_agentId, packet.AgentId);
+                return false;
+            }
+
+            GameControlData handler = OnGameControlData;
+            if (handler != null)
+                handler(this, packet.State);
 
             return true;
         }
@@ -5613,12 +5815,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             if (m_udpClient.SetThrottles(throttles)) //if throttle changed reset updates
             {
                 m_maxUpdates = m_udpServer.PrimUpdatesPerCallback;
-
-                var ost = OnSetThrottles;
-                if (ost != null)
-                {
-                    ost(this.GetThrottleTotal());
-                }
             }
         }
 
@@ -7462,7 +7658,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             int ch = rdialog.Data.ChatChannel;
             byte[] msg = rdialog.Data.ButtonLabel;
-            
+
+            // A consent the region itself asked in a script dialog (ADR scripting/0006) is answered here, before the reply could become chat: a match is consumed, and no script hears it. A reply to one of
+            // these dialogs that does not match (another object, another avatar, a request that was replaced) is dropped, never chat.
+            if (m_scene is Scene consentScene && consentScene.ScriptConsents.TryHandleReply(AgentId, rdialog.Data.ObjectID, ch, Utils.BytesToString(msg).TrimEnd('\0')))
+                return true;
+
             if (OnChatFromClient != null)
             {
                 //try to find the location of the prim that sent the message
@@ -7487,6 +7688,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 args.Scene = Scene;
                 args.SenderUUID = this.AgentId;
                 args.DestinationUUID = UUID.Zero;
+                args.IsScriptDialogReply = true;   // the answer to a script's own dialog or text box: the listens of the object that asked hear it wherever they are (ADR 0049 point 9)
+                args.DialogObjectId = rdialog.Data.ObjectID;   // the object that asked: no other listen is exempt
 
                 ChatMessage handlerChatFromClient2 = OnChatFromClient;
                 if (handlerChatFromClient2 != null)
@@ -8182,6 +8385,31 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             return true;
         }
 
+        /// <summary>
+        /// RevokePermissions: the viewer takes back script permissions its avatar gave ("Stop Animating Me"; the object is an object's id, or the region's id for every object in the region). Only the circuit's own agent and
+        /// session may: a message that names another is dropped.
+        /// </summary>
+        private bool HandleRevokePermissions(IClientAPI sender, Packet Pack)
+        {
+            if (m_frozenUser) return true;
+
+            RevokePermissionsPacket revoke = (RevokePermissionsPacket)Pack;
+
+            #region Packet Session and User Check
+            if (m_checkPackets)
+            {
+                if (revoke.AgentData.SessionID != SessionId ||
+                    revoke.AgentData.AgentID != AgentId)
+                    return true;
+            }
+            #endregion
+
+            RevokePermissions handlerRevokePermissions = OnRevokePermissions;
+            if (handlerRevokePermissions != null)
+                handlerRevokePermissions(this, revoke.Data.ObjectID, revoke.Data.ObjectPermissions);
+            return true;
+        }
+
         private bool HandleAgentRequestSit(IClientAPI sender, Packet Pack)
         {
             if (m_frozenUser) return true;
@@ -8408,13 +8636,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
             #endregion
 
+            // The viewer's bandwidth setting is this circuit's UDP throttle and nothing else: Aperture's downloads do not follow it (ADR aperture/0001).
             m_udpClient.SetThrottles(atpack.Throttle.Throttles);
-
-            var ost = OnSetThrottles;
-            if (ost != null)
-            {
-                ost(this.GetThrottleTotal());
-            }
 
             return true;
         }
@@ -9367,7 +9590,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                     args.Priority *= 2.0f;
 
                 // Only a baked texture is sent over UDP (docs/legacy-viewer-paths.md item 1); every other texture comes from the viewer asset capability. A cancel goes through
-                // as it always did: it ends a queued bake and is dropped for anything else.
+                // it ends a queued bake and is dropped for anything else.
                 bool cancel = args.DiscardLevel == -1 && args.Priority == 0f;
                 if (!cancel && !((Scene)m_scene).IsServableBake(block.Image))
                 {
@@ -10082,7 +10305,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 ParcelAccessEntry entry = new ParcelAccessEntry();
                 entry.AgentID = block.ID;
                 entry.Flags = (AccessList)block.Flags;
-                entry.Time = new DateTime();
+                entry.Time = LandData.AccessTimeFromWire(block.Time);   // the moment a new entry expires (the viewer's "ban for N hours"), or none
                 entries.Add(entry);
             }
 
@@ -10500,7 +10723,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 case "texturedetail":
                     if (((Scene)m_scene).Permissions.CanIssueEstateCommand(AgentId, false))
                     {
-                        // One event with the whole message (handoff brief 61, ADR 0043 point 3): parsed without exceptions, a message of more than four entries refused before any is read.
+                        // One event with the whole message (ADR 0043 point 3): parsed without exceptions, a message of more than four entries refused before any is read.
                         if (TerrainDetailMessage.TryParse(messagePacket.ParamList.Select(block => block.Parameter).ToList(), out List<KeyValuePair<int, UUID>> textures) && textures.Count > 0)
                             OnSetEstateTerrainDetailTextures?.Invoke(this, textures);
                     }
@@ -10753,14 +10976,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                         UUID Prey;
 
                         UUID.TryParse(Utils.BytesToString(messagePacket.ParamList[0].Parameter), out Prey);
-                        IClientAPI client;
-                        m_scene.TryGetClient(Prey, out client);
-
-                        if (client == null)
-                            return true;
-
-                        client.Kick("The estate manager has kicked you");
-                        ((Scene)m_scene).IncomingCloseAgent(Prey);
+                        ((Scene)m_scene).EstateKick(Prey, "The estate manager has kicked you");
                     }
                     return true;
 
@@ -12746,12 +12962,34 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 _flushWaitEvent = new ManualResetEventSlim(false);
             }
 
+            // The flush is done when the Task queue is empty and no callback is running that might fill it: nothing converted from the prim
+            // updates before this pause is left to send, and with the pause set the callback converts no more. That is no reason to wait
+            // for the circuit's next queue-empty callback, up to MIN_CALLBACK_MS away (docs/crossings.md, "Where prepare goes"). The callback's
+            // one other job before it signals, a pass over the avatar terse updates, is done here.
+            ManualResetEventSlim evt = _flushWaitEvent;
+            if (evt != null && !evt.IsSet)
+            {
+                if (m_udpClient.IsTaskQueueIdle)
+                {
+                    ProcessAvatarTerseUpdates();
+                    evt.Set();
+                }
+                else
+                {
+                    // packets are still queued: the callback that follows their sending is not to wait out its interval
+                    m_udpClient.RequestQueueEmpty();
+                }
+            }
+
+            if (evt == null || evt.IsSet)
+                return Task.CompletedTask;
+
             return Task.Run(() =>
             {
-                ManualResetEventSlim evt = _flushWaitEvent;
-                if (evt != null)
+                ManualResetEventSlim waitOn = _flushWaitEvent;
+                if (waitOn != null)
                 {
-                    if (!evt.Wait(FLUSH_WAIT_TIMEOUT))
+                    if (!waitOn.Wait(FLUSH_WAIT_TIMEOUT))
                     {
                         m_log.WarnFormat("[CLIENT]: Timeout waiting for updates to flush for {0}", Name);
                     }

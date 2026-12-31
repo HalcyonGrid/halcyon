@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The two sweeps every copy runs (brief 41 decisions 6 and 11, stage 1 items 6 and 7): a pending row older than its invite plus two minutes is deleted and the account name is free
+    /// The two sweeps every copy runs: a pending row older than its invite plus two minutes is deleted and the account name is free
     /// again; an active link whose avatar's account is blocked, or gone, is revoked, and the bridge says so in the log with the id and nothing else. Both are idempotent, so any number of
     /// copies may run them, and neither touches a link that is not in the state it is looking for.
     /// </summary>

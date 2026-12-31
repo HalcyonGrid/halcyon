@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.OfflineMessages.Tests
 {
-    /// <summary>Reading a request body (brief 37 decision 4): the repair of a lone surrogate, the size-limited read, and the strict field readers.</summary>
+    /// <summary>Reading a request body: the repair of a lone surrogate, the size-limited read, and the strict field readers.</summary>
     [TestFixture]
     public class OfflineJsonTests
     {

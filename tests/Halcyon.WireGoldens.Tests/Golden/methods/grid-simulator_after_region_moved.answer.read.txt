@@ -1,0 +1,4 @@
+fault: False
+Hashtable[1]
+  "status":
+    String "Deleting region successful: aaaaaaaa-0000-4000-8000-000000000001"

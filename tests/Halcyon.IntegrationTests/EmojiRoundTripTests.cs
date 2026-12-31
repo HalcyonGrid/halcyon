@@ -11,7 +11,7 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// An emoji in every column that holds a resident's text, through ISimpleDB (the connection the user server, the grid server, the
-    /// inventory service and the simulator's modules use) in loose and in strict sql_mode (brief 42). Until resident text was utf8mb4
+    /// inventory service and the simulator's modules use) in loose and in strict sql_mode. Until resident text was utf8mb4
     /// the session said utf8 and a value was cut at the first emoji. The columns are copied one at a time into a scratch table with
     /// the column's own type and character set, so another column's NOT NULL does not get in the way of a strict insert.
     /// </summary>
@@ -30,7 +30,7 @@ namespace Halcyon.IntegrationTests
 
         public static IEnumerable<TestCaseData> TextColumns()
         {
-            // The columns of a person's text, and since core upgrade 19 (brief 62) the columns of the names a person reads: account and region names are utf8mb4 too.
+            // The columns of a person's text, and since core upgrade 19 the columns of the names a person reads: account and region names are utf8mb4 too.
             foreach (TextColumn column in TextColumnFile.Text().Concat(TextColumnFile.Names()))
                 yield return new TestCaseData(column.Schema, column.Table, column.Column).SetName("Emoji_" + column.Schema + "_" + column.Table + "_" + column.Column);
         }

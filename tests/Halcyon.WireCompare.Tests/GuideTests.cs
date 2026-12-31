@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>The guide (docs/wire-comparison.md) lists the denylist with the reason for each entry, as the brief requires; this holds that list to the code's, so neither can change alone.</summary>
+    /// <summary>The guide (docs/wire-comparison.md) lists the denylist with the reason for each entry; this holds that list to the code's, so neither can change alone.</summary>
     [TestFixture]
     public class GuideTests
     {

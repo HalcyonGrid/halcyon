@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -670,7 +671,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// What a give came to, for a caller that tells the sender itself (review of brief 36, A8): <see cref="StoreFailed"/> is set
+        /// What a give came to, for a caller that tells the sender itself: <see cref="StoreFailed"/> is set
         /// when the inventory store did not complete a write of the give. A caller that passes one gets no alert from the give;
         /// without one the give alerts the sender once.
         /// </summary>
@@ -1426,7 +1427,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (assetType == (sbyte)AssetType.Settings)
             {
-                // A new sky, water or day cycle: the default of its kind, never an empty asset (brief 16). The transaction id is ignored: the viewer's editors send a null one for a plain
+                // A new sky, water or day cycle: the default of its kind, never an empty asset. The transaction id is ignored: the viewer's editors send a null one for a plain
                 // new item but a generated one for Save As and save-new (LLSettingsVOBase::createInventoryItem), and then upload the settings through the capability, which replaces the asset.
                 if (!TryCreateDefaultSettingsItem(remoteClient, folderID, name, callbackID, description, invType, nextOwnerMask, creationDate, wearableType))
                     m_log.WarnFormat("[AGENT INVENTORY]: {0} asked for a settings item of a kind that does not exist", remoteClient.AgentId);
@@ -2816,7 +2817,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         private void CopyItemsToFolder(CachedUserInfo inventoryOwner, UUID folderId, IList<SceneObjectGroup> items,
-            IClientAPI remoteClient, bool stopScripts)
+            IClientAPI remoteClient, bool stopScripts, Func<bool> afterSerialized = null)
         {
             SerializationFlags serFlags = stopScripts ? SerializationFlags.StopScripts : SerializationFlags.None;
 
@@ -2840,6 +2841,8 @@ namespace Halcyon.Region.Framework.Scenes
                 newPerms.ApplyToOther(newInvItem);
 
                 byte[] objAsset = this.DoSerializeSingleGroup(items[0], serFlags);
+                if (afterSerialized != null && !afterSerialized())
+                    throw new GiftWindowException();   // the object is not what it was when it was serialised: nothing is stored
                 
                 //single item, store as single item asset
                 AssetBase itemAsset = CreateAsset(
@@ -2966,7 +2969,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// What a take, return or delete of objects into inventory came to, object by object: the groups whose copy was stored (the
         /// caller deletes those from the scene) and the first failure. A group that is in neither list was not stored, and is
-        /// restored by the caller (review of brief 36, A4: a take the store cannot write must leave no invisible object and no duplicate).
+        /// restored by the caller (a take the store cannot write must leave no invisible object and no duplicate).
         /// </summary>
         public sealed class DerezOutcome
         {
@@ -3138,25 +3141,36 @@ namespace Halcyon.Region.Framework.Scenes
                     m_log.DebugFormat(
                            "[AGENT INVENTORY]: Object {0} {1} scheduled for save to inventory does not exist.",
                            group.Name, group.UUID);
-                    // As before: with no item to save to the object is taken out of the scene all the same.
+                    // With no item to save to the object is taken out of the scene all the same.
                     outcome.Stored.Add(group);
                 }
             }
         }
 
+        /// <summary>
+        /// Tells the owner's viewer of an item that is already stored. A viewer that cannot be told (it went away, its queue is full) sees the item at its next fetch, so a failure here is logged and goes no
+        /// further: it comes after the store has the item, and a take or a script's transfer that took it for a failed store would put the object back as well, leaving it in the inventory and in the world.
+        /// </summary>
         private void InformClientOfInvChange(IClientAPI remoteClient, InventoryItemBase item)
         {
-            if (remoteClient != null && item.Owner == remoteClient.AgentId)
+            try
             {
-                remoteClient.SendInventoryItemCreateUpdate(item, 0);
-            }
-            else
-            {
-                ScenePresence notifyUser = GetScenePresence(item.Owner);
-                if (notifyUser != null)
+                if (remoteClient != null && item.Owner == remoteClient.AgentId)
                 {
-                    notifyUser.ControllingClient.SendInventoryItemCreateUpdate(item, 0);
+                    remoteClient.SendInventoryItemCreateUpdate(item, 0);
                 }
+                else
+                {
+                    ScenePresence notifyUser = GetScenePresence(item.Owner);
+                    if (notifyUser != null)
+                    {
+                        notifyUser.ControllingClient.SendInventoryItemCreateUpdate(item, 0);
+                    }
+                }
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[AGENT INVENTORY]: the viewer of {0} could not be told of item {1} ({2}); it is stored", item.Owner, item.ID, e.GetType().Name);
             }
         }
 
@@ -3658,6 +3672,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             if (allowed) {
+                BarDamageWhereOff(group, MakerPosition(remoteClient, rezzedByObjectUUID));   // rezzed on land without damage, or by someone who stands on it: it carries none, for good (ADR scripting/0010 Amendment A3)
                 AddNewSceneObject(group, !isTemp);
             } else {
                 string spos = Convert.ToInt16(pos.X).ToString() + "," + Convert.ToInt16(pos.Y).ToString() + "," + Convert.ToInt16(pos.Z).ToString();
@@ -3753,7 +3768,7 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     // The first rez after a transfer: the parts get the permissions the item shows (ADR inventory/0002
                     // point 12). The transfer already reduced the item; its next-owner mask is the recipient's own choice
-                    // for the next owner and no longer cuts the recipient's object. For one object of a coalesced set, its
+                    // for the next owner and does not cut the recipient's object. For one object of a coalesced set, its
                     // own stored permissions (set when it was taken, not reduced by a give) are cut by the item's too.
                     // A viewer's edit sets the slam bit on the item, never in an object's block, so the slam is read from both.
                     bool slam = FirstRezPermissions.IsSlammed(item.CurrentPermissions, itemPermissions.CurrentPermissions);
@@ -3794,7 +3809,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            // How it was rezzed (batch S1-4): an avatar who rezzes or wears from an inventory is the rezzer, with no start string (a rez from an object's contents set both before it came here). A rez sets
+            // How it was rezzed: an avatar who rezzes or wears from an inventory is the rezzer, with no start string (a rez from an object's contents set both before it came here). A rez sets
             // them afresh whatever the stored copy held, so a taken object never brings its old rezzer or string back.
             // An attachment too: an object the avatar wears from an inventory is rezzed by the avatar, not by what rezzed it before it was taken (worn and then dropped, it would otherwise keep that
             // rezzer, which could then derez it). A worn object that drops to the ground is rezzed by the avatar again (SceneObjectGroup.DetachToGround).
@@ -3813,6 +3828,8 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         m_log.ErrorFormat("[SCENE]: finishing the rez of object {0} failed: {1}", group.UUID, e.GetType().Name);
                     }
+
+                    BarDamageWhereOff(group, MakerPosition(remoteClient, rezzedByObjectUUID));   // REZ_POS and REZ_DAMAGE do not get around it
                 }
 
                 if (ownerChanged)
@@ -3929,7 +3946,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //
                     itemId = item.ID;
                 }
-                return this.DoDeserializeGroup(item.ID, rezAsset.FullID, rezAsset.Data);
+                return this.DoDeserializeGroup(item.ID, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
             }
 
             // else asset could not be loaded
@@ -3990,7 +4007,12 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     if (!attachment)
                     {
-                        CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data);
+                        CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
+                        if (obj == null)
+                        {
+                            TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                            return null;
+                        }
 
                         //rez coalesced object
                         success = this.RezCoalescedObject(remoteClient, itemID, obj, RayEnd,
@@ -4006,7 +4028,12 @@ namespace Halcyon.Region.Framework.Scenes
                 else
                 {
                     //rez single group
-                    SceneObjectGroup group = this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data);
+                    SceneObjectGroup group = this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
+                    if (group == null)
+                    {
+                        TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                        return null;
+                    }
 
                     group.DisableUpdates = !allowUpdates;
 
@@ -4121,14 +4148,26 @@ namespace Halcyon.Region.Framework.Scenes
 
             if ((unpackedGroup==null) && item.ContainsMultipleItems)
             {
-                CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data);
+                CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name);
+                if (obj == null)
+                {
+                    TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                    return false;
+                }
+
                 //restore (rez) coalesced object
                 success = this.RestoreCoalescedObject(remoteClient, userInfo, obj, itemID, item, groupID);
             }
             else
             {
                 //rez single group
-                SceneObjectGroup group = (unpackedGroup == null) ? this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data) : unpackedGroup;
+                SceneObjectGroup group = (unpackedGroup == null) ? this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data, item.ID, item.Name) : unpackedGroup;
+                if (group == null)
+                {
+                    TellDamagedObjectAsset(remoteClient, item.Name, rezAsset.FullID);
+                    return false;
+                }
+
                 Vector3 pos = group.RootPart.GroupPositionNoUpdate;
                 bool attachment = group.IsAttachment;
                 uint attachPoint = group.AttachmentPoint;
@@ -4212,25 +4251,50 @@ namespace Halcyon.Region.Framework.Scenes
             return success;
         }
 
-        private SceneObjectGroup DoDeserializeGroup(UUID itemId, UUID assetId, byte[] bytes)
+        /// <summary>The object an object asset holds, or null, with a warning that names the item and the asset, when the asset cannot be read.</summary>
+        private SceneObjectGroup DoDeserializeGroup(UUID itemId, UUID assetId, byte[] bytes, UUID sourceItemId, string itemName)
         {
-            SceneObjectGroup grp;
+            SceneObjectGroup grp = null;
             ISerializationEngine engine;
 
-            if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+            try
             {
-                grp = engine.InventoryObjectSerializer.DeserializeGroupFromInventoryBytes(bytes);
+                if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+                {
+                    grp = engine.InventoryObjectSerializer.DeserializeGroupFromInventoryBytes(bytes);
+                }
+                else
+                {
+                    string xmlData = Utils.BytesToString(bytes);
+                    grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
+                }
             }
-            else
+            catch (Exception e)
             {
-                string xmlData = Utils.BytesToString(bytes);
-                grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
+                m_log.WarnFormat("[SCENE]: Reading object asset {0} failed: {1}", assetId, e.GetType().Name);
+                grp = null;
+            }
+
+            if (grp?.RootPart == null)
+            {
+                WarnDamagedObjectAsset(sourceItemId, itemName, assetId);
+                return null;
             }
 
             SceneObjectSerializer.WarnAboutRepeatedParts(assetId, grp);
             ResetGroupAfterDeserialization(itemId, grp);
 
             return grp;
+        }
+
+        private static void WarnDamagedObjectAsset(UUID itemId, string itemName, UUID assetId)
+        {
+            m_log.WarnFormat("[SCENE]: Item '{0}' ({1}) cannot be rezzed: its object asset {2} is damaged and cannot be read.", itemName, itemId, assetId);
+        }
+
+        private static void TellDamagedObjectAsset(IClientAPI client, string itemName, UUID assetId)
+        {
+            client?.SendAgentAlertMessage("'" + itemName + "' cannot be rezzed: its object asset " + assetId + " is damaged and cannot be read.", false);
         }
 
         /// <summary>
@@ -4250,19 +4314,34 @@ namespace Halcyon.Region.Framework.Scenes
             return Utils.BytesToString(bytes).Contains("<ColObjectMember", StringComparison.Ordinal);
         }
 
-        private CoalescedObject DoDeserializeCoalesced(UUID itemId, UUID assetId, byte[] bytes)
+        /// <summary>The objects a coalesced object asset holds, or null, with a warning that names the item and the asset, when the asset or one of them cannot be read.</summary>
+        private CoalescedObject DoDeserializeCoalesced(UUID itemId, UUID assetId, byte[] bytes, UUID sourceItemId, string itemName)
         {
-            CoalescedObject cobj;
+            CoalescedObject cobj = null;
             ISerializationEngine engine;
 
-            if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+            try
             {
-                cobj = engine.InventoryObjectSerializer.DeserializeCoalescedObjFromInventoryBytes(bytes);
+                if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out engine) && engine.InventoryObjectSerializer.CanDeserialize(bytes))
+                {
+                    cobj = engine.InventoryObjectSerializer.DeserializeCoalescedObjFromInventoryBytes(bytes);
+                }
+                else
+                {
+                    string xmlData = Utils.BytesToString(bytes);
+                    cobj = CoalescedSceneObjectSerializer.FromXmlFormat(itemId, xmlData);
+                }
             }
-            else
+            catch (Exception e)
             {
-                string xmlData = Utils.BytesToString(bytes);
-                cobj = CoalescedSceneObjectSerializer.FromXmlFormat(itemId, xmlData);
+                m_log.WarnFormat("[SCENE]: Reading object asset {0} failed: {1}", assetId, e.GetType().Name);
+                cobj = null;
+            }
+
+            if (cobj == null || cobj.Groups.Count() == 0 || cobj.Groups.Any(g => g?.RootPart == null))
+            {
+                WarnDamagedObjectAsset(sourceItemId, itemName, assetId);
+                return null;
             }
 
             foreach (var grp in cobj.Groups)
@@ -4433,7 +4512,13 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (item.ContainsMultipleItems)
                     {
-                        cobj = this.DoDeserializeCoalesced(item.ItemID, rezAsset.FullID, rezAsset.Data);
+                        cobj = this.DoDeserializeCoalesced(item.ItemID, rezAsset.FullID, rezAsset.Data, item.ItemID, item.Name);
+                        if (cobj == null)
+                        {
+                            reason = "damaged";
+                            return null;
+                        }
+
                         foreach (var subGrp in cobj.Groups)
                         {
                             totalLandImpact += subGrp.LandImpact;
@@ -4448,13 +4533,19 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     else
                     {
-                        grp = this.DoDeserializeGroup(item.ItemID, rezAsset.FullID, rezAsset.Data);
+                        grp = this.DoDeserializeGroup(item.ItemID, rezAsset.FullID, rezAsset.Data, item.ItemID, item.Name);
+                        if (grp == null)
+                        {
+                            reason = "damaged";
+                            return null;
+                        }
+
                         totalLandImpact = grp.LandImpact;
                         isTemp = (grp.RootPart.GetEffectiveObjectFlags() & PrimFlags.TemporaryOnRez) != 0;
                         allGroups.Add(grp);
                     }
 
-                    // How they were rezzed (batch S1-4): by the object that holds the item, with the start string a script gave. Set before any check or add, so that the first event of a script in
+                    // How they were rezzed: by the object that holds the item, with the start string a script gave. Set before any check or add, so that the first event of a script in
                     // the new object reads it; a rez that fails leaves nothing behind (the groups are dropped).
                     UUID rezzerId = sourcePart.ParentGroup.UUID;
                     foreach (SceneObjectGroup rezzed in allGroups)
@@ -4569,7 +4660,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// <c>DEREZ_TO_INVENTORY</c> (handoff brief 105 batch S1-4): stores the object's present state as a new asset, points the item it was rezzed from at that asset, and takes the object out of
+        /// <c>DEREZ_TO_INVENTORY</c>: stores the object's present state as a new asset, points the item it was rezzed from at that asset, and takes the object out of
         /// the scene. The caller has already decided that the script may do this (the rezzer, the owner, copyable, modifiable: <c>llDerezObject</c>); this checks what only the scene can: the item is
         /// still in that prim, is one object and not a coalesced set, and the asset was stored. Nothing is deleted unless the item now holds the new asset, so a failure loses no object.
         /// </summary>
@@ -4625,20 +4716,30 @@ namespace Halcyon.Region.Framework.Scenes
                         return false;
                     }
 
+                    DerezStageHook?.Invoke("stored", group);
+
+                    // The folding reads the group, so it is done before the inventory's lock is taken; the masking runs under that lock together with the swap of the asset, so there is no moment (and no changed
+                    // event) with the new asset and the old permissions.
                     ItemPermissionBlock foldedAfter = group.GetNewItemPermissions(item.OwnerID);
-
-                    if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
-                        return false;
-
-                    // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
-                    // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
+                    ItemPermissionBlock folded = new ItemPermissionBlock
+                    {
+                        BasePermissions = foldedBefore.BasePermissions & foldedAfter.BasePermissions,
+                        CurrentPermissions = foldedBefore.CurrentPermissions & foldedAfter.CurrentPermissions,
+                        NextPermissions = foldedBefore.NextPermissions & foldedAfter.NextPermissions,
+                        EveryOnePermissions = foldedBefore.EveryOnePermissions & foldedAfter.EveryOnePermissions,
+                        GroupPermissions = foldedBefore.GroupPermissions & foldedAfter.GroupPermissions,
+                    };
                     const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
-                    uint foldedBase = foldedBefore.BasePermissions & foldedAfter.BasePermissions;
-                    uint foldedCurrent = foldedBefore.CurrentPermissions & foldedAfter.CurrentPermissions;
-                    uint foldedNext = foldedBefore.NextPermissions & foldedAfter.NextPermissions;
-                    item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & foldedBase & permissionBits);
-                    item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & foldedCurrent & permissionBits);
-                    item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & foldedNext & permissionBits);
+                    Action<TaskInventoryItem> mask = held =>
+                    {
+                        held.BasePermissions = (held.BasePermissions & ~permissionBits) | (held.BasePermissions & folded.BasePermissions & permissionBits);
+                        held.CurrentPermissions = (held.CurrentPermissions & ~permissionBits) | (held.CurrentPermissions & folded.CurrentPermissions & permissionBits);
+                        held.NextPermissions = (held.NextPermissions & ~permissionBits) | (held.NextPermissions & folded.NextPermissions & permissionBits);
+                        held.EveryonePermissions = (held.EveryonePermissions & ~permissionBits) | (held.EveryonePermissions & folded.EveryOnePermissions & permissionBits);
+                        held.GroupPermissions = (held.GroupPermissions & ~permissionBits) | (held.GroupPermissions & folded.GroupPermissions & permissionBits);
+                    };
+                    if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID, mask))
+                        return false;
 
                     deleted = true;     // from here the claim goes with the object, as a take's does
                     DeleteSceneObject(group, false);
@@ -4655,6 +4756,9 @@ namespace Halcyon.Region.Framework.Scenes
                 holderGroup?.EndNoCopyMoveOut();
             }
         }
+
+        /// <summary>Tests set this to act inside the window of a derez to inventory: it is told the stage ("stored": the asset is written, the item not yet changed) and the object. Null in a running region.</summary>
+        internal Action<string, SceneObjectGroup> DerezStageHook;
 
         public virtual SceneObjectGroup RezPrim(SceneObjectPart sourcePart, SceneObjectPart newPart, int param, out string reason)
         {

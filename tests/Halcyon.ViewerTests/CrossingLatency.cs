@@ -6,7 +6,7 @@ using System.Threading;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The network between a headless viewer and the regions in the crossing measurements (handoff brief 63a2, docs/crossings.md "Latency"): a one-way delay, with optional jitter,
+    /// The network between a headless viewer and the regions in the crossing measurements (docs/crossings.md "Latency"): a one-way delay, with optional jitter,
     /// that the test client applies at its own edges. It is a delay hook, not a proxy: LibreMetaverse 3.3.0 connects to the addresses the regions announce, so a relay would have to
     /// rewrite them in the login response and the event queue, and the regions' HTTP traffic with each other would pass it too. What the hook delays:
     /// <list type="bullet">

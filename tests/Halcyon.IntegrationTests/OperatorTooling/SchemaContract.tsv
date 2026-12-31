@@ -4,19 +4,19 @@
 # re-derivation from the website source found (see docs/compatibility.md).
 # Additive changes (new columns, new tables) pass; a missing column or a changed type fails.
 # A deliberate change edits this file in the same commit as docs/compatibility.md and the release notes.
-# Changed on purpose 2026-11-16 (brief 33, core upgrade 2): core offlines binaryBucket was varchar(45), now text (a widening;
+# Changed on purpose 2026-11-16 (core upgrade 2): core offlines binaryBucket was varchar(45), now text (a widening;
 # the toolkit writes it as base64 text, which text holds). The toolkit's own schema has varchar(80); hc-database --upgrade widens it.
-# Changed on purpose 2026-11-16 (brief 42, core upgrade 5 and region upgrade 1): the text columns below that hold a resident's text changed
+# Changed on purpose 2026-11-16 (core upgrade 5 and region upgrade 1): the text columns below that hold a resident's text changed
 # character set from utf8 to utf8mb4 (utf8mb4_unicode_520_ci), with the same types, so no line of this file changes. The deliberate change is
 # pinned by TextColumns.tsv (every character column, text or identifier) and TextColumnTests.
-# Changed on purpose 2026-11-16 (brief 37, core upgrade 6): core offlines fromAgentName was varchar(36), now varchar(64) (a widening: an avatar's
+# Changed on purpose 2026-11-16 (core upgrade 6): core offlines fromAgentName was varchar(36), now varchar(64) (a widening: an avatar's
 # display name is longer than a legacy name). The table also gains id (the primary key, after the last column), expiresAt, claimId, claimUntil and
 # attempts, and a new table offlinesenderrate: additions, so they are not listed here. The toolkit's count, insert, select and delete name their
 # columns and run unchanged against it (OfflineMessagesTests runs the four verbatim).
-# Changed on purpose 2026-11-17 (brief 35 stage 2, core upgrade 11): core agents agentIP was varchar(16), now varchar(45) (a widening: an IPv6 client address is up to 39
+# Changed on purpose 2026-11-17 (core upgrade 11): core agents agentIP was varchar(16), now varchar(45) (a widening: an IPv6 client address is up to 39
 # characters, 45 with the dotted form of a mapped one, and the user server stores the client address a load balancer forwards). The toolkit writes an IPv4 address
 # into it, which the wider column holds (WebsiteAccountTests inserts an agents row verbatim).
-# Changed on purpose 2026-11-30 (brief 117 stage 4, core upgrade 21, the owner's decision that money matters more than this canary): core economy_transaction id and timeOccurred were int, now bigint (a widening: an id
+# Changed on purpose 2026-11-30 (core upgrade 21, the safety of money matters more than this canary): core economy_transaction id and timeOccurred were int, now bigint (a widening: an id
 # past 2,147,483,647 and a time after January 2038 fit; the values written so far are unchanged), and the trigger that keeps economy_totals is an upsert. A writer that inserts one row to credit an account still works.
 rdb	land	UUID	varchar(255)
 rdb	land	RegionUUID	varchar(255)

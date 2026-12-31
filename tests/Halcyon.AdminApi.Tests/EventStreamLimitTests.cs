@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// Review fix 2 of brief 43 stage 1: one administrator may hold at most three event streams (counted in the feed, so the console stream is held to it too), and a stream
+    /// One administrator may hold at most three event streams (counted in the feed, so the console stream is held to it too), and a stream
     /// lives at most an hour (the client resumes with <c>Last-Event-ID</c>): sixteen streams per process are not for one script to take.
     /// </summary>
     [TestFixture]

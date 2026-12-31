@@ -44,6 +44,12 @@ namespace Halcyon.ServiceHost.Tests.Contract
             return Enumerable.Empty<ExemptProbe>();
         }
 
+        /// <summary>
+        /// True when the service declared <see cref="ServiceAppBuilder.AnswerUnknownPaths"/> (the grid pages): a path that matches no endpoint is then a <c>404</c> with no token asked, and the contract proves
+        /// that a path that matches one the token protects is still the one <c>401</c>, in every spelling. False by default: every unknown path is the <c>401</c>.
+        /// </summary>
+        protected virtual bool UnknownPathsAre404 { get { return false; } }
+
         /// <summary>The running service, started before each test and disposed after it.</summary>
         protected ServiceApp App { get; private set; }
 
@@ -114,13 +120,13 @@ namespace Halcyon.ServiceHost.Tests.Contract
         [Test]
         public async Task NothingButTheHealthPathsIsOpenWhateverTheMethodAndHoweverThePathIsWritten()
         {
-            await PathContract.AssertEverythingButTheHealthPathsIsRefusedIdentically(BaseUrl, ServiceRoute);
+            await PathContract.AssertEverythingButTheHealthPathsIsRefusedIdentically(BaseUrl, ServiceRoute, UnknownPathsAre404);
         }
 
         [Test]
         public async Task OnlyTheRoutesTheServiceDeclaredAreExemptFromTheTokenAndNothingNearThemIs()
         {
-            await ExemptContract.Assert(BaseUrl, ServiceToken, App.TokenExemptions, ExemptProbes());
+            await ExemptContract.Assert(BaseUrl, ServiceToken, App.TokenExemptions, ExemptProbes(), UnknownPathsAre404, ServiceRoute);
         }
     }
 }

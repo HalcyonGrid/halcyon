@@ -24,7 +24,7 @@ namespace Halcyon.IntegrationTests.Viewer
     ///
     /// What it measures and what it does not. It measures one client stack over loopback, with Caddy in a container on the host's network, TLS 1.3 with Caddy's internal certificates,
     /// small and mid-sized assets, and a viewer-like burst: every request started at once, as a viewer entering a busy region does. It says nothing about Firestorm, whose limits and HTTP
-    /// stack are its own (the manual check in <c>docs/viewer-validation.md</c> is for that), nor about a wide-area network, where a connection's handshake and slow start cost more than here.
+    /// stack are its own (a hand check in the viewer is for that), nor about a wide-area network, where a connection's handshake and slow start cost more than here.
     /// </summary>
     [TestFixture]
     [NonParallelizable]

@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The default outfit (handoff brief 49) for accounts made through the real user data layer, the real inventory store and the real <c>avatarappearance</c> table:
+    /// The default outfit for accounts made through the real user data layer, the real inventory store and the real <c>avatarappearance</c> table:
     /// <c>UserProfileManager.AddUser</c> is what the admin API's create-account route, the console's <c>create user</c> and <c>ensure user</c> (the Compose test account) call, so
     /// every one of them gets what these tests check; the route itself is in <c>AdminApiAccountRoutesTests</c> and <c>grid init</c> in <c>GridInitTests</c>.
     /// </summary>

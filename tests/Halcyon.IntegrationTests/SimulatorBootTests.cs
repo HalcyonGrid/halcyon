@@ -37,8 +37,8 @@ namespace Halcyon.IntegrationTests
     /// <summary>
     /// Starts the real simulator executable as a region of a grid (the user, grid and messaging servers run beside it, one set for the whole
     /// fixture) against the MySQL container, with assets on local disk or on the WHIP server and the Jolt physics engine, and waits for it
-    /// to answer HTTP. This is the test that notices when start-up wiring breaks. (Until handoff brief 47 these tests ran a standalone
-    /// simulator; ADR 0040 removes that mode, so the same claims are made of a grid region.)
+    /// to answer HTTP. This is the test that notices when start-up wiring breaks.
+    /// ADR 0040: the simulator runs only as a grid region, so the claims are made of one.
     /// </summary>
     [TestFixture]
     public class SimulatorBootTests
@@ -103,7 +103,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// A configuration with no [Economy] section is a free economy (brief 38, H3): the currency module used to read the
+        /// A configuration with no [Economy] section is a free economy: the currency module used to read the
         /// section before checking it and the whole simulator died with a NullReferenceException (exit 134).
         /// </summary>
         [Test]

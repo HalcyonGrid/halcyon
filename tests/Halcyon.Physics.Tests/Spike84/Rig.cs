@@ -21,7 +21,7 @@ namespace Halcyon.Physics.Tests.Spike84
     }
 
     /// <summary>
-    /// A real <see cref="JoltScene"/> (its threads running, not simulating by itself) for the brief 84 spike: the same arrangement the scene tests use, so a link set is built by the commands the region sends.
+    /// A real <see cref="JoltScene"/> (its threads running, not simulating by itself) for the link-set spike: the same arrangement the scene tests use, so a link set is built by the commands the region sends.
     /// The simulation is stepped by hand on the simulation thread, so a step can be timed.
     /// </summary>
     internal sealed class Rig : IDisposable

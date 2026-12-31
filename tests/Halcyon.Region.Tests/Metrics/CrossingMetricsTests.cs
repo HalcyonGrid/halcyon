@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Metrics
 {
     /// <summary>
-    /// The crossing instruments (handoff brief 63 stage 63a, docs/crossings.md, docs/metrics.md): a histogram of each phase of a crossing and of the whole of it, and a
+    /// The crossing instruments (docs/crossings.md, docs/metrics.md): a histogram of each phase of a crossing and of the whole of it, and a
     /// counter of crossings by kind and outcome. <see cref="CrossingTimer"/> is what the crossing code holds: it marks the end of each phase and then completes or fails.
     /// </summary>
     [TestFixture]
@@ -74,7 +74,7 @@ namespace Halcyon.Region.Tests.Metrics
         [Test]
         public void AnAvatarsPrepareIsRecordedInTwoHalvesAndAsTheirSum()
         {
-            // Handoff brief 63c-0: the leaving region's `prepare` of an avatar is split into `suspend` (to the physics suspend) and `flush` (the awaited flush of the circuit);
+            // The leaving region's `prepare` of an avatar is split into `suspend` (to the physics suspend) and `flush` (the awaited flush of the circuit);
             // ending the flush also records `prepare`, from the start, so that the metric every dashboard reads keeps its meaning.
             UUID id = UUID.Random();
             RegionMeasurements region = new RegionMeasurements(id, "Split");
@@ -215,9 +215,9 @@ namespace Halcyon.Region.Tests.Metrics
             Dictionary<string, string[]> words = new Dictionary<string, string[]>
             {
                 ["halcyon.crossing.kind"] = new[] { "avatar", "avatar_seated", "object" },
-                ["halcyon.crossing.phase"] = new[] { "prepare", "child_presence", "child_update", "handoff", "finish", "receive", "viewer_arrival", "upgrade", "attachments", "complete_movement", "suspend", "flush" },
+                ["halcyon.crossing.phase"] = new[] { "prepare", "child_presence", "child_update", "handoff", "finish", "receive", "viewer_arrival", "upgrade", "attachments", "complete_movement", "suspend", "flush", "provisional" },
                 ["halcyon.outcome"] = new[] { "completed", "failed", "rolled_back", "returned_home" },
-                ["halcyon.crossing.reason"] = new[] { "none", "precheck", "presence", "denied", "unavailable", "update_failed", "queue", "timeout", "object_failed", "error" },
+                ["halcyon.crossing.reason"] = new[] { "none", "precheck", "presence", "denied", "unavailable", "update_failed", "queue", "timeout", "object_failed", "unreachable", "error" },
             };
             foreach (CollectedMeasurement<double> m in Of(phases, id).Concat(Of(duration, id)))
             {

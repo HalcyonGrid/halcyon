@@ -1,0 +1,1 @@
+# x,y,height: the samples of the live terrain that differ from the builder's own ground (x east, y north, metres)

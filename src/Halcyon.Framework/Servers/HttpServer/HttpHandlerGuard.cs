@@ -4,7 +4,7 @@ using System.Collections.Specialized;
 namespace Halcyon.Framework.Servers.HttpServer
 {
     /// <summary>
-    /// What the server checks about a request <b>before it reads the body</b> (handoff brief 64 stage a): a handler registered with a guard is called only for a request whose headers
+    /// What the server checks about a request <b>before it reads the body</b>: a handler registered with a guard is called only for a request whose headers
     /// <see cref="Authorize"/> accepts and whose body is no longer than <see cref="MaxRequestBytes"/>. A refused request is answered <c>401</c> or <c>413</c> from the headers alone: the body is
     /// never read, so a caller without the grid key costs the region a header parse and no more.
     /// </summary>

@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
-    /// A group of more than a page through <c>GroupMemberData</c> (review of brief 20 session B, finding 4). Firestorm, with <c>UseGroupMemberPagination</c> on, repeats its request with <b>the same
+    /// A group of more than a page through <c>GroupMemberData</c>. Firestorm, with <c>UseGroupMemberPagination</c> on, repeats its request with <b>the same
     /// <c>page_start</c></b> while the page it got was full and brought a new member (<c>LLGroupMgr::processCapGroupMembersResponse</c>), which only converges if the server remembers where the last page
     /// ended: a repeat of the same request within <see cref="GroupMemberCursors.Life"/> is answered with the next page. The order puts the owners first, then the members who hold a power beyond the
     /// Everyone role's, then the rest, so that a cut never hides the people who matter.

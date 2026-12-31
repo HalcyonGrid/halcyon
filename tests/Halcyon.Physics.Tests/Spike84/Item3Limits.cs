@@ -9,11 +9,11 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike84
 {
     /// <summary>
-    /// Brief 84 item 3: where Jolt, and Halcyon's use of it, gives up. Two tests, one size per process:
+    /// Where Jolt, and Halcyon's use of it, gives up. Two tests, one size per process:
     /// <list type="bullet">
     /// <item><see cref="SceneCheck"/>: the set as the scene builds it (the rez path), stepped, then every part (or a sample of 2000) is checked by a ray from above: does it hit the object, at the height the part's
     /// column should reach. Release builds of the native library check few assertions, so a limit passed in silence would show here as a wrong hit rather than an exception.</item>
-    /// <item><see cref="RawCompound"/>: a bare Jolt <c>MutableCompoundShape</c> of N boxes in a <c>JoltWorld</c> with no scene, run far past the sizes the brief lists, to find the shape's own limit and whether the
+    /// <item><see cref="RawCompound"/>: a bare Jolt <c>MutableCompoundShape</c> of N boxes in a <c>JoltWorld</c> with no scene, run far past the sizes of interest, to find the shape's own limit and whether the
     /// sub-shape ids still name the right part. SPIKE84_MODE=settings builds the compound from one settings object, add builds it as the scene does, a part at a time.</item>
     /// </list>
     /// </summary>

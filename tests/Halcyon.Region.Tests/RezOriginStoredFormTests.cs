@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What a group remembers of how it was rezzed (handoff brief 105 batch S1-4): the key of the object or avatar that rezzed it (<c>llDetectedRezzer</c>, <c>OBJECT_REZZER_KEY</c>) and the start
+    /// What a group remembers of how it was rezzed: the key of the object or avatar that rezzed it (<c>llDetectedRezzer</c>, <c>OBJECT_REZZER_KEY</c>) and the start
     /// string a script passed with <c>REZ_PARAM_STRING</c> (<c>llGetStartString</c>, at most 1024 bytes). Both are stored per group (on the root's row, in Thoosa group members 6 and 7, in two
     /// group-level object XML elements read from a direct child only), copied with the group, and absent for an object that never had one: such an object is stored as it was before, byte for byte.
     /// SECURITY: a stored value is read from a file or a body the region does not trust, so each is checked and a bad one is dropped alone.

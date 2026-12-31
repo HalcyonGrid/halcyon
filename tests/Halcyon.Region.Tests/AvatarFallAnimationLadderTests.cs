@@ -17,12 +17,12 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 114: which animations Halcyon plays at which fall height, so that a later change to the fall and landing rules shows, and so that the Second Life measurement of the same ladder (the owner's card) has
+    /// Which animations Halcyon plays at which fall height, so that a later change to the fall and landing rules shows, and so that the Second Life measurement of the same ladder (the owner's card) has
     /// something to be compared with. The avatar does what the owner's ladder does: it takes off from the ground, climbs to the height with the up key, hovers, and turns flight off with no key held (the "still"
     /// drops), or with the forward key pressed a quarter of a second before touchdown and held 1.5 s (the "held" drops). The real presence and the real character run at the physics' own 15 ms step on clocks the
     /// test keeps (the character's and the presence's timed animations), so the 1 s rule of LAND is timed by the steps run and never by how fast the test ran them. The sequence is the movement animation the
     /// presence set at each step and the whole set the viewer is told, relative to the touchdown.
-    /// Brief 115: the sequence pinned here is what Second Life plays, measured on its beta grid by the owner (card 39, 46 drops): LAND about 0.45 s after a fall of up to about 6 m, SOFT_LAND about 1.16 s
+    /// The sequence pinned here is what Second Life plays, measured on its beta grid (46 drops): LAND about 0.45 s after a fall of up to about 6 m, SOFT_LAND about 1.16 s
     /// after about 8 to 12 m, STANDUP about 2.47 s after about 16 m and more; a key held at touchdown cuts LAND short at once and does not cut SOFT_LAND or STANDUP short. The bands are by the fall's duration,
     /// derived below from the free fall of each rung and never fitted to a rung.
     /// </summary>
@@ -290,7 +290,7 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>
-        /// The sequence Halcyon plays after a fall, by the fall's duration (brief 115; Second Life's measured table, ADR physics/0008 amendment of brief 115). The band is chosen from the FALLDOWN the presence
+        /// The sequence Halcyon plays after a fall, by the fall's duration (Second Life's measured table, ADR physics/0008 amendment). The band is chosen from the FALLDOWN the presence
         /// itself plays (its own duration, read from the sequence), and that duration is checked against the free fall of the rung (g t^2 / 2 = h, the drag adding a little), so no rung is fitted. A drop with no
         /// key: FALLDOWN, then LAND (0.45 s) below <see cref="ScenePresence.SOFT_LAND_FALL"/>, SOFT_LAND (1.16 s) below <see cref="ScenePresence.STANDUP_FALL"/>, STANDUP (2.47 s) above, then STAND. A drop with
         /// the forward key down at touchdown (down 0.25 s before it, up 1.25 s after it): LAND is cut short at once (WALK); SOFT_LAND and STANDUP run their holds whatever the key does (the key is up again
@@ -396,12 +396,12 @@ namespace Halcyon.Region.Tests
             Assert.That(ScenePresence.STANDUP_HOLD, Is.EqualTo(2.47f));
             Assert.That(ScenePresence.SOFT_LAND_FALL, Is.EqualTo(1.2f));
             Assert.That(ScenePresence.STANDUP_FALL, Is.EqualTo(1.7f));
-            Assert.That(ScenePresence.CLIMB_ENDING_ANIMATION, Is.EqualTo("LAND"), "the climb ends with Landing (owner card 40, 2026-11-30)");
+            Assert.That(ScenePresence.CLIMB_ENDING_ANIMATION, Is.EqualTo("LAND"), "the climb ends with Landing");
             Assert.That(ScenePresence.CLIMB_ENDING_HOLD, Is.EqualTo(ScenePresence.LAND_HOLD), "held as a short fall's Landing is");
         }
 
         /// <summary>
-        /// The jump's own landing is not part of the measured ladder and is not changed by brief 115: a jump with the up key pressed and let go lands in SOFT_LAND, held for 1.0 s (the older rule, from the jump,
+        /// The jump's own landing is not part of the measured ladder: a jump with the up key pressed and let go lands in SOFT_LAND, held for 1.0 s (the older rule, from the jump,
         /// not from the fall's duration: a jump is a short fall and the fall's bands would not give it SOFT_LAND).
         /// </summary>
         [Test]

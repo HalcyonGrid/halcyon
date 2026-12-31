@@ -34,7 +34,7 @@ using Halcyon.Physics.Manager.Vehicle;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Vehicles through the abstract API (brief 01, phase 7). The vehicle model is the PhysX
+    /// Vehicles through the abstract API. The vehicle model is the PhysX
     /// engine's, untuned; these check only that it drives the Jolt body the right way.
     /// </summary>
     public partial class JoltPrimTests

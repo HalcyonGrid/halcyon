@@ -18,7 +18,7 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The Compose grid behind its TLS proxy tier (deploy/compose/compose.tls.yaml, ADR 0030 decisions 7, 9 and 10; handoff brief 31 stage 2b), in Caddy's `internal` mode (its
+    /// The Compose grid behind its TLS proxy tier (deploy/compose/compose.tls.yaml, ADR 0030 decisions 7, 9 and 10), in Caddy's `internal` mode (its
     /// own certificate authority: nothing here goes to a public authority). One proxy on one port, two host names (the grid's and the regions'), a route per region process:
     /// a viewer's HTTP client logs in over https at the grid's name, every address it is handed is https on the proxy under its prefix, the prefix is stripped before a process
     /// sees the request, the regions are on a host of their own, the plain TCP ports are not published, the proxy keeps its certificates in its volume and writes nothing under

@@ -1,0 +1,44 @@
+Halcyon.Framework.ProtoVector3
+=== Null
+written byte[0]
+read back
+ProtoVector3
+  X = float 0
+  Y = float 0
+  Z = float 0
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+ProtoVector3
+  X = float 0
+  Y = float 0
+  Z = float 0
+written again byte[0]
+=== Full
+written byte[15]
+0000: 0d 00 00 40 40 15 00 00 88 40 1d 00 00 b0 40
+read back
+ProtoVector3
+  X = float 3
+  Y = float 4.25
+  Z = float 5.5
+written again byte[15]
+0000: 0d 00 00 40 40 15 00 00 88 40 1d 00 00 b0 40
+=== an empty message
+read
+ProtoVector3
+  X = float 0
+  Y = float 0
+  Z = float 0
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+ProtoVector3
+  X = float 3
+  Y = float 4.25
+  Z = float 5.5
+written byte[15]
+0000: 0d 00 00 40 40 15 00 00 88 40 1d 00 00 b0 40
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

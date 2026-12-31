@@ -125,7 +125,7 @@ namespace Halcyon.Framework
             return 2f * WalkSpeed(hipHeight, gravity);
         }
 
-        /// <summary>Flying keeps the speed it has had (0.03 x 128 x 4 m/s), no longer tied to the walk.</summary>
+        /// <summary>Flying keeps the speed it has had (0.03 x 128 x 4 m/s), not tied to the walk.</summary>
         public const float FlySpeed = 0.03f * 128f * 4f;
 
         /// <summary>The take-off speed of a jump of half the hip height, sqrt(2 g x 0.5 L): 3.14 m/s and 0.50 m at the middle sliders.</summary>
@@ -142,7 +142,7 @@ namespace Halcyon.Framework
 
         // ---- the climb (ADR physics/0009) ----
 
-        /// <summary>The climb's reach is 1.2 times the hip height (a tunable guess, tuned on the owner's card): between the skeleton's waist and chest, the jump's 0.5 L and the arms' 0.7 L.</summary>
+        /// <summary>The climb's reach is 1.2 times the hip height (a tunable guess): between the skeleton's waist and chest, the jump's 0.5 L and the arms' 0.7 L.</summary>
         public const float ClimbReachFactor = 1.2f;
 
         /// <summary>The most a climb reaches, 1.7 m: 1.2 times the largest hip height the sliders give (1.404 m), rounded up. It binds for no slider shape; it is a guard, and bounds the lengths the probe uses.</summary>

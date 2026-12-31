@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The <c>OBJECT_*</c> constants of <c>llGetObjectDetails</c> that handoff brief 105 batch S1-2 adds (the account level, the animated count and slots, the creation and rez time, the group tag,
+    /// The <c>OBJECT_*</c> constants of <c>llGetObjectDetails</c> (the account level, the animated count and slots, the creation and rez time, the group tag,
     /// the link number, mass, material, omega, the permissions (and the combined ones), the prim count, scale, sit count, temp-attached flag, text, text alpha, text colour, the total inventory
     /// count and the volume detect flag) and <c>OBJECT_UNKNOWN_DETAIL</c>, through the real compiler and VM on the three-prim kit (the script runs in the root, link 1) and on avatars.
     /// </summary>

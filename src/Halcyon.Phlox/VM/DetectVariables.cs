@@ -262,10 +262,22 @@ namespace Halcyon.Phlox.VM
         public string BotID;
 
         /// <summary>
-        /// The key of the object or avatar that rezzed the detected object, as text, read when the event was posted (<c>llDetectedRezzer</c>, handoff brief 105 batch S1-4). Null when there is none or
+        /// The key of the object or avatar that rezzed the detected object, as text, read when the event was posted (<c>llDetectedRezzer</c>). Null when there is none or
         /// the thing detected is an avatar, which is not written, so a script state written before this member reads the same. A reader that does not know the member skips it.
         /// </summary>
         [ProtoMember(27)]
         public string Rezzer;
+
+        /// <summary>The amount of damage of a damage event, as <c>llDetectedDamage</c> answers it (members 28 to 30).</summary>
+        [ProtoMember(28)]
+        public float DamageAmount;
+
+        /// <summary>The type of damage of a damage event.</summary>
+        [ProtoMember(29)]
+        public int DamageType;
+
+        /// <summary>The amount before any script changed it.</summary>
+        [ProtoMember(30)]
+        public float DamageOriginal;
     }
 }

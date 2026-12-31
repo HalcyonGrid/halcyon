@@ -63,14 +63,15 @@ namespace Halcyon.Testing
 
         public LibreMetaverse.UUID SessionId { get; set; }
 
-        public LibreMetaverse.UUID SecureSessionId
-        {
-            get { return LibreMetaverse.UUID.Zero; }
-        }
+        /// <summary>The secure session id (zero unless a test sets one).</summary>
+        public LibreMetaverse.UUID SecureSessionId { get; set; }
+
+        /// <summary>The group the client has active; none unless a test sets one.</summary>
+        public LibreMetaverse.UUID ActiveGroupIdOverride { get; set; }
 
         public LibreMetaverse.UUID ActiveGroupId
         {
-            get { return LibreMetaverse.UUID.Zero; }
+            get { return ActiveGroupIdOverride; }
         }
 
         public string ActiveGroupName
@@ -100,8 +101,12 @@ namespace Halcyon.Testing
         /// <summary>The groups this client is in; null (the default) means every group.</summary>
         public System.Collections.Generic.HashSet<LibreMetaverse.UUID> MemberOfGroups { get; set; }
 
+        /// <summary>How many times the region asked this client whether it is in a group (the sound rule asks for a speaker, at most once for each distinct group of a sound).</summary>
+        public int IsGroupMemberCalls;
+
         public bool IsGroupMember(LibreMetaverse.UUID GroupID)
         {
+            System.Threading.Interlocked.Increment(ref IsGroupMemberCalls);
             return MemberOfGroups == null || MemberOfGroups.Contains(GroupID);
         }
 
@@ -144,22 +149,23 @@ namespace Halcyon.Testing
             set {  }
         }
 
+        private bool m_debugCrossings;
         public bool DebugCrossings
         {
-            get { return false; }
-            set { }
+            get { return m_debugCrossings; }
+            set { m_debugCrossings = value; }
         }
 
+        private uint m_neighborsRange = 2;
         public uint NeighborsRange
         {
-            get { return 2; }
-            set { }
+            get { return m_neighborsRange; }
+            set { m_neighborsRange = value; }
         }
 
         public uint CircuitCode { get; set; }
 
 #pragma warning disable 0067 // disable "X is never used"
-        public event Action<int> OnSetThrottles;
 
 
         public event ImprovedInstantMessage OnInstantMessage;
@@ -197,6 +203,10 @@ namespace Halcyon.Testing
 
         public event StopAnim OnStopAnim;
 
+        public event RevokePermissions OnRevokePermissions;
+
+        public void RaiseRevokePermissions(UUID target, uint permissions) { OnRevokePermissions?.Invoke(this, target, permissions); }
+
         public event LinkObjects OnLinkObjects;
 
         public event DelinkObjects OnDelinkObjects;
@@ -224,6 +234,12 @@ namespace Halcyon.Testing
         public event GenericCall2 OnCompleteMovementToRegion;
 
         public event UpdateAgent OnAgentUpdate;
+
+        public event GameControlData OnGameControlData;
+
+        /// <summary>Raises what the viewer's GameControlData message would, as the client stack decodes it (a test of the game-control module).</summary>
+        public void RaiseGameControlData(GameControlState state) { OnGameControlData?.Invoke(this, state); }
+
         public event AgentFOV OnAgentFOV;
         public event AgentHeightWidth OnAgentHeightWidth;
 
@@ -585,8 +601,19 @@ namespace Halcyon.Testing
             
         }
 
+        private int m_closed;
+        /// <summary>How many times <see cref="Close"/> was called.</summary>
+        public int ClosedCount { get { return System.Threading.Volatile.Read(ref m_closed); } }
+
+        /// <summary>Raises OnCompleteMovementToRegion as the viewer's <c>CompleteAgentMovement</c> does.</summary>
+        public void RaiseCompleteMovement()
+        {
+            OnCompleteMovementToRegion?.Invoke();
+        }
+
         public void Close()
         {
+            System.Threading.Interlocked.Increment(ref m_closed);
             var connClosed = this.OnConnectionClosed;
             if (connClosed != null)
             {
@@ -594,9 +621,22 @@ namespace Halcyon.Testing
             }
         }
 
+        private string m_kickedWith;
+        /// <summary>The message of the last <see cref="Kick"/> (null before one).</summary>
+        public string KickedWith { get { return System.Threading.Volatile.Read(ref m_kickedWith); } }
+
         public void Kick(string message)
         {
-            
+            System.Threading.Volatile.Write(ref m_kickedWith, message);
+        }
+
+        private string m_kickedEvenIfChild;
+        /// <summary>The message of the last <see cref="KickEvenIfChild"/> (null before one).</summary>
+        public string KickedEvenIfChildWith { get { return System.Threading.Volatile.Read(ref m_kickedEvenIfChild); } }
+
+        public void KickEvenIfChild(string message)
+        {
+            System.Threading.Volatile.Write(ref m_kickedEvenIfChild, message);
         }
 
         public void Start()
@@ -609,9 +649,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The owner of every appearance this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.UUID> AppearancesSent = new System.Collections.Generic.List<LibreMetaverse.UUID>();
+
         public void SendAppearance(AvatarAppearance app, Vector3 hover)
         {
-            
+            lock (AppearancesSent)
+                AppearancesSent.Add(app.Owner);
         }
 
         public void SendStartPingCheck(byte seq)
@@ -619,29 +663,88 @@ namespace Halcyon.Testing
 
         }
 
+        private int m_killsSent;
+        /// <summary>How many kills of one object were sent to this viewer (<see cref="SendKillObject"/>).</summary>
+        public int KillsSent { get { return System.Threading.Volatile.Read(ref m_killsSent); } }
+
         public void SendKillObject(ulong regionHandle, uint localID)
         {
-
+            System.Threading.Interlocked.Increment(ref m_killsSent);
+            RecordKill(true, new[] { localID });
         }
 
         public void SendKillObjects(ulong regionHandle, uint[] localIDs)
         {
-
+            RecordKill(true, localIDs);
         }
 
         public void SendNonPermanentKillObject(ulong regionHandle, uint localID)
         {
-
+            RecordKill(false, new[] { localID });
         }
 
         public void SendNonPermanentKillObjects(ulong regionHandle, uint[] localIDs)
         {
-
+            RecordKill(false, localIDs);
         }
+
+        /// <summary>One thing the viewer was sent that is about an object or an avatar, in the order it was sent (ADR 0049 point 4): what, the local id and, for a terse update, the position.</summary>
+        public readonly struct WireEvent
+        {
+            public WireEvent(string kind, uint localId, LibreMetaverse.Vector3 position)
+            {
+                Kind = kind;
+                LocalId = localId;
+                Position = position;
+            }
+
+            /// <summary><c>AvatarData</c>, <c>AvatarTerse</c>, <c>Kill</c> (one that is not permanent), <c>KillPermanent</c>, <c>PrimFull</c> or <c>PrimTerse</c>.</summary>
+            public string Kind { get; }
+            public uint LocalId { get; }
+            public LibreMetaverse.Vector3 Position { get; }
+
+            public override string ToString()
+            {
+                return Kind + " " + LocalId;
+            }
+        }
+
+        /// <summary>Everything this viewer was sent about an avatar or a prim, oldest first: the order is what the transitions of ADR 0049 point 4 are tested on.</summary>
+        public readonly System.Collections.Generic.List<WireEvent> Wire = new System.Collections.Generic.List<WireEvent>();
+
+        /// <summary>The local ids of every kill this viewer was sent, in order, one list for each message; true for a permanent one.</summary>
+        public readonly System.Collections.Generic.List<(bool Permanent, uint[] LocalIds)> KillMessages = new System.Collections.Generic.List<(bool, uint[])>();
+
+        private static uint LocalIdOf(object part)
+        {
+            return part is Halcyon.Region.Framework.Scenes.SceneObjectPart sop ? sop.LocalId : 0u;
+        }
+
+        private void RecordKill(bool permanent, uint[] localIds)
+        {
+            lock (Wire)
+            {
+                KillMessages.Add((permanent, (uint[])localIds.Clone()));
+                foreach (uint id in localIds)
+                    Wire.Add(new WireEvent(permanent ? "KillPermanent" : "Kill", id, LibreMetaverse.Vector3.Zero));
+            }
+        }
+
+        /// <summary>The events of the wire about one local id, oldest first.</summary>
+        public System.Collections.Generic.List<WireEvent> WireOf(params uint[] localIds)
+        {
+            lock (Wire)
+                return Wire.FindAll(e => System.Array.IndexOf(localIds, e.LocalId) >= 0);
+        }
+
+        /// <summary>Every animation set this client was sent about an avatar: the avatar, the animation ids (the default one first) and the objects they came from.</summary>
+        public readonly System.Collections.Generic.List<(LibreMetaverse.UUID Avatar, LibreMetaverse.UUID[] Animations, LibreMetaverse.UUID[] Objects)> AnimationsSent
+            = new System.Collections.Generic.List<(LibreMetaverse.UUID, LibreMetaverse.UUID[], LibreMetaverse.UUID[])>();
 
         public void SendAnimations(LibreMetaverse.UUID[] animID, int[] seqs, LibreMetaverse.UUID sourceAgentId, LibreMetaverse.UUID[] objectIDs)
         {
-            
+            lock (AnimationsSent)
+                AnimationsSent.Add((sourceAgentId, animID == null ? null : (LibreMetaverse.UUID[])animID.Clone(), objectIDs == null ? null : (LibreMetaverse.UUID[])objectIDs.Clone()));
         }
 
         /// <summary>Every ObjectAnimation this client was sent: the prim and the whole list of animation ids.</summary>
@@ -673,7 +776,7 @@ namespace Halcyon.Testing
                 RegionHandshakes.Add(args);
         }
 
-        /// <summary>The viewer's <c>texturedetail</c> estate message, as the client stack hands it on (handoff brief 61): the parsed entries, one event.</summary>
+        /// <summary>The viewer's <c>texturedetail</c> estate message, as the client stack hands it on: the parsed entries, one event.</summary>
         public void RaiseTerrainDetailTextures(IReadOnlyList<KeyValuePair<int, LibreMetaverse.UUID>> entries)
         {
             OnSetEstateTerrainDetailTextures?.Invoke(this, entries);
@@ -735,9 +838,13 @@ namespace Halcyon.Testing
             
         }
 
+        private int m_movedIntoRegion;
+        /// <summary>How many times the viewer was told it is in the region (<c>AgentMovementComplete</c>).</summary>
+        public int MovedIntoRegion { get { return System.Threading.Volatile.Read(ref m_movedIntoRegion); } }
+
         public void MoveAgentIntoRegion(RegionInfo regInfo, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 look)
         {
-            
+            System.Threading.Interlocked.Increment(ref m_movedIntoRegion);
         }
 
         public void InformClientOfNeighbour(ulong neighbourHandle, System.Net.IPEndPoint neighbourExternalEndPoint)
@@ -770,25 +877,45 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The destination of each local teleport sent, in order.</summary>
+        public List<(LibreMetaverse.Vector3 Position, LibreMetaverse.Vector3 LookAt, uint Flags)> LocalTeleports { get; } = new List<(LibreMetaverse.Vector3, LibreMetaverse.Vector3, uint)>();
+
         public void SendLocalTeleport(LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 lookAt, uint flags)
         {
-            
+            LocalTeleports.Add((position, lookAt, flags));
         }
+
+        /// <summary>The reason of each teleport failure sent, in order.</summary>
+        public List<string> TeleportFailures { get; } = new List<string>();
 
         public void SendTeleportFailed(string reason)
         {
-            
+            TeleportFailures.Add(reason);
         }
+
+        private int m_teleportLocationStarts;
+        /// <summary>How many times the viewer was told a teleport starts (<see cref="SendTeleportLocationStart"/>).</summary>
+        public int TeleportLocationStarts { get { return System.Threading.Volatile.Read(ref m_teleportLocationStarts); } }
 
         public void SendTeleportLocationStart()
         {
-            
+            System.Threading.Interlocked.Increment(ref m_teleportLocationStarts);
         }
 
 
         public void SendPayPrice(LibreMetaverse.UUID objectID, int[] payPrice)
         {
             
+        }
+
+        /// <summary>Every full avatar update this client was sent: the avatar, its local id and its parent's.</summary>
+        public List<(LibreMetaverse.UUID Avatar, uint LocalId, uint ParentId)> AvatarDataSent { get; } = new List<(LibreMetaverse.UUID, uint, uint)>();
+
+        /// <summary>How many full updates of <paramref name="avatar"/> this client was sent.</summary>
+        public int AvatarDataSentOf(LibreMetaverse.UUID avatar)
+        {
+            lock (AvatarDataSent)
+                return AvatarDataSent.FindAll(a => a.Avatar == avatar).Count;
         }
 
         /// <summary>The rotation of the last full avatar update this client was sent (identity before any).</summary>
@@ -802,16 +929,43 @@ namespace Halcyon.Testing
             LibreMetaverse.Vector3 velocity, bool immediate)
         {
             LastAvatarDataRotation = rotation;
+            lock (Wire)
+            {
+                lock (AvatarDataSent)
+                    AvatarDataSent.Add((avatarID, avatarLocalID, parentID));
+                Wire.Add(new WireEvent("AvatarData", avatarLocalID, Pos));
+            }
         }
 
         public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 acceleration, LibreMetaverse.Quaternion rotation, LibreMetaverse.UUID agentid, LibreMetaverse.Vector4 collisionPlane)
         {
             LastAvatarTerseRotation = rotation;
+            System.Threading.Interlocked.Increment(ref m_avatarTerseUpdates);
+            lock (Wire)
+            {
+                lock (AvatarTersesSent)
+                    AvatarTersesSent.Add((agentid, localID, position));
+                Wire.Add(new WireEvent("AvatarTerse", localID, position));
+            }
         }
+
+        /// <summary>Every terse update of an avatar this client was sent: the avatar, its local id and the position, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<(LibreMetaverse.UUID Avatar, uint LocalId, LibreMetaverse.Vector3 Position)> AvatarTersesSent
+            = new System.Collections.Generic.List<(LibreMetaverse.UUID, uint, LibreMetaverse.Vector3)>();
+
+        private int m_avatarTerseUpdates;
+
+        /// <summary>How many terse updates of an avatar this client was sent.</summary>
+        public int AvatarTerseUpdatesSent { get { return System.Threading.Volatile.Read(ref m_avatarTerseUpdates); } }
+
+        /// <summary>Every coarse location list this client was sent: the avatars and their positions (copies), oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<(LibreMetaverse.UUID[] Users, LibreMetaverse.Vector3[] Locations)> CoarseLocationsSent
+            = new System.Collections.Generic.List<(LibreMetaverse.UUID[], LibreMetaverse.Vector3[])>();
 
         public void SendCoarseLocationUpdate(List<LibreMetaverse.UUID> users, List<LibreMetaverse.Vector3> CoarseLocations)
         {
-            
+            lock (CoarseLocationsSent)
+                CoarseLocationsSent.Add((users.ToArray(), CoarseLocations.ToArray()));
         }
 
         public void AttachObject(uint localID, LibreMetaverse.Quaternion rotation, byte attachPoint, LibreMetaverse.UUID ownerID)
@@ -827,20 +981,45 @@ namespace Halcyon.Testing
         /// <summary>Every prim this client was sent a full update for (the part, as the scene gave it).</summary>
         public readonly System.Collections.Generic.List<object> PrimitivesSent = new System.Collections.Generic.List<object>();
 
+        /// <summary>The update flags each prim of <see cref="PrimitivesSent"/> was sent with (the part, as the scene gave it, and the flags): a prim sent "without its sound" carries <c>PrimUpdateFlags.WithoutSound</c>.</summary>
+        public readonly System.Collections.Generic.List<(object Part, PrimUpdateFlags Flags)> PrimitiveUpdateFlags = new System.Collections.Generic.List<(object, PrimUpdateFlags)>();
+
         public void SendPrimitiveToClient(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos, PrimUpdateFlags updateFlags)
         {
-            lock (PrimitivesSent)
-                PrimitivesSent.Add(sop);
+            lock (Wire)
+            {
+                lock (PrimitivesSent)
+                    PrimitivesSent.Add(sop);
+                lock (PrimitiveUpdateFlags)
+                    PrimitiveUpdateFlags.Add((sop, updateFlags));
+                Wire.Add(new WireEvent("PrimFull", LocalIdOf(sop), lpos));
+            }
         }
+
+        /// <summary>Every prim this client was sent a full update for at once, without the queue (the part, as the scene gave it).</summary>
+        public readonly System.Collections.Generic.List<object> PrimitivesSentImmediately = new System.Collections.Generic.List<object>();
 
         public void SendPrimitiveToClientImmediate(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos)
         {
-            
+            lock (Wire)
+            {
+                lock (PrimitivesSentImmediately)
+                    PrimitivesSentImmediately.Add(sop);
+                Wire.Add(new WireEvent("PrimFull", LocalIdOf(sop), lpos));
+            }
         }
+
+        /// <summary>Every prim this client was sent a terse update for (the part, as the scene gave it).</summary>
+        public readonly System.Collections.Generic.List<object> PrimTersesSent = new System.Collections.Generic.List<object>();
 
         public void SendPrimTerseUpdate(object sop)
         {
-            
+            lock (Wire)
+            {
+                lock (PrimTersesSent)
+                    PrimTersesSent.Add(sop);
+                Wire.Add(new WireEvent("PrimTerse", LocalIdOf(sop), LibreMetaverse.Vector3.Zero));
+            }
         }
 
         public void SendInventoryFolderDetails(LibreMetaverse.UUID ownerID, InventoryFolderBase folder, List<InventoryItemBase> items, List<InventoryFolderBase> folders, bool fetchFolders, bool fetchItems)
@@ -867,8 +1046,12 @@ namespace Halcyon.Testing
         /// <summary>When set, <see cref="SendInventoryItemCreateUpdate"/> throws it (tests: a viewer send that fails after the item was stored).</summary>
         public System.Exception SendInventoryItemCreateUpdateFailure { get; set; }
 
+        /// <summary>When set, <see cref="SendInventoryItemCreateUpdate"/> calls it first (tests: act in the window between an item being stored for this avatar and whatever the region does next).</summary>
+        public System.Action<InventoryItemBase> SendInventoryItemCreateUpdateHook { get; set; }
+
         public void SendInventoryItemCreateUpdate(InventoryItemBase Item, uint callbackId)
         {
+            SendInventoryItemCreateUpdateHook?.Invoke(Item);
             if (SendInventoryItemCreateUpdateFailure != null)
                 throw SendInventoryItemCreateUpdateFailure;
             InventoryItemUpdates.Add(Item);
@@ -930,9 +1113,21 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The sounds the region told this client to load ahead, in order (the object, the sound).</summary>
+        public List<(LibreMetaverse.UUID ObjectId, LibreMetaverse.UUID SoundId)> PreloadedSounds { get; } = new List<(LibreMetaverse.UUID, LibreMetaverse.UUID)>();
+
         public void SendPreLoadSound(LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID soundID)
         {
-            
+            PreloadedSounds.Add((objectID, soundID));
+        }
+
+        /// <summary>The owner and object ids the region put on a triggered sound it sent this client, in order.</summary>
+        public List<(LibreMetaverse.UUID Owner, LibreMetaverse.UUID Object)> TriggeredSoundSpeakers { get; } = new List<(LibreMetaverse.UUID, LibreMetaverse.UUID)>();
+
+        /// <summary>What the viewer does when its resident plays a gesture's sound, a sound from inventory or takes a snapshot: it sends a sound trigger with ids the region does not trust.</summary>
+        public void RaiseSoundTrigger(LibreMetaverse.UUID soundId, LibreMetaverse.UUID owner, LibreMetaverse.UUID obj, LibreMetaverse.UUID parent, float gain, LibreMetaverse.Vector3 position, ulong handle)
+        {
+            OnSoundTrigger?.Invoke(soundId, owner, obj, parent, gain, position, handle);
         }
 
         /// <summary>The attached sounds the region sent this client, in order.</summary>
@@ -952,6 +1147,7 @@ namespace Halcyon.Testing
         public void SendTriggeredSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID parentID, ulong handle, LibreMetaverse.Vector3 position, float gain)
         {
             TriggeredSounds.Add((soundID, objectID, parentID, position, gain));
+            TriggeredSoundSpeakers.Add((ownerID, objectID));
         }
 
         public void SendAttachedSoundGainChange(LibreMetaverse.UUID objectID, float gain)
@@ -1005,9 +1201,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every viewer effect this client was sent: the blocks of each message, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[]> ViewerEffectsSent = new System.Collections.Generic.List<LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[]>();
+
         public void SendViewerEffect(LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[] effectBlocks)
         {
-            
+            lock (ViewerEffectsSent)
+                ViewerEffectsSent.Add(effectBlocks);
         }
 
         public void SendViewerTime(int phase)
@@ -1044,9 +1244,17 @@ namespace Halcyon.Testing
             OnScriptAnswer?.Invoke(this, taskID, itemID, answer);
         }
 
+        /// <summary>The health values this viewer was sent in <c>HealthMessage</c>, in order.</summary>
+        public List<float> HealthsSent { get; } = new List<float>();
+
+        /// <summary>Run for each health message, with its value (a test that notes when it came).</summary>
+        public System.Action<float> OnHealthSent { get; set; }
+
         public void SendHealth(float health)
         {
-            
+            lock (HealthsSent)
+                HealthsSent.Add(health);
+            OnHealthSent?.Invoke(health);
         }
 
         public void SendEstateUUIDList(LibreMetaverse.UUID invoice, int whichList, LibreMetaverse.UUID[] UUIDList, uint estateID)
@@ -1074,14 +1282,21 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The parcel properties the viewer was sent: the request result (a parcel's entry refusal for a ban line, 0 for the parcel the avatar is on) and the parcel.</summary>
+        public readonly List<(int RequestResult, LandData Parcel)> LandPropertiesSent = new List<(int, LandData)>();
+
         public void SendLandProperties(int sequence_id, bool snap_selection, int request_result, LandData landData, float simObjectBonusFactor, int parcelObjectCapacity, int simObjectCapacity, uint regionFlags)
         {
-            
+            lock (LandPropertiesSent)
+                LandPropertiesSent.Add((request_result, landData));
         }
 
-        public void SendLandAccessListData(List<LibreMetaverse.UUID> avatars, uint accessFlag, int localLandID)
+        /// <summary>What the viewer was sent of a parcel's pass and ban lists: the kind (1 pass, 2 ban) and the entries, one call each.</summary>
+        public readonly List<KeyValuePair<uint, List<LibreMetaverse.ParcelAccessEntry>>> SentLandAccessLists = new List<KeyValuePair<uint, List<LibreMetaverse.ParcelAccessEntry>>>();
+
+        public void SendLandAccessListData(List<LibreMetaverse.ParcelAccessEntry> entries, uint accessFlag, int localLandID)
         {
-            
+            SentLandAccessLists.Add(new KeyValuePair<uint, List<LibreMetaverse.ParcelAccessEntry>>(accessFlag, new List<LibreMetaverse.ParcelAccessEntry>(entries)));
         }
 
         public void SendForceClientSelectObjects(List<uint> objectIDs)
@@ -1152,19 +1367,31 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every statistics message this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<SimStats> SimStatsSent = new System.Collections.Generic.List<SimStats>();
+
         public void SendSimStats(SimStats stats)
         {
-            
+            lock (SimStatsSent)
+                SimStatsSent.Add(stats);
         }
+
+        /// <summary>The object of every family property reply this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.UUID> ObjectFamiliesSent = new System.Collections.Generic.List<LibreMetaverse.UUID>();
 
         public void SendObjectPropertiesFamilyData(uint RequestFlags, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerID, LibreMetaverse.UUID GroupID, uint BaseMask, uint OwnerMask, uint GroupMask, uint EveryoneMask, uint NextOwnerMask, int OwnershipCost, byte SaleType, int SalePrice, uint Category, LibreMetaverse.UUID LastOwnerID, string ObjectName, string Description)
         {
-            
+            lock (ObjectFamiliesSent)
+                ObjectFamiliesSent.Add(ObjectUUID);
         }
+
+        /// <summary>The object of every property reply this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.UUID> ObjectPropertiesSent = new System.Collections.Generic.List<LibreMetaverse.UUID>();
 
         public void SendObjectPropertiesReply(LibreMetaverse.UUID ItemID, ulong CreationDate, LibreMetaverse.UUID CreatorUUID, LibreMetaverse.UUID FolderUUID, LibreMetaverse.UUID FromTaskUUID, LibreMetaverse.UUID GroupUUID, short InventorySerial, LibreMetaverse.UUID LastOwnerUUID, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerUUID, string TouchTitle, byte[] TextureID, string SitTitle, string ItemName, string ItemDescription, uint OwnerMask, uint NextOwnerMask, uint GroupMask, uint EveryoneMask, uint BaseMask, uint FoldedOwnerMask, uint FoldedNextOwnerMask, byte saleType, int salePrice)
         {
-            
+            lock (ObjectPropertiesSent)
+                ObjectPropertiesSent.Add(ObjectUUID);
         }
 
         public void SendAgentOffline(LibreMetaverse.UUID[] agentIDs)
@@ -1249,9 +1476,13 @@ namespace Halcyon.Testing
         public event ViewerEffectEventHandler OnViewerEffect;
 #pragma warning restore CS0067
 
-#pragma warning disable CS0067 // Part of IClientAPI; the mock never raises it.
         public event Action<IClientAPI> OnLogout;
-#pragma warning restore CS0067
+
+        /// <summary>The viewer's <c>LogoutRequest</c>: what the client stack raises for a deliberate logout.</summary>
+        public void RaiseLogout()
+        {
+            OnLogout?.Invoke(this);
+        }
 
         public event Action<IClientAPI> OnConnectionClosed;
 
@@ -1349,9 +1580,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every map item reply this client was sent: the items of each, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<mapItemReply[]> MapItemsSent = new System.Collections.Generic.List<mapItemReply[]>();
+
         public void SendMapItemReply(mapItemReply[] replies, uint mapitemtype, uint flags)
         {
-            
+            lock (MapItemsSent)
+                MapItemsSent.Add(replies);
         }
 
         /// <summary>Every avatar's groups sent to this client: the groups module's update of what a member holds.</summary>
@@ -1477,9 +1712,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every freeze or unfreeze the client was given: the flags (bit 0 set is an unfreeze), who and their name.</summary>
+        public System.Collections.Generic.List<(uint Flags, LibreMetaverse.UUID Who, string Name)> Freezes { get; } = new System.Collections.Generic.List<(uint, LibreMetaverse.UUID, string)>();
+
         public void FreezeMe(uint flags, LibreMetaverse.UUID whoKey, string who)
         {
-            
+            lock (Freezes)
+                Freezes.Add((flags, whoKey, who));
         }
 
         public void SendAbortXfer(ulong id, int result)
@@ -1497,9 +1736,12 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>What the viewer's telehub window was told, in order (the spawn points are copied).</summary>
+        public List<(LibreMetaverse.Vector3 Position, LibreMetaverse.Quaternion Rotation, List<LibreMetaverse.Vector3> SpawnPoints, LibreMetaverse.UUID ObjectId, string Name)> TelehubInfos { get; } = new List<(LibreMetaverse.Vector3, LibreMetaverse.Quaternion, List<LibreMetaverse.Vector3>, LibreMetaverse.UUID, string)>();
+
         public void SendTelehubInfo(LibreMetaverse.Vector3 TelehubPos, LibreMetaverse.Quaternion TelehubRot, List<LibreMetaverse.Vector3> SpawnPoint, LibreMetaverse.UUID ObjectID, string nameT)
         {
-            
+            TelehubInfos.Add((TelehubPos, TelehubRot, new List<LibreMetaverse.Vector3>(SpawnPoint), ObjectID, nameT));
         }
 
         public virtual void HandleWithInventoryWriteThread(Action toHandle)

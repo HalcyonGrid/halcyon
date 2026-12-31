@@ -20,7 +20,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The instant-message bridge against a real region (brief 41 stage 2 item 4): headless viewers (LibreMetaverse clients) log in to a real region whose <c>OfflineMessageURL</c> is the
+    /// The instant-message bridge against a real region: headless viewers (LibreMetaverse clients) log in to a real region whose <c>OfflineMessageURL</c> is the
     /// bridge (through a round-robin proxy that stands for a balancer in front of <b>two</b> bridge processes, both connected to the one ejabberd container as the same component), the
     /// bridge has no offline upstream (<c>none</c>: the bridge and the built-in offline message service are exclusive, so the world's own service is not used), and a scripted phone logs in to ejabberd. In order: the
     /// pairing (a viewer IMs the service avatar <c>phone</c>, the reply IM carries the link, the invite is redeemed without a phone, the link goes active, the viewer is told); an IM from an
@@ -35,7 +35,7 @@ namespace Halcyon.IntegrationTests.Viewer
     {
         private const string Domain = "im.test";
         private const string Component = "avatars.im.test";
-        private const string EjabberdImage = "ghcr.io/processone/ejabberd@sha256:ec5cf7bc85627fd9bde47309a34600d6c16895e9808807ec9ff57426f2508115";
+        private const string EjabberdImage = "ghcr.io/processone/ejabberd@sha256:1842577c33c8088ea15a2a7f940a7b8ffcfb09a4d1c0e713caf03df663f3b069";
         private const string ComponentSecret = "viewer-test-xmpp-component-secret";
         private const string InvitesPassword = "viewer-test-xmpp-invites-password";
         private const string OfflineSecret = "viewer-test-offline-hook-secret-0123456789";

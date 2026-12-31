@@ -68,6 +68,7 @@ using log4net;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Avatar.Combat;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes.Scripting;
 using Halcyon.Physics.Manager;
@@ -94,6 +95,7 @@ namespace Halcyon.Region.Framework.Scenes
         TELEPORT = 512,             // CHANGED_TELEPORT
         REGION_START = 1024,        // CHANGED_REGION_START, CHANGED_REGION_RESTART
         MEDIA = 2048,               // CHANGED_MEDIA
+        RENDER_MATERIAL = 4096,     // CHANGED_RENDER_MATERIAL
         ANIMATION = 16384,          // CHANGED_ANIMATION
     }
 
@@ -153,7 +155,25 @@ namespace Halcyon.Region.Framework.Scenes
         // or the one above, or existing content will break.
         // If this bit is NOT set, ignore SitTargetActive
         // and use the legacy pos/rot != zero test.
-        SitTargetStateSaved = 2
+        SitTargetStateSaved = 2,
+
+        // The sit flags of the prim's sit target (ADR scripting/0008 point 8): each is Second Life's flag shifted left by eight, so that SIT_FLAG_SCRIPTED_ONLY (0x4) is 0x400.
+        // SitDenyUnsit is the INVERSE of SIT_FLAG_ALLOW_UNSIT (0x2), so that the clear bit of every existing prim means "standing is allowed". A region of 10.0.x does not
+        // define these bits and keeps them: the whole number is stored in the prims table, the Thoosa part snapshot and the object XML.
+        SitDenyUnsit = 0x200,
+        SitScriptedOnly = 0x400,
+        SitNoCollide = 0x1000,
+        SitNoDamage = 0x2000,
+
+        // The three rez flags that act on collisions (ADR scripting/0010 point 17), kept on the root prim: REZ_FLAG_DIE_ON_COLLIDE (8), REZ_FLAG_NO_COLLIDE_OWNER (0x20) and REZ_FLAG_NO_COLLIDE_FAMILY (0x40) as
+        // the next bits after the ones above. A region of 10.0.x keeps a bit it does not define, as it keeps the sit flags.
+        DieOnCollide = 0x10000,
+        NoCollideOwner = 0x20000,
+        NoCollideFamily = 0x40000,
+
+        // A3 as kept after its review (ADR scripting/0010, the notes after the review): set on the root of an object rezzed, dropped or copied where damage is off at the object or at whoever made it. While it is set no prim of the
+        // object has a damage: every setter does nothing and a damage that is stored is not delivered. A region of 10.0.x keeps the bit as it keeps the others.
+        DamageBarred = 0x80000
     }
     #endregion Enumerations
 
@@ -891,6 +911,110 @@ namespace Halcyon.Region.Framework.Scenes
 
         public bool ShouldSerializeImportedPhysicsShapeType() { return false; }
 
+        // Damage and health (ADR scripting/0010 points 4 and 17). Each is 0 on a new prim, which is "does nothing" and "has no health of its own"; a value of 0 is not stored.
+        private float m_damage;
+        private int m_damageType;
+        private float m_health;
+
+        /// <summary>What a hit by this prim takes off, in -100 to 100 (negative heals); a value out of range is cut to it and one that is not a number is 0.</summary>
+        [XmlIgnore]
+        public float Damage
+        {
+            get { return m_damage; }
+            set
+            {
+                float clamped = ClampDamage(value);
+                if (clamped != 0f && DamageIsBarred)
+                    clamped = 0f;
+                if (clamped != m_damage && ParentGroup != null)
+                    ParentGroup.HasGroupChanged = true;
+                bool changesWhetherItHasDamage = (clamped != 0f) != (m_damage != 0f);
+                m_damage = clamped;
+                if (changesWhetherItHasDamage)
+                    RefreshCollisionSubscription();
+            }
+        }
+
+        /// <summary>
+        /// Whether damage is barred from this prim's object (Amendment A3 after its review): the root's <see cref="DamageBarred"/> bit is set. Every setter of damage (<c>llSetDamage</c>, <c>PRIM_DAMAGE</c>, <c>REZ_DAMAGE</c>)
+        /// ends in <see cref="Damage"/>, so one test here holds for all of them.
+        /// </summary>
+        internal bool DamageIsBarred
+        {
+            get
+            {
+                SceneObjectPart root = ParentGroup?.RootPart;
+                return (root ?? this).DamageBarred;
+            }
+        }
+
+        /// <summary>The type of the damage this prim does: <c>DAMAGE_TYPE_*</c>, or any integer a script sets (the type is a label).</summary>
+        [XmlIgnore]
+        public int DamageType
+        {
+            get { return m_damageType; }
+            set
+            {
+                if (value != m_damageType && ParentGroup != null)
+                    ParentGroup.HasGroupChanged = true;
+                m_damageType = value;
+            }
+        }
+
+        /// <summary>The prim's own health, any finite number; one that is not a number is 0.</summary>
+        [XmlIgnore]
+        public float Health
+        {
+            get { return m_health; }
+            set
+            {
+                float finite = float.IsFinite(value) ? value : 0f;
+                if (finite != m_health && ParentGroup != null)
+                    ParentGroup.HasGroupChanged = true;
+                m_health = finite;
+            }
+        }
+
+        /// <summary>The amount of a prim's damage: cut to -100 to 100, 0 for anything that is not a number.</summary>
+        public static float ClampDamage(float value)
+        {
+            return float.IsFinite(value) ? Math.Max(-100f, Math.Min(100f, value)) : 0f;
+        }
+
+        // The three are written as elements of the part only when they are not 0, so a prim without them is stored as it was and a reader of 10.0.x, which skips an element it does not know, loses nothing but them.
+        // They are strings, as ImportedPhysicsShapeType is, because XmlSerializer throws out of a number property that cannot take its text and the whole object would be lost for one odd element: text that is
+        // not a number reads as 0, an amount out of range is cut.
+        private static string NumberText(float value) { return value.ToString("R", System.Globalization.CultureInfo.InvariantCulture); }
+        private static float ReadFloat(string text)
+        {
+            return float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsed) && float.IsFinite(parsed) ? parsed : 0f;
+        }
+
+        [XmlElement("Damage")]
+        public string DamageText
+        {
+            get { return NumberText(m_damage); }
+            set { m_damage = ClampDamage(ReadFloat(value)); }
+        }
+
+        [XmlElement("DamageType")]
+        public string DamageTypeText
+        {
+            get { return m_damageType.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+            set { m_damageType = int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed) ? parsed : 0; }
+        }
+
+        [XmlElement("Health")]
+        public string HealthText
+        {
+            get { return NumberText(m_health); }
+            set { m_health = ReadFloat(value); }
+        }
+
+        public bool ShouldSerializeDamageText() { return m_damage != 0f; }
+        public bool ShouldSerializeDamageTypeText() { return m_damageType != 0; }
+        public bool ShouldSerializeHealthText() { return m_health != 0f; }
+
         public ulong RegionHandle
         {
             get { return m_regionHandle; }
@@ -1567,6 +1691,117 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>The sit flags LSL defines that a script can set: SIT_FLAG_ALLOW_UNSIT (0x2), SIT_FLAG_SCRIPTED_ONLY (0x4), SIT_FLAG_NO_COLLIDE (0x10) and SIT_FLAG_NO_DAMAGE (0x20). SIT_FLAG_SIT_TARGET (0x1) is read-only.</summary>
+        public const int SitFlagsSettable = 0x2 | 0x4 | 0x10 | 0x20;
+
+        private const ServerPrimFlags SitFlagBits = ServerPrimFlags.SitDenyUnsit | ServerPrimFlags.SitScriptedOnly | ServerPrimFlags.SitNoCollide | ServerPrimFlags.SitNoDamage;
+
+        /// <summary>
+        /// What the region database's <c>prims.ServerFlags</c> column holds for this prim: every bit but the two sit target bits. The four sit flag bits are stored, and so is a bit that a later 10.x minor
+        /// defines and this build does not know (it is read from the row with the others and written back, as Thoosa and the object XML keep it). The two sit target bits are not stored there: the
+        /// target's own columns say whether it is active, <see cref="PrepSitTargetFromStorage"/> derives the bits again on load, and a 10.0.x region would otherwise read them and revive a target that was removed.
+        /// </summary>
+        internal uint ServerFlagsForTheDatabase
+        {
+            get { return ServerFlags & ~(uint)(ServerPrimFlags.SitTargetActive | ServerPrimFlags.SitTargetStateSaved); }
+        }
+
+        /// <summary>
+        /// The prim's sit flags as LSL reads them, without SIT_FLAG_SIT_TARGET (0x1): the flags are kept whether or not the prim has a sit target, and apply when it has one (ADR scripting/0008). A prim with
+        /// none of the new bits set (every existing prim) allows standing: SIT_FLAG_ALLOW_UNSIT is the inverse of its stored bit.
+        /// </summary>
+        public int SitFlags
+        {
+            get
+            {
+                ServerPrimFlags bits = _serverFlags;
+                int flags = (int)(((uint)bits & (uint)(ServerPrimFlags.SitScriptedOnly | ServerPrimFlags.SitNoCollide | ServerPrimFlags.SitNoDamage)) >> 8);
+                if ((bits & ServerPrimFlags.SitDenyUnsit) == 0)
+                    flags |= 0x2;
+                return flags;
+            }
+        }
+
+        /// <summary>Replaces the sit flags. The sit target bit and every bit Second Life has not defined are ignored and never stored (forgiving input: a later flag starts clear on every prim).</summary>
+        public void SetSitFlags(int flags)
+        {
+            ServerPrimFlags bits = _serverFlags & ~SitFlagBits;
+            if ((flags & 0x2) == 0)
+                bits |= ServerPrimFlags.SitDenyUnsit;
+            bits |= (ServerPrimFlags)(((uint)(flags & (0x4 | 0x10 | 0x20))) << 8);
+            if (bits == _serverFlags)
+                return;
+
+            _serverFlags = bits;
+            if (ParentGroup != null)
+                ParentGroup.HasGroupChanged = true;
+        }
+
+        /// <summary>SIT_FLAG_SCRIPTED_ONLY: a viewer's sit and a bot's sit may not use this prim's sit target.</summary>
+        public bool SitScriptedOnly
+        {
+            get { return (_serverFlags & ServerPrimFlags.SitScriptedOnly) != 0; }
+        }
+
+        /// <summary>SIT_FLAG_NO_DAMAGE: an avatar seated on this prim's sit target takes no damage (ADR scripting/0010 Amendment A1).</summary>
+        public bool SitNoDamage
+        {
+            get { return (_serverFlags & ServerPrimFlags.SitNoDamage) != 0; }
+        }
+
+        /// <summary>REZ_FLAG_DIE_ON_COLLIDE: the object is deleted, by the region's frame, at its first collision of any kind (ADR scripting/0010 point 9). Kept on the root prim.</summary>
+        [XmlIgnore]
+        public bool DieOnCollide
+        {
+            get { return (_serverFlags & ServerPrimFlags.DieOnCollide) != 0; }
+            set { SetRezFlag(ServerPrimFlags.DieOnCollide, value); }
+        }
+
+        /// <summary>REZ_FLAG_NO_COLLIDE_OWNER: no collision event and no damage with the object's owner; the bodies still collide. Kept on the root prim.</summary>
+        [XmlIgnore]
+        public bool NoCollideOwner
+        {
+            get { return (_serverFlags & ServerPrimFlags.NoCollideOwner) != 0; }
+            set { SetRezFlag(ServerPrimFlags.NoCollideOwner, value); }
+        }
+
+        /// <summary>REZ_FLAG_NO_COLLIDE_FAMILY: no collision event and no damage with objects of the same rezzer, or the rezzer itself; the bodies still collide. Kept on the root prim.</summary>
+        [XmlIgnore]
+        public bool NoCollideFamily
+        {
+            get { return (_serverFlags & ServerPrimFlags.NoCollideFamily) != 0; }
+            set { SetRezFlag(ServerPrimFlags.NoCollideFamily, value); }
+        }
+
+        /// <summary>
+        /// A3 after its review (ADR scripting/0010, the notes after the review): damage is barred from this object for good, because it was rezzed, dropped or copied where damage is off at the object or at whoever made it. Set on the root
+        /// prim, which stores it with the other server flags. While it is set no prim of the object takes a damage (<see cref="Damage"/> does nothing) and a damage that is stored is not delivered.
+        /// </summary>
+        [XmlIgnore]
+        public bool DamageBarred
+        {
+            get { return (_serverFlags & ServerPrimFlags.DamageBarred) != 0; }
+            set { SetRezFlag(ServerPrimFlags.DamageBarred, value); }
+        }
+
+        private void SetRezFlag(ServerPrimFlags flag, bool on)
+        {
+            ServerPrimFlags bits = on ? _serverFlags | flag : _serverFlags & ~flag;
+            if (bits == _serverFlags)
+                return;
+
+            _serverFlags = bits;
+            if (ParentGroup != null)
+                ParentGroup.HasGroupChanged = true;
+            RefreshCollisionSubscription();
+        }
+
+        /// <summary>The inverse of SIT_FLAG_ALLOW_UNSIT: an avatar seated by a script on this prim's sit target cannot stand by its own viewer's request.</summary>
+        public bool SitDenyUnsit
+        {
+            get { return (_serverFlags & ServerPrimFlags.SitDenyUnsit) != 0; }
+        }
+
         #endregion
 
         //---------------
@@ -2156,10 +2391,15 @@ namespace Halcyon.Region.Framework.Scenes
 
             float gain = SoundLimits.Volume(volume);
 
+            // the volume of a loop of an attachment is told to the listeners who hear its wearer, and to no one else (ADR 0049 point 7)
+            AvatarSound rule = ParcelPrivacy.SoundOfPart(m_parentGroup.Scene, this, out bool avatarSound);
+            if (avatarSound && rule == null)
+                return;   // the wearer is not in the region
+
             List<ScenePresence> avatars = m_parentGroup.Scene.GetAvatars();
             foreach (ScenePresence avatar in avatars)
             {
-                if ((!avatar.IsDeleted) && (!avatar.IsInTransit))
+                if ((!avatar.IsDeleted) && (!avatar.IsInTransit) && (rule == null || rule.MayHear(avatar)))
                     avatar.ControllingClient.SendAttachedSoundGainChange(UUID, gain);
             }
         }
@@ -2712,6 +2952,27 @@ namespace Halcyon.Region.Framework.Scenes
                 ScheduleFullUpdate(PrimUpdateFlags.FindBest);   // the bit rides on the object update
         }
 
+        // VEHICLE_FLAG_BLOCK_INTERFERENCE: kept as VEHICLE_FLAG_CAMERA_DECOUPLED is (-1 until a script says, then 0 or 1), so an object with no physics body still answers.
+        private int m_vehicleBlockInterference = -1;
+
+        /// <summary>Whether this vehicle is not pushed (<c>llPushObject</c>) by an attachment worn by the avatar sitting on it: <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c>. Read on the root part.</summary>
+        public bool VehicleBlockInterference
+        {
+            get
+            {
+                int known = Volatile.Read(ref m_vehicleBlockInterference);
+                if (known >= 0)
+                    return known != 0;
+                JoltPrim physActor = PhysActor;
+                return physActor != null && physActor.VehicleBlockInterference;
+            }
+        }
+
+        private void SetVehicleBlockInterference(bool on)
+        {
+            Volatile.Write(ref m_vehicleBlockInterference, on ? 1 : 0);
+        }
+
         public Vector3 GetGeometricCenter()
         {
             JoltPrim physActor = PhysActor;
@@ -2763,6 +3024,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void GetProperties(IClientAPI client)
         {
+            if (!ParcelPrivacy.MaySeeAttachment(m_parentGroup, client))
+                return;   // answered as for an object that is not there (ADR 0049 point 2)
+
             ulong micros = 1000000UL * (uint)_creationDate;
 //            uint perms = ParentGroup.GetEffectivePermissions(false);    // folded ownermask of all prims
             // Permissions of an object match those of the root prim.
@@ -2951,6 +3215,24 @@ namespace Halcyon.Region.Framework.Scenes
         {
             CollisionEventUpdate update = (CollisionEventUpdate)e;
 
+            // A damage prim's touch is delivered by the region's frame and its scripts hear nothing of it; an object that dies on a collision is deleted by the frame too (ADR scripting/0010 point 9).
+            if (CollisionRules.Intercept(this, update))
+                return;
+
+            DispatchCollision(update);
+        }
+
+        /// <summary>
+        /// A collision an avatar hands on to its attachments, and to the objects registered for its collisions (a bot's controller): the scripts hear it, but it is the avatar's touch and not this object's, so it is
+        /// never a damage delivery and never kills an object that dies on a collision.
+        /// </summary>
+        internal void PhysicsCollisionForwarded(EventArgs e)
+        {
+            DispatchCollision((CollisionEventUpdate)e);
+        }
+
+        private void DispatchCollision(CollisionEventUpdate update)
+        {
             switch (update.Type)
             {
                 case CollisionEventUpdateType.CollisionBegan:
@@ -3203,6 +3485,10 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (obj != null)
                 {
+                    // NO_COLLIDE_OWNER and NO_COLLIDE_FAMILY: the touch is no collision for either side's scripts; the bodies still collide
+                    if (CollisionRules.KeepsApart(this, obj))
+                        return;
+
                     DetectedObject detobj = new DetectedObject();
                     detobj.keyUUID = obj.UUID;
                     detobj.nameStr = obj.Name;
@@ -3228,6 +3514,9 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (presence != null)
                 {
+                    if (CollisionRules.KeepsApart(this, presence))
+                        return;
+
                     DetectedObject detobj = new DetectedObject();
                     detobj.keyUUID = presence.UUID;
                     detobj.nameStr = presence.Firstname + " " + presence.Lastname;
@@ -3308,11 +3597,16 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
+            // the preload of an attachment's sound is told to the listeners who hear its wearer, and to no one else (ADR 0049 point 7)
+            AvatarSound rule = ParcelPrivacy.SoundOfPart(m_parentGroup.Scene, this, out bool avatarSound);
+            if (avatarSound && rule == null)
+                return;   // the wearer is not in the region
+
             List<ScenePresence> avatars = m_parentGroup.Scene.GetAvatars();
             foreach (ScenePresence avatar in avatars)
             {
                 // TODO: some filtering by distance of avatar
-                if ((!avatar.IsDeleted) && (!avatar.IsInTransit))
+                if ((!avatar.IsDeleted) && (!avatar.IsInTransit) && (rule == null || rule.MayHear(avatar)))
                     avatar.ControllingClient.SendPreLoadSound(objectID, objectID, soundID);
             }
         }
@@ -3552,6 +3846,8 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             if (m_parentGroup.InTransit)
                 return;
+            if (!ParcelPrivacy.MaySeeAttachment(m_parentGroup, remoteClient))
+                return;   // an attachment of an avatar the viewer may not see is not sent, by whichever route it comes (ADR 0049 point 2)
 
             clientFlags &= ~(uint) PrimFlags.CreateSelected;
             if ((uint)(_flags & PrimFlags.Scripted) != 0)
@@ -3574,11 +3870,26 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
             }
 
+            // an attachment's looping sound that the viewer may not hear is left out of the object update (ADR 0049 point 7); the bit is the scene's word to this viewer alone, and never in what a caller passes
+            updateFlags &= ~PrimUpdateFlags.WithoutSound;
+            if (Sound != UUID.Zero && ParcelPrivacy.WithholdsAttachmentSound(m_parentGroup, remoteClient))
+                updateFlags |= PrimUpdateFlags.WithoutSound;
+
             remoteClient.SendPrimitiveToClient(this, clientFlags, lPos, updateFlags);
         }
 
         public void SendFullUpdateToClientImmediate(IClientAPI remoteClient, Vector3 lPos, uint clientFlags)
         {
+            if (!ParcelPrivacy.MaySeeAttachment(m_parentGroup, remoteClient))
+                return;
+
+            if (Sound != UUID.Zero && ParcelPrivacy.WithholdsAttachmentSound(m_parentGroup, remoteClient))
+            {
+                // the message sent at once has no flag for the viewer's sound: this one goes the way of the queue, which has it (only an object that crosses is sent at once, and a worn one is not)
+                SendFullUpdateToClient(remoteClient, lPos, clientFlags, PrimUpdateFlags.FullUpdate);
+                return;
+            }
+
             clientFlags &= ~(uint)PrimFlags.CreateSelected;
             if ((uint)(_flags & PrimFlags.Scripted) != 0)
                 clientFlags |= (uint)PrimFlags.Scripted;
@@ -3898,7 +4209,10 @@ namespace Halcyon.Region.Framework.Scenes
         {
             // A vehicle type puts the vehicle's flags back to the type's own, which have no camera flag.
             if (m_parentGroup != null && this == m_parentGroup.RootPart)
+            {
                 SetVehicleCameraDecoupled(false);
+                SetVehicleBlockInterference(false);
+            }
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
@@ -3937,6 +4251,8 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.CameraDecoupled) != 0)
                 SetVehicleCameraDecoupled(true);
+            if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.BlockInterference) != 0)
+                SetVehicleBlockInterference(true);
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
@@ -3948,6 +4264,8 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.CameraDecoupled) != 0)
                 SetVehicleCameraDecoupled(false);
+            if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.BlockInterference) != 0)
+                SetVehicleBlockInterference(false);
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
@@ -4147,7 +4465,7 @@ namespace Halcyon.Region.Framework.Scenes
             _parentID = localID;
         }
 
-        public void SetScriptEvents(UUID scriptid, int events)
+        public void SetScriptEvents(UUID scriptid, long events)
         {
             // scriptEvents oldparts;
             lock (m_scriptEvents)
@@ -4769,15 +5087,34 @@ namespace Halcyon.Region.Framework.Scenes
         // The shape swap's lock for a part that is not in a scene (there is no service to share it with).
         private readonly object m_extraParamLock = new object();
 
+        /// <summary>
+        /// Makes this prim a reflection probe, or takes it off (what a script's <c>PRIM_REFLECTION_PROBE</c> does). It changes the shape under the lock <see cref="UpdateExtraParam"/> copies and swaps it under, so a
+        /// viewer's edit at the same moment is not lost, marks the object for the backup and sends the viewers the new extra parameters.
+        /// </summary>
+        public void SetReflectionProbe(bool enabled, float ambiance, float clipDistance, int flags)
+        {
+            lock (m_parentGroup?.Scene?.GltfMaterials?.ShapeLock ?? m_extraParamLock)
+            {
+                if (enabled)
+                    m_shape.SetReflectionProbe(ambiance, clipDistance, flags);
+                else
+                    m_shape.ClearReflectionProbe();
+            }
+
+            if (m_parentGroup != null)
+                m_parentGroup.HasGroupChanged = true;
+            ScheduleFullUpdate(PrimUpdateFlags.ExtraData);
+        }
+
         public void UpdateExtraParam(ushort type, bool inUse, byte[] data)
         {
-            // A face's PBR material is never taken from a client (the viewer does not send it; handoff brief 17, ADR 0042 point 1): it changes nothing, so nothing is
+            // A face's PBR material is never taken from a client (the viewer does not send it, ADR 0042 point 1): it changes nothing, so nothing is
             // copied, marked for backup or sent to viewers.
             if (type == PrimitiveBaseShape.RenderMaterialParamType)
                 return;
 
             // The shape is copied, the copy changed and the copy assigned; GltfMaterialService changes the shape in place under its own lock. One lock for both (from the copy to the assignment, nothing called out
-            // of the region under it), or a material or override applied between the copy and the assignment is reported applied and then lost (brief 17 review, finding 6).
+            // of the region under it), or a material or override applied between the copy and the assignment is reported applied and then lost.
             bool wasAnimated;
             lock (m_parentGroup?.Scene?.GltfMaterials?.ShapeLock ?? m_extraParamLock)
             {
@@ -4921,7 +5258,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The density, friction, restitution and gravity multiplier of the viewer's physics edit, applied to this prim alone, as the shape type is (the block describes the selected prim, brief 78;
+        /// The density, friction, restitution and gravity multiplier of the viewer's physics edit, applied to this prim alone, as the shape type is (the block describes the selected prim;
         /// decision 10 of ADR physics/0007: the panel sets all four, not the restitution only). The ranges and refusals are llSetPhysicsMaterial's: a density outside Material.MIN_DENSITY to
         /// MAX_DENSITY refuses the whole material change (the shape type, applied by the caller, stays), friction and gravity are brought into their ranges by the physics layer. A value equal to
         /// the prim's own is no change (the viewer sends back what the physics-data query showed it with every edit of the shape type, and a preset must not become a custom material by it).
@@ -4954,7 +5291,7 @@ namespace Halcyon.Region.Framework.Scenes
                     Density = block.Density,
                     GravityMultiplier = block.GravityMultiplier,
                     MaterialPreset = MaterialDesc.NO_PRESET
-                }, false, changes);   // this prim alone, as its shape type: the block describes the selected prim (brief 78)
+                }, false, changes);   // this prim alone, as its shape type: the block describes the selected prim
         }
 
         public void UpdatePrimFlags(bool UsePhysics, bool IsTemporary, bool IsPhantom, bool IsVD,
@@ -5121,6 +5458,38 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// Whether the region itself needs this prim's collision events (ADR scripting/0010 point 9), with or without a script that asked for them: the prim has damage to deliver, an <c>on_damage</c> or
+        /// <c>final_damage</c> handler (the object takes damage events), or the object dies on a collision (the flag is the root's).
+        /// </summary>
+        internal bool WantsDamageCollisions
+        {
+            get
+            {
+                if (m_damage != 0f || (AggregateScriptEvents & (ScriptEvents.on_damage | ScriptEvents.final_damage)) != 0)
+                    return true;
+
+                return (_serverFlags & ServerPrimFlags.DieOnCollide) != 0;
+            }
+        }
+
+        /// <summary>Subscribes the prim to collisions when something needs them, and unsubscribes it when nothing does: called when the damage or a rez flag changes after the prim has a body.</summary>
+        internal void RefreshCollisionSubscription()
+        {
+            if (m_parentGroup == null || m_parentGroup.IsDeleted)
+                return;
+
+            JoltPrim physActor = PhysActor;
+            if (physActor == null)
+                return;
+
+            if (!CheckForScriptCollisionEventsAndSubscribe())
+            {
+                physActor.UnSubscribeEvents();
+                physActor.OnCollisionUpdate -= PhysicsCollision;
+            }
+        }
+
         internal bool CheckForScriptCollisionEventsAndSubscribe()
         {
             JoltPrim physActor = PhysActor;
@@ -5133,7 +5502,8 @@ namespace Halcyon.Region.Framework.Scenes
                     ((AggregateScriptEvents & ScriptEvents.land_collision) != 0) ||
                     ((AggregateScriptEvents & ScriptEvents.land_collision_end) != 0) ||
                     ((AggregateScriptEvents & ScriptEvents.land_collision_start) != 0) ||
-                    (CollisionSound != UUID.Zero)
+                    (CollisionSound != UUID.Zero) ||
+                    WantsDamageCollisions
                     )
                 {
                     physActor.OnCollisionUpdate -= PhysicsCollision;
@@ -5388,6 +5758,8 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (ParentGroup == null || ParentGroup.IsDeleted || ParentGroup.InTransit)
                 return;
+            if (!ParcelPrivacy.MaySeeAttachment(ParentGroup, remoteClient))
+                return;
 
             remoteClient.SendPrimTerseUpdate(this);
         }
@@ -5417,7 +5789,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// The first rez after a transfer: the part gets the permissions of the item it was rezzed from
         /// (<see cref="FirstRezPermissions"/>, ADR inventory/0002 point 12), and its contents their own next-owner
-        /// permissions, as before.
+        /// permissions.
         /// </summary>
         public void ApplyItemPermissionsAfterTransfer(uint itemBase, uint itemCurrent, bool slam, uint itemEveryone, uint itemNext, bool coalesced = false)
         {

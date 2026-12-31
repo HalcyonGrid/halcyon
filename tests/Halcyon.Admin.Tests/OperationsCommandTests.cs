@@ -74,7 +74,7 @@ namespace Halcyon.Admin.Tests
     }
 
     /// <summary>
-    /// The commands of brief 43 stage 1 against a real API in process: the process, the alerts, the running regions, the jobs and their events; <c>--confirm</c>, <c>--idempotency-key</c>,
+    /// The operations commands against a real API in process: the process, the alerts, the running regions, the jobs and their events; <c>--confirm</c>, <c>--idempotency-key</c>,
     /// <c>--wait</c>, <c>--all</c>; and what <c>events tail</c> does with a hostile stream. (<c>CommandTableTests</c> holds every one of these commands to the API's OpenAPI document.)
     /// </summary>
     [TestFixture]
@@ -492,7 +492,7 @@ namespace Halcyon.Admin.Tests
             _ = seen;
         }
 
-        // ---- review fix 8: a stop asks, --all lists, --wait is honest ----
+        // ---- A stop asks, --all lists, --wait is honest ----
 
         [Test]
         public async Task AStopNeedsAYesAndWithoutATerminalOrTheFlagItIsRefusedBeforeAnythingIsSent()

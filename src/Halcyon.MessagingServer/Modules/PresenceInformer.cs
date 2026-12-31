@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System.Collections.Generic;
 using System.Collections;
 using System.Net;
 using System.Reflection;
@@ -104,7 +105,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
                 else
                     PresenceParams.Add("status","FALSE");
 
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(PresenceParams);
 
                 m_log.InfoFormat("[PRESENCE]: Informing {0}@{1} at {2} about {3}", TalkingAbout.agentData.FirstName + " " + TalkingAbout.agentData.LastName, whichRegion.regionName, whichRegion.httpServerURI, UserToUpdate.agentData.FirstName + " " + UserToUpdate.agentData.LastName);

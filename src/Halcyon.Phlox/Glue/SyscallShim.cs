@@ -686,6 +686,25 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetStartString,  //623
 				Shim_llDerezObject,  //624
 				Shim_llDetectedRezzer,  //625
+				Shim_llGetInventoryAcquireTime,  //626
+				Shim_llGetSimStats,  //627
+				Shim_llSetGroundTexture,  //628
+				Shim_llSetParcelForSale,  //629
+				Shim_llGiveAgentInventory,  //630
+				Shim_llTransferOwnership,  //631
+				Shim_llTeleportAgent,  //632
+				Shim_llTeleportAgentGlobalCoords,  //633
+				Shim_llReplaceEnvironment,  //634
+				Shim_llSetLinkSitFlags,  //635
+				Shim_llGetLinkSitFlags,  //636
+				Shim_llSitOnLink,  //637
+				Shim_llGetGameControlMode,  //638
+				Shim_llGetGameControlModeAxes,  //639
+				Shim_llGetGameControlModeButtons,  //640
+				Shim_llGetHealth,  //641
+				Shim_llDetectedDamage,  //642
+				Shim_llAdjustDamage,  //643
+				Shim_llDamage,  //644
         };
 
         public void SetScriptEventFlags()
@@ -6486,6 +6505,209 @@ namespace Halcyon.Phlox.Glue
             string ret = self._systemAPI.llDetectedRezzer(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetInventoryAcquireTime(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetInventoryAcquireTime(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetSimStats(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            float ret = self._systemAPI.llGetSimStats(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetGroundTexture(SyscallShim self)
+        {
+            LSLList p0 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llSetGroundTexture(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetParcelForSale(SyscallShim self)
+        {
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llSetParcelForSale(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        // The four calls below are long-running: each reads or changes inventories and teleports through the scene, and each ends the script's turn with SysReturn (the answer and the forced delay).
+        static private void Shim_llGiveAgentInventory(SyscallShim self)
+        {
+            LSLList p3 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llGiveAgentInventory(p0, p1, p2, p3);
+            });
+        }
+
+        static private void Shim_llTransferOwnership(SyscallShim self)
+        {
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llTransferOwnership(p0, p1, p2);
+            });
+        }
+
+        static private void Shim_llTeleportAgent(SyscallShim self)
+        {
+            Vector3 p3 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p2 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llTeleportAgent(p0, p1, p2, p3);
+            });
+        }
+
+        static private void Shim_llTeleportAgentGlobalCoords(SyscallShim self)
+        {
+            Vector3 p3 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p2 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p1 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llTeleportAgentGlobalCoords(p0, p1, p2, p3);
+            });
+        }
+
+        static private void Shim_llReplaceEnvironment(SyscallShim self)
+        {
+            int p4 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llReplaceEnvironment(p0, p1, p2, p3, p4);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetLinkSitFlags(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llSetLinkSitFlags(p0, p1);
+        }
+
+        static private void Shim_llGetLinkSitFlags(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llGetLinkSitFlags(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSitOnLink(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llSitOnLink(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetGameControlMode(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llGetGameControlMode(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetGameControlModeAxes(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llGetGameControlModeAxes(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetGameControlModeButtons(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llGetGameControlModeButtons(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetHealth(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            float ret = self._systemAPI.llGetHealth(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llDetectedDamage(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llDetectedDamage(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llAdjustDamage(SyscallShim self)
+        {
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llAdjustDamage(p0, p1);
+        }
+
+        static private void Shim_llDamage(SyscallShim self)
+        {
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llDamage(p0, p1, p2);
         }
 
         static private void Shim_llRequestUserKey(SyscallShim self)

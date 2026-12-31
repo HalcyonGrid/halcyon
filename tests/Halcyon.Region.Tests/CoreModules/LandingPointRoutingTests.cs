@@ -7,7 +7,7 @@ namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Setting a parcel's landing point switches its teleport routing from Anywhere to Landing Point
-    /// (HalcyonGrid/halcyon#70; owner decision 2026-11-13: a better experience than Second Life's, and the owner of the parcel
+    /// (HalcyonGrid/halcyon#70: a better experience than Second Life's, and the owner of the parcel
     /// can change it back).
     /// </summary>
     [TestFixture]

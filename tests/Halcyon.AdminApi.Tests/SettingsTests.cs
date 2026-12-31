@@ -260,7 +260,7 @@ namespace Halcyon.AdminApi.Tests
         [TestCase("resp_connection_file", "connection_file")]
         public void TheRemovedRespSettingsStopTheApiAndNameTheirReplacement(string key, string replacement)
         {
-            // Ignoring them would leave an operator thinking tokens are in Valkey while they are in memory (brief 34 decision 3).
+            // Ignoring them would leave an operator thinking tokens are in Valkey while they are in memory.
             string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\n" + key + " = \"valkey:6379\"\n[SharedStore]\nconnection = \"valkey:6379\"\n");
 
             Assert.That(problems, Has.Exactly(1).Contains(key + " is removed").And.Contains("[SharedStore] " + replacement));

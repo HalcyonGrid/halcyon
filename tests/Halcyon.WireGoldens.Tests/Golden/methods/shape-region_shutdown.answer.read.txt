@@ -1,0 +1,4 @@
+fault: False
+Hashtable[1]
+  "responsestring":
+    String "TRUE"

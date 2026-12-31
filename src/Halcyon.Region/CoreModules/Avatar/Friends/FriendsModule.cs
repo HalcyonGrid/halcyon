@@ -149,7 +149,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                     ConfigureOffers(config);
 
                     // Both were unauthenticated (a forged presence or a forged end of a friendship): they need the grid key, checked before the body is read, with the body bounded, and are
-                    // reachable only at /xmlrpc/<method> (handoff brief 64 stage a). The senders are InformFriendsInOtherRegion and TriggerTerminateFriend below.
+                    // reachable only at /xmlrpc/<method>. The senders are InformFriendsInOtherRegion and TriggerTerminateFriend below.
                     scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("presence_update_bulk", processPresenceUpdateBulk, scene.GridSendKey));
                     scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("terminate_friend", processTerminateFriend, scene.GridSendKey));
 
@@ -221,7 +221,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                 }
                 reqParams["friendCount"] = count;
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(reqParams);
                 try
                 {
@@ -264,7 +264,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             reqParams["agentID"] = agentID.ToString();
             reqParams["friendID"] = exFriendID.ToString();
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(reqParams);
             try
             {
@@ -292,7 +292,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         /// <returns></returns>
         public XmlRpcResponse processPresenceUpdateBulk(XmlRpcRequest req, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)req.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)req.Params[0];
 
             List<UUID> friendsNotHere = new List<UUID>();
 
@@ -361,7 +361,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
 
         public XmlRpcResponse processTerminateFriend(XmlRpcRequest req,IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)req.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)req.Params[0];
 
             bool success = false;
 

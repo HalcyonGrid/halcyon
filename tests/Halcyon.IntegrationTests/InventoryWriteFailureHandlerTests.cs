@@ -26,9 +26,9 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// What every caller of an inventory write does when the store does not complete the write (handoff brief 36 stage 2, the
+    /// What every caller of an inventory write does when the store does not complete the write (the
     /// policy in docs/inventory/write-failures.md). The storage under test is the real MySQL one wrapped in
-    /// <see cref="FailingWritesInventoryStorage"/>, which throws what the real storage will throw once stage 3 lands. Every
+    /// <see cref="FailingWritesInventoryStorage"/>, which throws what the real storage throws. Every
     /// test asks four things of its handler: it does not throw, the viewer's alerts are exactly the guard's text (or the class's
     /// own), the stored data is unchanged, and no log line carries the exception.
     /// </summary>
@@ -58,7 +58,7 @@ namespace Halcyon.IntegrationTests
             m_storage = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
             ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(m_storage));
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
-            // Two tests upload a notecard, which is recorded before it is stored (handoff brief 48) and fails closed with no record; this fixture is about the
+            // Two tests upload a notecard, which is recorded before it is stored and fails closed with no record; this fixture is about the
             // inventory store, so the record is the in-memory one.
             m_scene.NotecardRecords = new NotecardRecordKeeper(new MemoryNotecardRecords(), null);
             m_scene.RegisterModuleInterface<IMoneyModule>(m_money);
@@ -95,7 +95,7 @@ namespace Halcyon.IntegrationTests
         }
 
 
-        /// <summary>A money module that only counts the upload charges and the refunds (handoff brief 117: an upload is charged first and refunded when the item was not stored, so what a failed store costs is the net).</summary>
+        /// <summary>A money module that only counts the upload charges and the refunds (an upload is charged first and refunded when the item was not stored, so what a failed store costs is the net).</summary>
         private sealed class RecordingMoney : IMoneyModule
         {
             public const int UploadPrice = 7;
@@ -461,7 +461,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ABuyOfContentsTheStoreFailsToWriteIsRefusedBeforeAnyChargeAndTheBuyerIsTold()
         {
-            // Review of brief 36, A1: case 3 ignored a UUID.Zero (a delivery that failed); AvatarCurrency reverses the charge of a delivery that answers false.
+            // Case 3 ignored a UUID.Zero (a delivery that failed); AvatarCurrency reverses the charge of a delivery that answers false.
             TaskInventoryItem taskItem;
             SceneObjectPart part = PartWithAnItem(UUID.Random(), out taskItem, (uint)(PermissionMask.Transfer | PermissionMask.Copy));
             m_failing.FailWrites = true;
@@ -474,7 +474,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null);
         }
 
-        // ---- takes and returns that the store cannot write (review of brief 36, A4) ----
+        // ---- takes and returns that the store cannot write ----
 
         private SceneObjectGroup NewObjectInScene(UUID owner, string name)
         {
@@ -540,7 +540,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AGiveWhoseWriteTheStoreFailsToCompleteTellsTheCallerWhichSoItCanAlertOnceWithTheRightText()
         {
-            // Review of brief 36, A8: the module answered a failed give with a second, wrong alert ("Can't find item to give").
+            // The module answered a failed give with a second, wrong alert ("Can't find item to give").
             UUID recipient = NewAgent("Recipient");
             InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Copyable");
             InventoryFolderBase folder = NewFolder(Objects.ID, "A gift");
@@ -593,7 +593,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
         }
 
-        // ---- the deleter's other failures (final review of brief 36, items 2 and 3) ----
+        // ---- the deleter's other failures ----
 
         /// <summary>A group a test can make fail at each step the deleter takes.</summary>
         private sealed class PoisonedGroup : SceneObjectGroup
@@ -640,7 +640,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ATakeThatIsRefusedBecauseTheAccountHasNoRootAlertsOnceAndTheObjectComesBack()
         {
-            // Final review of brief 36, item 6d: a refusal (no root folder to take into) alerted nobody: the object vanished and
+            // A refusal (no root folder to take into) alerted nobody: the object vanished and
             // reappeared with no message.
             SceneObjectGroup group = NewObjectInScene(m_agent, "nowhere to go");
             InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE agentID = @a", ("@a", m_agent.ToString()));
@@ -772,7 +772,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AScriptGiveToAnAgentWhoseInventoryCannotBeResolvedKeepsTheNoCopyItemInThePrimAndStoresNothing()
         {
-            // Final review of brief 36, item 6a: AddInventoryItem returned silently for an agent it could not resolve, the guard
+            // AddInventoryItem returned silently for an agent it could not resolve, the guard
             // reported success, and the no-copy item was removed from the prim with nothing stored.
             TaskInventoryItem taskItem;
             SceneObjectPart part = PartWithAnItem(m_agent, out taskItem);
@@ -889,7 +889,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AMeshUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
         {
-            // Review of brief 36 (final), item 1, and brief 117: the charge is made before the item is stored and refunded when the store fails, so the upload costs nothing in the end.
+            // The charge is made before the item is stored and refunded when the store fails, so the upload costs nothing in the end.
             UUID item = UUID.Random();
             m_failing.FailWrites = true;
 
@@ -939,7 +939,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
         {
-            // Review of brief 36, A5, and brief 117: a failed add must not cost money (the charge is made first and refunded).
+            // A failed add must not cost money (the charge is made first and refunded).
             UUID item = UUID.Random();
             m_failing.FailWrites = true;
 
@@ -1014,7 +1014,7 @@ namespace Halcyon.IntegrationTests
             string[] lines = Logged(() =>
                 Assert.That(() => answered = manager.AddUser("Add", last, "pass word", "x@example.org", 1000, 1000, id, out inventoryCreated), Throws.Nothing));
 
-            // Review of brief 36, A3: the account exists, so its id is the answer (a retry would be refused: the name is taken).
+            // The account exists, so its id is the answer (a retry would be refused: the name is taken).
             Assert.That(answered, Is.EqualTo(id));
             Assert.That(inventoryCreated, Is.False);
             Assert.That(manager.GetUserProfile("Add", last), Is.Not.Null, "the account row exists");
@@ -1026,7 +1026,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AnAccountWithNoFoldersWhoseSkeletonStopsHalfWayLosesThePartialTreeAndTheNextLoginBuildsAFullOne()
         {
-            // Review of brief 36, A2: a partial skeleton has one zero-parent root, so the repair would never add the original
+            // A partial skeleton has one zero-parent root, so the repair would never add the original
             // folders to it. The failed repair takes the partial tree back, as AddUser does.
             UUID agent = UUID.Random();
             int creates = 0;

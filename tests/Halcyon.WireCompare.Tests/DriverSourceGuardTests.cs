@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The limits of the LEAP driver (brief 51 decision 11, "Limits"; the review of stage C checks them) held by the source itself, in the way stage B holds the comparer: the driver opens no network socket, starts no process, reads
+    /// The limits of the LEAP driver ("Limits") held by the source itself, in the way the comparer is held: the driver opens no network socket, starts no process, reads
     /// no setting but the two directory variables, says only what <c>ViewerApi</c> says (the one chat it sends is the marker), and the set of event APIs it speaks to is the one the guide lists. A guard that reads source is crude, and
     /// that is the point: a new capability has to change a list here, where a reviewer sees it.
     /// </summary>
@@ -43,7 +43,7 @@ namespace Halcyon.WireCompare.Tests
             "Leap/CheckRunner.cs", "Leap/CheckBundle.cs", "Leap/CheckLog.cs", "Leap/HarnessCodes.cs", "Leap/FlightCapture.cs",
         };
 
-        /// <summary>The orchestrator of the Second Life LSL checks (brief 66 stage 3) and the parts it is made of. It is an ordinary process, not the driver: it may start the checks helper (and only in LslCheckCommand.cs) and write the owner's files.</summary>
+        /// <summary>The orchestrator of the Second Life LSL checks and the parts it is made of. It is an ordinary process, not the driver: it may start the checks helper (and only in LslCheckCommand.cs) and write the owner's files.</summary>
         private static readonly string[] OrchestratorFiles = { "Leap/LslCheckCommand.cs", "Leap/LslCatalogue.cs", "Leap/LslRegister.cs", "Leap/LslResults.cs", "Leap/LslBundleWriter.cs" };
 
         /// <summary>The driver's files and the ones that start a viewer or take the tool's commands: none of them has a socket.</summary>
@@ -247,7 +247,7 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void The_harness_operations_are_called_only_from_the_check_runner_and_named_only_in_ViewerApi()
         {
-            // Brief 66: a rez, a put into an object's contents and a touch are done only inside a check the owner started, only on the patch's own harness objects. The six methods are called from one file and defined in another; nothing else
+            // A rez, a put into an object's contents and a touch are done only inside a check the owner started, only on the patch's own harness objects. The six methods are called from one file and defined in another; nothing else
             // (the driver, the scenario runner, the launcher) may say them.
             Regex call = new Regex(@"\.Harness(?:Status|Rez|Put|Touch|Chat|Remove)Async\(");
             foreach (string file in Directory.GetFiles(Tool(), "*.cs", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Tool(), f).Replace('\\', '/')).Where(f => !f.StartsWith("obj/", StringComparison.Ordinal) && !f.StartsWith("bin/", StringComparison.Ordinal)))
@@ -315,7 +315,7 @@ namespace Halcyon.WireCompare.Tests
         };
 
         /// <summary>
-        /// The options of <c>lsl-check</c> (brief 66 stage 3) and nothing else: where the checks are, where the results go, which interpreter, what to leave out, <c>--unattended</c> (named only to be refused) and the checks helper's own two
+        /// The options of <c>lsl-check</c> and nothing else: where the checks are, where the results go, which interpreter, what to leave out, <c>--unattended</c> (named only to be refused) and the checks helper's own two
         /// (<c>sl_checks.py parse --cases</c>, <c>diff --out</c>). **It is its own list**: <c>--pipe</c> or <c>--port</c> in this file (a way to reach a viewer) fails the guard, though the viewer files may say them.
         /// </summary>
         private static readonly string[] LslCheckOptions = { "--unattended", "--grid", "--dir", "--checks-dir", "--results-dir", "--resume", "--no-register", "--no-compare", "--bundle-only", "--python", "--cases", "--out" };
@@ -373,7 +373,7 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void The_comparers_own_guard_still_stands_beside_this_one()
         {
-            // Stage B's guard of the comparer reads Compare/*.cs for sockets, processes, files and the environment; the new section is in that directory and passes it.
+            // The guard of the comparer reads Compare/*.cs for sockets, processes, files and the environment; the new section is in that directory and passes it.
             Assert.That(File.Exists(Path.Combine(Tool(), "Compare", "ViewerUpdateSection.cs")), Is.True);
         }
     }

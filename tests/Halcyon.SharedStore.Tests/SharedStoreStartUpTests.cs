@@ -225,7 +225,7 @@ namespace Halcyon.SharedStore.Tests
         [Category("Integration")]
         public async Task AServerThatRefusesConfigIsNotAWarningAndTheConnectionWorks()
         {
-            // Managed servers disable CONFIG: "could not check" is a debug line, not a warning (review M5).
+            // Managed servers disable CONFIG: "could not check" is a debug line, not a warning.
             IContainer server = Servers.Build(Servers.Valkey, "--maxmemory-policy", "allkeys-lru", "--rename-command", "CONFIG", "");
             await server.StartAsync();
             try
@@ -265,6 +265,58 @@ namespace Halcyon.SharedStore.Tests
                 Assert.That(e.Message, Does.Not.Contain("halcyon:"), "a family, never a key");
                 Assert.That(e.ToString(), Does.Not.Contain(Canary));
                 Assert.That(log.All, Does.Not.Contain(Canary));
+            }
+            finally
+            {
+                await server.DisposeAsync();
+            }
+        }
+
+        [Test]
+        [Category("Integration")]
+        public async Task TheProbeNamesTheHashFamilyAConsumerNeedsAndTheServerRefuses()
+        {
+            // The user server's list of held sessions is a hash (ADR 0048 point 5): an ACL user that may run everything but the hash commands.
+            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-@hash");
+            await server.StartAsync();
+            try
+            {
+                string connection = Servers.ConnectionOf(server) + ",user=limited,password=" + Canary + Servers.Timeouts;
+
+                using (SharedStoreConnection plain = SharedStoreConnection.Open(connection, SharedStoreFeatures.None, TimeProvider.System))
+                    Assert.That(plain.IsAvailable, Is.True, "without hashes declared the user is fine");
+
+                ConfigException e = Assert.Throws<ConfigException>(() => SharedStoreConnection.Open(connection, SharedStoreFeatures.Hashes, TimeProvider.System));
+
+                Assert.That(e.Message, Does.Contain("hash"));
+                Assert.That(e.Message, Does.Not.Contain("halcyon:"), "a family, never a key");
+                Assert.That(e.ToString(), Does.Not.Contain(Canary));
+            }
+            finally
+            {
+                await server.DisposeAsync();
+            }
+        }
+
+        [Test]
+        [Category("Integration")]
+        public async Task TheProbeNamesTheSingleUseFamilyAConsumerNeedsAndTheServerRefuses()
+        {
+            // The sign-in token of the login service is read and deleted in one step (ADR 0051 decision 10): an ACL user that may run everything but GETDEL.
+            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-getdel");
+            await server.StartAsync();
+            try
+            {
+                string connection = Servers.ConnectionOf(server) + ",user=limited,password=" + Canary + Servers.Timeouts;
+
+                using (SharedStoreConnection plain = SharedStoreConnection.Open(connection, SharedStoreFeatures.None, TimeProvider.System))
+                    Assert.That(plain.IsAvailable, Is.True, "without the feature declared the user is fine");
+
+                ConfigException e = Assert.Throws<ConfigException>(() => SharedStoreConnection.Open(connection, SharedStoreFeatures.SingleUse, TimeProvider.System));
+
+                Assert.That(e.Message, Does.Contain("single-use"));
+                Assert.That(e.Message, Does.Not.Contain("halcyon:"), "a family, never a key");
+                Assert.That(e.ToString(), Does.Not.Contain(Canary));
             }
             finally
             {

@@ -1,0 +1,39 @@
+method: "update_user_profile"
+params: 1
+Hashtable[18]
+  "AboutText":
+    String "About \u2603 & more"
+  "FLAboutText":
+    null
+  "FLImageID":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "ImageID":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "avatar_uuid":
+    String "11111111-2222-4333-8444-555555555555"
+  "custom_type":
+    null
+  "god_level":
+    Int32 0
+  "home_look_x":
+    String "1"
+  "home_look_y":
+    String "0"
+  "home_look_z":
+    String "0"
+  "home_pos_x":
+    String "128"
+  "home_pos_y":
+    String "128"
+  "home_pos_z":
+    String "21.5"
+  "home_region":
+    String "1099511628032000"
+  "home_region_id":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "partner":
+    String "66666666-7777-4888-9999-aaaaaaaaaaaa"
+  "profileURL":
+    String "http://example/p"
+  "user_flags":
+    Int32 0

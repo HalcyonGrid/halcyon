@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The LSL definitions generator: what it reads from lsl_definitions.yaml (names, types, values, the deprecated and private marks, arguments in order), the files it writes, its command line, and that the committed
+    generated files are what a regeneration from the committed definitions writes, byte for byte. The guard that reads the name inventory is tests/Halcyon.Scripting.Tests/LslNameParityGuardTests.cs.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.LslDefinitions.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../tools/Halcyon.LslDefinitions/Halcyon.LslDefinitions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>

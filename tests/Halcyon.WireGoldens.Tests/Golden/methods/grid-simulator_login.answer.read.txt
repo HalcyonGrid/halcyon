@@ -1,0 +1,70 @@
+fault: False
+Hashtable[20]
+  "UUID":
+    String "bbbbbbbb-0000-4000-8000-000000000001"
+  "allow_forceful_banlines":
+    String "TRUE"
+  "asset_recvkey":
+    String "k"
+  "asset_sendkey":
+    String "k"
+  "asset_url":
+    String "http://127.0.0.1:8003/"
+  "authkey":
+    String "grid-key"
+  "data_uri":
+    null
+  "estate_id":
+    String "1"
+  "messageserver_count":
+    Int32 0
+  "neighbours":
+    ArrayList[2]
+      Hashtable[6]
+        "UUID":
+          String "Halcyon.Data.RegionProfileData"
+        "regionHandle":
+          String "1098412116404224"
+        "region_locx":
+          String "999"
+        "region_locy":
+          String "1000"
+        "sim_ip":
+          String "10.0.0.1"
+        "sim_port":
+          String "9001"
+      Hashtable[7]
+        "UUID":
+          String "Halcyon.Data.RegionProfileData"
+        "public_uri":
+          String "https://next.example/west"
+        "regionHandle":
+          String "1100611139659776"
+        "region_locx":
+          String "1001"
+        "region_locy":
+          String "1000"
+        "sim_ip":
+          String "10.0.0.1"
+        "sim_port":
+          String "9001"
+  "product":
+    String "0"
+  "public_uri":
+    String "https://sim.example/east"
+  "region_locx":
+    String "1000"
+  "region_locy":
+    String "1000"
+  "regionname":
+    String "Home"
+  "sim_ip":
+    String "10.0.0.1"
+  "sim_port":
+    String "9001"
+  "user_recvkey":
+    String "k"
+  "user_sendkey":
+    String "k"
+  "user_url":
+    String "http://127.0.0.1:8002/"

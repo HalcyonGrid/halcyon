@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <see cref="EnvironmentState"/> under load (docs/environment.md "llSetEnvironment", review): the database write of a change happens <b>outside the lock readers take</b>, so a slow store cannot stall the frame
+    /// <see cref="EnvironmentState"/> under load (docs/environment.md "llSetEnvironment"): the database write of a change happens <b>outside the lock readers take</b>, so a slow store cannot stall the frame
     /// loop (<c>ParcelVersion</c>), <c>llGetEnvironment</c> or the capability; changes are still one at a time, so a script's set racing a person's edit loses neither, and the person's edit clears the layer as
     /// documented. A change is visible only after it is stored.
     /// </summary>

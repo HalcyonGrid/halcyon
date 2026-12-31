@@ -44,6 +44,42 @@ namespace Halcyon.Data
         /// <returns>The user data profile.  Returns null if no user is found</returns>
         UserProfileData GetUserByUUID(UUID user);
 
+        /// <summary>
+        /// Returns a user profile via the user's UUID, and tells "there is no such account" from "the store could not be asked": null when the store (or the user server) says there is no such account, and an
+        /// exception when the lookup could not be made or was not answered. <see cref="GetUserByUUID"/> says null to both. A plugin that cannot tell the two apart does not support this (the default), and no
+        /// caller then takes a null for a no.
+        /// </summary>
+        UserProfileData ReadUserByUUID(UUID user)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
+
+        /// <summary>
+        /// Returns a user profile by the account's first and last name, telling "there is no such account" from "the store could not be asked" as <see cref="ReadUserByUUID"/> does: null when the store (or the user server)
+        /// says there is no such account, an exception when the lookup could not be made or was not answered. <see cref="GetUserByName"/> says null to both.
+        /// </summary>
+        UserProfileData ReadUserByName(string fname, string lname)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
+
+        /// <summary>
+        /// The key a login throttle counts a name that is no account's by: equal for exactly the spellings of a first and last name that the user table compares as one (its collation's weight string of each name
+        /// column), null when this plugin cannot compute one (the default), and an exception when it could and the call failed. The caller falls back to <c>NameFold</c> on either.
+        /// </summary>
+        string ReadNameKey(string fname, string lname)
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// <see cref="GeneratePickerResults"/>, but a search that could not be made throws: an empty list is only ever a search that found nothing. A plugin that cannot tell the two apart does not support this (the default).
+        /// </summary>
+        List<AvatarPickerAvatar> ReadPickerResults(UUID queryID, string query)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a search that found nothing from one that failed");
+        }
+
         //UserInterestsData GetUserInterests(UUID user);
         /// <summary>
         /// Returns a users profile by searching their username parts
@@ -74,6 +110,34 @@ namespace Halcyon.Data
         /// <param name="user">The users UUID</param>
         /// <returns>The current agent session.  Null if no session was found</returns>
         UserAgentData GetAgentByUUID(UUID user);
+
+        /// <summary>
+        /// The same row as <see cref="GetAgentByUUID"/>, but a read that fails (the database cannot be reached, a query that throws) throws and is never taken for "no row": the user server's held-session calls must not
+        /// answer that a session is over because a read failed.
+        /// </summary>
+        /// <returns>The agent's row; null only when the table has no row for the agent</returns>
+        UserAgentData ReadAgentByUUID(UUID user);
+
+        /// <summary>
+        /// Marks one session offline and sets its logout time, in one statement that matches the session id as well as the agent: <c>UPDATE agents SET agentOnline = 0, logoutTime = ? WHERE UUID = ? AND sessionID = ?</c>.
+        /// A login that has made a newer session in the meantime is not touched. Throws when the statement could not be run.
+        /// </summary>
+        /// <returns>True when a row matched (the session was the agent's current one); false when none did</returns>
+        bool EndAgentSession(UUID user, UUID session, int logoutTime);
+
+        /// <summary>
+        /// <see cref="EndAgentSession(UUID, UUID, int)"/> that also writes where the agent was (<paramref name="place"/>: the region and its handle, the position and the look-at) and the login history's last region, in the
+        /// same one statement, so a log-off from a region writes its columns and nothing else of the row. A null <paramref name="place"/> writes the offline mark and the logout time only.
+        /// </summary>
+        bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place);
+
+        /// <summary>
+        /// Writes where a session's agent is (<c>currentRegion</c> and <c>currentHandle</c>, and <c>agentOnline = 1</c> when <paramref name="markOnline"/>) in one statement that matches the session id as well as the
+        /// agent: <c>UPDATE agents SET ... WHERE UUID = ? AND sessionID = ?</c>. No other column is written, and a login that has made a newer session in the meantime is not touched. Throws when the statement could
+        /// not be run.
+        /// </summary>
+        /// <returns>True when a row matched (the session was the agent's current one); false when none did</returns>
+        bool UpdateAgentLocation(UUID user, UUID session, UUID region, ulong regionHandle, bool markOnline);
 
         /// <summary>
         /// Returns the current session agent for a user searching by username

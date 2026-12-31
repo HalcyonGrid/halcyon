@@ -29,6 +29,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -295,30 +296,65 @@ namespace Halcyon.Data.MySQL
 
         public override UserProfileData GetUserByName(string user, string last)
         {
-            // Account names are utf8mb4 (core upgrade 19): any character may match. Half of a surrogate pair is not a character, and no name holds it.
-            if (IdentifierText.HasUnpairedSurrogate(user) || IdentifierText.HasUnpairedSurrogate(last))
-                return null;
-
             try
             {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?first"] = user;
-                param["?second"] = last;
-
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    string query = "SELECT * FROM " + m_usersTableName + " WHERE username = ?first AND lastname = ?second";
-                    using (IDataReader reader = conn.QueryAndUseReader(query, param))
-                    {
-                        UserProfileData row = readUserRow(reader);
-                        return row;
-                    }
-                }
+                return ReadUserByName(user, last);
             }
             catch (Exception e)
             {
                 m_log.Error(e.ToString());
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// See IUserDataPlugin: the row of the account with this name, null when there is none, and a failed read thrown (<see cref="GetUserByName"/> logs it and says null, which is "no such account" to its callers).
+        /// </summary>
+        public override UserProfileData ReadUserByName(string user, string last)
+        {
+            // Account names are utf8mb4 (core upgrade 19): any character may match. Half of a surrogate pair is not a character, and no name holds it.
+            if (IdentifierText.HasUnpairedSurrogate(user) || IdentifierText.HasUnpairedSurrogate(last))
+                return null;
+
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?first"] = user;
+            param["?second"] = last;
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                string query = "SELECT * FROM " + m_usersTableName + " WHERE username = ?first AND lastname = ?second";
+                using (IDataReader reader = conn.QueryAndUseReader(query, param))
+                {
+                    return readUserRow(reader);
+                }
+            }
+        }
+
+        /// <summary>
+        /// See IUserDataPlugin: the database's own key for a name, the weight string of each name column's text under that column's collation (<c>utf8mb4_unicode_520_ci</c>, written out for the
+        /// <c>username</c> and <c>lastname</c> columns by core upgrade 19 and held by <c>TextColumnTests</c>), as hexadecimal. Two first and last names have the same key exactly when
+        /// <c>username = ?first AND lastname = ?second</c> would match them to one row. Trailing spaces are cut first (the collation pads, and <c>WEIGHT_STRING</c> does not), and a part is read to
+        /// <see cref="NameFold.MaxCodePoints"/> characters at most. Null for a name that holds half of a surrogate pair (it matches no account, and the caller folds it in process).
+        /// </summary>
+        public override string ReadNameKey(string user, string last)
+        {
+            if (IdentifierText.HasUnpairedSurrogate(user) || IdentifierText.HasUnpairedSurrogate(last))
+                return null;
+
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?first"] = TextLimits.TruncateCodePoints(NameFold.TrimPad(user), NameFold.MaxCodePoints);
+            param["?second"] = TextLimits.TruncateCodePoints(NameFold.TrimPad(last), NameFold.MaxCodePoints);
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                const string query = "SELECT HEX(WEIGHT_STRING(CONVERT(?first USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)) AS firstKey, "
+                    + "HEX(WEIGHT_STRING(CONVERT(?second USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)) AS lastKey";
+                using (IDataReader reader = conn.QueryAndUseReader(query, param))
+                {
+                    if (!reader.Read() || reader.IsDBNull(0) || reader.IsDBNull(1))
+                        return null;
+                    return "db:" + Convert.ToString(reader["firstKey"]) + ":" + Convert.ToString(reader["lastKey"]);
+                }
             }
         }
 
@@ -523,32 +559,39 @@ namespace Halcyon.Data.MySQL
 
         public override List<AvatarPickerAvatar> GeneratePickerResults(UUID queryID, string query)
         {
+            try
+            {
+                return ReadPickerResults(queryID, query);
+            }
+            catch (Exception e)
+            {
+                m_log.Error(e.ToString());
+                return new List<AvatarPickerAvatar>();
+            }
+        }
+
+        /// <summary>See IUserDataPlugin: the accounts the search finds (an empty list is a search that found nothing), and a search that could not be made thrown (<see cref="GeneratePickerResults"/> logs it and says an empty list).</summary>
+        public override List<AvatarPickerAvatar> ReadPickerResults(UUID queryID, string query)
+        {
             List<AvatarPickerAvatar> returnlist = new List<AvatarPickerAvatar>();
 
             string statement = BuildPickerStatement(m_usersTableName, query, out Dictionary<string, object> param);
             if (statement == null)
                 return returnlist;   // nothing to search for is nothing found
 
-            try
+            using (ISimpleDB conn = _connFactory.GetConnection())
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
+                using (IDataReader reader = conn.QueryAndUseReader(statement, param))
                 {
-                    using (IDataReader reader = conn.QueryAndUseReader(statement, param))
+                    while (reader.Read())
                     {
-                        while (reader.Read())
-                        {
-                            AvatarPickerAvatar user = new AvatarPickerAvatar();
-                            user.AvatarID = new UUID(Convert.ToString(reader["UUID"]));
-                            user.firstName = (string)reader["username"];
-                            user.lastName = (string)reader["lastname"];
-                            returnlist.Add(user);
-                        }
+                        AvatarPickerAvatar user = new AvatarPickerAvatar();
+                        user.AvatarID = new UUID(Convert.ToString(reader["UUID"]));
+                        user.firstName = (string)reader["username"];
+                        user.lastName = (string)reader["lastname"];
+                        returnlist.Add(user);
                     }
                 }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
             }
             return returnlist;
         }
@@ -562,23 +605,29 @@ namespace Halcyon.Data.MySQL
         {
             try
             {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?uuid"] = uuid.ToString();
-
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_usersTableName + " WHERE UUID = ?uuid", param))
-                    {
-                        UserProfileData row = readUserRow(reader);
-
-                        return row;
-                    }
-                }
+                return ReadUserByUUID(uuid);
             }
             catch (Exception e)
             {
                 m_log.Error(e.ToString());
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// See IUserDataPlugin: the row of the account, null when there is none, and a failed read thrown (<see cref="GetUserByUUID"/> logs it and says null, which is "no such account" to its callers).
+        /// </summary>
+        public override UserProfileData ReadUserByUUID(UUID uuid)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_usersTableName + " WHERE UUID = ?uuid", param))
+                {
+                    return readUserRow(reader);
+                }
             }
         }
 
@@ -600,8 +649,16 @@ namespace Halcyon.Data.MySQL
         /// <returns>The users session</returns>
         public override UserAgentData GetAgentByName(string user, string last)
         {
-            UserProfileData profile = GetUserByName(user, last);
-            return GetAgentByUUID(profile.ID);
+            try
+            {
+                UserProfileData profile = ReadUserByName(user, last);
+                return profile == null ? null : ReadAgentByUUID(profile.ID);   // no such account has no agent
+            }
+            catch (Exception e)
+            {
+                m_log.Error(e.ToString());
+                return null;
+            }
         }
 
         /// <summary>
@@ -690,22 +747,27 @@ namespace Halcyon.Data.MySQL
         {
             try
             {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?uuid"] = uuid.ToString();
-
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_agentsTableName + " WHERE UUID = ?uuid", param))
-                    {
-                        UserAgentData row = this.readAgentRow(reader);
-                        return row;
-                    }
-                }
+                return ReadAgentByUUID(uuid);
             }
             catch (Exception e)
             {
                 m_log.Error(e.ToString());
                 return null;
+            }
+        }
+
+        /// <summary>The agent's row; null when there is none. A read that fails throws: unlike <see cref="GetAgentByUUID"/> it never answers null for an error.</summary>
+        public override UserAgentData ReadAgentByUUID(UUID uuid)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_agentsTableName + " WHERE UUID = ?uuid", param))
+                {
+                    return this.readAgentRow(reader);
+                }
             }
         }
 
@@ -842,17 +904,22 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
+        /// The agent's whole row (every column of <c>agents</c>), keyed by the account's id. The table has two more unique keys, the session id and the secure session id. The
+        /// statement is an upsert and not a REPLACE, which would delete every row that collides on any of the three; an upsert collides on the account's id only, and a second account's row
+        /// that held the same session id would make it fail instead. A session id is a fresh random id of one login, so no row does.
+        /// </summary>
+        internal static readonly string UpsertAgentSql = NamedColumnUpsert.Build("agents",
+            new[] { "UUID", "sessionID", "secureSessionID", "agentIP", "agentPort", "agentOnline", "loginTime", "logoutTime", "currentRegion", "currentHandle", "currentPos", "currentLookAt" },
+            new[] { "UUID" });
+
+        /// <summary>
         /// Creates a new agent and inserts it into the database
         /// </summary>
         /// <param name="agentdata">The agent data to be inserted</param>
         /// <returns>Success?</returns>
         public bool insertAgentRow(UserAgentData agentdata)
         {
-            // m_log.ErrorFormat("[MYSQL]: REPLACE AgentData: {0} at {1} {2}", agentdata.ProfileID, agentdata.Handle, agentdata.Position);
-            string sql = String.Empty;
-            sql += "REPLACE INTO ";
-            sql += "agents (UUID, sessionID, secureSessionID, agentIP, agentPort, agentOnline, loginTime, logoutTime, currentRegion, currentHandle, currentPos, currentLookAt) VALUES ";
-            sql += "(?UUID, ?sessionID, ?secureSessionID, ?agentIP, ?agentPort, ?agentOnline, ?loginTime, ?logoutTime, ?currentRegion, ?currentHandle, ?currentPos, ?currentLookAt);";
+            string sql = UpsertAgentSql;
             Dictionary<string, object> parameters = new Dictionary<string, object>();
 
             parameters["?UUID"] = agentdata.ProfileID.ToString();
@@ -865,8 +932,8 @@ namespace Halcyon.Data.MySQL
             parameters["?logoutTime"] = agentdata.LogoutTime.ToString();
             parameters["?currentRegion"] = agentdata.Region.ToString();
             parameters["?currentHandle"] = agentdata.Handle.ToString();
-            parameters["?currentPos"] = "<" + (agentdata.Position.X).ToString().Replace(",", ".") + "," + (agentdata.Position.Y).ToString().Replace(",", ".") + "," + (agentdata.Position.Z).ToString().Replace(",", ".") + ">";
-            parameters["?currentLookAt"] = "<" + (agentdata.LookAt.X).ToString().Replace(",", ".") + "," + (agentdata.LookAt.Y).ToString().Replace(",", ".") + "," + (agentdata.LookAt.Z).ToString().Replace(",", ".") + ">";
+            parameters["?currentPos"] = VectorText(agentdata.Position);
+            parameters["?currentLookAt"] = VectorText(agentdata.LookAt);
 
             bool returnval = false;
 
@@ -885,6 +952,118 @@ namespace Halcyon.Data.MySQL
             }
 
             return returnval;
+        }
+
+        /// <summary>
+        /// One statement that ends a session: offline and the logout time, and only while the row is still that session's. The columns are named, so a login that has replaced the row in the meantime
+        /// (a different <c>sessionID</c>) is not touched, and no other column is written. The connection reports the rows that matched, not the rows that changed (MySqlConnector's default).
+        /// </summary>
+        internal const string EndAgentSessionSql = "UPDATE agents SET agentOnline = 0, logoutTime = ?logoutTime WHERE UUID = ?uuid AND sessionID = ?sessionID";
+
+        /// <summary>
+        /// <see cref="EndAgentSessionSql"/> that also sets where the agent was: the handle, and the region, position and look-at that the place has. The same one statement with the same condition; every
+        /// fragment is a constant and every value a parameter.
+        /// </summary>
+        internal static string EndAgentSessionSqlAt(AgentLogoffPlace place)
+        {
+            if (place == null)
+                return EndAgentSessionSql;
+
+            StringBuilder sql = new StringBuilder("UPDATE agents SET agentOnline = 0, logoutTime = ?logoutTime, currentHandle = ?currentHandle");
+            if (place.Region != UUID.Zero)
+                sql.Append(", currentRegion = ?currentRegion");
+            if (place.Position.HasValue)
+                sql.Append(", currentPos = ?currentPos");
+            if (place.LookAt.HasValue)
+                sql.Append(", currentLookAt = ?currentLookAt");
+            sql.Append(" WHERE UUID = ?uuid AND sessionID = ?sessionID");
+            return sql.ToString();
+        }
+
+        /// <summary>The text a vector has in the <c>currentPos</c> and <c>currentLookAt</c> columns.</summary>
+        private static string VectorText(Vector3 v)
+        {
+            return "<" + (v.X).ToString().Replace(",", ".") + "," + (v.Y).ToString().Replace(",", ".") + "," + (v.Z).ToString().Replace(",", ".") + ">";
+        }
+
+        public override bool EndAgentSession(UUID uuid, UUID session, int logoutTime)
+        {
+            return EndAgentSession(uuid, session, logoutTime, null);
+        }
+
+        public override bool EndAgentSession(UUID uuid, UUID session, int logoutTime, AgentLogoffPlace place)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+            param["?sessionID"] = session.ToString();
+            param["?logoutTime"] = logoutTime;
+            if (place != null)
+            {
+                param["?currentHandle"] = place.Handle.ToString();
+                if (place.Region != UUID.Zero)
+                    param["?currentRegion"] = place.Region.ToString();
+                if (place.Position.HasValue)
+                    param["?currentPos"] = VectorText(place.Position.Value);
+                if (place.LookAt.HasValue)
+                    param["?currentLookAt"] = VectorText(place.LookAt.Value);
+            }
+
+            bool matched;
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                matched = conn.QueryNoResults(EndAgentSessionSqlAt(place), param) > 0;
+            }
+
+            if (matched)
+            {
+                // the login history gets the session's end (and the region it ended in), as AddNewUserAgent of an offline agent wrote it; best effort, as there
+                try
+                {
+                    bool region = place != null && place.Region != UUID.Zero;
+                    Dictionary<string, object> history = new Dictionary<string, object>();
+                    history["?sessionId"] = session;
+                    history["?logoutTime"] = DateTime.Now;
+                    if (region)
+                        history["?lastRegion"] = place.Region;
+                    using (ISimpleDB conn = _connFactory.GetConnection())
+                    {
+                        conn.QueryNoResults(region
+                            ? "UPDATE LoginHistory SET last_region = ?lastRegion, logout_time = ?logoutTime WHERE session_id = ?sessionId"
+                            : "UPDATE LoginHistory SET logout_time = ?logoutTime WHERE session_id = ?sessionId", history);
+                    }
+                }
+                catch (Exception e)
+                {
+                    m_log.Error("[MySQLUserData] EndAgentSession: the login history was not written: " + e.GetType().Name);
+                }
+            }
+            return matched;
+        }
+
+        /// <summary>
+        /// One statement that records where a session's agent is: the region and its handle, and the online mark when asked, and only while the row is still that session's. Named columns, every fragment a constant
+        /// and every value a parameter; a login that has replaced the row in the meantime (a different <c>sessionID</c>) is not touched, and no other column is written. Rows that matched are counted, not rows
+        /// that changed (see <see cref="EndAgentSessionSql"/>).
+        /// </summary>
+        internal static string UpdateAgentLocationSql(bool markOnline)
+        {
+            return markOnline
+                ? "UPDATE agents SET currentRegion = ?currentRegion, currentHandle = ?currentHandle, agentOnline = 1 WHERE UUID = ?uuid AND sessionID = ?sessionID"
+                : "UPDATE agents SET currentRegion = ?currentRegion, currentHandle = ?currentHandle WHERE UUID = ?uuid AND sessionID = ?sessionID";
+        }
+
+        public override bool UpdateAgentLocation(UUID uuid, UUID session, UUID region, ulong regionHandle, bool markOnline)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+            param["?sessionID"] = session.ToString();
+            param["?currentRegion"] = region.ToString();
+            param["?currentHandle"] = regionHandle.ToString();
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                return conn.QueryNoResults(UpdateAgentLocationSql(markOnline), param) > 0;
+            }
         }
 
         /// <summary>
@@ -908,14 +1087,20 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>
+        /// A session's login: its row is written whole, keyed by the session id. The logout time is named and set to NULL, as the REPLACE this was did by leaving it out: a
+        /// session that is written as logged in again has not logged out.
+        /// </summary>
+        internal const string UpsertLoginHistorySql =
+            "INSERT INTO LoginHistory (session_id, user_id, login_time, logout_time, session_ip, last_region) " +
+            "VALUES (?sessionId, ?userId, ?loginTime, NULL, ?sessionIp, ?lastRegion) " +
+            "ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), login_time = VALUES(login_time), logout_time = VALUES(logout_time), " +
+            "session_ip = VALUES(session_ip), last_region = VALUES(last_region)";
+
         private void UpdateLoginHistory(UserAgentData agent)
         {
             if (agent.AgentOnline)
             {
-                const string UPDATE_HISTORY =
-                    @"REPLACE INTO LoginHistory(session_id, user_id, login_time, session_ip, last_region) 
-                    VALUES(?sessionId, ?userId, ?loginTime, ?sessionIp, ?lastRegion)";
-
                 Dictionary<string, object> parameters = new Dictionary<string, object>();
                 parameters["?sessionId"] = agent.SessionID;
                 parameters["?userId"] = agent.ProfileID;
@@ -927,7 +1112,7 @@ namespace Halcyon.Data.MySQL
                 {
                     using (ISimpleDB conn = _connFactory.GetConnection())
                     {
-                        conn.QueryNoResults(UPDATE_HISTORY, parameters);
+                        conn.QueryNoResults(UpsertLoginHistorySql, parameters);
                     }
                 }
                 catch (Exception e)
@@ -983,18 +1168,19 @@ namespace Halcyon.Data.MySQL
         /// <param name="firstText">Firstlife text</param>
         /// <param name="profileImage">UUID for profile image</param>
         /// <param name="firstImage">UUID for firstlife image</param>
-        /// <param name="webLoginKey">UUID for weblogin Key</param>
         /// <param name="profileURL">Profile  URL text</param>
         /// <returns>Success?</returns>
         private bool updateUserRow(UUID uuid, string username, string lastname, string email, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
                                   float homeLookAtX, float homeLookAtY, float homeLookAtZ, int created, int lastlogin,
                                   string inventoryURI, string assetURI, string profileURL, string aboutText, string firstText,
-                                  UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner)
+                                  UUID profileImage, UUID firstImage, int userFlags, int godLevel, string customType, UUID partner)
         {
-            // A soft-deleted account (the admin API, handoff brief 11) has an email that is not its own: a profile saved from a copy read before the delete must not write the old one back.
+            // A soft-deleted account (the admin API) has an email that is not its own: a profile saved from a copy read before the delete must not write the old one back.
             string sql = "UPDATE users SET `username` = ?username , `lastname` = ?lastname, `email` = IF(`email` = ?deletedEmail, `email`, ?email) ";
             // The password columns are not written here: a profile read before a login upgraded the account, or before a website
             // reset its password, would write the old values back. SetUserPassword and the two conditional writes below own them.
+            // The web login key is not written here either, for the same reason: a copy read before a password change holds the key the change cleared.
+            // StoreWebLoginKey, SetUserPassword and the admin API's password store own it.
             sql += ", ";
             sql += "`homeRegion` = ?homeRegion , `homeRegionID` = ?homeRegionID, `homeLocationX` = ?homeLocationX , ";
             sql += "`homeLocationY`  = ?homeLocationY , `homeLocationZ` = ?homeLocationZ , ";
@@ -1005,8 +1191,7 @@ namespace Halcyon.Data.MySQL
             sql += "`profileAboutText` = ?profileAboutText , `profileFirstText` = ?profileFirstText, ";
             sql += "`profileImage` = ?profileImage , `profileFirstImage` = ?profileFirstImage , ";
             sql += "`userFlags` = ?userFlags , `godLevel` = ?godLevel , ";
-            sql += "`customType` = ?customType , ";
-            sql += "`webLoginKey` = ?webLoginKey WHERE UUID = ?UUID";
+            sql += "`customType` = ?customType WHERE UUID = ?UUID";
 
             Dictionary<string, object> parameters = new Dictionary<string, object>();
             parameters["?UUID"] = uuid.ToString();
@@ -1031,7 +1216,6 @@ namespace Halcyon.Data.MySQL
             parameters["?profileFirstText"] = firstText;
             parameters["?profileImage"] = profileImage.ToString();
             parameters["?profileFirstImage"] = firstImage.ToString();
-            parameters["?webLoginKey"] = webLoginKey.ToString();
             parameters["?userFlags"] = userFlags;
             parameters["?godLevel"] = godLevel;
             parameters["?customType"] = customType == null ? String.Empty : customType;
@@ -1069,7 +1253,7 @@ namespace Halcyon.Data.MySQL
                               user.HomeLookAt.Y, user.HomeLookAt.Z, user.Created, user.LastLogin,
                               user.UserInventoryURI,
                               user.UserAssetURI, user.ProfileURL, user.AboutText,
-                              user.FirstLifeAboutText, user.Image, user.FirstLifeImage, user.WebLoginKey,
+                              user.FirstLifeAboutText, user.Image, user.FirstLifeImage,
                               user.UserFlags, user.GodLevel, user.CustomType, user.Partner);
 
 
@@ -1166,15 +1350,16 @@ namespace Halcyon.Data.MySQL
             parameters["?passwordHash2"] = passwordHash2;
             parameters["?passwordScheme"] = passwordScheme;
             parameters["?passwordMarker"] = passwordMarker;
+            parameters["?noWebLoginKey"] = UUID.Zero.ToString();
 
             try
             {
                 using (ISimpleDB conn = _connFactory.GetConnection())
                 {
-                    // Not logged with its values: they are credentials.
+                    // Not logged with its values: they are credentials. The web login key goes in the same statement: a key made with the old password must not open the account.
                     return conn.QueryNoResults(
                         "UPDATE users SET `passwordHash` = ?passwordHash, `passwordSalt` = ?passwordSalt, `passwordHash2` = ?passwordHash2, " +
-                        "`passwordScheme` = ?passwordScheme, `passwordMarker` = ?passwordMarker WHERE `UUID` = ?UUID", parameters) > 0;
+                        "`passwordScheme` = ?passwordScheme, `passwordMarker` = ?passwordMarker, `webLoginKey` = ?noWebLoginKey WHERE `UUID` = ?UUID", parameters) > 0;
                 }
             }
             catch (Exception e)
@@ -1509,6 +1694,24 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>The wearables and attachment-free state of an appearance: every column of <c>avatarappearance</c> after the owner's, in the order the parameters are added.</summary>
+        private static readonly string[] AppearanceColumns =
+        {
+            "serial", "visual_params", "texture", "avatar_height",
+            "body_item", "body_asset", "skin_item", "skin_asset", "hair_item", "hair_asset", "eyes_item", "eyes_asset",
+            "shirt_item", "shirt_asset", "pants_item", "pants_asset", "shoes_item", "shoes_asset", "socks_item", "socks_asset",
+            "jacket_item", "jacket_asset", "gloves_item", "gloves_asset", "undershirt_item", "undershirt_asset", "underpants_item", "underpants_asset",
+            "skirt_item", "skirt_asset", "alpha_item", "alpha_asset", "tattoo_item", "tattoo_asset", "physics_item", "physics_asset"
+        };
+
+        /// <summary>An avatar's appearance row, whole (every column of <c>avatarappearance</c>), keyed by the owner.</summary>
+        internal static readonly string UpsertAppearanceSql = NamedColumnUpsert.Build("avatarappearance",
+            new[] { "owner" }.Concat(AppearanceColumns).ToArray(), new[] { "owner" });
+
+        /// <summary>A bot outfit's appearance row, whole (every column of <c>botappearance</c>), keyed by the owner and the outfit's name.</summary>
+        internal static readonly string UpsertBotAppearanceSql = NamedColumnUpsert.Build("botappearance",
+            new[] { "owner", "outfitName", "lastUsed" }.Concat(AppearanceColumns).ToArray(), new[] { "owner", "outfitName" });
+
         /// <summary>
         /// Create (or replace if existing) an avatar appearence
         /// </summary>
@@ -1516,18 +1719,7 @@ namespace Halcyon.Data.MySQL
         /// <returns>Succes?</returns>
         public bool insertAppearanceRow(AvatarAppearance appearance)
         {
-            string sql = String.Empty;
-            sql += "REPLACE INTO ";
-            sql += "avatarappearance (owner, serial, visual_params, texture, avatar_height, ";
-            sql += "body_item, body_asset, skin_item, skin_asset, hair_item, hair_asset, eyes_item, eyes_asset, ";
-            sql += "shirt_item, shirt_asset, pants_item, pants_asset, shoes_item, shoes_asset, socks_item, socks_asset, ";
-            sql += "jacket_item, jacket_asset, gloves_item, gloves_asset, undershirt_item, undershirt_asset, underpants_item, underpants_asset, ";
-            sql += "skirt_item, skirt_asset, alpha_item, alpha_asset, tattoo_item, tattoo_asset, physics_item, physics_asset) values (";
-            sql += "?owner, ?serial, ?visual_params, ?texture, ?avatar_height, ";
-            sql += "?body_item, ?body_asset, ?skin_item, ?skin_asset, ?hair_item, ?hair_asset, ?eyes_item, ?eyes_asset, ";
-            sql += "?shirt_item, ?shirt_asset, ?pants_item, ?pants_asset, ?shoes_item, ?shoes_asset, ?socks_item, ?socks_asset, ";
-            sql += "?jacket_item, ?jacket_asset, ?gloves_item, ?gloves_asset, ?undershirt_item, ?undershirt_asset, ?underpants_item, ?underpants_asset, ";
-            sql += "?skirt_item, ?skirt_asset, ?alpha_item, ?alpha_asset, ?tattoo_item, ?tattoo_asset, ?physics_item, ?physics_asset)";
+            string sql = UpsertAppearanceSql;
 
             bool returnval = false;
 
@@ -1559,18 +1751,7 @@ namespace Halcyon.Data.MySQL
         /// </summary>
         private void InsertBotAppearanceRow(ISimpleDB conn, string outfitName, AvatarAppearance appearance)
         {
-            string sql = String.Empty;
-            sql += "REPLACE INTO ";
-            sql += "botappearance (owner, outfitName, lastUsed, serial, visual_params, texture, avatar_height, ";
-            sql += "body_item, body_asset, skin_item, skin_asset, hair_item, hair_asset, eyes_item, eyes_asset, ";
-            sql += "shirt_item, shirt_asset, pants_item, pants_asset, shoes_item, shoes_asset, socks_item, socks_asset, ";
-            sql += "jacket_item, jacket_asset, gloves_item, gloves_asset, undershirt_item, undershirt_asset, underpants_item, underpants_asset, ";
-            sql += "skirt_item, skirt_asset, alpha_item, alpha_asset, tattoo_item, tattoo_asset, physics_item, physics_asset) values (";
-            sql += "?owner, ?outfitName, ?lastUsed, ?serial, ?visual_params, ?texture, ?avatar_height, ";
-            sql += "?body_item, ?body_asset, ?skin_item, ?skin_asset, ?hair_item, ?hair_asset, ?eyes_item, ?eyes_asset, ";
-            sql += "?shirt_item, ?shirt_asset, ?pants_item, ?pants_asset, ?shoes_item, ?shoes_asset, ?socks_item, ?socks_asset, ";
-            sql += "?jacket_item, ?jacket_asset, ?gloves_item, ?gloves_asset, ?undershirt_item, ?undershirt_asset, ?underpants_item, ?underpants_asset, ";
-            sql += "?skirt_item, ?skirt_asset, ?alpha_item, ?alpha_asset, ?tattoo_item, ?tattoo_asset, ?physics_item, ?physics_asset)";
+            string sql = UpsertBotAppearanceSql;
 
             // we want to send in byte data, which means we can't just pass down strings
             Dictionary<string, object> parms = new Dictionary<string, object>();
@@ -1815,17 +1996,22 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>The baked textures of one request, a row each (cache id and texture id, both columns of <c>cachedbakedtextures</c>): a cache id already there takes the new texture.</summary>
+        internal static string UpsertCachedBakedTexturesSql(int count)
+        {
+            List<IReadOnlyList<string>> rows = new List<IReadOnlyList<string>>();
+            for (int i = 1; i < count + 1; i++)
+                rows.Add(new[] { "?cache" + i, "?texture" + i });
+            return NamedColumnUpsert.BuildRows("cachedbakedtextures", new[] { "cache", "texture" }, rows, new[] { "cache" });
+        }
+
         public override void SetCachedBakedTextures(Dictionary<UUID, UUID> bakedTextures)
         {
-            string sql = String.Empty;
-            //Replace into, as if the clothing gets reworn, we want to be able to use
-            //  the newest baked texture if something was corrupted the first time around
-            sql += "REPLACE INTO cachedbakedtextures (cache, texture) values ";
-            for(int i = 1; i < bakedTextures.Count + 1; i++)
-                sql += "(?cache" + i + ", ?texture" + i + "), ";
-            sql = sql.Remove(sql.Length - 2);//Remove the ", "
             try
             {
+                // An upsert, as if the clothing gets reworn, we want to be able to use
+                //  the newest baked texture if something was corrupted the first time around
+                string sql = UpsertCachedBakedTexturesSql(bakedTextures.Count);
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 int i = 1;
                 foreach(KeyValuePair<UUID, UUID> kvp in bakedTextures)

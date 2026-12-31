@@ -15,8 +15,8 @@ using DirFindFlags = LibreMetaverse.DirectoryManager.DirFindFlags;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The region's "Block Land Show in Search" switch (<c>block_parcel_search</c> of <c>DispatchRegionInfo</c>, <c>RegionSettings.BlockShowInSearch</c>, the <c>regionsettings.block_show_in_search</c> column; brief 20
-    /// session C review): it was stored and announced to the viewer and never enforced. Now the places and land searches leave out the parcels of a region that has it, read from the region's database at each
+    /// The region's "Block Land Show in Search" switch (<c>block_parcel_search</c> of <c>DispatchRegionInfo</c>, <c>RegionSettings.BlockShowInSearch</c>, the <c>regionsettings.block_show_in_search</c> column;
+    /// The switch is enforced: the places and land searches leave out the parcels of a region that has it, read from the region's database at each
     /// query, so a change is seen at once and by every region of the grid (the search is grid wide). Against the real MySQL, through the search module's own handlers.
     /// </summary>
     [TestFixture]

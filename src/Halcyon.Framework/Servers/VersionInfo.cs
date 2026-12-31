@@ -93,8 +93,8 @@ namespace Halcyon
         }
 
         /// <summary>
-        /// This is the full version, such as "Halcyon 1.2.3": the same text as <see cref="ShortVersion"/> since the revision was dropped
-        /// (it had a trailing "R9999", the days since 2000-01-01). Scripts see it as llGetEnv("long_version"); the key is kept so that it still answers.
+        /// This is the full version, such as "Halcyon 1.2.3": the same text as <see cref="ShortVersion"/>, with no revision suffix.
+        /// Scripts see it as llGetEnv("long_version"); the key is kept so that it still answers.
         /// </summary>
         public static string FullVersion
         {

@@ -74,6 +74,9 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
                 for (int i = 0; i < parts.Count; i++)
                 {
                     SceneObjectGroup group = SceneObjectSerializer.FromOriginalXmlFormat(fromUserInventoryItemID, parts[i].InnerXml);
+                    if (group == null)
+                        throw new InvalidDataException("Member " + (i + 1) + " of the coalesced object cannot be read.");
+
                     sceneObjects.Add(group);
                 }
 

@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Admin.Tests
 {
-    /// <summary>Ctrl-C (review item 4): it aborts a prompt, exits 130 and sends nothing; during a request it aborts the request and says the server may have carried it out.</summary>
+    /// <summary>Ctrl-C: it aborts a prompt, exits 130 and sends nothing; during a request it aborts the request and says the server may have carried it out.</summary>
     [TestFixture]
     public sealed class CancellationTests
     {

@@ -10,8 +10,8 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Behaviour that was keyed on the old product's name and went with it (ADR 0039, brief 46 stage B, decisions 4 and 7): a bot may carry the
-    /// name, the dead InWorldz viewer is no longer given 15 wearables, and the three InWorldz staff account types are no longer Plus users.
+    /// Behaviour that is not keyed on the old product's name (ADR 0039, decisions 4 and 7): a bot may carry the
+    /// name, the dead InWorldz viewer is not given 15 wearables, and the three InWorldz staff account types are not Plus users.
     /// </summary>
     [TestFixture]
     public class OldProductNameBehaviourTests
@@ -31,8 +31,8 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         /// <summary>
-        /// The hard-coded refusal of any bot name that contains the old product's name is removed (a grid-configurable block list is a later,
-        /// separate brief): the request now goes on to the rest of the checks, and those say why it stopped.
+        /// The hard-coded refusal of any bot name that contains the old product's name does not exist (a grid-configurable block list would be a separate
+        /// feature): the request goes on to the rest of the checks, and those say why it stopped.
         /// </summary>
         [TestCase("InWorldz", "Smith")]
         [TestCase("Smith", "inworldzer")]

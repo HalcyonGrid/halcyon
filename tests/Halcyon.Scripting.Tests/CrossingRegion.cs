@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// One region of a script crossing test (handoff brief 109): a full test scene, the real script engine (<see cref="EngineInterface"/>, its loader, scheduler and master thread) and an object with
+    /// One region of a script crossing test: a full test scene, the real script engine (<see cref="EngineInterface"/>, its loader, scheduler and master thread) and an object with
     /// one script, loaded from an asset as a region loads it. The parts of the world a script reaches for outside the engine are recorders: chat (what the script said on <c>llRegionSay</c>, which
     /// is how the tests see a script run), listens, and the HTTP and XML-RPC modules (which a bare scene does not have). Two of these are the two regions of a crossing.
     /// </summary>
@@ -57,19 +57,26 @@ namespace Halcyon.Scripting.Tests
         public sealed class Http : IHttpRequestModule
         {
             public readonly List<(UUID ReqId, uint LocalId, UUID ItemId)> Started = new List<(UUID, uint, UUID)>();
+            /// <summary>The region each request was started in (what the engine of a script passes the module).</summary>
+            public readonly List<UUID> StartedIn = new List<UUID>();
             public readonly List<(uint LocalId, UUID ItemId)> Stopped = new List<(uint, UUID)>();
             public readonly ConcurrentQueue<IServiceRequest> Completed = new ConcurrentQueue<IServiceRequest>();
 
             public int OutstandingRequests { get { return 0; } }
             public float RequestQueueFreeSpacePercentage { get { return 100f; } }
-            public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body)
+            public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body, UUID regionId)
             {
                 lock (Started)
                 {
                     UUID id = UUID.Random();
                     Started.Add((id, localID, itemID));
+                    StartedIn.Add(regionId);
                     return id;
                 }
+            }
+            public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail, UUID regionId)
+            {
+                return UUID.Zero;
             }
             public void StopHttpRequest(uint localID, UUID itemID)
             {
@@ -82,8 +89,10 @@ namespace Halcyon.Scripting.Tests
             }
         }
 
-        private sealed class NoXmlRpc : IXMLRPC
+        /// <summary>The XML-RPC module of a region: it holds nothing, and says which scripts had their channels deleted (what a script's removal does, a crossing's included).</summary>
+        public sealed class NoXmlRpc : IXMLRPC
         {
+            public readonly List<UUID> ChannelsDeleted = new List<UUID>();
             public UUID OpenXMLRPCChannel(uint localID, UUID itemID, UUID channelID) { return UUID.Zero; }
             public void CloseXMLRPCChannel(UUID channelKey) { }
             public bool hasRequests() { return false; }
@@ -91,7 +100,7 @@ namespace Halcyon.Scripting.Tests
             public bool IsEnabled() { return false; }
             public IXmlRpcRequestInfo GetNextCompletedRequest() { return null; }
             public void RemoveCompletedRequest(UUID id) { }
-            public void DeleteChannels(UUID itemID) { }
+            public void DeleteChannels(UUID itemID) { lock (ChannelsDeleted) ChannelsDeleted.Add(itemID); }
             public UUID SendRemoteData(uint localID, UUID itemID, string channel, string dest, int idata, string sdata) { return UUID.Zero; }
             public IServiceRequest GetNextCompletedSRDRequest() { return null; }
             public void RemoveCompletedSRDRequest(UUID id) { }
@@ -124,7 +133,11 @@ namespace Halcyon.Scripting.Tests
         public readonly Scene Scene;
         public readonly EngineInterface Engine;
         public readonly Comm Chat = new Comm();
-        public readonly Http HttpModule = new Http();
+        public readonly Http HttpModule;
+        public readonly NoXmlRpc XmlRpc = new NoXmlRpc();
+
+        /// <summary>The messages this region's forwarder sent to the region entered (the harness's transport is the other region's scene: no HTTP), with the answer each got.</summary>
+        public readonly List<(Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage Message, int Status)> ForwardedMessages = new List<(Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage, int)>();
         public SceneObjectGroup Group;
         public SceneObjectPart Part;
         public TaskInventoryItem Item;
@@ -138,8 +151,10 @@ namespace Halcyon.Scripting.Tests
             return string.Join("\n", Log.GetEvents().Select(e => e.RenderedMessage));
         }
 
-        public CrossingRegion(uint locX, string name)
+        /// <param name="sharedHttp">The HTTP module the regions of the process share (the real one is shared: one queue of completed requests), or null for a module of this region's own.</param>
+        public CrossingRegion(uint locX, string name, Http sharedHttp = null)
         {
+            HttpModule = sharedHttp ?? new Http();
             log4net.Repository.Hierarchy.Hierarchy repository = (log4net.Repository.Hierarchy.Hierarchy)log4net.LogManager.GetRepository(typeof(ScriptLoader).Assembly);
             _previousLevel = repository.Root.Level;
             repository.Root.AddAppender(Log);
@@ -149,7 +164,7 @@ namespace Halcyon.Scripting.Tests
             Scene = SceneHelper.CreateFullScene(1000, locX, 1000, UUID.Random(), name);
             Scene.RegisterModuleInterface<IWorldComm>(Chat);
             Scene.RegisterModuleInterface<IHttpRequestModule>(HttpModule);
-            Scene.RegisterModuleInterface<IXMLRPC>(new NoXmlRpc());
+            Scene.RegisterModuleInterface<IXMLRPC>(XmlRpc);
             Scene.RegisterModuleInterface<IUrlModule>(new NoUrls());
             Scene.LandChannel = new OwnedLand(Owner, Scene);
 
@@ -187,6 +202,36 @@ namespace Halcyon.Scripting.Tests
             };
             part.Inventory.AddInventoryItem(item, false, false);
             return group;
+        }
+
+        /// <summary>
+        /// The object has crossed to <paramref name="entered"/>, which took it (its message was answered 200): this region's forwarder sends what reaches the scripts to that region's scene, which has opened a window for each script
+        /// (<paramref name="acknowledged"/>), or the region entered is one of the previous minor that took the object and said nothing of forwarding. What the sender does with the object's scripts when the object is deleted here follows.
+        /// </summary>
+        /// <param name="crossingId">The crossing's identifier (the post's nonce): a script that crosses more than once has one for each crossing.</param>
+        public void CrossedTo(CrossingRegion entered, bool acknowledged, long crossingId = 0x5EED5EED)
+        {
+            if (!acknowledged)
+            {
+                Group.ScriptCrossing = ScriptCrossing.NotForwarded;
+                Scene.ScriptEventForwarder.Transport = (crossing, message) =>
+                {
+                    lock (ForwardedMessages)
+                        ForwardedMessages.Add((message, -1));
+                    return System.Threading.Tasks.Task.FromResult((0, (string)null));
+                };
+                return;
+            }
+
+            entered.Scene.OpenScriptForwardWindows(entered.Group.UUID, crossingId, entered.Part.Inventory.GetScripts().Select(s => s.ItemID));
+            Group.ScriptCrossing = new ScriptCrossing(entered.Scene.RegionInfo, entered.Group.UUID, crossingId);
+            Scene.ScriptEventForwarder.Transport = (crossing, message) =>
+            {
+                ScriptForwardOutcome outcome = entered.Scene.IncomingForwardedScriptEvents(crossing.ObjectId, message);
+                lock (ForwardedMessages)
+                    ForwardedMessages.Add((message, ScriptForwardOutcomes.StatusOf(outcome)));
+                return System.Threading.Tasks.Task.FromResult((ScriptForwardOutcomes.StatusOf(outcome), ScriptForwardOutcomes.WordOf(outcome)));
+            };
         }
 
         /// <summary>Starts the object's scripts as a region starts a crossed object's: from the state the object carries (none: a new script), with the flag of a crossing.</summary>

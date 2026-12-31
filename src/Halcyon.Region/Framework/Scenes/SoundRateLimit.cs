@@ -19,7 +19,7 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The sound throttle of one object, a linkset (security review of the link sound batch, handoff brief 105): a token bucket that refills at <see cref="SoundsPerSecond"/> and holds
+    /// The sound throttle of one object, a linkset: a token bucket that refills at <see cref="SoundsPerSecond"/> and holds
     /// at most <see cref="Burst"/>. Every sound packet an object's prims would send to viewers (a triggered sound, an attached one, a volume change, a collision sound) takes one token; with none
     /// left the sound is dropped, never queued. Second Life's page for <c>llTriggerSound</c> documents the same rule: an object whose average passes 22 sounds a second has its sounds suppressed
     /// until the average falls, and splitting the sounds over links does not help because the limit is the object's, not the link's or the script's. Without it one loop of

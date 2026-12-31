@@ -13,7 +13,7 @@ observations; the follow-up below records implementation and design responses.
 ## Follow-up disposition
 
 - Callback timing: the registration change is real, but the deadlock premise was
-  not established in the named consumers. The [consumer audit](consumer-read-audit.md)
+  not established in the named consumers. An audit of the consumers
   found that Halcyon and WHIP-LRU depend on completion before return; Anaximander2
   explicitly waits for the callback; AssetTool uses the old synchronous API.
   The owner chose library design first and consumer fit second after reconsidering

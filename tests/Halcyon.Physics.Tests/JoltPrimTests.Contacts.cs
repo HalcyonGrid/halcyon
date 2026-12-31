@@ -35,7 +35,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Contacts and collision events through the abstract API (brief 01, phase 5).
+    /// Contacts and collision events through the abstract API.
     /// </summary>
     public partial class JoltPrimTests
     {

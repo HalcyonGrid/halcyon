@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><methodCall><methodName>simulator_data_request</methodName><params><param><value><struct><member><name>region_UUID</name><value><string>aaaaaaaa-0000-4000-8000-000000000001</string></value></member><member><name>region_handle</name><value><string>1100611139659776</string></value></member></struct></value></param></params></methodCall>

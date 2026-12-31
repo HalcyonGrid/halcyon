@@ -44,7 +44,7 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>Which numbers are written as values. The reviewed allowlist; only the tests that check the checks give another.</summary>
         internal NumberPolicy Policy { get; init; } = NumberPolicy.Default;
 
-        /// <summary>The viewer's own update records from the driver log (brief 51 stage C), stamped with the wall clock of the machine. Merged by time and written with <c>t</c> relative to the first packet.</summary>
+        /// <summary>The viewer's own update records from the driver log, stamped with the wall clock of the machine. Merged by time and written with <c>t</c> relative to the first packet.</summary>
         public IReadOnlyList<TimedViewerRecord> ViewerRecords { get; init; }
 
         /// <summary>The markers the driver sent, by wall clock: set against the capture's own marker packets to say how far the two clocks and the two paths are apart.</summary>

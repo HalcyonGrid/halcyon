@@ -15,7 +15,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// PBR (glTF) materials from LSL (handoff brief 17 stage f, ADR 0042 point 7, docs/pbr-materials.md "What a script sees"): <c>PRIM_RENDER_MATERIAL</c> and the four <c>PRIM_GLTF_*</c> rules of
+    /// PBR (glTF) materials from LSL (ADR 0042 point 7, docs/pbr-materials.md "What a script sees"): <c>PRIM_RENDER_MATERIAL</c> and the four <c>PRIM_GLTF_*</c> rules of
     /// <c>llSetPrimitiveParams</c> and its relatives and of the gets, <c>llSetRenderMaterial</c>, <c>llSetLinkRenderMaterial</c>, <c>llGetRenderMaterial</c>, <c>llSetLinkGLTFOverrides</c> and
     /// <c>llIsLinkGLTFMaterial</c>. Every change goes through <see cref="GltfMaterialService"/>, the one apply path a viewer's request also takes, so the invariants, the storage, the marking, the
     /// coalescing and the messages to the viewers are the same for a script as for a viewer.

@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Owner card 37, check 64, amended by Second Life's check 112: the rotation sent to viewers for an avatar that is not seated is the yaw alone, upright, except while the avatar is in mouselook, where it is
+    /// The rotation sent to viewers for an avatar that is not seated is the yaw alone, upright, except while the avatar is in mouselook, where it is
     /// the yaw plus the look pitch, with no roll (what Second Life reports to a script). The viewer's own body rotation arrives with the pitch and roll of its third-person frame or its mouselook (the region keeps
     /// it as received for the mouselook flight rule), and the viewer builds an upright body from the yaw, so a pitched rotation reported back starts the Standing Up landing motion tilted: in third person the rotation
     /// stays level. The same rotation is what the character uses for a local force and the falling drag box. A seated avatar's rotation is the seat's and is not touched. The pose table is the one of

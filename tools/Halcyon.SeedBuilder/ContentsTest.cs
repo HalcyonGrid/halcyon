@@ -8,7 +8,7 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The contents test box of region A (the owner's request of 2026-11-19, for GitHub issue 71, "Prim contents stop at 26 items in Firestorm"): one box whose task inventory holds <see cref="ItemCount"/> items,
+    /// The contents test box of region A (for GitHub issue 71, "Prim contents stop at 26 items in Firestorm"): one box whose task inventory holds <see cref="ItemCount"/> items,
     /// far more than the 26 a viewer once stopped at, so that opening its Contents (Edit, Content tab) shows at once whether the list is whole. It stands at (120, 136) beside the welcome sign (128, 136), clear of every other station.
     /// <para>The items are named <c>Item 001 kind</c> to <c>Item 100 kind</c> and are mixed on purpose: mostly notecards (one small shared asset), five scripts that do nothing, and two each of textures, sounds, animations and
     /// gestures (default assets of the grid: nothing large is added to the archive) and objects (two small boxes). Every tenth item from the fifth is no-copy, from the sixth no-modify, from the seventh no-transfer (the name says so);
@@ -134,7 +134,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The manifest's account of the box in <paramref name="region"/> (its name, item count, hover text and place), or null for a region that has none.</summary>
         public static object Manifest(BuiltRegion region)
         {
-            SceneObjectGroup box = region.Objects.FirstOrDefault(o => o.RootPart.Name == ObjectName);
+            SceneObjectGroup box = region.Seeded.FirstOrDefault(o => o.RootPart.Name == ObjectName);
             if (box == null)
                 return null;
 

@@ -19,8 +19,8 @@ using Microsoft.Extensions.Hosting;
 namespace Halcyon.ImBridge
 {
     /// <summary>
-    /// The instant-message bridge on <see cref="ServiceProgram"/> (brief 41, ADR messaging/0001 with its Amendment 1). Scaling position: <b>shared-state</b>. Every copy connects to the
-    /// XMPP server as the same component; the server accepts several connections for one domain and routes each stanza to one of them at random (verified, brief 40); a stanza
+    /// The instant-message bridge on <see cref="ServiceProgram"/> (ADR messaging/0001 with its Amendment 1). Scaling position: <b>shared-state</b>. Every copy connects to the
+    /// XMPP server as the same component; the server accepts several connections for one domain and routes each stanza to one of them at random (verified); a stanza
     /// routed to a connection that died silently is lost until the server notices (up to about 78 s measured, about 13 s with <c>net.ipv4.tcp_retries2=5</c> on the server's
     /// container); there is no lock and no standby. The grid-facing half is stateless apart from MySQL: any copy answers any <c>SaveMessage</c>, any command, any delivery. State: the
     /// <c>im_links</c> table (MySQL), the rate counters (in the grid's shared store when <c>[SharedStore]</c> names one, so one bound holds for every copy; otherwise in this copy's
@@ -184,7 +184,7 @@ namespace Halcyon.ImBridge
                 TcpKeepAlive = TimeSpan.FromSeconds(settings.TcpKeepAliveSeconds),
             }, stanza => messenger.HandleStanzaAsync(stanza));
 
-            // The rate counters: in the grid's shared store when [SharedStore] names one (one bound for every copy, brief 34), otherwise in this copy's memory (the bound is the limit times the
+            // The rate counters: in the grid's shared store when [SharedStore] names one (one bound for every copy), otherwise in this copy's memory (the bound is the limit times the
             // copies, and the docs say so). A store that is configured and cannot be reached stops the start with a message that names the server and never the connection string.
             SharedStoreConnection shared = settings.SharedStore.IsConfigured ? SharedStoreConnection.Open(settings.SharedStore, SharedStoreFeatures.Counters, "halcyon-imbridge") : null;
             IRateCounters counters = shared != null ? new SharedRateCounters(shared) : new MemoryRateCounters(TimeProvider.System);

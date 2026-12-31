@@ -307,7 +307,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     assetUuids[regionSettings.TerrainTexture4] = 1;
             }
 
-            // The terrain's PBR materials, the textures inside them and the textures each override names (brief 61, ADR 0043 point 9).
+            // The terrain's PBR materials, the textures inside them and the textures each override names (ADR 0043 point 9).
             if (m_storeAssets)
             {
                 UuidGatherer terrainGatherer = new UuidGatherer(m_scene.CommsManager.AssetCache);

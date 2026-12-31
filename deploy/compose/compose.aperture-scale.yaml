@@ -55,7 +55,7 @@ services:
       messagingserver:
         condition: service_healthy
 
-  # HAProxy, an official image pinned by digest (3.2 is a long-term-supported branch, fixes until about 2030).
+  # HAProxy, an official image pinned by digest (3.4 is the long-term-supported branch, the one the inventory overlay uses too).
   # Its configuration is read-only; it logs to the console.
   aperture-balancer:
     network_mode: "service:net"
@@ -67,7 +67,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    image: haproxy:3.2-alpine@sha256:1c3568e520453cc8ba98c39501febcf450429c80e6cc27ecad779961d76e597c
+    image: haproxy:3.5.0-alpine3.24@sha256:3d582482834d79c27172e8fcfb4ca8d1e5b083bb13ad0381a4015d4e4ec05ad9
     volumes:
       - ./config/aperture-scale/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     healthcheck:
@@ -132,6 +132,14 @@ services:
     depends_on: *scale-dependencies
 
   region-lab-0b:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-0c:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-0d:
     environment: *scale-environment
     depends_on: *scale-dependencies
 

@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The list of <c>llRezObjectWithParams</c> (handoff brief 105 batch S1-4), read by a pure parser before anything is rezzed. SECURITY: the list is a script's, so every entry is checked: an
+    /// The list of <c>llRezObjectWithParams</c>, read by a pure parser before anything is rezzed. SECURITY: the list is a script's, so every entry is checked: an
     /// identifier this build does not know, a missing or mistyped argument and a number that is not finite refuse the whole list (nothing is rezzed, no no-copy item is used up), an unknown flag bit is
     /// ignored, the start string is cut at 1024 bytes, and a later entry for the same identifier replaces an earlier one.
     /// </summary>
@@ -89,13 +89,41 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void AnUnknownIdentifierRefusesTheWholeListAndSoDoTheDamageOnesThatAreNotThereYet()
+        public void AnUnknownIdentifierRefusesTheWholeList()
         {
             Refused(Param, 1, 99, 5);
             Refused(-1, 5);
             Refused(6, 5);                                // 6 is no parameter
-            Assert.That(Refused(Damage, 5f), Does.Contain("llRezObjectWithParams"), "REZ_DAMAGE is for the damage batch");
-            Refused(DamageType, 1);
+            Refused(14, 5);
+        }
+
+        [Test]
+        public void TheDamageAndItsTypeAreReadAsTheirOwnParameters()
+        {
+            RezParamSet none = Parse();
+            Assert.That((none.HasDamage, none.HasDamageType), Is.EqualTo((false, false)), "left alone: the prims keep what they had");
+
+            RezParamSet both = Parse(Damage, 25.5f, DamageType, 5);
+            Assert.That((both.HasDamage, both.Damage, both.HasDamageType, both.DamageType), Is.EqualTo((true, 25.5f, true, 5)));
+
+            RezParamSet one = Parse(DamageType, -1);
+            Assert.That((one.HasDamage, one.HasDamageType, one.DamageType), Is.EqualTo((false, true, -1)), "the amount alone, or the type alone");
+
+            Assert.That(Parse(Damage, 3).Damage, Is.EqualTo(3f), "an integer is a float");
+            Assert.That(Parse(Damage, 1f, Damage, 2f).Damage, Is.EqualTo(2f), "a later entry replaces an earlier one");
+            Assert.That(Parse(Damage, 500f).Damage, Is.EqualTo(500f), "the limit of 100 is applied to the prims, not to the list");
+        }
+
+        [Test]
+        public void ADamageThatIsNotANumberOrATypeThatIsNotAnIntegerRefusesTheWholeList()
+        {
+            Refused(Damage, "5");
+            Refused(Damage);
+            Refused(DamageType, 1.5f);
+            Refused(DamageType, "1");
+            Refused(DamageType);
+            Refused(Damage, float.NaN);
+            Refused(Damage, float.PositiveInfinity);
         }
 
         [Test]

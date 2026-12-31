@@ -20,7 +20,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 {
     /// <summary>
-    /// Display names (handoff brief 20 item 1, <c>docs/display-names.md</c>): the capabilities <c>GetDisplayNames</c> and <c>SetDisplayName</c> and the two events a viewer takes a name change from,
+    /// Display names (<c>docs/display-names.md</c>): the capabilities <c>GetDisplayNames</c> and <c>SetDisplayName</c> and the two events a viewer takes a name change from,
     /// <c>SetDisplayNameReply</c> (to the one who asked) and <c>DisplayNameUpdate</c> (to every viewer in the region, the one who changed it among them). A display name is a label beside the legacy
     /// name, which stays the account's identity everywhere on the wire: chat, instant messages and notices still carry the legacy name. With <c>[DisplayNames] Enabled = false</c> neither capability is
     /// offered and the viewer shows legacy names only.
@@ -460,17 +460,24 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             }
 
             /// <summary>
-            /// Tells the viewers in this region (root and child agents: whoever has the avatar in view, and the changing agent's own) that the name changed. A friend, or anyone, in another region
-            /// is not told: its viewer asks again when the name it holds expires (<c>CacheSeconds</c>), which is the longest a name is out of date there.
+            /// Tells the viewers in this region (root and child agents: whoever has the avatar in view, and the changing agent's own) that the name changed: the update names the avatar, so a viewer that may not
+            /// see it (it is on a closed parcel, ADR 0049 point 2) is not sent it. A friend, or anyone, in another region is not told: its viewer asks again when the name it holds expires (<c>CacheSeconds</c>),
+            /// which is the longest a name is out of date there.
             /// </summary>
-            private void Announce(ChangeResult result)
+            internal void Announce(ChangeResult result)
             {
                 IEventQueue queue = m_scene.RequestModuleInterface<IEventQueue>();
                 if (queue == null)
                     return;
 
                 OSD update = UpdateEvent(result, m_settings);
-                m_scene.ForEachClient(client => queue.Enqueue(update, client.AgentId));
+                ScenePresence changer = m_scene.GetScenePresence(m_agentId);   // none when the agent has left this region meanwhile: there is no zone to hide, and the name is told as it was
+                m_scene.ForEachClient(client =>
+                {
+                    ScenePresence observer = changer == null ? null : m_scene.GetScenePresence(client.AgentId);
+                    if (changer == null || observer == null || ParcelPrivacy.MaySee(observer, changer))
+                        queue.Enqueue(update, client.AgentId);
+                });
             }
 
             #endregion

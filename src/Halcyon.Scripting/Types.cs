@@ -43,6 +43,7 @@ namespace Halcyon.Scripting
         ParcelDisable,
         CrossingWaitEnable,
         CrossingWaitDisable,
-        DerezDisable
+        DerezDisable,
+        DerezEnable
     }
 }

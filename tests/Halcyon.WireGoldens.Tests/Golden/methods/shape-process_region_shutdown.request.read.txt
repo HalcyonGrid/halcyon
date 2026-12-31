@@ -1,0 +1,7 @@
+method: "process_region_shutdown"
+params: 1
+Hashtable[2]
+  "region_handle":
+    String "1099511628032000"
+  "region_uuid":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"

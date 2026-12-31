@@ -21,7 +21,7 @@ using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// <c>ModifyMaterialParams</c> (handoff brief 17 stage d, ADR 0042 point 5): the body a viewer posts (an LLSD XML array of <c>{ object_id, side, asset_id?, gltf_json? }</c>), each entry checked and applied on its
+    /// <c>ModifyMaterialParams</c> (ADR 0042 point 5): the body a viewer posts (an LLSD XML array of <c>{ object_id, side, asset_id?, gltf_json? }</c>), each entry checked and applied on its
     /// own in order, the whole request refused over 255 entries (400) or over the agent's per-minute count (429), the one answer, and a refused entry's re-send to the asker alone. The permission here is the
     /// test's own lambda (the owner edits, nobody else); the real permissions module is <see cref="GltfMaterialPermissionTests"/>.
     /// </summary>
@@ -622,7 +622,7 @@ namespace Halcyon.Region.Tests
             Assert.That(parts.All(p => p.Shape.GltfMaterials.Count == 0), Is.True, "256 entries: nothing is applied, not even the first 255");
         }
 
-        // Changed on purpose (brief 17 review, finding 5): this was "...ATooLongRequestIsNotCountedAgainstTheAgent". Every request now costs at least one entry, taken before the body is read, so a request over the
+        // Changed on purpose: this was "...ATooLongRequestIsNotCountedAgainstTheAgent". Every request now costs at least one entry, taken before the body is read, so a request over the
         // entry limit is counted as one, not as nothing.
         [Test]
         public void TheEntryLimitIsTheOperatorsAndATooLongRequestIsCountedAsOne()
@@ -697,7 +697,7 @@ namespace Halcyon.Region.Tests
             Assert.That(over["success"].AsBoolean(), Is.False);
             Assert.That(group.RootPart.Shape.GltfMaterials, Is.Empty, "nothing applied");
 
-            // Changed with finding 5: the refused request cost its one entry (taken before its body was read; the rest was refused whole), so the window holds seven and three more make exactly ten.
+            // The refused request cost its one entry (taken before its body was read; the rest was refused whole), so the window holds seven and three more make exactly ten.
             (int third, OSDMap fits) = Post(m_owner, Enumerable.Range(0, 3).Select(i => Entry(group.UUID, i, asset, "")).ToArray());
             Assert.That(third, Is.EqualTo(200), "the refused request cost one, the rest of it was refused whole: three make exactly ten");
             Assert.That(fits["success"].AsBoolean(), Is.True);

@@ -1,4 +1,4 @@
--- Core upgrade 6: the offline message service's columns and its rate counter (handoff brief 37 stage 2, ADR offline-messages/0001).
+-- Core upgrade 6: the offline message service's columns and its rate counter (ADR offline-messages/0001).
 --
 -- The built-in offline message service and the website toolkit's offline page share the table `offlines`, so a grid can move
 -- from one to the other and back. The service needs a row identity, an expiry and a lease, so the table gains five columns and

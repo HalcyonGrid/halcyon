@@ -9,7 +9,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Region.CoreModules.World.LightShare
 {
     /// <summary>
-    /// Halcyon's own default environments (handoff brief 16 item 4): a clear daytime sky, a calm water and a day cycle of one 24-hour day, written from the documented structure of a
+    /// Halcyon's own default environments: a clear daytime sky, a calm water and a day cycle of one 24-hour day, written from the documented structure of a
     /// settings asset (docs/environment.md) with values chosen here, not taken from a viewer or from Second Life. They are shipped as assets of type 56 in
     /// <c>bin/assets/EnvironmentPresetsAssetSet</c> and in the library, with the fixed ids below, which never change once a release holds them (a changed
     /// asset of a release takes a new id, as the asset store never replaces one; code that no release holds is changed in place, AGENTS.md rule 16); a test generates the files from this code and fails when they differ. A region that has no environment of its own answers with the day cycle, and a new settings item
@@ -205,7 +205,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         }
 
         /// <summary>
-        /// The clouds of every sky Halcyon makes (handoff brief 103): values read in a Second Life sky editor, which equal the viewer's own code defaults (<c>llsettingssky.cpp</c>: scale 0.4199, shadow 0.2699,
+        /// The clouds of every sky Halcyon makes: values read in a Second Life sky editor, which equal the viewer's own code defaults (<c>llsettingssky.cpp</c>: scale 0.4199, shadow 0.2699,
         /// density (1, 0.526, 1), variance 0), except the detail layer's weight: <c>cloud_pos_density2</c> z, the UI's "Detail D", is 0.12 where the viewer's code default is 1. The cloud shader adds a read of the
         /// texture at sixteen times the frequency weighted by it, so the fine layer, where any repeat of the texture shows, is 12 percent instead of full. See docs/environment.md, "Why the clouds are as they are".
         /// </summary>

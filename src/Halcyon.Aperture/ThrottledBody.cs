@@ -24,44 +24,56 @@
 // THE SOFTWARE.
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
-using System.IO;
+using System.IO.Pipelines;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Halcyon.Aperture {
-	/// <summary>Writes a reply body, spreading it over time when its capability has a bandwidth limit.</summary>
+	/// <summary>Writes a reply body: straight out with no send limit, or in pieces, each when the server's send limit gives the capability a turn and
+	/// this reply is the capability's oldest waiting.</summary>
 	internal static class ThrottledBody {
-		/// <summary>How long to wait before asking the bucket again, as the C++ server waited.</summary>
-		public static readonly TimeSpan RETRY_PERIOD = TimeSpan.FromMilliseconds(15);
+		/// <param name="limit">The server's send limit, or null for none.</param>
+		/// <param name="capability">Whose turn the pieces are taken in.</param>
+		/// <returns>True when the whole body was written; false when the viewer's connection is gone, and the rest is not written.</returns>
+		public static async Task<bool> WriteAsync(PipeWriter body, IEnumerable<ReadOnlyMemory<byte>> segments, SendLimit limit, Guid capability, CancellationToken cancellationToken) {
+			long? order = null; // the reply's place in its capability's order: its oldest reply is sent first
 
-		/// <param name="getBucket">
-		/// The capability's current bucket, or null for no limit. Asked before every piece, so that a LIMIT that arrives
-		/// part way through a transfer takes effect on the rest of it.
-		/// </param>
-		public static async Task WriteAsync(Stream body, IEnumerable<ReadOnlyMemory<byte>> segments, Func<TokenBucket> getBucket, TimeProvider clock, CancellationToken cancellationToken) {
 			foreach (var segment in segments) {
+				if (limit == null) {
+					if (!await WritePieceAsync(body, segment, cancellationToken)) {
+						return false;
+					}
+
+					continue;
+				}
+
+				order ??= limit.NextOrder();
 				var remaining = segment;
 
 				while (!remaining.IsEmpty) {
-					var bucket = getBucket();
+					var granted = await limit.WaitTurnAsync(capability, order.Value, Math.Min(remaining.Length, SendLimit.PIECE_BYTES), cancellationToken);
 
-					if (bucket == null) {
-						await body.WriteAsync(remaining, cancellationToken);
-						break;
+					if (!await WritePieceAsync(body, remaining.Slice(0, granted), cancellationToken)) {
+						return false;
 					}
 
-					var size = (int)Math.Min(remaining.Length, bucket.MaxBurst);
-
-					if (bucket.TryRemoveTokens(size)) {
-						await body.WriteAsync(remaining.Slice(0, size), cancellationToken);
-						remaining = remaining.Slice(size);
-					}
-					else {
-						await Task.Delay(RETRY_PERIOD, clock, cancellationToken);
-					}
+					remaining = remaining.Slice(granted);
 				}
 			}
+
+			return true;
+		}
+
+		/// <summary>
+		/// Writes and flushes one piece. False when the connection is gone: Kestrel takes a write to a connection the viewer has closed without an error and
+		/// without cancelling the request, and says so only in the result of a flush.
+		/// </summary>
+		private static async Task<bool> WritePieceAsync(PipeWriter body, ReadOnlyMemory<byte> piece, CancellationToken cancellationToken) {
+			body.Write(piece.Span);
+			var result = await body.FlushAsync(cancellationToken);
+			return !result.IsCompleted && !result.IsCanceled;
 		}
 	}
 }

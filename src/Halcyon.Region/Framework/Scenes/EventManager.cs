@@ -92,6 +92,21 @@ namespace Halcyon.Region.Framework.Scenes
 
         public event OnShutdownDelegate OnShutdown;
 
+        /// <summary>
+        /// A change that shows on the map tile was made (<see cref="Scene.MarkMapTileTainted(WorldMapTaintReason)"/>). The second argument is the prim code of the prim that changed, or -1 when the change is not
+        /// one prim's. Raised on the thread that made the change, which may be the frame thread: a handler does O(1) work and never waits.
+        /// </summary>
+        public event Action<WorldMapTaintReason, int> OnMapTileTainted;
+
+        /// <summary>The region is up: loaded, registered with the grid and serving (the end of region creation, at start-up and when the admin API brings a region online).</summary>
+        public event Action OnRegionOnline;
+
+        /// <summary>
+        /// A persist of changed objects finished and stored them. The argument is a <see cref="System.Diagnostics.Stopwatch.GetTimestamp"/> value: every prim change tainted before it is in the database
+        /// (a persist that is not forced leaves alone the objects changed in the last minute, so the time is that much before the persist began).
+        /// </summary>
+        public event Action<long> OnObjectsStored;
+
         public delegate void ObjectGrabDelegate(uint localID, uint originalID, Vector3 offsetPos, IClientAPI remoteClient, SurfaceTouchEventArgs surfaceArgs);
         public delegate void ObjectDeGrabDelegate(uint localID, uint originalID, IClientAPI remoteClient, SurfaceTouchEventArgs surfaceArg);
         public delegate void ScriptResetDelegate(uint localID, UUID itemID);
@@ -109,6 +124,18 @@ namespace Halcyon.Region.Framework.Scenes
         public event ParcelPropertiesUpdateRequest OnParcelPropertiesUpdateRequest;
 
         public event OnSetRootAgentSceneDelegate OnSetRootAgentScene;
+
+        /// <summary>
+        /// The region still holds the avatar as its root after a crossing out of it was cancelled or rolled back: whatever said the avatar was in the region entered (that region reported it when it held a rider) is
+        /// told again that the avatar is here, even by a listener that thinks it already said so (ADR 0048).
+        /// </summary>
+        public event OnSetRootAgentSceneDelegate OnRestateRootAgentScene;
+
+        /// <summary>
+        /// The region no longer holds the avatar as its root, and nothing announces it: a held rider whose hold was undone by a cancel. Listeners that recorded the avatar as here when it was reported
+        /// (<see cref="OnSetRootAgentScene"/>) forget it, so that a later arrival is reported again. Nothing is sent to anyone.
+        /// </summary>
+        public event OnSetRootAgentSceneDelegate OnForgetRootAgentScene;
 
         public event ObjectGrabDelegate OnObjectGrab;
         public event ObjectDeGrabDelegate OnObjectDeGrab;
@@ -231,10 +258,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         public delegate void OnCompletedMovementToNewRegion(ScenePresence presence);
         public event OnCompletedMovementToNewRegion OnCompleteMovementToRegion;
-
-        public delegate void AvatarKillData(uint KillerLocalID, ScenePresence avatar);
-
-        public event AvatarKillData OnAvatarKilled;
 
         public delegate void EstateToolsSunUpdate(ulong regionHandle, bool FixedTime, bool EstateSun, float LindenHour);
         public delegate void GetScriptRunning(IClientAPI controllingClient, UUID objectID, UUID itemID);
@@ -367,6 +390,21 @@ namespace Halcyon.Region.Framework.Scenes
         public delegate void OnCrossedAvatarReadyDelegate(SceneObjectPart sop, UUID agentId);
         public event OnCrossedAvatarReadyDelegate OnCrossedAvatarReady;
 
+        public delegate void HeldAvatarMessageToStoreDelegate(GridInstantMessage im);
+
+        /// <summary>
+        /// An instant message a held avatar did not keep for its viewer (its queue was full, or its session ended before the viewer took it over): the offline message module stores it as it stores a message
+        /// for an agent who is not logged in, and tells the sender nothing (ADR 0048 point 2).
+        /// </summary>
+        public event HeldAvatarMessageToStoreDelegate OnHeldAvatarMessageToStore;
+
+        public void TriggerOnHeldAvatarMessageToStore(GridInstantMessage im)
+        {
+            HeldAvatarMessageToStoreDelegate handler = OnHeldAvatarMessageToStore;
+            if (handler != null)
+                handler(im);
+        }
+
         public delegate void AvatarLeavingRegion(ScenePresence presence, SimpleRegionInfo newRegion);
         public event AvatarLeavingRegion OnAvatarLeavingRegion;
 
@@ -380,7 +418,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// A crossed object has been received and its scripts are about to be started: the script engine may begin fetching and compiling their programs now, so that the work overlaps the object being
-        /// put into the region instead of following it (handoff brief 109, docs/crossings.md). Raised by <see cref="Scene.IncomingCreateObject"/> before the object is added; it changes nothing the object does.
+        /// put into the region instead of following it (docs/crossings.md). Raised by <see cref="Scene.IncomingCreateObject"/> before the object is added; it changes nothing the object does.
         /// </summary>
         public event PrepareScriptProgramsDelegate OnPrepareScriptPrograms;
 
@@ -488,7 +526,7 @@ namespace Halcyon.Region.Framework.Scenes
         public event MoneyTransferEvent OnMoneyTransfer;
         public event ClassifiedPaymentEvent OnClassifiedPayment;
         public event LandBuy OnLandBuy;
-        /// <summary>Raised after <see cref="OnLandBuy"/> when the economy charged the buyer: the land changes hands (handoff brief 117).</summary>
+        /// <summary>Raised after <see cref="OnLandBuy"/> when the economy charged the buyer: the land changes hands.</summary>
         public event LandBuy OnLandBuyPaid;
         public event LandBuy OnValidateLandBuy;
 
@@ -540,7 +578,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         private LandBuy handlerLandBuy = null;
         private LandBuy handlerValidateLandBuy = null;
-        private AvatarKillData handlerAvatarKill = null;
 
         private NoticeNoLandDataFromStorage handlerNoticeNoLandDataFromStorage = null;
         private IncomingLandDataFromStorage handlerIncomingLandDataFromStorage = null;
@@ -772,6 +809,27 @@ namespace Halcyon.Region.Framework.Scenes
                     m_log.ErrorFormat("[EVENT MANAGER]: Delegate for TriggerRestartProcessRequested failed - continuing.  {0} {1}", e.GetType().Name, e.StackTrace);
                 }
             }
+        }
+
+        public void TriggerMapTileTainted(WorldMapTaintReason reason, int pcode)
+        {
+            Action<WorldMapTaintReason, int> handler = OnMapTileTainted;
+            if (handler != null)
+                handler(reason, pcode);
+        }
+
+        public void TriggerRegionOnline()
+        {
+            Action handler = OnRegionOnline;
+            if (handler != null)
+                handler();
+        }
+
+        public void TriggerObjectsStored(long startedAt)
+        {
+            Action<long> handler = OnObjectsStored;
+            if (handler != null)
+                handler(startedAt);
         }
 
         public void TriggerShutdown()
@@ -1106,15 +1164,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void TriggerAvatarKill(uint KillerObjectLocalID, ScenePresence DeadAvatar)
-        {
-            handlerAvatarKill = OnAvatarKilled;
-            if (handlerAvatarKill != null)
-            {
-                handlerAvatarKill(KillerObjectLocalID, DeadAvatar);
-            }
-        }
-
         public void TriggerSignificantClientMovement(IClientAPI client)
         {
             handlerSignificantClientMovement = OnSignificantClientMovement;
@@ -1279,6 +1328,16 @@ namespace Halcyon.Region.Framework.Scenes
             handlerCollidingEnd = OnScriptCollidingEnd;
             if (handlerCollidingEnd != null)
                 handlerCollidingEnd(localId, colliders);
+        }
+
+        public void TriggerRestateRootAgentScene(UUID agentID, Scene scene)
+        {
+            OnRestateRootAgentScene?.Invoke(agentID, scene);
+        }
+
+        public void TriggerForgetRootAgentScene(UUID agentID, Scene scene)
+        {
+            OnForgetRootAgentScene?.Invoke(agentID, scene);
         }
 
         public void TriggerSetRootAgentScene(UUID agentID, Scene scene)

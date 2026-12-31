@@ -1,0 +1,12 @@
+fault: False
+Hashtable[5]
+  "gridname":
+    String "Test Grid"
+  "gridnick":
+    String "test"
+  "login":
+    String "http://login.example:8002/"
+  "platform":
+    String "Halcyon"
+  "welcome":
+    String "http://example/welcome"

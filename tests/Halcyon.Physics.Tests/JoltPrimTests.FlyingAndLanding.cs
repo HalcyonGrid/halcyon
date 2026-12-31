@@ -7,7 +7,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Flying ends on a landing, not on a touch (brief 79d stage 5, ADR physics/0008 item 8; the spike D6's numbers). Flight is the viewer's fly control alone, which the region applies at each agent
+    /// Flying ends on a landing, not on a touch (ADR physics/0008 item 8, the spike D6's numbers). Flight is the viewer's fly control alone, which the region applies at each agent
     /// update; the character never ends it itself. Brushing the ground or a prim while moving level, or touching a wall, keeps the avatar flying; a viewer lands by its own rule (the down control held,
     /// its feet within 0.25 m of what is under it, under 4 m/s across) and clears the control.
     /// </summary>

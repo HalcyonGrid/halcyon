@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Display names through a real simulator, as the viewers use them (handoff brief 20 item 1, docs/display-names.md): <c>GetDisplayNames</c> answers a batch (with a bound), <c>SetDisplayName</c>
+    /// Display names through a real simulator, as the viewers use them (docs/display-names.md): <c>GetDisplayNames</c> answers a batch (with a bound), <c>SetDisplayName</c>
     /// changes a name and the result comes back on the event queue as <c>SetDisplayNameReply</c>, the viewers in the region are told with <c>DisplayNameUpdate</c>, the wait between changes holds,
     /// a reset does not wait, hostile names are refused, an operator's block holds, a request flood is refused, and a region with the setting off offers neither capability.
     /// </summary>

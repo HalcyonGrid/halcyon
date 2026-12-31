@@ -164,12 +164,11 @@ namespace Halcyon.Framework.Communications.Capabilities
         /// <param name="pauseTrafficHandler"></param>
         /// <param name="resumeTrafficHandler"></param>
         public void RegisterHandler(string capsName, string url, Action pauseTrafficHandler, 
-            Action resumeTrafficHandler, Action<int> setMaxBandwidthHandler)
+            Action resumeTrafficHandler)
         {
             var handler = new CapsHandler(capsName, url, true);
             handler.PauseTrafficHandler = pauseTrafficHandler;
             handler.ResumeTrafficHandler = resumeTrafficHandler;
-            handler.MaxBandwidthHandler = setMaxBandwidthHandler;
 
             m_capsHandlers[capsName] = handler;
         }
@@ -237,15 +236,6 @@ namespace Halcyon.Framework.Communications.Capabilities
             {
                 var handler = m_capsHandlers[capsName];
                 handler.ResumeTraffic();
-            }
-        }
-
-        public void SetMaxBandwidth(int bwMax)
-        {
-            foreach (string capsName in m_capsHandlers.Caps)
-            {
-                var handler = m_capsHandlers[capsName];
-                handler.SetMaxBandwidth(bwMax);
             }
         }
     }

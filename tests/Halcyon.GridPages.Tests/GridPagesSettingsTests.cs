@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.GridPages.Tests
 {
-    /// <summary>What <c>gridpages.toml</c> and <c>HALCYON__GRIDPAGES__KEY</c> say (brief 39 stage 1 item 1).</summary>
+    /// <summary>What <c>gridpages.toml</c> and <c>HALCYON__GRIDPAGES__KEY</c> say.</summary>
     [TestFixture]
     public class GridPagesSettingsTests
     {

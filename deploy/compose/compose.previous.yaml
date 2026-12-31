@@ -1,0 +1,48 @@
+# Processes of the previous release in a grid of the current one (ADR 0047 point 6, docs/releasing.md, docs/containers.md): the overlay of the rolling-upgrade test.
+#
+# An overlay on compose.yaml and compose.inventory-scale.yaml (use the three, this one last):
+#   HALCYON_PREVIOUS_TAG=10.0.2 docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventory-scale.yaml -f deploy/compose/compose.previous.yaml up --wait
+#
+# It changes nothing but where each image comes from: every grid service, the two regions, the inventory copies and the two schema steps run the previous release's image, pulled from the
+# registry (public, no login), while the configuration, the volumes, the networks and the ports stay the ones of this checkout's Compose files. That is the deployment contract of ADR 0047
+# point 6: an image of a release keeps working on the Compose files and configuration of the later minors of its major, which is also what an operator who upgrades the files before the images does.
+# Nothing else is in the overlay, and compose.yaml is not edited for it: every image line there already takes ${HALCYON_REGISTRY} and ${HALCYON_TAG}.
+#
+# To put one service on the current build again, the test (tests/Halcyon.ContainerTests/RollingUpgradeComposeTests.cs, `mise run test:containers:rolling`) lists it in one more overlay
+# after this one, with the image of ${HALCYON_REGISTRY} and ${HALCYON_TAG}; there is no switch here, so that a service is on one release or the other by the file and never by a variable's default.
+#
+# Variables:
+#   HALCYON_PREVIOUS_TAG       the release the grid starts from: a version, never "latest" (default 10.0.2; the newest patch of the previous minor, which ADR 0047 says the promise is made from)
+#   HALCYON_PREVIOUS_REGISTRY  where its images are (default ghcr.io/halcyongrid; the images are public). Not HALCYON_REGISTRY, which is where the build's images are, so that both can be used at once
+#
+# The seed world of the grid is the previous release's own (halcyon-seed-<version>.tar.gz on its GitHub release; HALCYON_SEED_DIR): an archive made by the newer build is not promised to load in the older region.
+#
+# EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml.
+
+services:
+  db-init-core:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-tools:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  db-init-rdb:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-tools:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  userserver:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-userserver:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  gridserver:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-gridserver:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  messagingserver:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-messagingserver:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  aperture:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-aperture:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  inventoryserver:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  inventoryserver-1:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  inventoryserver-2:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  offlinemessages:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-offlinemessages:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  gridpages:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-gridpages:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  region-a:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_PREVIOUS_TAG:-10.0.2}
+  region-b:
+    image: ${HALCYON_PREVIOUS_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_PREVIOUS_TAG:-10.0.2}

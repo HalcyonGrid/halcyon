@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// A face's PBR override (handoff brief 17 stage a, ADR 0042 point 1): every field optional, and a record read from storage is checked before anything uses it.
+    /// A face's PBR override (ADR 0042 point 1): every field optional, and a record read from storage is checked before anything uses it.
     /// The rules are the ADR's and the viewer's, written down here from them, not from the code.
     /// </summary>
     [TestFixture]

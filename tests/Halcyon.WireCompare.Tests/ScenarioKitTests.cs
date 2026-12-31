@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// The scenario kit (brief 51 stage B): the files an attended run follows on both grids, in a closed step vocabulary that the LEAP driver of stage C will execute, with a manual procedure that works before
+    /// The scenario kit: the files an attended run follows on both grids, in a closed step vocabulary that the LEAP driver executes, with a manual procedure that works before
     /// the driver exists. The kit is held to its own rules: a step outside the vocabulary, a marker the manual does not type, a test space that is too big or a look-at that is no section of the report fail here.
     /// </summary>
     [TestFixture]
@@ -177,7 +177,7 @@ namespace Halcyon.WireCompare.Tests
             // The contract of the viewer patch (version 1) has move, stop, fly, run, jump, record, notify and listen; there is no teleport and no chat. What the driver cannot do, the owner does at a prompt.
             Assert.That(ScenarioKit.Steps.Where(x => x.NeedsPatch).Select(x => x.Op).OrderBy(o => o, StringComparer.Ordinal), Is.EqualTo(new[] { "drop", "fly", "jump", "move", "record", "run", "stop" }));
             Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.EquivalentTo(new[] { "mark", "wait", "move", "stop", "fly", "drop", "run", "jump", "record", "notify", "hand", "world", "sit", "stand" }));
-            // Stage C added three that use the viewer's own stock operations (the start-up state, the agent's sit and stand requests), so none of them needs the patch.
+            // Three use the viewer's own stock operations (the start-up state, the agent's sit and stand requests), so none of them needs the patch.
             Assert.That(ScenarioKit.Steps.Where(x => x.Op is "world" or "sit" or "stand").Select(x => x.NeedsPatch), Is.EqualTo(new[] { false, false, false }));
             Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.Unique);
         }

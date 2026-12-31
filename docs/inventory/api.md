@@ -82,7 +82,7 @@ folder or item is answered from the library, exactly as `LibraryAPIv3` answers i
 (`POST`, `PUT`, `PATCH`, `DELETE`, `COPY`, `MOVE`) is `403`, and an id that is neither the agent's nor the library's (another agent's included) is `404` as before. Firestorm needs this: its AIS
 fetch (`bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`) names the library capability only for a folder owned by Second Life's library owner, so, the library's owner being Second Life's (ADR inventory/0005), it
 asks `LibraryAPIv3`. The agent's capability reading the library stays as the fallback. The aliases (`root` and the others) are always the agent's own folders. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
-(`docs/inventory/inventory-service-survey.md` section 1). Bodies are LLSD XML both ways, `application/llsd+xml`, no
+(Firestorm 7.2.5 and Cool VL Viewer). Bodies are LLSD XML both ways, `application/llsd+xml`, no
 byte-order mark. A folder may be named by its ID or by `root`, `current` (the current outfit), `trash` or `lost_and_found`.
 
 | Method and path | Does |

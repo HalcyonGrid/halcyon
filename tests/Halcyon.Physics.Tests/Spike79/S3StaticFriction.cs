@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// Brief 79 part 1, spike S3: can static and dynamic friction be emulated per contact? The contact callback sets the static coefficient
+    /// Can static and dynamic friction be emulated per contact? The contact callback sets the static coefficient
     /// while the contact's tangential slip speed is below a threshold and the dynamic one above it. A box on a ramp tilted a degree at a
     /// time finds the angle it starts to slide at; a box sent sliding on the flat gives the deceleration; a resting stack is watched for
     /// chatter. Prints; asserts nothing.

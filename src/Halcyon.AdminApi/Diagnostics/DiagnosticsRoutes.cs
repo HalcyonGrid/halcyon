@@ -41,7 +41,7 @@ namespace Halcyon.AdminApi.Diagnostics
     }
 
     /// <summary>
-    /// The <c>diagnostics</c> route group (ADR 0037, brief 43 stage 4), served by every process that has a console: <c>GET /v1/diagnostics/log</c> (<c>diagnostics:read</c>), the
+    /// The <c>diagnostics</c> route group (ADR 0037), served by every process that has a console: <c>GET /v1/diagnostics/log</c> (<c>diagnostics:read</c>), the
     /// process's log lines as server-sent events, and <c>PUT /v1/diagnostics/log-level</c> (<c>diagnostics:write</c>), the level of the console appender. They are the typed replacement
     /// of the console stream's one legitimate use: reading the log. The stream carries the log and never a command's output, every line cleaned first (<see cref="LogRedaction"/>), and
     /// ends at a heartbeat once its token is no longer valid, exactly as the console stream does.

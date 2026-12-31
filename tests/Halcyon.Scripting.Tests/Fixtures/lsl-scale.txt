@@ -7,7 +7,7 @@
 # maximum is 64 m in the test, as in Second Life (the wiki).
 # Source: harness suite scale 1, Second Life Server 2026-10-21.39669442371 (channel not recorded), region Great Controversy,
 # Firestorm 7.2.5, 2026-11-19. 43 cases asked and answered, self-test passed; every answer is Measured.
-# A line with five columns is a known difference, pending the owner's decision (align, keep, look further): the test holds
+# A line with five columns is a known difference, pending a decision (align, keep, look further): the test holds
 # Halcyon's answer (green) and an Explicit test expects Second Life's. Two causes cover every one: the link-distance limit
 # Halcyon does not have, and the smaller minimum prim size Halcyon allows.
 lim-01|llGetMaxScaleFactor	f:12.551430	Measured	f:32.000000	Second Life stops this linkset at 12.55143 (a limit on how far a child may be from the root, not found by any simple formula); Halcyon has no link-distance limit and stops at 64 m for the 2 m part (32)

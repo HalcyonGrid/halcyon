@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The avatar's baked texture slots (handoff brief 15, Bakes on Mesh). A viewer that finds the region announcing
+    /// The avatar's baked texture slots (Bakes on Mesh). A viewer that finds the region announcing
     /// <c>BakesOnMeshEnabled</c> bakes eleven slots instead of six: the entries 8 to 11, 19 and 20 as ever, and left arm,
     /// left leg and aux 1 to 3 at 40 to 44 (<c>ETextureIndex</c> of the viewer's avatar appearance definitions). The
     /// appearance keeps its textures as one texture entry, which holds all 45 faces, so a row stored before this change

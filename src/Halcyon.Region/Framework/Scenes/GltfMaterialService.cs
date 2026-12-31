@@ -30,8 +30,8 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
-    /// The region's one way to change a face's PBR material and override (handoff brief 17 stage d, ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): the
-    /// <c>ModifyMaterialParams</c> capability calls it, and so do the LSL functions of stage 17f. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
+    /// The region's one way to change a face's PBR material and override (ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): the
+    /// <c>ModifyMaterialParams</c> capability calls it, and so do the LSL functions. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
     /// (<see cref="MaterialAssetUse"/>), because a viewer and a script are held to different ones.
     /// </summary>
     public sealed class GltfMaterialService
@@ -87,15 +87,31 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void Flush()
         {
-            m_queue.Flush((presence, part) => SendOverridesTo(presence.ControllingClient, part));
+            m_queue.Flush((presence, part) =>
+            {
+                if (ParcelPrivacy.MaySeeAttachment(presence, part.ParentGroup))   // an attachment's overrides only to a viewer that may see its wearer (ADR 0049 point 2)
+                    SendOverridesTo(presence.ControllingClient, part);
+            });
         }
 
         /// <summary>
-        /// Sends the viewer the prim's whole override set as one <c>GenericStreamingMessage</c> (method <see cref="OverrideMethod"/>): an empty set says the prim has none, which clears what
+        /// Tells the viewer the prim's whole override set as one <c>GenericStreamingMessage</c> (method <see cref="OverrideMethod"/>), at the prim's turn in the circuit's pull when the client has one: an empty set says the prim has none, which clears what
         /// the viewer holds. The set is read from the prim's shape as it is now (the shape object is replaced by a copy when the extra parameters are set, so it is never kept), through
         /// <see cref="GltfOverrideMessage.Encode"/>, which holds the observer's limits whatever is stored.
         /// </summary>
         public void SendOverridesTo(IClientAPI client, SceneObjectPart part)
+        {
+            if (client is IPacedOverrideClient paced)
+            {
+                // a viewer's circuit makes the message when its turn comes, after the prim's update; the prim is read then
+                paced.QueuePrimOverrides(part);
+                return;
+            }
+            SendOverridesNow(client, part);
+        }
+
+        /// <summary>The message itself, made from the prim as it is and sent at once: what the circuit's pull calls when a prim's turn comes, and what a client without a circuit is sent.</summary>
+        internal void SendOverridesNow(IClientAPI client, SceneObjectPart part)
         {
             RenderMaterials render = part.Shape.RenderMaterials;
             List<GltfOverride> overrides = render == null ? new List<GltfOverride>() : render.GetOverrides();
@@ -437,6 +453,8 @@ namespace Halcyon.Region.Framework.Scenes
             ScenePresence presence = m_scene.GetScenePresence(agentId);
             if (presence == null || presence.IsDeleted || presence.IsInTransit || presence.SceneView == null || !presence.SceneView.HasSentPart(part.LocalId))
                 return;
+            if (!ParcelPrivacy.MaySeeAttachment(presence, part.ParentGroup))
+                return;
 
             part.SendFullUpdate(presence.ControllingClient, presence.GenerateClientFlags(part.UUID), PrimUpdateFlags.ExtraData);
             // And its override message: the prim as it is, its whole set or an empty one, which puts the viewer's predicted override right as the object update puts the rest.
@@ -482,6 +500,9 @@ namespace Halcyon.Region.Framework.Scenes
                 part.ScheduleFullUpdate(PrimUpdateFlags.ExtraData);
             if (overridesChanged)
                 m_queue.Mark(part);
+            // CHANGED_RENDER_MATERIAL: the face's material id or its override changed (the wiki), whoever changed it: a script or a viewer's edit.
+            if (materialsChanged || overridesChanged)
+                part.TriggerScriptChangedEvent(Changed.RENDER_MATERIAL);
         }
     }
 }

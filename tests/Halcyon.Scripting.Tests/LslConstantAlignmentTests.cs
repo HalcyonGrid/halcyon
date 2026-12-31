@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Handoff brief 105 batch S1-2, the controller's decisions on constants: the <c>ESTATE_ACCESS_*_ADD/REMOVE</c> values and <c>TOUCH_INVALID_FACE</c> are Second Life's, a program compiled before
+    /// The decisions on constants: the <c>ESTATE_ACCESS_*_ADD/REMOVE</c> values and <c>TOUCH_INVALID_FACE</c> are Second Life's, a program compiled before
     /// (compiler-output version 1) keeps meaning what it meant, <c>LAND_BRUSH_*</c> exist and <c>llModifyLand</c> maps the brush number to a radius, and
     /// <c>llXorBase64StringsCorrect</c> xors bytes. Through the real compiler and VM.
     /// </summary>
@@ -214,7 +214,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TheDecodedBytesAreXoredNotTheirTextReading()
         {
-            // 0x80 and 0xFF are not text: the old code read them as UTF-8, and a byte above 0x7F came out as U+FFFD.
+            // 0x80 and 0xFF are not text: they are bytes, not UTF-8, so a byte above 0x7F does not come out as U+FFFD.
             Assert.That(Xor(new byte[] { 0x80, 0xFF, 0x01 }, new byte[] { 0x0F }), Is.EqualTo(System.Convert.ToBase64String(new byte[] { 0x8F, 0xF0, 0x0E })));
         }
 

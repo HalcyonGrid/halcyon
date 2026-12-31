@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The round-trip corpus (handoff brief 62, <c>docs/unicode.md</c>) through the paths a viewer reaches: local chat, an instant message, an object's name and description, an inventory folder's name,
+    /// The round-trip corpus (<c>docs/unicode.md</c>) through the paths a viewer reaches: local chat, an instant message, an object's name and description, an inventory folder's name,
     /// and a script that says text and computes with it. Every entry must come back as the characters that were sent: an accent, a script, an emoji, a character outside the Basic Multilingual Plane,
     /// a direction mark. Two viewers log in to the shared region; one speaks and the other hears.
     /// </summary>

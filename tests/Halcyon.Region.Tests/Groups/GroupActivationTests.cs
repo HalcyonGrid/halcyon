@@ -7,7 +7,7 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
-    /// An agent activates a group they are in, or none (brief 38 review, item 5). The packet handler fired the activation event for any group id, and the
+    /// An agent activates a group they are in, or none. The packet handler fired the activation event for any group id, and the
     /// presence set it on every attachment it wears (so a stranger could mark their attachments with a group they are not in).
     /// </summary>
     [TestFixture]

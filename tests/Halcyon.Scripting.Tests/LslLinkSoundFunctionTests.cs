@@ -12,8 +12,8 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The link sound functions of handoff brief 105 batch S1-1 (<c>llLinkPlaySound</c>, <c>llLinkStopSound</c>, <c>llLinkSetSoundQueueing</c>, <c>llLinkSetSoundRadius</c>,
-    /// <c>llLinkAdjustSoundVolume</c>), the four sound functions that used to shout "not implemented" (<c>llLoopSoundMaster</c>, <c>llLoopSoundSlave</c>, <c>llPlaySoundSlave</c>,
+    /// The link sound functions (<c>llLinkPlaySound</c>, <c>llLinkStopSound</c>, <c>llLinkSetSoundQueueing</c>, <c>llLinkSetSoundRadius</c>,
+    /// <c>llLinkAdjustSoundVolume</c>), the four sound functions that do not shout "not implemented" (<c>llLoopSoundMaster</c>, <c>llLoopSoundSlave</c>, <c>llPlaySoundSlave</c>,
     /// <c>llTriggerSoundLimited</c>), the <c>SOUND_*</c> constants and <c>PRIM_COLLISION_SOUND</c>, through the real compiler and VM on the three-prim kit (the script runs in the root,
     /// link 1; the children are links 2 and 3), against a sound module that records what a viewer would be sent.
     /// </summary>

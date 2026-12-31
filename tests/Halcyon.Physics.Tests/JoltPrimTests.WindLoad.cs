@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79c stage 3 (ADR physics/0007 item 6, spike S6): the friction sleep rule (a body at rest stays asleep while the wind's largest push on it is under what holds it, and is woken, checked again after
+    /// ADR physics/0007 item 6, spike S6: the friction sleep rule (a body at rest stays asleep while the wind's largest push on it is under what holds it, and is woken, checked again after
     /// 2 s or at once when the local wind changes by 0.25 m/s, when it is not), the load cadence (the air forces applied every 1, 2, 4 or 8 steps as an impulse of that many) and its gauge.
     /// </summary>
     public partial class JoltPrimTests
@@ -46,6 +46,30 @@ namespace Halcyon.Physics.Tests
             }
 
             Assert.That((PositionOf(box) - at).Length(), Is.EqualTo(0f).Within(1e-4f));
+        }
+
+        /// <summary>
+        /// A body that comes to rest while the wind blows falls asleep and stays asleep as it does in still air, when the wind is under what holds it: the wind's push is not given to a body that has just
+        /// fallen asleep, which would wake it at once.
+        /// </summary>
+        [Test]
+        public void ABodyThatComesToRestInAWindFallsAsleep([Values("box", "plate", "ball")] string kind)
+        {
+            SetWind(2f, 0f);
+            Vector3 at = new Vector3(100.3f, 100.4f, Ground + 0.6f);
+            JoltPrim body = kind == "ball" ? AddPhysicalSphere(at, 0.5f, Material.WOOD)
+                : AddPhysicalBox(at, kind == "box" ? new Vector3(0.5f, 0.5f, 0.5f) : new Vector3(1f, 1f, 0.02f));
+            WaitFor(body);
+            Seconds(15f);
+
+            int awake = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                Step(1);
+                if (!IsAsleep(body)) awake++;
+            }
+
+            Assert.That(awake, Is.Zero, "awake for " + awake + " of 200 steps");
         }
 
         /// <summary>

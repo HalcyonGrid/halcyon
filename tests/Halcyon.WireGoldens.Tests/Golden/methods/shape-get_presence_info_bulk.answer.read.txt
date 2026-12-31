@@ -1,0 +1,13 @@
+fault: False
+Hashtable[2]
+  "lookup_status":
+    System.Boolean True
+  "presence":
+    ArrayList[1]
+      Hashtable[3]
+        "online":
+          System.Boolean True
+        "region_handle":
+          String "1099511628032000"
+        "uuid":
+          String "11111111-2222-4333-8444-555555555555"

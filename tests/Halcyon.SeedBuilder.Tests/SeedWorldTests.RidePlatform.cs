@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The ride platform (handoff brief 63d, stage A; the owner's request of 2026-11-27): a 2 m box that waits at its home, non-physical, and when started turns physical and drives round trips over the border with a rider
+    /// The ride platform: a 2 m box that waits at its home, non-physical, and when started turns physical and drives round trips over the border with a rider
     /// seated or standing on it, in region A on a lane clear of the harness's lanes, the bridge, the path, the trench and the build area, with a script, a hover text and a sign that say what a good ride looks like.
     /// </summary>
     public sealed partial class SeedWorldTests
@@ -110,7 +110,7 @@ namespace Halcyon.SeedBuilder.Tests
             float[] swept = RideSweptBox();
 
             foreach (BuiltRegion region in s_world)
-                foreach (SceneObjectGroup group in region.Objects.Where(o => o.RootPart.Name != RidePlatform.PlatformName))
+                foreach (SceneObjectGroup group in region.Seeded.Where(o => o.RootPart.Name != RidePlatform.PlatformName))
                     foreach (SceneObjectPart part in group.GetParts())
                         Assert.That(Overlap(swept, GlobalBox(part, region)), Is.False, region.Name + ": " + part.Name + " is in the way of the platform's travel");
 
@@ -214,7 +214,9 @@ namespace Halcyon.SeedBuilder.Tests
             Scene scene = LoadedRegion(A, out ArchiveLoadResult result);
             try
             {
-                SceneObjectGroup loaded = scene.GetEntities().OfType<SceneObjectGroup>().Single(g => g.Name == RidePlatform.PlatformName);
+                // The one where it was built: a captured copy (deploy/compose/seed/captured/) has its name and stands elsewhere.
+                SceneObjectGroup loaded = scene.GetEntities().OfType<SceneObjectGroup>().Where(g => g.Name == RidePlatform.PlatformName)
+                    .OrderBy(g => Vector3.Distance(g.RootPart.GroupPosition, RidePlatformGroup.RootPart.GroupPosition)).First();
                 Assert.That(loaded.RootPart.GroupPosition, Is.EqualTo(RidePlatformGroup.RootPart.GroupPosition));
                 Assert.That(loaded.RootPart.Description, Is.EqualTo(RidePlatform.Description));
                 Assert.That(loaded.RootPart.ObjectFlags & (uint)PrimFlags.Physics, Is.EqualTo(0u));

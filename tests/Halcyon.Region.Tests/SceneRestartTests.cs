@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// <c>Scene.RestartNow</c> asks the process to restart (brief 43 stage 1 item 3, ADR 0037 decision 5): it no longer runs the console's <c>restart</c> command through
+    /// <c>Scene.RestartNow</c> asks the process to restart (ADR 0037 decision 5): it does not run the console's <c>restart</c> command through
     /// <c>MainConsole.Instance.RunCommand</c>, and the process (the simulator) answers the request with the one <c>RestartProcess()</c> that the console's <c>restart</c> command
     /// calls too. An estate manager's in-world "restart region" ends in this call, so it ends the process and every region in it, as it always did (there is no per-region restart).
     /// </summary>
@@ -48,7 +48,7 @@ namespace Halcyon.Region.Tests
                 scene.RestartNow();
 
                 Assert.That(requests, Is.EqualTo(1), "the process was asked to restart, once");
-                Assert.That(consoleRestarts, Is.EqualTo(0), "the console's restart command was not run: Scene no longer calls RunCommand");
+                Assert.That(consoleRestarts, Is.EqualTo(0), "the console's restart command was not run: Scene does not call RunCommand");
             }
             finally
             {

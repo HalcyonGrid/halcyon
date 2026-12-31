@@ -30,6 +30,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
@@ -80,6 +81,7 @@ namespace Halcyon.Region.CoreModules.World.Land
         #region IRegionModule Members
 
         private ConnectionFactory _connFactory;
+        private ConnectionFactory _storageFactory;
 
         // NOTE: RDB-related code is all grouped here and is copied in AvatarSearchModule (for now).
         // This needs to be factored. I'd like to see MySQLSimpleDB be extended to 
@@ -135,6 +137,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                 }
             }
             _connFactory = new ConnectionFactory("MySQL", connstr);
+            _storageFactory = new ConnectionFactory("MySQL", myConfig.GetString("storage_connection_string", String.Empty));
 
             CacheRdbHosts();
 
@@ -174,8 +177,11 @@ namespace Halcyon.Region.CoreModules.World.Land
 
             if (rdbHosts.Length == 0)
             {
-                // RDB not configured.  Fall back to core db.
-                return coreDb.QueryWithResults(query, parms);
+                // No region database host is registered: this region's own region database is the one to read (the core database holds none of the region tables).
+                using (ISimpleDB regionDb = _storageFactory.GetConnection())
+                {
+                    return regionDb.QueryWithResults(query, parms);
+                }
             }
 
             List<Dictionary<string, string>> finalList = new List<Dictionary<string, string>>();
@@ -308,7 +314,21 @@ namespace Halcyon.Region.CoreModules.World.Land
             if (dirtyObject != null)
             {
                 m_scene.EventManager.TriggerLandObjectUpdated((uint)local_id, dirtyObject);
+                LandChanged();
             }
+        }
+
+        /// <summary>
+        /// The land changed (ADR 0049 point 4): the avatars' privacy zones are looked at again and every viewer that may now see, or no longer see, an avatar is shown or told so at that moment. Not from inside the
+        /// parcel list's lock: the scene looks parcels up, and a thread that holds the list must never wait for it. A change made by a caller that holds the list is found by each avatar at its next frame (the land
+        /// epoch it was made from has moved), which is the lazy path.
+        /// </summary>
+        private void LandChanged()
+        {
+            if (Monitor.IsEntered(m_landList))
+                return;
+
+            m_scene.ReconcilePrivacy();
         }
 
         public void SendSelectedParcelUpdate(ILandObject parcel, Scene scene, UUID agentID)
@@ -479,7 +499,10 @@ namespace Halcyon.Region.CoreModules.World.Land
             if (presence == null)
                 return;
 
-            List<ILandObject> ParcelList = ParcelsNearPoint(presence.AbsolutePosition);
+            // A rider outside the region (ADR 0050 point 10) is next to the edge parcel: the cells around the nearest point of the region are looked at, so that a rider 4 m out still finds the parcel at the edge.
+            Vector3 where = presence.AbsolutePosition;
+            Util.ForceValidRegionXY(ref where);
+            List<ILandObject> ParcelList = ParcelsNearPoint(where);
             foreach (ILandObject parcel in ParcelList)
             {
                 if (parcel.DenyParcelAccess(avatar.AgentId, out reason))
@@ -518,15 +541,6 @@ namespace Halcyon.Region.CoreModules.World.Land
                 parcel.sendLandUpdateToClient(avatar.ControllingClient);
 
                 avatar.currentParcelUUID = parcel.landData.GlobalID;
-
-                if ((parcel.landData.Flags & (uint)ParcelFlags.AllowDamage) != 0 && m_scene.RegionInfo.RegionSettings.AllowDamage)
-                {
-                    avatar.Invulnerable = false;
-                }
-                else
-                {
-                    avatar.Invulnerable = true;
-                }
             }
         }
 
@@ -553,6 +567,12 @@ namespace Halcyon.Region.CoreModules.World.Land
             {
                 Vector3 pos = avatar.AbsolutePosition;
                 ILandObject parcel = GetLandObject(pos.X, pos.Y);   // use the real values, ignore parcel not found
+                if (parcel == null && avatar.RidingGroupId != UUID.Zero && !Util.IsValidRegionXY(pos))
+                {
+                    // A rider that its ride has carried outside the region (ADR 0050 point 10) is in the parcel at the edge, as far as the viewer is told
+                    Util.ForceValidRegionXY(ref pos);
+                    parcel = GetLandObject(pos.X, pos.Y);
+                }
                 if (parcel != null)
                 {
                     SendOutNearestBanLine(remote_client);
@@ -672,6 +692,7 @@ namespace Halcyon.Region.CoreModules.World.Land
 
             new_land.forceUpdateLandInfo();
             m_scene.EventManager.TriggerLandObjectAdded(new_land);
+            LandChanged();
             return new_land;
         }
 
@@ -700,6 +721,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                 m_scene.EventManager.TriggerLandObjectRemoved(m_landList[local_id].landData.GlobalID);
                 m_landList.Remove(local_id);
             }
+            LandChanged();
         }
 
         private void performFinalLandJoin(ILandObject master, ILandObject slave)
@@ -893,7 +915,10 @@ namespace Halcyon.Region.CoreModules.World.Land
 
         public void UpdateLandPrimCounts()
         {
+            // What is read from the bots (their attachments and their positions) is read before the land list is taken: nothing that holds the land list may wait for a presence's position lock, which a thread that
+            // sends an update of the presence holds while it looks at the land (ADR 0049's lock order).
             Dictionary<UUID, int> botLandImpacts = new Dictionary<UUID, int>();
+            Dictionary<UUID, Vector3> botPositions = new Dictionary<UUID, Vector3>();
             foreach (EntityBase obj in m_scene.Entities)
             {
                 if ((obj != null) && (obj is ScenePresence) && ((ScenePresence)obj).IsBot)
@@ -904,6 +929,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                     foreach (SceneObjectGroup grp in botSP.GetAttachments())
                         landImpact += grp.LandImpact;
                     botLandImpacts[botSP.UUID] = landImpact;
+                    botPositions[botSP.UUID] = botSP.AbsolutePosition;
                 }
             }
 
@@ -928,7 +954,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                                 if (botLandImpacts.ContainsKey(botSP.UUID))
                                 {
                                     int landImpact = botLandImpacts[botSP.UUID];
-                                    Vector3 pos = botSP.AbsolutePosition;
+                                    Vector3 pos = botPositions[botSP.UUID];
                                     ILandObject landUnderPrim = GetNearestLandObjectInRegion(pos.X, pos.Y);
                                     if (landUnderPrim != null)
                                     {
@@ -1082,6 +1108,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                 }
             }
             SetPrimsTainted();
+            LandChanged();   // the joined parcel's zone is looked at once the whole join is done
 
             masterLandObject.sendLandUpdateToAvatarsOverParcel();
         }
@@ -1314,6 +1341,9 @@ namespace Halcyon.Region.CoreModules.World.Land
                     m_log.WarnFormat("[LAND]: handleParcelGodForceOwner for land parcel {0} [{1}] flags {2} by {3}",
                         land.landData.LocalID, land.landData.GlobalID, land.landData.Flags.ToString("X8"), remote_client.Name);
 
+                    // as every other edit of a parcel: stored, and the scene and the neighbours' copies told (the owner is one of the things a neighbour holds)
+                    UpdateLandObject(land.landData.LocalID, land.landData);
+
                     m_scene.Broadcast(SendParcelOverlay);
                     land.SendSelectedLandUpdate(remote_client);
                     land.InspectParcelForAutoReturn();
@@ -1349,6 +1379,8 @@ namespace Halcyon.Region.CoreModules.World.Land
                     m_log.WarnFormat("[LAND]: handleParcelAbandonRequest for land parcel {0} [{1}] flags {2} by {3}",
                         land.landData.LocalID, land.landData.GlobalID, land.landData.Flags.ToString("X8"), remote_client.Name);
 
+                    // as every other edit of a parcel: the land changed, so the zone records are looked at again and who hears whom is told afresh (the group is the parcel's sound rule: ADR 0049 points 1 and 7)
+                    UpdateLandObject(land.landData.LocalID, land.landData);
                     m_scene.Broadcast(SendParcelOverlay);
                     land.SendSelectedLandUpdate(remote_client);
                     land.InspectParcelForAutoReturn();
@@ -1380,6 +1412,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                     m_log.WarnFormat("[LAND]: handleParcelAbandonRequest for land parcel {0} [{1}] flags {2} by {3}",
                         land.landData.LocalID, land.landData.GlobalID, land.landData.Flags.ToString("X8"), remote_client.Name);
 
+                    UpdateLandObject(land.landData.LocalID, land.landData);   // as the abandon above
                     m_scene.Broadcast(SendParcelOverlay);
                     land.SendSelectedLandUpdate(remote_client);
                     land.InspectParcelForAutoReturn();
@@ -1619,22 +1652,19 @@ namespace Halcyon.Region.CoreModules.World.Land
                     agentID.ToString()) { MaxRequestBytes = Caps.MaxAskBytes });            
         }
 
-        private string ProcessPropertiesUpdate(string request, string path, string param, UUID agentID, Caps caps)
+        /// <summary>
+        /// What the viewer's <c>ParcelPropertiesUpdate</c> body asks for. The three parcel privacy settings (<c>see_avs</c>, <c>any_av_sounds</c>, <c>group_av_sounds</c>) are read from the body itself: a body
+        /// that has none of them (an older viewer) says nothing about them, and the parcel's are left as they are. The message class would read an absent one as off.
+        /// </summary>
+        internal static LandUpdateArgs ReadPropertiesUpdate(string request, out int parcelId)
         {
-            IClientAPI client;
-            if (!m_scene.TryGetClient(agentID, out client))
-            {
-                m_log.WarnFormat("[LAND MANAGEMENT MODULE]: Unable to retrieve IClientAPI for {0}", agentID);
-                return LLSDHelpers.SerializeLLSDReply(new LLSDEmpty());
-            }
-
             ParcelPropertiesUpdateMessage properties = new ParcelPropertiesUpdateMessage();
             LibreMetaverse.StructuredData.OSDMap args = (LibreMetaverse.StructuredData.OSDMap)OSDParser.DeserializeLLSDXml(request);
 
             properties.Deserialize(args);
 
             LandUpdateArgs land_update = new LandUpdateArgs();
-            int parcelID = properties.LocalID;
+            parcelId = properties.LocalID;
             land_update.AuthBuyerID = properties.AuthBuyerID;
             land_update.Category = properties.Category;
             land_update.Desc = properties.Desc;
@@ -1659,6 +1689,27 @@ namespace Halcyon.Region.CoreModules.World.Land
             land_update.MediaLoop = properties.MediaLoop;
             land_update.ObscureMusic = properties.ObscureMusic;
             land_update.ObscureMedia = properties.ObscureMedia;
+            land_update.SeeAVs = OptionalBoolean(args, "see_avs");
+            land_update.AnyAVSounds = OptionalBoolean(args, "any_av_sounds");
+            land_update.GroupAVSounds = OptionalBoolean(args, "group_av_sounds");
+            return land_update;
+        }
+
+        private static bool? OptionalBoolean(LibreMetaverse.StructuredData.OSDMap map, string key)
+        {
+            return map.TryGetValue(key, out LibreMetaverse.StructuredData.OSD value) && value != null && value.Type != LibreMetaverse.StructuredData.OSDType.Unknown ? value.AsBoolean() : (bool?)null;
+        }
+
+        private string ProcessPropertiesUpdate(string request, string path, string param, UUID agentID, Caps caps)
+        {
+            IClientAPI client;
+            if (!m_scene.TryGetClient(agentID, out client))
+            {
+                m_log.WarnFormat("[LAND MANAGEMENT MODULE]: Unable to retrieve IClientAPI for {0}", agentID);
+                return LLSDHelpers.SerializeLLSDReply(new LLSDEmpty());
+            }
+
+            LandUpdateArgs land_update = ReadPropertiesUpdate(request, out int parcelID);
 
             ILandObject land;
             lock (m_landList)
@@ -2005,11 +2056,13 @@ namespace Halcyon.Region.CoreModules.World.Land
             if (!m_scene.Permissions.CanEditParcel(client.AgentId, land, GroupPowers.LandManageBanned))
                 return false;
 
-            ParcelAccessEntry entry = new ParcelAccessEntry();
-            entry.AgentID = target_presence.UUID;
-            entry.Flags = AccessList.Ban;
-            entry.Time = new DateTime();
-            land.landData.ParcelAccessList.Add(entry);
+            // For good (no time), and through the land channel's update as any change of the list is: stored, sent and pushed. One entry for the avatar: a ban it already has (a script's, with a time) is replaced.
+            UUID banned = target_presence.UUID;
+            land.ChangeAccessList(data =>
+            {
+                data.SetAccessEntry(banned, AccessList.Ban, default(DateTime));
+                return true;
+            });
             return true;
         }
 
@@ -2048,6 +2101,10 @@ namespace Halcyon.Region.CoreModules.World.Land
 
                 if (alsoBan)   // not just eject, but also eject and ban
                     BanUser(client, land, target_presence); // ban first, then eject (TP home)
+
+                // A held rider (ADR 0048) has no viewer to send home: its session ends, and its parked circuit is told why.
+                if (target_presence.EndHeldSessionWith(alsoBan ? "You have been ejected and banned from this land. You may log back in to a different region." : "You have been ejected from this land. You may log back in."))
+                    return;
 
                 IClientAPI targetClient = target_presence.ControllingClient;
                 targetClient.SendTeleportLocationStart();

@@ -222,7 +222,7 @@ namespace Halcyon
             m_configLoader = new ConfigurationLoader();
             m_config = m_configLoader.LoadConfigSettings(configSource, out m_configSettings, out m_networkServersInfo);
 
-            // A region with the default grid key lets anyone who can reach its HTTP port be any avatar and rez anything (handoff brief 64): it does not start.
+            // A region with the default grid key lets anyone who can reach its HTTP port be any avatar and rez anything: it does not start.
             if (!m_configLoader.CheckGridKeys(m_config.Source))
                 Environment.Exit(1);
 
@@ -513,8 +513,8 @@ namespace Halcyon
                 // permissions problem and hopefully the lot will show this error and intentional exit.
             }
 
-            // The god functions of the script engine are made for a grid that enforces permissions (finding 1 of the review of
-            // the bot outfits and the god functions): with them on and every check bypassed, a region does not start.
+            // The god functions of the script engine are made for a grid that enforces permissions:
+            // with them on and every check bypassed, a region does not start.
             string godProblem = Halcyon.Scripting.EngineInterface.GodFunctionsConfigurationProblem(m_config.Source, scene.Permissions.BypassPermissions());
             if (godProblem != null)
             {
@@ -591,6 +591,9 @@ namespace Halcyon
             // A scene asks for a restart (an estate manager's countdown ran out): the process restarts, every region in it with it (ADR 0037 decision 5).
             scene.EventManager.OnRestartProcessRequested += RestartProcess;
 
+            // The region is up: loaded, registered with the grid and serving. At start-up and when the admin API brings a region online; the map change notices tell a map service so.
+            scene.EventManager.TriggerRegionOnline();
+
             mscene = scene;
             return clientServer;
         }
@@ -607,7 +610,7 @@ namespace Halcyon
 
         /// <summary>
         /// Takes a region out of this process, **keeping everything it holds**: its objects, parcels and settings stay in the database, so the region can be loaded again here or by another
-        /// process (moving a region between processes is how load is balanced: ADR 0037, the owner's decisions of 2026-11-17). Closing the scene kicks its agents with a message, persists every changed
+        /// process (moving a region between processes is how load is balanced: ADR 0037). Closing the scene kicks its agents with a message, persists every changed
         /// object, tells the neighbours, deregisters the region from the grid and stops its modules, physics and threads; then its UDP server is stopped (which frees the port) and the scene
         /// leaves the process's lists. Used by the console's <c>remove-region</c> and by the admin API's offline route. (The console's <c>remove-region</c> used to delete every object first, and the rows with them: a bug.)
         /// </summary>
@@ -788,7 +791,7 @@ namespace Halcyon
                 Environment.Exit(1);
             }
 
-            // The look-alike policy for the paths that only warn (handoff brief 62, part B): an estate is named after its region the first time the region starts, and a look-alike is logged, never refused.
+            // The look-alike policy for the paths that only warn: an estate is named after its region the first time the region starts, and a look-alike is logged, never refused.
             if (!String.IsNullOrWhiteSpace(m_configSettings.EstateConnectionString))
             {
                 Halcyon.Framework.Names.NameGuard.Shared = new Halcyon.Framework.Names.NameGuard(new Halcyon.Data.MySQL.MySQLNameStore(m_configSettings.EstateConnectionString),

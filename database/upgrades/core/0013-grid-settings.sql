@@ -1,4 +1,4 @@
--- Core upgrade 13: the grid's settings that an operator changes while it runs (handoff brief 35 stage 4, ADR 0032 point 4).
+-- Core upgrade 13: the grid's settings that an operator changes while it runs (ADR 0032 point 4).
 --
 -- One new table, utf8mb4 with utf8mb4_unicode_520_ci from the start. Today it holds two rows, written by the user server and read by every copy of it:
 --

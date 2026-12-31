@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// A region's Windlight settings made into an EEP day cycle once (handoff brief 16 item 4). The stored row is the form a Windlight viewer posts to the legacy capability
+    /// A region's Windlight settings made into an EEP day cycle once. The stored row is the form a Windlight viewer posts to the legacy capability
     /// (<c>Fixtures/windlight-region-row.llsd.xml</c>: three skies, five keyframes, one of which names a sky the message lacks, and a water; written from the documented legacy format, with the
     /// values of the old default environment, not copied from a production grid).
     /// </summary>

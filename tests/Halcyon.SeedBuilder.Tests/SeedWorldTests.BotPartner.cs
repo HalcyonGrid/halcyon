@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 namespace Halcyon.SeedBuilder.Tests
 {
-    /// <summary>The bot partner beside the avatar pair spot (handoff brief 58, stage 1): a second avatar for check 18, made, driven and removed by a script on a touch or on channel 7018.</summary>
+    /// <summary>The bot partner beside the avatar pair spot: a second avatar for check 18, made, driven and removed by a script on a touch or on channel 7018.</summary>
     public sealed partial class SeedWorldTests
     {
         private const string BotPartnerText = "Bot partner (check 18): touch, or say /7018 make | walk at me | walk through | follow me | stand | remove";
@@ -103,16 +103,10 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void TheDocsNameTheBotPartnerForCheck18()
+        public void TheComposeReadmeNamesTheBotPartner()
         {
-            string physics = File.ReadAllText(Path.Combine(s_root, "docs", "physics-validation.md"));
-            int check = physics.IndexOf("18. **Avatars and avatars.**", StringComparison.Ordinal);
-            Assert.That(check, Is.GreaterThan(0));
-            string item = physics.Substring(check, physics.IndexOf("19. **Riding.**", check, StringComparison.Ordinal) - check);
-            Assert.That(item, Does.Contain("Bot partner").And.Contain("/7018 make"));
-
             string readme = File.ReadAllText(Path.Combine(s_root, "deploy", "compose", "README.md"));
-            Assert.That(readme, Does.Contain("Bot partner"));
+            Assert.That(readme, Does.Contain("Bot partner").And.Contain("7018"));
         }
     }
 }

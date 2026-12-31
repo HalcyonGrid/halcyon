@@ -1,0 +1,81 @@
+Halcyon.Framework.AgentGroupDataList
+=== Null
+written byte[2]
+0000: 12 00
+read back
+AgentGroupDataList
+  GroupList = List`1[0]
+  ActiveGroup = AgentGroupData
+    _GroupID = Guid 00000000-0000-0000-0000-000000000000
+    GroupPowers = UInt64 0
+    AcceptNotices = Boolean False
+written again byte[2]
+0000: 12 00
+=== Empty
+written byte[2]
+0000: 12 00
+read back
+AgentGroupDataList
+  GroupList = List`1[0]
+  ActiveGroup = AgentGroupData
+    _GroupID = Guid 00000000-0000-0000-0000-000000000000
+    GroupPowers = UInt64 0
+    AcceptNotices = Boolean False
+written again byte[2]
+0000: 12 00
+=== Full
+written byte[93]
+0000: 0a 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 04 10 e0 e8 ed a1 ba 01 18 01 0a
+0020: 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 08 10 ac 89 ac a3 cf 02 18 01 12 1d
+0040: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0c 10 f8 a9 ea a4 e4 03 18 01
+read back
+AgentGroupDataList
+  GroupList = List`1[2]
+    [0] = AgentGroupData
+        _GroupID = Guid 00000000-0000-4000-8000-000000000004
+        GroupPowers = UInt64 50000000096
+        AcceptNotices = Boolean True
+    [1] = AgentGroupData
+        _GroupID = Guid 00000000-0000-4000-8000-000000000008
+        GroupPowers = UInt64 90000000172
+        AcceptNotices = Boolean True
+  ActiveGroup = AgentGroupData
+    _GroupID = Guid 00000000-0000-4000-8000-00000000000c
+    GroupPowers = UInt64 130000000248
+    AcceptNotices = Boolean True
+written again byte[93]
+0000: 0a 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 04 10 e0 e8 ed a1 ba 01 18 01 0a
+0020: 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 08 10 ac 89 ac a3 cf 02 18 01 12 1d
+0040: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0c 10 f8 a9 ea a4 e4 03 18 01
+=== an empty message
+read
+AgentGroupDataList
+  GroupList = List`1[0]
+  ActiveGroup = AgentGroupData
+    _GroupID = Guid 00000000-0000-0000-0000-000000000000
+    GroupPowers = UInt64 0
+    AcceptNotices = Boolean False
+written byte[2]
+0000: 12 00
+=== a full message with fields 99999 of every wire type added
+read
+AgentGroupDataList
+  GroupList = List`1[2]
+    [0] = AgentGroupData
+        _GroupID = Guid 00000000-0000-4000-8000-000000000004
+        GroupPowers = UInt64 50000000096
+        AcceptNotices = Boolean True
+    [1] = AgentGroupData
+        _GroupID = Guid 00000000-0000-4000-8000-000000000008
+        GroupPowers = UInt64 90000000172
+        AcceptNotices = Boolean True
+  ActiveGroup = AgentGroupData
+    _GroupID = Guid 00000000-0000-4000-8000-00000000000c
+    GroupPowers = UInt64 130000000248
+    AcceptNotices = Boolean True
+written byte[93]
+0000: 0a 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 04 10 e0 e8 ed a1 ba 01 18 01 0a
+0020: 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 08 10 ac 89 ac a3 cf 02 18 01 12 1d
+0040: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0c 10 f8 a9 ea a4 e4 03 18 01
+=== a truncated full message
+EXCEPTION ProtoBuf.ProtoException

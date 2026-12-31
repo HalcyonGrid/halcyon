@@ -6,7 +6,7 @@ using Halcyon.Framework;
 namespace Halcyon.ApplicationPlugins.DatabaseSchema
 {
     /// <summary>
-    /// The schema gate of the simulator (ADR 0047 point 8, handoff brief 65 R3): the first start-up step, before a module loads, a region is created or anything listens, reads
+    /// The schema gate of the simulator (ADR 0047 point 8): the first start-up step, before a module loads, a region is created or anything listens, reads
     /// <c>schema_version</c> once on each database the process opens and stops the process (exit code 1, one <c>Fatal</c> line that names the series, the level found and needed and the
     /// <c>hc-database --upgrade</c> command, never the connection string) when it is older than this build needs or was made by a newer major. A newer schema of this major is never refused: that is a rollback.
     /// A database that cannot be reached is one warning and the start goes on as it did before the gate. It is a start-up step and nothing else: no health probe reads the database (AGENTS.md rule 10),

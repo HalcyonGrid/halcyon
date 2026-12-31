@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Terrain
 {
     /// <summary>
-    /// The parse of the estate tools' <c>texturedetail</c> message (handoff brief 61 stage T2, ADR 0043 point 3): each parameter is <c>"slot id"</c>; garbage is dropped and never throws (the
+    /// The parse of the estate tools' <c>texturedetail</c> message (ADR 0043 point 3): each parameter is <c>"slot id"</c>; garbage is dropped and never throws (the
     /// old parser used <c>Convert.ToInt16</c> and <c>new UUID(string)</c>, which throw on the packet thread), a slot is an integer 0 to 3, a null id is ignored, and a message of more than four
     /// entries is refused whole before anything is parsed.
     /// </summary>

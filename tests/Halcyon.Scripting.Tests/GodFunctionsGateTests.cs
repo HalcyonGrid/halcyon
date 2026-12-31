@@ -13,7 +13,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The gate of the god functions against the real permissions module (finding 1 of the review of bot outfits and the
+    /// The gate of the god functions against the real permissions module (the
     /// god functions): a script owner passes it only with a god level of 200 on a grid that has <c>allow_grid_gods</c>,
     /// whether or not permissions are bypassed (a bypassed module answers "yes" to every ordinary permission question,
     /// which is not a god level), and the level is read on every call.

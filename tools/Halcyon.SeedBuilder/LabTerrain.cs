@@ -16,7 +16,7 @@ namespace Halcyon.SeedBuilder
     }
 
     /// <summary>
-    /// The ground of the map lab (brief 107). Heights are metres, region-local, <c>[x, y]</c> with x to the east and y to the north, one sample a metre.
+    /// The ground of the map lab. Heights are metres, region-local, <c>[x, y]</c> with x to the east and y to the north, one sample a metre.
     /// <list type="bullet">
     /// <item><b>The scene ground</b> (<see cref="SceneGround"/>): level land at <see cref="Land"/> with a hill, a bump and a dip under the tower field, and a pond with a beach, all kept at least 20 m from every edge, so that
     /// where two regions meet both are flat and the same height. Regions 02, 03, 07, 08 and the block share it, so the shared scene stands on the same ground in each.</item>
@@ -175,7 +175,7 @@ namespace Halcyon.SeedBuilder
             return total;
         }
 
-        /// <summary>The water height of a lab region: 40 m in 01, 30 m in 09, 20 m in every other.</summary>
+        /// <summary>The water height of a lab region: 40 m in 01, 30 m in 09, 20 m in every other (0d too).</summary>
         public static double WaterOf(LabRegion region)
         {
             return region.Number == 0x01 ? Water01 : region.Number == 0x09 ? HighWater : DefaultWater;
@@ -188,6 +188,10 @@ namespace Halcyon.SeedBuilder
         {
             if (region.Number == 0x01)
                 return Terrain01(x, y);
+            if (region.Number == 0x0c)
+                return TerrainMotion(x, y);
+            if (region.Number == 0x0d)
+                return TerrainPbr(x, y);
 
             double height = SceneGround(x, y);
             if (region.Group == LabGroup.Block)
@@ -306,6 +310,44 @@ namespace Halcyon.SeedBuilder
                 return Plain01 + (Peak01 - Plain01) * 0.5 * (1.0 + Math.Cos(Math.PI * peakDistance / PeakCentre01.Radius));
 
             return Plain01;
+        }
+
+        // ---- the motion region (0c) ------------------------------------------------------------------------------
+
+        /// <summary>The level of the motion region's plain, in metres: 4 m above the default water height, so the ground never reaches the water.</summary>
+        public const double PlainMotion = 24.0;
+
+        /// <summary>The motion region's hill: centre (region-local), radius and height. The ground vehicle climbs it and the walking bots walk over it; the steepest slope is under 0.35 (19 degrees).</summary>
+        public static readonly (double X, double Y, double Radius, double Height) HillMotion = (190, 60, 55, 12);
+
+        /// <summary>The swell of the plain: 1.5 m up and down over about 250 m, so that nothing is flat and nothing is steep.</summary>
+        public const double SwellMotion = 1.5;
+
+        /// <summary>The ground of the motion region: a gentle swell and one hill, nothing else.</summary>
+        public static double TerrainMotion(double x, double y)
+        {
+            double height = PlainMotion + SwellMotion * Math.Sin(x / 40.0) * Math.Cos(y / 50.0);
+            height += Bump(new Feature(HillMotion.X, HillMotion.Y, HillMotion.Radius, HillMotion.Height), x, y);
+            return height;
+        }
+
+        // ---- the textured PBR terrain region (0d) -----------------------------------------------------------------
+
+        /// <summary>The PBR terrain region's ground at its south-west corner, and how much it rises to the north-east corner, in metres.</summary>
+        public const double LowPbr = 23.0, RisePbr = 44.0;
+
+        /// <summary>The hills on the rise: 3 m up and down.</summary>
+        public const double HillsPbr = 3.0;
+
+        /// <summary>
+        /// The ground of the PBR terrain region: a smooth rise from 23 m in the south-west to about 69 m in the north-east, with low hills on it, so that the four height bands of a new region's terrain
+        /// (a start height of 10 m and a range of 60 m, so 10 m to 70 m) all show above the water (20 m). The steepest slope is about 0.3.
+        /// </summary>
+        public static double TerrainPbr(double x, double y)
+        {
+            double t = Math.Max(0.0, Math.Min(1.0, (x + y) / (2.0 * (Size - 1))));
+            double rise = t * t * (3.0 - 2.0 * t);
+            return LowPbr + RisePbr * rise + HillsPbr * Math.Sin(x / 23.0) * Math.Cos(y / 29.0);
         }
 
         // ---- classes of ground (for the plants) ----------------------------------------------------------------

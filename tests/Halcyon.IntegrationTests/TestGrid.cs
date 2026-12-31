@@ -192,6 +192,40 @@ namespace Halcyon.IntegrationTests
             int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region", IDictionary<string, string> environment = null, int regionPort = 0,
             params string[] arguments)
         {
+            string runDirectory = CreateSimulatorRunDirectory(simulatorPort, regionId, assetServerUrl, configure, regionX, regionY, regionName, environment, regionPort);
+            ChildProcess simulator = new ChildProcess("Halcyon", "Halcyon", runDirectory, new[] { "-background=true" }.Concat(arguments).ToArray(), environment);
+            m_processes.Add(simulator);
+            m_simulatorDirectories[simulator] = runDirectory;
+            return simulator;
+        }
+
+        /// <summary>
+        /// Starts the simulator of an earlier release (the crossing harness's neighbours of earlier minors) as a child process in a run directory of its own, against this grid's servers with this checkout's test configuration:
+        /// the release's own <c>Halcyon</c> program, from its extracted archive, and the release's own <c>inventory</c> and <c>data</c> folders in the run directory. If the release refuses the configuration, that is the result: nothing is worked round.
+        /// </summary>
+        /// <param name="releaseDirectory">The folder the release's archive was extracted to (it holds <c>Halcyon</c>, <c>inventory</c> and <c>data</c>).</param>
+        /// <param name="label">What the process is called in a failure message (the release's tag).</param>
+        public ChildProcess StartReleaseSimulator(string releaseDirectory, string label, int simulatorPort, Guid regionId, string assetServerUrl = null, Action<ConfigSource> configure = null,
+            int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region")
+        {
+            string runDirectory = CreateSimulatorRunDirectory(simulatorPort, regionId, assetServerUrl, configure, regionX, regionY, regionName, null, 0);
+            foreach (string folder in new[] { "inventory", "data" })
+            {
+                string own = Path.Combine(releaseDirectory, folder);
+                if (!Directory.Exists(own))
+                    continue;
+                Directory.Delete(Path.Combine(runDirectory, folder), true);
+                CopyDirectory(own, Path.Combine(runDirectory, folder));
+            }
+
+            ChildProcess simulator = ChildProcess.FromExecutable("Halcyon " + label, Path.Combine(releaseDirectory, "Halcyon"), runDirectory, new[] { "-background=true" });
+            m_processes.Add(simulator);
+            m_simulatorDirectories[simulator] = runDirectory;
+            return simulator;
+        }
+
+        private string CreateSimulatorRunDirectory(int simulatorPort, Guid regionId, string assetServerUrl, Action<ConfigSource> configure, int regionX, int regionY, string regionName, IDictionary<string, string> environment, int regionPort)
+        {
             Action<ConfigSource> withAperture = configure;
             if (Aperture != null)
             {
@@ -206,10 +240,7 @@ namespace Halcyon.IntegrationTests
             string runDirectory = SimulatorRunDirectory.Create(simulatorPort, regionPort == 0 ? ChildProcess.FreeUdpPort() : regionPort, assetServerUrl, Endpoints, regionId,
                 environment, withAperture, regionX, regionY, regionName);
             m_directories.Add(runDirectory);
-            ChildProcess simulator = new ChildProcess("Halcyon", "Halcyon", runDirectory, new[] { "-background=true" }.Concat(arguments).ToArray(), environment);
-            m_processes.Add(simulator);
-            m_simulatorDirectories[simulator] = runDirectory;
-            return simulator;
+            return runDirectory;
         }
 
         private static int s_nextRegionX = 3000;

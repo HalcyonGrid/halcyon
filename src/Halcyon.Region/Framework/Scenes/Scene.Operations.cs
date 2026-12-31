@@ -39,7 +39,7 @@ namespace Halcyon.Region.Framework.Scenes
     {
         /// <summary>
         /// Tells the agent and closes its circuit on this side (the console's <c>kick user</c>). A null <paramref name="message"/> is the default text; otherwise the message is shown
-        /// between two line breaks, as the console always did.
+        /// between two line breaks.
         /// </summary>
         public void KickAgent(ScenePresence presence, string message)
         {
@@ -48,6 +48,24 @@ namespace Halcyon.Region.Framework.Scenes
 
             presence.ControllingClient.Kick(message == null ? "\nThe grid manager kicked you out.\n" : String.Format("\n{0}\n", message));
             presence.Scene.IncomingCloseAgent(presence.UUID);
+        }
+
+        /// <summary>
+        /// The estate tools' kick (<c>kickestate</c>): the agent's circuit here is told <paramref name="message"/> and the agent is closed. A held avatar's session ends, with the message to its parked circuit if it
+        /// still has one (one whose circuit closed is found by its presence, not by a circuit). Returns false when there was no one to kick.
+        /// </summary>
+        public bool EstateKick(UUID agentId, string message)
+        {
+            ScenePresence presence = GetScenePresence(agentId);
+            if (presence != null && presence.EndHeldSessionWith(message))
+                return true;
+
+            if (!TryGetClient(agentId, out IClientAPI client) || client == null)
+                return false;
+
+            client.Kick(message);
+            IncomingCloseAgent(agentId);
+            return true;
         }
 
         /// <summary>Alerts the agent and teleports it to a region by name and a position in it (the console's <c>teleport user</c>). The grid answers whether the region exists, to the viewer.</summary>
@@ -71,7 +89,7 @@ namespace Halcyon.Region.Framework.Scenes
             FlushPendingAssetUpdates();
             bool persisted = PerformBackup(true);
             PerformCleanup();
-            SendReturnGridMessages();
+            SendReturnGridMessages(false);
             return persisted;
         }
 
@@ -149,8 +167,8 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Adds an entry **without deleting anything** (the console's <c>blacklist</c> add deletes the objects that match; the typed route does not, ADR 0037 decisions of 2026-11-17).
-        /// A user entry also kicks that user if they are here, as it always did. Returns whether the entry is new.
+        /// Adds an entry **without deleting anything** (the console's <c>blacklist</c> add deletes the objects that match; the typed route does not, ADR 0037).
+        /// A user entry also kicks that user if they are here. Returns whether the entry is new.
         /// </summary>
         public bool AddBlacklistEntry(BlacklistKind kind, UUID id, string name)
         {

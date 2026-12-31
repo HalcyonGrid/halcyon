@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 89 item 3: an object asset that repeats a part's id is read, not refused. The first part of an id is kept, a later one is dropped, the reader that knows the asset's id says so in one
+    /// An object asset that repeats a part's id is read, not refused. The first part of an id is kept, a later one is dropped, the reader that knows the asset's id says so in one
     /// warning (the asset id and the number of parts dropped), and what is saved is strict (no repeats). The XML here is made by the tests from objects the tests build.
     /// </summary>
     [TestFixture]

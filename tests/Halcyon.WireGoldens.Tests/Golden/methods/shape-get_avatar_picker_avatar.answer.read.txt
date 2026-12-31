@@ -1,0 +1,22 @@
+fault: False
+Hashtable[3]
+  "avatars":
+    ArrayList[2]
+      Hashtable[3]
+        "UUID":
+          String "11111111-2222-4333-8444-555555555555"
+        "firstname":
+          String "Test"
+        "lastname":
+          String "One"
+      Hashtable[3]
+        "UUID":
+          String "66666666-7777-4888-9999-aaaaaaaaaaaa"
+        "firstname":
+          String "Test"
+        "lastname":
+          String "Two"
+  "avcount":
+    Int32 2
+  "queryid":
+    String "01234567-89ab-4cde-8f01-23456789abcd"

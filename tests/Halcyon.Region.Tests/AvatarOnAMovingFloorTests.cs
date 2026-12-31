@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Owner card 37, finding 65: an avatar sitting on the ground on a moving physical prim is carried by it as one standing still is (ADR physics/0008: the ride), and the velocity the region reports for it,
+    /// An avatar sitting on the ground on a moving physical prim is carried by it as one standing still is (ADR physics/0008: the ride), and the velocity the region reports for it,
     /// which is what every viewer is sent, is the floor's. A real presence and a real character on a physical deck that the test drives at 1 m/s. On a level deck this held already: what the owner saw
     /// (the avatar fixed in the world while it sits, back on the deck when it stands) is the viewer's own ground-sit animation, whose pelvis is pinned to the point of the ground where it sat. A deck
     /// tilted by more than about 0.8 degrees left a still avatar, standing or sitting, behind: the hold on a slope took gravity's step away, the move was then an idle one, and an idle move is not made,

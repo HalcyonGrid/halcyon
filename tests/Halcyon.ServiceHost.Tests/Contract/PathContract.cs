@@ -57,7 +57,9 @@ namespace Halcyon.ServiceHost.Tests.Contract
 
         /// <param name="baseUrl">The service's address, <c>http://127.0.0.1:port</c>.</param>
         /// <param name="route">A route of the service that needs the token and answers <c>GET</c> (<c>/offline/v1/status</c>).</param>
-        public static async Task AssertEverythingButTheHealthPathsIsRefusedIdentically(string baseUrl, string route)
+        /// <param name="unknownPathsAre404">True for a service that declared <see cref="ServiceAppBuilder.AnswerUnknownPaths"/>: a path that matches no endpoint is then the service's own <c>404</c>, and a path that matches an endpoint, written in any way routing accepts, is still the one <c>401</c>. Which of the lookalikes below match an endpoint is routing's to say, so each of them is
+        /// either of the two answers, never anything else (the pages' own tests pin which).</param>
+        public static async Task AssertEverythingButTheHealthPathsIsRefusedIdentically(string baseUrl, string route, bool unknownPathsAre404 = false)
         {
             Uri uri = new Uri(baseUrl);
 
@@ -66,13 +68,22 @@ namespace Halcyon.ServiceHost.Tests.Contract
             RawAnswer baselineHead = await Send(uri, "HEAD", route);
             NUnitAssert.That(baselineHead.Status, Is.EqualTo(401), "HEAD of the same route");
 
+            RawAnswer missing = null, missingHead = null;
+            if (unknownPathsAre404)
+            {
+                missing = await Send(uri, "GET", "/nothing/here");
+                missingHead = await Send(uri, "HEAD", "/nothing/here");
+                NUnitAssert.That(missing.Status, Is.EqualTo(404), "a path that matches no endpoint, on a service that says so");
+                NUnitAssert.That(missingHead.Status, Is.EqualTo(404));
+            }
+
             foreach (string path in NotTheHealthPaths)
             {
                 RawAnswer answer = await Send(uri, "GET", path);
-                AssertSame(baseline, answer, "GET " + path);
+                AssertSame(baseline, answer, "GET " + path, missing);
 
                 RawAnswer head = await Send(uri, "HEAD", path);
-                AssertSame(baselineHead, head, "HEAD " + path);
+                AssertSame(baselineHead, head, "HEAD " + path, missingHead);
             }
 
             foreach (string method in OtherMethods)
@@ -81,7 +92,14 @@ namespace Halcyon.ServiceHost.Tests.Contract
                 AssertSame(method == "HEAD" ? baselineHead : baseline, known, method + " " + route);
 
                 RawAnswer unknown = await Send(uri, method, "/nothing/here");
-                AssertSame(method == "HEAD" ? baselineHead : baseline, unknown, method + " /nothing/here");
+                AssertSame(method == "HEAD" ? baselineHead : baseline, unknown, method + " /nothing/here", method == "HEAD" ? missingHead : missing);
+            }
+
+            // The route itself, written as routing accepts it (another case, a trailing /), is the same route: it needs the token, never a 404.
+            foreach (string spelling in new[] { route.ToUpperInvariant(), route + "/", route.ToUpperInvariant() + "/" })
+            {
+                AssertSame(baseline, await Send(uri, "GET", spelling), "GET " + spelling);
+                AssertSame(baselineHead, await Send(uri, "HEAD", spelling), "HEAD " + spelling);
             }
 
             // The token in the URL, in the userinfo of the target or in a cookie is not a token.
@@ -98,8 +116,16 @@ namespace Halcyon.ServiceHost.Tests.Contract
             }
         }
 
-        private static void AssertSame(RawAnswer expected, RawAnswer actual, string what)
+        /// <param name="orMissing">The answer to a path that matches no endpoint, when the service gives one that is not the <c>401</c>; an answer equal to it is accepted too.</param>
+        private static void AssertSame(RawAnswer expected, RawAnswer actual, string what, RawAnswer orMissing = null)
         {
+            if (orMissing != null && actual.Status == orMissing.Status)
+            {
+                // What the service says in its 404 is its own (the pages' tests pin it); here it is only never a credential's answer.
+                NUnitAssert.That(actual.Headers, Does.Not.Contain("set-cookie"), what);
+                return;
+            }
+
             NUnitAssert.That(actual.Status, Is.EqualTo(401), what + " (the answer was: " + actual.Status + " " + actual.Body + ")");
             NUnitAssert.That(actual.Body, Is.EqualTo(expected.Body), what + " got a different body");
             NUnitAssert.That(actual.Headers, Is.EqualTo(expected.Headers), what + " got different headers");

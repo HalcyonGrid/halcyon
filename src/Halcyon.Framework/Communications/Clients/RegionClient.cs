@@ -28,7 +28,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Text;
 
@@ -38,6 +40,7 @@ using LibreMetaverse.StructuredData;
 using log4net;
 
 using Halcyon.Framework.Communications.Messages;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Halcyon.Framework.Communications.Clients
@@ -90,7 +93,7 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + aCircuit.AgentID + "/";
             //Console.WriteLine("   >>> DoCreateChildAgentCall <<< " + uri);
 
-            HttpWebRequest AgentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest AgentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             AgentCreateRequest.Method = "POST";
             AgentCreateRequest.ContentType = "application/json";
             AgentCreateRequest.Timeout = 10000;
@@ -135,7 +138,7 @@ namespace Halcyon.Framework.Communications.Clients
             { // send the Post
                 AgentCreateRequest.ContentLength = buffer.Length;   //Count bytes to send
                 os = AgentCreateRequest.GetRequestStream();
-                os.Write(buffer, 0, strBuffer.Length);         //Send it
+                os.Write(buffer, 0, buffer.Length);         //Send it
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted CreateChildAgent request to remote sim {0}", uri);
             }
@@ -203,7 +206,7 @@ namespace Halcyon.Framework.Communications.Clients
         {
             string uri = regionInfo.InsecurePublicHTTPServerURI + "/agent/" + aCircuit.AgentID + "/";
 
-            HttpWebRequest agentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest agentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             agentCreateRequest.Method = "POST";
             agentCreateRequest.ContentType = "application/json";
             agentCreateRequest.Timeout = AGENT_UPDATE_TIMEOUT;
@@ -244,7 +247,7 @@ namespace Halcyon.Framework.Communications.Clients
                 agentCreateRequest.ContentLength = buffer.Length;   //Count bytes to send
                 Stream os = await agentCreateRequest.GetRequestStreamAsync();
 
-                await os.WriteAsync(buffer, 0, strBuffer.Length);         //Send it
+                await os.WriteAsync(buffer, 0, buffer.Length);         //Send it
                 await os.FlushAsync();
 
                 os.Close();
@@ -324,7 +327,7 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + cAgentData.AgentID + "/";
             //Console.WriteLine("   >>> DoChildAgentUpdateCall <<< " + uri);
 
-            HttpWebRequest ChildUpdateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest ChildUpdateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             ChildUpdateRequest.Method = "PUT";
             ChildUpdateRequest.ContentType = "application/json";
             ChildUpdateRequest.Timeout = AGENT_UPDATE_TIMEOUT;
@@ -365,7 +368,7 @@ namespace Halcyon.Framework.Communications.Clients
             { // send the Post
                 ChildUpdateRequest.ContentLength = buffer.Length;   //Count bytes to send
                 os = ChildUpdateRequest.GetRequestStream();
-                os.Write(buffer, 0, strBuffer.Length);         //Send it
+                os.Write(buffer, 0, buffer.Length);         //Send it
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted ChildAgentUpdate request to remote sim {0}", uri);
             }
@@ -416,12 +419,20 @@ namespace Halcyon.Framework.Communications.Clients
             AccessDenied
         }
 
+        /// <summary>Whether an answer's acknowledgement header says the region entered took exactly the epoch that was sent (never for an update that carried none).</summary>
+        public static bool IsAcknowledged(string headerValue, uint sentEpoch)
+        {
+            return sentEpoch != 0 && uint.TryParse(headerValue, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out uint taken) && taken == sentEpoch;
+        }
+
         public AgentUpdate2Ret DoChildAgentUpdateCall2(SimpleRegionInfo regInfo, AgentData data)
         {
+            data.AuthorityEpochTaken = false;
+
             ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
             string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + data.AgentID + "/" + regionHandle + "/";
 
-            HttpWebRequest agentPutRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest agentPutRequest = GridKeyRequest.Create(uri, _gridSendKey);
             agentPutRequest.Method = "PUT";
             agentPutRequest.ContentType = "application/octet-stream";
             agentPutRequest.Timeout = AGENT_UPDATE_TIMEOUT;
@@ -450,7 +461,7 @@ namespace Halcyon.Framework.Communications.Clients
             //m_log.Info("[REST COMMS]: Waiting for a reply after DoCreateChildAgentCall");
             try
             {
-                HttpWebResponse webResponse = (HttpWebResponse)agentPutRequest.GetResponse();
+                PooledResponse webResponse = agentPutRequest.GetResponse();
                 if (webResponse == null)
                 {
                     m_log.Error("[REST COMMS]: Null reply on DoChildAgentUpdateCall2 put");
@@ -470,6 +481,8 @@ namespace Halcyon.Framework.Communications.Clients
                 }
                 else if (webResponse.StatusCode == HttpStatusCode.OK)
                 {
+                    // The region entered says it took the epoch in a header; a region of the previous minor never does, and the update is then a crossing of today's kind (ADR 0047 point 7).
+                    data.AuthorityEpochTaken = IsAcknowledged(webResponse.Headers[AuthorityEpoch.AcknowledgementHeader], data.AuthorityEpoch);
                     return AgentUpdate2Ret.Ok;
                 }
                 else
@@ -480,7 +493,7 @@ namespace Halcyon.Framework.Communications.Clients
             }
             catch (WebException ex)
             {
-                HttpWebResponse webResponse = ex.Response as HttpWebResponse;
+                PooledResponse webResponse = ex.Response as PooledResponse;
                 if (webResponse != null)
                 {
                     //this will happen during the initial rollout and tells us we need to fall back to the 
@@ -503,11 +516,281 @@ namespace Halcyon.Framework.Communications.Clients
             return AgentUpdate2Ret.Error;
         }
 
+        /// <summary>How long a forwarded control is waited for: a few seconds is the whole window it is useful in (ADR 0045 point 3).</summary>
+        public const int CONTROLS_TIMEOUT = 2000;
+
+        /// <summary>
+        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> to the region an avatar crossed into (ADR 0045 point 3): the viewer's controls, a few hundred bytes, on the grid-key channel.
+        /// Never blocks a caller's thread. Returns the HTTP status and the first word of the body, or 0 for no answer (a closed connection, a time-out). A region of the previous minor answers <c>400</c> (it reads the body as an agent update), a proxy or a region that routes by path <c>404</c>.
+        /// Sent through <see cref="GridKeyRequest.Pooled"/>, so the messages of a window (up to 40 a second for 5 s) share a connection and no call opens a new one
+        /// (<c>ControlsFollowTheAvatarTests.SeveralForwardedMessagesToOneRegionShareOneConnection</c> counts them, with a global certificate callback set as a region has one).
+        /// </summary>
+        public async Task<(int Status, string Word)> DoControlsForwardAsync(SimpleRegionInfo regInfo, UUID agentId, ControlsForwardMessage message)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + agentId + "/" + regionHandle + "/" + AuthorityEpoch.ControlsAction;
+
+            byte[] body;
+            using (MemoryStream buffer = new MemoryStream())
+            {
+                ProtoBuf.Serializer.Serialize(buffer, message);
+                body = buffer.ToArray();
+            }
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(CONTROLS_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Put, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(body);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+
+                    // A status that is not a success is an answer like any other: the caller reads the status and the first word of the body.
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                        return ((int)response.StatusCode, await ReadWord(response, cancel.Token).ConfigureAwait(false));
+                }
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
+        /// <summary>How long a forwarded batch of a crossed script's events is waited for: a few events of a few KiB, on a connection the region already holds.</summary>
+        public const int SCRIPT_EVENTS_TIMEOUT = 5000;
+
+        /// <summary>
+        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> to the region an object crossed into: the events that reached one of its scripts in the region left after its state
+        /// was captured, on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Never blocks a caller's thread. Returns the HTTP status and the first word of the body, or 0 for no answer (a closed
+        /// connection, a time-out). Only sent to a region that acknowledged the crossing in its answer (<see cref="ScriptForwarding.AcknowledgementHeader"/>): a region of the previous minor has no <c>PUT</c> route
+        /// there and answers <c>404</c> (or <c>400</c> from a proxy that routes by path).
+        /// </summary>
+        public async Task<(int Status, string Word)> DoScriptEventsForwardAsync(SimpleRegionInfo regInfo, UUID objectId, ScriptEventsForwardMessage message)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/object2/" + objectId + "/" + regionHandle + "/" + ScriptForwarding.ScriptEventsAction;
+
+            byte[] body;
+            using (MemoryStream buffer = new MemoryStream())
+            {
+                ProtoBuf.Serializer.Serialize(buffer, message);
+                body = buffer.ToArray();
+            }
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(SCRIPT_EVENTS_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Put, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(body);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+
+                    // A status that is not a success is an answer like any other: the caller reads the status and the first word of the body.
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                        return ((int)response.StatusCode, await ReadWord(response, cancel.Token).ConfigureAwait(false));
+                }
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
+        /// <summary>
+        /// <c>DELETE</c> (the cancel) or <c>GET</c> (the query) <c>/agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender handle&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> to the region an avatar crossed into (ADR 0045 points 6 and 7),
+        /// on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Returns the HTTP status and the first word of the body, or 0 for no answer. Only sent to a region that took the crossing's
+        /// epoch: a region of the previous minor reads <c>GET /agent2/</c> as a wait for a presence and answers <c>400</c> to a <c>DELETE</c> it has no route for.
+        /// </summary>
+        public async Task<(int Status, string Word)> DoCrossingCallAsync(HttpMethod method, SimpleRegionInfo regInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + agentId + "/" + regionHandle + "/" + AuthorityEpoch.CrossingAction + "/" + senderHandle + "/" + chain + "/" + epoch;
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(CONTROLS_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(method, uri, _gridSendKey))
+                using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    return ((int)response.StatusCode, await ReadWord(response, cancel.Token).ConfigureAwait(false));
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
+        /// <summary>How long the neighbour is waited for to take an avatar on foot that crosses alone (<see cref="DoHeldAvatarAsync"/>): the entry carries the avatar's attachments, and the avatar is kept inside meanwhile.</summary>
+        public const int HELD_AVATAR_TIMEOUT = 10000;
+
+        /// <summary>How long a region that has answered the probe as the route is taken to have it (a region does not lose the route without a restart, which comes with an upgrade or a downgrade).</summary>
+        private const long HELD_ROUTE_SEEN_MILLISECONDS = 10 * 60 * 1000;
+
+        /// <summary>How long the empty probe is waited for.</summary>
+        private const int HELD_AVATAR_PROBE_TIMEOUT = 5000;
+
+        /// <summary>The regions (<c>host:port</c>) that answered the probe as the route does, and until when (<see cref="Environment.TickCount64"/>).</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> s_heldRouteSeen = new System.Collections.Concurrent.ConcurrentDictionary<string, long>();
+
+        /// <summary>
+        /// <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c> (ADR 0048 point 12): sends the entry of an avatar on foot whose viewer is late to the region it has reached the border of, on the grid-key channel, through
+        /// <see cref="GridKeyRequest.Pooled"/>. A region that has not answered as the route does is first sent an <b>empty probe</b> of the same route: a region of the previous minor has no such route and what it answers is not always
+        /// a 404 or a 405 (the request falls through to its XML-RPC handler, which has a 1 MiB bound), and its listener says <c>100 Continue</c> before any handler looks, so <c>Expect</c> cannot hold the entry back. Only a
+        /// region that sets <see cref="HeldRiderWire.RouteHeader"/> on its answer is sent the entry, and is remembered as having the route for ten minutes; any other answer is <see cref="HeldAvatarReply.NoRoute"/>, and the
+        /// entry was never sent. <c>Taken</c> is true only for a <c>200</c> whose <see cref="HeldRiderWire.ConfirmationHeader"/> lists the agent; a connection that failed before anything went out is
+        /// <see cref="HeldAvatarReply.NothingSent"/>; no answer after the entry went out, or a server error, is an unknown outcome (<see cref="HeldAvatarReply.OutcomeUnknown"/>).
+        /// </summary>
+        public async Task<HeldAvatarReply> DoHeldAvatarAsync(SimpleRegionInfo regInfo, HeldRiderEntry entry)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + entry.AgentId + "/" + regionHandle + "/" + AuthorityEpoch.HeldAction;
+            string seenKey = regInfo.ExternalHostName + ":" + regInfo.HttpPort;
+
+            if (!(s_heldRouteSeen.TryGetValue(seenKey, out long seenUntil) && Environment.TickCount64 < seenUntil))
+            {
+                HeldAvatarReply probed = await ProbeHeldAvatarRouteAsync(uri).ConfigureAwait(false);
+                if (probed != null)
+                    return probed;
+                s_heldRouteSeen[seenKey] = Environment.TickCount64 + HELD_ROUTE_SEEN_MILLISECONDS;
+            }
+
+            byte[] body;
+            using (MemoryStream buffer = new MemoryStream())
+            {
+                ProtoBuf.Serializer.Serialize(buffer, entry.ToMessage());
+                body = buffer.ToArray();
+            }
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(HELD_AVATAR_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Post, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(body);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    {
+                        HeldAvatarReply reply = new HeldAvatarReply { Status = (int)response.StatusCode };
+                        if (response.StatusCode == HttpStatusCode.OK && response.Headers.TryGetValues(HeldRiderWire.ConfirmationHeader, out IEnumerable<string> taken)
+                            && taken.SelectMany(v => v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)).Any(v => UUID.TryParse(v.Trim(), out UUID id) && id == entry.AgentId))
+                        {
+                            reply.Taken = true;
+                            if (response.Headers.TryGetValues(HeldRiderWire.PathsHeader, out IEnumerable<string> paths))
+                            {
+                                foreach (string part in paths.SelectMany(v => v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)))
+                                {
+                                    int equals = part.IndexOf('=');
+                                    if (equals > 0 && UUID.TryParse(part.Substring(0, equals).Trim(), out UUID id) && id == entry.AgentId && HeldRiderWire.IsCapabilityPath(part.Substring(equals + 1).Trim()))
+                                        reply.CapsPath = part.Substring(equals + 1).Trim();
+                                }
+                            }
+                        }
+                        return reply;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                return IsAConnectionThatNeverOpened(e) ? new HeldAvatarReply { NothingSent = true } : HeldAvatarReply.NoAnswer;
+            }
+        }
+
+        /// <summary>The empty probe of the held avatar route: null when the region answered as the route does (it set <see cref="HeldRiderWire.RouteHeader"/>), otherwise the reply to give, with nothing sent.</summary>
+        private async Task<HeldAvatarReply> ProbeHeldAvatarRouteAsync(string uri)
+        {
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(HELD_AVATAR_PROBE_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Post, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(new byte[0]);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    {
+                        if (response.Headers.Contains(HeldRiderWire.RouteHeader))
+                            return null;
+                        return new HeldAvatarReply { Status = (int)response.StatusCode, NoRoute = true, NothingSent = true };
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return new HeldAvatarReply { NothingSent = true };   // the probe has no body: nothing of the avatar went out
+            }
+        }
+
+        private static bool IsAConnectionThatNeverOpened(Exception e)
+        {
+            for (Exception inner = e; inner != null; inner = inner.InnerException)
+            {
+                if (inner is HttpRequestException http && http.HttpRequestError == HttpRequestError.ConnectionError)
+                    return true;
+                if (inner is System.Net.Sockets.SocketException socket && (socket.SocketErrorCode == System.Net.Sockets.SocketError.ConnectionRefused
+                    || socket.SocketErrorCode == System.Net.Sockets.SocketError.HostUnreachable || socket.SocketErrorCode == System.Net.Sockets.SocketError.NetworkUnreachable
+                    || socket.SocketErrorCode == System.Net.Sockets.SocketError.HostNotFound))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The longest line of the rider query's answer that is read: <c>passed &lt;handle&gt; &lt;capability path&gt;</c>.</summary>
+        private const int RiderAnswerChars = 256;
+
+        /// <summary>
+        /// <c>GET /agent2/&lt;agent id&gt;/&lt;region handle&gt;/rider/&lt;session id&gt;</c> (ADR 0048 point 4): asks a region where a rider is, on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>, with the count of
+        /// regions the question has passed through in <see cref="AuthorityEpoch.RiderHopsHeader"/>. Returns the HTTP status and the body (one short line), or 0 for no answer. Only sent to a region that took a held rider entry
+        /// (a region of this minor): a region of the previous minor reads <c>GET /agent2/</c> as a wait for a presence.
+        /// </summary>
+        public async Task<(int Status, string Body)> DoRiderQueryAsync(SimpleRegionInfo regInfo, UUID agentId, UUID sessionId, int hops, TimeSpan bound)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + agentId + "/" + regionHandle + "/" + AuthorityEpoch.RiderAction + "/" + sessionId;
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(bound))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Get, uri, _gridSendKey))
+                {
+                    request.Headers.TryAddWithoutValidation(AuthorityEpoch.RiderHopsHeader, hops.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    using (Stream stream = await response.Content.ReadAsStreamAsync(cancel.Token).ConfigureAwait(false))
+                    using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                    {
+                        // To the end of the line's room or of the body: a single read may return a part of what was sent.
+                        char[] line = new char[RiderAnswerChars];
+                        int read = await reader.ReadBlockAsync(line.AsMemory(), cancel.Token).ConfigureAwait(false);
+                        return ((int)response.StatusCode, new string(line, 0, read).Trim());
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
+        private static async Task<string> ReadWord(HttpResponseMessage response, CancellationToken cancel)
+        {
+            try
+            {
+                using (Stream stream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false))
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    char[] word = new char[32];
+                    int read = await reader.ReadAsync(word.AsMemory(), cancel).ConfigureAwait(false);
+                    return new string(word, 0, read).Trim();
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         public bool DoReleaseAgentCall(ulong regionHandle, UUID id, string uri)
         {
             //m_log.Debug("   >>> DoReleaseAgentCall <<< " + uri);
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = 10000;
 
@@ -544,7 +827,7 @@ namespace Halcyon.Framework.Communications.Clients
             refused = false;
             string uri = region.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = 10000;
 
@@ -577,7 +860,7 @@ namespace Halcyon.Framework.Communications.Clients
         {
             string uri = region.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = AGENT_UPDATE_TIMEOUT;
             request.ReadWriteTimeout = AGENT_UPDATE_TIMEOUT;
@@ -611,6 +894,42 @@ namespace Halcyon.Framework.Communications.Clients
             return false;
         }
 
+        /// <summary>Whether the answer to a crossing's post carries the acknowledgement of script forwarding for exactly this crossing (a header that is missing, or names another crossing, is "no").</summary>
+        private static bool AcknowledgesForwarding(WebResponse response, long nonceID)
+        {
+            string value = response.Headers[ScriptForwarding.AcknowledgementHeader];
+            return nonceID != 0 && long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long acknowledged) && acknowledged == nonceID;
+        }
+
+        /// <summary>
+        /// The held riders the region entered says it took: the agent ids of <see cref="HeldRiderWire.ConfirmationHeader"/>, and only those that were sent. A header that is missing (a region of the previous minor) or
+        /// names an agent that was not sent takes none.
+        /// </summary>
+        private static void ReadTakenHeldRiders(WebResponse response, HeldRiderCarriage heldRiders)
+        {
+            if (heldRiders == null || !heldRiders.Any)
+                return;
+            string value = response.Headers[HeldRiderWire.ConfirmationHeader];
+            if (String.IsNullOrEmpty(value))
+                return;
+            foreach (string part in value.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (UUID.TryParse(part.Trim(), out UUID id) && heldRiders.Entries.Any(e => e.AgentId == id))
+                    heldRiders.Taken.Add(id);
+            }
+
+            // The capability path the region entered registered for a rider, where it is not the entry's (optional: no header, the entry's path).
+            string paths = response.Headers[HeldRiderWire.PathsHeader];
+            if (String.IsNullOrEmpty(paths))
+                return;
+            foreach (string part in paths.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int equals = part.IndexOf('=');
+                if (equals > 0 && UUID.TryParse(part.Substring(0, equals).Trim(), out UUID id) && heldRiders.Taken.Contains(id) && HeldRiderWire.IsCapabilityPath(part.Substring(equals + 1).Trim()))
+                    heldRiders.Paths[id] = part.Substring(equals + 1).Trim();
+            }
+        }
+
         public enum CreateObject2Ret
         {
             Ok,
@@ -629,11 +948,21 @@ namespace Halcyon.Framework.Communications.Clients
         public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
             Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, out bool refused, double? suspendedMilliseconds = null)
         {
+            return DoCreateObject2Call(region, sogId, sogBytes, allowScriptCrossing, pos, isAttachment, nonceID, avatars, out refused, out _, suspendedMilliseconds);
+        }
+
+        /// <param name="refused">The call failed before anything reached a region (<see cref="IsRegionNotAtAddress"/>).</param>
+        /// <param name="forwardingAcknowledged">The region entered took the crossing and said it will take the events forwarded for the object's scripts (<see cref="ScriptForwarding.AcknowledgementHeader"/> carrying this crossing's nonce). A region of the previous minor sends no such header.</param>
+        /// <param name="heldRiders">Optional (ADR 0048 point 3): the vehicle's held riders, sent in the message's field 6; the ids the region entered says it took (<see cref="HeldRiderWire.ConfirmationHeader"/>) are put in <see cref="HeldRiderCarriage.Taken"/>. They are left out when the message would be longer than <see cref="HeldRiderWire.BodyLimitBytes"/>.</param>
+        public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
+            Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, out bool refused, out bool forwardingAcknowledged, double? suspendedMilliseconds = null, HeldRiderCarriage heldRiders = null)
+        {
             refused = false;
+            forwardingAcknowledged = false;
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
-            HttpWebRequest objectCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest objectCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             objectCreateRequest.Method = "POST";
             objectCreateRequest.ContentType = "application/octet-stream";
             objectCreateRequest.Timeout = CREATE_OBJECT_TIMEOUT;
@@ -652,12 +981,32 @@ namespace Halcyon.Framework.Communications.Clients
             }
 
             ObjectPostMessage message = new ObjectPostMessage { NumAvatars = avatarsArray.Length, Pos = pos, Sog = sogBytes, Avatars = avatarsArray, SuspendedMilliseconds = suspendedMilliseconds };
+            byte[] withHeldRiders = null;
+            if (heldRiders != null && heldRiders.Any)
+            {
+                // The held riders go in the same message, and the message must stay within what a region reads (the previous minor's bound is the same): over it they are left out, and stay where they are.
+                message.HeldRiders = heldRiders.Entries.Select(e => e.ToMessage()).ToList();
+                using (MemoryStream body = new MemoryStream())
+                {
+                    ProtoBuf.Serializer.Serialize(body, message);
+                    if (body.Length <= HeldRiderWire.BodyLimitBytes)
+                        withHeldRiders = body.ToArray();
+                    else
+                    {
+                        m_log.WarnFormat("[REST COMMS]: the held riders of {0} are left out of its crossing: the message would be {1} bytes", sogId, body.Length);
+                        message.HeldRiders = null;
+                    }
+                }
+            }
 
             try
             { 
                 // send the Post
                 Stream os = objectCreateRequest.GetRequestStream();
-                ProtoBuf.Serializer.Serialize(os, message);
+                if (withHeldRiders != null)
+                    os.Write(withHeldRiders, 0, withHeldRiders.Length);
+                else
+                    ProtoBuf.Serializer.Serialize(os, message);
 
                 os.Flush();
                 os.Close();
@@ -675,7 +1024,7 @@ namespace Halcyon.Framework.Communications.Clients
             //m_log.Info("[REST COMMS]: Waiting for a reply after DoCreateChildAgentCall");
             try
             {
-                HttpWebResponse webResponse = (HttpWebResponse)objectCreateRequest.GetResponse();
+                PooledResponse webResponse = objectCreateRequest.GetResponse();
                 if (webResponse == null)
                 {
                     m_log.Info("[REST COMMS]: Null reply on DoCreateObject2 post");
@@ -700,6 +1049,8 @@ namespace Halcyon.Framework.Communications.Clients
                 }
                 else if (webResponse.StatusCode == HttpStatusCode.OK)
                 {
+                    forwardingAcknowledged = AcknowledgesForwarding(webResponse, nonceID);
+                    ReadTakenHeldRiders(webResponse, heldRiders);
                     return CreateObject2Ret.Ok;
                 }
                 else
@@ -712,7 +1063,7 @@ namespace Halcyon.Framework.Communications.Clients
             {
                 refused = IsRegionNotAtAddress(ex);   // the connection is made when the request is sent, so a refused one surfaces here
                 m_log.InfoFormat("[REST COMMS]: exception on reply of DoCreateObject2 {0} Sz {1}", ex, objectCreateRequest.ContentLength);
-                HttpWebResponse response = (HttpWebResponse)ex.Response;
+                PooledResponse response = (PooledResponse)ex.Response;
                 if (response != null)
                 {
                     if (response.StatusCode == HttpStatusCode.Forbidden)
@@ -727,6 +1078,8 @@ namespace Halcyon.Framework.Communications.Clients
                     }
                     else if (response.StatusCode == HttpStatusCode.OK)
                     {
+                        forwardingAcknowledged = AcknowledgesForwarding(response, nonceID);
+                        ReadTakenHeldRiders(response, heldRiders);
                         return CreateObject2Ret.Ok;
                     }
                     else
@@ -745,7 +1098,7 @@ namespace Halcyon.Framework.Communications.Clients
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = CREATE_OBJECT_TIMEOUT;
             request.ReadWriteTimeout = CREATE_OBJECT_TIMEOUT;
@@ -781,7 +1134,7 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/region/" + region.RegionID + "/" + region.RegionHandle + "/UpdateEstateInfo/";
             //m_log.Debug("   >>> DoSendUpdateEstateInfoCall <<< " + uri);
 
-            HttpWebRequest sendUpdateEstateInfoRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest sendUpdateEstateInfoRequest = GridKeyRequest.Create(uri, _gridSendKey);
             sendUpdateEstateInfoRequest.Method = "POST";
             sendUpdateEstateInfoRequest.ContentType = "application/json";
             sendUpdateEstateInfoRequest.Timeout = 10000;
@@ -808,7 +1161,7 @@ namespace Halcyon.Framework.Communications.Clients
             { // send the Post
                 sendUpdateEstateInfoRequest.ContentLength = buffer.Length;   //Count bytes to send
                 os = sendUpdateEstateInfoRequest.GetRequestStream();
-                os.Write(buffer, 0, strBuffer.Length);         //Send it
+                os.Write(buffer, 0, buffer.Length);         //Send it
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted DoSendUpdateEstateInfoCall request to remote sim {0}", uri);
             }

@@ -208,6 +208,20 @@ namespace Halcyon.Data.Null
                 m_terrainMaterials.Remove(regionID);
         }
 
+        private readonly Dictionary<UUID, RegionCombatSettings> m_regionCombat = new Dictionary<UUID, RegionCombatSettings>();
+
+        public RegionCombatSettings LoadRegionCombat(UUID regionID)
+        {
+            lock (m_regionCombat)
+                return m_regionCombat.TryGetValue(regionID, out RegionCombatSettings found) ? found.Clone() : null;
+        }
+
+        public void StoreRegionCombat(UUID regionID, RegionCombatSettings settings)
+        {
+            lock (m_regionCombat)
+                m_regionCombat[regionID] = settings.Clone();
+        }
+
         #endregion
     }
 }

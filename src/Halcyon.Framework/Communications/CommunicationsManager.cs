@@ -205,6 +205,12 @@ namespace Halcyon.Framework.Communications
             m_userService.LogOffUser(userid, regionid, regionhandle, position, lookat);
         }
 
+        /// <summary>Logs off a user, naming the session that ends (<see cref="IUserService.LogOffUser(UUID, UUID, ulong, Vector3, Vector3, UUID)"/>).</summary>
+        public void LogOffUser(UUID userid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session)
+        {
+            m_userService.LogOffUser(userid, regionid, regionhandle, position, lookat, session);
+        }
+
         /// <summary>
         /// Logs off a user and does the appropriate communications (deprecated as of 2008-08-27)
         /// </summary>

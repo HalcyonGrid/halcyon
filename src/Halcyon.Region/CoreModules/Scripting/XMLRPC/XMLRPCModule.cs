@@ -416,7 +416,7 @@ namespace Halcyon.Region.CoreModules.Scripting.XMLRPC
         {
             XmlRpcResponse response = new XmlRpcResponse();
 
-            Hashtable requestData = (Hashtable) request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable) request.Params[0];
             bool GoodXML = (requestData.Contains("Channel") && requestData.Contains("IntValue") &&
                             requestData.Contains("StringValue"));
 
@@ -452,7 +452,7 @@ namespace Halcyon.Region.CoreModules.Scripting.XMLRPC
                         param["StringValue"] = rpcInfo.GetStrRetval();
                         param["IntValue"] = rpcInfo.GetIntRetval();
 
-                        ArrayList parameters = new ArrayList();
+                        List<object> parameters = new List<object>();
                         parameters.Add(param);
 
                         response.Value = parameters;
@@ -670,12 +670,12 @@ namespace Halcyon.Region.CoreModules.Scripting.XMLRPC
             param["StringValue"] = Sdata;
             param["IntValue"] = Convert.ToString(Idata);
 
-            ArrayList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
             XmlRpcRequest req = new XmlRpcRequest(mName, parameters);
             try
             {
-                XmlRpcResponse resp = req.Send(DestURL, 30000);
+                XmlRpcResponse resp = req.SendOutside(DestURL, 30000);
                 if (resp != null && resp.IsFault)
                 {
                     // A fault's value is a struct that is not a Hashtable (a Dictionary), so it is read from the fault itself, before any cast: the script gets the fault's text and code.

@@ -18,7 +18,7 @@ using XmlRpcCore;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Handoff brief 64 stage a, item 3: the region's own sender of <c>grid_instant_message</c> carries the grid key, and the region that receives it takes it only with that key. The first test is a fake
+    /// The region's own sender of <c>grid_instant_message</c> carries the grid key, and the region that receives it takes it only with that key. The first test is a fake
     /// receiver that records the header (so a sender that forgot it is caught); the others run a real sender against a real receiver, the key matching and not, so that a mismatch is an undelivered
     /// message and not a silent success, and so the registration is the guarded one (a call without the header never reaches the handler).
     /// </summary>

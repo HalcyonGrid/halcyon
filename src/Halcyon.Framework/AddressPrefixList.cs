@@ -5,7 +5,7 @@ using log4net;
 namespace Halcyon.Framework
 {
     /// <summary>
-    /// The lines of <c>trustednetworks.txt</c> and <c>bans.txt</c> (brief 35 stage 2 review F5): an address is listed when its text starts with a line
+    /// The lines of <c>trustednetworks.txt</c> and <c>bans.txt</c>: an address is listed when its text starts with a line
     /// (prefix semantics are unchanged: <c>10.0.</c> also matches <c>10.0.100.1</c>), compared ordinally, never by culture. A line is trimmed; a blank line is
     /// ignored, with one warning per read (an empty prefix would match every address and ban or trust everybody); a line that starts with <c>#</c> is a comment.
     /// </summary>

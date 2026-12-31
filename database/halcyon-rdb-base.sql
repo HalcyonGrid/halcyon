@@ -71,7 +71,8 @@ DROP TABLE IF EXISTS `landaccesslist`;
 CREATE TABLE `landaccesslist` (
   `LandUUID` varchar(255) DEFAULT NULL,
   `AccessUUID` varchar(255) DEFAULT NULL,
-  `Flags` int(11) DEFAULT NULL
+  `Flags` int(11) DEFAULT NULL,
+  `Expires` bigint(20) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -116,6 +117,7 @@ CREATE TABLE `primitems` (
   `groupID` char(36) DEFAULT NULL,
   `lastOwnerID` char(36) DEFAULT NULL,
   `canDebitOwner` tinyint(1) NOT NULL DEFAULT '0',
+  `acquiredDate` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`itemID`),
   KEY `primitems_primid` (`primID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
@@ -215,6 +217,9 @@ CREATE TABLE `prims` (
   `LinksetData` mediumblob,
   `RezzerKey` binary(16) DEFAULT NULL,
   `StartString` varbinary(1024) DEFAULT NULL,
+  `Damage` double DEFAULT NULL,
+  `DamageType` int(11) DEFAULT NULL,
+  `Health` double DEFAULT NULL,
   PRIMARY KEY (`UUID`),
   KEY `prims_regionuuid` (`RegionUUID`),
   KEY `prims_scenegroupid` (`SceneGroupID`)
@@ -349,7 +354,7 @@ CREATE TABLE `terrain` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
 --
--- Table structure for tables `region_environment` and `parcel_environment` (region upgrade 2, handoff brief 16)
+-- Table structure for tables `region_environment` and `parcel_environment` (region upgrade 2)
 --
 -- Extended (EEP) environments set through the ExtEnvironment capability. See database/upgrades/rdb/0002. script_overrides is region upgrade 3: what scripts set
 -- with llSetEnvironment, layered on the day cycle (database/upgrades/rdb/0003).
@@ -391,10 +396,10 @@ CREATE TABLE `parcel_environment` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
--- Table structure for table `region_terrain_materials` (region upgrade 4, handoff brief 61, ADR 0043)
+-- Table structure for table `region_terrain_materials` (region upgrade 4, ADR 0043)
 --
 -- The region's four terrain PBR material ids and the overrides of the four slots. One row per region that ever had a material set or an override; no row
--- means textures, as before. The legacy terrain columns of regionsettings are never overwritten by a material id. See database/upgrades/rdb/0004.
+-- means textures. The legacy terrain columns of regionsettings are never overwritten by a material id. See database/upgrades/rdb/0004.
 --
 
 CREATE TABLE `region_terrain_materials` (
@@ -404,6 +409,50 @@ CREATE TABLE `region_terrain_materials` (
   `material_3` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
   `material_4` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
   `overrides` blob NULL,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`region_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `parcel_privacy` (region upgrade 6, ADR 0047)
+--
+-- A parcel's privacy settings (see_avs, any_av_sounds, group_av_sounds: 1 on, 0 off), one row per parcel with a setting that is off, keyed by the parcel's id. No row means
+-- all three are on. land gains no column: it is written a whole row at a time. See database/upgrades/rdb/0006.
+--
+
+CREATE TABLE `parcel_privacy` (
+  `parcel_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `see_avs` tinyint(1) NOT NULL DEFAULT 1,
+  `any_av_sounds` tinyint(1) NOT NULL DEFAULT 1,
+  `group_av_sounds` tinyint(1) NOT NULL DEFAULT 1,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`parcel_id`),
+  KEY `parcel_privacy_region` (`region_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `regioncombat` (region upgrade 8, ADR scripting/0010 points 2 and 13)
+--
+-- A region's combat settings, one row per region whose settings were changed, keyed by the region's id: the "entirely damage-enabled" switch (entire_region_damage, what the estate window's "Allow Damage" sets),
+-- Second Life's eight settings and Halcyon's four (the three bounds are NULL when unset). No row means every default and the switch off. See database/upgrades/rdb/0008.
+--
+
+CREATE TABLE `regioncombat` (
+  `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `entire_region_damage` tinyint(1) NOT NULL DEFAULT 0,
+  `allow_damage_adjust` tinyint(1) NOT NULL DEFAULT 1,
+  `restrict_combat_log` tinyint(1) NOT NULL DEFAULT 0,
+  `restore_health` tinyint(1) NOT NULL DEFAULT 1,
+  `invulnerability_time` double NOT NULL DEFAULT 0,
+  `damage_throttle` double NOT NULL DEFAULT 0,
+  `health_regen_rate` double NOT NULL DEFAULT 0.1666666666666667,
+  `death_action` int NOT NULL DEFAULT 0,
+  `damage_limit` double NOT NULL DEFAULT 0,
+  `hal_damage_adjust_floor` double DEFAULT NULL,
+  `hal_damage_adjust_ceiling` double DEFAULT NULL,
+  `hal_heal_throttle` double DEFAULT NULL,
+  `hal_impact_damage` tinyint(1) NOT NULL DEFAULT 1,
   `updated` int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`region_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
@@ -428,6 +477,10 @@ INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VAL
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 2, 'extended-environment', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 3, 'script-environment-overrides', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 4, 'terrain-pbr-materials', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 5, 'primitem-acquired', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 6, 'parcel-privacy', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 7, 'landaccesslist-expires', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 8, 'damage-and-health', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

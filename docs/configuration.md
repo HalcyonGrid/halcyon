@@ -22,6 +22,8 @@ Section and key names are not case-sensitive. A value is looked up in layers, ea
    `-config_file`), `-config_master`, `-config_directory`, `-background`, `-console`, `-gui`, `-save_crashes`, `-crash_dir`,
    `-pidfile`, `-logconfig`, and the old names `-inifile`, `-inimaster`, `-inidirectory`. Nothing else can be set there.
 
+The sample, `bin/Halcyon.sample.toml`, is made to be the master file of layer 2 (the container images carry it as `/app/Halcyon.sample.toml`, and the Compose grid and the grids `halcyon-admin grid init` writes name it with `-config_master`): every example in it (a host, a URL, a connection string, a token, a name) is a comment, so that as a master file it gives each setting the default in the tables below. The few settings it does set are the ones whose default column says "the sample" (`startup_console_commands_file`, `shutdown_console_commands_file`, `OfflineMessageModule`, `OfflineMessageService`, `XmlRpcDebugEnabled`).
+
 A boolean may be written `true`/`false` (or, in a file that is still INI or on the command line, `yes`/`no`/`on`/`off`).
 A number that does not parse is reported and the default used. A `Halcyon.ini` is read with a warning through all of 10.x and is removed in 11.0:
 [configuration-migration.md](configuration-migration.md) explains the conversion (`Halcyon --convert-config`) and
@@ -82,7 +84,6 @@ How the process starts and the settings that belong to no one module.
 | `ClampPrimSize` | `false` | Clamp prims to the size maximums (also on for a region whose file sets `clamp_prim_size`). The sample notes this is not applied consistently. |
 | `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
 | `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is written in the next sweep whatever else is happening. |
-| `AllowScriptCrossing` | `false` | Let scripts keep running when their object crosses into another region. |
 | `StrictAccessControl` | `true` | `false` skips the region access check (`Scene.AuthorizeUserInRegion`) for agents and for objects entering the region. Leave it `true`. |
 | `enableflyslow` | `false` | Allow the slower flying speed some viewers can select. |
 | `enableprejump` | `false` | Allow the viewer's pre-jump animation. |
@@ -96,9 +97,9 @@ How the process starts and the settings that belong to no one module.
 | `aperture_server_port` | `8000` | Aperture's port, which the simulator reaches at the region's host name. It must be Aperture's `[Server] Port`. |
 | `aperture_server_caps_token` | none: **required** | The token sent with every control request to [Aperture](aperture/README.md); must equal Aperture's `[Server] AdminToken`. Aperture is mandatory (it sends every texture and mesh; the simulator serves none), so the simulator does not start without this setting and says so in its log. |
 | `aperture_server_url` | the region's host name and `aperture_server_port` | The public base URL viewers are handed for textures, meshes and assets: the capability URL is `{aperture_server_url}/CAPS/HTT/{capability}`. Set it to a load balancer's address when you run [several Aperture instances](aperture/README.md#running-several-aperture-instances). An absolute `http` or `https` URL with no query, fragment or user name (a trailing slash is dropped); anything else stops the simulator at start-up with a message that names the setting. This is Aperture's half of [`[Network] public_url`](#network) (ADR 0030): behind a proxy that terminates TLS it is `https://...`, and when its scheme differs from `[Network] public_url`'s (an unset one counts as `http`) the region logs one start-up warning naming both. |
-| `aperture_server_control_urls` | the one Aperture on the region's host (`http://{region host}:{aperture_server_port}`) | The base address of every Aperture instance, as a list (`["http://10.0.0.5:8000", "http://10.0.0.6:8000"]`) or one string with commas. The simulator sends every control verb (`ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`, `LIMIT`) to all of them, directly and never through a load balancer; an avatar's capability is offered when at least one acknowledges `ADDCAP`. Validated like `aperture_server_url`. Each instance's `[Server] AdminToken` must be `aperture_server_caps_token`. |
-| `aperture_server_resync_seconds` | `60` | How often the simulator re-sends each registered avatar's capability, bandwidth limit and pause state to every Aperture instance, so a restarted instance serves the avatars who are logged in again. `0` turns it off. A whole number from 0 to 86400. |
-| `rdb_connection_template` | none | Connection string for the region database used by places search and parcel lookups; the server part is filled in per region. |
+| `aperture_server_control_urls` | the one Aperture on the region's host (`http://{region host}:{aperture_server_port}`) | The base address of every Aperture instance, as a list (`["http://10.0.0.5:8000", "http://10.0.0.6:8000"]`) or one string with commas. The simulator sends every control verb (`ADDCAP`, `REMCAP`, `PAUSE`, `RESUME`) to all of them, directly and never through a load balancer; an avatar's capability is offered when at least one acknowledges `ADDCAP`. Validated like `aperture_server_url`. Each instance's `[Server] AdminToken` must be `aperture_server_caps_token`. |
+| `aperture_server_resync_seconds` | `60` | How often the simulator re-sends each registered avatar's capability and pause state to every Aperture instance, so a restarted instance serves the avatars who are logged in again. `0` turns it off. A whole number from 0 to 86400. |
+| `rdb_connection_template` | none | Connection string for the region database used by places search and parcel lookups; the server part is filled in for each host in the core `RdbHosts` table. With no row in `RdbHosts` the template is not used: places search and parcel lookups read the region's own region database, the `storage_connection_string`, so a grid with one region database needs neither the table nor the template. A grid with several region databases lists the host of each in `RdbHosts` (its `host_name` column) and gives the template. |
 | `rdb_connection_template_debug` | none | As above, used instead when debugging search. |
 | `emailmodule` | `DefaultEmailModule` | Which email module sends `llEmail` mail. |
 | `getemailmodule` | `DefaultGetEmailModule` | Which module receives mail for `llGetNextEmail`. |
@@ -123,7 +124,7 @@ Where this simulator listens and where the grid is.
 | `user_recv_key` | none | The key it expects from the user server. Optional, as above. |
 | `messaging_server_url` | `http://127.0.0.1:8006` | The messaging server; it uses the user server's keys. |
 | `asset_server_url` | none | The WHIP server, `whip://password@host:32700`. Leave unset and set `[Assets] LocalStoragePath` to keep assets on local disk (development). |
-| `shard` | `Production` | The value of `X-SecondLife-Shard` sent by `llHTTPRequest`. |
+| `shard` | `Production` | The value of `X-SecondLife-Shard` sent by `llHTTPRequest`, and of `llGetEnv("shard")`, which is `Halcyon` when it is unset. |
 | `user_agent` | not sent | The `User-Agent` `llHTTPRequest` sends. |
 | `remoteDataPort` | `0` | Port of a separate XML-RPC server for `llRemoteData` requests, started when the XML-RPC module is enabled. |
 | `proxy_url` | none | URL of a port proxy to register each region's port with. |
@@ -206,9 +207,10 @@ A region reads none of it (ADR 0040).
 | `argon2_iterations` | `2` | Passes over that memory. |
 | `argon2_parallelism` | `1` | Lanes. |
 | `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
-| `throttle_viewer_logins` | `true` | Throttle viewer logins; see [security.md](security.md#throttled-logins). |
-| `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins, and the user server's old web login page (deprecated in 10.1), by the same counters; see [security.md](security.md#throttled-logins). `false` also removes the limit, and the refusal when the counters cannot be read, on the password the signed-in account page asks again. |
+| `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. Twice this number is also the most wrong passwords the signed-in account page takes for one account, from every address together, in the window ([security.md](security.md#the-signed-in-account-page)). |
 | `throttle_viewer_address_failures` | `120` | Failed viewer logins from one address, whatever the name, in the window, before that address is refused. |
+| `throttle_password_check_account_failures` | `30` | The most wrong passwords a website's password check (`POST /v1/users/credentials:check`) takes for one account, from every address together, in one hour (the window is an hour whatever `throttle_window_minutes` is). Over it the check refuses that account, a right password included, until the hour has passed. A right password does not lower it, and viewer logins and the sign-in page never read it. 1 to 1000000. See [security.md](security.md#the-password-check-of-a-website). |
 | `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts the login: the user server). |
 | `throttle_admin_address_failures` | `30` | |
 | `throttle_window_minutes` | `15` | How long a failure counts, for all four limits. 1 to 1440. |
@@ -230,6 +232,80 @@ Read by the user server only (ADR 0028).
 | `message_server_lease_seconds` | `180` | How long a messaging server's registration lives without being renewed, from 5 to 3600 (outside that stops the start-up). A messaging server registers with the user server when it starts and **every 60 seconds** after, so the default is three renewals' worth: a messaging server that stops (or is cut off) is forgotten after this long, and one that is only slow is not. A lease under 90 seconds can drop a running messaging server between its renewals, and the start-up log warns. The same lease applies with and without a shared store. Environment: `HALCYON__USERSERVER__MESSAGE_SERVER_LEASE_SECONDS`. |
 | `message_server_cache_seconds` | `5` | How long a copy of the user server uses the list of registered messaging servers it read before it reads it again, from 0 to 60 (outside that stops the start-up; 0 reads it for every notice). It is the **bound** with several copies: a messaging server that registers, renews or deregisters through any copy is known to every copy within this many seconds (the copy that took the call knows at once). With no `[SharedStore]` the list is in the process and this only costs a read of memory. Environment: `HALCYON__USERSERVER__MESSAGE_SERVER_CACHE_SECONDS`. |
 | `trusted_proxies` | none | The addresses of the load balancers or reverse proxies in front of the user server's port that may tell it who really called, in `X-Forwarded-For`: IP addresses and CIDR ranges, a TOML array (`["10.1.0.0/16", "192.0.2.10"]`) or text separated by commas or spaces. **Empty (the default) means no header is ever believed**, and every caller is the TCP peer. A call from a peer **not** in the list has its header ignored entirely. A call from a listed one has the address of the client read from the header, walking from the right and skipping entries that are listed too (a chain of proxies); that address is the one the 31 trusted-network checks (`trustednetworks.txt`), the ban list (`bans.txt`), the login throttle and the address stored with a session use. A proxy that sends no usable header (missing, malformed in the rightmost 16 entries or 1,024 characters it looks at, or only proxies; what a client wrote to the left of that is ignored; the user server's listener keeps only the last header line) is treated as an unknown address that the trusted-network checks always refuse (and the log says so once a minute). A balancer must **append** to the header or **replace** it, never pass a client's own through; [security.md](security.md#the-callers-address-and-a-load-balancer) has the rest. **List the balancer's exact addresses, never a network that also holds callers** (regions, the messaging server, the bridge): their direct calls would be taken for calls through a proxy, with no header, and refused; the start-up log warns once when a listed range is wider than /8 (IPv4) or /32 (IPv6) and does not refuse. An entry that is not an address or a range, or a range of prefix length 0, stops the start-up with the setting named. Environment: `HALCYON__USERSERVER__TRUSTED_PROXIES`. |
+
+## [SignUp] and [AccountService]
+
+Read by the user server (ADR 0051, [getting-in.md](getting-in.md)). **Everything is off unless it is set**: a grid that sets neither section has no sign-up and none of the routes below.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[SignUp] modes` | none (sign-up is closed) | Which ways in are open, as a TOML array of words (or one text with commas): `invite` (a code from an operator opens an account), `open` (anyone may) and `approval` (an operator approves each request). `invite` may be combined with either of the others; **`open` with `approval` stops the start**, as does any other word, and the message names `[SignUp] modes` and quotes nothing. An empty list is the default: closed. This is the value **while no row exists**: the row `signup_modes` of `gridsettings` (the words, comma separated; an empty row means off) replaces it for every copy, and `halcyon-admin grid set-sign-up` (`PUT /v1/grid/sign-up`) writes it without a restart. A row that someone wrote by hand that is not a set of modes means closed, with a warning a minute that never quotes it. It is read through the same cache as the login level (`[UserServer] login_settings_cache_seconds`, 5). |
+| `[SignUp] posts_per_address_hour` | 20 | Open sign-up: how many posts to `signup/create` one visitor's address may make in an hour, whatever the outcome. 1 to 1,000,000; anything else stops the start with a message that names the key. Counted in the shared store when there is one. |
+| `[SignUp] accounts_per_address_day` | 3 | Open sign-up: how many accounts one address may make in 24 hours. Same range and rule. |
+| `[SignUp] accounts_per_hour` | 30 | Open sign-up: how many accounts the whole grid takes in an hour through `signup/create`. Same range and rule. |
+| `[SignUp] wrong_codes_per_address_hour` | 10 | Invitation codes: how many wrong codes one visitor's address may try in an hour (any code that cannot be used counts: not a code, nobody made it, used up, expired, revoked, for another name). Past it the answer is "busy" **before the table of codes is read**. 1 to 1,000,000. Counted in the shared store when there is one (key `signup:code:<address>`). |
+| `[SignUp] resident_invites` | 0 | How many unused invitation codes one resident may hold at once; **0 (the default) means residents make none**. 0 to 1000. A code that is used, revoked or has ended frees its place. Made on the signed-in account page (`[WebSession] enabled`); with the browser sign-in off the setting does nothing and the start-up log line says so. |
+| `[SignUp] resident_invite_min_account_days` | 30 | How old an account must be, in days, before it may make a code. 0 to 3650. |
+| `[SignUp] application_days` | 14 | Approval: how long an application waits for an operator, and how long an approved one may be finished (the lifetime of the invitation that approving makes). 1 to 3650. |
+| `[SignUp] applications_pending_max` | 500 | Approval: how many applications may wait at once; past it the form says "Applications are closed for now." (and `signup/apply` answers `full`). 1 to 1,000,000. |
+| `[SignUp] applications_per_address_day` | 3 | Approval: how many applications one visitor's address may make in 24 hours; only a stored application counts. 1 to 1,000,000. Counted in the shared store when there is one (key `signup:apply:<address>`). |
+| `[SignUp] applications_per_hour` | 30 | Approval: how many applications the whole grid stores in an hour, a brake on a flood from many addresses (the per-address limit counts an IPv6 /64, so a /56 is 256 addresses); only a stored application counts, and it is read before the name is checked or anything is written. 1 to 1,000,000. Counted in the shared store when there is one (key `signup:apply-grid`, 1 hour), else in the process. Past it the form says sign-up is busy. |
+| `[SignUp] ask_note` | true | Approval: whether the form asks the applicant for a note for the operator (up to 500 characters, stored as typed, never logged). With false the field is not on the page and a note sent anyway is dropped. |
+| `[SignUp] invite_history_days` | 90 | How long an ended invitation code and its record of who was invited are kept; the user server sweeps older ones every hour, on every copy. 1 to 3650. |
+| `[AccountService] token` | none (the routes are not there) | The secret of the account service channel: `POST /account-service/v1/...` on the user server's own port, called by the grid pages. **From the environment only** (`HALCYON__ACCOUNTSERVICE__TOKEN`) **or a file** (`token_file`; a relative path is relative to the configuration directory; one trailing newline is not part of it): a `token` in `Halcyon.toml` stops the start and the message names the key, never the value. At least 32 characters (`halcyon-admin grid init` makes 43). Both `token` and `token_file`, or a `token_file` that cannot be read or is empty, stops the start. With no token no route is registered and every path under `/account-service/` is the server's own `404`. The grid pages' `[GridPages] account_service_token` must be the same value. |
+| `[AccountService] token_previous`, `token_previous_file` | none | The secret being rotated out, from the same two sources: both are accepted while a rotation is open (the procedure is the service host's, [service-host.md](service-host.md#rotating-the-token): set the new one on the user server with the old one as `token_previous`, then on the grid pages, then drop `token_previous`). Setting it without `token`, or equal to `token`, stops the start. |
+
+## [Terms]
+
+Whether and where the terms of use are asked, and which version is in force ([getting-in.md](getting-in.md#terms)). Read by the user server only, at start: a change needs a restart (the version can also be set while running, through the row `terms_version`).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[Terms] require` | none (off) | Where the terms are asked, as a TOML array of words (or one text with commas): `signup` (the form on `/signup` and `signup/create` ask for agreement) and `login` (an account that has not accepted the current version is answered `tos` at login). Empty is off: nothing is asked or recorded and the login answers as it did. **Any other word stops the start**; the message names `[Terms] require` and quotes nothing. Configuration only. |
+| `[Terms] version` | none | The version in force while there is no `terms_version` row in `gridsettings` (`halcyon-admin grid set-terms` writes it without a restart). 1 to 32 letters, digits, dots, dashes and underscores. **`require` not empty with no version from either place stops the start.** |
+| `[Terms] login_message` | none | The text of the viewer's terms dialog, replacing the terms page's address. Up to 2,000 characters, no control characters except newline and tab; anything else stops the start with a message that names the key. |
+
+## [WebSession]
+
+The sign-in token a viewer's login answer may carry and the browser session it is exchanged for ([getting-in.md](getting-in.md#the-browser-session), ADR 0051 decision 10). A stock Firestorm does not hand the cookie to its built-in browser on a Halcyon grid, so with it the account pages show the plain page ([getting-in.md](getting-in.md#the-browser-session)). Read by the user server only, at start: a change needs a restart. A value that is not a number, or is out of its range, stops the start with a message that names the key and never the value.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[WebSession] enabled` | `false` | The switch. On, a successful login answer carries `openid_url` (`<[GridPages] public_url>/session`) and `openid_token`, **when every condition holds**: `[AccountService] token` is set, `[GridPages] public_url` is an `https` address (or `allow_plain_http` is true), no web profile address is configured (`profile_server_uri` in `UserServer_Config.xml`, or `[GridInfo] web_profile_url` or `profileuri`), and no region is registered on the pages' host name or a sub-domain of it. A missing condition does not stop the start: the login answers as it did and **one line** in the log names the setting to change, said again only if the problem goes away and returns. |
+| `[WebSession] sign_in_page` | `false` | The switch of the sign-in page of the grid pages, `/account/sign-in` ([getting-in.md](getting-in.md#signing-in-on-the-page), [rows 360 to 366](compatibility.md)): a form that signs a resident in from any browser, with a second form for a code where the account has two-factor login. It does something only while `enabled` is true **and its conditions hold, and while `[Security] throttle_viewer_logins` is true** (the page counts its tries in that throttle); a value that is not true or false stops the start naming this key and never the value. While it is on the layout of the pages shows "Sign in" or "Signed in as", `get_grid_info` carries `account` (`<[GridPages] public_url>/account`, unless `[GridInfo] account` is set, which wins even when empty) and a session the page makes is of its own kind, which a viewer's log-off does not end (its cookie is `__Host-halcyon_session` on an `https` grid). While it is off the pages are what they were except for the plain "closed" page at `/account/sign-in`, the question the pages ask the user server about once in fifteen seconds and a layout line that shows nothing ([getting-in.md](getting-in.md#signing-in-on-the-page)). |
+| `[WebSession] allow_plain_http` | `false` | Lets an `http` `[GridPages] public_url` carry the sign-in, for a grid that is not on the internet (a development grid). |
+| `[WebSession] signin_token_seconds` | `120` | How long a sign-in token is good, 10 to 600. |
+| `[WebSession] max_hours` | `12` | How long a browser session is good, 1 to 168 hours, whatever else holds. |
+
+The tokens and the sessions are kept in the grid's shared store when there is one (the four namespaces `websignin`, `websigninused`, `websession` and `websessionof` of [`[SharedStore]`](#sharedstore), and `websigninstep` with `sign_in_page`; a user server's ACL must allow `SET NX PX`, `GETDEL`, hashes and those key patterns, checked at start-up only while the switch is on), and in the process otherwise, which is right for one copy only. Only the SHA-256 of a token or a session is ever stored. A further key, `halcyon:websessiongen:0` (namespace `websessiongen`), holds the sessions' generation, one number with no lifetime: a user server that starts with the switch **off** raises it with one `INCR`, and one that starts with it on reads it once and keeps it, so a session made before the switch was turned off is no session when it is turned on again. A user server's ACL therefore needs `GET` and `INCR` on that key even while the switch is off; with `sign_in_page` on the same applies to a second key, `halcyon:websessiongen:1`, the generation of the page sessions, and a sixth namespace, `websigninstep` (`halcyon:websigninstep:` and 64 hex characters), holds the single-use step between a right password and a code, taken by `GETDEL`, for five minutes; where it does not allow it the start logs one warning and goes on. Set the switch the same on every user server copy. With no shared store the process's memory is empty at every start and nothing needs doing.
+
+## [TwoFactor]
+
+Two-factor login: the key that seals what the user server stores, and how long a computer is remembered ([getting-in.md](getting-in.md#two-factor-login), ADR 0051 decision 12). Read by the user server only, at start: a change needs a restart. A problem **stops the start** with a message that names the key and never what was in it.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[TwoFactor] enabled` | `false` | The switch. On, the user server offers two-factor login: each account then turns it on for itself (an operator cannot turn it on for someone, and in this release a grid cannot require it), `account/two-factor` of the account service is served with the browser session, `account/password` asks an account that has it on for a code, the viewer's login and the admin API's login ask such an account for a code (**a password alone never logs into it**), and the admin API serves `GET` and `DELETE /v1/users/{id}/two-factor`, `POST /v1/users/two-factor/reset-all` and `DELETE /v1/users/{id}/remembered-computers`. **With it on and no valid key the user server does not start.** **With it off and any account that has a confirmed second factor the user server does not start either**, and says how many accounts (never which): switch it on again, run `halcyon-admin user reset-all-two-factor`, then switch it off ([getting-in.md](getting-in.md#two-factor-login)). Anything but `true` or `false` stops the start. |
+| `secret_key_file` (or the environment variable `HALCYON__TWOFACTOR__SECRET_KEY`) | none | The key that seals every account's two-factor key at rest (AES-256-GCM): **a file of 64 hexadecimal characters**, 256 bits, with at most a trailing newline (`openssl rand -hex 32`, or the `TWO_FACTOR_KEY` that `halcyon-admin grid init` writes). Never in a settings file (**a key set there stops the start**), only in the environment or in a file the setting names; both at once stop the start. A relative path is read from the configuration directory. Only the user server gets it. **Keep a copy where the database's backups are not**: without it every account's second factor is unreadable, and a login for such an account is refused (never read as "no second factor"); the way out is the operator's reset, one account at a time. |
+| `secret_key_previous_file` (or `HALCYON__TWOFACTOR__SECRET_KEY_PREVIOUS`) | none | The key being changed away from: rows sealed under it are read, and sealed again under the current key at each account's next right code. Changing the key is: put the old key here and the new one in `secret_key_file`, restart every copy, and **keep the old one until every account has made new recovery codes** (a recovery code's hash cannot be sealed again without the code; the hash under the old key is still looked for while it is set). Setting it without a current key, or equal to it, stops the start. |
+| `[TwoFactor] remember_days` | `30` | How long a computer is remembered after a login that passed with a code, 0 to 30 (the viewer's own box says 30 days). 0 remembers none. Anything else stops the start. |
+
+The guess limits are not settings: five wrong codes from one address for one account in 15 minutes refuse that address, and ten wrong codes for one account in an hour from anywhere, or ten in 24 hours however slowly, lock its second factor (15 minutes, doubling at each lock up to a day, kept in the account's row so that every copy sees it and a restart of the shared store does not forget it). They are counted with the login's other counters in the shared store's `throttle` namespace (`twofactor:pair:...`, `twofactor:account:...` and `twofactor:day:...`, keyed by a hash of the account), and in the process with no shared store.
+
+## [PasswordReset]
+
+Password reset by the resident (ADR 0051 decision 9, [getting-in.md](getting-in.md#password-reset)). **Off unless `channels` names one.** Read by the user server only, at start: a change needs a restart. A problem **stops the start** with a message that names the key and never what was typed.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[PasswordReset] channels` | none (off) | The ways a resident may get a new password, as a TOML array of words (or one text with commas). The one channel there is is `operator_code`: an operator makes a code (`halcyon-admin user reset-code`) and gives it to the resident, who enters it with a new password. **Any other word stops the start**; the message names `[PasswordReset] channels` and quotes nothing. Empty is off: the account service has no `password-reset/redeem` route (a call gets the server's own `404`), and the admin API's `POST /v1/users/{id}/password-reset-code` answers `409 password_reset_off` and stores nothing (`DELETE` still works, so that a code left from a time it was on can be removed, and no code is redeemed while it is off). There is no email and no text message channel. |
+| `[PasswordReset] code_hours` | `24` | How long a code lasts from the moment it is made, 1 to 168 hours. A value outside it stops the start. |
+| `[PasswordReset] attempts_per_address_hour` | `10` | Wrong tries from one address (the address the grid pages send, the browser's) in an hour before every try from it is refused, even with a right code, until the hour ends. 1 to 1,000,000. |
+| `[PasswordReset] attempts_per_account_hour` | `10` | Wrong tries at one account's name in an hour, from every address together, after which the user server writes one line in its log with the account's id (so that you see someone guessing). It refuses nothing: **a wrong code is refused anyway and the right code always works**, so a stranger cannot lock a resident out. An unknown name is counted the same way (so the counters tell a stranger nothing), and making or cancelling the account's code clears the count. 1 to 1,000,000. |
+
+With `channels` set and `[GridPages] public_url` set, the user server also publishes `password` in `get_grid_info` (`<public_url>/password-reset`, [`[GridInfo]`](#gridinfo)), and the grid pages' `/password-reset` form works; the grid pages need no setting of their own for it beyond the account service's two (`[GridPages] account_service_url` and `account_service_token`). With `channels` empty the form says "Password reset is closed." and no key is published.
+
+Both limits are checked **before the code is compared**, are counted with the login's other counters in the shared store's `throttle` namespace (`pwreset:addr:...` and `pwreset:acct:...`), and count wrong tries only: a right code counts against neither. The code itself is kept only as its SHA-256 in the table `password_reset_codes` (core upgrade 27), and the user server removes the ended ones hourly.
 
 ## [Health]
 
@@ -253,6 +329,22 @@ variables are ignored.
 | `otlp_protocol` | `http/protobuf` | `http/protobuf` or `grpc`. |
 | `export_interval_seconds` | `15` | How often metrics are sent, 1 to 3600. |
 | `otlp_headers` | none | `key=value,key=value`, for a receiver that wants a token. **A secret: the environment only** (`HALCYON__METRICS__OTLP_HEADERS`); a value in a settings file stops the process at start-up. Never logged. |
+
+## [MapNotices]
+
+Tells a map tile service what changed in a region ([map-change-notices.md](map-change-notices.md)). Read by the simulator. **Off unless `base_url` and a key are both set**; with only one of them the region logs one line that names the missing setting and sends nothing. The key is a secret: set it in the environment (`HALCYON__MAPNOTICES__KEY`) or in `key_file`; the command line sets no such key, and it is never logged.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `base_url` | none | The map service's address, `http` or `https`, with no user name, password, query or fragment, for example `https://maps.example.net`. A path prefix is kept. A certificate the system does not trust (a self-signed one included) is refused. |
+| `key` | none | The key the service wants in the `Authorization` header, sent as it is (no `Bearer`): printable ASCII with no space, at most 512 characters. **A secret: the environment** (`HALCYON__MAPNOTICES__KEY`). Setting both `key` and `key_file` is a problem and turns the module off. |
+| `key_file` | none | Instead of `key`: a file whose whole content is the key (a mounted secret), at most 4 KiB. Relative to the configuration directory. |
+| `debounce_seconds` | `30` | The window in which a region collects changes into one notice, 1 to 3600. |
+| `timeout_seconds` | `120` | How long one request may take, 5 to 600 (the service finishes the work before it answers). A request that runs out is unreachable and is tried again. |
+| `stop_timeout_seconds` | `5` | How long a region's stop notice may take at shutdown or when the admin API takes the region offline, 1 to 60. The only wait of a shutdown. |
+| `rules_refresh_seconds` | `600` | How often the service's rules are read again, 30 to 86400. They are also read when the region comes online. |
+
+A value outside its range is brought into it. A `base_url` that is not an address, or a key that cannot be a header, turns the module off with one line at error that names the key and never quotes the value.
 
 ## [AdminApi]
 
@@ -285,14 +377,15 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `rate_limit_write_per_minute` | `60` | The same for operations that change something (cancelling a job, regions, sessions, moderation). |
 | `rate_limit_destructive_per_minute` | `6` | The same for destructive operations (a process shutdown or restart). |
 | `rate_limit_announce_per_minute` | `10` | The same for alerts, which reach every agent. |
+| `rate_limit_authenticate_per_minute` | `120` | The same for the password check of a website (`POST /v1/users/credentials:check`, scope `users:authenticate`): a budget of its own, so a website's sign-ins and its creator's other operations do not share one. `0` turns the password check off (`409 password_check_off`), because with no limit it would be an unlimited way to guess passwords; the most is 100000. A check counts whatever its result. |
 
 ## [SharedStore]
 
 The grid's shared state store (ADR 0034): one Valkey or Garnet server (Valkey 9.1 and Garnet 2.2.12 are the supported ones; plain
 commands only, so each in its default configuration) that the services of a grid share. The admin API's tokens, revocation markers and
 login-throttle counters are in it, the inventory service keeps its capability registrations in it (`halcyon:invreg:<capability id>`), and
-the user server keeps the registry of messaging servers in it (`halcyon:msgsrv:<id>` and its index `halcyon:msgsrvidx:0`, which hold each
-messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)).
+with `[WebSession] enabled` the user server keeps the sign-in tokens and the browser sessions in it (`halcyon:websignin:`, `halcyon:websigninused:`, `halcyon:websession:` and `halcyon:websessionof:`, each followed by 64 lowercase hex characters of a SHA-256 or an account id: [scaling.md](scaling.md); and the one key `halcyon:websessiongen:0`, the sessions' generation, which a user server starting with the switch off raises), and the user server keeps the registry of messaging servers in it (`halcyon:msgsrv:<id>` and its index `halcyon:msgsrvidx:0`, which hold each
+messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)), and the list of the regions that hold something of a session whose viewer is late (`halcyon:held:<agent id>`, a hash of region handle to session and end, so a login handled by any copy reaches them all: [crossings.md](crossings.md#the-user-server-keeps-where-a-session-is-held-adr-0048-points-5-and-6); the user server's Valkey user must be allowed `HSET`, `HGETALL` and `HDEL` on it).
 Every process reads the section through the layered configuration (the user and grid servers, which read no `Halcyon.toml`, from the
 environment: `HALCYON__SHAREDSTORE__CONNECTION`). A process opens **one** connection and every consumer in it uses that.
 
@@ -352,7 +445,7 @@ How to run Valkey or Garnet and an operator's checklist: [admin-api.md](admin-ap
 | `whisper_distance` | `10` | Metres a whisper travels. |
 | `relay_across_borders` | `true` | Chat crosses the border to the regions next to this one: a whisper, say or shout, from an avatar or an object, on any channel but the debug channel, is sent to each of the eight neighbours whose square is within the distance above of the speaker, and delivered there to the avatars in range (channel 0) and to the scripts' listens (every channel). `false` sends nothing, takes nothing (the endpoint `/chat/` is not there: a neighbour that asks is answered `404`), and the listens of a region do not hear a neighbouring region of the same process. See the note below. |
 
-The three distances also decide what reaches a neighbouring region: a message goes to a neighbour only when the neighbour's square is within the distance of the speaker, measured in the plane, and **only ever to the eight regions around the speaker's**, never further, however large the distance. The receiving region applies **its own** distances to its own avatars and listens (a message carries no range). Sending to and taking from a neighbour **in another process** needs the grid key (`[Network] grid_send_key`, which every region has: the request carries it, and the endpoint is not there without one); the listens of the other regions of **the same process** hearing a line do not depend on it, only on this switch. Chat is relayed to a neighbour in **another process** over the grid-key channel ([security.md](security.md#chat-relayed-between-regions)); to a neighbour in the **same** process it is heard by the avatars and by its listens. **A land holder cannot stop chat leaving a parcel at a region border** (there is no per-parcel setting): it crosses wherever the speaker is within range, which is Second Life's default. [crossings.md](crossings.md#chat-across-a-border) has the rest.
+The three distances also decide what reaches a neighbouring region: a message goes to a neighbour only when the neighbour's square is within the distance of the speaker, measured in the plane, and **only ever to the eight regions around the speaker's**, never further, however large the distance. The receiving region applies **its own** distances to its own avatars and listens (a message carries no range). Sending to and taking from a neighbour **in another process** needs the grid key (`[Network] grid_send_key`, which every region has: the request carries it, and the endpoint is not there without one); the listens of the other regions of **the same process** hearing a line do not depend on it, only on this switch. Chat is relayed to a neighbour in **another process** over the grid-key channel ([security.md](security.md#chat-relayed-between-regions)); to a neighbour in the **same** process it is heard by the avatars and by its listens. Chat crosses wherever the speaker is within range, which is Second Life's default, unless the land holder has closed the parcel with "Avatars on other parcels can see and chat with avatars on this parcel": then what an avatar there says does not leave the parcel. [crossings.md](crossings.md#chat-across-a-border) has the rest.
 
 ## [Messaging]
 
@@ -365,7 +458,7 @@ Which region module handles each kind of message. Setting a name other than the 
 | `InventoryTransferModule` | `InventoryTransferModule` | Inventory offers between users. |
 | `LureModule` | `LureModule` | Teleport offers. |
 | `PresenceModule` | `PresenceModule` | Presence reporting to the messaging server. |
-| `OfflineMessageModule` | `None` | `None` disables offline messages. With the module on, **exactly one** of `OfflineMessageService` and `OfflineMessageURL` must be set. |
+| `OfflineMessageModule` | `None` (the sample sets `OfflineMessageModule`) | `None` disables offline messages. With the module on, **exactly one** of `OfflineMessageService` and `OfflineMessageURL` must be set. |
 | `OfflineMessageService` | none (`http://127.0.0.1:8008` in the sample) | The base address of the built-in offline message service ([offline-messages/api.md](offline-messages/api.md)); the region calls JSON `store`, `claim` and `ack` under `/offline/v1/` with `Authorization: Bearer`. The packaged grid has it set (the sample), so a grid built from the sample and the Compose files has offline messages with no URL typed; a hand-written configuration with **neither** key stays off and the log says so once. Several copies: the address of the balancer. |
 | `OfflineMessageToken` | none | The service's token, **a secret**: set it in the environment (`HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`) or a `Halcyon.toml` of your own. `OfflineMessageService` without it: the module is off and one error names this key. Never logged, never in a URL. |
 | `OfflineMessageTimeoutSeconds` | `5` | How long a call to the service may take. A `store` is not retried (it is not idempotent), so a store that is slower than this tells the sender "Message not saved" and the row may still have been written. |
@@ -396,14 +489,14 @@ Mail for `llEmail`.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `enabled` | `false` | Send and receive script email. |
+| `enabled` | `false` | Send and receive script email. While it is `false` the region does neither, whatever the other keys say. |
 | `SMTP_SERVER_HOSTNAME` | none | The mail server. |
 | `SMTP_SERVER_PORT` | `25` | Its port. |
 | `SMTP_SERVER_LOGIN` | none | Its login. |
 | `SMTP_SERVER_PASSWORD` | none | Its password. |
 | `host_domain_header_from` | none | The domain used in the `From` header. |
-| `inbound` | `true` | Accept inbound mail for objects. |
-| `inbound_storage_connection` | none | Connection string for the store of inbound mail. |
+| `inbound` | `true` | Accept inbound mail for objects. A grid that only sends sets it to `false`. |
+| `inbound_storage_connection` | none | Connection string for the store of inbound mail. Needed while `enabled` and `inbound` are `true`. |
 
 ## [ClientStack.LindenUDP]
 
@@ -454,6 +547,8 @@ The viewer UDP connection. Throttle rates are bytes per second; the sample does 
 | --- | --- | --- |
 | `UseCulling` | `true` | Cull what a viewer cannot see when deciding which updates to send. |
 
+The objects a viewer is shown are sent in three bands, each nearest first: attachments and objects with a sitting avatar, then objects in front of the camera, then the rest. An object is in front of the camera when its bounding sphere (the centre of its bounding box and half the box's diagonal) holds the camera, or when the angle between the camera's at-axis and the direction to the box's centre, less the angle the sphere covers as seen from the camera, is at most 60 degrees. A viewer that has sent no camera direction yet has every object in front, so the order is distance alone. The order never withholds an object: what is sent is what the draw distance and the parcel rules select, and the viewer's queue keeps the order it was sent in. The 60 degrees is fixed and has no setting.
+
 ## [Cloud]
 
 | Key | Default | What it does |
@@ -485,7 +580,7 @@ Commented out in the sample under `#[Sun]`.
 | `wind_plugin` | `ZephyrWind` | Which wind model: `ZephyrWind`, `ConfigurableWind` or `SimpleRandomWind`. |
 | `wind_update_rate` | `150` | How often wind updates, in frames (about 50 a second). |
 | `strength`, `avg_strength`, `avg_direction`, `var_strength`, `var_direction`, `rate_change`, `rate_change_aloft`, `rate_change_flutter` | per model | Parameters of the chosen model; `strength` is read by `SimpleRandomWind` (`ZephyrWind` and `ConfigurableWind` read `avg_strength`), the others by `ConfigurableWind` and `ZephyrWind` (`rate_change_*` by `ZephyrWind` only). Defaults: `SimpleRandomWind` strength 1 (each component is -1 to 1 times it, so at most 1.42 m/s); `ConfigurableWind` **avg_strength 1.5, var_strength 0.4** (the same as `ZephyrWind`), avg_direction 0, var_direction 30, rate_change 1; `ZephyrWind` **avg_strength 1.5, var_strength 0.4** (a wind of 1.0 to 2.0 m/s: it moves light and falling objects), avg_direction 0, var_direction 30, rate_change_aloft 1, rate_change_flutter 64. |
-| `avg_water_strength`, `var_water_strength` | `0.2`, `0.2` | `ZephyrWind` only: the speed of the sea's currents in m/s, a mean and a variation (the current is `avg + var x` an offset of at most about 1, so 0 to about 0.4 m/s by default). Objects in the sea drift with them. |
+| `avg_water_strength`, `var_water_strength` | `0.2`, `0.2` | `ZephyrWind` only: the speed of the sea's currents in m/s, a mean and a variation (the current is `avg + var x` an offset of at most about 1, so 0 to about 0.4 m/s by default). Objects in the sea drift with them. The direction of the current has no setting: it runs a little north of east on average and swings through most directions. |
 
 ## [Trees]
 
@@ -680,7 +775,7 @@ Groups, by the FlexiGroups module. **No setting is needed**: with no `[Groups]` 
 | `NativeProviderConnString` | the core database | Its connection string. Unset or empty means `[Startup] core_connection_string`. |
 | `InviteTtlDays` | `90` | How long an invitation to join a group is good for, from the time it was sent (the same 90 days as the offline queue's system messages). An invitation older than this cannot be accepted ("This invitation has expired."), cannot be used to join, and is deleted: by the answer, and by a purge every region runs once at start-up and then daily (the same statement from any number of regions is safe). `0` keeps invitations for ever; a value that is negative, above 3650 (ten years) or unreadable means 90. |
 | `NoticeTtlDays` | `14` | How long a group notice is kept and shown, from when it was sent: 14 days is what the viewer's own notices dialog tells residents. `0` keeps notices for ever (a grid that wants them kept longer than 14 days sets `0` or a larger value). Above `0`, the notice list and a notice's detail ignore older notices and the same daily purge deletes them (the item a deleted notice carried stays in the group's inventory). A value that is negative or unreadable means the default, `14`; a value above 3650 (ten years) means 3650. A group also keeps at most 200 notices in all (the oldest goes when the 201st is added). The purge runs at start-up and then daily and deletes 500 rows at a time; the start-up log says which life is in force and whether it is the default, and the purge logs how many rows it removed. Notice ages are the database's clock. |
-| `XmlRpcDebugEnabled` | `true` with a `[Groups]` section, `false` without | Log group traffic on the console (chatty). |
+| `XmlRpcDebugEnabled` | `true` with a `[Groups]` section, `false` without (the sample sets `false`) | Log group traffic on the console (chatty). |
 | `XmlRpcNoticesEnabled` | `true` | Group notices. |
 | `XmlRpcMessagingEnabled` | `true` | Group chat. |
 
@@ -709,7 +804,9 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 | `login` | none | The login (user server) URI. Also sent in the SimulatorFeatures OpenSimExtras as `GridURL`, with `gridname` as `GridName` and `gridnick` as `GridNick`. |
 | `economy` | none | The economy helper URI. Also sent in the OpenSimExtras as `currency-base-uri`. |
 | `welcome`, `about`, `help`, `tos`, `gridstatus` | from `[GridPages] public_url` when that is set, else none | The address of the splash (the viewer's login-screen page), about, help, terms-of-service and grid-status pages. **Each one you do not set here is filled in from `[GridPages] public_url`** (`<public_url>/splash`, `/about`, `/help`, `/terms`, `/status`); **a key you set always wins**, even with an empty value, which is how a grid that keeps its pages on its own web site (the website toolkit's) says so. The user server logs one line for each key it kept. See [grid-pages.md](grid-pages.md). |
-| `register`, `password` | none | Sent as written. Halcyon has no such page and publishes none. |
+| `register` | from `[GridPages] public_url` while a sign-up mode is in force, else none | The viewer's "create account" link. While `[SignUp] modes` (or the admin API's row) is not empty and `public_url` is set it is `<public_url>/signup`, followed through every change of the modes with no restart ([getting-in.md](getting-in.md#what-is-here)). **A key you set always wins**, even with an empty value. |
+| `password` | from `[GridPages] public_url` while `[PasswordReset] channels` is not empty, else none | The viewer's "forgot password" link: `<public_url>/password-reset`, the grid pages' form where a resident enters the code an operator gave them ([getting-in.md](getting-in.md#password-reset), ADR 0051 decision 9.5, row 324). Decided at start, since the channels are configuration only. **A key you set always wins**, even with an empty value, in any letter case; the user server logs one line for it. |
+| `account` | none | The address of the account page. With `[WebSession] enabled`, `[WebSession] sign_in_page` and `[GridPages] public_url` all set the user server publishes `<public_url>/account` for it when you set nothing; a key you set always wins, even an empty one. No viewer reads it today. |
 | `slurl_base` | (empty) | Base URL of the map and teleport link provider; the region name and X, Y, Z are appended. Unset, the link in an inventory offer is the location alone, with no host. |
 
 ## [GridPages]
@@ -721,7 +818,7 @@ destination pages and the grid status to viewers and browsers with no token: [gr
 reach the process at, or the balancer in front of it (ADR 0032), as `http` or `https` with no query, no fragment and no credentials and at most 255 characters
 (a path prefix is allowed; a trailing slash is dropped). A bad one publishes nothing and is one warning that names the key and never repeats the value. With it set:
 
-- the user server's `get_grid_info` carries `welcome`, `about`, `help`, `tos` and `gridstatus` for each of those keys `[GridInfo]` does not set (the table above), and
+- the user server's `get_grid_info` carries `welcome`, `about`, `help`, `tos` and `gridstatus` for each of those keys `[GridInfo]` does not set (the table above), `register` while sign-up is on, `password` while `[PasswordReset] channels` is not empty and `account` while `[WebSession] sign_in_page` is on (the same rule), and
 - each simulator's `SimulatorFeatures` carries `destination-guide-url` = `<public_url>/destinations` unless `[SimulatorFeatures] DestinationGuideURI` is set.
 
 Unset, nothing is published, and a grid that set none of the five `[GridInfo]` keys gets one warning at start-up that names `[GridPages] public_url`.
@@ -738,6 +835,9 @@ off by not starting the process. A number is read strictly and has a range.
 | `grid_name` | `[GridInfo] gridname` if the file has one, else "this grid" | What the built-in pages call the grid. |
 | `contact` | none | Shown on the about and help pages when set. |
 | `login_url` | none | The login address, shown on the about and help pages when set. Same checks as `public_url`. |
+| `account_service_url` | none | Where the user server's account service is: its own address on the private network (`http://userserver:8002`, or `http://127.0.0.1:8002` where the two share a host or a network namespace, as on the Compose grids; **never the public address**), an `http` or `https` address with no credentials, query or fragment (a trailing slash is dropped). A bad one stops the start with a message that names the key and does not repeat the value. Unset, the sign-up page says sign-up is closed and no call is made. |
+| `account_service_token`, `account_service_token_file` | none | The account service's secret (the user server's `[AccountService] token`), from the environment or the file the other key names, **never from `gridpages.toml`**, as the pages' own token. Also the key the sign-up form tokens are derived from, so every copy of the pages must have the same one. Unset, the sign-up page says sign-up is closed. |
+| `trusted_proxies` | none | The proxies whose `X-Forwarded-For` is believed about who a visitor is, as an array or a comma list of addresses and CIDR ranges (as the user server's `[UserServer] trusted_proxies`). The address is what the account service counts its limits under: set it to the user server's list when a proxy is in front of the pages, or every visitor counts as the proxy. A bad entry stops the start and the message does not repeat it. |
 | `content_dir` | the `pages` folder of the configuration directory | Where `splash.html`, `terms.html`, `about.html`, `help.html`, `destinations.json` and `status-message.txt` are read from. Read-only is fine; a relative path is relative to the configuration directory. A page with no file is the built-in default. |
 | `cache_seconds` | `10` | How long one copy keeps a page it has read (0 to 3600; 0 reads every time): an edit is seen by every copy within this time. |
 | `status_services` | none | The services the status polls: `name=address` pairs, the address the service's `/health/ready`, as a TOML array of strings or one text with commas (an address cannot hold a comma). A name is letters, digits, dot, dash or underscore, once each; an address has no credentials. A bad entry is skipped with one warning that names the key and the entry's number and never the entry. |
@@ -863,6 +963,7 @@ Ignored settings do no harm and are not an error, except where noted.
 | Setting | What happens |
 | --- | --- |
 | `[Startup] physics`, `meshing` | One warning at start-up; Jolt and Meshmerizer are the only choices (ADR physics/0003). |
+| `[Startup] AllowScriptCrossing` | One warning at start-up, whatever the value. Scripts always cross with their object. |
 | `[Startup] use_aperture_server` | One warning at start-up, whatever the value. Aperture is always used (ADR 0027); `false` does not make the simulator serve textures and meshes itself. Delete the line, and set `aperture_server_caps_token`. The key is ignored with this warning until 11.0 (through all of 10.x). |
 | `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; nothing reads them (they named DLLs or caches). |
 | `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which do not exist (there is no XML-RPC remote admin: ADR 0019, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and the typed routes for the operator's tasks ([there is no remote console](admin-api.md#there-is-no-remote-console)). `"rest"` gets the local console. The keys are not read at all from 11.0. |
@@ -918,7 +1019,7 @@ are preferred.
 ## Aperture
 
 Aperture reads `aperture.toml` (`-config=PATH`, default beside the executable; an `aperture.ini` is read when there is none).
-Its sections are `[Server]` (`Address`, `Port`, `AdminToken`, `AllowedAssetTypes`), `[Cache]`
+Its sections are `[Server]` (`Address`, `Port`, `AdminToken`, `MaxSendBytesPerSecond`, `AllowedAssetTypes`), `[Cache]`
 (`NegativeCacheItemLifetimeSeconds`) and `[AssetsRead]` (`CachePath`, `Servers`, and one table per WHIP server with `Type`,
 `Host`, `Port`, default 32700, and `Password`). Each key, its default and its meaning are in
 [aperture/README.md](aperture/README.md); the file is [`bin/aperture.sample.toml`](../bin/aperture.sample.toml).
@@ -980,7 +1081,7 @@ setting and the exit code is 1. A number is read strictly and has a range: a mis
 | `hosted_service_stop_timeout_seconds` | `10` | How long each hosted service the service added (the shared store closing its connection) has to stop, a budget of its own, separate from `shutdown_timeout_seconds`: a request that never ends cannot leave the store a cancelled token. A stop that overruns it is abandoned, reported as a timeout, and is exit code 1 (1 to 120). The least a container's `stop_grace_period` may be is drain plus `shutdown_timeout_seconds` plus this plus 5 s. |
 | `behind_tls_proxy` | `false` | See [The common settings](#the-offline-message-service) above and `docs/service-host.md`: you state that a TLS-terminating proxy or a private network fronts the service, and the start-up warning about plain HTTP is not logged. |
 | `ttl_days`, `ttl_days_system`, `ttl_days_object` | `30`, `90`, `7` | Days a message is kept (1 to 3650): a plain message; a friend offer or answer, an inventory offer or answer, a group invitation or notice (also the life of a row the website toolkit wrote, counted from its own timestamp); a message from an object. The expiry is written when the message is stored, by the database's clock. |
-| `max_per_agent`, `max_per_sender_per_agent`, `max_per_sender_per_hour` | `200`, `20`, `60` | The most messages waiting for one recipient (claimed ones count; at the cap a plain message, a notice or a system message first removes an unclaimed plain message, then an object message, and the system class (offers, invitations, notices) may hold only half of it); the most one sender may have waiting for one recipient; the most store attempts one sender may make in a fixed one-hour window, refused ones included. |
+| `max_per_agent`, `max_per_sender_per_agent`, `max_per_sender_per_hour` | `200`, `20`, `60` | The most messages waiting for one recipient (claimed ones count; at the cap a plain message, a notice or a system message first removes an unclaimed plain message, then an object message, and the system class (offers, invitations, notices) may hold only half of it); the most one sender may have waiting for one recipient; the most store attempts one sender may make in a fixed one-hour window, refused ones included (a region's own messages, such as "your object was returned", have no such limit). |
 | `max_message_bytes`, `max_bucket_bytes` | `2048`, `2048` | The most UTF-8 bytes of text (a viewer sends at most 1024; the headroom is a notice's `Subject|Message`) and of the decoded binary bucket. Over it the store is refused `too_large`. |
 | `claim_lease_seconds`, `max_attempts`, `claim_batch` | `120`, `3`, `100` | How long a region holds a claim before the rows are claimed again; how many times a message is handed out (**every claim counts one attempt**, whether the lease lapses, the region reports it failed or the region dies) before it is no longer claimed and waits to expire; the most messages one claim returns (an acknowledgement names at most this many ids in each list). |
 | `purge_interval_seconds` | `3600` | How often each copy removes expired messages (with up to 10% jitter; the first pass is one interval after start-up). Safe on every copy. |
@@ -1057,8 +1158,11 @@ attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual param
 | --- | --- | --- | --- |
 | `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (there is no `GET` and no `/object/`) | 64 MiB | 26.6 MB (a `PUT` with 38 attachments, each with a full linkset data store); a `POST` with a full appearance is 444 bytes |
 | `/agent2/{id}/{handle}/` | `PUT`, `GET` | 64 MiB (`PUT`) | 23.6 MB (protobuf, 38 attachments, each with a full linkset data store) |
+| `/agent2/{id}/{handle}/controls` | `PUT` | 1 KiB (`InterregionBounds.ControlsBytes`) | about 150 bytes (protobuf: the keys, the facing, the camera, the epoch and a sequence number; no position, velocity or force) |
+| `/agent2/{id}/{handle}/crossing/{sender}/{chain}/{epoch}` | `DELETE` (the cancel), `GET` (the query) | 256 bytes (`InterregionBounds.CrossingBytes`): neither carries a body | none: everything is in the path (about 100 bytes) |
 | `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, counted on the wire format before anything is built; an attachment is `400`; `503` when 256 creates are already being handled | 14.2 MB (256 prims, 100 scripts, a full linkset data store, protobuf) |
 | `/region2/heartbeat`, `/region2/regionup`, `/region2/regiondown` | `POST` | 16 KiB | a few hundred bytes (a region info) |
+| `/region2/access` | `PUT` (a push), `GET` (the holder's version check, a path of three numbers, no body) | 1 MiB (`InterregionBounds.AccessCopyBytes`) for the `PUT`; the answer to a `GET` and a push are held to it by the sender | 810,279 bytes for the most the grid allows (64 parcels of 300 timed pass entries and 300 bans each); an edge of one parcel is 378 bytes and a corner 64 (protobuf: the band's cells and ground, the parcels and the estate's lists, ids as one block of 16 bytes each) |
 | `/plus/claim_parcel`, `/plus/abandon_parcel` | `POST` | 16 KiB | two ids |
 | XML-RPC `expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `gridwide_host_ban`, `logoff_user` | `POST` at `/xmlrpc/<method>` | 1 MiB | `expect_user` 16 KB; `grid_instant_message` 6.7 KB; `presence_update_bulk` for 500 friends 129 KB |
 | A POST to `/` that names its XML-RPC method in the body (`llRemoteData`, the concierge) | `POST` | 1 MiB | |
@@ -1088,7 +1192,7 @@ The receiving region also **believes less of a body that passes**: the arriving 
 - Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`,
   `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[MediaOnAPrim]`, `[RenderMaterials]`,
   `[AvatarFactory]`, `[BotSettings]` (a commented block), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
-- Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
+- Individual keys: in `[Startup]` `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,
   `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `XmlRpcHubURI`,
   `XmlRpcRouterModule` (and `config_file`, `config_master` and `config_directory`); in `[Network]` `proxy_url`,

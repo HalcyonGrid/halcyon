@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A viewer through a TLS-terminating proxy, in the layout of ADR 0030 decision 9 (handoff brief 31 stage 2): the pinned Caddy (<see cref="TestProxy"/>, Testcontainers) in its
+    /// A viewer through a TLS-terminating proxy, in the layout of ADR 0030 decision 9: the pinned Caddy (<see cref="TestProxy"/>, Testcontainers) in its
     /// <c>tls internal</c> mode on one port, two host names (<c>grid.localhost</c> for the login, Aperture and the inventory service; <c>sim.localhost</c> for the regions) and a route per
     /// region process under its own prefix, rendered by the generator that writes the Compose grid's table. Two regions next door to each other are told their <c>public_url</c>s, the
     /// processes their prefixes. The viewer logs in over https and is handed https addresses everywhere: the login's seed capability, every capability of the seed response, and every

@@ -27,6 +27,7 @@ namespace Halcyon.ServiceHost
         private readonly byte[][] m_tokenDigests;
         private readonly ConnectionLimiter m_limiter;
         private readonly TokenExemptRoute[] m_exempt;
+        private readonly Func<HttpContext, Task> m_unknownPath;
         private long m_refusedSinceReport;
         private long m_lastRefusalReport = Environment.TickCount64 - RefusalReportMilliseconds;
 
@@ -34,10 +35,13 @@ namespace Halcyon.ServiceHost
         /// <param name="previousToken">The token it replaced, still accepted during a rotation, or empty.</param>
         /// <param name="limiter">The connection cap, told when a connection has shown the token; null when there is no cap.</param>
         /// <param name="exempt">The routes the service declared as needing no token (<see cref="ServiceAppBuilder.ExemptFromToken"/>), already validated; none by default.</param>
-        public HostPipeline(string logTag, string token, string previousToken = null, ConnectionLimiter limiter = null, IReadOnlyList<TokenExemptRoute> exempt = null)
+        /// <param name="unknownPath">What answers a request that matches no endpoint (<see cref="ServiceAppBuilder.AnswerUnknownPaths"/>), or null (the default): the <c>401</c> of every other path.</param>
+        public HostPipeline(string logTag, string token, string previousToken = null, ConnectionLimiter limiter = null, IReadOnlyList<TokenExemptRoute> exempt = null,
+            Func<HttpContext, Task> unknownPath = null)
         {
             m_tag = logTag;
             m_limiter = limiter;
+            m_unknownPath = unknownPath;
             m_exempt = exempt == null ? Array.Empty<TokenExemptRoute>() : exempt.ToArray();
             m_tokenDigests = String.IsNullOrEmpty(previousToken)
                 ? new[] { TokenGuard.Digest(token) }
@@ -112,7 +116,17 @@ namespace Halcyon.ServiceHost
                 return;
             }
 
-            // A route the service declared in its code as needing no token: only when it matches exactly (and an endpoint of the service answers it).
+            // A request that routing matched to no endpoint at all, on a service that declared that its unknown paths are 404 (the grid pages, whose browsers ask for pages and files
+            // that are not there): the service's own 404, with no token asked, nothing counted as a refusal and no line logged. A path that matches an endpoint, a token-protected one
+            // included, never comes here, in any spelling routing accepts: it is the 401 below. The 405 that routing gives a known path with another method is an endpoint too.
+            if (m_unknownPath != null && context.GetEndpoint() == null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                await m_unknownPath(context);
+                return;
+            }
+
+            // A route the service declared in its code as needing no token: when routing matched the request to an endpoint that the declaration describes (TokenExemptRoute.Describes).
             // Everything the host does around the guard still applies to it: the limits, the timeouts, the catch-all, the logging rules.
             TokenExemptRoute exempt = FindExemption(context);
             if (exempt != null)
@@ -120,6 +134,11 @@ namespace Halcyon.ServiceHost
                 // A self-authenticated route that has checked its credential can say so (MarkConnectionAuthenticated); a public one cannot, and nothing else proves the connection.
                 if (exempt.Mode == TokenExemptionMode.SelfAuthenticated)
                     context.Features.Set(new ConnectionProof(m_limiter, context.Connection.Id, NoteRefusal));
+
+                // A public form's POST (and a session page's, which carries a cookie in place of a form token) is bounded before the route reads a byte: one content type, and a body of at most 16 KiB
+                // (ADR 0051 decisions 1.4 and 10.7). A session page's GET needs nothing from the host: the cookie is the route's, and a visitor with none is the route's to answer, never refused here.
+                if ((exempt.Mode == TokenExemptionMode.PublicForm || exempt.Mode == TokenExemptionMode.Session) && HttpMethods.IsPost(context.Request.Method) && !await BoundFormPost(context))
+                    return;
                 await next(context);
                 return;
             }
@@ -139,20 +158,53 @@ namespace Halcyon.ServiceHost
         }
 
         /// <summary>
-        /// The declared route this request is, or null (the usual case, and always when the service declared none). The decoded path routing sees, matched exactly
-        /// and only when clean (<see cref="TokenExemptRoute.Matches"/>); and only when routing has matched one of the service's own route endpoints to it: a path under a
-        /// prefix that nothing serves, or a method the endpoint does not take (routing's 405 is not a route endpoint), is the <c>401</c> of every other path, not a 404 or a 405.
+        /// The bounds of a <see cref="TokenExemptionMode.PublicForm"/> or <see cref="TokenExemptionMode.Session"/> <c>POST</c>. False when the answer (<c>415</c> for another content type or none, <c>413</c> for a declared length over
+        /// <see cref="TokenExemptRoute.MaximumFormBytes"/>) has been written. Otherwise the web server's own limit for this request is lowered to the bound, so that a chunked body that runs past it
+        /// is cut off with its <c>413</c> (the catch-all) when the route reads it.
+        /// </summary>
+        private static async Task<bool> BoundFormPost(HttpContext context)
+        {
+            if (!IsFormContentType(context.Request.ContentType))
+            {
+                await Write(context, StatusCodes.Status415UnsupportedMediaType, ServiceResponses.ForStatus(415));
+                return false;
+            }
+
+            if (context.Request.ContentLength > TokenExemptRoute.MaximumFormBytes)
+            {
+                await Write(context, StatusCodes.Status413PayloadTooLarge, ServiceResponses.ForStatus(413));
+                return false;
+            }
+
+            Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature limit = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+            if (limit != null && !limit.IsReadOnly)
+                limit.MaxRequestBodySize = TokenExemptRoute.MaximumFormBytes;
+            return true;
+        }
+
+        private static bool IsFormContentType(string contentType)
+        {
+            return !String.IsNullOrEmpty(contentType)
+                && System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(contentType, out System.Net.Http.Headers.MediaTypeHeaderValue parsed)
+                && String.Equals(parsed.MediaType, TokenExemptRoute.FormContentType, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The declared route this request is, or null (the usual case, and always when the service declared none). An exemption follows what the router decided: the route
+        /// whose declaration describes the route endpoint that routing matched to this request (<see cref="TokenExemptRoute.Describes(RouteEndpoint, string, string)"/>), whatever case or trailing
+        /// <c>/</c> the visitor typed, and only for a clean path. A path under a prefix that nothing serves, or a method the endpoint does not take (routing's 405 is not a route endpoint), is the
+        /// <c>401</c> of every other path, not a 404 or a 405.
         /// </summary>
         private TokenExemptRoute FindExemption(HttpContext context)
         {
-            if (m_exempt.Length == 0 || context.GetEndpoint() is not RouteEndpoint)
+            if (m_exempt.Length == 0 || context.GetEndpoint() is not RouteEndpoint endpoint)
                 return null;
 
             string method = context.Request.Method;
             string path = context.Request.Path.Value;
             foreach (TokenExemptRoute route in m_exempt)
             {
-                if (route.Matches(method, path))
+                if (route.Describes(endpoint, method, path))
                     return route;
             }
 

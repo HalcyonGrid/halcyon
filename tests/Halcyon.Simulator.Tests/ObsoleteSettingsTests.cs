@@ -39,7 +39,7 @@ using Halcyon.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// Settings that used to name a plug-in DLL or a cache class select nothing now. A configuration that
+    /// Settings that name a plug-in DLL or a cache class select nothing now. A configuration that
     /// still has one keeps working, with one warning per key that names it and says it is ignored.
     /// </summary>
     [TestFixture]
@@ -105,6 +105,8 @@ namespace Halcyon.Simulator.Tests
         [TestCase("StandAlone", "default_location_y", "1000")]
         [TestCase("Network", "default_location_x", "1000")]
         [TestCase("Network", "default_location_y", "1000")]
+        [TestCase("Startup", "AllowScriptCrossing", "false")]
+        [TestCase("Startup", "AllowScriptCrossing", "true")]
         [TestCase("Startup", "use_aperture_server", "false")]
         [TestCase("Startup", "use_aperture_server", "true")]
         [TestCase("Network", "console_port", "9100")]
@@ -217,7 +219,7 @@ namespace Halcyon.Simulator.Tests
             string[] warnings = Warnings(" is ignored: ");
             Assert.That(warnings, Has.Length.EqualTo(5));
             Assert.That(warnings.Any(w => w.Contains("SSLCertFile")), Is.True,
-                "SSLCertFile is ignored now (owner, 2026-11-16): it verified JWTs and stood in for an unused certificate setting");
+                "SSLCertFile is ignored now: it verified JWTs and stood in for an unused certificate setting");
         }
 
         /// <summary>
@@ -283,7 +285,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void ThePassthroughSettingIsIgnoredAndTheWarningSaysThereIsNoRemoteConsole()
         {
-            // ADR 0037 decision 14, brief 43 stage 5: the console routes are removed, so the switch for them is too (a warning until 11.0, no alias).
+            // ADR 0037 decision 14: the console routes are removed, so the switch for them is too (a warning until 11.0, no alias).
             Load("[AdminApi]\nconsole_passthrough = false\n");
 
             string[] warnings = Warnings(" is ignored: ");
@@ -311,7 +313,7 @@ namespace Halcyon.Simulator.Tests
         }
 
         /// <summary>
-        /// The catalog ids that are full class names follow the namespace rename (ADR 0039, stage C): <c>Setup_OpenSim.Region...</c> is now
+        /// The catalog ids that are full class names follow the namespace rename (ADR 0039): <c>Setup_OpenSim.Region...</c> is now
         /// <c>Setup_Halcyon.Region...</c>. The old key is ignored with one warning that names the new one (a <c>disabled</c> in it would
         /// otherwise silently stop disabling the module).
         /// </summary>
@@ -360,7 +362,7 @@ namespace Halcyon.Simulator.Tests
         }
 
         /// <summary>
-        /// The packet header files are retired (owner, 2026-11-22): an old file carrying the whole <c>[Statistics.Binary]</c> section still loads, with one
+        /// The packet header files are retired: an old file carrying the whole <c>[Statistics.Binary]</c> section still loads, with one
         /// warning for the section however many keys it holds, and no key of it is read.
         /// </summary>
         [Test]
@@ -410,7 +412,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(Warnings(" is ignored: "), Is.Empty, "the built-in defaults must not set any obsolete key");
         }
 
-        /// <summary>The region store is MySQL, always (ADR 0039, owner 2026-11-17): the setting that chose between it and the null store is ignored with one warning.</summary>
+        /// <summary>The region store is MySQL, always (ADR 0039): the setting that chose between it and the null store is ignored with one warning.</summary>
         [TestCase("mysql")]
         [TestCase("null")]
         [TestCase("anything else")]
@@ -423,7 +425,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(warnings[0], Does.Contain("[Startup] storage_plugin is ignored").And.Contain("the region always stores in MySQL"));
         }
 
-        /// <summary>The SMTP setting for a host name that nothing read (ADR 0039, owner 2026-11-17): ignored with one warning.</summary>
+        /// <summary>The SMTP setting for a host name that nothing read (ADR 0039): ignored with one warning.</summary>
         [Test]
         public void TheInterObjectMailHostIsIgnoredWithOneWarning()
         {

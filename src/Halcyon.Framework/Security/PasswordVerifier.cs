@@ -164,8 +164,9 @@ namespace Halcyon.Security
 
             // With legacy hashes denied the password is still checked, but only to decide what to say: "reset your password" is shown to
             // someone who knows the old one, and a wrong password gets the same answer as for any other account.
+            // It costs one Argon2id computation like every other refusal, so a right password for such an account does not answer a hash sooner than a wrong one does.
             if (!Hasher.Settings.AllowLegacyHashes)
-                return PasswordCheck.Of(PasswordOutcome.LegacyDenied);
+                return Spend(PasswordOutcome.LegacyDenied);
 
             PasswordCheck upgrade = PasswordCheck.Of(PasswordOutcome.Accepted);
             upgrade.Action = PasswordStorageAction.UpgradeLegacy;

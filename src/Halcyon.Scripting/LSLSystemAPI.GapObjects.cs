@@ -36,7 +36,7 @@ namespace Halcyon.Scripting
             string none = UUID.Zero.ToString();
             if (!UUID.TryParse(object_id, out UUID id) || id == UUID.Zero)
                 return none;
-            SceneObjectPart any = World.GetSceneObjectPart(id);
+            SceneObjectPart any = VisiblePart(id);
             SceneObjectGroup group = any?.ParentGroup;
             if (group == null)
                 return none;
@@ -75,7 +75,7 @@ namespace Halcyon.Scripting
             }
 
             // An avatar that is in the region (a root agent): by "First Last", by "first.last" and by the user name, which is the first name alone for "Resident" (the forms the LSL name functions use).
-            foreach (ScenePresence presence in World.GetAvatars())
+            foreach (ScenePresence presence in VisibleAvatars())
             {
                 if (presence.IsChildAgent)
                     continue;

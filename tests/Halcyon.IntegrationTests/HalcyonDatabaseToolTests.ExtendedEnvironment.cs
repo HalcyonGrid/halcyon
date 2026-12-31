@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 2 (handoff brief 16): the extended environment's two tables, from the dump and from the script.</summary>
+    /// <summary>Region upgrade 2: the extended environment's two tables, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheExtendedEnvironmentTables(string schema)
@@ -55,7 +55,7 @@ namespace Halcyon.IntegrationTests
             AssertTheExtendedEnvironmentTables("tool_fresh_eep");
             Assert.That(Query("SELECT CAST((SELECT COUNT(*) FROM tool_fresh_eep.region_environment) + (SELECT COUNT(*) FROM tool_fresh_eep.parcel_environment) AS CHAR)"), Is.EqualTo(new[] { "0" }));
             Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_fresh_eep.schema_version WHERE series = 'rdb' ORDER BY version"),
-                Is.EqualTo(new[] { "rdb 1 utf8mb4-resident-text", "rdb 2 extended-environment", "rdb 3 script-environment-overrides", "rdb 4 terrain-pbr-materials" }));
+                Is.EqualTo(new[] { "rdb 1 utf8mb4-resident-text", "rdb 2 extended-environment", "rdb 3 script-environment-overrides", "rdb 4 terrain-pbr-materials", "rdb 5 primitem-acquired", "rdb 6 parcel-privacy", "rdb 7 landaccesslist-expires", "rdb 8 damage-and-health" }));
             Assert.That(RunTool(UpgradeArguments("rdb", "tool_fresh_eep")).Output, Does.Contain("up to date"), "a database made from the dump is not upgraded again");
         }
 

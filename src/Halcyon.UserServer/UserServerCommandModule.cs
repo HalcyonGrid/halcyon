@@ -107,7 +107,7 @@ namespace Halcyon.Grid.UserServer
 
             m_console.Commands.AddCommand("userserver", false, "ensure test-data",
                     "ensure test-data <first> <last> <friend first> <friend last>",
-                    "TEST GRIDS ONLY (the accounts must be the test grid's own, Test User and Test Friend at their fixed ids; others are refused): make the two accounts friends with full rights, put both in the group \"Halcyon Testers\" (the first founds it) and give each a \"Test Kit\" inventory folder; whatever is there already is left as it is (for start-up command files; handoff brief 59)", RunCommand);
+                    "TEST GRIDS ONLY (the accounts must be the test grid's own, Test User and Test Friend at their fixed ids; others are refused): make the two accounts friends with full rights, put both in the group \"Halcyon Testers\" (the first founds it) and give each a \"Test Kit\" inventory folder; whatever is there already is left as it is (for start-up command files)", RunCommand);
 
             m_console.Commands.AddCommand("userserver", false, "reset user password",
                     "reset user password [<first> [<last> [<new password>]]]",
@@ -231,7 +231,7 @@ namespace Halcyon.Grid.UserServer
                 firstName = MainConsole.Instance.CmdPrompt("First name", "Default");
             else firstName = cmdparams[1];
 
-            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). Asked for the last name, leaving it empty
+            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide. Asked for the last name, leaving it empty
             // (the default) is that account.
             if (cmdparams.Length < 3)
                 lastName = MainConsole.Instance.CmdPrompt("Last name (empty: a single-name account, last name " + AccountRules.SingleNameLastName + ")", AccountRules.SingleNameLastName);
@@ -267,22 +267,46 @@ namespace Halcyon.Grid.UserServer
                 return;
             }
 
-            if (null == m_userDataBaseService.GetUserProfile(firstName, lastName))
+            UserProfileData existing = m_userDataBaseService.LookUpUserProfile(firstName, lastName, false, out bool existingAnswered);
+            if (existing == null && !existingAnswered)
             {
-                // A new account is held to the account name rule (handoff brief 62, part B): NFC, Unicode letters, marks and digits, no whitespace, no dot in a first name. A name that already exists is left alone
-                // (the branches below), as is any account that was made before the rule.
-                firstName = AccountRules.NormalizeName(firstName);
-                lastName = AccountRules.NormalizeName(lastName);
-                if (!AccountRules.IsValidFirstName(firstName) || !AccountRules.IsValidName(lastName))
-                {
-                    m_log.Error("[USERS]: The first and last name must each be 1 to " + AccountRules.MaxNameLength + " letters, marks and digits of any script, the first with no dot and neither with a space; the account was not created");
-                    return;
-                }
+                // A name that could not be looked up is not a free one.
+                m_log.Error("[USERS]: The database did not say whether that name is taken; nothing was created. Try again.");
+                return;
+            }
 
-                // The local console is the operator's own terminal: a name that matches a reserved pattern may be made here (the override the admin API gives to names:override), a look-alike of an account's name may not.
-                UUID made = m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY, setUuid == UUID.Zero ? UUID.Random() : setUuid, true, out _, out Halcyon.Framework.Names.NameVerdict refusal);
-                if (made == UUID.Zero && refusal != Halcyon.Framework.Names.NameVerdict.Allowed)
-                    m_log.Error("[USERS]: That name looks like another account's name; the account was not created");
+            if (null == existing)
+            {
+                // A new account is held to the account name rule: NFC, Unicode letters, marks and digits, no whitespace, no dot in a first name. A name that already exists is left alone
+                // (the branches below), as is any account that was made before the rule. The one function that makes an account (ADR 0051 decision 3.1) does the checking and the making, as for the admin API and sign-up;
+                // the local console is the operator's own terminal, so it takes the password, the email and the region as given, and a name that matches a reserved pattern may be made here (the override
+                // the admin API gives to names:override). A look-alike of an account's name may not.
+                AccountCreationResult made = AccountCreation.Create(m_userDataBaseService, new AccountCreationRequest
+                {
+                    FirstName = firstName,
+                    LastName = lastName,
+                    Password = password,
+                    Email = email,
+                    RegionX = regX,
+                    RegionY = regY,
+                    Id = setUuid,
+                    AllowReservedName = true,
+                    Lenient = true,
+                });
+
+                switch (made.Outcome)
+                {
+                    case AccountCreationOutcome.BadFirstName:
+                    case AccountCreationOutcome.BadLastName:
+                        m_log.Error("[USERS]: The first and last name must each be 1 to " + AccountRules.MaxNameLength + " letters, marks and digits of any script, the first with no dot and neither with a space; the account was not created");
+                        break;
+                    case AccountCreationOutcome.NameUnavailable:
+                        m_log.Error("[USERS]: That name looks like another account's name; the account was not created");
+                        break;
+                    case AccountCreationOutcome.NameInUse:
+                        m_log.Error("[USERS]: A user with that name already exists; the account was not created");
+                        break;
+                }
             }
             else if (existingIsFine)
             {
@@ -328,7 +352,7 @@ namespace Halcyon.Grid.UserServer
 
         /// <summary>
         /// <c>login level</c>, <c>login reset</c> and <c>login text</c>: one of the writers of the grid's login settings, which are rows in MySQL that every copy of the user server
-        /// reads (handoff brief 35 stage 4), so what is typed on one copy's console is what every copy obeys within the cache life.
+        /// reads, so what is typed on one copy's console is what every copy obeys within the cache life.
         /// </summary>
         private void HandleLoginCommand(string module, string[] cmd)
         {
@@ -455,6 +479,7 @@ namespace Halcyon.Grid.UserServer
                         catch (Exception)
                         {
                             m_log.Error("[LOGOFF]: Error getting user data from the database.");
+                            break;   // not "the user doesn't exist"
                         }
 
                         // The method the admin API's POST /v1/users/{id}/logoff calls too.

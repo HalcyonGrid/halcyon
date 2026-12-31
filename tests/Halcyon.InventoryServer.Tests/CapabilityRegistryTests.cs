@@ -286,7 +286,7 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(await uncached.FindAsync(cap), Is.Null, "a removal is seen at once");
         }
 
-        // ----- a flood of distinct random ids (review item 2) ----------------------------------------------------------
+        // ----- a flood of distinct random ids ----------------------------------------------------------
 
         [Test]
         public async Task AFloodOfDistinctRandomIdsReadsTheStoreAtMostTheMissRateAndTheRestAreBusyWithoutTouchingIt()
@@ -376,7 +376,7 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(await registry.FindAsync(UUID.Random()), Is.Null, "the slots came back");
         }
 
-        // ----- a read in flight while this copy registers or removes the same capability (review item 4) --------------------
+        // ----- a read in flight while this copy registers or removes the same capability --------------------
 
         /// <summary>Reads the inner store at once, then holds the answer until the test lets it go: the read has "happened", its result arrives late.</summary>
         private sealed class LateAnswerStore : IRegistrationStore

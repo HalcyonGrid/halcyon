@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The rules for changing a region's or a parcel's extended environment (handoff brief 16 item 3): what a read answers a viewer, what a set accepts and refuses, the version that
+    /// The rules for changing a region's or a parcel's extended environment: what a read answers a viewer, what a set accepts and refuses, the version that
     /// rises, the settings assets a set may name, a reset, what survives a restart, and the one-time conversion of a legacy Windlight row.
     /// </summary>
     [TestFixture]

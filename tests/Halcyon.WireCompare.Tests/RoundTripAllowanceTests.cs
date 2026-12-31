@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.WireCompare.Tests
 {
     /// <summary>
-    /// What the round trip does to a timing (brief 51 stage B review): a response time that a viewer measures holds the network once, so each side's own round trip is taken off before the two are compared (the server
+    /// What the round trip does to a timing: a response time that a viewer measures holds the network once, so each side's own round trip is taken off before the two are compared (the server
     /// time); the difference of the two round trips was once added to the tolerance in both directions, which hid a server five times slower. A first occurrence is widened by the difference only where the message
     /// arrives, and never by more than <see cref="Thresholds.NetworkAllowanceCapMs"/>, with a warning when it would have been.
     /// </summary>

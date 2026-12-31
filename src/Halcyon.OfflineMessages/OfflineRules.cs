@@ -7,7 +7,7 @@ using LibreMetaverse;
 namespace Halcyon.OfflineMessages
 {
     /// <summary>
-    /// The pure rules of the offline message service (brief 37 decisions 6, 13 and 15): which dialogs are stored, how long each class lives, how text
+    /// The pure rules of the offline message service: which dialogs are stored, how long each class lives, how text
     /// is cleaned on the way in, and how size is measured. No database and no state, so every rule is a unit test. Dialogs are named by
     /// <see cref="InstantMessageDialog"/> (the values come from the library), never by number.
     /// </summary>
@@ -111,6 +111,15 @@ namespace Halcyon.OfflineMessages
         public static bool MakesRoom(byte dialog)
         {
             return IsPlain(dialog) || IsSystem(dialog);
+        }
+
+        /// <summary>
+        /// Whether a message is a region's own, sent by nobody: "your object was returned". Every region of the grid sends these under the one empty id, so what is a sender's share would be the whole
+        /// grid's. A viewer cannot send under it: a region takes the sender from the viewer's circuit.
+        /// </summary>
+        public static bool IsFromTheGrid(Guid from)
+        {
+            return from == Guid.Empty;
         }
 
         private static bool IsRemovedControl(char c)

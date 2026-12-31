@@ -147,7 +147,7 @@ namespace Halcyon.Physics.Commands
                     FinalPrim.SuspendPhysicsSync(_interpolateTime);
                 }
 
-                FinalPrim.DynamicsPostcheck();
+                FinalPrim.DynamicsPostcheck((_flags & JoltScene.AddPrimShapeFlags.FromCrossing) != 0);
 
                 FinalPrim.SetInitialVelocities(_velocity, _angularVelocity);
 

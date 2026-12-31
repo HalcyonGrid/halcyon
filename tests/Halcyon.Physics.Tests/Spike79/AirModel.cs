@@ -6,7 +6,7 @@ using JoltPhysicsSharp;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// The candidate air model of brief 79 (spike S4), for the spikes only. Every face of a body is a flat plate: the face feels the pressure
+    /// The candidate air model (spike S4), for the spikes only. Every face of a body is a flat plate: the face feels the pressure
     /// of its own velocity into the air (v + w x r - wind) along its normal, 1/2 rho Cp A (u.n)^2, on its leeward side nothing; a skin friction
     /// along it, 1/2 rho Cf A |u_t| u_t; together they give drag, lift, the torque that turns an arrow and spin decay. A spinning round body adds
     /// a Magnus force. Air density follows the International Standard Atmosphere from sea level. The force never removes more than the body's

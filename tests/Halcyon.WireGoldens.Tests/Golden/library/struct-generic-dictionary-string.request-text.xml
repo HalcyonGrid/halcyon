@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodCall>
+    <methodName>test.method</methodName>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>k1</name>
+                        <value>
+                            <string>v1</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>k2</name>
+                        <value>
+                            <string>v2</string>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+        <param>
+            <value>
+                <string>after</string>
+            </value>
+        </param>
+    </params>
+</methodCall>

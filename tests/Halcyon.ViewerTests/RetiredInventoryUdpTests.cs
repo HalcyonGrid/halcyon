@@ -40,7 +40,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The UDP inventory messages brief 19 retired (docs/legacy-viewer-paths.md item 3): Firestorm's OpenSim build and Cool VL Viewer send them only when the region
+    /// The retired UDP inventory messages (docs/legacy-viewer-paths.md item 3): Firestorm's OpenSim build and Cool VL Viewer send them only when the region
     /// offers no AISv3 and no fetch capability, and Kokua never sends them. A region now answers none of them; the same reads are made through the capabilities,
     /// which each test also does, because that is the path the target viewers take.
     /// </summary>
@@ -152,7 +152,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// The five UDP inventory writers retired after brief 19 (docs/inventory/udp-writers-migration.md): a viewer with its AIS setting off sends them for every change, and a region now
+        /// The five retired UDP inventory writers (docs/inventory/udp-writers-migration.md): a viewer with its AIS setting off sends them for every change, and a region now
         /// changes nothing: no rename, no removal, no purge. The viewer is told once per circuit what to switch on, and the region's log holds no unhandled-packet warning for any of them.
         /// The same changes made through AISv3 (what the target viewers do with AIS on) work on the same data.
         /// </summary>

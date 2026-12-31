@@ -15,10 +15,10 @@ This guide runs a whole grid on one Linux machine from the release archive, with
 Download the Linux archive of the release you want from the [releases page](https://github.com/HalcyonGrid/halcyon/releases), check it, and unpack it into `/opt` (it unpacks into a `halcyon` folder):
 
 ```sh
-curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.0.2/halcyon-10.0.2-linux-x64.tar.gz
-curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.0.2/SHA256SUMS
+curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.0/halcyon-10.1.0-linux-x64.tar.gz
+curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.0/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
-sudo tar xzf halcyon-10.0.2-linux-x64.tar.gz -C /opt
+sudo tar xzf halcyon-10.1.0-linux-x64.tar.gz -C /opt
 ```
 
 Every program is self-contained: no .NET or other runtime needs installing. `/opt/halcyon` is the default `--install-dir`; if you put it elsewhere, say so to `grid init`.
@@ -107,7 +107,7 @@ A unit restarts its process after a crash or the admin API's restart command, an
 
 **Adding regions.** Run `grid init` again with the same answers, a larger `--regions` and `--force`, then repeat step 4 (the new data directories, copying the units, `daemon-reload`) and start the new units.
 
-**Moving to a new release.** Stop the grid, move the old programs aside (`sudo mv /opt/halcyon /opt/halcyon-10.0.1`), unpack the new archive into `/opt` as in step 1, and start the grid. Nothing the grid writes is in `/opt/halcyon`, so nothing is lost, and the old folder is your way back. A minor release also has a database step that comes first; follow its release notes and [upgrading.md](../../upgrading.md).
+**Moving to a new release.** Stop the grid, move the old programs aside (`sudo mv /opt/halcyon /opt/halcyon-10.0.2`), unpack the new archive into `/opt` as in step 1, and start the grid. Nothing the grid writes is in `/opt/halcyon`, so nothing is lost, and the old folder is your way back. A minor release also has a database step that comes first; follow its release notes and [upgrading.md](../../upgrading.md).
 
 ## How the units are locked down
 

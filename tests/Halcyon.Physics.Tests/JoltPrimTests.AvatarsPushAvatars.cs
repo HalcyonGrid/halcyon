@@ -7,7 +7,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Avatars push avatars by mass (brief 79d stage 4, ADR physics/0008 item 7; the spike D4's numbers). The walker's shove brings the other avatar to the walker's speed and no faster, by at most
+    /// Avatars push avatars by mass (ADR physics/0008 item 7, the spike D4's numbers). The walker's shove brings the other avatar to the walker's speed and no faster, by at most
     /// the walker's grip mu_s m g over the move; a stander with a key down is braced and holds while that is within its static grip, one with no key down resists with its sliding grip mu_k m g, a
     /// ground-sitter is held. A heavier avatar moves a lighter one more easily and a lighter cannot move a heavier. Check 18: two avatars of the middle sliders at a walk push one along.
     /// </summary>

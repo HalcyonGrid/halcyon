@@ -15,8 +15,8 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 113 session 2 (ADR physics/0009 sections 1, 4 and 5 and the tests of section 7): the MOTION of a climb, through the real character in a real scene. The key is
-    /// <see cref="JoltCharacter.JumpOrClimb"/>; a refusal is brief 112's jump bit for bit, which every refusal test asserts against a twin avatar that only jumps. The avatar faces +X at (100, 128)
+    /// ADR physics/0009 sections 1, 4 and 5 and the tests of section 7: the MOTION of a climb, through the real character in a real scene. The key is
+    /// <see cref="JoltCharacter.JumpOrClimb"/>; a refusal is the plain jump bit for bit, which every refusal test asserts against a twin avatar that only jumps. The avatar faces +X at (100, 128)
     /// with its surface 0.05 m from a face at x = 100.25 (<see cref="FaceX"/>), as the probe's tests do.
     /// </summary>
     public partial class JoltPrimTests
@@ -110,7 +110,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A key that is refused is brief 112's jump and nothing else: the avatar that pressed it and an avatar of the same body far away that only jumped rise and fall together, and the apex is half
+        /// A key that is refused is the plain jump and nothing else: the avatar that pressed it and an avatar of the same body far away that only jumped rise and fall together, and the apex is half
         /// the hip height.
         /// </summary>
         private void AssertTheKeyWasTheJump(JoltCharacter avatar, JoltCharacter twin, (float mass, float hip) body, Action press = null)

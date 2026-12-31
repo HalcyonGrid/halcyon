@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Physics.Tests
 {
-    /// <summary>Brief 79a stage 4 (ADR physics/0007 items 1 and 3): the atmosphere and the faces the air model sees.</summary>
+    /// <summary>ADR physics/0007 items 1 and 3: the atmosphere and the faces the air model sees.</summary>
     [TestFixture]
     public class AirModelTests
     {

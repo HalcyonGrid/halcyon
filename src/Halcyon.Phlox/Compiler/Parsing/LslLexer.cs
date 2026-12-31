@@ -150,8 +150,8 @@ public partial class LslLexer : Lexer {
 
 		/// <summary>
 		/// ANTLR 3's getCharErrorDisplay. The input is a stream of UTF-16 units, so a character outside the Basic Multilingual Plane arrives as two (<paramref name="following"/> is the unit after
-		/// <paramref name="c"/>): shown whole when they are a pair, and as its escape when it is half of one. The half used to be passed to <c>char.ConvertFromUtf32</c>, which refuses a
-		/// surrogate, and the error the script's author saw was the exception's text.
+		/// <paramref name="c"/>): shown whole when they are a pair, and as its escape when it is half of one. The half is not passed to <c>char.ConvertFromUtf32</c>, which refuses a
+		/// surrogate: the error the script's author sees is never the exception's text.
 		/// </summary>
 		private static string Display(int c, int following)
 		{

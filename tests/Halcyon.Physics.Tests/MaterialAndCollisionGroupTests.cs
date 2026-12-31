@@ -172,7 +172,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A stored preset resolves to the code's table when loaded (brief 79 rule 2): an object stored while every preset was 1000 kg/m^3, or at the last release's numbers, gets today's.
+        /// A stored preset resolves to the code's table when loaded: an object stored while every preset was 1000 kg/m^3, or at the last release's numbers, gets today's.
         /// A custom material keeps its stored values.
         /// </summary>
         [Test]

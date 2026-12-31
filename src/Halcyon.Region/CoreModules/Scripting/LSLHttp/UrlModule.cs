@@ -180,7 +180,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         /// <summary>
         /// <c>llRequestSecureURL</c> (ADR 0030 point 6). It is granted when <c>[Network] public_url</c> is <c>https</c> (a proxy terminates TLS in front of the region's one
         /// listener): the URL is on the public address and its handlers are under <c>/lslhttps/</c> on that listener. With no <c>https</c> public address there is no
-        /// secure URL to give, and the script is told <c>URL_REQUEST_DENIED</c>, as it always was.
+        /// secure URL to give, and the script is told <c>URL_REQUEST_DENIED</c>.
         /// </summary>
         public UUID RequestSecureURL(IScriptModule engine, SceneObjectPart host, UUID itemID)
         {
@@ -293,6 +293,42 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
 
                 data.polledRequest.SendResponse(ProcessEvents(data.polledRequest, false));
             }
+        }
+
+        /// <summary>The name of the cookie the grid's grid pages make for a signed-in browser (<c>GridPages</c> <c>SessionCookie.Name</c>): never given to a script.</summary>
+        public const string SessionCookieName = "halcyon_session";
+
+        /// <summary>The name a session the sign-in page made has on an https grid (<c>GridPages</c> <c>SessionCookie.HostName</c>): never given to a script either.</summary>
+        public const string HostSessionCookieName = "__Host-halcyon_session";
+
+        /// <summary>
+        /// A <c>Cookie</c> header's value without the pairs named <see cref="SessionCookieName"/> or <see cref="HostSessionCookieName"/> (compared exactly, as cookie names are case-sensitive; every pair of those names goes), the others kept in their order and
+        /// joined by <c>"; "</c>. Empty when that was the only cookie; a header that held none of that name is returned as it was.
+        /// </summary>
+        public static string WithoutTheSessionCookie(string cookieHeader)
+        {
+            if (String.IsNullOrEmpty(cookieHeader))
+                return cookieHeader ?? String.Empty;
+
+            List<string> kept = new List<string>();
+            bool dropped = false;
+            foreach (string part in cookieHeader.Split(';'))
+            {
+                string pair = part.Trim();
+                if (pair.Length == 0)
+                    continue;
+                int equals = pair.IndexOf('=');
+                string name = equals < 0 ? pair : pair.Substring(0, equals);
+                if (String.Equals(name, SessionCookieName, StringComparison.Ordinal) || String.Equals(name, HostSessionCookieName, StringComparison.Ordinal))
+                {
+                    dropped = true;
+                    continue;
+                }
+                kept.Add(pair);
+            }
+
+            // A header with no such cookie in it goes through as it was sent.
+            return dropped ? String.Join("; ", kept) : cookieHeader;
         }
 
         public string GetHttpHeader(UUID requestId, string header)
@@ -504,7 +540,17 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                 {
                     string key = (string)header.Key;
                     string value = (string)header.Value;
-                    requestData.headers.Add(key.ToLowerInvariant(), value);
+                    string lowered = key.ToLowerInvariant();
+
+                    // The grid's browser-session cookie is never given to a script (ADR 0051 decision 10, owner's question 4): a script's address may be on a host the viewer's browser sends the cookie to.
+                    if (lowered == "cookie")
+                    {
+                        value = WithoutTheSessionCookie(value);
+                        if (value.Length == 0)
+                            continue;
+                    }
+
+                    requestData.headers.Add(lowered, value);
                 }
 
                 foreach (DictionaryEntry de in request)

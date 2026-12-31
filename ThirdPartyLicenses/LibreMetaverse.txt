@@ -1,4 +1,4 @@
-LibreMetaverse 3.3.0 (and its LibreMetaverse.* packages), BSD-3-Clause. The licence file of the package follows; the package
+LibreMetaverse 3.5.0 (and its LibreMetaverse.* packages), BSD-3-Clause. The licence file of the package follows; the package
 leaves the project name in its third clause as a template placeholder, which is filled in here.
 
 --------------------------------------------------------------------------------

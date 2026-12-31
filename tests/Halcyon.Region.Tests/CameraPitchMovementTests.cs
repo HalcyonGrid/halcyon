@@ -12,9 +12,9 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 112: the pitch of the viewer's body rotation (the camera's up and down in mouselook, with the left button held, or in a third-person turn) steers nothing: a walk, a run and a flight take their
+    /// The pitch of the viewer's body rotation (the camera's up and down in mouselook, with the left button held, or in a third-person turn) steers nothing: a walk, a run and a flight take their
     /// horizontal direction from the yaw alone, and the vertical part comes from the jump, up and down keys alone, in the world's vertical (the Second Life behaviour). The pose table is the yaws 0, 90 and
-    /// 200 degrees with the pitches 0, +30, +60, -30, -60, -89 and +89 degrees (positive looks down) and the rolls 0 and 20 degrees. The one exception (owner card 38): a flight in mouselook follows the look direction,
+    /// 200 degrees with the pitches 0, +30, +60, -30, -60, -89 and +89 degrees (positive looks down) and the rolls 0 and 20 degrees. The one exception: a flight in mouselook follows the look direction,
     /// the pitch included (the second half of the fixture); the same flight with a third-person camera, and every other state, stays yaw-only.
     /// </summary>
     [TestFixture]
@@ -313,7 +313,7 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>
-        /// The jump key asks the character for a jump or a climb (brief 113: the character decides it at its next move, where a ledge is looked for). The ask is the take-off speed of brief 112's jump and the avatar's
+        /// The jump key asks the character for a jump or a climb (the character decides it at its next move, where a ledge is looked for). The ask is the take-off speed of the plain jump and the avatar's
         /// heading, the yaw alone: a climb never follows the camera's pitch. The jump's own rise is straight up at any pitch (<c>AvatarJumpPhysicsTests</c>, through the real character).
         /// </summary>
         private void AssertTakeOffIsStraightUp(AgentManager.ControlFlags flags, Quaternion pose, float yaw)
@@ -433,7 +433,7 @@ namespace Halcyon.Region.Tests
             }
         }
 
-        // ---- owner card 38: a flight in mouselook follows where the avatar looks
+        // ---- a flight in mouselook follows where the avatar looks
 
         /// <summary>The unit look direction of a pose: the heading turned up or down by the pitch (positive pitch looks down).</summary>
         private static Vector3 Look(float yawDegrees, float pitchDegrees)

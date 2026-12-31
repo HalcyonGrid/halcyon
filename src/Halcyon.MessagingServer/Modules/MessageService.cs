@@ -277,7 +277,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
                 Hashtable param = new Hashtable();
                 param["ownerID"] = friendlistowner.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_user_friend_list";
@@ -450,7 +450,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
         /// <returns></returns>
         public XmlRpcResponse UserLoggedOn(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             AgentCircuitData agentData = new AgentCircuitData();
             agentData.SessionID = new UUID((string)requestData["sessionid"]);
@@ -506,7 +506,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
         public XmlRpcResponse UserLoggedOff(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             m_log.Info("[LOGOFF]: User logged off called");
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             UUID AgentID = new UUID((string)requestData["agentid"]);
             ProcessLogOff(AgentID);
@@ -518,7 +518,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
 
         public XmlRpcResponse GetPresenceInfoBulk(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable paramHash = (Hashtable)request.ParamsGeneric[0];
+            Hashtable paramHash = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
 
             // TODO check access (recv_key/send_key)
@@ -561,7 +561,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
 
         public XmlRpcResponse AgentLocation(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 
@@ -576,7 +576,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
 
         public XmlRpcResponse AgentLeaving(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 
@@ -590,7 +590,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
 
         public XmlRpcResponse ProcessRegionShutdown(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 

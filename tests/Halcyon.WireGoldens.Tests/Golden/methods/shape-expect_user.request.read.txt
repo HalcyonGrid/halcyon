@@ -1,0 +1,25 @@
+method: "expect_user"
+params: 1
+Hashtable[11]
+  "agent_id":
+    String "11111111-2222-4333-8444-555555555555"
+  "caps_path":
+    String "abcdef"
+  "circuit_code":
+    Int32 1234567
+  "firstname":
+    String "Test"
+  "lastname":
+    String "One"
+  "region_uuid":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "regionhandle":
+    String "1099511628032000"
+  "session_id":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "startpos_x":
+    String "128.5"
+  "startpos_y":
+    String "128.5"
+  "startpos_z":
+    String "21.5"

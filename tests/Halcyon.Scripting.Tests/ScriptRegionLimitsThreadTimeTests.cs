@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The script thread time allowances at the level of <see cref="ScriptRegionLimits"/> (the third round of the re-verification of brief 105 batch S1-2): an owner's own share is honoured when the ceiling is
+    /// The script thread time allowances at the level of <see cref="ScriptRegionLimits"/>: an owner's own share is honoured when the ceiling is
     /// short, because many owners taking small bites keep the ceiling below the cost of one honest call; the ceiling's debt stays bounded; and the shares of all owners together never exceed what the ceiling
     /// leaves after the pool, so that the region's use stays bounded however many owners ask.
     /// </summary>

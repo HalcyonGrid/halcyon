@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The look-alike name tables of core upgrade 20 (handoff brief 62, part B) through <see cref="MySQLNameStore"/> against the real MySQL the integration tests share: the primary key that settles a race,
+    /// The look-alike name tables of core upgrade 20 (part B) through <see cref="MySQLNameStore"/> against the real MySQL the integration tests share: the primary key that settles a race,
     /// the explicit check, the seeded reserved list, the paged reads of the names, and that the name columns the backfill reads are the ones the upgrade left (users and osgroup are not changed).
     /// </summary>
     [TestFixture]

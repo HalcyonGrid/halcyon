@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.Groups
 {
     /// <summary>
-    /// <c>GroupAPIv1</c>, the group's ban list (handoff brief 20 session B item 5, <c>docs/groups.md</c> "The ban list"; Firestorm <c>llgroupmgr.cpp</c>, <c>getGroupBanRequestCoro</c>,
+    /// <c>GroupAPIv1</c>, the group's ban list (<c>docs/groups.md</c> "The ban list"; Firestorm <c>llgroupmgr.cpp</c>, <c>getGroupBanRequestCoro</c>,
     /// <c>postGroupBanRequestCoro</c>, <c>processGroupBanRequest</c>, and <c>llpanelgroupbulkban.cpp</c>: <c>GET {cap}?group_id=</c> answers <c>{ group_id, ban_list: { id: { ban_date } } }</c>;
     /// <c>POST {cap}?group_id=</c> takes <c>{ ban_action: 1 create | 2 delete, ban_ids: [ ... ] }</c>, at most 100 ids, and the list holds at most 500). Only an agent whose role has the ban power may
     /// read or change the list; every other reason to refuse looks the same, so the capability tells nobody which groups exist.
@@ -265,7 +265,7 @@ namespace Halcyon.Region.Tests.Groups
             Assert.That(w.Asked, Does.Not.Contain("exists"), "a ban of an account that has since gone can still be lifted");
         }
 
-        // ---- a ban is of an account that exists (review of brief 20 session B, finding 7) ----
+        // ---- a ban is of an account that exists ----
 
         [Test]
         public void AnIdThatIsNoAccountRefusesTheWholeRequestWith404AndWritesNothing()

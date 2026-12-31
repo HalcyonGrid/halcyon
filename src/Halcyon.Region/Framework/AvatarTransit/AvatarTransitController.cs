@@ -86,6 +86,15 @@ namespace Halcyon.Region.Framework.AvatarTransit
             }
         }
 
+        /// <summary>Returns whether the given avatar is in transit to the region of this handle.</summary>
+        public bool AvatarIsInTransitTo(UUID avatarId, ulong regionHandle)
+        {
+            lock (_inTransitAvatars)
+            {
+                return _inTransitAvatars.TryGetValue(avatarId, out InTransitAvatar av) && av.TransitArgs.DestinationRegion?.RegionHandle == regionHandle;
+            }
+        }
+
         /// <summary>
         /// Returns whether or not the given avatar is in transit to a new region riding on a prim
         /// </summary>
@@ -214,6 +223,16 @@ namespace Halcyon.Region.Framework.AvatarTransit
             lock (_inTransitAvatars)
             {
                 _inTransitAvatars.Remove(transitAvatar.UserId);
+            }
+
+            // Whatever came of it, a child here or a root still: no avatar in transit is hidden or shown, so what the zones say now is applied here (ADR 0049 point 4).
+            try
+            {
+                transitAvatar.ScenePresence?.SettlePrivacy();
+            }
+            catch (Exception e)
+            {
+                _log.ErrorFormat("[TRANSITCONTROLLER]: The privacy of avatar {0} could not be settled after its transit. {1}", transitAvatar.UserId, e);
             }
         }
 

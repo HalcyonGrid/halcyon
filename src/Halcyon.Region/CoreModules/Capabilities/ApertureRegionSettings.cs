@@ -34,7 +34,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// What <c>[Startup]</c> says about Aperture (docs/configuration.md): the token, the port, and the three settings for
-    /// running several instances behind a load balancer (ADR 0027, amendment of 2026-11-16, the owner). Left out, they
+    /// running several instances behind a load balancer (ADR 0027, amendment of 2026-11-16). Left out, they
     /// leave things as they were: one Aperture on the region's own host.
     /// </summary>
     public sealed class ApertureRegionSettings

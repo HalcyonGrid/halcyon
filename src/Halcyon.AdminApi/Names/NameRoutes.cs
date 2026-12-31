@@ -57,7 +57,7 @@ namespace Halcyon.AdminApi.Names
     public sealed record LookalikePageModel(IReadOnlyList<LookalikeModel> Matches, int Scanned, string Next);
 
     /// <summary>
-    /// The <c>names</c> routes (handoff brief 62, part B items 4 to 6; <c>names:read</c>, <c>names:write</c>, <c>names:override</c> for the create routes' <c>allowReservedName</c>), served by the user server: the
+    /// The <c>names</c> routes (<c>names:read</c>, <c>names:write</c>, <c>names:override</c> for the create routes' <c>allowReservedName</c>), served by the user server: the
     /// operator's list of reserved name patterns, the backfill that records the skeletons of the accounts and groups that exist, the report of existing names that look alike or match a pattern, and the search for the
     /// display names that look like a name. <b>A route changes no name and no display name.</b> Every scan is one page of at most <see cref="NameAudit.PageLimit"/> names with the cursor of the next, so no call scans a
     /// table; the list is at most <see cref="ReservedNamePatterns.MaxPatterns"/> patterns. The writes are audited (an audit line names the operation and the pattern's id, never the pattern); the search for display names is audited too, by

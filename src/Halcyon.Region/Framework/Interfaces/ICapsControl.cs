@@ -55,12 +55,6 @@ namespace Halcyon.Region.Framework.Interfaces
         void ResumeTraffic();
 
         /// <summary>
-        /// Sets the maximum bandwidth usage for this cap in bytes/sec
-        /// </summary>
-        /// <param name="bytesPerSec"></param>
-        void SetMaxBandwidth(int bytesPerSec);
-
-        /// <summary>
         /// Removes CAPS support for the associated user
         /// </summary>
         void Teardown();

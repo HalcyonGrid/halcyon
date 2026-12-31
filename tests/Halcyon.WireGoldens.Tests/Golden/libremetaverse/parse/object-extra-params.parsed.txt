@@ -1,0 +1,17 @@
+type ObjectExtraParams sequence 77 end 70
+ObjectExtraParamsPacket
+  AgentData = AgentDataBlock
+    AgentID = UUID 00000000-0000-4000-8000-000000000001
+    SessionID = UUID 00000000-0000-4000-8000-000000000002
+  ObjectData = ObjectDataBlock[][1]
+    [0] = ObjectDataBlock
+        ObjectLocalID = UInt32 5001
+        ParamType = UInt16 48
+        ParamInUse = Boolean True
+        ParamSize = UInt32 16
+        ParamData = byte[16] 00000000000000000000000000000000
+header: reliable=True resent=False zerocoded=True appended acks=False acks=
+written again, 71 bytes
+0000: c0 00 00 00 4d 00 ff ff 00 63 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 01 00 00 00 00 00 00
+0020: 40 00 80 00 00 00 00 00 00 02 01 89 13 00 00 30 00 01 10 00 00 00 10 00 00 00 00 00 00 00 00 00
+0040: 00 00 00 00 00 00 00

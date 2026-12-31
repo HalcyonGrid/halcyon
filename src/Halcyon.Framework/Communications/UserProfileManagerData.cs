@@ -105,6 +105,45 @@ namespace Halcyon.Framework.Communications
             return null;
         }
 
+        /// <summary>The account's row, a failed read thrown; null when no plugin has the account (<see cref="IUserDataPlugin.ReadUserByUUID"/>).</summary>
+        public UserProfileData ReadUserProfileData(UUID uuid)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                UserProfileData profile = plugin.ReadUserByUUID(uuid);
+                if (profile != null)
+                    return profile;
+            }
+
+            return null;
+        }
+
+        /// <summary>The account's row by name, a failed read thrown; null when no plugin has the account (<see cref="IUserDataPlugin.ReadUserByName"/>).</summary>
+        public UserProfileData ReadUserProfileData(string fname, string lname)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                UserProfileData profile = plugin.ReadUserByName(fname, lname);
+                if (profile != null)
+                    return profile;
+            }
+
+            return null;
+        }
+
+        /// <summary>The key a login throttle counts a name that is no account's by, from the first plugin that can compute one (<see cref="IUserDataPlugin.ReadNameKey"/>); null when none can. A call that failed throws.</summary>
+        public string ReadNameKey(string fname, string lname)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                string key = plugin.ReadNameKey(fname, lname);
+                if (key != null)
+                    return key;
+            }
+
+            return null;
+        }
+
         public virtual UserAgentData GetAgentData(UUID uuid)
         {
             // m_log.DebugFormat("[USERSTORAGE]: GetAgentData plugin request for {0}", uuid);
@@ -120,6 +159,54 @@ namespace Halcyon.Framework.Communications
             }
 
             return null;
+        }
+
+        /// <summary>The agent's row, a failed read thrown; null when there is no row (<see cref="IUserDataPlugin.ReadAgentByUUID"/>).</summary>
+        public UserAgentData ReadAgentData(UUID uuid)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                UserAgentData agent = plugin.ReadAgentByUUID(uuid);
+                if (agent != null)
+                {
+                    agent.ProfileID = uuid;
+                    return agent;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Marks the session offline where it is still the agent's current one (<see cref="IUserDataPlugin.EndAgentSession"/>).</summary>
+        public bool EndAgentSession(UUID agent, UUID session, int logoutTime)
+        {
+            return EndAgentSession(agent, session, logoutTime, null);
+        }
+
+        /// <summary>Marks the session offline where it is still the agent's current one and writes where the agent was (<see cref="IUserDataPlugin.EndAgentSession(UUID, UUID, int, AgentLogoffPlace)"/>).</summary>
+        public bool EndAgentSession(UUID agent, UUID session, int logoutTime, AgentLogoffPlace place)
+        {
+            bool matched = false;
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.EndAgentSession(agent, session, logoutTime, place))
+                    matched = true;
+            }
+
+            return matched;
+        }
+
+        /// <summary>Writes where the session's agent is where the session is still the agent's current one (<see cref="IUserDataPlugin.UpdateAgentLocation"/>).</summary>
+        public bool UpdateAgentLocation(UUID agent, UUID session, UUID region, ulong regionHandle, bool markOnline)
+        {
+            bool matched = false;
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.UpdateAgentLocation(agent, session, region, regionHandle, markOnline))
+                    matched = true;
+            }
+
+            return matched;
         }
 
         public void LogoutUsers(UUID regionID)
@@ -211,6 +298,20 @@ namespace Halcyon.Framework.Communications
             return allPickerList;
         }
         
+        /// <summary>The accounts a search finds, a search that could not be made thrown (an empty list is a search that found nothing: <see cref="IUserDataPlugin.ReadPickerResults"/>).</summary>
+        public List<AvatarPickerAvatar> ReadAgentPickerResults(UUID queryID, string query)
+        {
+            List<AvatarPickerAvatar> all = new List<AvatarPickerAvatar>();
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                List<AvatarPickerAvatar> found = plugin.ReadPickerResults(queryID, query);
+                if (found != null)
+                    all.AddRange(found);
+            }
+
+            return all;
+        }
+
         /// <summary>Sets a password in the first plugin that can (the user database; the region-side plugin cannot).</summary>
         public virtual bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
         {

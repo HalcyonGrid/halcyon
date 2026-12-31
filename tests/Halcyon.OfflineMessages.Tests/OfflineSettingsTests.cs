@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Halcyon.OfflineMessages.Tests
 {
-    /// <summary>The <c>[OfflineMessages]</c> section (brief 37 decision 12): defaults, every problem named, and a sample that tells the truth.</summary>
+    /// <summary>The <c>[OfflineMessages]</c> section: defaults, every problem named, and a sample that tells the truth.</summary>
     [TestFixture]
     public class OfflineSettingsTests
     {
@@ -123,7 +123,7 @@ namespace Halcyon.OfflineMessages.Tests
             }
         }
 
-        // The connection string holds the database password: a secret like the token (owner decision, brief 37 stage 2).
+        // The connection string holds the database password: a secret like the token.
 
         private static string Toml(string body)
         {
@@ -229,7 +229,7 @@ namespace Halcyon.OfflineMessages.Tests
             Assert.That(sample, Does.Contain("HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING").And.Contain("core_connection_string_file"));
         }
 
-        // the keys of brief 37 stage 2 (decision 12)
+        // the claim keys
 
         [Test]
         public void TheLimitsAndLifetimesHaveTheBriefsDefaults()

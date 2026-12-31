@@ -48,6 +48,9 @@ namespace Halcyon.Grid.GridServer
                 return;
             }
 
+            // Before a request is sent: the runtime would keep memory for each one.
+            Halcyon.Framework.Metrics.HttpClientMetrics.TurnOff();
+
             // Please note that if you are changing something in this function you should check to see if you need to change the other server's Main functions as well.
 
             // Under any circumstance other than an explicit exit the exit code should be 1.
@@ -56,6 +59,7 @@ namespace Halcyon.Grid.GridServer
             // Worker threads must not take the operating system's culture (ADR 0025).
             Halcyon.Framework.Culture.SetDefaultCulture();
 
+            // Limits only the HttpWebRequest calls that remain; the calls between Halcyon processes go through GridKeyRequest.Pooled, which has no connection limit.
             ServicePointManager.DefaultConnectionLimit = 12;
 
             // Add the arguments supplied when running the application to the configuration

@@ -34,6 +34,11 @@ namespace Halcyon.Testing
             return true;
         }
 
+        public bool PostReplyEvent(uint localID, UUID itemID, EventParams parms)
+        {
+            return PostObjectEvent(localID, parms);
+        }
+
         /// <summary>The events functions posted to their object, in order (a <c>dataserver</c> answer, for one).</summary>
         public System.Collections.Generic.List<(uint LocalId, EventParams Event)> PostedObjectEvents { get; } = new System.Collections.Generic.List<(uint, EventParams)>();
 
@@ -122,9 +127,10 @@ namespace Halcyon.Testing
             throw new System.NotImplementedException();
         }
 
+        /// <summary>A script whose queue is empty: nothing makes llHTTPRequest sleep.</summary>
         public float GetEventQueueFreeSpacePercentage(UUID itemID)
         {
-            throw new System.NotImplementedException();
+            return 1.0f;
         }
 
         public void SetTimerEvent(uint localID, UUID itemID, float sec)
@@ -150,9 +156,12 @@ namespace Halcyon.Testing
             throw new System.NotImplementedException();
         }
 
+        /// <summary>Whether the parcel lets the host's scripts run; true unless a test makes it false.</summary>
+        public bool ScriptsCanRunOverride { get; set; } = true;
+
         public bool ScriptsCanRun(ILandObject parcel, SceneObjectPart hostPart)
         {
-            throw new System.NotImplementedException();
+            return ScriptsCanRunOverride;
         }
     }
 }

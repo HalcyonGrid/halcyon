@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 63d stage A, the lambda bug: <c>SceneObjectGroup.TestForAndBeginCrossing</c> checked each sitter inside a <c>ForEachSittingAvatar</c> lambda, where a <c>return</c> leaves only the lambda. A sitter who cannot leave yet got the
+    /// The lambda bug: <c>SceneObjectGroup.TestForAndBeginCrossing</c> checked each sitter inside a <c>ForEachSittingAvatar</c> lambda, where a <c>return</c> leaves only the lambda. A sitter who cannot leave yet got the
     /// object forced back into the region, and the crossing started anyway (and failed its precheck, and forced the object back a second time: a ridden object snapped back 1 to 2 m at the border for as long as the check failed).
     /// </summary>
     [TestFixture]

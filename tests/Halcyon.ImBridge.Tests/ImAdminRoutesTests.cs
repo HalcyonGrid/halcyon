@@ -20,9 +20,9 @@ using NUnit.Framework;
 namespace Halcyon.ImBridge.Tests
 {
     /// <summary>
-    /// The <c>im</c> route group (brief 41 stage 1 item 9, ADR 0019): <c>GET /v1/im/links</c>, <c>GET /v1/im/links/{avatarId}</c> and <c>DELETE /v1/im/links/{avatarId}</c>, behind
+    /// The <c>im</c> route group (ADR 0019): <c>GET /v1/im/links</c>, <c>GET /v1/im/links/{avatarId}</c> and <c>DELETE /v1/im/links/{avatarId}</c>, behind
     /// <c>im:read</c> and <c>im:write</c>, on a real admin API listener with tokens in memory and the link table in a fake. No token is 401, the wrong scope 403, a malformed id 400 and an
-    /// unknown one 404 (brief 11's pattern), a revoke says what it did and did not do, and the audit line holds the avatar id and the token id and never a name, a handle or a body.
+    /// unknown one 404 (the admin routes' pattern), a revoke says what it did and did not do, and the audit line holds the avatar id and the token id and never a name, a handle or a body.
     /// No route creates a link.
     /// </summary>
     [TestFixture]

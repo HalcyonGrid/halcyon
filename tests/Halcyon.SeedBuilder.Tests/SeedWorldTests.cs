@@ -27,7 +27,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The seed world of the Compose test grid (handoff brief 32): built from the sources in the repository, written as archives, and loaded into a scene the way a region loads them at start-up.
+    /// The seed world of the Compose test grid: built from the sources in the repository, written as archives, and loaded into a scene the way a region loads them at start-up.
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -118,7 +118,7 @@ namespace Halcyon.SeedBuilder.Tests
 
         private static string Oar(BuiltRegion region)
         {
-            return Path.Combine(s_output, region.ArchiveName);
+            return Path.Combine(s_neighbourOutput != null && s_neighbours != null && s_neighbours.Contains(region) ? s_neighbourOutput : s_output, region.ArchiveName);
         }
 
         // ---- the build ------------------------------------------------------------------------------------------
@@ -179,7 +179,8 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheLandIsAbout25mWithWaterAndABeachAndASlopeInRegionA()
         {
-            float[,] land = ReadTerrain(Oar(A));
+            // The builder's own ground; the archive's is this with the captured patch over it (TheArchivesLandIsTheBuildersWithTheCapturedPatchOverIt).
+            float[,] land = TerrainModel.Heights(A.Column);
             List<float> all = new List<float>();
             foreach (float h in land)
                 all.Add(h);
@@ -212,7 +213,7 @@ namespace Halcyon.SeedBuilder.Tests
             Assert.That(TerrainModel.BuildMaxY - TerrainModel.BuildMinY, Is.GreaterThanOrEqualTo(64));
 
             // The crossing bridge's plank is 56 m long: the square reach below would put its far end in the area; its own test checks its exact box against the area.
-            foreach (SceneObjectGroup group in A.Objects.Where(o => o.RootPart.Name != "Crossing bridge A"))
+            foreach (SceneObjectGroup group in A.Seeded.Where(o => o.RootPart.Name != "Crossing bridge A"))
             {
                 foreach (SceneObjectPart part in group.GetParts())
                 {
@@ -230,9 +231,10 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void EveryPrimIsOwnedAndCreatedByTheTestAccountWithFullPermissionsUnlessItSaysOtherwise()
         {
+            // The builder's own objects; a captured object keeps the owner it had in the developer grid (CapturedObjectsKeepTheirTestAccountOwners).
             foreach (BuiltRegion region in s_world)
             {
-                foreach (SceneObjectGroup group in region.Objects)
+                foreach (SceneObjectGroup group in region.Seeded)
                 {
                     foreach (SceneObjectPart part in group.GetParts())
                     {
@@ -265,7 +267,7 @@ namespace Halcyon.SeedBuilder.Tests
 
         private static SceneObjectGroup Find(BuiltRegion region, string name)
         {
-            SceneObjectGroup[] found = region.Objects.Where(o => o.RootPart.Name == name).ToArray();
+            SceneObjectGroup[] found = region.Seeded.Where(o => o.RootPart.Name == name).ToArray();
             Assert.That(found, Has.Length.EqualTo(1), "exactly one object named " + name + " in " + region.Name);
             return found[0];
         }

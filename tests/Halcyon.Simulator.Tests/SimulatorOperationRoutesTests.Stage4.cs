@@ -27,7 +27,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// Stage 4 of handoff brief 43 (ADR 0037): the diagnostics reads of a region process (<c>show users</c>, <c>show owners</c>, <c>show object</c>, <c>show caps</c> as JSON) with a schema test each, over HTTP
+    /// ADR 0037: the diagnostics reads of a region process (<c>show users</c>, <c>show owners</c>, <c>show object</c>, <c>show caps</c> as JSON) with a schema test each, over HTTP
     /// against real scenes with a seeded agent, a seeded object and seeded capabilities; and the secret scan, which runs every route of the process with every scope and its log stream and fails if anything
     /// in an answer is a capability path, the token used, a connection string, a password hash or an email address.
     /// </summary>

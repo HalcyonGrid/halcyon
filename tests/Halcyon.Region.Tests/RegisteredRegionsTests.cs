@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Region.Tests
 {
-    /// <summary>Handoff brief 64 stage b, item 4: the grid's record of the registered regions, asked as seldom as is safe and never answered from a snapshot older than the question.</summary>
+    /// <summary>The grid's record of the registered regions, asked as seldom as is safe and never answered from a snapshot older than the question.</summary>
     [TestFixture]
     public class RegisteredRegionsTests
     {
@@ -110,7 +110,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ManyWaitersOnAGridThatDoesNotAnswerCostOneQueryNotOneEach()
         {
-            // review of brief 64b, item 6: after a failed query nothing was recorded, so every queued waiter asked (and waited) again
+            // After a failed query nothing was recorded, so every queued waiter asked (and waited) again
             using System.Threading.ManualResetEventSlim release = new System.Threading.ManualResetEventSlim();
             int queries = 0;
             RegisteredRegions registered = new RegisteredRegions(() =>

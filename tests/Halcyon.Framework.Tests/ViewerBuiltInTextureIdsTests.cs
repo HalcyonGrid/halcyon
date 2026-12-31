@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// Halcyon serves nothing under an id a viewer has built in (handoff brief 100). A viewer's texture cache is one directory keyed by the id alone, shared by every grid it visits, so a picture a grid
+    /// Halcyon serves nothing under an id a viewer has built in. A viewer's texture cache is one directory keyed by the id alone, shared by every grid it visits, so a picture a grid
     /// serves under one of those ids sits in a resident's cache and is drawn in the viewer's own default sky, and the ids are not Halcyon's to use. This holds every asset set entry, every shipped settings
     /// asset (the skies and the day cycles, version 1 and 2), the library inventory files and every asset file's name to that, in one place.
     /// </summary>

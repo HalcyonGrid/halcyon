@@ -71,7 +71,7 @@ namespace Halcyon.GridInit.Tests
             return JsonDocument.Parse(output).RootElement.GetProperty("services").Clone();
         }
 
-        /// <summary>Every region service of the grid: the two test regions and the map lab's (handoff brief 107), each a process with its own route.</summary>
+        /// <summary>Every region service of the grid: the two test regions and the map lab's, each a process with its own route.</summary>
         private static string[] RegionServices(JsonElement services)
         {
             string[] regions = services.EnumerateObject().Select(p => p.Name).Where(n => n.StartsWith("region-", StringComparison.Ordinal)).ToArray();
@@ -120,7 +120,7 @@ namespace Halcyon.GridInit.Tests
             JsonElement services = JsonDocument.Parse(output).RootElement.GetProperty("services");
 
             Assert.That(services.EnumerateObject().Select(p => p.Name), Does.Not.Contain("proxy"));
-            Assert.That(Env(services, "region-a", "HALCYON__NETWORK__PUBLIC_URL"), Is.Null, "no public_url: the stage 1 behaviour, unchanged");
+            Assert.That(Env(services, "region-a", "HALCYON__NETWORK__PUBLIC_URL"), Is.Null, "no public_url: the plain behaviour, unchanged");
             Assert.That(Env(services, "region-a", "HALCYON__NETWORK__HOSTNAME"), Is.EqualTo("127.0.0.1"));
             Assert.That(Env(services, "region-a", "HALCYON__STARTUP__APERTURE_SERVER_URL"), Is.Null);
             Assert.That(Env(services, "userserver", "HALCYON__USERSERVER__TRUSTED_PROXIES"), Is.Null);
@@ -202,7 +202,7 @@ namespace Halcyon.GridInit.Tests
             JsonElement services = Services(Both);
 
             JsonElement proxy = services.GetProperty("proxy");
-            Assert.That(proxy.GetProperty("image").GetString(), Is.EqualTo("caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b"));
+            Assert.That(proxy.GetProperty("image").GetString(), Is.EqualTo("caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7"));
             Assert.That(proxy.GetProperty("ports").EnumerateArray().Select(p => (p.GetProperty("target").GetInt32(), p.GetProperty("published").GetString())), Is.EqualTo(new[] { (443, "443") }), "443 only, as the ADR says");
             Assert.That(proxy.GetProperty("read_only").GetBoolean(), Is.True);
             Assert.That(proxy.GetProperty("volumes").EnumerateArray().Select(v => (v.GetProperty("type").GetString(), v.GetProperty("target").GetString())), Is.EquivalentTo(new[] { ("bind", "/etc/caddy/Caddyfile"), ("volume", "/data") }), "the table read only, the state in a named volume, nothing at /config");
@@ -210,7 +210,7 @@ namespace Halcyon.GridInit.Tests
             // The plain TCP viewer ports are not published; the regions' UDP is (nothing encrypts it in any viewer).
             JsonElement net = services.GetProperty("net").GetProperty("ports");
             Assert.That(net.EnumerateArray().Select(p => p.GetProperty("protocol").GetString()), Has.All.EqualTo("udp"));
-            Assert.That(net.EnumerateArray().Select(p => p.GetProperty("target").GetInt32()), Is.EquivalentTo(new[] { 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012 }), "the two test regions and the map lab's (9002 + NN - 1)");
+            Assert.That(net.EnumerateArray().Select(p => p.GetProperty("target").GetInt32()), Is.EquivalentTo(new[] { 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014 }), "the two test regions and the map lab's (9002 + NN - 1)");
         }
 
         [Test]

@@ -4,7 +4,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
     /// What the [Groups] section says, read in one place for the groups module and group chat, so
-    /// the two agree on whether groups run (brief 38, decision 2). Groups are on unless <c>Enabled = false</c>, and the
+    /// the two agree on whether groups run (decision 2). Groups are on unless <c>Enabled = false</c>, and the
     /// store is the core database, the one string the region needs anyway: nothing has to be configured for groups to work.
     /// </summary>
     internal static class GroupsSettings

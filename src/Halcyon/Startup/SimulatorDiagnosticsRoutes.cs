@@ -33,7 +33,7 @@ namespace Halcyon
     public sealed record AgentCapabilities(string AgentId, IReadOnlyList<string> Capabilities);
 
     /// <summary>
-    /// The diagnostics reads of a region process (ADR 0037, handoff brief 43 stage 4): <c>show owners</c>, <c>show object</c> and <c>show caps</c> as typed JSON, in the <c>running-regions</c> group
+    /// The diagnostics reads of a region process (ADR 0037): <c>show owners</c>, <c>show object</c> and <c>show caps</c> as typed JSON, in the <c>running-regions</c> group
     /// next to <c>show users</c> and <c>show regions</c> (<see cref="SimulatorOperationRoutes"/>). Each reads one region by its id, never the console's selected region, and each is <c>diagnostics:read</c>.
     /// What none of them returns, by design: a capability path or URL (a bearer secret: <c>show caps</c> at the console prints them, this route returns the names only), an account's email, password
     /// hash or salt, a connection string, a token, or anything from <c>config get</c>. The name of an object and of an owner is data the residents typed or registered, and is what the in-world tools show too.

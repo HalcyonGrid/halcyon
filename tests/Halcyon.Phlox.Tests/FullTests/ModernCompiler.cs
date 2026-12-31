@@ -160,8 +160,8 @@ namespace CompilerTests.FullTests
         [Test]
         public void ChainedComparisonsEvaluateLeftToRight()
         {
-            // Defect fixed in brief 22: Gen.g had no rule for a comparison whose left operand
-            // was another comparison, so these failed to compile with tree-parser noise.
+            // A comparison whose left operand is another comparison must compile: without a Gen.g rule for it,
+            // these fail to compile with tree-parser noise.
             const string script = @"integer a = 1 == 2 != 3;
                 integer b = 3 < 2 < 1;
                 integer c = 1 == 1 == 2;
@@ -181,7 +181,7 @@ namespace CompilerTests.FullTests
         [TestCase(@"float f = llGetTime()(1);", "line 3:14 Only a function can be called, not llGetTime()")]
         public void CallingSomethingOtherThanAFunctionIsATypeError(string statement, string message)
         {
-            // Defect fixed in brief 22: the type pass skipped these and the generator failed with
+            // The type pass must not skip these, or the generator fails with
             // ANTLR 3 tree-parser noise.
             TestListener listener = new TestListener();
             var compiled = new MCompilerFrontend(listener).Compile("f()\n{\n    " + statement + "\n}\ndefault { state_entry() { } }");
@@ -192,7 +192,7 @@ namespace CompilerTests.FullTests
         [Test]
         public void EmptyStringLiteralIsEmpty()
         {
-            // Defect fixed in brief 22: with the 3.5.1 ANTLR 3 runtime, Assembler.g turned "" into
+            // With the 3.5.1 ANTLR 3 runtime, Assembler.g turns "" into
             // the string "<EOF>". InWorldz shipped with runtime 3.3.1, under which it was "".
             TestListener listener = new TestListener();
             var compiled = new MCompilerFrontend(listener).Compile(@"string a = """"; list b = [""""]; default { state_entry() { } }");

@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Simulator.Tests.Metrics
 {
-    /// <summary>The Compose <c>metrics</c> profile (brief 45 stage A item 5): off unless asked, pinned, on the loopback address, and every Halcyon service pointed at it.</summary>
+    /// <summary>The Compose <c>metrics</c> profile: off unless asked, pinned, on the loopback address, and every Halcyon service pointed at it.</summary>
     [TestFixture]
     public class MetricsComposeTests
     {

@@ -223,7 +223,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Say.Debug, Is.Empty);
         }
 
-        // ---- sun and moon directions (brief 67 item 6)
+        // ---- sun and moon directions
 
         private static void AssertVector(Vector3 actual, float x, float y, float z, string what)
         {

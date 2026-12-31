@@ -45,7 +45,7 @@ namespace Halcyon.Framework
         public string UserSendKey = String.Empty;
         public string UserServerURL = String.Empty;
 
-        /// <summary><c>allow_insecure_grid_key="true"</c>: start with the literal <c>null</c> as a key anyway (handoff brief 64). Off by default.</summary>
+        /// <summary><c>allow_insecure_grid_key="true"</c>: start with the literal <c>null</c> as a key anyway. Off by default.</summary>
         public bool AllowInsecureGridKey;
 
         /// <summary>The check of this server's four keys (the send and the receive key of the user server and of the grid server, each on its own); a <see cref="GridKeyCheck.Problem"/> means do not start.</summary>

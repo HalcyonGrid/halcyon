@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Core upgrade 11 (handoff brief 35 stage 2): <c>agents.agentIP</c> holds an IPv6 address, from the dump and from the script.</summary>
+    /// <summary>Core upgrade 11: <c>agents.agentIP</c> holds an IPv6 address, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private const string AgentRow =
@@ -16,7 +16,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(column_type, '|', character_set_name, '|', collation_name, '|', is_nullable) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'agents' AND column_name = 'agentIP'"),
                 Is.EqualTo(new[] { "varchar(45)|utf8mb3|utf8mb3_general_ci|NO" }), "wide enough for an IPv6 address, still an identifier column");
             Assert.That(Query("SELECT CONCAT(column_type, '|', character_set_name, '|', collation_name, '|', is_nullable) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'LoginHistory' AND column_name = 'session_ip'"),
-                Is.EqualTo(new[] { "varchar(45)|utf8mb3|utf8mb3_unicode_ci|NO" }), "the login history holds the same address (review F3), with the table's own collation");
+                Is.EqualTo(new[] { "varchar(45)|utf8mb3|utf8mb3_unicode_ci|NO" }), "the login history holds the same address, with the table's own collation");
         }
 
         [Test]

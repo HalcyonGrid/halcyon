@@ -12,7 +12,7 @@ namespace Halcyon.Admin.Tests
     /// <summary>
     /// The command table held to the API it is a client of, so that the two cannot drift: the OpenAPI document of a process serving every group, built here in process
     /// (the user server's groups and the bridge's), and the route table of docs/admin-api.md. A route added without a command fails here, and so does a command whose
-    /// route, parameters, body properties or answer fields the API no longer has. (Brief 43 adds route families and extends this test with them.)
+    /// route, parameters, body properties or answer fields the API does not have.
     /// </summary>
     [TestFixture]
     public sealed class CommandTableTests
@@ -48,7 +48,7 @@ namespace Halcyon.Admin.Tests
 
             Assert.That(commands, Is.Unique, "two commands for one route");
             Assert.That(routes.Except(commands).Except(CommandTable.NoCommand.Keys), Is.Empty, "routes of the API with no command: add one to CommandTable.All (or a reason to CommandTable.NoCommand)");
-            Assert.That(commands.Except(routes), Is.Empty, "commands for routes the API does not have (brief 43's commands arrive with their routes)");
+            Assert.That(commands.Except(routes), Is.Empty, "commands for routes the API does not have");
             Assert.That(CommandTable.NoCommand.Keys.Except(routes), Is.Empty, "a NoCommand entry for a route that is gone: delete it");
             Assert.That(CommandTable.NoCommand.Keys.Intersect(commands), Is.Empty, "a route is a command or has none");
             foreach (string reason in CommandTable.NoCommand.Values)
@@ -124,6 +124,10 @@ namespace Halcyon.Admin.Tests
                 case ParamType.OnOff:
                 case ParamType.Switch:
                     Assert.That(types, Does.Contain("boolean"), where);
+                    break;
+                case ParamType.Vector:
+                    // A request model of its own (three numbers): a reference to it, or the object itself.
+                    Assert.That(types.Length == 0 || types.Contains("object"), Is.True, where);
                     break;
                 case ParamType.Guid:
                     Assert.That(format, Is.EqualTo("uuid"), where);
@@ -267,7 +271,7 @@ namespace Halcyon.Admin.Tests
         /// <summary>
         /// The drift test reads the document of <see cref="RealApi.Everything"/>, a hand-written list of the route groups. This guard holds that list to the code: every place under
         /// src/ that builds a route group is found by a scan, and its name must be one <c>Everything()</c> serves and the API's own list of group names, so a group added to the
-        /// API (brief 43's) fails here until it is in the list, and so in the document, and so has commands (or a reason in <c>NoCommand</c>).
+        /// API fails here until it is in the list, and so in the document, and so has commands (or a reason in <c>NoCommand</c>).
         /// </summary>
         [Test]
         public void EveryRouteGroupTheApiCodeBuildsIsOneTheDriftTestSees()

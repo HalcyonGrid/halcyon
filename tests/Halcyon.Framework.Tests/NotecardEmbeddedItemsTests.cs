@@ -12,7 +12,7 @@ using Halcyon.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The parse and the check of a notecard's embedded items (handoff brief 48 stage 2 item 3, ADR inventory/0004 decisions 1 and 7), over hand-written
+    /// The parse and the check of a notecard's embedded items (ADR inventory/0004 decisions 1 and 7), over hand-written
     /// notecard text in the format a Linden viewer writes.
     /// </summary>
     [TestFixture]

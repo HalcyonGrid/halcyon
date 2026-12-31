@@ -38,8 +38,8 @@ namespace Halcyon.InventoryServer.Tests
     /// A test double for the MySQL inventory store, in memory, with the same version rules (ADR inventory/0002 point 8): every
     /// write raises each folder it changes by one and returns the new versions; a create of an existing folder, like the
     /// store's INSERT, fails and returns nothing. <see cref="FailWrites"/> makes every write fail the way the store does when its
-    /// transaction does not commit: it throws the plain <see cref="InventoryStorageException"/> with the fixed text (handoff brief
-    /// 36). Not a second implementation of anything in the product: it stands in for MySQL only.
+    /// transaction does not commit: it throws the plain <see cref="InventoryStorageException"/> with the fixed text.
+    /// Not a second implementation of anything in the product: it stands in for MySQL only.
     /// </summary>
     public sealed class MemoryInventoryStorage : IInventoryStorage
     {

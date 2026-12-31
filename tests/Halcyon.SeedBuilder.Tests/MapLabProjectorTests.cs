@@ -22,7 +22,7 @@ using NUnit.Framework;
 namespace Halcyon.SeedBuilder.Tests
 {
     /// <summary>
-    /// The map lab, stage 2e (handoff brief 107): the projectors of region 04. Each cited projector loads from the archive at its position with the parameters the manifest gives, its stored <c>ExtraParams</c> round-trips through
+    /// The map lab: the projectors of region 04. Each cited projector loads from the archive at its position with the parameters the manifest gives, its stored <c>ExtraParams</c> round-trips through
     /// <c>PrimitiveBaseShape</c> to the same bytes, the two edge cases (no texture, no light) store what they say, the missing texture is not in the archive and every other projector texture is, and the facts about
     /// the ground and the nearest other object are what the objects say.
     /// </summary>
@@ -122,7 +122,7 @@ namespace Halcyon.SeedBuilder.Tests
             foreach (string name in names)
                 Assert.That(s_night.Archive.Objects.SelectMany(g => g.GetParts()).Count(p => p.Name == name), Is.EqualTo(1), name);
 
-            foreach (int number in new[] { 1, 2, 3, 5, 6, 7, 8, 9, 0x0a, 0x0b })
+            foreach (int number in new[] { 1, 2, 3, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d })
                 Assert.That(LabBuild.Build(LabWorld.ByNumber(number), s_content).Records.Any(r => r.Feature.StartsWith("projectors", StringComparison.Ordinal)), Is.False, "region " + number);
         }
 
@@ -366,8 +366,9 @@ namespace Halcyon.SeedBuilder.Tests
                 Assert.That(s_night.Archive.Assets.Single(a => a.Id == id).Type, Is.EqualTo(AssetType.Texture));
             }
 
-            // Only two textures are generated for the projectors, the white one (every projector but item 8) and the quadrant one (item 8 alone).
-            Assert.That(s_night.Archive.Assets.Count(a => a.Type == AssetType.Texture), Is.EqualTo(2));
+            // Only two textures are generated for the projectors, the white one (every projector but item 8) and the quadrant one (item 8 alone); the region's other two are the PBR night samples'
+            // (LabPbr: the arrow of their projector and the emissive rings of the F7 copy).
+            Assert.That(s_night.Archive.Assets.Count(a => a.Type == AssetType.Texture), Is.EqualTo(4));
             Assert.That(s_projectors.Where(p => p.GetProperty("textureKind").GetString() == "quadrant").Select(p => p.GetProperty("item").GetInt32()), Is.EqualTo(new[] { 8 }));
             Assert.That(s_projectors.Count(p => p.GetProperty("textureKind").GetString() == "white"), Is.EqualTo(17 - 3), "all but items 8, 9 and 12");
         }

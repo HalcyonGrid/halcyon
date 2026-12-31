@@ -15,7 +15,7 @@ using XmlRpcCore;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// What a region does with a neighbour's <c>public_uri</c> from the grid server (ADR 0030 point 4, handoff brief 31 stage 2): the lookup a teleport makes, the
+    /// What a region does with a neighbour's <c>public_uri</c> from the grid server (ADR 0030 point 4): the lookup a teleport makes, the
     /// map block a crossing's neighbours come from and the name search all read it into the region's viewer-facing address, so the seed capability a viewer
     /// is handed for another region is that region's public one; a reply with none (an old grid server, or a region with no <c>public_url</c>) gives today's
     /// <c>http://host:port</c>, and a hostile value is dropped.

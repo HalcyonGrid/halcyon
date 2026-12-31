@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The account name rule (handoff brief 62, part B item 0): a first and a last name are Unicode, NFC, 1 to 32 code points, from the UTS 39 identifier profile, with no whitespace in either
+    /// The account name rule: a first and a last name are Unicode, NFC, 1 to 32 code points, from the UTS 39 identifier profile, with no whitespace in either
     /// and no dot in a first name (the legacy name "First Last" is split at a space and the user name first.last at its first dot), no colon, and at least one character that is not a mark.
     /// Impersonation is the skeleton's job (<c>NamePolicyTests</c>), so there is no mixed-script rule. Invisible and direction characters are written as code points, never as literal characters.
     /// </summary>
@@ -18,7 +18,7 @@ namespace Halcyon.Framework.Tests
             return string.Concat(codePoints.Select(char.ConvertFromUtf32));
         }
 
-        // The legitimate corpus: no emoji (the identifier profile excludes them), every script the brief names, and a name that mixes scripts.
+        // The legitimate corpus: no emoji (the identifier profile excludes them), every allowed script, and a name that mixes scripts.
         public static readonly string[] Legitimate =
         {
             "Иван", "Ольга", "Ανδρέας", "田中", "山田", "太郎", "ひろし", "ヒロシ", "김민수", "이서연", "王", "李娜", "محمد", "فاطمة", "דוד", "र\u093Eह\u0941ल", "สมชาย", "Jose", "José", "Müller", "Zoë",
@@ -272,6 +272,85 @@ namespace Halcyon.Framework.Tests
 
             AccountRules.SplitUserName(U(0x41, 0x2D, 0xE9) + "." + U(0x42B), out f, out l);
             Assert.That((f, l), Is.EqualTo((U(0x41, 0x2D, 0xE9), U(0x42B))));
+        }
+
+        // ---- a name typed into the one name field of a page: read as the viewer's login field is, with the single-name rule above ----
+
+        [TestCase("Bob Smith", "Bob", "Smith")]
+        [TestCase("bob.smith", "bob", "smith")]
+        [TestCase("Bob", "Bob", "Resident")]
+        [TestCase("Bob Resident", "Bob", "Resident")]
+        [TestCase("bob.resident", "bob", "resident")]
+        [TestCase("  Bob   Smith  ", "Bob", "Smith")]
+        [TestCase("Bob. Smith", "Bob", "Smith")]
+        [TestCase("Bob\tSmith", "Bob", "Smith")]
+        [TestCase("Bob_Smith", "Bob_Smith", "Resident")]
+        [TestCase("Jane_Doe Smith", "Jane_Doe", "Smith")]
+        [TestCase("Mary.Ann.Smith", "Mary", "Ann.Smith")]
+        [TestCase("Bob Smith.Jones", "Bob", "Smith.Jones")]
+        [TestCase("  Bob  ", "Bob", "Resident")]
+        public void ATypedNameIsReadAsTheViewersLoginFieldReadsIt(string typed, string first, string last)
+        {
+            Assert.That(AccountRules.TryReadTypedName(typed, out string f, out string l), Is.True, typed);
+            Assert.That((f, l), Is.EqualTo((first, last)));
+        }
+
+        [Test]
+        public void ATypedNameIsComposedAndAUnicodeNameKeepsItsScript()
+        {
+            Assert.That(AccountRules.TryReadTypedName(U(0x65, 0x301) + "mile Zola", out string f, out string l), Is.True);
+            Assert.That((f, l), Is.EqualTo((U(0xE9) + "mile", "Zola")), "a decomposed spelling is the composed name");
+
+            string han = U(0x738B, 0x5C0F, 0x660E);
+            Assert.That(AccountRules.TryReadTypedName(han, out f, out l), Is.True);
+            Assert.That((f, l), Is.EqualTo((han, "Resident")));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("\t \n")]
+        [TestCase("Bob Smith Jones")]
+        [TestCase("Bob  Smith  Jones")]
+        [TestCase("Bob.Smith Jones")]
+        [TestCase("bob@example.org")]
+        [TestCase("a@b")]
+        [TestCase("Bob Smith@grid.example")]
+        [TestCase("@bob")]
+        [TestCase(".bob")]
+        [TestCase("bob.")]
+        [TestCase("Bob\u0000Smith")]
+        [TestCase("Bob\u0007")]
+        public void AnythingThatIsNoNameIsRefused(string typed)
+        {
+            Assert.That(AccountRules.TryReadTypedName(typed, out string f, out string l), Is.False);
+            Assert.That((f, l), Is.EqualTo(((string)null, (string)null)));
+        }
+
+        [Test]
+        public void ATextThatCannotBeComposedOrIsFarTooLongIsNoName()
+        {
+            Assert.That(AccountRules.TryReadTypedName("Bob \uD800", out _, out _), Is.False, "an unpaired surrogate");
+            Assert.That(AccountRules.TryReadTypedName(new string('a', AccountRules.MaxTypedNameLength) + "b", out _, out _), Is.False);
+            Assert.That(AccountRules.TryReadTypedName(new string('a', 100) + " " + new string('b', 100), out string f, out string l), Is.True, "the bound of a part is the page's");
+            Assert.That((f.Length, l.Length), Is.EqualTo((100, 100)));
+        }
+
+        /// <summary>The same table of single-word and two-word names the login's reading (<see cref="AccountRules.SplitUserName"/>) is held to: where both read a name, they read it alike.</summary>
+        [TestCase("Bob")]
+        [TestCase("bob")]
+        [TestCase("Bob Resident")]
+        [TestCase("bob.resident")]
+        [TestCase("Bob Smith")]
+        [TestCase("bob.smith")]
+        [TestCase("Bob  Smith")]
+        [TestCase("Mary.Ann.Smith")]
+        [TestCase("Jane_Doe")]
+        public void ATypedNameMeansWhatTheLoginsOwnReadingOfItMeans(string typed)
+        {
+            AccountRules.SplitUserName(typed.Trim().Replace("  ", " "), out string loginFirst, out string loginLast);
+            Assert.That(AccountRules.TryReadTypedName(typed, out string first, out string last), Is.True);
+            Assert.That((first, last), Is.EqualTo((loginFirst, loginLast)));
         }
     }
 }

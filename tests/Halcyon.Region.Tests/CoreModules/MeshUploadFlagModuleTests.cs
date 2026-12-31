@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// <c>[Mesh] AllowMeshUpload</c> is on unless the operator turns it off (the owner's decision, 2026-11-18; docs/configuration.md).
+    /// <c>[Mesh] AllowMeshUpload</c> is on unless the operator turns it off (docs/configuration.md).
     /// The module registers the MeshUploadFlag capability only when it is on.
     /// </summary>
     [TestFixture]

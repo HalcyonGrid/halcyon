@@ -56,11 +56,36 @@ namespace Halcyon.Region.Framework.Interfaces
         IDictionary<UUID, bool> GetScriptsEnabled(IEnumerable<UUID> itemIds);
 
         bool PostScriptEvent(UUID itemID, string name, Object[] args);
+
+        /// <summary>
+        /// An event that reached a script in the region its object left, forwarded here: <paramref name="serializedEvent"/> is the engine's own serialization of the posted event (the
+        /// region left's engine wrote it). The engine checks it and posts it to the script, or defers it until the script is loaded. False when it is not an event this engine takes.
+        /// </summary>
+        bool PostForwardedScriptEvent(UUID itemID, byte[] serializedEvent);
         bool PostObjectEvent(uint localId, string name, Object[] args);
+
+        /// <summary>
+        /// Posts a <c>game_control</c> event to one script (ADR scripting/0009): the engine builds the event from <paramref name="post"/>, keeps the mode's snapshot with it and holds at most one pending event for
+        /// each avatar and script. The default does nothing: an engine of another kind has no such event. False when the script is not there to take it.
+        /// </summary>
+        bool PostGameControl(UUID itemID, GameControlPost post) { return false; }
+
+        /// <summary>
+        /// Posts an <c>on_damage</c> or <c>final_damage</c> event to every script of a prim (ADR scripting/0010 point 7): the engine builds the event from <paramref name="post"/> and, for each script, calls
+        /// <see cref="DamagePost.Ended"/> once when the event finished, was dropped or the script stopped. Returns the number of scripts the event was posted to (the number of reports to wait for); the
+        /// default posts to nobody: an engine of another kind has no such event.
+        /// </summary>
+        int PostDamageEvent(uint localId, DamagePost post) { return 0; }
 
         void DisableScriptTraces();
 
         byte[] GetBinaryStateSnapshot(UUID uUID, StopScriptReason stopScriptReason);
+
+        /// <summary>
+        /// Starts again the scripts that a state snapshot with <see cref="StopScriptReason.Derez"/> stopped, for an object that was to be taken into an inventory and was put back because its copy could not be
+        /// stored. A script that was not stopped that way is left as it is.
+        /// </summary>
+        void ResumeAfterDerezStop(IEnumerable<UUID> itemIds);
         Dictionary<UUID, byte[]> GetBytecodeForAssets(IEnumerable<UUID> assetIds);
     }
 }

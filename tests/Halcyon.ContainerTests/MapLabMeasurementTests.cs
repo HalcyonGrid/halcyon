@@ -11,7 +11,7 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The numbers the map lab's README asks for (handoff brief 107, decision 2 and stage 3): how long the whole seeded grid takes to be ready (<c>up --wait</c> from nothing, images already built),
+    /// The numbers the map lab's README asks for: how long the whole seeded grid takes to be ready (<c>up --wait</c> from nothing, images already built),
     /// how much memory each region container holds when the grid has been idle for two minutes, and what the two taken-down regions free. It brings up its own grid (project <c>halcyon-maplab-measure-ID</c>, the
     /// ports of the Compose test grid, so no grid of yours may be up), writes a table to the test output and to <c>artifacts/maplab-measurements.txt</c>, and always takes the grid down with its volumes.
     ///
@@ -161,7 +161,7 @@ namespace Halcyon.ContainerTests
                 if (line != null)
                 {
                     double kib = double.Parse(Regex.Match(line, "[0-9]+").Value, CultureInfo.InvariantCulture);
-                    return "Machine memory: " + (kib / 1024 / 1024).ToString("F1", CultureInfo.InvariantCulture) + " GiB (MemTotal); the brief's limit is a grid that does not fit a 16 GiB machine with a viewer running";
+                    return "Machine memory: " + (kib / 1024 / 1024).ToString("F1", CultureInfo.InvariantCulture) + " GiB (MemTotal); the limit is a grid that does not fit a 16 GiB machine with a viewer running";
                 }
             }
             catch (IOException)

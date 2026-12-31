@@ -1,0 +1,67 @@
+Halcyon.Framework.Communications.Messages.ForwardedGameControl
+=== Null
+written byte[0]
+read back
+ForwardedGameControl
+  Axes = null
+  Buttons = UInt32 0
+  ActionMode = UInt32 0
+  ModeAxes = null
+  ModeButtons = UInt32 0
+  Packet = UInt32 0
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+ForwardedGameControl
+  Axes = null
+  Buttons = UInt32 0
+  ActionMode = UInt32 0
+  ModeAxes = null
+  ModeButtons = UInt32 0
+  Packet = UInt32 0
+written again byte[0]
+=== Full
+written byte[24]
+0000: 08 13 08 19 10 b0 c2 1e 18 d3 cf 24 20 31 20 37 28 df 84 3d 30 82 92 43
+read back
+ForwardedGameControl
+  Axes = Int16[][2]
+    [0] = Int16 -10
+    [1] = Int16 -13
+  Buttons = UInt32 500016
+  ActionMode = UInt32 600019
+  ModeAxes = Int16[][2]
+    [0] = Int16 -25
+    [1] = Int16 -28
+  ModeButtons = UInt32 1000031
+  Packet = UInt32 1100034
+written again byte[24]
+0000: 08 13 08 19 10 b0 c2 1e 18 d3 cf 24 20 31 20 37 28 df 84 3d 30 82 92 43
+=== an empty message
+read
+ForwardedGameControl
+  Axes = null
+  Buttons = UInt32 0
+  ActionMode = UInt32 0
+  ModeAxes = null
+  ModeButtons = UInt32 0
+  Packet = UInt32 0
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+ForwardedGameControl
+  Axes = Int16[][2]
+    [0] = Int16 -10
+    [1] = Int16 -13
+  Buttons = UInt32 500016
+  ActionMode = UInt32 600019
+  ModeAxes = Int16[][2]
+    [0] = Int16 -25
+    [1] = Int16 -28
+  ModeButtons = UInt32 1000031
+  Packet = UInt32 1100034
+written byte[24]
+0000: 08 13 08 19 10 b0 c2 1e 18 d3 cf 24 20 31 20 37 28 df 84 3d 30 82 92 43
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

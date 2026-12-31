@@ -1,0 +1,9 @@
+method: "presence_update"
+params: 1
+Hashtable[3]
+  "agent_id":
+    String "11111111-2222-4333-8444-555555555555"
+  "online":
+    System.Boolean True
+  "session_id":
+    String "01234567-89ab-4cde-8f01-23456789abcd"

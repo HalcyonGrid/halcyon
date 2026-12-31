@@ -4,7 +4,7 @@ namespace Halcyon.Framework
 {
     /// <summary>
     /// A write the inventory store did not complete: the transaction did not commit, after the deadlock reruns were used up
-    /// (handoff brief 36, docs/inventory/write-failures.md). It is not a refusal (a rule, an owner check, a missing row), and it is
+    /// (docs/inventory/write-failures.md). It is not a refusal (a rule, an owner check, a missing row), and it is
     /// told from a failed <em>read</em> (also a plain <see cref="InventoryStorageException"/>, such as "no root") so that the one
     /// 503 "The inventory store did not complete the change." is only ever the answer to a write.
     /// The message is fixed and nothing is attached: no inner exception, no error details, no SQL, no name, no id.

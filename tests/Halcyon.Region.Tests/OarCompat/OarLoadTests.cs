@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.OarCompat
 {
     /// <summary>
-    /// Brief 86 items 2 and 5: an OpenSim archive and a Halcyon 0.9 archive loaded into an in-process scene through <see cref="ArchiveReadRequest"/> (by way of <see cref="ArchiverModule.LoadArchive"/>),
+    /// An OpenSim archive and a Halcyon 0.9 archive loaded into an in-process scene through <see cref="ArchiveReadRequest"/> (by way of <see cref="ArchiverModule.LoadArchive"/>),
     /// the way the archiver tests do it. Report only. Explicit: the archives are outside the repository (<see cref="OarTestData.Variable"/>).
     /// </summary>
     [TestFixture]

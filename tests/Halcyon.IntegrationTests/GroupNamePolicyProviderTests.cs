@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The look-alike policy of group names (handoff brief 62, part B item 4) in the groups provider against the real MySQL: a group's name is unique by skeleton among the groups (not among accounts or
+    /// The look-alike policy of group names in the groups provider against the real MySQL: a group's name is unique by skeleton among the groups (not among accounts or
     /// regions), a reserved pattern stops a family of names, the claim is released when the group could not be made, the setting chooses off, warn or refuse, and a refusal says nothing of which rule it was.
     /// </summary>
     [TestFixture]

@@ -37,7 +37,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// <summary>
     /// The UDP CopyInventoryItem packet names the agent to copy from (OldAgentID). A viewer may copy from the library
     /// and from itself, never from another agent: item IDs are not secret (a worn attachment's goes to every viewer
-    /// that sees it) and the copy ignored Transfer (handoff brief 29).
+    /// that sees it) and the copy ignored Transfer.
     /// </summary>
     [TestFixture]
     public class CrossAgentInventoryCopyTests

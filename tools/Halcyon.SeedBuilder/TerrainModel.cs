@@ -3,7 +3,7 @@ using System;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The land of the two test regions, as one height field over the two of them side by side (columns 0 and 1; the second region's west edge is the first one's east edge), so that the heights match
+    /// The land of the two test regions, as one height field over the two of them side by side (columns 0 and 1; the second region's west edge is the first one's east edge; the field goes on in every direction, for the regions the crossing harness puts beside region A), so that the heights match
     /// along the seam by construction: A's heights at x = 255 and B's at x = 0 are one metre apart on the same smooth surface. Land is 25 m, water is 20 m (the region's default water height, so the
     /// archive carries no region settings). Every feature is a raised-cosine bump with a finite radius, so that the ground is exactly 25 m wherever no feature reaches: the build area of region A,
     /// and the places the stations stand on, are flat.
@@ -30,7 +30,7 @@ namespace Halcyon.SeedBuilder
         public const double FieldMinX = 104, FieldMaxX = 204, FieldMinY = 104, FieldMaxY = 156;
 
         /// <summary>
-        /// The trench under the border path at the seam (brief 58): a rectangular dig in global metres, centred on the border (x = 256) and on the path (y = 128), with a flat floor
+        /// The trench under the border path at the seam: a rectangular dig in global metres, centred on the border (x = 256) and on the path (y = 128), with a flat floor
         /// <see cref="TrenchDepth"/> below the land: floor x 248 to 264 (8 m each side of the border) and y 118 to 138 (10 m each side of the path). The north, south and east edges are softened over
         /// <see cref="TrenchRim"/> m (a raised cosine: steep, on purpose, so that a fallen avatar sees a wall); the west end is a walk-out ramp <see cref="TrenchRamp"/> m long (a smoothstep, at most 0.4 m of
         /// rise for each metre). The floor is at 20 m, the region's water height. The dig is one function of the global x, so that the seam still matches by construction.
@@ -82,33 +82,44 @@ namespace Halcyon.SeedBuilder
             new Feature(460, 200, 40, 10),
         };
 
-        /// <summary>The height, in metres, of the ground at (<paramref name="x"/>, <paramref name="y"/>) of the region in <paramref name="column"/> (0 is region A, 1 is region B).</summary>
+        /// <summary>The height, in metres, of the ground at (<paramref name="x"/>, <paramref name="y"/>) of the region in <paramref name="column"/> (0 is region A, 1 is region B) of the row of region A and B.</summary>
         public static double HeightAt(int column, double x, double y)
         {
+            return HeightAt(column, 0, x, y);
+        }
+
+        /// <summary>
+        /// The height of the ground at (<paramref name="x"/>, <paramref name="y"/>) of the region in <paramref name="column"/> and <paramref name="row"/> of the one height field (column 0 row 0 is region A, column 1 is region B, column -1 is the region west of A, row 1 the one
+        /// north of it and row -1 the one south: the earlier neighbours of the crossing harness). The field is defined everywhere, so the ground of a region beside A is continuous with A's at the shared edge by construction, and the features
+        /// that reach A's edges (the beach at the south-west corner, the hill in the north-west) go on into the neighbour.
+        /// </summary>
+        public static double HeightAt(int column, int row, double x, double y)
+        {
             // The walk field is level by construction: no feature of the land is allowed to reach it, whatever the features become.
-            if (column == 1 && x >= FieldMinX && x <= FieldMaxX && y >= FieldMinY && y <= FieldMaxY)
+            if (column == 1 && row == 0 && x >= FieldMinX && x <= FieldMaxX && y >= FieldMinY && y <= FieldMaxY)
                 return Land;
 
             double gx = column * (double)Size + x;
+            double gy = row * (double)Size + y;
             double height = Land;
             foreach (Feature feature in Features)
             {
                 double dx = gx - feature.X;
-                double dy = y - feature.Y;
+                double dy = gy - feature.Y;
                 double distance = Math.Sqrt(dx * dx + dy * dy);
                 if (distance < feature.Radius)
                     height += feature.Height * 0.5 * (1.0 + Math.Cos(Math.PI * distance / feature.Radius));
             }
-            return height - TrenchDepth * TrenchShare(gx, y);
+            return height - TrenchDepth * TrenchShare(gx, gy);
         }
 
         /// <summary>The height field of a region, <c>[x, y]</c> with x to the east and y to the north, one value per metre.</summary>
-        public static float[,] Heights(int column)
+        public static float[,] Heights(int column, int row = 0)
         {
             float[,] heights = new float[Size, Size];
             for (int x = 0; x < Size; x++)
                 for (int y = 0; y < Size; y++)
-                    heights[x, y] = (float)HeightAt(column, x, y);
+                    heights[x, y] = (float)HeightAt(column, row, x, y);
             return heights;
         }
 

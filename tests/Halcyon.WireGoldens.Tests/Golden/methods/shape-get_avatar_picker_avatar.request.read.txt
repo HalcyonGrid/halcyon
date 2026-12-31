@@ -1,0 +1,7 @@
+method: "get_avatar_picker_avatar"
+params: 1
+Hashtable[2]
+  "avquery":
+    String "Tes"
+  "queryid":
+    String "01234567-89ab-4cde-8f01-23456789abcd"

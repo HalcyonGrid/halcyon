@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Halcyon.OfflineMessages
 {
     /// <summary>
-    /// The offline message service on <see cref="ServiceProgram"/> (brief 37, ADR offline-messages/0001). Scaling position: <b>shared-state</b> (MySQL,
+    /// The offline message service on <see cref="ServiceProgram"/> (ADR offline-messages/0001). Scaling position: <b>shared-state</b> (MySQL,
     /// the grid's core database): any copy answers any call and the state is the rows of <c>offlines</c> and <c>offlinesenderrate</c>; there is no cache and
     /// no per-agent state in memory, a claim is one atomic <c>UPDATE</c> so two copies never hand one row to two regions, the expiry purge is idempotent and
     /// runs on every copy, and every comparison of time is the database's clock (ADR 0032, AGENTS.md rule 13). The routes are <c>store</c>, <c>claim</c>,

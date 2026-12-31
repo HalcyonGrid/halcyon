@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Who may change a face's PBR material, asked of the region's real permissions module (handoff brief 17 stage d, ADR 0042 point 5): the request goes through <c>CanEditObject</c> with the modify right, as a
+    /// Who may change a face's PBR material, asked of the region's real permissions module (ADR 0042 point 5): the request goes through <c>CanEditObject</c> with the modify right, as a
     /// texture edit does (<c>SceneGraph.UpdatePrimTexture</c>), so the answer is the module's: the owner who may modify, a friend who was given edit, a god where the grid has them, an attachment's wearer, and
     /// nobody else. (<see cref="ModifyMaterialParamsTests"/> replaces the permission handler with a lambda; these load the module the simulator loads.)
     /// </summary>

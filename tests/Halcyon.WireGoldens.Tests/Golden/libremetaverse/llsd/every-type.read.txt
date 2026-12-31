@@ -1,0 +1,1297 @@
+--- xml, the whole tree
+OSDMap[39]
+  [0] = KeyValuePair`2
+      Key = "undef"
+      Value = OSD
+  [1] = KeyValuePair`2
+      Key = "true"
+      Value = OSDBoolean
+  [2] = KeyValuePair`2
+      Key = "false"
+      Value = OSDBoolean
+  [3] = KeyValuePair`2
+      Key = "integer zero"
+      Value = OSDInteger
+  [4] = KeyValuePair`2
+      Key = "integer"
+      Value = OSDInteger
+  [5] = KeyValuePair`2
+      Key = "integer max"
+      Value = OSDInteger
+  [6] = KeyValuePair`2
+      Key = "uinteger"
+      Value = OSDBinary
+  [7] = KeyValuePair`2
+      Key = "long"
+      Value = OSDBinary
+  [8] = KeyValuePair`2
+      Key = "ulong"
+      Value = OSDBinary
+  [9] = KeyValuePair`2
+      Key = "real zero"
+      Value = OSDReal
+  [10] = KeyValuePair`2
+      Key = "real"
+      Value = OSDReal
+  [11] = KeyValuePair`2
+      Key = "real small"
+      Value = OSDReal
+  [12] = KeyValuePair`2
+      Key = "real big"
+      Value = OSDReal
+  [13] = KeyValuePair`2
+      Key = "real nan"
+      Value = OSDReal
+  [14] = KeyValuePair`2
+      Key = "real inf"
+      Value = OSDReal
+  [15] = KeyValuePair`2
+      Key = "real negative zero"
+      Value = OSDReal
+  [16] = KeyValuePair`2
+      Key = "float"
+      Value = OSDReal
+  [17] = KeyValuePair`2
+      Key = "string"
+      Value = OSDString
+  [18] = KeyValuePair`2
+      Key = "string empty"
+      Value = OSDString
+  [19] = KeyValuePair`2
+      Key = "string special"
+      Value = OSDString
+  [20] = KeyValuePair`2
+      Key = "string unicode"
+      Value = OSDString
+  [21] = KeyValuePair`2
+      Key = "string control"
+      Value = OSDString
+  [22] = KeyValuePair`2
+      Key = "uuid"
+      Value = OSDUUID
+  [23] = KeyValuePair`2
+      Key = "uuid zero"
+      Value = OSDUUID
+  [24] = KeyValuePair`2
+      Key = "date"
+      Value = OSDDate
+  [25] = KeyValuePair`2
+      Key = "date epoch"
+      Value = OSDDate
+  [26] = KeyValuePair`2
+      Key = "uri"
+      Value = OSDUri
+  [27] = KeyValuePair`2
+      Key = "binary"
+      Value = OSDBinary
+  [28] = KeyValuePair`2
+      Key = "binary empty"
+      Value = OSDBinary
+  [29] = KeyValuePair`2
+      Key = "vector3"
+      Value = OSDArray[3]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+  [30] = KeyValuePair`2
+      Key = "vector4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [31] = KeyValuePair`2
+      Key = "quaternion"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [32] = KeyValuePair`2
+      Key = "color4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [33] = KeyValuePair`2
+      Key = "implicit uint"
+      Value = OSDInteger
+  [34] = KeyValuePair`2
+      Key = "implicit float"
+      Value = OSDReal
+  [35] = KeyValuePair`2
+      Key = "array empty"
+      Value = OSDArray[0]
+  [36] = KeyValuePair`2
+      Key = "map empty"
+      Value = OSDMap[0]
+  [37] = KeyValuePair`2
+      Key = "array"
+      Value = OSDArray[3]
+        [0] = OSDInteger
+        [1] = OSDArray[2]
+            [0] = OSDString
+            [1] = OSDMap[1]
+                [0] = KeyValuePair`2
+                    Key = "k"
+                    Value = OSDBoolean
+        [2] = OSD
+  [38] = KeyValuePair`2
+      Key = "key with <special> & "chars""
+      Value = OSDString
+--- xml, array
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array"
+      Value = OSDArray[3]
+        [0] = OSDInteger
+        [1] = OSDArray[2]
+            [0] = OSDString
+            [1] = OSDMap[1]
+                [0] = KeyValuePair`2
+                    Key = "k"
+                    Value = OSDBoolean
+        [2] = OSD
+--- xml, array empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array empty"
+      Value = OSDArray[0]
+--- xml, binary
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary"
+      Value = OSDBinary
+--- xml, binary empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary empty"
+      Value = OSDBinary
+--- xml, color4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "color4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- xml, date
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date"
+      Value = OSDDate
+--- xml, date epoch
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date epoch"
+      Value = OSDDate
+--- xml, false
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "false"
+      Value = OSDBoolean
+--- xml, float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "float"
+      Value = OSDReal
+--- xml, implicit float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit float"
+      Value = OSDReal
+--- xml, implicit uint
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit uint"
+      Value = OSDInteger
+--- xml, integer
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer"
+      Value = OSDInteger
+--- xml, integer max
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer max"
+      Value = OSDInteger
+--- xml, integer zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer zero"
+      Value = OSDInteger
+--- xml, key with <special> & "chars"
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "key with <special> & "chars""
+      Value = OSDString
+--- xml, long
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "long"
+      Value = OSDBinary
+--- xml, map empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "map empty"
+      Value = OSDMap[0]
+--- xml, quaternion
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "quaternion"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- xml, real
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real"
+      Value = OSDReal
+--- xml, real big
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real big"
+      Value = OSDReal
+--- xml, real inf
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real inf"
+      Value = OSDReal
+--- xml, real nan
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real nan"
+      Value = OSDReal
+--- xml, real negative zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real negative zero"
+      Value = OSDReal
+--- xml, real small
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real small"
+      Value = OSDReal
+--- xml, real zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real zero"
+      Value = OSDReal
+--- xml, string
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string"
+      Value = OSDString
+--- xml, string control
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string control"
+      Value = OSDString
+--- xml, string empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string empty"
+      Value = OSDString
+--- xml, string special
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string special"
+      Value = OSDString
+--- xml, string unicode
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string unicode"
+      Value = OSDString
+--- xml, true
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "true"
+      Value = OSDBoolean
+--- xml, uinteger
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uinteger"
+      Value = OSDBinary
+--- xml, ulong
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "ulong"
+      Value = OSDBinary
+--- xml, undef
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "undef"
+      Value = OSD
+--- xml, uri
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uri"
+      Value = OSDUri
+--- xml, uuid
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uuid"
+      Value = OSDUUID
+--- xml, uuid zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uuid zero"
+      Value = OSDUUID
+--- xml, vector3
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector3"
+      Value = OSDArray[3]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+--- xml, vector4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- notation, the whole tree
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+--- notation, array
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array"
+      Value = OSDArray[3]
+        [0] = OSDInteger
+        [1] = OSDArray[2]
+            [0] = OSDString
+            [1] = OSDMap[1]
+                [0] = KeyValuePair`2
+                    Key = "k"
+                    Value = OSDBoolean
+        [2] = OSD
+--- notation, array empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array empty"
+      Value = OSDArray[0]
+--- notation, binary
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary"
+      Value = OSDBinary
+--- notation, binary empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary empty"
+      Value = OSDBinary
+--- notation, color4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "color4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- notation, date
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date"
+      Value = OSDDate
+--- notation, date epoch
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date epoch"
+      Value = OSDDate
+--- notation, false
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "false"
+      Value = OSDBoolean
+--- notation, float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "float"
+      Value = OSDReal
+--- notation, implicit float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit float"
+      Value = OSDReal
+--- notation, implicit uint
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit uint"
+      Value = OSDInteger
+--- notation, integer
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer"
+      Value = OSDInteger
+--- notation, integer max
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer max"
+      Value = OSDInteger
+--- notation, integer zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer zero"
+      Value = OSDInteger
+--- notation, key with <special> & "chars"
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "key with <special> & "chars""
+      Value = OSDString
+--- notation, long
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "long"
+      Value = OSDBinary
+--- notation, map empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "map empty"
+      Value = OSDMap[0]
+--- notation, quaternion
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "quaternion"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- notation, real
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real"
+      Value = OSDReal
+--- notation, real big
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real big"
+      Value = OSDReal
+--- notation, real inf
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+--- notation, real nan
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+--- notation, real negative zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real negative zero"
+      Value = OSDReal
+--- notation, real small
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real small"
+      Value = OSDReal
+--- notation, real zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real zero"
+      Value = OSDReal
+--- notation, string
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string"
+      Value = OSDString
+--- notation, string control
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string control"
+      Value = OSDString
+--- notation, string empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string empty"
+      Value = OSDString
+--- notation, string special
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string special"
+      Value = OSDString
+--- notation, string unicode
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string unicode"
+      Value = OSDString
+--- notation, true
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "true"
+      Value = OSDBoolean
+--- notation, uinteger
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uinteger"
+      Value = OSDBinary
+--- notation, ulong
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "ulong"
+      Value = OSDBinary
+--- notation, undef
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "undef"
+      Value = OSD
+--- notation, uri
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uri"
+      Value = OSDUri
+--- notation, uuid
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uuid"
+      Value = OSDUUID
+--- notation, uuid zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uuid zero"
+      Value = OSDUUID
+--- notation, vector3
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector3"
+      Value = OSDArray[3]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+--- notation, vector4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- json, the whole tree
+EXCEPTION System.ArgumentException
+--- json, array
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array"
+      Value = OSDArray[3]
+        [0] = OSDInteger
+        [1] = OSDArray[2]
+            [0] = OSDString
+            [1] = OSDMap[1]
+                [0] = KeyValuePair`2
+                    Key = "k"
+                    Value = OSDBoolean
+        [2] = OSD
+--- json, array empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array empty"
+      Value = OSDArray[0]
+--- json, binary
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary"
+      Value = OSDArray[6]
+        [0] = OSDInteger
+        [1] = OSDInteger
+        [2] = OSDInteger
+        [3] = OSDInteger
+        [4] = OSDInteger
+        [5] = OSDInteger
+--- json, binary empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary empty"
+      Value = OSDArray[0]
+--- json, color4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "color4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDInteger
+--- json, date
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date"
+      Value = OSDString
+--- json, date epoch
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date epoch"
+      Value = OSDString
+--- json, false
+OSDMap[0]
+--- json, float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "float"
+      Value = OSDReal
+--- json, implicit float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit float"
+      Value = OSDReal
+--- json, implicit uint
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit uint"
+      Value = OSDInteger
+--- json, integer
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer"
+      Value = OSDInteger
+--- json, integer max
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer max"
+      Value = OSDInteger
+--- json, integer zero
+OSDMap[0]
+--- json, key with <special> & "chars"
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "key with <special> & "chars""
+      Value = OSDString
+--- json, long
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "long"
+      Value = OSDArray[8]
+        [0] = OSDInteger
+        [1] = OSDInteger
+        [2] = OSDInteger
+        [3] = OSDInteger
+        [4] = OSDInteger
+        [5] = OSDInteger
+        [6] = OSDInteger
+        [7] = OSDInteger
+--- json, map empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "map empty"
+      Value = OSDMap[0]
+--- json, quaternion
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "quaternion"
+      Value = OSDArray[4]
+        [0] = OSD
+        [1] = OSD
+        [2] = OSDReal
+        [3] = OSDReal
+--- json, real
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real"
+      Value = OSDReal
+--- json, real big
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real big"
+      Value = OSDReal
+--- json, real inf
+EXCEPTION System.ArgumentException
+--- json, real nan
+EXCEPTION System.ArgumentException
+--- json, real negative zero
+OSDMap[0]
+--- json, real small
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real small"
+      Value = OSDReal
+--- json, real zero
+OSDMap[0]
+--- json, string
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string"
+      Value = OSDString
+--- json, string control
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string control"
+      Value = OSDString
+--- json, string empty
+OSDMap[0]
+--- json, string special
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string special"
+      Value = OSDString
+--- json, string unicode
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string unicode"
+      Value = OSDString
+--- json, true
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "true"
+      Value = OSDBoolean
+--- json, uinteger
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uinteger"
+      Value = OSDArray[4]
+        [0] = OSDInteger
+        [1] = OSDInteger
+        [2] = OSDInteger
+        [3] = OSDInteger
+--- json, ulong
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "ulong"
+      Value = OSDArray[8]
+        [0] = OSDInteger
+        [1] = OSDInteger
+        [2] = OSDInteger
+        [3] = OSDInteger
+        [4] = OSDInteger
+        [5] = OSDInteger
+        [6] = OSDInteger
+        [7] = OSDInteger
+--- json, undef
+OSDMap[0]
+--- json, uri
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uri"
+      Value = OSDString
+--- json, uuid
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uuid"
+      Value = OSDString
+--- json, uuid zero
+OSDMap[0]
+--- json, vector3
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector3"
+      Value = OSDArray[3]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDInteger
+--- json, vector4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector4"
+      Value = OSDArray[4]
+        [0] = OSDInteger
+        [1] = OSDInteger
+        [2] = OSDInteger
+        [3] = OSDInteger
+--- binary, the whole tree
+OSDMap[39]
+  [0] = KeyValuePair`2
+      Key = "undef"
+      Value = OSD
+  [1] = KeyValuePair`2
+      Key = "true"
+      Value = OSDBoolean
+  [2] = KeyValuePair`2
+      Key = "false"
+      Value = OSDBoolean
+  [3] = KeyValuePair`2
+      Key = "integer zero"
+      Value = OSDInteger
+  [4] = KeyValuePair`2
+      Key = "integer"
+      Value = OSDInteger
+  [5] = KeyValuePair`2
+      Key = "integer max"
+      Value = OSDInteger
+  [6] = KeyValuePair`2
+      Key = "uinteger"
+      Value = OSDBinary
+  [7] = KeyValuePair`2
+      Key = "long"
+      Value = OSDBinary
+  [8] = KeyValuePair`2
+      Key = "ulong"
+      Value = OSDBinary
+  [9] = KeyValuePair`2
+      Key = "real zero"
+      Value = OSDReal
+  [10] = KeyValuePair`2
+      Key = "real"
+      Value = OSDReal
+  [11] = KeyValuePair`2
+      Key = "real small"
+      Value = OSDReal
+  [12] = KeyValuePair`2
+      Key = "real big"
+      Value = OSDReal
+  [13] = KeyValuePair`2
+      Key = "real nan"
+      Value = OSDReal
+  [14] = KeyValuePair`2
+      Key = "real inf"
+      Value = OSDReal
+  [15] = KeyValuePair`2
+      Key = "real negative zero"
+      Value = OSDReal
+  [16] = KeyValuePair`2
+      Key = "float"
+      Value = OSDReal
+  [17] = KeyValuePair`2
+      Key = "string"
+      Value = OSDString
+  [18] = KeyValuePair`2
+      Key = "string empty"
+      Value = OSDString
+  [19] = KeyValuePair`2
+      Key = "string special"
+      Value = OSDString
+  [20] = KeyValuePair`2
+      Key = "string unicode"
+      Value = OSDString
+  [21] = KeyValuePair`2
+      Key = "string control"
+      Value = OSDString
+  [22] = KeyValuePair`2
+      Key = "uuid"
+      Value = OSDUUID
+  [23] = KeyValuePair`2
+      Key = "uuid zero"
+      Value = OSDUUID
+  [24] = KeyValuePair`2
+      Key = "date"
+      Value = OSDDate
+  [25] = KeyValuePair`2
+      Key = "date epoch"
+      Value = OSDDate
+  [26] = KeyValuePair`2
+      Key = "uri"
+      Value = OSDUri
+  [27] = KeyValuePair`2
+      Key = "binary"
+      Value = OSDBinary
+  [28] = KeyValuePair`2
+      Key = "binary empty"
+      Value = OSDBinary
+  [29] = KeyValuePair`2
+      Key = "vector3"
+      Value = OSDArray[3]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+  [30] = KeyValuePair`2
+      Key = "vector4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [31] = KeyValuePair`2
+      Key = "quaternion"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [32] = KeyValuePair`2
+      Key = "color4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [33] = KeyValuePair`2
+      Key = "implicit uint"
+      Value = OSDInteger
+  [34] = KeyValuePair`2
+      Key = "implicit float"
+      Value = OSDReal
+  [35] = KeyValuePair`2
+      Key = "array empty"
+      Value = OSDArray[0]
+  [36] = KeyValuePair`2
+      Key = "map empty"
+      Value = OSDMap[0]
+  [37] = KeyValuePair`2
+      Key = "array"
+      Value = OSDArray[3]
+        [0] = OSDInteger
+        [1] = OSDArray[2]
+            [0] = OSDString
+            [1] = OSDMap[1]
+                [0] = KeyValuePair`2
+                    Key = "k"
+                    Value = OSDBoolean
+        [2] = OSD
+  [38] = KeyValuePair`2
+      Key = "key with <special> & "chars""
+      Value = OSDString
+--- by the format sniffer, xml
+OSDMap[39]
+  [0] = KeyValuePair`2
+      Key = "undef"
+      Value = OSD
+  [1] = KeyValuePair`2
+      Key = "true"
+      Value = OSDBoolean
+  [2] = KeyValuePair`2
+      Key = "false"
+      Value = OSDBoolean
+  [3] = KeyValuePair`2
+      Key = "integer zero"
+      Value = OSDInteger
+  [4] = KeyValuePair`2
+      Key = "integer"
+      Value = OSDInteger
+  [5] = KeyValuePair`2
+      Key = "integer max"
+      Value = OSDInteger
+  [6] = KeyValuePair`2
+      Key = "uinteger"
+      Value = OSDBinary
+  [7] = KeyValuePair`2
+      Key = "long"
+      Value = OSDBinary
+  [8] = KeyValuePair`2
+      Key = "ulong"
+      Value = OSDBinary
+  [9] = KeyValuePair`2
+      Key = "real zero"
+      Value = OSDReal
+  [10] = KeyValuePair`2
+      Key = "real"
+      Value = OSDReal
+  [11] = KeyValuePair`2
+      Key = "real small"
+      Value = OSDReal
+  [12] = KeyValuePair`2
+      Key = "real big"
+      Value = OSDReal
+  [13] = KeyValuePair`2
+      Key = "real nan"
+      Value = OSDReal
+  [14] = KeyValuePair`2
+      Key = "real inf"
+      Value = OSDReal
+  [15] = KeyValuePair`2
+      Key = "real negative zero"
+      Value = OSDReal
+  [16] = KeyValuePair`2
+      Key = "float"
+      Value = OSDReal
+  [17] = KeyValuePair`2
+      Key = "string"
+      Value = OSDString
+  [18] = KeyValuePair`2
+      Key = "string empty"
+      Value = OSDString
+  [19] = KeyValuePair`2
+      Key = "string special"
+      Value = OSDString
+  [20] = KeyValuePair`2
+      Key = "string unicode"
+      Value = OSDString
+  [21] = KeyValuePair`2
+      Key = "string control"
+      Value = OSDString
+  [22] = KeyValuePair`2
+      Key = "uuid"
+      Value = OSDUUID
+  [23] = KeyValuePair`2
+      Key = "uuid zero"
+      Value = OSDUUID
+  [24] = KeyValuePair`2
+      Key = "date"
+      Value = OSDDate
+  [25] = KeyValuePair`2
+      Key = "date epoch"
+      Value = OSDDate
+  [26] = KeyValuePair`2
+      Key = "uri"
+      Value = OSDUri
+  [27] = KeyValuePair`2
+      Key = "binary"
+      Value = OSDBinary
+  [28] = KeyValuePair`2
+      Key = "binary empty"
+      Value = OSDBinary
+  [29] = KeyValuePair`2
+      Key = "vector3"
+      Value = OSDArray[3]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+  [30] = KeyValuePair`2
+      Key = "vector4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [31] = KeyValuePair`2
+      Key = "quaternion"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [32] = KeyValuePair`2
+      Key = "color4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+  [33] = KeyValuePair`2
+      Key = "implicit uint"
+      Value = OSDInteger
+  [34] = KeyValuePair`2
+      Key = "implicit float"
+      Value = OSDReal
+  [35] = KeyValuePair`2
+      Key = "array empty"
+      Value = OSDArray[0]
+  [36] = KeyValuePair`2
+      Key = "map empty"
+      Value = OSDMap[0]
+  [37] = KeyValuePair`2
+      Key = "array"
+      Value = OSDArray[3]
+        [0] = OSDInteger
+        [1] = OSDArray[2]
+            [0] = OSDString
+            [1] = OSDMap[1]
+                [0] = KeyValuePair`2
+                    Key = "k"
+                    Value = OSDBoolean
+        [2] = OSD
+  [38] = KeyValuePair`2
+      Key = "key with <special> & "chars""
+      Value = OSDString
+--- by the format sniffer, binary
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+--- binary, array
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array"
+      Value = OSDArray[3]
+        [0] = OSDInteger
+        [1] = OSDArray[2]
+            [0] = OSDString
+            [1] = OSDMap[1]
+                [0] = KeyValuePair`2
+                    Key = "k"
+                    Value = OSDBoolean
+        [2] = OSD
+--- binary, array empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "array empty"
+      Value = OSDArray[0]
+--- binary, binary
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary"
+      Value = OSDBinary
+--- binary, binary empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "binary empty"
+      Value = OSDBinary
+--- binary, color4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "color4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- binary, date
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date"
+      Value = OSDDate
+--- binary, date epoch
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "date epoch"
+      Value = OSDDate
+--- binary, false
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "false"
+      Value = OSDBoolean
+--- binary, float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "float"
+      Value = OSDReal
+--- binary, implicit float
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit float"
+      Value = OSDReal
+--- binary, implicit uint
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "implicit uint"
+      Value = OSDInteger
+--- binary, integer
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer"
+      Value = OSDInteger
+--- binary, integer max
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer max"
+      Value = OSDInteger
+--- binary, integer zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "integer zero"
+      Value = OSDInteger
+--- binary, key with <special> & "chars"
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "key with <special> & "chars""
+      Value = OSDString
+--- binary, long
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "long"
+      Value = OSDBinary
+--- binary, map empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "map empty"
+      Value = OSDMap[0]
+--- binary, quaternion
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "quaternion"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal
+--- binary, real
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real"
+      Value = OSDReal
+--- binary, real big
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real big"
+      Value = OSDReal
+--- binary, real inf
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real inf"
+      Value = OSDReal
+--- binary, real nan
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real nan"
+      Value = OSDReal
+--- binary, real negative zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real negative zero"
+      Value = OSDReal
+--- binary, real small
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real small"
+      Value = OSDReal
+--- binary, real zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "real zero"
+      Value = OSDReal
+--- binary, string
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string"
+      Value = OSDString
+--- binary, string control
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string control"
+      Value = OSDString
+--- binary, string empty
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string empty"
+      Value = OSDString
+--- binary, string special
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string special"
+      Value = OSDString
+--- binary, string unicode
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "string unicode"
+      Value = OSDString
+--- binary, true
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "true"
+      Value = OSDBoolean
+--- binary, uinteger
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uinteger"
+      Value = OSDBinary
+--- binary, ulong
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "ulong"
+      Value = OSDBinary
+--- binary, undef
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "undef"
+      Value = OSD
+--- binary, uri
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uri"
+      Value = OSDUri
+--- binary, uuid
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uuid"
+      Value = OSDUUID
+--- binary, uuid zero
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "uuid zero"
+      Value = OSDUUID
+--- binary, vector3
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector3"
+      Value = OSDArray[3]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+--- binary, vector4
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "vector4"
+      Value = OSDArray[4]
+        [0] = OSDReal
+        [1] = OSDReal
+        [2] = OSDReal
+        [3] = OSDReal

@@ -1,0 +1,138 @@
+Halcyon.Framework.RenderMaterial
+=== Null
+written byte[0]
+read back
+RenderMaterial
+  SerializableNormalID = Guid 00000000-0000-0000-0000-000000000000
+  NormalOffsetX = float 0
+  NormalOffsetY = float 0
+  NormalRepeatX = float 0
+  NormalRepeatY = float 0
+  NormalRotation = float 0
+  SerializableSpecularID = Guid 00000000-0000-0000-0000-000000000000
+  SpecularOffsetX = float 0
+  SpecularOffsetY = float 0
+  SpecularRepeatX = float 0
+  SpecularRepeatY = float 0
+  SpecularRotation = float 0
+  SpecularLightColorR = Byte 0
+  SpecularLightColorG = Byte 0
+  SpecularLightColorB = Byte 0
+  SpecularLightColorA = Byte 0
+  SpecularLightExponent = Byte 0
+  EnvironmentIntensity = Byte 0
+  DiffuseAlphaMode = Byte 0
+  AlphaMaskCutoff = Byte 0
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+RenderMaterial
+  SerializableNormalID = Guid 00000000-0000-0000-0000-000000000000
+  NormalOffsetX = float 0
+  NormalOffsetY = float 0
+  NormalRepeatX = float 0
+  NormalRepeatY = float 0
+  NormalRotation = float 0
+  SerializableSpecularID = Guid 00000000-0000-0000-0000-000000000000
+  SpecularOffsetX = float 0
+  SpecularOffsetY = float 0
+  SpecularRepeatX = float 0
+  SpecularRepeatY = float 0
+  SpecularRotation = float 0
+  SpecularLightColorR = Byte 0
+  SpecularLightColorG = Byte 0
+  SpecularLightColorB = Byte 0
+  SpecularLightColorA = Byte 0
+  SpecularLightExponent = Byte 0
+  EnvironmentIntensity = Byte 0
+  DiffuseAlphaMode = Byte 0
+  AlphaMaskCutoff = Byte 0
+written again byte[0]
+=== Full
+written byte[111]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 15 00 00 88 40 1d 00 00 b0 40 25 00
+0020: 00 d8 40 2d 00 00 00 41 35 00 00 14 41 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+0040: 08 45 00 00 3c 41 4d 00 00 50 41 55 00 00 64 41 5d 00 00 78 41 65 00 00 86 41 68 0f 70 10 78 11
+0060: 80 01 12 88 01 13 90 01 14 98 01 15 a0 01 16
+read back
+RenderMaterial
+  SerializableNormalID = Guid 00000000-0000-4000-8000-000000000002
+  NormalOffsetX = float 4.25
+  NormalOffsetY = float 5.5
+  NormalRepeatX = float 6.75
+  NormalRepeatY = float 8
+  NormalRotation = float 9.25
+  SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000008
+  SpecularOffsetX = float 11.75
+  SpecularOffsetY = float 13
+  SpecularRepeatX = float 14.25
+  SpecularRepeatY = float 15.5
+  SpecularRotation = float 16.75
+  SpecularLightColorR = Byte 15
+  SpecularLightColorG = Byte 16
+  SpecularLightColorB = Byte 17
+  SpecularLightColorA = Byte 18
+  SpecularLightExponent = Byte 19
+  EnvironmentIntensity = Byte 20
+  DiffuseAlphaMode = Byte 21
+  AlphaMaskCutoff = Byte 22
+written again byte[111]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 15 00 00 88 40 1d 00 00 b0 40 25 00
+0020: 00 d8 40 2d 00 00 00 41 35 00 00 14 41 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+0040: 08 45 00 00 3c 41 4d 00 00 50 41 55 00 00 64 41 5d 00 00 78 41 65 00 00 86 41 68 0f 70 10 78 11
+0060: 80 01 12 88 01 13 90 01 14 98 01 15 a0 01 16
+=== an empty message
+read
+RenderMaterial
+  SerializableNormalID = Guid 00000000-0000-0000-0000-000000000000
+  NormalOffsetX = float 0
+  NormalOffsetY = float 0
+  NormalRepeatX = float 0
+  NormalRepeatY = float 0
+  NormalRotation = float 0
+  SerializableSpecularID = Guid 00000000-0000-0000-0000-000000000000
+  SpecularOffsetX = float 0
+  SpecularOffsetY = float 0
+  SpecularRepeatX = float 0
+  SpecularRepeatY = float 0
+  SpecularRotation = float 0
+  SpecularLightColorR = Byte 0
+  SpecularLightColorG = Byte 0
+  SpecularLightColorB = Byte 0
+  SpecularLightColorA = Byte 0
+  SpecularLightExponent = Byte 0
+  EnvironmentIntensity = Byte 0
+  DiffuseAlphaMode = Byte 0
+  AlphaMaskCutoff = Byte 0
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+RenderMaterial
+  SerializableNormalID = Guid 00000000-0000-4000-8000-000000000002
+  NormalOffsetX = float 4.25
+  NormalOffsetY = float 5.5
+  NormalRepeatX = float 6.75
+  NormalRepeatY = float 8
+  NormalRotation = float 9.25
+  SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000008
+  SpecularOffsetX = float 11.75
+  SpecularOffsetY = float 13
+  SpecularRepeatX = float 14.25
+  SpecularRepeatY = float 15.5
+  SpecularRotation = float 16.75
+  SpecularLightColorR = Byte 15
+  SpecularLightColorG = Byte 16
+  SpecularLightColorB = Byte 17
+  SpecularLightColorA = Byte 18
+  SpecularLightExponent = Byte 19
+  EnvironmentIntensity = Byte 20
+  DiffuseAlphaMode = Byte 21
+  AlphaMaskCutoff = Byte 22
+written byte[111]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 15 00 00 88 40 1d 00 00 b0 40 25 00
+0020: 00 d8 40 2d 00 00 00 41 35 00 00 14 41 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+0040: 08 45 00 00 3c 41 4d 00 00 50 41 55 00 00 64 41 5d 00 00 78 41 65 00 00 86 41 68 0f 70 10 78 11
+0060: 80 01 12 88 01 13 90 01 14 98 01 15 a0 01 16
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

@@ -8,7 +8,7 @@ namespace Halcyon.Configuration.Tests
     /// <summary>
     /// The layer order of ADR 0016 decision 4, built from <c>Merge</c>: defaults, then the master file, then the
     /// drop-in directory, then the main file, then the environment, then the command line; a higher layer wins
-    /// key by key. (The loader that reads the files is stage 2.)
+    /// key by key.
     /// </summary>
     [TestFixture]
     public class MergeAndLayeringTests

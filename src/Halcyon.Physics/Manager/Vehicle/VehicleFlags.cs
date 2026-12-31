@@ -49,6 +49,7 @@ namespace Halcyon.Physics.Manager.Vehicle
         MouselookSteer      = 0x080,
         MouselookBank       = 0x100,
         CameraDecoupled     = 0x200,
+        BlockInterference   = 0x400,
 
         // Inworldz extensions
         ReactToCurrents     = 0x10000,

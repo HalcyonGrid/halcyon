@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.ImBridge.Offline
 {
     /// <summary>
-    /// The two URLs a region's offline module appends to <c>OfflineMessageURL</c> (brief 41 decision 4, docs/service-host.md "Writing a self-authenticated route"):
+    /// The two URLs a region's offline module appends to <c>OfflineMessageURL</c> (docs/service-host.md "Writing a self-authenticated route"):
     /// <c>POST /offline-hook/{secret}/SaveMessage/</c> and <c>/RetrieveMessages/</c>. The module cannot send a header, so the secret is the second path segment. The host
     /// exempts the fixed prefix <c>/offline-hook/</c> from the token (declared in <see cref="ImBridgeService"/>) and each route here <b>checks the secret first</b>, with the host's
     /// constant-time comparison, <b>before it reads the body</b>, and refuses with the host's own 401 bytes; only then does it mark the connection authenticated. The secret is a

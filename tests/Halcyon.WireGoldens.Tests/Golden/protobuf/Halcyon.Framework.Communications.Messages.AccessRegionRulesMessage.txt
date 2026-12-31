@@ -1,0 +1,100 @@
+Halcyon.Framework.Communications.Messages.AccessRegionRulesMessage
+=== Null
+written byte[0]
+read back
+AccessRegionRulesMessage
+  StrictAccessControlOff = Boolean False
+  BypassPermissions = Boolean False
+  ProductAccess = Int32 0
+  PublicAccess = Boolean False
+  EstateOwner = Guid 00000000-0000-0000-0000-000000000000
+  MasterAvatar = Guid 00000000-0000-0000-0000-000000000000
+  EstateOwnerPartner = Guid 00000000-0000-0000-0000-000000000000
+  EstateManagers = null
+  EstateAccess = null
+  EstateGroups = null
+  EstateBans = null
+  Blacklist = null
+written again byte[0]
+=== Empty
+written byte[10]
+0000: 42 00 4a 00 52 00 5a 00 62 00
+read back
+AccessRegionRulesMessage
+  StrictAccessControlOff = Boolean False
+  BypassPermissions = Boolean False
+  ProductAccess = Int32 0
+  PublicAccess = Boolean False
+  EstateOwner = Guid 00000000-0000-0000-0000-000000000000
+  MasterAvatar = Guid 00000000-0000-0000-0000-000000000000
+  EstateOwnerPartner = Guid 00000000-0000-0000-0000-000000000000
+  EstateManagers = byte[0] 
+  EstateAccess = byte[0] 
+  EstateGroups = byte[0] 
+  EstateBans = byte[0] 
+  Blacklist = byte[0] 
+written again byte[10]
+0000: 42 00 4a 00 52 00 5a 00 62 00
+=== Full
+written byte[119]
+0000: 08 01 10 01 18 ab e0 ff ff ff ff ff ff ff 01 20 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0020: 00 00 00 00 06 32 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 07 3a 12 09 00 00 00 00
+0040: 00 00 00 40 11 80 00 00 00 00 00 00 08 42 06 09 28 47 66 85 a4 4a 07 0a 29 48 67 86 a5 c4 52 08
+0060: 0b 2a 49 68 87 a6 c5 e4 5a 05 0c 2b 4a 69 88 62 06 0d 2c 4b 6a 89 a8
+read back
+AccessRegionRulesMessage
+  StrictAccessControlOff = Boolean True
+  BypassPermissions = Boolean True
+  ProductAccess = Int32 -4053
+  PublicAccess = Boolean True
+  EstateOwner = Guid 00000000-0000-4000-8000-000000000006
+  MasterAvatar = Guid 00000000-0000-4000-8000-000000000007
+  EstateOwnerPartner = Guid 00000000-0000-4000-8000-000000000008
+  EstateManagers = byte[6] 0928476685a4
+  EstateAccess = byte[7] 0a29486786a5c4
+  EstateGroups = byte[8] 0b2a496887a6c5e4
+  EstateBans = byte[5] 0c2b4a6988
+  Blacklist = byte[6] 0d2c4b6a89a8
+written again byte[119]
+0000: 08 01 10 01 18 ab e0 ff ff ff ff ff ff ff 01 20 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0020: 00 00 00 00 06 32 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 07 3a 12 09 00 00 00 00
+0040: 00 00 00 40 11 80 00 00 00 00 00 00 08 42 06 09 28 47 66 85 a4 4a 07 0a 29 48 67 86 a5 c4 52 08
+0060: 0b 2a 49 68 87 a6 c5 e4 5a 05 0c 2b 4a 69 88 62 06 0d 2c 4b 6a 89 a8
+=== an empty message
+read
+AccessRegionRulesMessage
+  StrictAccessControlOff = Boolean False
+  BypassPermissions = Boolean False
+  ProductAccess = Int32 0
+  PublicAccess = Boolean False
+  EstateOwner = Guid 00000000-0000-0000-0000-000000000000
+  MasterAvatar = Guid 00000000-0000-0000-0000-000000000000
+  EstateOwnerPartner = Guid 00000000-0000-0000-0000-000000000000
+  EstateManagers = null
+  EstateAccess = null
+  EstateGroups = null
+  EstateBans = null
+  Blacklist = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+AccessRegionRulesMessage
+  StrictAccessControlOff = Boolean True
+  BypassPermissions = Boolean True
+  ProductAccess = Int32 -4053
+  PublicAccess = Boolean True
+  EstateOwner = Guid 00000000-0000-4000-8000-000000000006
+  MasterAvatar = Guid 00000000-0000-4000-8000-000000000007
+  EstateOwnerPartner = Guid 00000000-0000-4000-8000-000000000008
+  EstateManagers = byte[6] 0928476685a4
+  EstateAccess = byte[7] 0a29486786a5c4
+  EstateGroups = byte[8] 0b2a496887a6c5e4
+  EstateBans = byte[5] 0c2b4a6988
+  Blacklist = byte[6] 0d2c4b6a89a8
+written byte[119]
+0000: 08 01 10 01 18 ab e0 ff ff ff ff ff ff ff 01 20 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0020: 00 00 00 00 06 32 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 07 3a 12 09 00 00 00 00
+0040: 00 00 00 40 11 80 00 00 00 00 00 00 08 42 06 09 28 47 66 85 a4 4a 07 0a 29 48 67 86 a5 c4 52 08
+0060: 0b 2a 49 68 87 a6 c5 e4 5a 05 0c 2b 4a 69 88 62 06 0d 2c 4b 6a 89 a8
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

@@ -15,6 +15,8 @@ namespace Halcyon.GridInit
         public const string InventoryToken = "INVENTORY_TOKEN";
         public const string OfflineToken = "OFFLINE_TOKEN";
         public const string PagesToken = "PAGES_TOKEN";
+        public const string AccountServiceToken = "ACCOUNT_SERVICE_TOKEN";
+        public const string TwoFactorKey = "TWO_FACTOR_KEY";
         public const string SharedStorePassword = "SHARED_STORE_PASSWORD";
         public const string ImBridgeToken = "IMBRIDGE_TOKEN";
         public const string ImBridgeValkeyPassword = "IMBRIDGE_SHARED_STORE_PASSWORD";
@@ -51,6 +53,15 @@ namespace Halcyon.GridInit
             byte[] bytes = m_random(32);
             return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         }
+
+        /// <summary>
+        /// A 256-bit key as 64 lower-case hexadecimal characters, which is the form the user server's <c>[TwoFactor]</c> key is read in (ADR 0051 decision 12.4). It seals the two-factor keys the user server stores, so it is made once
+        /// and kept: a run never changes it (see <see cref="SecretSet.Resolve"/>), because the rows it sealed would be unreadable.
+        /// </summary>
+        public string NextHexKey()
+        {
+            return Convert.ToHexStringLower(m_random(32));
+        }
     }
 
     /// <summary>
@@ -81,7 +92,7 @@ namespace Halcyon.GridInit
         {
             List<string> names = new List<string>
             {
-                SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.PagesToken, SecretNames.WhipPassword,
+                SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.PagesToken, SecretNames.AccountServiceToken, SecretNames.TwoFactorKey, SecretNames.WhipPassword,
             };
             // The built-in offline message service and the bridge are exclusive (ADR messaging/0001 amendment 5): the service's token exists only with the service.
             if (!a.ImBridge)
@@ -144,7 +155,7 @@ namespace Halcyon.GridInit
                 }
                 else
                 {
-                    set.m_values[name] = generator.Next();
+                    set.m_values[name] = name == SecretNames.TwoFactorKey ? generator.NextHexKey() : generator.Next();
                     set.Generated.Add(name);
                 }
             }
@@ -156,6 +167,7 @@ namespace Halcyon.GridInit
             SecretNames.WhipPassword => "asset server's password",
             SecretNames.XmppAdminPassword => "XMPP administrator's password",
             SecretNames.DatabasePassword => "limited database account's password",
+            SecretNames.TwoFactorKey => "two-factor key",
             SecretNames.SharedStorePassword => "shared store's password",
             _ => name,
         };

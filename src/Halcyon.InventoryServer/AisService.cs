@@ -91,7 +91,7 @@ namespace Halcyon.InventoryServer
 
     /// <summary>
     /// AISv3 for the requests the target viewers make (ADR inventory/0002 points 2, 3, 9 and 10;
-    /// docs/inventory/inventory-service-survey.md section 1; the wire contract is docs/inventory/api.md). Every request acts
+    /// the wire contract is docs/inventory/api.md). Every request acts
     /// as the capability's agent. Every write goes through <see cref="ICheckedInventoryStorage"/>, whose folder rules
     /// (<see cref="InventoryFolderRules"/>) decide every folder create, update, move, remove and purge; item updates are
     /// decided by <see cref="InventoryItemRules"/>, with "worn" read from the stored attachment list. A write reports the
@@ -855,7 +855,7 @@ namespace Halcyon.InventoryServer
         }
 
         /// <summary>
-        /// A new settings item (a sky, water or day cycle, brief 16) from a viewer's item LLSD: asset type 56, inventory type 25, the sub type in the low byte of the flags (0 sky, 1 water, 2 day
+        /// A new settings item (a sky, water or day cycle) from a viewer's item LLSD: asset type 56, inventory type 25, the sub type in the low byte of the flags (0 sky, 1 water, 2 day
         /// cycle). Whatever asset the request names, the item is given the default asset of its kind, as the UDP <c>CreateInventoryItem</c> gives it; the settings are uploaded afterwards through the
         /// settings capability. Any other kind of item is not created through AIS and is refused.
         /// </summary>

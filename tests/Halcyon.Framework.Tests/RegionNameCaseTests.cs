@@ -6,7 +6,7 @@ namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// <see cref="RegionDefinitionRules.IsSameName"/>, the test of an update that does not choose a name (ADR 0044, acceptance): the requested name is the stored one after NFC, <b>or differs from it only by case</b>
-    /// (the owner's decision of 2026-11-22: a pre-existing look-alike pair could not be re-cased otherwise). The case comparison is the <b>simple</b> case folding: each code point to its own single-code-point
+    /// (a pre-existing look-alike pair could not be re-cased otherwise). The case comparison is the <b>simple</b> case folding: each code point to its own single-code-point
     /// partner, never a mapping that changes the length of the text, so "Strasse" written with U+00DF and "STRASSE" are two names. Non-ASCII letters are written as code points, never as literal characters.
     /// </summary>
     [TestFixture]

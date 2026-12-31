@@ -41,9 +41,9 @@ using static Halcyon.IntegrationTests.Viewer.GroupTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <c>UpdateNotecardTaskInventory</c> (handoff brief 48 stage 3): the capability that lets a Linden-derived viewer save a notecard in an object without the
+    /// <c>UpdateNotecardTaskInventory</c>: the capability that lets a Linden-derived viewer save a notecard in an object without the
     /// UDP path (it uses the capabilities only when it is offered this one as well as <c>UpdateNotecardAgentInventory</c>), and the refusals around it. Every
-    /// test of the new capability was red before the capability existed.
+    /// test of the capability fails without it.
     /// </summary>
     [TestFixture]
     public class NotecardTaskCapabilityTests

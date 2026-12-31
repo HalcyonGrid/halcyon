@@ -19,7 +19,7 @@ using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <c>llStartObjectAnimation</c>, <c>llStopObjectAnimation</c> and <c>llGetObjectAnimationNames</c> (handoff brief 15 session 2, item 5), run through the real compiler, VM, shim and
+    /// <c>llStartObjectAnimation</c>, <c>llStopObjectAnimation</c> and <c>llGetObjectAnimationNames</c>, run through the real compiler, VM, shim and
     /// LSLSystemAPI against a region: they compile with the wiki's signatures, an animated object runs and lists what a script starts and stops, and the cases the wiki leaves open
     /// (see <c>docs/animated-mesh.md</c>) do what the page there says.
     /// </summary>

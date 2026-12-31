@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The test grid's data (handoff brief 59): the friendship, the group and the Test Kit of two accounts made through the real user data layer, against the real
+    /// The test grid's data: the friendship, the group and the Test Kit of two accounts made through the real user data layer, against the real
     /// inventory store and the real group tables. Each part runs twice, because a restart runs the start-up command again and must change nothing, and a resident's own
     /// items are never touched.
     /// </summary>

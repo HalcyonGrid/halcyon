@@ -55,7 +55,7 @@ namespace Halcyon
     }
 
     /// <summary>
-    /// The routes of a region process (ADR 0037, handoff brief 43 stages 1 and 2), in the simulator executable because they call the scenes and <c>Halcyon.AdminApi</c> cannot see them
+    /// The routes of a region process (ADR 0037), in the simulator executable because they call the scenes and <c>Halcyon.AdminApi</c> cannot see them
     /// (ADR 0031): the <c>process</c> group (the library's, with the alert route added to it: a group is one path segment), and the <c>running-regions</c> group (what is
     /// running here, its agents, a general alert to a region and an alert to one agent). Every route takes an explicit region id, never the console's selected region.
     /// They act on the process that answers: a client addresses the region process it means, and no balancer may stand between.
@@ -153,6 +153,7 @@ namespace Halcyon
                 SimulatorDiagnosticsRoutes.Map(group, ctx);
                 SimulatorDebugRoutes.Map(group, ctx);
                 SimulatorWindRoutes.Map(group, ctx);
+                SimulatorCombatRoutes.Map(group, ctx);
 
                 group.MapGet("", (HttpContext context, AdminOperations ops) =>
                         ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new RunningRegionList(Snapshot(scenes).Select(Describe).ToList())))))

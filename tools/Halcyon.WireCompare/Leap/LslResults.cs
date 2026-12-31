@@ -193,7 +193,7 @@ namespace Halcyon.WireCompare.Leap
         }
     }
 
-    /// <summary>What the comparison with a recorded fixture found (brief 66): the answers that are the same, the ones that changed (each with what was recorded and what it is now), the ones the fixture has no line for and the recorded ones the new run did not answer.</summary>
+    /// <summary>What the comparison with a recorded fixture found: the answers that are the same, the ones that changed (each with what was recorded and what it is now), the ones the fixture has no line for and the recorded ones the new run did not answer.</summary>
     internal sealed class FixtureComparison
     {
         public int Same { get; init; }
@@ -255,7 +255,7 @@ namespace Halcyon.WireCompare.Leap
         }
     }
 
-    /// <summary>The names of the files the orchestrator makes in the results folder (brief 66), and the rule that none is ever overwritten.</summary>
+    /// <summary>The names of the files the orchestrator makes in the results folder, and the rule that none is ever overwritten.</summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     internal static class LslResultNames
     {

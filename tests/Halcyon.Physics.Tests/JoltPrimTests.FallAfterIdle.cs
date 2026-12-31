@@ -6,7 +6,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 114 follow-up: an avatar that has been idle (hovering) and then falls. SyncWithPhysics returned early on a zero move without refreshing the character's last-sync time, so the next move after
+    /// An avatar that has been idle (hovering) and then falls. SyncWithPhysics returned early on a zero move without refreshing the character's last-sync time, so the next move after
     /// an idle stretch integrated the capped 0.5 s step at once: the first step after flight-off fell 2.43 m at 4.85 m/s whatever the height, a fall of 12 m took 1.0 s instead of 1.57 s, and a fall of 2 m or less
     /// was over in the first step. The avatar's clock is the test's, so the results do not depend on the machine's speed.
     /// </summary>

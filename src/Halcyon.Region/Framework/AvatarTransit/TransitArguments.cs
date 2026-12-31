@@ -70,6 +70,16 @@ namespace Halcyon.Region.Framework.AvatarTransit
         public SceneObjectPart RideOnPart { get; set; }
 
         /// <summary>
+        /// The link set a standing rider crosses with (ADR 0050 point 6): the avatar rides along. Null for any other crossing.
+        /// </summary>
+        public SceneObjectGroup RideAlongGroup { get; set; }
+
+        /// <summary>
+        /// When the rider's physics was told to suspend (<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>), for a ride-along: the crossing counts the time nobody simulated it from there, not from the wait for the object's result.
+        /// </summary>
+        public long RideAlongSuspendedAt { get; set; }
+
+        /// <summary>
         /// The location for the avatar in the destination region when the transit is complete
         /// </summary>
         public Vector3 LocationInDestination { get; set; }

@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// The estate tools' capabilities through a real simulator (handoff brief 20 session C item 6, docs/estate-capabilities.md): <c>EstateAccess</c>, <c>EstateChangeInfo</c> and <c>DispatchRegionInfo</c> are
+    /// The estate tools' capabilities through a real simulator (docs/estate-capabilities.md): <c>EstateAccess</c>, <c>EstateChangeInfo</c> and <c>DispatchRegionInfo</c> are
     /// offered, an estate manager reads the access lists and changes the estate's and the region's settings as Firestorm's estate tools send them (the old <c>getinfo</c> message and the <c>RegionInfo</c> the region
     /// sends see the change: both ways agree), an agent who is no manager is refused and changes nothing, a body that is too large or is not LLSD is refused, and a flood of reads is cut at 429.
     /// </summary>
@@ -289,7 +289,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        // ---- AttachmentResources and LandResources (handoff brief 20 session C item 6): what Halcyon knows, and no number it does not
+        // ---- AttachmentResources and LandResources: what Halcyon knows, and no number it does not
 
         [Test]
         public async Task AnAgentWithNoAttachmentsReadsAnEmptyListAndNoSummary()

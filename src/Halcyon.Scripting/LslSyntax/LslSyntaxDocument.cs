@@ -14,7 +14,7 @@ using LibreMetaverse;
 namespace Halcyon.Scripting.LslSyntax
 {
     /// <summary>
-    /// The script editor's keyword and tooltip file (handoff brief 20 session C item 7, <c>docs/script-editor-syntax.md</c>), <b>generated from Phlox's own tables</b>: every function in
+    /// The script editor's keyword and tooltip file (<c>docs/script-editor-syntax.md</c>), <b>generated from Phlox's own tables</b>: every function in
     /// <see cref="Defaults.SystemMethods"/>, every constant in <see cref="DefaultConstants.Constants"/> and every event of <see cref="SupportedEventList"/>, with the <c>hal*</c> and <c>HAL_*</c> aliases the
     /// compiler accepts (ADR phlox/0010), so the editor colours and completes what Halcyon compiles and nothing it would reject. The format is the viewer's (Firestorm <c>llsyntaxid.cpp</c>,
     /// <c>llkeywords.cpp</c>: schema version 2, the groups <c>functions</c>, <c>constants</c>, <c>events</c>, <c>controls</c> and <c>types</c>).
@@ -24,9 +24,12 @@ namespace Halcyon.Scripting.LslSyntax
     /// to the tables is a new id and every viewer fetches the new file. <b>Built once</b> (<see cref="Current"/>), bounded (<see cref="MaxBytes"/>), and answered from the cached text.
     /// </para>
     /// <para>
-    /// <b>What it says and what it does not.</b> Name, return type and argument names and types come from the tables. Halcyon has no tooltip text for a function, so a function has none (the viewer builds
-    /// "return name(arguments)" itself), except an alias, which says what it is the alias of; the control words and types have a line of our own. Halcyon has no energy and no sleep time per function, so
-    /// <c>energy</c> is negative (the viewer then leaves the line out) and <c>sleep</c> is absent; no function is marked deprecated. The god functions are marked <c>god-mode</c> as the engine gates them.
+    /// <b>What it says and what it does not.</b> Name, return type and argument types come from the tables. For a name Second Life defines the file also carries Second Life's tooltip
+    /// (<c>SecondLifeLslText</c>, generated from Linden Research's <c>lsl_definitions.yaml</c>) or, where that text is untrue of Halcyon, Halcyon's own words (<c>SecondLifeTextOverrides</c>).
+    /// A function's or event's argument names and argument tooltips are Second Life's only where the argument count and every argument type are Phlox's; otherwise they are Phlox's names and no argument tooltip.
+    /// A name only Halcyon has (<c>iw*</c>, <c>bot*</c>, <c>hal*</c> and the constants Second Life lacks) has no tooltip, except an alias, which says what it is the alias of; the control words and types have a line of our own.
+    /// Halcyon has no energy and no sleep time per function, so <c>energy</c> is negative (the viewer then leaves the line out) and <c>sleep</c> is absent; no function is marked deprecated.
+    /// The god functions are marked <c>god-mode</c> as the engine gates them.
     /// </para>
     /// </summary>
     public sealed class LslSyntaxDocument
@@ -34,7 +37,7 @@ namespace Halcyon.Scripting.LslSyntax
         /// <summary>The viewer's <c>LLSD_SYNTAX_LSL_VERSION_EXPECTED</c>: the schema of the file, not its content.</summary>
         public const int SchemaVersion = 2;
 
-        /// <summary>The largest file built (the file for the tables of the day is about 300 KB, under a third of it); a table that outgrows it fails the build, which the tests run.</summary>
+        /// <summary>The largest file built (the file for the tables of the day is about 670 KB, under two thirds of it); a table that outgrows it fails the build, which the tests run.</summary>
         public const int MaxBytes = 1024 * 1024;
 
         /// <summary>The name the viewer keeps the file under, in <c>ScriptDefinitions</c> (<c>FILENAME_INTERNAL_LSL</c>).</summary>
@@ -62,6 +65,8 @@ namespace Halcyon.Scripting.LslSyntax
             ["control"] = new[] { "id", "level", "edge" },
             ["dataserver"] = new[] { "queryid", "data" },
             ["email"] = new[] { "time", "address", "subj", "message", "num_left" },
+            ["final_damage"] = new[] { "num_detected" },
+            ["game_control"] = new[] { "id", "button_levels", "axes" },
             ["http_request"] = new[] { "request_id", "method", "body" },
             ["http_response"] = new[] { "request_id", "status", "metadata", "body" },
             ["land_collision"] = new[] { "pos" },
@@ -77,6 +82,8 @@ namespace Halcyon.Scripting.LslSyntax
             ["not_at_rot_target"] = new string[0],
             ["not_at_target"] = new string[0],
             ["object_rez"] = new[] { "id" },
+            ["on_damage"] = new[] { "num_detected" },
+            ["on_death"] = new string[0],
             ["on_rez"] = new[] { "start_param" },
             ["remote_data"] = new[] { "event_type", "channel", "message_id", "sender", "idata", "sdata" },
             ["run_time_permissions"] = new[] { "perm" },
@@ -176,7 +183,10 @@ namespace Halcyon.Scripting.LslSyntax
             foreach (ConstantSymbol constant in constants)
             {
                 string type = constant.Type.Name;
-                constantEntries[constant.Name] = Entry(("type", Text(type)), ("value", Text(DisplayValue(constant.ConstValue))));
+                string tooltip = SecondLifeConstantTooltip(constant.Name);
+                constantEntries[constant.Name] = tooltip == null
+                    ? Entry(("type", Text(type)), ("value", Text(DisplayValue(constant.ConstValue))))
+                    : Entry(("tooltip", Text(tooltip)), ("type", Text(type)), ("value", Text(DisplayValue(constant.ConstValue))));
                 string alias = HalAliases.ForConstant(constant.Name);
                 if (alias != null)
                     constantEntries[alias] = Entry(("tooltip", Text("Another name for " + constant.Name + ": the same constant.")), ("type", Text(type)), ("value", Text(DisplayValue(constant.ConstValue))));
@@ -185,15 +195,21 @@ namespace Halcyon.Scripting.LslSyntax
             SortedDictionary<string, string> functionEntries = new SortedDictionary<string, string>(StringComparer.Ordinal);
             foreach (FunctionSig sig in functions.Values)
             {
-                functionEntries[sig.FunctionName] = FunctionEntry(sig, null);
+                functionEntries[sig.FunctionName] = FunctionEntry(sig, SecondLifeCall(sig, SecondLifeLslText.Functions, SecondLifeTextOverrides.Functions));
                 string alias = HalAliases.ForFunction(sig.FunctionName);
                 if (alias != null)
-                    functionEntries[alias] = FunctionEntry(sig, "Another name for " + sig.FunctionName + ": the same function.");
+                    functionEntries[alias] = FunctionEntry(sig, new ResolvedText("Another name for " + sig.FunctionName + ": the same function.", null));
             }
 
             SortedDictionary<string, string> eventEntries = new SortedDictionary<string, string>(StringComparer.Ordinal);
             foreach (FunctionSig sig in events)
-                eventEntries[sig.FunctionName] = Entry(("arguments", Arguments(sig.ParamTypes, EventNames(sig))));
+            {
+                ResolvedText text = SecondLifeCall(sig, SecondLifeLslText.Events, SecondLifeTextOverrides.Events);
+                string[] names = text.Arguments != null ? text.Arguments.Select(a => a.Name).ToArray() : EventNames(sig);
+                eventEntries[sig.FunctionName] = text.Tooltip == null
+                    ? Entry(("arguments", Arguments(sig.ParamTypes, names, text.Arguments)))
+                    : Entry(("arguments", Arguments(sig.ParamTypes, names, text.Arguments)), ("tooltip", Text(text.Tooltip)));
+            }
 
             StringBuilder map = new StringBuilder(MaxBytes / 4);
             map.Append("<map>");
@@ -218,11 +234,54 @@ namespace Halcyon.Scripting.LslSyntax
             return Enumerable.Range(1, sig.ParamTypes.Length).Select(i => "arg" + i.ToString(CultureInfo.InvariantCulture)).ToArray();
         }
 
-        private static string FunctionEntry(FunctionSig sig, string tooltip)
+        /// <summary>
+        /// What Second Life's definitions give a function or event of the tables, with Halcyon's own wording where it has one: the tooltip (null when there is none) and, only when the argument count and every argument type
+        /// are Phlox's, Second Life's arguments (their names and tooltips); otherwise <see cref="Arguments"/> is null and the file keeps Phlox's names with no argument tooltip.
+        /// </summary>
+        private sealed class ResolvedText
         {
+            public ResolvedText(string tooltip, SecondLifeArgumentText[] arguments)
+            {
+                Tooltip = tooltip;
+                Arguments = arguments;
+            }
+
+            public string Tooltip { get; }
+
+            public SecondLifeArgumentText[] Arguments { get; }
+        }
+
+        private static ResolvedText SecondLifeCall(FunctionSig sig, IReadOnlyDictionary<string, SecondLifeCallText> data, IReadOnlyDictionary<string, string> overrides)
+        {
+            if (!data.TryGetValue(sig.FunctionName, out SecondLifeCallText text))
+                return new ResolvedText(null, null);   // a name only Halcyon has: no tooltip
+            string tooltip = overrides.TryGetValue(sig.FunctionName, out string own) ? own : text.Tooltip;
+            VarType[] types = sig.ParamTypes ?? new VarType[0];
+            bool sameArguments = text.Arguments.Length == types.Length;
+            for (int i = 0; sameArguments && i < types.Length; i++)
+                sameArguments = string.Equals(text.Arguments[i].Type, types[i].ToString(), StringComparison.OrdinalIgnoreCase);
+            return new ResolvedText(tooltip, sameArguments ? text.Arguments.Select(a => ArgumentOverride(sig.FunctionName, a)).ToArray() : null);
+        }
+
+        private static SecondLifeArgumentText ArgumentOverride(string owner, SecondLifeArgumentText argument)
+        {
+            return SecondLifeTextOverrides.Arguments.TryGetValue(owner + "." + argument.Name, out string own) ? new SecondLifeArgumentText(argument.Name, argument.Type, own) : argument;
+        }
+
+        private static string SecondLifeConstantTooltip(string name)
+        {
+            if (SecondLifeTextOverrides.Constants.TryGetValue(name, out string own))
+                return own;
+            return SecondLifeLslText.Constants.TryGetValue(name, out string tooltip) ? tooltip : null;
+        }
+
+        private static string FunctionEntry(FunctionSig sig, ResolvedText text)
+        {
+            string[] names = text.Arguments != null ? text.Arguments.Select(a => a.Name).ToArray() : sig.ParamNames ?? new string[0];
+            string tooltip = text.Tooltip;
             List<(string, string)> fields = new List<(string, string)>
             {
-                ("arguments", Arguments(sig.ParamTypes ?? new VarType[0], sig.ParamNames ?? new string[0])),
+                ("arguments", Arguments(sig.ParamTypes ?? new VarType[0], names, text.Arguments)),
                 ("energy", "<real>-1</real>"),   // Halcyon has no energy: a negative one is left out of the tooltip by the viewer
             };
             if (GodModeFunctions.Contains(sig.FunctionName))
@@ -233,15 +292,18 @@ namespace Halcyon.Scripting.LslSyntax
             return Entry(fields.ToArray());
         }
 
-        // The viewer reads each argument as a one-key map: name -> { type }.
-        private static string Arguments(VarType[] types, string[] names)
+        // The viewer reads each argument as a one-key map: name -> { type, tooltip }, the tooltip only where Second Life's arguments are Phlox's.
+        private static string Arguments(VarType[] types, string[] names, SecondLifeArgumentText[] second)
         {
             StringBuilder arguments = new StringBuilder("<array>");
             for (int i = 0; i < types.Length; i++)
             {
                 string name = i < names.Length ? names[i] : "arg" + (i + 1).ToString(CultureInfo.InvariantCulture);
                 arguments.Append("<map><key>").Append(Escape(name)).Append("</key><map><key>type</key>")
-                         .Append(Text(types[i].ToString().ToLowerInvariant())).Append("</map></map>");
+                         .Append(Text(types[i].ToString().ToLowerInvariant()));
+                if (second != null && second[i].Tooltip != null)
+                    arguments.Append("<key>tooltip</key>").Append(Text(second[i].Tooltip));
+                arguments.Append("</map></map>");
             }
             return arguments.Append("</array>").ToString();
         }

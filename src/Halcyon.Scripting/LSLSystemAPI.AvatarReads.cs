@@ -16,7 +16,7 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The avatar and physics reads of handoff brief 105 batch S1-2 (docs/lsl-coverage.md): <c>llGetVisualParams</c>, <c>llGetAttachedListFiltered</c>, <c>llGetCenterOfMass</c> and
+    /// The avatar and physics reads (docs/lsl-coverage.md): <c>llGetVisualParams</c>, <c>llGetAttachedListFiltered</c>, <c>llGetCenterOfMass</c> and
     /// <c>llCollisionFilter</c>. None sleeps (the wiki lists no forced delay) and none asks a permission: each reads what the region holds or sets a filter on the script's own prim.
     /// </summary>
     public partial class LSLSystemAPI
@@ -87,7 +87,7 @@ namespace Halcyon.Scripting
             // An avatar of this region only (the wiki: "Avatar ID in the same region"): anything else is the empty list.
             if (!UUID.TryParse(agent, out UUID id))
                 return new LSL_List();
-            ScenePresence presence = World.GetScenePresence(id);
+            ScenePresence presence = VisiblePresence(id);
             if (presence == null || presence.IsChildAgent || presence.Appearance == null)
                 return new LSL_List();
 
@@ -112,7 +112,7 @@ namespace Halcyon.Scripting
             LSL_List notFound = new LSL_List().Append("NOT FOUND");
             if (!UUID.TryParse(avatar, out UUID agentId))
                 return notFound;
-            ScenePresence sp = World.GetScenePresence(agentId);
+            ScenePresence sp = VisiblePresence(agentId);
             if (sp == null)
                 return notFound;
             if (sp.IsChildAgent)

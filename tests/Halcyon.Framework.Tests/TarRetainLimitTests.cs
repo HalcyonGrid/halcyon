@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// <see cref="TarArchiveReader.RetainLimit"/> (review of brief 61 stage b): a reader told to keep at most so many bytes of an entry reads the rest and throws it away, so a caller that wants only the
+    /// <see cref="TarArchiveReader.RetainLimit"/>: a reader told to keep at most so many bytes of an entry reads the rest and throws it away, so a caller that wants only the
     /// start of an entry (a terrain materials entry: 64 KiB and one) never holds the whole of it, and the next entry is still read from the right place.
     /// </summary>
     [TestFixture]

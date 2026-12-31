@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The pending friendship offers (handoff brief 20 session B item 3, <c>docs/invitations.md</c>), against the real MySQL the integration tests share: an offer is answered once, only by the account
+    /// The pending friendship offers (<c>docs/invitations.md</c>), against the real MySQL the integration tests share: an offer is answered once, only by the account
     /// it was made to, never after it has expired, and a recipient cannot be buried under offers. Every rule is one conditional statement, so regions that race are decided by the database.
     /// </summary>
     [TestFixture]

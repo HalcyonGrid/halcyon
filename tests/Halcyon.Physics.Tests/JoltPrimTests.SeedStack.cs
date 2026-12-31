@@ -8,7 +8,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// The box stack of the test world's region A (brief 79d stage 7, ADR physics/0008 "For the owner" 4), measured with an avatar of the middle sliders against stacks of wood 2.4 m high: a walk (5 s of
+    /// The box stack of the test world's region A (ADR physics/0008 "For the owner" 4), measured with an avatar of the middle sliders against stacks of wood 2.4 m high: a walk (5 s of
     /// the key) and a run (3 s) from 4 m away, and flight at 15.36 m/s. 0.5 m boxes of 75 kg stand against a walk and a run; 0.4 m boxes of 38 kg fall to a walk (and slide 0.3 m under a run); 0.3 m boxes
     /// of 16 kg fall to both. Every size falls to an avatar flying into it (the airborne shove). The seed's stack is the 0.3 m one.
     /// </summary>

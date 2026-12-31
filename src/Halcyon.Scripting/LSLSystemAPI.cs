@@ -167,9 +167,11 @@ namespace Halcyon.Scripting
             m_ScriptEngine.SetState(m_itemID, newState);
         }
 
-        private void RemoveAllAsyncHandlers()
+        /// <param name="repliesStay">The script's requests for a reply (the dataserver's; an HTTP request is never cancelled here) are left: the script waits for its object's crossing, or the object has crossed to a region that takes what is sent to the script.</param>
+        private void RemoveAllAsyncHandlers(bool repliesStay = false)
         {
-            AsyncCommands.DataserverPlugin.RemoveEvents(m_host.LocalId, m_itemID);
+            if (!repliesStay)
+                AsyncCommands.DataserverPlugin.RemoveEvents(m_host.LocalId, m_itemID);
             AsyncCommands.SensorRepeatPlugin.UnSetSenseRepeaterEvents(m_host.LocalId, m_itemID);
             AsyncCommands.HttpRequestPlugin.RemoveEvents(m_host.LocalId, m_itemID);
             AsyncCommands.XmlRequestPlugin.RemoveEvents(m_host.LocalId, m_itemID);
@@ -208,6 +210,9 @@ namespace Halcyon.Scripting
         public void OnScriptReset()
         {
             int oldControls, oldPassOn;
+            World.ScriptConsents.Cancel(m_itemID);   // a consent still being asked is lost (ADR scripting/0006)
+            m_transferConsentShouted = false;        // and a new run is told again why a gift needs the permission
+            m_sitPermissionShouted = false;          // and why llSitOnLink needs HAL_PERMISSION_FORCE_SIT
             RemoveAllAsyncHandlers();
             ReleaseControlsInternal(false, true, false, false, out oldControls, out oldPassOn);
 
@@ -235,7 +240,13 @@ namespace Halcyon.Scripting
 
         public void OnScriptUnloaded(Halcyon.Phlox.Types.ScriptUnloadReason reason, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag localFlag)
         {
-            RemoveAllAsyncHandlers();
+            World.ScriptConsents.Cancel(m_itemID);   // a consent still being asked is lost (ADR scripting/0006)
+
+            // A script that waits for its object's crossing keeps what it asked a reply of: if the crossing fails the script goes on, and if it succeeds the unload that follows decides (the replies go on to the region
+            // entered when it takes them, and the requests are cancelled when it does not).
+            bool repliesStay = (reason == Halcyon.Phlox.Types.ScriptUnloadReason.LocallyDisabled && localFlag == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait)
+                || (reason == Halcyon.Phlox.Types.ScriptUnloadReason.Unloaded && m_host.ParentGroup?.ScriptCrossing?.Forwards == true);
+            RemoveAllAsyncHandlers(repliesStay);
             m_host.RemoveScriptEvents(m_itemID);
 
             //silently release controls IF this is not the result of a crossing wait disable
@@ -355,7 +366,7 @@ namespace Halcyon.Scripting
 
         public void SetScriptEventFlags()
         {
-            int eventFlags = 0;
+            long eventFlags = 0;
 
             if (_thisScript.ScriptState.GeneralEnable && _thisScript.ScriptState.Enabled            // Scripts enabled, and Running checked?
                 && (_thisScript.ScriptState.LocalDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None)) // not parcel disabled or crossing wait
@@ -369,102 +380,111 @@ namespace Halcyon.Scripting
             m_host.SetScriptEvents(_thisScript.ItemId, eventFlags);
         }
 
-        private int MapToEventFlag(Halcyon.Phlox.Types.SupportedEventList.Events evt)
+        private long MapToEventFlag(Halcyon.Phlox.Types.SupportedEventList.Events evt)
         {
             switch (evt)
             {
                 case Halcyon.Phlox.Types.SupportedEventList.Events.AT_ROT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.at_rot_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.at_rot_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.AT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.at_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.at_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.ATTACH:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.attach;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.attach;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.BOT_UPDATE:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.bot_update;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.bot_update;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.collision;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.control;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.control;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.DATASERVER:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.dataserver;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.dataserver;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.EMAIL:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.email;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.email;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.HTTP_RESPONSE:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.http_response;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.http_response;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LISTEN:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.listen;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.listen;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MONEY:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.money;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.money;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_ROT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_rot_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_rot_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_TARGET:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_target;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.OBJECT_REZ:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.object_rez;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.object_rez;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.REMOTE_DATA:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.remote_data;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.remote_data;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.RUN_TIME_PERMISSIONS:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.run_time_permissions;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.run_time_permissions;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.state_entry;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.state_entry;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_EXIT:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.state_exit;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.state_exit;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TIMER:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.timer;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.timer;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.touch;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_END:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_end;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_START:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_start;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.CHANGED:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.changed;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.changed;
+
+                case Halcyon.Phlox.Types.SupportedEventList.Events.ON_DEATH:
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.on_death;
+
+                case Halcyon.Phlox.Types.SupportedEventList.Events.ON_DAMAGE:
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.on_damage;
+
+                case Halcyon.Phlox.Types.SupportedEventList.Events.FINAL_DAMAGE:
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.final_damage;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TRANSACTION_RESULT:
-                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.transaction_result;
+                    return (long)Halcyon.Region.Framework.Scenes.ScriptEvents.transaction_result;
             }
 
             return 0;
@@ -484,8 +504,19 @@ namespace Halcyon.Scripting
                         return;
                 }
 
+                // The avatar must still be on the seat this told the script about: the region entered tells its scripts when it accepts a rider's crossing, before the viewer arrives, and the
+                // script may only be ready after that crossing was cancelled or timed out and the rider taken off its seat, which released what it held; it must not take the controls of an avatar that is not here.
+                SceneObjectGroup crossedGroup = m_host.ParentGroup;
+                if (crossedGroup == null || !crossedGroup.IsSeatedAnywhere(avatarId))
+                    return;
+
                 // m_log.WarnFormat("[LSL]: OnGroupCrossedAvatarReady [{0}] LocalDisable={1} avatar={2}", m_itemID, _thisScript.ScriptState.LocalDisable, avatarId);
                 TakeControlsInternal(-1, 0, (int)controlParams[0], (int)controlParams[1], (int)controlParams[2], true, avatarId);
+
+                // The undo of an acceptance (a cancel, the arrival watch) takes the avatar off the seat first and then lets the scripts' controls go. If it ran between the look above and the registration, the registration
+                // is for an avatar that is not on the seat: look once more, and let go of it ourselves (without giving up the permission or the controls in the script's state: ScenePresence.OnMustWithdrawControls).
+                if (!crossedGroup.IsSeatedAnywhere(avatarId))
+                    WithdrawControlsInternal();
             }
         }
 
@@ -1698,8 +1729,7 @@ namespace Halcyon.Scripting
             if ((scale.X < SceneObjectPart.MIN_PART_SCALE) || (scale.Y < SceneObjectPart.MIN_PART_SCALE) || (scale.Z < SceneObjectPart.MIN_PART_SCALE))
                 return;
 
-            JoltPrim physActor = part.ParentGroup.RootPart.PhysActor;
-            if (physActor != null && physActor.IsPhysical)
+            if (IsStillPhysical(part.ParentGroup.RootPart))
             {
                 if (scale.X > World.m_maxPhys)
                     scale = scale.WithX(World.m_maxPhys);
@@ -2395,6 +2425,15 @@ namespace Halcyon.Scripting
             return assetID;
         }
 
+        /// <summary>The eleven texture ids a viewer reads on a face as "the bake of the avatar wearing this" (<c>IMG_USE_BAKED_*</c>).</summary>
+        private static readonly HashSet<UUID> BakedLayerIds = new HashSet<UUID>
+        {
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_HEAD), new UUID(ScriptBaseClass.IMG_USE_BAKED_UPPER), new UUID(ScriptBaseClass.IMG_USE_BAKED_LOWER),
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_EYES), new UUID(ScriptBaseClass.IMG_USE_BAKED_SKIRT), new UUID(ScriptBaseClass.IMG_USE_BAKED_HAIR),
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_LEFTARM), new UUID(ScriptBaseClass.IMG_USE_BAKED_LEFTLEG), new UUID(ScriptBaseClass.IMG_USE_BAKED_AUX1),
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_AUX2), new UUID(ScriptBaseClass.IMG_USE_BAKED_AUX3),
+        };
+
         private string ConditionalTextureNameOrUUID(SceneObjectPart part, UUID assetID)
         {
             if (assetID == UUID.Zero)
@@ -2404,6 +2443,10 @@ namespace Halcyon.Scripting
             string result = InventoryName(assetID);
             if (!String.IsNullOrEmpty(result))
                 return result;
+
+            // A baked layer id (IMG_USE_BAKED_*) is no asset: every viewer knows the eleven, and a script may have set one on a prim it could not have read a texture from.
+            if (BakedLayerIds.Contains(assetID))
+                return assetID.ToString();
 
             // Not present in the prim, if full-perm object, return the UUID.
             if (IsFullPerm(part.OwnerMask))
@@ -2430,7 +2473,7 @@ namespace Halcyon.Scripting
         }
 
         // A root prim of an object that is physical, with a physics body, and that nobody has selected (a selected one is kinematic). On such a prim Second Life's position, rotation and
-        // size setters of a script do nothing (measured, check 72, 2026-11-24: llSetPos, llSetRegionPos, llSetRot, llSetLocalRot, PRIM_POSITION, PRIM_POS_LOCAL, PRIM_ROTATION, PRIM_ROT_LOCAL,
+        // size setters of a script do nothing (measured: llSetPos, llSetRegionPos, llSetRot, llSetLocalRot, PRIM_POSITION, PRIM_POS_LOCAL, PRIM_ROTATION, PRIM_ROT_LOCAL,
         // PRIM_SIZE, by llSetPrimitiveParams and the link forms): no move, no turn, no resize, velocity untouched, still physical. The physics layer keeps its placement for the viewer's edit tools.
         private static bool IsFreePhysicalRoot(SceneObjectPart part)
         {
@@ -2438,7 +2481,16 @@ namespace Halcyon.Scripting
             if (group == null || !part.IsRootPart() || part.IsAttachment || group.IsSelected)
                 return false;
 
-            return part.PhysActor != null && part.PhysActor.IsPhysical;
+            return IsStillPhysical(part);
+        }
+
+        /// <summary>
+        /// Whether the object of a root part is physical: it has a dynamic body, and its physics status is still on. Turning the status off only queues the change for the physics thread, so the body
+        /// is dynamic for a moment after a script has been told the object is not physical; the status is what the script has set.
+        /// </summary>
+        private static bool IsStillPhysical(SceneObjectPart root)
+        {
+            return root.PhysActor != null && root.PhysActor.IsPhysical && (root.Flags & PrimFlags.Physics) != 0;
         }
 
         // Capped movemment if distance > 10m (http://wiki.secondlife.com/wiki/LlSetPos)
@@ -2701,7 +2753,7 @@ namespace Halcyon.Scripting
             
             if (m_log.IsDebugEnabled && m_host.ParentGroup.IsFirstSinceCrossing(SceneObjectGroup.CrossedFirstMoveToTarget))
             {
-                // The first llMoveToTarget of an object in the region it crossed into (handoff brief 63d): the group's id and the time only.
+                // The first llMoveToTarget of an object in the region it crossed into: the group's id and the time only.
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} first llMoveToTarget after the crossing at {1}", m_host.ParentGroup.UUID, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
 
@@ -2717,7 +2769,7 @@ namespace Halcyon.Scripting
         public void llApplyImpulse(LSL_Vector force, int local)
         {
             // No magnitude cap (it was 20000): with real masses it stopped a 1 m metal cube (7850 kg) at 2.5 m/s and broke a script that scales by llGetMass(). Jolt's speed limit
-            // (500 m/s) bounds a body and JoltCharacter.MAX_SPEED bounds an avatar (ADR physics/0007 item 9, amendment of brief 82).
+            // (500 m/s) bounds a body and JoltCharacter.MAX_SPEED bounds an avatar (ADR physics/0007 item 9).
             m_host.ApplyImpulse(force, local != 0);
 
             PhySleep();
@@ -2763,7 +2815,14 @@ namespace Halcyon.Scripting
 
         public LSL_Vector llGetOmega()
         {
-            return m_host.AngularVelocity;
+            return Omega(m_host.ParentGroup.RootPart);   // a child prim answers for the root (the wiki)
+        }
+
+        /// <summary>The omega a prim answers with: the spin of the body while its object is physical (radians per second, in the region's frame), otherwise the one llTargetOmega set on the prim.</summary>
+        private static Vector3 Omega(SceneObjectPart part)
+        {
+            SceneObjectPart root = part.ParentGroup.RootPart;
+            return root.PhysActor?.IsPhysical == true ? root.PhysicalAngularVelocity : part.AngularVelocity;
         }
 
         public float llGetTimeOfDay()
@@ -2863,7 +2922,7 @@ namespace Halcyon.Scripting
         /// </summary>
         public string llGetSubString(string src, int start, int end)
         {
-            // Indices are code points, as in Second Life (brief 80): length is the code point count, and the cuts go through LslText.
+            // Indices are code points, as in Second Life: length is the code point count, and the cuts go through LslText.
             int length = LslText.Length(src);
 
             // Normalize indices (if negative).
@@ -2959,7 +3018,7 @@ namespace Halcyon.Scripting
 
         public string llDeleteSubString(string src, int start, int end)
         {
-            // Indices are code points, as in Second Life (brief 80): length is the code point count, and the cuts go through LslText.
+            // Indices are code points, as in Second Life: length is the code point count, and the cuts go through LslText.
             int length = LslText.Length(src);
 
             // Normalize indices (if negative).
@@ -3042,7 +3101,7 @@ namespace Halcyon.Scripting
 
         public string llInsertString(string dest, int index, string src)
         {
-            // The index is in code points, as in Second Life (brief 80).
+            // The index is in code points, as in Second Life.
             int length = LslText.Length(dest);
 
             // Normalize indices (if negative).
@@ -3088,7 +3147,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// Everything a payment needs before the economy is asked, in one place for <c>llGiveMoney</c>, <c>llTransferLindenDollars</c> and <c>iwGiveMoney</c> (handoff brief 105 batch S1-11, SECURITY). The money is the
+        /// Everything a payment needs before the economy is asked, in one place for <c>llGiveMoney</c>, <c>llTransferLindenDollars</c> and <c>iwGiveMoney</c> (SECURITY). The money is the
         /// <b>object's owner's</b> and nobody else's: the script must be the owner's own (a script of another avatar dropped into the object is not), the owner must have granted <c>PERMISSION_DEBIT</c> to it,
         /// and an object deeded to a group cannot pay (a group cannot grant it). The amount is positive and the payee a real, non-null key; 30 attempts in 30 seconds per owner per region that reach the economy
         /// (<see cref="PaymentRateLimiter"/>). Returns the failure tag a <c>transaction_result</c> carries, or null when the economy may be asked.
@@ -3358,6 +3417,9 @@ namespace Halcyon.Scripting
                                 break;
                             case "rez":
                                 errtext = "The object failed to rez";
+                                break;
+                            case "damaged":
+                                errtext = "The object asset " + inv.Value.AssetID + " of item '" + inv.Value.Name + "' is damaged and cannot be read.";
                                 break;
                         }
                         string spos = Convert.ToInt16(pos.X).ToString() + "," + Convert.ToInt16(pos.Y).ToString() + "," + Convert.ToInt16(pos.Z).ToString();
@@ -3749,6 +3811,7 @@ namespace Halcyon.Scripting
 
                         // We need to deregister controls on a stand or viewer Release Keys.
                         presence.OnMustReleaseControls += handleMustReleaseControls;
+                        presence.OnMustWithdrawControls += handleMustWithdrawControls;
                         presence.RegisterControlEventsToScript(oldControls, oldPassOn, controls, accept, pass_on, m_localID, m_itemID, fromCrossing);
 
                         m_ScriptEngine.ChangeScriptEnabledLandStatus(parentGroup, true);
@@ -3834,6 +3897,7 @@ namespace Halcyon.Scripting
                 {
                     // Unregister controls from Presence
                     presence.OnMustReleaseControls -= handleMustReleaseControls;
+                    presence.OnMustWithdrawControls -= handleMustWithdrawControls;
                     presence.UnRegisterControlEventsToScript(m_localID, m_itemID, silent);
                 }
             }
@@ -3846,6 +3910,74 @@ namespace Halcyon.Scripting
                     item.PermsGranter = UUID.Zero;
                 PermsChange(item, item.PermsGranter, item.PermsMask);
             }
+        }
+
+        /// <summary>
+        /// The script lets go of the avatar's controls as a crossing that did not finish leaves it (the undo of the acceptance of a rider's crossing): the presence's registration and the handlers go, and the script's
+        /// <b>state keeps</b> the controls it took and <b>the permission is kept</b>, so that a later arrival of the same ride (<see cref="OnGroupCrossedAvatarReady"/>) takes them again, as in a crossing that was
+        /// never acknowledged. Always silent: no viewer is attached to the avatar.
+        /// </summary>
+        private void WithdrawControlsInternal()
+        {
+            TaskInventoryItem item;
+            lock (m_host.TaskInventory)
+            {
+                if (!m_host.TaskInventory.ContainsKey(InventorySelf()))
+                    return;
+                item = m_host.TaskInventory[InventorySelf()];
+            }
+
+            SceneObjectGroup parentGroup = m_host.ParentGroup;
+            if (parentGroup == null)
+                return;
+
+            bool hadControls = item.HasScriptedControls;
+            item.HasScriptedControls = false;
+            parentGroup.RecalcAvatarControls();
+
+            if (parentGroup.CurrentParcel != null && !parentGroup.HasAvatarControls)
+            {
+                if (!m_ScriptEngine.ScriptsCanRun(parentGroup.CurrentParcel, m_host))
+                    m_ScriptEngine.ChangeScriptEnabledLandStatus(parentGroup, false);
+            }
+
+            if (hadControls)
+            {
+                ScenePresence presence = World.GetScenePresence(item.PermsGranter);
+                if (presence != null)
+                {
+                    presence.OnMustReleaseControls -= handleMustReleaseControls;
+                    presence.OnMustWithdrawControls -= handleMustWithdrawControls;
+                    presence.UnRegisterControlEventsToScript(m_localID, m_itemID, true);
+                }
+            }
+        }
+
+        // Must only withdraw if presence matches perms holder (the same checks as a release).
+        void handleMustWithdrawControls(ScenePresence presence, SceneObjectPart part, TaskInventoryItem item, bool silent)
+        {
+            if (part != m_host)
+                return; // not for me
+            if (item == null)
+                return; // no item to withdraw from
+            if (item.PermsGranter != UUID.Zero)
+                if (item.PermsGranter != presence.UUID)
+                    return; // not for me
+
+            UUID invItemID = InventorySelf();
+            if (invItemID != UUID.Zero)
+            {
+                lock (m_host.TaskInventory)
+                {
+                    if (!m_host.TaskInventory.ContainsKey(item.ItemID))
+                        return; // item not in the contents of this prim
+
+                    item = m_host.TaskInventory[invItemID];
+                }
+            }
+            if (!IsMyScript(part, item)) return;
+
+            WithdrawControlsInternal();
         }
 
         private void ReleaseControlsInternal(bool isUnloading, bool releasePerms, bool silent, bool checkPerms)
@@ -4498,7 +4630,7 @@ namespace Halcyon.Scripting
                 if (World.RezObject(m_host, item, true, new Vector3((float)pos.X, (float)pos.Y, (float)pos.Z),
                         Quaternion.Identity, Vector3.Zero, 0, out reason) == null)
                 {
-                    ScriptShoutError("llGodLikeRezObject: could not rez asset " + assetId + " (" + reason + ").");
+                    ScriptShoutError("llGodLikeRezObject: could not rez asset " + assetId + " of item '" + item.Name + "' (" + (reason == "damaged" ? "the asset is damaged and cannot be read" : reason) + ").");
                 }
             }
             catch (Exception e)
@@ -4537,12 +4669,18 @@ namespace Halcyon.Scripting
 
             if (item != null)
             {
-                item.PermsGranter = granter;
-                item.PermsMask = mask;
+                // under the task inventory's lock, as a viewer's revoke (Scene.RevokeAnimationPermissions) takes the bits: the granter and the mask are read and written together
+                lock (m_host.TaskInventory)
+                {
+                    item.PermsGranter = granter;
+                    item.PermsMask = mask;
+                }
 
                 m_host.Inventory.ForceInventoryPersistence();
                 m_host.ParentGroup.HasGroupChanged = true;
             }
+
+            NoteGameControlGrant(item, granter, mask);
         }
 
         private int GetImplicitPermissions(TaskInventoryItem item, UUID agentID)
@@ -4552,11 +4690,14 @@ namespace Halcyon.Scripting
             if (m_host.ParentGroup.IsAttachment && agentID == m_host.ParentGroup.RootPart.AttachedAvatar)
             {
                 // When attached, certain permissions are implicit if requested from owner
+                // PERMISSION_OVERRIDE_ANIMATIONS is automatic for an attachment only: Second Life does not grant it to a seated avatar (the wiki, llRequestPermissions).
                 implicitPerms = ScriptBaseClass.PERMISSION_TAKE_CONTROLS |
                                 ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION |
                                 ScriptBaseClass.PERMISSION_CONTROL_CAMERA |
                                 ScriptBaseClass.PERMISSION_TRACK_CAMERA |
-                                ScriptBaseClass.PERMISSION_ATTACH;
+                                ScriptBaseClass.PERMISSION_ATTACH |
+                                ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS |
+                                ScriptBaseClass.PERMISSION_GAME_CONTROL;   // the wearer's own controller (ADR scripting/0009 point 3)
             }
             else if (m_host.ParentGroup.IsSeatedAnywhere(agentID)) // Sitting avatar
             {
@@ -4564,7 +4705,8 @@ namespace Halcyon.Scripting
                 implicitPerms = ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION |
                                 ScriptBaseClass.PERMISSION_CONTROL_CAMERA |
                                 ScriptBaseClass.PERMISSION_TRACK_CAMERA |
-                                ScriptBaseClass.PERMISSION_TAKE_CONTROLS;
+                                ScriptBaseClass.PERMISSION_TAKE_CONTROLS |
+                                ScriptBaseClass.PERMISSION_GAME_CONTROL;   // the seated avatar's own controller drives the vehicle it sits on (ADR scripting/0009 point 3)
             }
             else
             {
@@ -4610,6 +4752,7 @@ namespace Halcyon.Scripting
             {
                 item.PermsGranter = agentID;
                 item.PermsMask = perm;
+                item.DialogGrantedMask = 0;   // the seat or the wearing granted it: standing up or dropping the object takes it back
             }
             PermsChange(item, item.PermsGranter, item.PermsMask);
 
@@ -4640,6 +4783,9 @@ namespace Halcyon.Scripting
             }
             // m_log.WarnFormat("[LSL]: '{0}' llRequestPermissions agent={1} perm={2}", item.Name, agent, perm);
 
+            // A new request replaces a consent still waiting for an answer, whatever it asks for (ADR scripting/0006): the dialog of the old one grants nothing from here on.
+            World.ScriptConsents.Cancel(m_itemID);
+
             if ((perm & ScriptBaseClass.PERMISSION_TELEPORT) != 0)
             {
                 // Temp attachments cannot request PERMISSION_TELEPORT.
@@ -4652,11 +4798,39 @@ namespace Halcyon.Scripting
                 }
             }
 
+            // HAL_PERMISSION_TRANSFER_OWNERSHIP lets the script give the object away (llTransferOwnership, ADR scripting/0006). It is asked alone, of the object's owner, and never of a group; the region asks in a script
+            // dialog of its own, since no target viewer can show a permission it does not know. A request that breaks a rule asks nothing at all, and the script is told why.
+            bool consentRequest = false;
+            if ((perm & ScriptBaseClass.HAL_PERMISSION_TRANSFER_OWNERSHIP) != 0 && agentID != UUID.Zero)
+            {
+                if (perm != ScriptBaseClass.HAL_PERMISSION_TRANSFER_OWNERSHIP)
+                {
+                    ScriptShoutError("llRequestPermissions: HAL_PERMISSION_TRANSFER_OWNERSHIP can only be asked on its own, with no other permission");
+                    perm = 0;
+                }
+                else if (!MayGrantDebit(agentID))
+                {
+                    ScriptShoutError("llRequestPermissions: HAL_PERMISSION_TRANSFER_OWNERSHIP can only be granted by the object's owner");
+                    perm = 0;
+                }
+                else
+                {
+                    consentRequest = true;
+                }
+            }
+
             // PERMISSION_DEBIT moves the owner's money: only the object's owner can grant it, and a group cannot. A request for it from anyone else is asked without it; a request for nothing else is refused.
             if ((perm & ScriptBaseClass.PERMISSION_DEBIT) != 0 && agentID != UUID.Zero && !MayGrantDebit(agentID))
             {
                 ScriptShoutError("llRequestPermissions: PERMISSION_DEBIT can only be granted by the object's owner");
                 perm &= ~ScriptBaseClass.PERMISSION_DEBIT;
+            }
+
+            // PERMISSION_PRIVILEGED_LAND_ACCESS lets the script put the owner's land on the market (llSetParcelForSale): the owner alone can grant it, as with debit, and a group never can.
+            if ((perm & ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS) != 0 && agentID != UUID.Zero && !MayGrantDebit(agentID))
+            {
+                ScriptShoutError("llRequestPermissions: PERMISSION_PRIVILEGED_LAND_ACCESS can only be granted by the object's owner");
+                perm &= ~ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS;
             }
 
             if (agentID == UUID.Zero || perm == 0) // Releasing permissions
@@ -4680,7 +4854,7 @@ namespace Halcyon.Scripting
                 return; // all done, only implicit perms were requested
 
             // Otherwise we need to prompt the user for permission.
-            ScenePresence presence = World.GetScenePresence(agentID);
+            ScenePresence presence = VisiblePresence(agentID);   // an avatar this script may not see is not there to be asked (ADR 0049 point 8): the answer is the one for a key that is not in the region
             if (presence == null)
             {
                 // We have a new perms request, not answered, and no one to answer it.
@@ -4699,6 +4873,12 @@ namespace Halcyon.Scripting
             {
                 // We have a new perms request, not answered, and no one to answer it.
                 PermsChange(item, UUID.Zero, 0);
+                return;
+            }
+
+            if (consentRequest)
+            {
+                AskForTransferConsent(item, presence);
                 return;
             }
 
@@ -4727,7 +4907,80 @@ namespace Halcyon.Scripting
 
         private int m_requestedPerms;
 
-        /// <summary>May this avatar grant a script of this object PERMISSION_DEBIT? Only the object's owner, and a group never (a deeded object cannot pay).</summary>
+        /// <summary>The words of the dialog the owner is asked in (ADR scripting/0006 point 3). The viewer adds the object's name and its owner's name above them.</summary>
+        internal const string TransferConsentText = "This object wants to give itself, or copies of itself, to other residents, at any time and without asking again. Allow it only if you trust whoever made its scripts.";
+
+        /// <summary>The icon a script dialog shows when the script gives none (as <c>llDialog</c>'s).</summary>
+        private static readonly UUID s_dialogImage = new UUID("00000000-0000-2222-3333-100000001000");
+
+        /// <summary>Whether this script run has been told that <c>llTransferOwnership</c> needs the permission (told once; a reset starts a new run).</summary>
+        private bool m_transferConsentShouted;
+
+        /// <summary>
+        /// Asks the object's owner for <c>HAL_PERMISSION_TRANSFER_OWNERSHIP</c> in a script dialog from the object, on a channel the region draws, and keeps the question until the owner's reply (read where the
+        /// client's dialog reply arrives, before it can become chat) or until the script asks again, is reset or removed, or the owner leaves. An owner who cannot be asked is a refusal, as for any question.
+        /// </summary>
+        private void AskForTransferConsent(TaskInventoryItem item, ScenePresence presence)
+        {
+            UUID ownerId = presence.UUID;
+            IDialogModule dialogs = World.RequestModuleInterface<IDialogModule>();
+            if (dialogs == null || presence.IsChildAgent)
+            {
+                PermsChange(item, UUID.Zero, 0);
+                m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams("run_time_permissions", new Object[] { 0 }, new DetectParams[0]));
+                return;
+            }
+
+            // an older question of the permission dialog (ScriptQuestion) is replaced as well: its answer holds nothing
+            ClearWaitingForScriptAnswer(m_waitingForScriptAnswer);
+            m_requestedPerms = 0;
+
+            // The question stays good while the object exists and the avatar asked is still its owner (a sale cancels it: the buyer never saw it). The dialog is from the prim the script is in (the reply names that
+            // prim, and is matched to it) under the name of the object, as the viewer's own permission question names it.
+            SceneObjectPart host = m_host;
+            int channel = World.ScriptConsents.Begin(m_itemID, host.UUID, ownerId, () => !host.ParentGroup.IsDeleted && host.ParentGroup.RootPart.OwnerID == ownerId, label => TransferConsentAnswered(ownerId, label));
+            ScriptSleep(1000);   // as llDialog: a script cannot flood its owner with questions
+            try
+            {
+                dialogs.SendDialogToUser(ownerId, host.ParentGroup.RootPart.Name, host.UUID, host.ParentGroup.RootPart.OwnerID, TransferConsentText, s_dialogImage, channel, new[] { "Allow", "Deny" });
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[LSL]: the consent dialog of object {0} could not be sent ({1})", host.ParentGroup?.UUID, e.GetType().Name);
+                World.ScriptConsents.Cancel(m_itemID);
+                PermsChange(item, UUID.Zero, 0);
+                m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams("run_time_permissions", new Object[] { 0 }, new DetectParams[0]));
+            }
+        }
+
+        /// <summary>The owner pressed a button of the consent dialog (called from the client's reply handling). Only <c>Allow</c> from the object's owner grants; anything else is a refusal.</summary>
+        private void TransferConsentAnswered(UUID ownerId, string label)
+        {
+            UUID invItemID = InventorySelf();
+            if (invItemID == UUID.Zero || m_host.ParentGroup == null || m_host.ParentGroup.IsDeleted)
+                return;
+
+            TaskInventoryItem item;
+            lock (m_host.TaskInventory)
+            {
+                if (!m_host.TaskInventory.TryGetValue(invItemID, out item))
+                    return;
+            }
+
+            // the object may have changed hands since the question was asked: the former owner's answer is dropped, and what the new owner granted is left alone
+            if (!MayGrantDebit(ownerId))
+                return;
+            int granted = label == "Allow" ? ScriptBaseClass.HAL_PERMISSION_TRANSFER_OWNERSHIP : 0;
+
+            ReleaseControlsInternal(false, true, false, false);
+            PermsChange(item, granted != 0 ? ownerId : UUID.Zero, granted);
+
+            m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams(
+                    "run_time_permissions", new Object[] { granted },
+                    new DetectParams[0]));
+        }
+
+        /// <summary>May this avatar grant a script of this object PERMISSION_DEBIT or PERMISSION_PRIVILEGED_LAND_ACCESS? Only the object's owner, and a group never (a deeded object cannot pay or sell).</summary>
         private bool MayGrantDebit(UUID agentID)
         {
             SceneObjectPart root = m_host.ParentGroup.RootPart;
@@ -4760,7 +5013,7 @@ namespace Halcyon.Scripting
             answer &= m_requestedPerms;
             m_requestedPerms = 0;
             if (!MayGrantDebit(client.AgentId))
-                answer &= ~ScriptBaseClass.PERMISSION_DEBIT;
+                answer &= ~(ScriptBaseClass.PERMISSION_DEBIT | ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS);
 
             UUID invItemID = InventorySelf();
             if (invItemID == UUID.Zero)
@@ -4775,6 +5028,8 @@ namespace Halcyon.Scripting
                 item = m_host.TaskInventory[invItemID];
             }
             PermsChange(item, client.AgentId, answer);
+            lock (m_host.TaskInventory)
+                item.DialogGrantedMask = answer;   // the avatar said yes in the viewer's dialog: standing up does not take it back
 
             m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams(
                     "run_time_permissions", new Object[] {
@@ -5697,7 +5952,7 @@ namespace Halcyon.Scripting
             {
                 case ScriptBaseClass.DATA_ONLINE:
                     Scene scene = m_host.ParentGroup.Scene;
-                    ScenePresence SP = scene.GetScenePresence(uuid);
+                    ScenePresence SP = VisiblePresence(uuid);   // an avatar the script may not see is answered as one that is not here: the shortcut would say it is (ADR 0049 point 8)
                     if (SP != null) // user is here, always allow this
                         reply = "1";
                     else
@@ -5884,9 +6139,10 @@ namespace Halcyon.Scripting
             return String.Empty;
         }
 
+        /// <summary>What a hit by the script's prim takes off, -100 to 100 (the prim's damage type is not changed). A value out of range is cut to it and one that is not a number is 0; no delay.</summary>
         public void llSetDamage(float damage)
         {
-            NotImplemented("llSetDamage");
+            m_host.Damage = damage;
         }
 
         public void llTeleportAgentHome(string agent)
@@ -5989,21 +6245,15 @@ namespace Halcyon.Scripting
             // This should only return a value if the avatar is in the same region
             
             UUID avatar = (UUID)id;
-            ScenePresence presence = World.GetScenePresence(avatar);
+            ScenePresence presence = VisiblePresence(avatar);
             if (presence == null)
                 return String.Empty;
 
             if (m_host.RegionHandle == presence.RegionHandle)
             {
-                Dictionary<UUID, string> animationstateNames = AnimationSet.Animations.AnimStateNames;
-
+                // The state's own name (AnimationSet.StateName): Taking Off and Hovering Up play one animation and are two states.
                 if (presence != null)
-                {
-                    AnimationSet currentAnims = presence.Animations;
-                    string currentAnimationState = String.Empty;
-                    if (animationstateNames.TryGetValue(currentAnims.DefaultAnimation.AnimID, out currentAnimationState))
-                        return currentAnimationState;
-                }
+                    return presence.Animations.StateName;
             }
             return String.Empty;
         }
@@ -6048,6 +6298,20 @@ namespace Halcyon.Scripting
             ScriptSleep(DELAY);
         }
 
+        /// <summary>
+        /// Whether <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c> stops this push: the pusher is an attachment, its wearer sits on the target's object, and that object's root has the flag. Nothing else is blocked.
+        /// </summary>
+        internal bool PushBlockedByVehicle(SceneObjectPart pusher, SceneObjectPart target)
+        {
+            SceneObjectGroup vehicle = target?.ParentGroup;
+            if (pusher == null || vehicle == null || vehicle.RootPart == null || !vehicle.RootPart.VehicleBlockInterference)
+                return false;
+            if (pusher.ParentGroup == null || !pusher.ParentGroup.IsAttachment)
+                return false;
+            SceneObjectPart seat = World.GetScenePresence(pusher.OwnerID)?.GetSitTargetPart();
+            return seat != null && seat.ParentGroup == vehicle;
+        }
+
         public void llPushObject(string target, LSL_Vector impulse, LSL_Vector ang_impulse, int local)
         {
             bool pushrestricted = World.RegionInfo.RegionSettings.RestrictPushing;
@@ -6063,7 +6327,7 @@ namespace Halcyon.Scripting
             Vector3 PusheePos = Vector3.Zero;
             SceneObjectPart pusheeob = null;
 
-            ScenePresence avatar = World.GetScenePresence(targetID);
+            ScenePresence avatar = VisiblePresence(targetID);   // a hidden avatar is not there for the script: no effect
             if (avatar != null)
             {
                 pusheeIsAvatar = true;
@@ -6094,7 +6358,7 @@ namespace Halcyon.Scripting
             if (!pusheeIsAvatar)
             {
                 // not an avatar so push is not affected by parcel flags
-                pusheeob = World.GetSceneObjectPart((UUID)target);
+                pusheeob = VisiblePart(targetID);   // a hidden avatar's attachment is not there for the script either
 
                 // We can't find object
                 if (pusheeob == null)
@@ -6102,6 +6366,10 @@ namespace Halcyon.Scripting
 
                 // Object not pushable.  Not an attachment and has no physics component
                 if (!pusheeob.ParentGroup.IsAttachment && pusheeob.PhysActor == null)
+                    return;
+
+                // VEHICLE_FLAG_BLOCK_INTERFERENCE: the vehicle is not pushed by what its rider wears.
+                if (PushBlockedByVehicle(m_host, pusheeob))
                     return;
 
                 PusheePos = pusheeob.AbsolutePosition;
@@ -6585,7 +6853,7 @@ namespace Halcyon.Scripting
 
         public int iwSubStringIndex(string source, string pattern, int offset, int isCaseSensitive)
         {
-            // The offset and the result are code points, like llSubStringIndex's (brief 80).
+            // The offset and the result are code points, like llSubStringIndex's.
             if (isCaseSensitive!=0)
                 return LslText.IndexOf(source, pattern, offset);
 
@@ -6599,7 +6867,7 @@ namespace Halcyon.Scripting
             {
                 try
                 {
-                    SceneObjectPart obj = World.GetSceneObjectPart(key);
+                    SceneObjectPart obj = VisiblePart(key);   // a hidden avatar's attachment answers as an object that is not here: the key itself
                     if (obj == null)
                         return id; // the key is for an agent so just return the key
                     else
@@ -6969,7 +7237,7 @@ namespace Halcyon.Scripting
 
         public int llGetRegionAgentCount()
         {
-            return (int)(World.GetAvatars().Count);
+            return VisibleAvatars().Count;   // each asker counts only the avatars it may see (ADR 0049 point 8)
         }
 
         public LSL_Vector llGetRegionCorner()
@@ -7231,7 +7499,7 @@ namespace Halcyon.Scripting
 
             int flags = 0;
 
-            ScenePresence agent = World.GetScenePresence(key);
+            ScenePresence agent = VisiblePresence(key);
             if (agent == null)
             {
                 return 0;
@@ -7251,6 +7519,18 @@ namespace Halcyon.Scripting
                 flags |= ScriptBaseClass.AGENT_ATTACHMENTS;
                 if (agent.HasScriptedAttachments())
                     flags |= ScriptBaseClass.AGENT_SCRIPTED;
+            }
+
+            // The agent is one of Halcyon's own bots: the only "scripted agent" the region knows.
+            if (agent.IsBot)
+            {
+                flags |= ScriptBaseClass.AGENT_AUTOMATED;
+            }
+
+            // A click-to-walk ("Go here") is under way: the region's own autopilot.
+            if (agent.AutoWalkActive)
+            {
+                flags |= ScriptBaseClass.AGENT_AUTOPILOT;
             }
 
             if ((agent.AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_AWAY) != 0)
@@ -7282,14 +7562,9 @@ namespace Halcyon.Scripting
                 flags |= ScriptBaseClass.AGENT_CROUCHING;
             }
 
-            if (agentMovementAnimation == "WALK" || agentMovementAnimation == "CROUCHWALK")
+            // The viewer's own table of walking animations (AGENT_WALK_ANIMS): walk, run, crouch walk, turn left and turn right; Striding is not in it. There is no way to detect running with these status flags, so it is a walk too.
+            if (ScenePresence.IsAWalkingAnimation(agentMovementAnimation))
             {
-                flags |= ScriptBaseClass.AGENT_WALKING;
-            }
-
-            if (agentMovementAnimation == "RUN")
-            {
-                // There's no way to detect running with these status flags, make this work for running too.
                 flags |= ScriptBaseClass.AGENT_WALKING;
             }
 
@@ -7300,7 +7575,7 @@ namespace Halcyon.Scripting
                 flags |= ScriptBaseClass.AGENT_SITTING;
             }
 
-            if (agent.Animations.DefaultAnimation.AnimID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
+            if (agent.Animations.StateAnimationID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
             {
                 flags |= ScriptBaseClass.AGENT_SITTING;
             }
@@ -7342,7 +7617,7 @@ namespace Halcyon.Scripting
             UUID agent = new UUID();
             if (!UUID.TryParse(id, out agent)) return String.Empty;
 
-            ScenePresence presence = World.GetScenePresence(agent);
+            ScenePresence presence = VisiblePresence(agent);
             if (presence == null) return String.Empty;
             if (presence.IsChildAgent) return String.Empty;
 
@@ -7374,7 +7649,7 @@ namespace Halcyon.Scripting
             UUID key = new UUID();
             if (UUID.TryParse(id, out key))
             {
-                ScenePresence presence = World.GetScenePresence(key);
+                ScenePresence presence = VisiblePresence(key);
 
                 if (presence != null)
                 {
@@ -7382,9 +7657,10 @@ namespace Halcyon.Scripting
                     //return presence.Name;
                 }
 
-                if (World.GetSceneObjectPart(key) != null)
+                SceneObjectPart named = VisiblePart(key);   // a hidden avatar's attachment is as an object that is not here
+                if (named != null)
                 {
-                    return World.GetSceneObjectPart(key).Name;
+                    return named.Name;
                 }
             }
             return String.Empty;
@@ -7941,6 +8217,23 @@ namespace Halcyon.Scripting
             return new LSL_List(ret);
         }
 
+        /// <summary>
+        /// The parcel at a place, and for a place just outside the region (within <see cref="RideAlong.Reach"/> of it, where a rider that its ride carried over the line can be: ADR 0050 point 10) the parcel at the
+        /// edge, as <c>llGround</c> answers with the edge cell. Further out, or not a number, there is no parcel, as ever.
+        /// </summary>
+        private ILandObject ParcelAtOrAtTheEdge(float x, float y)
+        {
+            ILandObject parcel = World.LandChannel.GetLandObject(x, y);
+            if (parcel != null || float.IsNaN(x) || float.IsNaN(y))
+                return parcel;
+            float low = -RideAlong.Reach, high = (float)Constants.RegionSize + RideAlong.Reach;
+            if (x < low || x >= high || y < low || y >= high)
+                return null;
+            Vector3 edge = new Vector3(x, y, 0f);
+            Util.ForceValidRegionXY(ref edge);
+            return World.LandChannel.GetLandObject(edge.X, edge.Y);
+        }
+
         public int llOverMyLand(string id)
         {
             ILandObject parcel = null;
@@ -7948,15 +8241,15 @@ namespace Halcyon.Scripting
             if (UUID.TryParse(id, out key))
             {
                 Vector3 pos;    // take a copy to avoid double calc
-                ScenePresence presence = World.GetScenePresence(key);
+                ScenePresence presence = VisiblePresence(key);
                 if (presence != null) // object is an avatar
                 {
                     pos = presence.AbsolutePosition;
-                    parcel = World.LandChannel.GetLandObject(pos.X, pos.Y);
+                    parcel = ParcelAtOrAtTheEdge(pos.X, pos.Y);
                 }
                 else // object is not an avatar
                 {
-                    SceneObjectPart obj = World.GetSceneObjectPart(key);
+                    SceneObjectPart obj = VisiblePart(key);
                     if (obj != null)
                     {
                         pos = obj.AbsolutePosition;
@@ -7985,7 +8278,7 @@ namespace Halcyon.Scripting
         public LSL_Vector llGetAgentSize(string id)
         {
             
-            ScenePresence avatar = World.GetScenePresence((UUID)id);
+            ScenePresence avatar = VisiblePresence((UUID)id);
             LSL_Vector agentSize;
             if (avatar == null || avatar.IsChildAgent) // Fail if not in the same region
             {
@@ -8000,7 +8293,7 @@ namespace Halcyon.Scripting
 
         private bool HasMatchingGroup(UUID targetId, UUID groupId)
         {
-            ScenePresence presence = World.GetScenePresence(targetId);
+            ScenePresence presence = VisiblePresence(targetId);
             if (presence != null)
             {
                 // It's an avatar.
@@ -8009,7 +8302,7 @@ namespace Halcyon.Scripting
                 return (presence.ControllingClient.ActiveGroupId == groupId);
             }
             // Not a user, let's try an object part.
-            SceneObjectPart SOP = World.GetSceneObjectPart(targetId);
+            SceneObjectPart SOP = VisiblePart(targetId);
             if (SOP == null)
                 return false;
 
@@ -8136,7 +8429,7 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// llScriptProfiler: exactly PROFILE_SCRIPT_MEMORY (1) starts recording the peak of this script's memory use,
-        /// anything else (PROFILE_NONE, or any other value: 2, 3, -1) stops it, as measured in Second Life on 2026-11-19
+        /// anything else (PROFILE_NONE, or any other value: 2, 3, -1) stops it, as measured in Second Life
         /// (a flag that merely has the memory bit set does not profile). The peak is kept after profiling stops and cleared
         /// when the script is reset. Phlox's memory is the VM's own accounting (MemoryInfo), not Mono's, so the numbers are
         /// not Second Life's.
@@ -8820,22 +9113,55 @@ namespace Halcyon.Scripting
 
         public void llAddToLandPassList(string avatar, float hours)
         {
-            UUID key;
+            AddToLandList(AccessList.Access, GroupPowers.LandManageAllowed, avatar, hours);
+            ScriptSleep(100);
+        }
+
+        /// <summary>
+        /// The parcel the script's prim is over, if the script's owner may change one of its two lists: the owner of the parcel, an estate manager or a god, or a member of the owning group who has <paramref name="power"/>
+        /// (<c>LandManageAllowed</c> for the pass list, <c>LandManageBanned</c> for the ban list: the powers of the group role's list, as the viewer's About Land asks them). Null when there is no parcel or no permission.
+        /// </summary>
+        private ILandObject LandListParcel(GroupPowers power)
+        {
             Vector3 landpos = m_host.AbsolutePosition;
             ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
+            if (landObject == null || !World.Permissions.CanEditParcel(m_host.OwnerID, landObject, power))
+                return null;
+            return landObject;
+        }
+
+        /// <summary>
+        /// Puts an avatar on the parcel's pass or ban list for <paramref name="hours"/> (<see cref="LandData.AccessExpiryFor"/>: zero or a number smaller than 0.01 is for good), in place of any entry it has on that list,
+        /// through the land channel's update as a viewer's edit goes.
+        /// </summary>
+        private void AddToLandList(AccessList list, GroupPowers power, string avatar, float hours)
+        {
+            UUID key;
+            ILandObject landObject = LandListParcel(power);
+            if (landObject != null && UUID.TryParse(avatar, out key))
             {
-                ParcelAccessEntry entry = new ParcelAccessEntry();
-                if (UUID.TryParse(avatar, out key))
+                DateTime expires = LandData.AccessExpiryFor(list, hours, DateTime.UtcNow);
+                landObject.ChangeAccessList(data =>
                 {
-                    entry.AgentID = key;
-                    entry.Flags = AccessList.Access;
-                    entry.Time = DateTime.Now.AddHours(hours);
-                    landObject.landData.ParcelAccessList.Add(entry);
-                }
+                    data.SetAccessEntry(key, list, expires);
+                    return true;
+                });
             }
-            
-            ScriptSleep(100);
+        }
+
+        private void RemoveFromLandList(AccessList list, GroupPowers power, string avatar)
+        {
+            UUID key;
+            ILandObject landObject = LandListParcel(power);
+            if (landObject != null && UUID.TryParse(avatar, out key))
+                landObject.ChangeAccessList(data => data.RemoveAccessEntry(key, list));
+        }
+
+        private void ResetLandList(AccessList list, GroupPowers power)
+        {
+            ILandObject landObject = LandListParcel(power);
+            if (landObject != null)
+                landObject.ChangeAccessList(data => data.RemoveAccessEntries(list) > 0);
         }
 
         public void llSetTouchText(string text)
@@ -9474,12 +9800,18 @@ namespace Halcyon.Scripting
             ObjectShapePacket.ObjectDataBlock shapeBlock = new ObjectShapePacket.ObjectDataBlock();
             UUID sculptId;
             int sculptTypeMask = 0x0F;
+
+            // PRIM_SCULPT_FLAG_ANIMESH is what a read adds for an animated mesh and is read only: it is neither stored in the sculpt type (a stored 33 is a sphere sculpt
+            // with a stray bit) nor does it turn an animation on or off, so what a read gave is what a write takes back.
+            typeBits &= ~ScriptBaseClass.PRIM_SCULPT_FLAG_ANIMESH;
             int sculptType = typeBits & sculptTypeMask;
             int sculptOptions = typeBits & ~sculptTypeMask;
 
+            // A mesh is a sculpt shape of type 5 and is found by the name of a mesh item as a sculpt map is by the name of a texture item.
+            bool isMesh = sculptType == (int)ScriptBaseClass.PRIM_SCULPT_TYPE_MESH;
             if (!UUID.TryParse(map, out sculptId))
             {
-                sculptId = InventoryKey(map, (int)AssetType.Texture);
+                sculptId = InventoryKey(map, isMesh ? (int)AssetType.Mesh : (int)AssetType.Texture);
             }
 
             if (sculptId == UUID.Zero)
@@ -9489,10 +9821,14 @@ namespace Halcyon.Scripting
             shapeBlock.PathScaleX = 100;
             shapeBlock.PathScaleY = 150;
 
+            // A prim becomes a mesh only through the mesh uploader (as for a viewer's edit, SceneObjectPart.UpdateExtraParam): a script can write a mesh type back onto a mesh, not turn another shape into one.
+            bool meshKept = isMesh && part.Shape.SculptEntry && part.Shape.SculptType == (byte)ScriptBaseClass.PRIM_SCULPT_TYPE_MESH;
+
             if (sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_CYLINDER &&
                 sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_PLANE &&
                 sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_SPHERE &&
-                sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_TORUS)
+                sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_TORUS &&
+                !meshKept)
             {
                 // default
                 sculptType = (int)ScriptBaseClass.PRIM_SCULPT_TYPE_SPHERE;
@@ -9620,7 +9956,7 @@ namespace Halcyon.Scripting
                         }
                         break;
                     case (int)ScriptBaseClass.PRIM_CLICK_ACTION:
-                        // [ PRIM_CLICK_ACTION, integer action ]: what llSetClickAction sets, for each linked prim (brief 105 batch S1-2); 8 and 9 are resolved by the viewer
+                        // [ PRIM_CLICK_ACTION, integer action ]: what llSetClickAction sets, for each linked prim; 8 and 9 are resolved by the viewer
                         if (remain < 1)
                             return;
 
@@ -9636,13 +9972,29 @@ namespace Halcyon.Scripting
                         }
                         break;
                     case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:
-                        // [ PRIM_COLLISION_SOUND, string sound, float volume ]: what llCollisionSound sets, for each linked prim (brief 105 batch S1-1: LSLSystemAPI.LinkSound.cs)
+                        // [ PRIM_COLLISION_SOUND, string sound, float volume ]: what llCollisionSound sets, for each linked prim (LSLSystemAPI.LinkSound.cs)
                         if (remain < 2)
                             return;
 
                         string collisionSound = rules.GetLSLStringItem(idx++).ToString();
                         float collisionVolume = (float)rules.GetLSLFloatItem(idx++);
                         SetCollisionSoundRule(links, collisionSound, collisionVolume);
+                        break;
+                    case (int)ScriptBaseClass.PRIM_DAMAGE:
+                        // [ PRIM_DAMAGE, float damage, integer damage_type ]: what llSetDamage sets and the type with it, for each linked prim (LSLSystemAPI.Damage.cs). The part cuts the amount to -100 to 100.
+                        if (remain < 2)
+                            return;
+
+                        float primDamage = (float)rules.GetLSLFloatItem(idx++);
+                        int primDamageType = rules.GetLSLIntegerItem(idx++);
+                        SetDamageRule(links, primDamage, primDamageType);
+                        break;
+                    case (int)ScriptBaseClass.PRIM_HEALTH:
+                        // [ PRIM_HEALTH, float health ]: the prim's own health, for each linked prim
+                        if (remain < 1)
+                            return;
+
+                        SetHealthRule(links, (float)rules.GetLSLFloatItem(idx++));
                         break;
                     case (int)ScriptBaseClass.PRIM_PHYSICS_SHAPE_TYPE:
                         if (remain < 1)
@@ -10101,6 +10453,48 @@ namespace Halcyon.Scripting
                         }
                         break;
 
+                    case ScriptBaseClass.PRIM_PROJECTOR:
+                        // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance]: the projection the IW_PRIM_PROJECTOR rules keep, without the switch. A texture turns it on and the null key turns it off
+                        // (the wiki allows the null key), keeping the three numbers; an incomplete rule sets nothing.
+                        if (remain < 4)
+                            return;
+                        UUID projectionTexture = KeyOrName(rules.Data[idx++].ToString());
+                        float projectionFov = rules.GetLSLFloatItem(idx++);
+                        float projectionFocus = rules.GetLSLFloatItem(idx++);
+                        float projectionAmbiance = rules.GetLSLFloatItem(idx++);
+                        foreach (var o in links)
+                        {
+                            if (o is SceneObjectPart)
+                            {
+                                var part = o as SceneObjectPart;
+                                PrimitiveBaseShape shape = part.Shape;
+                                shape.ProjectionEntry = projectionTexture != UUID.Zero;
+                                shape.ProjectionTextureUUID = projectionTexture;
+                                shape.ProjectionFOV = projectionFov;
+                                shape.ProjectionFocus = projectionFocus;
+                                shape.ProjectionAmbiance = projectionAmbiance;
+                                part.ParentGroup.HasGroupChanged = true;
+                                part.ScheduleFullUpdate(PrimUpdateFlags.FindBest);
+                            }
+                        }
+                        break;
+
+                    case ScriptBaseClass.PRIM_REFLECTION_PROBE:
+                        // [PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags]: the viewer's reflection probe parameter. Any non-zero enable turns it on; off takes it off
+                        // and keeps none of the numbers (what is stored has none); the numbers are brought into the viewer's range. An incomplete rule sets nothing.
+                        if (remain < 4)
+                            return;
+                        bool probeEnabled = rules.GetLSLIntegerItem(idx++) != 0;
+                        float probeAmbiance = (float)rules.GetLSLFloatItem(idx++);
+                        float probeClip = (float)rules.GetLSLFloatItem(idx++);
+                        int probeFlags = rules.GetLSLIntegerItem(idx++);
+                        foreach (var o in links)
+                        {
+                            if (o is SceneObjectPart)
+                                ((SceneObjectPart)o).SetReflectionProbe(probeEnabled, probeAmbiance, probeClip, probeFlags);
+                        }
+                        break;
+
                     case ScriptBaseClass.IW_PRIM_PROJECTOR_ENABLED:
                         if (remain < 1)
                             return;
@@ -10520,7 +10914,7 @@ namespace Halcyon.Scripting
                     case (int)ScriptBaseClass.PRIM_GLTF_EMISSIVE:
                     case (int)ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
                     case (int)ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
-                        // Brief 17 stage f: the PBR rules, in LSLSystemAPI.PbrMaterials.cs. A malformed rule ends the call, as a short rule does.
+                        // The PBR rules, in LSLSystemAPI.PbrMaterials.cs. A malformed rule ends the call, as a short rule does.
                         if (!SetGltfPrimParam(code, rules, ref idx, links, ref materialUse))
                             return;
                         break;
@@ -10543,6 +10937,27 @@ namespace Halcyon.Scripting
                                     part.RemoveSitTarget();
                             }
                         }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_SIT_FLAGS:
+                        // [ PRIM_SIT_FLAGS, integer flags ]: as llSetLinkSitFlags (ADR scripting/0008 point 4)
+                        if (remain < 1)
+                            return;
+                        SetSitFlagsOfLinks(links, rules.GetLSLIntegerItem(idx++));
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_ALLOW_UNSIT:
+                        // [ PRIM_ALLOW_UNSIT, integer allow ]: one flag, any non-zero value is on
+                        if (remain < 1)
+                            return;
+                        SetOneSitFlag(links, ScriptBaseClass.SIT_FLAG_ALLOW_UNSIT, rules.GetLSLIntegerItem(idx++) != 0);
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_SCRIPTED_SIT_ONLY:
+                        // [ PRIM_SCRIPTED_SIT_ONLY, integer only ]: one flag, any non-zero value is on
+                        if (remain < 1)
+                            return;
+                        SetOneSitFlag(links, ScriptBaseClass.SIT_FLAG_SCRIPTED_ONLY, rules.GetLSLIntegerItem(idx++) != 0);
                         break;
                 }
             }
@@ -10741,7 +11156,7 @@ namespace Halcyon.Scripting
         public LSL_List llGetAnimationList(string id)
         {
             List<object> l = new List<object>();
-            ScenePresence av = World.GetScenePresence((UUID)id);
+            ScenePresence av = VisiblePresence((UUID)id);
             if (av == null || av.IsChildAgent) // only if in the region
                 return new LSL_List(l);
             UUID[] anims;
@@ -10852,7 +11267,7 @@ namespace Halcyon.Scripting
                 result.Add(new LSL_Vector());
                 return new LSL_List(result);
             }
-            ScenePresence presence = World.GetScenePresence(objID);
+            ScenePresence presence = VisiblePresence(objID);
             if (presence != null)
             {
                 ScenePresence.PositionInfo info = presence.GetPosInfo();
@@ -10860,7 +11275,7 @@ namespace Halcyon.Scripting
                 {
                     LSL_Vector lower;
                     LSL_Vector upper;
-                    if (presence.Animations.DefaultAnimation.AnimID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
+                    if (presence.Animations.StateAnimationID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
                     {
                         // This is for ground sitting avatars
                         float height = presence.Appearance.AvatarHeight / 2.66666667f;
@@ -10889,7 +11304,7 @@ namespace Halcyon.Scripting
                 // to processing an object
                 objID = info.Parent.UUID;
             }
-            SceneObjectPart part = World.GetSceneObjectPart(objID);
+            SceneObjectPart part = VisiblePart(objID);
             // Currently only works for single prims without a sitting avatar
             if (part != null)
             {
@@ -11000,6 +11415,18 @@ namespace Halcyon.Scripting
                     res.Add((float)0.0f);
                     res.Add((float)0.0f);
                     res.Add(new LSL_Vector(Vector3.Zero));
+                    break;
+                case ScriptBaseClass.PRIM_REFLECTION_PROBE:
+                    res.Add(ScriptBaseClass.FALSE);   // an avatar is no probe: off, and the three numbers at nothing
+                    res.Add((float)0.0f);
+                    res.Add((float)0.0f);
+                    res.Add((int)0);
+                    break;
+                case ScriptBaseClass.PRIM_PROJECTOR:
+                    res.Add(UUID.Zero.ToString());   // no projector: the null key, then the three numbers at nothing
+                    res.Add((float)0.0f);
+                    res.Add((float)0.0f);
+                    res.Add((float)0.0f);
                     break;
 
                 // These all expect a single parameter in the params list:
@@ -11164,6 +11591,29 @@ namespace Halcyon.Scripting
                         }
                         break;
 
+                    case (int)ScriptBaseClass.PRIM_DAMAGE:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                            {
+                                res.Add((o as SceneObjectPart).Damage);
+                                res.Add((o as SceneObjectPart).DamageType);
+                            }
+                        }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_HEALTH:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                                res.Add((o as SceneObjectPart).Health);
+                        }
+                        break;
+
                     case (int)ScriptBaseClass.PRIM_PHYSICS_SHAPE_TYPE:
                         foreach (object o in parts)
                         {
@@ -11241,7 +11691,8 @@ namespace Halcyon.Scripting
 
                                     case ScriptBaseClass.PRIM_TYPE_SCULPT:
                                         res.Add(ConditionalTextureNameOrUUID(part, Shape.SculptTexture));
-                                        res.Add((int)(Shape.SculptType));
+                                        // PRIM_SCULPT_FLAG_ANIMESH is read-only (the wiki): set in the answer for a prim that is an animated mesh. It is kept apart from the sculpt type byte (the viewer's extended mesh flags).
+                                        res.Add((int)(Shape.SculptType) | (Shape.AnimatedMeshEnabled ? ScriptBaseClass.PRIM_SCULPT_FLAG_ANIMESH : 0));
                                         break;
 
                                     case ScriptBaseClass.PRIM_TYPE_RING:
@@ -11564,6 +12015,40 @@ namespace Halcyon.Scripting
                         }
                         break;
 
+                    case ScriptBaseClass.PRIM_REFLECTION_PROBE:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                            {
+                                PrimitiveBaseShape shape = ((SceneObjectPart)o).Shape;
+                                res.Add(shape.ReflectionProbeEntry ? 1 : 0);
+                                res.Add((float)shape.ReflectionProbeAmbiance);
+                                res.Add((float)shape.ReflectionProbeClipDistance);
+                                res.Add((int)shape.ReflectionProbeFlags);
+                            }
+                        }
+                        break;
+
+                    case ScriptBaseClass.PRIM_PROJECTOR:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                            {
+                                SceneObjectPart part = o as SceneObjectPart;
+                                PrimitiveBaseShape shape = part.Shape;
+                                // a prim that is not a projector has the null key (the wiki)
+                                res.Add(shape.ProjectionEntry ? ConditionalTextureNameOrUUID(part, shape.ProjectionTextureUUID) : UUID.Zero.ToString());
+                                res.Add((float)(shape.ProjectionFOV));
+                                res.Add((float)(shape.ProjectionFocus));
+                                res.Add((float)(shape.ProjectionAmbiance));
+                            }
+                        }
+                        break;
+
                     case (int)ScriptBaseClass.IW_PRIM_PROJECTOR_ENABLED:
                         foreach (object o in parts)
                         {
@@ -11845,7 +12330,7 @@ namespace Halcyon.Scripting
                     case (int)ScriptBaseClass.PRIM_GLTF_EMISSIVE:
                     case (int)ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
                     case (int)ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
-                        // Brief 17 stage f: the PBR rules, in LSLSystemAPI.PbrMaterials.cs.
+                        // The PBR rules, in LSLSystemAPI.PbrMaterials.cs.
                         if (remain < 1)
                             return new LSL_List(res);
                         face = (int)rules.GetLSLIntegerItem(idx++);
@@ -11873,6 +12358,13 @@ namespace Halcyon.Scripting
                             res.Add(new LSL_Vector(Vector3.Zero));
                             res.Add(Quaternion.Identity);
                         }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_SIT_FLAGS:
+                    case (int)ScriptBaseClass.PRIM_ALLOW_UNSIT:
+                    case (int)ScriptBaseClass.PRIM_SCRIPTED_SIT_ONLY:
+                        // one answer for each prim the link names; a seated avatar is no prim and answers 0 (ADR scripting/0008 point 4)
+                        GetSitFlagRule(parts, code, res);
                         break;
                 }
             }
@@ -12445,7 +12937,9 @@ namespace Halcyon.Scripting
         //  be returned.
         //  If fewer than 6 characters are supplied, then
         //  the answer will reflect a partial
-        //  accumulation.
+        //  accumulation: the missing characters count as
+        //  padding. A character outside Base64 gives zero.
+        //  The function never throws.
         //  <para>
         //  The 6-bit segments are
         //  extracted left-to-right in big-endian mode,
@@ -12468,51 +12962,53 @@ namespace Halcyon.Scripting
             int number = 0;
             int digit;
 
-            
+            //    Require a well-formed base64 string
 
-            //    Require a well-fromed base64 string
-
+            if (str == null)
+                return 0;
             if (str.Length > 8)
                 return 0;
 
             //    The loop is unrolled in the interests
             //    of performance and simple necessity.
             //
-            //    MUST find 6 digits to be well formed
-            //      -1 == invalid
-            //       0 == padding
+            //    A digit's table value:
+            //      -1 == invalid, which answers 0
+            //       0 == padding, which ends the read with the value so far
+            //    A character the string does not have counts as padding, and a
+            //    character the table does not hold (above 0xFF) as invalid.
 
-            if ((digit = c2itable[str[0]]) <= 0)
+            if ((digit = Base64Digit(str, 0)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 26;
 
-            if ((digit = c2itable[str[1]]) <= 0)
+            if ((digit = Base64Digit(str, 1)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 20;
 
-            if ((digit = c2itable[str[2]]) <= 0)
+            if ((digit = Base64Digit(str, 2)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 14;
 
-            if ((digit = c2itable[str[3]]) <= 0)
+            if ((digit = Base64Digit(str, 3)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 8;
 
-            if ((digit = c2itable[str[4]]) <= 0)
+            if ((digit = Base64Digit(str, 4)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
             number += --digit << 2;
 
-            if ((digit = c2itable[str[5]]) <= 0)
+            if ((digit = Base64Digit(str, 5)) <= 0)
             {
                 return digit < 0 ? (int)0 : number;
             }
@@ -12521,6 +13017,15 @@ namespace Halcyon.Scripting
             // ignore trailing padding
 
             return number;
+        }
+
+        /// <summary>The table value of the character at <paramref name="index"/> (see <see cref="c2itable"/>): 0 past the end of the string (padding), -1 for a character outside the table.</summary>
+        private static int Base64Digit(string str, int index)
+        {
+            if (index >= str.Length)
+                return 0;
+            char c = str[index];
+            return c < c2itable.Length ? c2itable[c] : -1;
         }
 
         public float llGetGMTclock()
@@ -12758,6 +13263,15 @@ namespace Halcyon.Scripting
         {
             int permmask = 0;
 
+            // MASK_COMBINED is a modifier of one of the five masks (the wiki): the object's mask with its contents, which is what OBJECT_PERMS_COMBINED reads.
+            if ((mask & ScriptBaseClass.MASK_COMBINED) != 0)
+            {
+                int which = mask & ~ScriptBaseClass.MASK_COMBINED;
+                if (which >= ScriptBaseClass.MASK_BASE && which <= ScriptBaseClass.MASK_NEXT && m_host.ParentGroup != null)
+                    return CombinedPermissions(m_host.ParentGroup)[which];
+                return 0;
+            }
+
             if (mask == ScriptBaseClass.MASK_BASE)//0
             {
                 permmask = (int)m_host.BaseMask;
@@ -12950,6 +13464,318 @@ namespace Halcyon.Scripting
 
             return String.Empty;
         }
+        /// <summary>
+        /// A statistic of the region, the stat numbers and units of the wiki. What Halcyon measures is answered from its own metrics (docs/metrics.md): <c>SIM_STAT_AGENT_COUNT</c> and
+        /// <c>SIM_STAT_CHILD_AGENT_COUNT</c> (<c>halcyon.region.agents</c>), <c>SIM_STAT_ACTIVE_SCRIPT_COUNT</c> (<c>halcyon.region.scripts.active</c>), <c>SIM_STAT_UNACKED_BYTES</c>
+        /// (<c>halcyon.region.udp.unacked</c>), <c>SIM_STAT_PACKETS_IN</c> and <c>_OUT</c> (the rates of <c>halcyon.region.udp.packets</c>), <c>SIM_STAT_FRAME_MS</c> and <c>SIM_STAT_OTHER_MS</c>
+        /// (<c>halcyon.region.frame.duration</c> and the <c>other</c> phase of <c>halcyon.region.frame.phase.duration</c>, smoothed) and <c>SIM_STAT_SCRIPT_MS</c> (<c>halcyon.script.execution.time</c> over
+        /// <c>halcyon.region.frames</c>). Every other stat, and a number that is no stat, is 0.0: nothing is made up for a figure Halcyon does not keep. No delay, no shout, no permission: the same figures are in
+        /// the region's metrics for anyone who reads them.
+        /// </summary>
+        public float llGetSimStats(int stat_type)
+        {
+            RegionMeasurements measurements = World.StatsReporter == null ? null : World.StatsReporter.Measurements;
+            if (measurements == null || stat_type < 0 || stat_type > 26)
+                return 0f;
+
+            SimStatsSample sample = measurements.Sampler.Sample(ScriptingMetrics.ScriptSeconds(World.RegionInfo.RegionID));
+            switch (stat_type)
+            {
+                case ScriptBaseClass.SIM_STAT_AGENT_COUNT: return sample.RootAgents;
+                case ScriptBaseClass.SIM_STAT_CHILD_AGENT_COUNT: return sample.ChildAgents;
+                case ScriptBaseClass.SIM_STAT_ACTIVE_SCRIPT_COUNT: return sample.ActiveScripts;
+                case ScriptBaseClass.SIM_STAT_UNACKED_BYTES: return sample.UnackedBytes;
+                case ScriptBaseClass.SIM_STAT_PACKETS_IN: return (float)sample.PacketsInPerSecond;
+                case ScriptBaseClass.SIM_STAT_PACKETS_OUT: return (float)sample.PacketsOutPerSecond;
+                case ScriptBaseClass.SIM_STAT_FRAME_MS: return (float)sample.FrameMs;
+                case ScriptBaseClass.SIM_STAT_OTHER_MS: return (float)sample.OtherMs;
+                case ScriptBaseClass.SIM_STAT_SCRIPT_MS: return (float)sample.ScriptMsPerFrame;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>
+        /// Changes the region's ground: the four detail textures or materials, the height range of each corner and the scale, rotation and offset of each slot, as the Terrain tab of
+        /// the estate tools does and through the same code (<see cref="Scene.ApplyScriptTerrain"/>). The wiki's rules: the object's owner is the estate owner or an estate manager (a god too, as every estate command
+        /// allows; an object deeded to a group never is), four calls in two minutes (the region's, a fifth is ignored), the answer is always 0 and there is no delay. Halcyon's: the whole call is decided before any
+        /// of it is done, so a bad entry, a name no texture or material of the object's inventory has, a mixture of textures and materials (a viewer draws it grey), a material that fails the checks or a read that failed
+        /// changes nothing, and says why on the debug channel in one fixed line that names no id and echoes no name. A refused call still uses its turn (so a script cannot probe for assets for free); a call of
+        /// someone who may not change the ground uses none. A name is looked for in the object's inventory first, as every texture argument is, and an id is taken as it is (the Terrain tab does not look for the
+        /// texture either); the null key and the empty string are the default. Heights are finite floats (an integer is accepted) and a slot named twice takes the last value.
+        /// </summary>
+        public int llSetGroundTexture(LSL_List changes)
+        {
+            SceneObjectPart root = m_host.ParentGroup.RootPart;
+            if (root.OwnerID == root.GroupID || !World.Permissions.CanIssueEstateCommand(m_host.OwnerID, false))
+            {
+                ScriptShoutError("llSetGroundTexture: the object's owner must be the estate owner or an estate manager");
+                return 0;
+            }
+
+            if (!World.TryTakeScriptTerrainTurn())
+            {
+                ScriptShoutError("llSetGroundTexture: no more than four calls in two minutes are allowed, so this one was ignored");
+                return 0;
+            }
+
+            ScriptTerrainChange change = ParseGroundTexture(changes);
+            if (change == null)
+            {
+                ScriptShoutError("llSetGroundTexture: the list is not pairs of a TERRAIN_* constant and its value, so nothing was changed");
+                return 0;
+            }
+
+            switch (World.ApplyScriptTerrain(change))
+            {
+                case ScriptTerrainOutcome.Mixed:
+                    ScriptShoutError("llSetGroundTexture: the ground cannot be a mixture of textures and materials, so nothing was changed");
+                    break;
+                case ScriptTerrainOutcome.Refused:
+                    ScriptShoutError("llSetGroundTexture: the ground could not be changed to what was asked, so nothing was changed");
+                    break;
+            }
+            return 0;
+        }
+
+        /// <summary>The call's list as a <see cref="ScriptTerrainChange"/>, or null when any entry is not what its constant needs (the whole call is then refused).</summary>
+        private ScriptTerrainChange ParseGroundTexture(LSL_List changes)
+        {
+            ScriptTerrainChange change = new ScriptTerrainChange();
+            object[] data = changes.Data;
+            int i = 0;
+            while (i < data.Length)
+            {
+                if (!(data[i] is int code))
+                    return null;
+                i++;
+                if (code >= ScriptBaseClass.TERRAIN_DETAIL_1 && code <= ScriptBaseClass.TERRAIN_DETAIL_4)
+                {
+                    if (i >= data.Length || !(data[i] is string name))
+                        return null;
+                    i++;
+                    UUID id;
+                    if (name.Length == 0)
+                        id = UUID.Zero;
+                    else
+                    {
+                        id = GroundTextureId(name);
+                        if (id == UUID.Zero && !UUID.TryParse(name, out id))
+                            return null;
+                    }
+                    change.Slots[code - ScriptBaseClass.TERRAIN_DETAIL_1] = id;
+                }
+                else if (code >= ScriptBaseClass.TERRAIN_HEIGHT_RANGE_SW && code <= ScriptBaseClass.TERRAIN_HEIGHT_RANGE_NE)
+                {
+                    if (i + 1 >= data.Length || !TryGroundNumber(data[i], out float low) || !TryGroundNumber(data[i + 1], out float high))
+                        return null;
+                    i += 2;
+                    // The constants run SW, SE, NW, NE; the Terrain tab's corners run SW, NW, SE, NE.
+                    int corner = code == ScriptBaseClass.TERRAIN_HEIGHT_RANGE_SW ? 0 : code == ScriptBaseClass.TERRAIN_HEIGHT_RANGE_NW ? 1 : code == ScriptBaseClass.TERRAIN_HEIGHT_RANGE_SE ? 2 : 3;
+                    change.Heights[corner] = (low, high);
+                }
+                else if (code >= ScriptBaseClass.TERRAIN_PBR_SCALE_1 && code <= ScriptBaseClass.TERRAIN_PBR_OFFSET_4)
+                {
+                    if (i >= data.Length)
+                        return null;
+                    int slot = (code - ScriptBaseClass.TERRAIN_PBR_SCALE_1) % 4;
+                    if (code >= ScriptBaseClass.TERRAIN_PBR_ROTATION_1 && code < ScriptBaseClass.TERRAIN_PBR_OFFSET_1)
+                    {
+                        if (!TryGroundNumber(data[i], out float rotation))
+                            return null;
+                        change.Rotation[slot] = rotation;
+                    }
+                    else
+                    {
+                        if (!(data[i] is Vector3 v) || !IsFinite(v.X) || !IsFinite(v.Y))
+                            return null;
+                        // The z of the vector has no meaning for a texture and is ignored.
+                        if (code < ScriptBaseClass.TERRAIN_PBR_ROTATION_1)
+                            change.Scale[slot] = new[] { v.X, v.Y };
+                        else
+                            change.Offset[slot] = new[] { v.X, v.Y };
+                    }
+                    i++;
+                }
+                else
+                    return null;
+            }
+            return change;
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
+        /// <summary>A number of a <c>llSetGroundTexture</c> list: a float or an integer, finite.</summary>
+        private static bool TryGroundNumber(object value, out float number)
+        {
+            number = 0f;
+            if (value is int i)
+                number = i;
+            else if (value is float f)
+                number = f;
+            else
+                return false;
+            return IsFinite(number);
+        }
+
+        /// <summary>The asset of the texture or material of that name in the object's inventory, or the null id.</summary>
+        private UUID GroundTextureId(string name)
+        {
+            lock (m_host.TaskInventory)
+            {
+                foreach (TaskInventoryItem item in m_host.TaskInventory.Values)
+                {
+                    if (item.Name == name)
+                        return item.Type == (int)AssetType.Texture || item.Type == (int)AssetType.Material ? item.AssetID : UUID.Zero;
+                }
+            }
+            return UUID.Zero;
+        }
+        /// <summary>
+        /// Puts the parcel the object stands on up for sale, or takes it off (<b>SECURITY</b>: it puts someone's land on the market). The wiki's rules: the script is the parcel owner's and
+        /// the owner granted it <c>PERMISSION_PRIVILEGED_LAND_ACCESS</c> (only the object's owner can grant it, as with <c>PERMISSION_DEBIT</c>, and a group cannot, so a parcel a group owns is never sold by script);
+        /// <c>PARCEL_SALE_PRICE</c> must be above 0 unless <c>PARCEL_SALE_AGENT</c> names the one buyer; the answers are the <c>PARCEL_SALE_*</c> codes. Halcyon's: the listing is what the viewer's About Land makes
+        /// (<c>ParcelFlags.ForSale</c>, the price and the named buyer on the parcel, sent to the viewers over it) and <b>no money moves here</b>: it moves when someone buys, through the economy
+        /// (<c>Scene.ProcessParcelBuy</c>, as for a parcel the viewer listed), so a region with no economy module or whose product does not allow sales refuses a listing (<c>PARCEL_SALE_ERROR_NO_PERMISSIONS</c>) and still
+        /// clears one; a parcel in escrow (<c>AuctionID</c>) cannot be listed. <c>PARCEL_SALE_OBJECTS</c> TRUE is <c>PARCEL_SALE_ERROR_BAD_PARAMS</c> with a line to the owner: a purchase here moves the land and not
+        /// the objects on it, and a flag that promised them would be a lie to the buyer. No delay. The permission is checked before anything is said about the parameters.
+        /// </summary>
+        public int llSetParcelForSale(int ForSale, LSL_List Options)
+        {
+            SceneObjectPart root = m_host.ParentGroup.RootPart;
+            ILandObject parcel = World.LandChannel.GetLandObject((float)m_host.ParentGroup.AbsolutePosition.X, (float)m_host.ParentGroup.AbsolutePosition.Y);
+            if (parcel == null || parcel.landData == null)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_NO_PARCEL;
+
+            // The script is the owner's own, the owner granted it the permission, and the owner owns the parcel (an avatar's, never a group's).
+            UUID invItemID = InventorySelf();
+            TaskInventoryItem item = null;
+            if (invItemID != UUID.Zero)
+            {
+                lock (m_host.TaskInventory)
+                    m_host.TaskInventory.TryGetValue(invItemID, out item);
+            }
+            UUID owner = root.OwnerID;
+            LandData land = parcel.landData;
+            if (item == null || owner == root.GroupID || item.OwnerID != owner || !CheckRuntimePerms(item, owner, ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS)
+                || land.IsGroupOwned || land.OwnerID != owner)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_NO_PERMISSIONS;
+
+            LandData changed = land.Copy();
+            if (ForSale == 0)
+            {
+                changed.ClearSaleInfo();    // the price, the buyer and the sale flags: the options of an off-sale call are of no use
+                return ApplyParcelSale(parcel, changed);
+            }
+
+            if (land.AuctionID != 0)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_IN_ESCROW;
+
+            // The options: [PARCEL_SALE_PRICE, integer, PARCEL_SALE_AGENT, key, PARCEL_SALE_OBJECTS, integer], each at most meant once, the last one given winning.
+            int price = 0;
+            UUID buyer = UUID.Zero;
+            bool withObjects = false;
+            object[] options = Options.Data;
+            if ((options.Length & 1) != 0)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+            for (int i = 0; i < options.Length; i += 2)
+            {
+                if (!(options[i] is int))
+                    return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                switch ((int)options[i])
+                {
+                    case ScriptBaseClass.PARCEL_SALE_PRICE:
+                        if (!TryParcelSaleInt(options[i + 1], out price))
+                            return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                        break;
+                    case ScriptBaseClass.PARCEL_SALE_AGENT:
+                        if (!(options[i + 1] is string) || !UUID.TryParse((string)options[i + 1], out buyer))
+                            return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                        break;
+                    case ScriptBaseClass.PARCEL_SALE_OBJECTS:
+                        if (!TryParcelSaleInt(options[i + 1], out int objects))
+                            return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                        withObjects = objects != 0;
+                        break;
+                    default:
+                        return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                }
+            }
+
+            if (withObjects)
+            {
+                ScriptShoutError("llSetParcelForSale: a sale in this region transfers the land and not the objects on it, so PARCEL_SALE_OBJECTS cannot be TRUE");
+                return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+            }
+
+            if (price < 0 || (price == 0 && buyer == UUID.Zero))
+                return ScriptBaseClass.PARCEL_SALE_ERROR_INVALID_PRICE;
+
+            // A listing no one could complete is refused: a purchase is charged by the economy and the region's product decides whether land is sold at all.
+            if (!World.RegionInfo.AllowSales || World.RegionInfo.AllowOwners == ProductRulesWho.OnlyEO || World.RequestModuleInterface<IMoneyModule>() == null)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_NO_PERMISSIONS;
+
+            changed.SalePrice = price;
+            changed.AuthBuyerID = buyer;
+            changed.Flags = (changed.Flags | (uint)ParcelFlags.ForSale) & ~(uint)(ParcelFlags.SellParcelObjects | ParcelFlags.ForSaleObjects);
+            return ApplyParcelSale(parcel, changed);
+        }
+
+        private int ApplyParcelSale(ILandObject parcel, LandData changed)
+        {
+            World.LandChannel.UpdateLandObject(parcel.landData.LocalID, changed);
+            parcel.sendLandUpdateToAvatarsOverParcel();
+            return ScriptBaseClass.PARCEL_SALE_OK;
+        }
+
+        /// <summary>An integer option of <c>llSetParcelForSale</c>: an integer, or a float that is a whole number's neighbour (truncated, forgiving); anything else, a number no integer holds included, is no option.</summary>
+        private static bool TryParcelSaleInt(object value, out int result)
+        {
+            result = 0;
+            if (value is int i)
+            {
+                result = i;
+                return true;
+            }
+            double d;
+            if (value is float f)
+                d = f;
+            else
+                return false;
+            if (double.IsNaN(d) || d >= int.MaxValue || d <= int.MinValue)
+                return false;
+            result = (int)d;
+            return true;
+        }
+
+        /// <summary>
+        /// The time the item came to this prim's inventory, as Second Life's <c>YYYY-MM-DDThh:mm:ssZ</c> (UTC, to the second). It is <see cref="TaskInventoryItem.AcquiredDate"/>, set when the item is added to a prim and
+        /// kept by an edit, a recompile, a restart, a crossing and a copy (ADR scripting/0005). An item with no recorded time (stored before 10.1, or last saved by a region of 10.0.x) answers an empty string,
+        /// silently: the value does not exist, and none is made up (not the creation date, which is another moment, and not a time that moved with each load). It is the answer Second Life gives for an item
+        /// that is not found, which a script already checks for. A missing item is an error on the debug channel and an empty string (the wiki gives no value). No delay.
+        /// </summary>
+        public string llGetInventoryAcquireTime(string item)
+        {
+            lock (m_host.TaskInventory)
+            {
+                foreach (KeyValuePair<UUID, TaskInventoryItem> inv in m_host.TaskInventory)
+                {
+                    if (inv.Value.Name == item)
+                    {
+                        if (inv.Value.AcquiredDate == 0)
+                            return String.Empty;
+
+                        return DateTimeOffset.FromUnixTimeSeconds(inv.Value.AcquiredDate).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                }
+            }
+
+            ScriptShoutError("No item named '" + item + "'");
+            return String.Empty;
+        }
+
         public string llGetInventoryCreator(string item)
         {
             return GetInventoryCreator(m_host, item);
@@ -13070,8 +13896,8 @@ namespace Halcyon.Scripting
             // Returning kg/100.0 would break existing content in subtle ways 
             // (things that moved would barely move or stop moving).
             // For now, return the same number: Second Life's llGetMass is kg / 100 and every impulse, force and torque number is divided by it
-            // (measured, brief 74; ADR physics/0005, Amendment 2026-11-24 (units)). Changing the unit is one change here together with the
-            // inputs of llApplyImpulse, llApplyRotationalImpulse, llSetForce, llSetTorque and llPushObject (x 100): the owner's decision, with its
+            // (measured; ADR physics/0005, Amendment 2026-11-24 (units)). Changing the unit is one change here together with the
+            // inputs of llApplyImpulse, llApplyRotationalImpulse, llSetForce, llSetTorque and llPushObject (x 100): the decision, with its
             // blast radius, is in that ADR. llGetMassMKS (kilograms) is Second Life's too and stays.
             return kg;      // kg / 100.0;
         }
@@ -13083,11 +13909,11 @@ namespace Halcyon.Scripting
             {
                 try
                 {
-                    SceneObjectPart obj = World.GetSceneObjectPart(key);
+                    SceneObjectPart obj = VisiblePart(key);
                     if (obj != null)
                         return (float)obj.GetMass();
                     // the object is null so the key is for an avatar
-                    ScenePresence avatar = World.GetScenePresence(key);
+                    ScenePresence avatar = VisiblePresence(key);
                     if (avatar != null)
                     {
                         if (avatar.IsChildAgent)
@@ -13255,7 +14081,7 @@ namespace Halcyon.Scripting
             for (int i = 0; i < commandList.Data.Length; i++)
             {
                 if (!(commandList.Data[i] is int))
-                    continue;   // a command is an integer; an entry of another type is skipped (it used to read as 0, which is STOP)
+                    continue;   // a command is an integer; an entry of another type is skipped (read as 0 it would be STOP)
                 ParcelMediaCommandEnum command = (ParcelMediaCommandEnum)commandList.GetLSLIntegerItem(i);
                 switch (command)
                 {
@@ -13394,7 +14220,7 @@ namespace Halcyon.Scripting
 
                     default:
                         // A number nobody documented: skipped, as a list entry the function has no case for. Not a shout per entry (a script's list is its own and may be long),
-                        // and never a parse of the script's own value. PARCEL_MEDIA_COMMAND_LOOP_SET (13) is batch S1-5's, with its constant and the parcel field it sets.
+                        // and never a parse of the script's own value. PARCEL_MEDIA_COMMAND_LOOP_SET (13) is known, with its constant and the parcel field it sets.
                         break;
                 }//end switch
             }//end for
@@ -13712,7 +14538,7 @@ namespace Halcyon.Scripting
         {
             try
             {
-                // Each byte that is not UTF-8 becomes a question mark, as in Second Life (brief 80); Uri.UnescapeDataString left it escaped.
+                // Each byte that is not UTF-8 becomes a question mark, as in Second Life; Uri.UnescapeDataString left it escaped.
                 return LslText.UnescapeUrl(url);
             }
             catch (Exception ex)
@@ -13753,70 +14579,19 @@ namespace Halcyon.Scripting
 
         public void llAddToLandBanList(string avatar, float hours)
         {
-            
-            UUID key;
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                ParcelAccessEntry entry = new ParcelAccessEntry();
-                if (UUID.TryParse(avatar, out key))
-                {
-                    entry.AgentID = key;
-                    entry.Flags = AccessList.Ban;
-                    entry.Time = DateTime.Now.AddHours(hours);
-                    landObject.landData.ParcelAccessList.Add(entry);
-                }
-            }
-            
+            AddToLandList(AccessList.Ban, GroupPowers.LandManageBanned, avatar, hours);
             ScriptSleep(100);
         }
 
         public void llRemoveFromLandPassList(string avatar)
         {
-            
-            UUID key;
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                if (UUID.TryParse(avatar, out key))
-                {
-                    foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                    {
-                        if (entry.AgentID == key && entry.Flags == AccessList.Access)
-                        {
-                            landObject.landData.ParcelAccessList.Remove(entry);
-                            break;
-                        }
-                    }
-                }
-            }
-            
+            RemoveFromLandList(AccessList.Access, GroupPowers.LandManageAllowed, avatar);
             ScriptSleep(100);
         }
 
         public void llRemoveFromLandBanList(string avatar)
         {
-            
-            UUID key;
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                if (UUID.TryParse(avatar, out key))
-                {
-                    foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                    {
-                        if (entry.AgentID == key && entry.Flags == AccessList.Ban)
-                        {
-                            landObject.landData.ParcelAccessList.Remove(entry);
-                            break;
-                        }
-                    }
-                }
-            }
-            
+            RemoveFromLandList(AccessList.Ban, GroupPowers.LandManageBanned, avatar);
             ScriptSleep(100);
         }
 
@@ -13968,7 +14743,7 @@ namespace Halcyon.Scripting
 
         public string llXorBase64StringsCorrect(string str1, string str2)
         {
-            // The decoded bytes are xored (brief 105 S1-2: it xored the text a UTF-8 reading made of them, so a byte above 0x7F was lost), the second string repeating; an empty argument leaves the
+            // The decoded bytes are xored (not the text a UTF-8 reading would make of them, which would lose a byte above 0x7F), the second string repeating; an empty argument leaves the
             // first string as it was. Decoded as llXorBase64 does (LSLSystemAPI.GapText.cs).
             if (String.IsNullOrEmpty(str1) || String.IsNullOrEmpty(str2))
                 return str1;
@@ -14022,7 +14797,7 @@ namespace Halcyon.Scripting
                 if (i >= parameters.Length)
                 {
                     ScriptShoutError("Invalid number of parameters in options list for llHTTPRequest.");
-                    return UUID.Zero.ToString();
+                    return FailedHttpRequest(httpScriptMod, parameters, "an option has no value");
                 }
                 string arg2 = parameters.GetLSLStringItem(i);
                 param[i++] = arg2;
@@ -14033,7 +14808,7 @@ namespace Halcyon.Scripting
                 if (!Int32.TryParse(arg1, out option))
                 {
                     ScriptShoutError("Invalid flag passed in parameters list of llHTTPRequest.");
-                    return UUID.Zero.ToString();
+                    return FailedHttpRequest(httpScriptMod, parameters, "an option is not a number");
                 }
 
                 switch (option)
@@ -14043,7 +14818,7 @@ namespace Halcyon.Scripting
                         if (i >= parameters.Length)
                         {
                             ScriptShoutError("Invalid number of parameters in the HTTP_CUSTOM_HEADER options for llHTTPRequest.");
-                            return UUID.Zero.ToString();
+                            return FailedHttpRequest(httpScriptMod, parameters, "HTTP_CUSTOM_HEADER has no value");
                         }
                         string arg3 = parameters.GetLSLStringItem(i);
                         param[i++] = arg3;
@@ -14086,10 +14861,21 @@ namespace Halcyon.Scripting
             httpHeaders["X-SecondLife-Owner-Key"] = m_host.ObjectOwner.ToString();
             httpHeaders["User-Agent"] = HttpUserAgent(config);
 
-            UUID reqId = httpScriptMod.StartHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, url, param, httpHeaders, body);
+            UUID reqId = httpScriptMod.StartHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, url, param, httpHeaders, body, World.RegionInfo.RegionID, out string throttleNotice);
+            // A throttle that refused the request says so, unless the script set HTTP_VERBOSE_THROTTLE to FALSE (the module leaves the line out then).
+            if (throttleNotice != null) ScriptShoutError(throttleNotice);
             if (reqId == UUID.Zero) ScriptSleep(ERROR_DELAY);
 
             return reqId.ToString();
+        }
+
+        /// <summary>A request llHTTPRequest found wrong before the module saw it: the null key, or with HTTP_EXTENDED_ERROR a key whose http_response says what was wrong (status 472).</summary>
+        private string FailedHttpRequest(IHttpRequestModule module, LSL_List parameters, string detail)
+        {
+            string[] all = new string[parameters.Length];
+            for (int k = 0; k < all.Length; k++)
+                all[k] = parameters.GetLSLStringItem(k);
+            return module.FailHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, all, detail, World.RegionInfo.RegionID).ToString();
         }
 
         /// <summary>The user agent an llHTTPRequest announces when <c>[Network] user_agent</c> is not set.</summary>
@@ -14108,7 +14894,7 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Whether a request's user agent is the viewer's own embedded browser, the only caller llSetContentType serves. Firestorm and the
         /// Cool VL Viewer both send <c>SecondLife/&lt;version&gt; (&lt;channel&gt;; &lt;skin&gt; skin)</c> (<c>LLViewerMedia::getCurrentUserAgent</c>
-        /// in each source), so that is the one test; another grid's viewer agent is no longer special (ADR 0039).
+        /// in each source), so that is the one test; another grid's viewer agent is not special (ADR 0039).
         /// </summary>
         internal static bool IsEmbeddedBrowser(string userAgent)
         {
@@ -14182,37 +14968,13 @@ namespace Halcyon.Scripting
 
         public void llResetLandBanList()
         {
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                {
-                    if (entry.Flags == AccessList.Ban)
-                    {
-                        landObject.landData.ParcelAccessList.Remove(entry);
-                    }
-                }
-            }
-            
+            ResetLandList(AccessList.Ban, GroupPowers.LandManageBanned);
             ScriptSleep(100);
         }
 
         public void llResetLandPassList()
         {
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                {
-                    if (entry.Flags == AccessList.Access)
-                    {
-                        landObject.landData.ParcelAccessList.Remove(entry);
-                    }
-                }
-            }
-            
+            ResetLandList(AccessList.Access, GroupPowers.LandManageAllowed);
             ScriptSleep(100);
         }
 
@@ -14299,7 +15061,7 @@ namespace Halcyon.Scripting
             UUID object_uuid;
             if (UUID.TryParse(object_id, out object_uuid))
             {
-                SceneObjectPart part = World.GetSceneObjectPart(object_uuid);
+                SceneObjectPart part = VisiblePart(object_uuid);
                 if (part != null)
                     return part.ParentGroup.PartCount;
             }
@@ -14321,7 +15083,15 @@ namespace Halcyon.Scripting
 
         public LSL_List llGetParcelDetails(LSL_Vector pos, LSL_List args)
         {
-            LandData land = World.GetLandData((float)pos.X, (float)pos.Y);
+            // The Second Life wiki (llGetParcelDetails): "Both x and y components of pos are clamped to the range [0.0, 256.0], the z component is ignored." So at any distance this region's edge parcel answers, never a
+            // neighbour's. A coordinate that is not a number reads as 0.
+            float x = (float)pos.X, y = (float)pos.Y;
+            if (float.IsNaN(x)) x = 0f;
+            if (float.IsNaN(y)) y = 0f;
+            Vector3 clamped = new Vector3(x, y, 0f);
+            Util.ForceValidRegionXY(ref clamped);
+            ILandObject parcel = World.LandChannel.GetLandObject(clamped.X, clamped.Y);
+            LandData land = parcel == null ? null : parcel.landData;
             if (land == null)
             {
                 return new LSL_List(0);
@@ -14352,7 +15122,29 @@ namespace Halcyon.Scripting
                         ret = ret.Append(new LSL_Key(land.GlobalID));
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_SEE_AVATARS:
-                        ret = ret.Append(1); // currently always true in InWorldz
+                        ret = ret.Append(land.SeeAVs ? 1 : 0); // About Land, Options: avatars on other parcels can see and chat with avatars on this parcel
+                        break;
+                    // The parcel's own fields: nothing is stored for them, they are what the parcel already holds.
+                    case ScriptBaseClass.PARCEL_DETAILS_FLAGS:
+                        ret = ret.Append((int)land.Flags);
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_LANDING_POINT:
+                        ret = ret.Append(new LSL_Vector(land.UserLocation));
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_LANDING_LOOKAT:
+                        ret = ret.Append(new LSL_Vector(land.UserLookAt));
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_TP_ROUTING:
+                        ret = ret.Append((int)land.LandingType);   // 0 blocked, 1 landing point, 2 anywhere: Second Life's TP_ROUTING_* numbers
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_PRIM_CAPACITY:
+                        ret = ret.Append(parcel.getSimulatorMaxPrimCount(parcel));   // the owner's capacity across the region, as the viewer's parcel window shows it
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_PRIM_USED:
+                        ret = ret.Append(land.SimwidePrims);                          // and what the owner uses across it
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_SCRIPT_DANGER:
+                        ret = ret.Append(World.ScriptDanger(m_host.LocalId, new Vector3((float)pos.X, (float)pos.Y, (float)pos.Z)) ? 1 : 0);   // llScriptDanger's answer for this object at that place
                         break;
                     default:
                         ret = ret.Append(0);
@@ -14364,7 +15156,7 @@ namespace Halcyon.Scripting
 
         public string llStringTrim(string src, int type)
         {
-            // ASCII white space only, as in Second Life (brief 80): a no-break, an ideographic and a zero-width space stay.
+            // ASCII white space only, as in Second Life: a no-break, an ideographic and a zero-width space stay.
             if (type == (int)ScriptBaseClass.STRING_TRIM_HEAD) { return LslText.TrimStart(src); }
             if (type == (int)ScriptBaseClass.STRING_TRIM_TAIL) { return LslText.TrimEnd(src); }
             if (type == (int)ScriptBaseClass.STRING_TRIM) { return LslText.TrimEnd(LslText.TrimStart(src)); }
@@ -14504,15 +15296,15 @@ namespace Halcyon.Scripting
             if (UUID.TryParse(id, out key))
             {
                 // First, the avatar-based versions of these.
-                ScenePresence av = World.GetScenePresence(key);
+                ScenePresence av = VisiblePresence(key);
                 if (av != null)
                 {
                     GetAgentDetails(ret, av, args);
                     return new LSL_List(ret);
                 }
 
-                // Now the object-based versions of these.
-                SceneObjectPart part = World.GetSceneObjectPart(key);
+                // Now the object-based versions of these (a hidden avatar's attachment is not one: it answers as an object that is not here).
+                SceneObjectPart part = VisiblePart(key);
                 if (part != null)
                 {
                     for (idx = 0; idx < args.Length; idx++)
@@ -14697,7 +15489,7 @@ namespace Halcyon.Scripting
         public LSL_List iwGetAgentList(int scope, Vector3 minPos, Vector3 maxPos, LSL_List args)
         {
             List<object> results = new List<object>();
-            List<ScenePresence> agentList = World.GetAvatars();
+            List<ScenePresence> agentList = VisibleAvatars();   // an avatar of another zone is left out (ADR 0049 point 8)
             if (agentList == null)
                 return new LSL_List();
 
@@ -14818,7 +15610,6 @@ namespace Halcyon.Scripting
 
             string reqIdentifier = UUID.Random().ToString();
 
-            // was: UUID tid = tid = AsyncCommands.
             UUID tid = AsyncCommands.DataserverPlugin.RegisterRequest(m_localID, m_itemID, reqIdentifier);
 
             if (NotecardCache.IsCached(assetID))
@@ -14900,7 +15691,6 @@ namespace Halcyon.Scripting
 
             string reqIdentifier = UUID.Random().ToString();
 
-            // was: UUID tid = tid = AsyncCommands.
             UUID tid = AsyncCommands.DataserverPlugin.RegisterRequest(m_localID, m_itemID, reqIdentifier);
 
             if (NotecardCache.IsCached(assetID))
@@ -14988,7 +15778,7 @@ namespace Halcyon.Scripting
                         lastname = lastname.Trim();
                     firstname = firstname.Trim();
 
-                    ScenePresence avatar = World.GetScenePresence(firstname, lastname);
+                    ScenePresence avatar = VisiblePresence(firstname, lastname);
                     if (avatar != null)
                     {
                         agentID = avatar.UUID;
@@ -15096,7 +15886,7 @@ namespace Halcyon.Scripting
         }
 
         // llGetDisplayName, llRequestDisplayName, llGetUsername and llRequestUsername (docs/display-names.md): the display name as Second Life answers it and the user name in its lower case dotted form.
-        // Documented (the LSL wiki, 2026-11-20): a forced delay of 0.0 seconds for all four; the get functions answer an empty string for a key that is not an avatar in or known to the region; the
+        // Documented (the LSL wiki): a forced delay of 0.0 seconds for all four; the get functions answer an empty string for a key that is not an avatar in or known to the region; the
         // user name of an avatar whose last name is "Resident" is the first name alone ("joe", not "joe.resident"). The display name of an account with none is its legacy name, as the
         // GetDisplayNames capability gives it (DisplayNameRules.LegacyName: also without "Resident").
         /// <summary>The forced delay of the two name requests, in milliseconds. The wiki gives 0.0 seconds; Halcyon keeps 0.1 s as a bound on lookups of random ids (docs/display-names.md).</summary>
@@ -15129,11 +15919,11 @@ namespace Halcyon.Scripting
             }
         }
 
-        /// <summary>The presence of an avatar in the region (a root or a child agent) by the key a script gave; null for anything that is not one, a bad key included.</summary>
+        /// <summary>The presence of an avatar in the region (a root or a child agent) by the key a script gave; null for anything that is not one, a bad key included, and for an avatar the script's object may not see (ADR 0049 point 8).</summary>
         private ScenePresence PresenceOf(string id)
         {
             if (UUID.TryParse(id, out UUID presenceId) && presenceId != UUID.Zero)
-                return World.GetScenePresence(presenceId);
+                return VisiblePresence(presenceId);
 
             return null;
         }
@@ -15204,7 +15994,7 @@ namespace Halcyon.Scripting
             if (!UUID.TryParse(who, out agentId))
                 return -1;
 
-            ScenePresence presence = World.GetScenePresence(agentId);
+            ScenePresence presence = VisiblePresence(agentId);
             if (presence == null)
                 return -1;
             if (presence.Appearance == null)
@@ -15380,8 +16170,8 @@ namespace Halcyon.Scripting
             {
                 MaterialChanges changes = (MaterialChanges)mask;
 
-                // A density outside the range is refused whole, with Second Life's message on the debug channel, and nothing changes (measured: 30000 against the maximum of 22587,
-                // brief 74). The other three values are brought into their ranges by the physics layer, as before (Second Life's answer to those was not measured).
+                // A density outside the range is refused whole, with Second Life's message on the debug channel, and nothing changes (measured: 30000 against the maximum of 22587).
+                // The other three values are brought into their ranges by the physics layer (Second Life's answer to those was not measured).
                 if ((changes & MaterialChanges.Density) != 0 && !(density >= Halcyon.Physics.Material.MIN_DENSITY && density <= Halcyon.Physics.Material.MAX_DENSITY))
                 {
                     ScriptShoutError("ERROR: Failed to set material properties.");
@@ -15398,8 +16188,8 @@ namespace Halcyon.Scripting
                         GravityMultiplier = gravityMultiplier,
                         MaterialPreset = MaterialDesc.NO_PRESET
                     },
-                    false,   // the calling prim alone, every masked value: the function takes no link number (brief 77; Second Life measured the density that way, brief 75)
-                             // Kept on purpose (brief 78, the owner): a gravity multiplier set from a child's script is stored and read back for that child, but the object falls as one
+                    false,   // the calling prim alone, every masked value: the function takes no link number (Second Life measured the density that way)
+                             // Kept on purpose (the owner): a gravity multiplier set from a child's script is stored and read back for that child, but the object falls as one
                              // body and the root's material drives the fall, so the child's multiplier does not change how it falls (ADR physics/0005, Amendment 2026-11-24 (calling prim)).
                     changes
                 );
@@ -15513,7 +16303,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// A program compiled by compiler-output version 1 (a 0.9.x script) holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128, brief 105 S1-2): a script saved
+        /// A program compiled by compiler-output version 1 (a 0.9.x script) holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128): a script saved
         /// on such a program goes on running on it (ADR 0047), so its number is read as it was written. 4 and 5 were the ban pair and are the allow pair now, which is why this cannot be told from the
         /// number alone. A program of the current compiler, or of none (a test's), is read as Second Life's.
         /// </summary>
@@ -15722,7 +16512,7 @@ namespace Halcyon.Scripting
 
         public int iwChar2Int(string src, int index)
         {
-            // The index is a code point and the answer its code point, as llOrd's (brief 80); an index below the start answers 0 (it threw).
+            // The index is a code point and the answer its code point, as llOrd's; an index below the start answers 0 (it threw).
             return llOrd(src, index);
         }
 
@@ -16857,7 +17647,7 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Tells the owner of the script, in the way the other script warnings reach an owner (ScriptShoutError: debug channel,
         /// sent to the owner only), that it just read old-format AES-CBC text, at most once an hour per script. Never the
-        /// key, vector, plaintext or ciphertext. Not the region log (ADR scripting/0002, the owner's answer 7).
+        /// key, vector, plaintext or ciphertext. Not the region log (ADR scripting/0002).
         /// </summary>
         private void NoticeOldAesDecrypt()
         {
@@ -16906,13 +17696,34 @@ namespace Halcyon.Scripting
             bool rejectNonPhysical = (rejectTypes & ScriptBaseClass.RC_REJECT_NONPHYSICAL) == ScriptBaseClass.RC_REJECT_NONPHYSICAL;
             bool rejectPhysical = (rejectTypes & ScriptBaseClass.RC_REJECT_PHYSICAL) == ScriptBaseClass.RC_REJECT_PHYSICAL;
 
-            List<ContactResult> contactResults = m_host.ParentGroup.Scene.PhysicsScene.RayCastWorld(start, dir, dist, count);
+            // A ray is sensing (ADR 0049 point 8): an avatar the script may not see is not hit, and the ray reports what lies behind it. The physics scene returns the nearest hits, so an avatar that is not wanted
+            // would take a place from one that is: the cast is asked again with a place for each such avatar (at most the sixteen the function allows).
+            List<ContactResult> contactResults;
+            int cast = count;
+            while (true)
+            {
+                contactResults = m_host.ParentGroup.Scene.PhysicsScene.RayCastWorld(start, dir, dist, cast);
+                int hidden = 0;
+                foreach (ContactResult hit in contactResults)
+                {
+                    if (HitsAHiddenAvatar(hit))
+                        hidden++;
+                }
+
+                int wanted = Math.Min(16, count + hidden);
+                if (hidden == 0 || wanted <= cast)
+                    break;
+                cast = wanted;
+            }
 
             contactResults.Sort(new ContactResultComparer());
             int values = 0;
             foreach (ContactResult result in contactResults)
             {
                 if (result.CollisionActor != null && m_host.LocalId == result.CollisionActor.LocalID)
+                    continue;
+
+                if (HitsAHiddenAvatar(result))
                     continue;
 
                 //Check to see if this actor type is rejected by the filter
@@ -16952,7 +17763,7 @@ namespace Halcyon.Scripting
                     }
                     else
                     {
-                        ScenePresence sp = World.GetScenePresence(result.CollisionActor.LocalID);
+                        ScenePresence sp = VisiblePresence(result.CollisionActor.LocalID);
                         /// It it a boy? a girl?
                         if (sp != null)
                             itemID = sp.UUID;
@@ -17182,9 +17993,9 @@ namespace Halcyon.Scripting
                 return String.Empty;
 
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
-            if (manager != null)
+            if (manager != null && BotIsVisible(manager, botUUID))
                 return manager.GetBotOwner(botUUID).ToString();
-            return String.Empty;
+            return manager == null ? String.Empty : UUID.Zero.ToString();   // a hidden bot is answered as a key that is no bot: the manager's answer for one
         }
 
         public int botIsBot(string userID)
@@ -17194,7 +18005,7 @@ namespace Halcyon.Scripting
                 return 0;
 
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
-            if (manager != null)
+            if (manager != null && BotIsVisible(manager, userUUID))
                 return manager.IsBot(userUUID) ? 1 : 0;
             return 0;
         }
@@ -17206,7 +18017,7 @@ namespace Halcyon.Scripting
                 return String.Empty;
 
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
-            if (manager != null)
+            if (manager != null && BotIsVisible(manager, botUUID))
                 return manager.GetBotName(botUUID);
             return String.Empty;
         }
@@ -17228,7 +18039,7 @@ namespace Halcyon.Scripting
             List<UUID> bots = new List<UUID>();
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
             if (manager != null)
-                bots = manager.GetAllBots();
+                bots = manager.GetAllBots().FindAll(bot => BotIsVisible(manager, bot));   // another owner's bot on a closed parcel is left out (ADR 0049 point 8)
             return new LSL_List(bots.ConvertAll<object>((o) => new LSL_Key(o)));
         }
 
@@ -17533,8 +18344,8 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// llGetEnvironment(position, rules): the sky and water values the rules ask for, in order, at the position (x and y both -1 is the region, else the parcel there; z picks the sky track) and now
-        /// (handoff brief 16 item 5). An unknown rule is an error on the debug channel and an empty list; a position with no parcel is an empty list. Read-only; any script may call it.
+        /// llGetEnvironment(position, rules): the sky and water values the rules ask for, in order, at the position (x and y both -1 is the region, else the parcel there; z picks the sky track) and now.
+        /// An unknown rule is an error on the debug channel and an empty list; a position with no parcel is an empty list. Read-only; any script may call it.
         /// </summary>
         public LSL_List llGetEnvironment(LSL_Vector pos, LSL_List args)
         {
@@ -17582,7 +18393,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// llStartObjectAnimation(name): starts an animation on the animated mesh object this script's prim belongs to (handoff brief 15 session 2). The animation is one in this prim's own
+        /// llStartObjectAnimation(name): starts an animation on the animated mesh object this script's prim belongs to. The animation is one in this prim's own
         /// inventory, else a built-in one; it is tracked on this prim, as Second Life does (the LSL wiki). On an object that is not animated mesh it does nothing. An animation that is not
         /// there, and a limit of the region's, are errors on the debug channel. Starting one that already runs changes nothing.
         /// </summary>
@@ -17617,7 +18428,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// llStopObjectAnimation(name or key): stops an animation of this prim (handoff brief 15 session 2). A name is looked up as <c>llStartObjectAnimation</c> does; a key is taken as it is.
+        /// llStopObjectAnimation(name or key): stops an animation of this prim. A name is looked up as <c>llStartObjectAnimation</c> does; a key is taken as it is.
         /// Stopping one that is not running, or on an object that is not animated mesh, does nothing.
         /// </summary>
         public void llStopObjectAnimation(string anim)
@@ -17884,7 +18695,10 @@ namespace Halcyon.Scripting
                     int option = CheckBotNavOptions(dictOptions, "botFollowAvatar", options.GetLSLIntegerItem(i));
                     dictOptions.Add(option, options.Data[i + 1]);
                 }
-                BotMovementResult result = manager.StartFollowingAvatar(botUUID, userID, dictOptions, m_host.OwnerID);
+                // a target the script may not see is not there for the bot, as when it is not in the region
+                BotMovementResult result = VisiblePresence(userID) == null && World.GetScenePresence(userID) != null
+                    ? BotMovementResult.UserNotFound
+                    : manager.StartFollowingAvatar(botUUID, userID, dictOptions, m_host.OwnerID);
 
                 switch (result)
                 {
@@ -18504,7 +19318,7 @@ namespace Halcyon.Scripting
             UUID agentID;
             if (UUID.TryParse(avatar, out agentID))
             {
-                ScenePresence sp = World.GetScenePresence(agentID);
+                ScenePresence sp = VisiblePresence(agentID);
                 if ((sp != null) && (!sp.IsChildAgent))
                 {
                     foreach (UUID id in sp.CollectVisibleAttachmentIds())
@@ -18692,20 +19506,107 @@ namespace Halcyon.Scripting
             }
         }
 
+        /// <summary>
+        /// The avatar an animation override call acts on: the one that granted the script a permission in <paramref name="needsAny"/>. Null, with the error shouted, when the script holds none of them or the
+        /// avatar is not a root agent of this region (the wiki: without the permission the script shouts on DEBUG_CHANNEL, the call fails and the script goes on).
+        /// </summary>
+        private ScenePresence AnimationOverrideAvatar(string function, int needsAny)
+        {
+            // Check, then act: the permission is read here and the call that follows (llSetAnimationOverride) acts a moment later, outside any lock, so a viewer's revoke (Stop Animating Me) that lands between
+            // the two leaves one override of the revoked script, until the next reset of the overrides (a revoke takes only what was set before it). A window of microseconds, for an avatar that has just asked to
+            // be rid of the script's animations; holding the task inventory lock across the presence's own locks and the animation message to the viewers would cost more than it saves.
+            UUID itemID = InventorySelf();
+            TaskInventoryItem item = null;
+            if (itemID != UUID.Zero)
+            {
+                lock (m_host.TaskInventory)
+                    m_host.TaskInventory.TryGetValue(itemID, out item);
+            }
+
+            if (item == null || item.PermsGranter == UUID.Zero || (item.PermsMask & needsAny) == 0)
+            {
+                ScriptShoutError(function + ": script does not have PERMISSION_OVERRIDE_ANIMATIONS" + ((needsAny & ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION) != 0 ? " or PERMISSION_TRIGGER_ANIMATION" : String.Empty));
+                return null;
+            }
+
+            ScenePresence presence = World.GetScenePresence(item.PermsGranter);
+            if (presence == null || presence.IsChildAgent)
+            {
+                ScriptShoutError(function + ": the agent that granted the permission is not in this region");
+                return null;
+            }
+
+            return presence;
+        }
+
+        /// <summary>The animation a script names for an override: an animation in the inventory of its prim, else a built-in animation, by name (as llStartAnimation, never by key); the empty key when there is none.</summary>
+        private UUID AnimationOverrideAsset(string anim)
+        {
+            lock (m_host.TaskInventory)
+            {
+                foreach (TaskInventoryItem item in m_host.TaskInventory.Values)
+                {
+                    // An item of another type with the name does not hide an animation that has it, further on, or the built-in one after them.
+                    if (item.Name == anim && item.Type == (int)AssetType.Animation && item.AssetID != UUID.Zero)
+                        return item.AssetID;
+                }
+            }
+
+            foreach (KeyValuePair<string, UUID> known in AnimationSet.Animations.AnimsUUID)
+            {
+                if (string.Equals(known.Key, anim, StringComparison.OrdinalIgnoreCase))
+                    return known.Value;
+            }
+
+            return UUID.Zero;
+        }
+
         public string llGetAnimationOverride(string anim_state)
         {
-            NotImplemented("llGetAnimationOverride - NOT IMPLEMENTED");
-            return String.Empty;
+            ScenePresence presence = AnimationOverrideAvatar("llGetAnimationOverride", ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS | ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION);
+            if (presence == null)
+                return String.Empty;
+            if (!AnimationOverrides.TryParseState(anim_state, out string state))
+            {
+                ScriptShoutError("llGetAnimationOverride: unknown animation state '" + anim_state + "'");
+                return String.Empty;
+            }
+
+            return presence.GetAnimationOverrideName(state);
         }
 
         public void llSetAnimationOverride(string anim_state, string anim)
         {
-            NotImplemented("llSetAnimationOverride - NOT IMPLEMENTED");
+            ScenePresence presence = AnimationOverrideAvatar("llSetAnimationOverride", ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS);
+            if (presence == null)
+                return;
+            if (!AnimationOverrides.TryParseState(anim_state, out string state))
+            {
+                ScriptShoutError("llSetAnimationOverride: unknown animation state '" + anim_state + "'");
+                return;
+            }
+
+            UUID animID = AnimationOverrideAsset(anim);
+            if (animID == UUID.Zero)
+            {
+                ScriptShoutError("llSetAnimationOverride: could not find animation '" + anim + "'");
+                return;
+            }
+
+            string error = presence.SetAnimationOverride(state, animID, anim, m_host.UUID);
+            if (!String.IsNullOrEmpty(error))
+                ScriptShoutError("llSetAnimationOverride: " + error);
         }
 
         public void llResetAnimationOverride(string anim_state)
         {
-            NotImplemented("llResetAnimationOverride - NOT IMPLEMENTED");
+            ScenePresence presence = AnimationOverrideAvatar("llResetAnimationOverride", ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS);
+            if (presence == null)
+                return;
+
+            string error = presence.ResetAnimationOverride(anim_state);
+            if (!String.IsNullOrEmpty(error))
+                ScriptShoutError("llResetAnimationOverride: " + error);
         }
     }
 
@@ -18872,7 +19773,7 @@ namespace Halcyon.Scripting
                 if (line >= m_Notecards[assetID].text.Length)
                     return "\n\n\n";
 
-                // The offset and the length are code points, as llStringLength counts (brief 80), so a cut never leaves half of an emoji.
+                // The offset and the length are code points, as llStringLength counts, so a cut never leaves half of an emoji.
                 data = m_Notecards[assetID].text[line];
                 int total = LslText.Length(data);
                 if (startOffset >= total)

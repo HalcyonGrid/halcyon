@@ -314,7 +314,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         public GroupBanResult AddGroupBan(UUID groupID, UUID agentID, UUID bannedBy, int maxBans) { return GroupBanResult.Unavailable; }
         public bool RemoveGroupBan(UUID groupID, UUID agentID) { return false; }
 
-        // The remote service removes an invitation by id and cannot say whether it did, nor take one back: the caller removes it after the join, as it always did.
+        // The remote service removes an invitation by id and cannot say whether it did, nor take one back: the caller removes it after the join.
         public bool TakeAgentToGroupInvite(GroupRequestID requestID, UUID inviteID) { return true; }
         public void RestoreAgentToGroupInvite(GroupInviteInfo invite) { }
 
@@ -728,7 +728,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             param.Add("ReadKey", m_groupReadKey);
             param.Add("WriteKey", m_groupWriteKey);
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
             XmlRpcResponse resp = null;
 
@@ -744,7 +744,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     req = new NoKeepAliveXmlRpcRequest(function, parameters);
 */
                 req = new XmlRpcRequest(function, parameters); 
-                resp = req.Send(Util.XmlRpcRequestURI(m_serviceURL, function), 10000);
+                resp = req.SendOutside(Util.XmlRpcRequestURI(m_serviceURL, function), 10000);
             }
             catch (Exception e)
             {

@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The schema gate (ADR 0047 point 8, handoff brief 65 R3) in the real processes, against real databases: a database older than the build needs (or with a hole, or with no
+    /// The schema gate (ADR 0047 point 8) in the real processes, against real databases: a database older than the build needs (or with a hole, or with no
     /// <c>schema_version</c> table, or made by a newer major) stops each process before it listens, with exit code 1 and one line that names the series, the levels and the
     /// <c>hc-database</c> command, never the connection string or the schema's name; a database at the level, above it, or with no <c>major</c> row (10's) is never refused.
     /// The decisions themselves are unit tests (SchemaGateTests); this is that every process asks, and what the operator sees.
@@ -87,7 +87,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(process.ExitCode, Is.EqualTo(1), "exit code 1, the configuration code (a restart does not help), on the service host too: not 3.\n" + output);
             string[] lines = output.Split('\n').Where(l => l.Contains("database schema is at")).ToArray();
             Assert.That(lines, Has.Length.EqualTo(1), "one line.\n" + output);
-            Assert.That(lines[0], Does.Contain(series + " database schema is at " + expectedLevel).And.Contain("needs upgrade 21").And.Contain("hc-database --upgrade --type " + series));
+            Assert.That(lines[0], Does.Contain(series + " database schema is at " + expectedLevel).And.Contain("needs upgrade 27").And.Contain("hc-database --upgrade --type " + series));
             Assert.That(output, Does.Not.Contain(Schema(connection)), "the schema's name is never written");
             Assert.That(output, Does.Not.Contain("halcyon-test"), "the password is never written");
             Assert.That(output, Does.Not.Contain("Password=").And.Not.Contain("Data Source="), "nor the connection string");
@@ -161,7 +161,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheOfflineServiceRefusesADatabaseOfANewerMajorEvenAtALevelAboveItsOwn()
         {
-            string connection = MakeCore("off_major", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 22, 'next', UTC_TIMESTAMP()), ('major', 11, 'Halcyon 11.0.0', UTC_TIMESTAMP())");
+            string connection = MakeCore("off_major", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 28, 'next', UTC_TIMESTAMP()), ('major', 11, 'Halcyon 11.0.0', UTC_TIMESTAMP())");
 
             ChildProcess process = StartOffline(connection, out int port);
 
@@ -186,7 +186,7 @@ namespace Halcyon.IntegrationTests
         public async Task TheOfflineServiceNeverRefusesANewerSchemaOfItsOwnMajor()
         {
             // The rollback: the databases were upgraded by the next minor of this major, and this process is the minor before it.
-            string connection = MakeCore("off_newer", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 22, 'next', UTC_TIMESTAMP()), ('core', 23, 'next2', UTC_TIMESTAMP()), ('major', 10, 'Halcyon 10.1.0', UTC_TIMESTAMP())");
+            string connection = MakeCore("off_newer", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 28, 'next', UTC_TIMESTAMP()), ('core', 29, 'next2', UTC_TIMESTAMP()), ('major', 10, 'Halcyon 10.1.0', UTC_TIMESTAMP())");
 
             ChildProcess process = StartOffline(connection, out int port);
 
@@ -310,7 +310,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(process.WaitForExit(TimeSpan.FromSeconds(90)), Is.True, process.OutputTail());
             Assert.That(process.ExitCode, Is.EqualTo(1), process.OutputTail());
-            Assert.That(process.Output(), Does.Contain("rdb database schema is at upgrade 3").And.Contain("needs upgrade 4").And.Contain("hc-database --upgrade --type rdb"));
+            Assert.That(process.Output(), Does.Contain("rdb database schema is at upgrade 3").And.Contain("needs upgrade 8").And.Contain("hc-database --upgrade --type rdb"));
         }
     }
 }

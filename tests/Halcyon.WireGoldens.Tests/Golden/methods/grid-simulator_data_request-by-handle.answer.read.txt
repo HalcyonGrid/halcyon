@@ -1,0 +1,24 @@
+fault: False
+Hashtable[11]
+  "http_port":
+    String "9000"
+  "product":
+    String "1"
+  "public_uri":
+    String "https://next.example/west"
+  "regionHandle":
+    String "1100611139659776"
+  "region_UUID":
+    String "aaaaaaaa-0000-4000-8000-000000000001"
+  "region_locx":
+    String "1001"
+  "region_locy":
+    String "1000"
+  "region_name":
+    String "Next Door"
+  "remoting_port":
+    String "8895"
+  "sim_ip":
+    String "10.0.0.1"
+  "sim_port":
+    String "9001"

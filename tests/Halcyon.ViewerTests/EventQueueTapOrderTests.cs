@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <see cref="EventQueueTap"/> connects to a neighbour whichever of its two event queue messages its callbacks see first (brief 122): LibreMetaverse runs them on thread-pool work
+    /// <see cref="EventQueueTap"/> connects to a neighbour whichever of its two event queue messages its callbacks see first: LibreMetaverse runs them on thread-pool work
     /// items, so <c>EstablishAgentCommunication</c> can be seen before <c>EnableSimulator</c>, and the tap used to drop it and never connect. The tests need no grid.
     /// </summary>
     [TestFixture]

@@ -5,7 +5,7 @@ using JoltPhysicsSharp;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// A bare <see cref="JoltWorld"/> for the brief 79 spikes that need body settings the scene does not let a test change (the spin
+    /// A bare <see cref="JoltWorld"/> for the air-model spikes that need body settings the scene does not let a test change (the spin
     /// limit, the collision steps, the damping, forces of their own each step). Flat terrain at <see cref="Ground"/>; Halcyon's step of 15 ms.
     /// </summary>
     internal sealed class SpikeWorld : IDisposable
@@ -32,7 +32,7 @@ namespace Halcyon.Physics.Tests.Spike79
         {
             for (int i = 0; i < steps; i++)
             {
-                PhysicsUpdateError error = World.System.Update(Dt, CollisionSteps, s_jobs);
+                PhysicsUpdateError error = World.System.Update(Dt, CollisionSteps, World.TempAllocator, s_jobs);
                 if (error != PhysicsUpdateError.None) throw new InvalidOperationException(error.ToString());
             }
         }
@@ -56,6 +56,8 @@ namespace Halcyon.Physics.Tests.Spike79
 
                 id = Bodies.CreateAndAddBody(s, motion == MotionType.Dynamic ? Activation.Activate : Activation.DontActivate);
             }
+
+            GC.KeepAlive(shape);
 
             if (motion == MotionType.Dynamic)
             {

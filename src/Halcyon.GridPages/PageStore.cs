@@ -36,7 +36,7 @@ namespace Halcyon.GridPages
     public sealed record PageContent(string Body, bool IsBuiltInLayout);
 
     /// <summary>
-    /// The pages of the grid, from a file in the content folder or else the built-in default (brief 39 decision 3). Content is read at most every
+    /// The pages of the grid, from a file in the content folder or else the built-in default. Content is read at most every
     /// <c>cache_seconds</c> per copy, so an edit shows on every copy within that time, and a file that cannot be read falls back to the default and is named in
     /// the log once a minute, never its content.
     /// </summary>
@@ -236,15 +236,27 @@ namespace Halcyon.GridPages
 
         public void Warn(string key, string message)
         {
+            if (Due(key))
+                m_log.Warn(message);
+        }
+
+        public void Info(string key, string message)
+        {
+            if (Due(key))
+                m_log.Info(message);
+        }
+
+        /// <summary>True when nothing was logged under this key in the last minute, and then records that something is.</summary>
+        private bool Due(string key)
+        {
             DateTimeOffset now = m_time.GetUtcNow();
             lock (m_last)
             {
                 if (m_last.TryGetValue(key, out DateTimeOffset last) && now - last < Interval)
-                    return;
+                    return false;
                 m_last[key] = now;
+                return true;
             }
-
-            m_log.Warn(message);
         }
     }
 }

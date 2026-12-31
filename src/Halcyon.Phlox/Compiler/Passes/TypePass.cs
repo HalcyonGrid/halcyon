@@ -5,7 +5,7 @@ namespace Halcyon.Phlox.Compiler.Passes
 {
     /// <summary>
     /// Types every expression and runs the semantic checks: the port of the Types.g filter
-    /// grammar (brief 22). It keeps Types.g's behaviour exactly, including what users see:
+    /// grammar. It keeps Types.g's behaviour exactly, including what users see:
     /// <list type="bullet">
     /// <item>Each node, on the way up, is tried against one pattern chosen by its type. A
     /// pattern that does not match the node's shape fails silently, and any checks it already
@@ -14,7 +14,7 @@ namespace Halcyon.Phlox.Compiler.Passes
     /// the generator).</item>
     /// <item>Patterns re-walk their operands: an EXPR node is typed when it is reached, and
     /// again by an enclosing EXPR, assignment statement or return. A type error inside a
-    /// nested expression is therefore reported once per enclosing pattern, as it always was.</item>
+    /// nested expression is therefore reported once per enclosing pattern.</item>
     /// </list>
     /// </summary>
     internal sealed class TypePass
@@ -253,8 +253,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                 if (callee.Type != LslTokens.ID)
                 {
                     // The grammar lets any primary be called ("x"(1), llGetTime()(1)). Types.g
-                    // matched nothing and Gen.g failed with tree-parser noise; say what is wrong
-                    // (a defect fixed in brief 22).
+                    // matched nothing and Gen.g failed with tree-parser noise; say what is wrong.
                     // The callee's source runs from its first token (its span's start when that is
                     // earlier, as for a parenthesised one; a call inside has no span of its own) to the
                     // token before this call's '('.

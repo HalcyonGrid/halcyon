@@ -8,9 +8,9 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The audit of brief 77 (the owner's rule of 2026-11-24: a function that takes no link number acts on the prim that holds the script; one that takes a link number does as the LSL wiki documents).
+    /// The audit of the calling-prim rule (a function that takes no link number acts on the prim that holds the script; one that takes a link number does as the LSL wiki documents).
     /// The per-prim physics and material setters and the per-prim appearance setters of the same shape, called from the root's script and from a child's on the three-box linkset: the prim that
-    /// holds the script changes and the other two do not. Pins, not fixes: these held before brief 77 (the one that did not, llSetPhysicsMaterial, is LslPhysicsMaterialCallingPrimTests).
+    /// holds the script changes and the other two do not. Pins, not fixes: these hold without a fix (the one that did not, llSetPhysicsMaterial, is LslPhysicsMaterialCallingPrimTests).
     /// </summary>
     [TestFixture]
     public class LslCallingPrimOnlyTests : LslLinksetFixture

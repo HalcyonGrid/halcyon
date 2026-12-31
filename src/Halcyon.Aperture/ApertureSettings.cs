@@ -50,13 +50,18 @@ namespace Halcyon.Aperture {
 		public uint Port { get; set; } = ApertureOptions.DEFAULT_PORT;
 		public ApertureOptions Options { get; set; } = new ApertureOptions { AdminToken = string.Empty };
 
+		/// <summary>The key of the server's send limit in [Server] (<see cref="ApertureOptions.MaxSendBytesPerSecond"/>).</summary>
+		public const string SEND_LIMIT_KEY = "MaxSendBytesPerSecond";
+
+		private string _sendLimitProblem;
+
 		/// <summary>Where assets read from the asset servers are kept; empty for nowhere.</summary>
 		public string CachePath { get; set; } = string.Empty;
 
 		/// <summary>The WHIP servers: groups are tried in order, the servers within a group at the same time.</summary>
 		public List<List<WhipSource>> WhipServers { get; } = new List<List<WhipSource>>();
 
-		/// <summary>Reads the [Server], [Cache] and [AssetsRead] sections, and the sections [AssetsRead] Servers names.</summary>
+		/// <summary>Reads the [Server], [Cache] and [AssetsRead] sections, and the sections [AssetsRead] Servers names. A value that cannot be used is one of the <see cref="Problems"/>.</summary>
 		public static ApertureSettings FromIni(IConfigSource configSource) {
 			var settings = new ApertureSettings();
 
@@ -66,6 +71,16 @@ namespace Halcyon.Aperture {
 				settings.Port = (uint)server.GetInt("Port", (int)settings.Port);
 				settings.Options.AdminToken = server.GetString("AdminToken", string.Empty);
 				settings.Options.ValidTypes = ParseTypes(server.GetString("AllowedAssetTypes", ApertureOptions.DEFAULT_VALID_ASSET_TYPES));
+
+				var sendLimit = server.GetString(SEND_LIMIT_KEY, null);
+				if (sendLimit != null) {
+					if (long.TryParse(sendLimit, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var bytesPerSecond)) {
+						settings.Options.MaxSendBytesPerSecond = bytesPerSecond;
+					}
+					else {
+						settings._sendLimitProblem = $"[Server] {SEND_LIMIT_KEY} is '{sendLimit}'; it must be a whole number of bytes per second, 0 or more (0, or leaving it out, is no limit).";
+					}
+				}
 			}
 
 			var cache = configSource.Configs["Cache"];
@@ -222,6 +237,10 @@ namespace Halcyon.Aperture {
 
 			if (WhipServers.Count == 0 && string.IsNullOrWhiteSpace(CachePath)) {
 				yield return "Nothing to read assets from: set Servers in [AssetsRead] and describe each server in its own section, or set CachePath to serve what is already in a folder.";
+			}
+
+			if (_sendLimitProblem != null) {
+				yield return _sendLimitProblem;
 			}
 		}
 

@@ -8,11 +8,11 @@
 # Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
 # halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-imbridge, halcyon-tools. The simulator runs only as a grid region.
 
-# The SDK matches mise.toml and global.json (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
+# The SDK matches mise.toml and global.json (11.0.101). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
 # time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;
 # docs/containers.md says how to update them.
-ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:65f3c7c6a25a239ab3e6719f2896147e7b68242ff2d8818dd70498bde6ef8bea
-ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649
+ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:62902a8f21a98ade71a906ba685357939da9c385528ca7b36a3708f04e676e7f
 
 
 # The build stage always runs on the machine doing the build (BUILDPLATFORM) and publishes for the image's platform
@@ -178,7 +178,7 @@ ENTRYPOINT ["dotnet", "/app/Halcyon.InventoryServer.dll"]
 # It reads /config/inventoryserver.toml, and HALCYON__INVENTORYSERVER__* variables over it.
 
 
-# ---- the offline message service: instant messages for agents who are not logged in, ADR 0033, brief 37 ------------
+# ---- the offline message service: instant messages for agents who are not logged in, ADR 0033 ------------
 # Built on Halcyon.ServiceHost (docs/service-host.md). Internal: one port, which regions call and which is never published.
 
 FROM runtime AS halcyon-offlinemessages
@@ -194,7 +194,7 @@ ENTRYPOINT ["dotnet", "/app/Halcyon.OfflineMessages.dll"]
 # It reads /config/offlinemessages.toml, and HALCYON__OFFLINEMESSAGES__* variables over it.
 
 
-# ---- the grid pages: splash, terms, about, help, destinations and status, ADR 0033, brief 39 -----------------------
+# ---- the grid pages: splash, terms, about, help, destinations and status, ADR 0033 -----------------------
 # Built on Halcyon.ServiceHost (docs/service-host.md). Stateless (ADR 0032): run as many copies as you like behind a balancer.
 # 8009 serves viewers' and browsers' requests with no token (the pages are public): publish it behind a TLS-terminating proxy.
 
@@ -211,7 +211,7 @@ ENTRYPOINT ["dotnet", "/app/Halcyon.GridPages.dll"]
 # It reads /config/gridpages.toml, and HALCYON__GRIDPAGES__* variables over it; the page files are read from /config/pages unless content_dir says otherwise.
 
 
-# ---- the instant-message bridge: in-world IMs on a resident's phone, ADR messaging/0001, brief 41 --------------------
+# ---- the instant-message bridge: in-world IMs on a resident's phone, ADR messaging/0001 --------------------
 # Built on Halcyon.ServiceHost (docs/service-host.md). Shared-state (ADR 0032): run as many copies as you like; every copy connects to the XMPP
 # server as the same component. Internal: one port, which the regions call (the offline URLs, behind a secret in the path) and which is never
 # published. The XMPP server is a stock server this image does not contain (docs/in-world-messaging.md).

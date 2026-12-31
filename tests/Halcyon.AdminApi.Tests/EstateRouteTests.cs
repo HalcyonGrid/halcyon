@@ -15,7 +15,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// The <c>estates</c> routes of handoff brief 43 stage 3 through HTTP, with delegates that stand for the estate tables (the real data layer is tested against MySQL in the integration tests): the minimum of
+    /// The <c>estates</c> routes through HTTP, with delegates that stand for the estate tables (the real data layer is tested against MySQL in the integration tests): the minimum of
     /// ADR 0033 point 2.6, one scope per route, an owner or manager must be an account, a region must be one the grid knows, and a change of owner or manager revokes the accounts' tokens.
     /// </summary>
     [TestFixture]

@@ -189,6 +189,46 @@ namespace Halcyon.GridInit.Tests
             Assert.That(ServiceBlock(compose, "userserver"), Does.Contain("HALCYON__METRICS__OTLP_ENDPOINT: \"http://prometheus:9090/api/v1/otlp\""));
         }
 
+        /// <summary>
+        /// A service that runs in another's network namespace (<c>network_mode: "service:net"</c>, directly or through the anchors that carry it) has no name of its own on the Compose network, so an address that
+        /// names it as the host resolves nowhere: it is <c>127.0.0.1</c> from inside the namespace and <c>net</c> from outside.
+        /// </summary>
+        [Test]
+        public void NoAddressInTheComposeFilesNamesAServiceThatSharesTheNetworkNamespace()
+        {
+            string directory = Path.Combine(GridPlanTests.RepositoryRoot(), "deploy", "compose");
+            string[] files = Directory.GetFiles(directory, "compose*.yaml");
+
+            HashSet<string> sharing = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string file in files)
+            {
+                string text = File.ReadAllText(file).Replace("\r\n", "\n") + "\nvolumes:";
+                foreach (Match block in Regex.Matches(text, "(?ms)^  ([a-z][a-z0-9-]*):\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|^[a-z])"))
+                {
+                    if (Regex.IsMatch(block.Groups[2].Value, "(?m)^    (<<: \\*(halcyon-service|lab-region)|network_mode: \"service:net\")"))
+                        sharing.Add(block.Groups[1].Value);
+                }
+            }
+
+            Assert.That(sharing, Is.SupersetOf(new[] { "userserver", "gridpages", "region-a", "region-lab-01", "aperture-2", "imbridge" }), "the services that share the namespace were found");
+
+            string names = string.Join("|", sharing.Select(Regex.Escape));
+            Regex address = new Regex("(?:(?://|//[^/\\s\"]*@|\\bServer=|\\bhost=)(?:" + names + ")(?![\\w.-])|(?:: |=)\"?(?:" + names + "):[0-9]+)");
+
+            List<string> wrong = new List<string>();
+            foreach (string file in files.Concat(Directory.GetFiles(Path.Combine(directory, "config"), "*", SearchOption.AllDirectories)))
+            {
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (!lines[i].TrimStart().StartsWith('#') && address.IsMatch(lines[i]))
+                        wrong.Add(Path.GetRelativePath(directory, file) + ":" + (i + 1) + ": " + lines[i].Trim());
+                }
+            }
+
+            Assert.That(wrong, Is.Empty);
+        }
+
         // ---- against docker compose itself ----------------------------------------------------------------------------------------------------------------
 
         private static bool HasCompose()

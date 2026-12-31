@@ -8,7 +8,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Framework
 {
     /// <summary>
-    /// The one guard for LLSD that comes from a viewer or a file (handoff brief 16 for the settings assets of EEP, brief 17 stage b for material assets; it lives in the framework so that the
+    /// The one guard for LLSD that comes from a viewer or a file (for the settings assets of EEP and for material assets; it lives in the framework so that the
     /// asset store's checks can use it, and there is no second copy). What a request that carries LLSD from a viewer is held to before any parser reads it: its size, its text format and how deeply it nests are measured on the
     /// bytes themselves, as defence in depth: the LLSD library's notation and XML parsers each stop at a nesting depth of their own and throw ("Maximum nesting depth exceeded"), so a few kilobytes of
     /// "[[[[[[" is an exception there, not a crash; counting first keeps the limit Halcyon's own (16, the most any settings document needs), costs no parse of a document that is refused, and does not depend on the library keeping that guard. Only LLSD notation

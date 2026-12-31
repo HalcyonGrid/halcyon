@@ -1,6 +1,6 @@
 {
   "name": "flight-drops",
-  "purpose": "Run just the Card 36 stationary drops and recovery trials from 3 m and 45 m above level terrain and a broad solid prim.",
+  "purpose": "Run just the flight probe's stationary drops and recovery trials from 3 m and 45 m above level terrain and a broad solid prim.",
   "grids": ["halcyon", "sl"],
   "duration_seconds": 195,
   "cache": "warm",
@@ -10,7 +10,7 @@
   "course": [],
   "viewer_settings": {},
   "prerequisites": [
-    "Wear the updated Card 36 flight probe. Use a clear patch of level ground and a broad solid prim with 50 m of clear air above each, within the same region.",
+    "Wear the updated flight probe. Use a clear patch of level ground and a broad solid prim with 50 m of clear air above each, within the same region.",
     "Each drop starts with flight off on the landing surface. Wait for the previous trial to be saved before moving. In recovery trials press forward when the probe gives the landing cue."
   ],
   "steps": [

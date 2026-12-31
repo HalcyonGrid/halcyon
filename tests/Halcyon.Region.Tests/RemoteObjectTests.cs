@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Handoff brief 64 stage b, item 5: what arrives in an <c>/object2/</c> create is not believed. Its size in parts is bounded before it is built, the bytecode it carries is dropped (the script is
+    /// What arrives in an <c>/object2/</c> create is not believed. Its size in parts is bounded before it is built, the bytecode it carries is dropped (the script is
     /// compiled again from its asset: Phlox has no verifier, and a bytecode that runs is code), and the owner must be an account the grid knows (or the group the object is deeded to), whether or not the
     /// region runs strict access control.
     /// </summary>
@@ -183,7 +183,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.GetSceneObjectPart(group.UUID).SerializedScriptByteCode, Is.Null, "the script is loaded from its asset and compiled here, never run from the sender's bytes");
         }
 
-        // ---- an attachment is never created by /object2/ (review of brief 64b, item 1) -------------------------------------------------
+        // ---- an attachment is never created by /object2/ -------------------------------------------------
 
         private ScenePresence Present(UUID agent)
         {
@@ -224,7 +224,7 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
         }
 
-        // ---- owners the grid does not know are remembered for a moment (review of brief 64b, item 8) ------------------------------------
+        // ---- owners the grid does not know are remembered for a moment ------------------------------------
 
         [Test]
         public void AnOwnerTheGridDoesNotKnowIsLookedUpOnceAndNotOncePerObject()
@@ -253,6 +253,35 @@ namespace Halcyon.Region.Tests
 
             now += (long)Scene.UnknownOwnerLifetime.TotalMilliseconds + 1;
             Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True, "and known once it has expired");
+        }
+
+        [Test]
+        public void AnOwnerWhoseLookupFailedIsNotRememberedAsUnknownAndTheNextCrossingAsksAgain()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.LookupsFail = true;   // the user service could not be asked (a timeout, a refused call): it answers nothing
+
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out string reason), Is.False, "this crossing is refused: the owner could not be checked");
+            Assert.That(reason, Does.Not.Contain("not an account"), "and it does not say the owner is no account: that was not the answer");
+            Assert.That(_scene.UnknownOwnerCount, Is.EqualTo(0), "a lookup that failed is not an answer, and is not remembered");
+
+            _comm.Profiles.LookupsFail = false;
+            _comm.Profiles.Set(owner, 0);   // the user server is back, or the account was there all along
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True, "the next crossing asks again, at once, and is let in (no wait of 60 s)");
+        }
+
+        [Test]
+        public void AnOwnerWhoseLookupThrewIsNotRememberedAsUnknownEither()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.LookupsThrow = true;
+
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.False);
+            Assert.That(_scene.UnknownOwnerCount, Is.EqualTo(0));
+
+            _comm.Profiles.LookupsThrow = false;
+            _comm.Profiles.Set(owner, 0);
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True);
         }
 
         [Test]

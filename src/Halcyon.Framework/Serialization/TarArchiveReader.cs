@@ -67,7 +67,7 @@ namespace Halcyon.Framework.Serialization
         /// <summary>The longest entry name, in UTF-8 bytes, the reader takes (a GNU long-name entry): a longer one is <see cref="TarLimitExceededException"/>. The writer refuses a name over it, so no archive it writes is one the reader refuses.</summary>
         public const int MaxEntryNameBytes = 4096;
 
-        /// <summary>The names and the text of entries: UTF-8, so that a name with an accent, a script or an emoji in it is not written as question marks (brief 62).</summary>
+        /// <summary>The names and the text of entries: UTF-8, so that a name with an accent, a script or an emoji in it is not written as question marks.</summary>
         protected static readonly UTF8Encoding m_utf8Encoding = new UTF8Encoding(false);
 
         /// <summary>

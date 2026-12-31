@@ -25,6 +25,7 @@ namespace Halcyon.AdminApi.Auth
         private readonly Action m_spendUnknown;
         private readonly Func<Guid, IReadOnlyList<EstateRole>> m_estateRoles;
         private readonly Func<Guid, IReadOnlyList<string>> m_grants;
+        private readonly Func<string, string, string> m_unknownNameKey;
 
         /// <param name="findByName">The account with this first and last name, or null (a cached copy will do: only its id is used).</param>
         /// <param name="readFresh">The account as storage has it now, or null.</param>
@@ -32,9 +33,10 @@ namespace Halcyon.AdminApi.Auth
         /// <param name="spendUnknown">Spends the time of a check, for a name that does not exist.</param>
         /// <param name="estateRoles">The estates the account owns or manages; null: none are looked up.</param>
         /// <param name="grants">The scopes the account was granted, read fresh at each login (ADR 0036); null: nobody was granted anything, so nobody can log in (deny by default).</param>
+        /// <param name="unknownNameKey">The key a first and last name that is no account's is counted by: equal for the spellings the user table reads as one name; null: the in-process <see cref="NameFold.Key"/>.</param>
         public AdminAccounts(Func<string, string, UserProfileData> findByName, Func<UUID, UserProfileData> readFresh,
             Func<UserProfileData, string, PasswordOutcome> verify, Action spendUnknown, Func<Guid, IReadOnlyList<EstateRole>> estateRoles,
-            Func<Guid, IReadOnlyList<string>> grants = null)
+            Func<Guid, IReadOnlyList<string>> grants = null, Func<string, string, string> unknownNameKey = null)
         {
             m_findByName = findByName ?? throw new ArgumentNullException(nameof(findByName));
             m_readFresh = readFresh ?? throw new ArgumentNullException(nameof(readFresh));
@@ -42,6 +44,7 @@ namespace Halcyon.AdminApi.Auth
             m_spendUnknown = spendUnknown ?? throw new ArgumentNullException(nameof(spendUnknown));
             m_estateRoles = estateRoles ?? (_ => Array.Empty<EstateRole>());
             m_grants = grants ?? (_ => Array.Empty<string>());
+            m_unknownNameKey = unknownNameKey ?? NameFold.Key;
         }
 
         /// <summary>The accounts of a process's user data layer, with the password verifier of ADR 0021.</summary>
@@ -51,7 +54,7 @@ namespace Halcyon.AdminApi.Auth
                 throw new ArgumentNullException(nameof(users));
 
             return new AdminAccounts(
-                (first, last) => users.GetUserProfile(first, last, true),
+                (first, last) => users.ReadUserProfile(first, last, true),   // a lookup that could not be made throws: the API answers 503, never "wrong password" or 404
                 users.GetUserProfileFromStorage,
                 (profile, password) =>
                 {
@@ -60,12 +63,18 @@ namespace Halcyon.AdminApi.Auth
                 },
                 users.AuthenticateUnknownAccount,
                 estateRoles,
-                grants);
+                grants,
+                users.UnknownNameKey);
         }
 
         internal UserProfileData FindByName(string first, string last)
         {
             return m_findByName(first, last);
+        }
+
+        internal string UnknownNameKey(string first, string last)
+        {
+            return m_unknownNameKey(first, last);
         }
 
         internal UserProfileData ReadFresh(UUID id)
@@ -123,7 +132,7 @@ namespace Halcyon.AdminApi.Auth
     }
 
     /// <summary>
-    /// <c>POST /v1/auth/login</c> (ADR 0019 point 6, brief 10 stage 3 item 1): checks an avatar's name and password with the
+    /// <c>POST /v1/auth/login</c> (ADR 0019 point 6): checks an avatar's name and password with the
     /// verifier of ADR 0021, refuses blocked accounts and accounts that do not hold the scope <see cref="Scopes.AuthLogin"/>, hydrates
     /// the principal (the scopes the account was granted, less <c>auth:login</c>, and its estate roles) and issues a token with the
     /// session's sliding and absolute lifetimes. God level plays no part (ADR 0036). Throttled by name and address in the token store
@@ -157,10 +166,19 @@ namespace Halcyon.AdminApi.Auth
         }
 
         /// <summary>
-        /// The proxies whose forwarded-for header the login believes about who is calling (brief 35 stage 2: the process's <c>[UserServer] trusted_proxies</c>),
+        /// The proxies whose forwarded-for header the login believes about who is calling (the process's <c>[UserServer] trusted_proxies</c>),
         /// so that the throttle counts the client and not the balancer. None by default: the connection's own address.
         /// </summary>
         public Halcyon.Framework.TrustedProxies TrustedProxies { get; set; } = Halcyon.Framework.TrustedProxies.None;
+
+        /// <summary>
+        /// The second factor, when the grid has it on (<c>[TwoFactor] enabled</c>); null leaves the login as it was. With it, a login whose password passed and that would otherwise succeed needs <c>code</c> too (a code
+        /// or a recovery code; never a remembered computer's <c>mfa_hash</c>, which is a viewer's), checked through the same guess limits as the viewer login's (ADR 0051 decisions 12 and 14).
+        /// </summary>
+        public Halcyon.Framework.Communications.Services.AccountTwoFactor TwoFactor { get; set; }
+
+        /// <summary>A copy with the switch off watches for confirmed rows another copy made (M1 of the C5 review); null when <see cref="TwoFactor"/> is set.</summary>
+        public Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch SwitchOffWatch { get; set; }
 
         /// <summary>The least a failed login takes. Tests shorten it.</summary>
         public TimeSpan FailureFloor { get; set; } = DefaultFailureFloor;
@@ -168,7 +186,7 @@ namespace Halcyon.AdminApi.Auth
         public ThrottleLimits Limits { get; set; } = ThrottleLimits.AdminApi;
 
         /// <summary>
-        /// Bounds the logins checking a password at once (review F10): past it a login is refused at once, <see cref="Outcome.Busy"/>.
+        /// Bounds the logins checking a password at once: past it a login is refused at once, <see cref="Outcome.Busy"/>.
         /// The process's gate, which the viewer login shares, unless a test sets one.
         /// </summary>
         public LoginGate Gate { get; set; } = null;
@@ -193,7 +211,7 @@ namespace Halcyon.AdminApi.Auth
 
             public bool Throttled { get; init; }
 
-            /// <summary>Too many logins were being checked at once (review F10): refused at once, not counted as a failure; try again.</summary>
+            /// <summary>Too many logins were being checked at once: refused at once, not counted as a failure; try again.</summary>
             public bool Busy { get; init; }
 
             /// <summary>With <see cref="Busy"/>: the caller's address already held its share of the slots (<c>[Security] login_max_pending_per_address</c>), while another address would have been let in. The answer is the same.</summary>
@@ -202,22 +220,32 @@ namespace Halcyon.AdminApi.Auth
             /// <summary>The password was right, but a permission change of the account landed while the token was being issued, so the token was born revoked: nothing was issued, and the login should be tried again.</summary>
             public bool Raced { get; init; }
 
+            /// <summary>The password was right and the account has a second factor, and no right <c>code</c> came with it: nothing was issued (ADR 0051 decision 14).</summary>
+            public bool SecondFactorRequired { get; init; }
+
+            /// <summary>The guess limits of the second factor refused the code (this address's or this account's); <see cref="RetryAfter"/> says for how long.</summary>
+            public bool SecondFactorLocked { get; init; }
+
+            /// <summary>The second factor could not be checked (the stored key cannot be opened, or the database did not answer): nothing was issued, never a login let through unasked.</summary>
+            public bool SecondFactorUnavailable { get; init; }
+
             public TimeSpan RetryAfter { get; init; }
 
             public override string ToString()
             {
-                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Busy ? "Outcome(busy)" : Raced ? "Outcome(raced)" : "Outcome(refused)";
+                return Issued != null ? "Outcome(issued " + Issued.Principal.TokenId + ")" : Throttled ? "Outcome(throttled)" : Busy ? "Outcome(busy)" : Raced ? "Outcome(raced)"
+                    : SecondFactorRequired || SecondFactorLocked || SecondFactorUnavailable ? "Outcome(second factor)" : "Outcome(refused)";
             }
         }
 
         /// <exception cref="TokenStoreUnavailableException">The token store cannot be reached: the login is refused (fail closed).</exception>
-        public async Task<Outcome> LoginAsync(string name, string password, IPAddress from, ITokenStore store)
+        public async Task<Outcome> LoginAsync(string name, string password, IPAddress from, ITokenStore store, string code = null)
         {
             Stopwatch started = Stopwatch.StartNew();
             string address = from == null ? "an unknown address" : from.ToString();
 
             // A slot, held while the login is counted and its password checked, and given back before any wait: past the bound a login is
-            // refused at once instead of holding a thread blocked on the hasher (review F10).
+            // refused at once instead of holding a thread blocked on the hasher.
             // The slot is the address's too (the one the throttle counts, below): an address that holds its share of the slots is refused
             // without taking one from anyone else, with the same answer.
             LoginGate gate = CurrentGate;
@@ -237,7 +265,8 @@ namespace Halcyon.AdminApi.Auth
             }
 
             // The account the name resolves to (the user table's idea of a name: accents and case do not matter) is what the
-            // throttle counts; looked up once, after the address has passed its own check, and used again by the check below.
+            // throttle counts; looked up once, after the address has passed its own check, and used again by the check below. A name that
+            // resolves to none is counted by the key the user table's collation gives it, so its spellings share a counter as an account's do.
             string[] parts = (name ?? String.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
             UserProfileData found = null;
             LoginThrottle throttle = new LoginThrottle(new TokenStoreThrottleCounters(store), Limits, "admin");
@@ -249,7 +278,9 @@ namespace Halcyon.AdminApi.Auth
                 decision = await throttle.AttemptAsync(async () =>
                 {
                     found = await Task.Run(() => parts.Length == 2 ? m_accounts.FindByName(parts[0], parts[1]) : null);
-                    return LoginSubject.For(found?.ID.Guid, name);
+                    if (found != null || parts.Length != 2)
+                        return LoginSubject.For(found?.ID.Guid, name);   // an account, or a name no account can have (not two words): its in-process fold
+                    return LoginSubject.ForNameKey(await Task.Run(() => m_accounts.UnknownNameKey(parts[0], parts[1])));
                 }, from);
                 if (!decision.Allowed)
                 {
@@ -257,7 +288,7 @@ namespace Halcyon.AdminApi.Auth
                     return new Outcome { Throttled = true, RetryAfter = decision.RetryAfter };
                 }
 
-                // The issue floor before the account is read (review M2): a permission change that revokes while this reads is not missed.
+                // The issue floor before the account is read: a permission change that revokes while this reads is not missed.
                 hydratedAt = await store.NowAsync();
 
                 account = await Task.Run(() => Check(found, password));
@@ -284,6 +315,13 @@ namespace Halcyon.AdminApi.Auth
 
             UserProfileData profile = account.Profile;
             Guid userId = profile.ID.Guid;
+
+            // The second factor, only for a login that would otherwise succeed (the password is right and the account holds auth:login), so that a code is never spent on one that fails, and nothing is said of a
+            // second factor to someone who does not know the password.
+            Outcome secondFactor = await Task.Run(() => CheckTheSecondFactor(userId, code, from));
+            if (secondFactor != null)
+                return secondFactor;
+
             IReadOnlyList<EstateRole> roles = m_accounts.EstateRolesOf(userId);
             IReadOnlyList<string> scopes = account.Scopes;
 
@@ -303,7 +341,7 @@ namespace Halcyon.AdminApi.Auth
 
             await throttle.SucceededAsync(decision.Subject, from);
 
-            // Review F9: the issue time is the hydration time, so a permission change that landed since the floor was read has
+            // The issue time is the hydration time, so a permission change that landed since the floor was read has
             // already revoked this token. Say so now (the caller is told to log in again, which reads the new permissions) rather
             // than hand out a token that is refused at its first use.
             if (!(await store.ValidateAsync(issued.Token)).IsValid)
@@ -315,6 +353,71 @@ namespace Halcyon.AdminApi.Auth
             m_log.InfoFormat("[ADMIN API]: Account {0} logged in from {1} (token {2}; {3}).", userId, address, issued.Principal.TokenId,
                 scopes.Count == 0 ? "no scopes" : String.Join(" ", scopes));
             return new Outcome { Issued = issued };
+        }
+
+        /// <summary>Null when the login goes on (no second factor on the account, or a right code or recovery code); otherwise the refusal. Blocks on the guess limits' counters.</summary>
+        private Outcome CheckTheSecondFactor(Guid user, string code, IPAddress from)
+        {
+            Halcyon.Framework.Communications.Services.AccountTwoFactor factor = TwoFactor;
+            if (factor == null)
+            {
+                // A copy with the switch off asks no code, so an account another copy has a second factor for must not get a token with the password alone (M1 of the C5 review).
+                Halcyon.Framework.Communications.Services.TwoFactorSwitchWatch watch = SwitchOffWatch;
+                if (watch == null)
+                    return null;
+
+                switch (watch.Check(user))
+                {
+                    case Halcyon.Framework.Communications.Services.SwitchOffVerdict.Clear:
+                        return null;
+                    case Halcyon.Framework.Communications.Services.SwitchOffVerdict.InUse:
+                        m_log.ErrorFormat("[ADMIN API]: Refused a login as account {0}: it has a second factor and this copy of the user server has [TwoFactor] enabled off.", user);
+                        return new Outcome { SecondFactorUnavailable = true };
+                    default:
+                        m_log.ErrorFormat("[ADMIN API]: Refused a login as account {0}: its second factor could not be looked at on a copy with [TwoFactor] enabled off.", user);
+                        return new Outcome { SecondFactorUnavailable = true };
+                }
+            }
+
+            try
+            {
+                if (!factor.IsOn(user))
+                    return null;
+
+                string typed = code?.Trim();
+                if (String.IsNullOrEmpty(typed))
+                {
+                    m_log.InfoFormat("[ADMIN API]: Refused a login as account {0}: the account has a second factor and no code came with the password.", user);
+                    return new Outcome { SecondFactorRequired = true };
+                }
+
+                Halcyon.Framework.Communications.Services.CodeCheck check = factor.Verify(user, typed, from);
+                switch (check.Outcome)
+                {
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.Accepted:
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.NotOn:
+                        return null;
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.AcceptedRecovery:
+                        m_log.InfoFormat("[ADMIN API]: Account {0} logged in with a recovery code.", user);
+                        return null;
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.Wrong:
+                        m_log.InfoFormat("[ADMIN API]: Refused a login as account {0}: a wrong second-factor code.", user);
+                        return new Outcome { SecondFactorRequired = true };
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.Locked:
+                    case Halcyon.Framework.Communications.Services.CodeOutcome.AddressRefused:
+                        m_log.WarnFormat("[ADMIN API]: Refused a login as account {0}: too many wrong second-factor codes.", user);
+                        return new Outcome { SecondFactorLocked = true, RetryAfter = check.RetryAfter };
+                    default:
+                        m_log.ErrorFormat("[ADMIN API]: The second factor of account {0} could not be checked ({1}); the login is refused.", user, check.Outcome);
+                        return new Outcome { SecondFactorUnavailable = true };
+                }
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The type only: a message may quote a statement.
+                m_log.ErrorFormat("[ADMIN API]: The second factor of account {0} could not be checked ({1}); the login is refused.", user, e.GetType().Name);
+                return new Outcome { SecondFactorUnavailable = true };
+            }
         }
 
         private readonly record struct Checked(UserProfileData Profile, string Known, string Reason, IReadOnlyList<string> Scopes = null);

@@ -12,7 +12,7 @@ using static Halcyon.IntegrationTests.Viewer.GroupTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// Groups with two simulator processes (brief 38 stage 2), as residents use them: no [Groups] setting at all, so the groups
+    /// Groups with two simulator processes, as residents use them: no [Groups] setting at all, so the groups
     /// module runs on the core database by default. Alice and Carol are in the shared region, Bob is in a second simulator
     /// process, so every group message between Alice and Bob crosses processes. Group chat across processes was never run before
     /// these tests (docs/grid-features.md, row 15).
@@ -168,7 +168,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// Found by the first run of these tests: osgroupnotice was DEFAULT CHARSET=utf8 (three bytes a character), so MySQL cut a
         /// notice at the first character outside the Basic Multilingual Plane (an emoji) and stored the rest of it nowhere; the
         /// notice then reached members short. The same held for every text column of the group tables (a group's name and
-        /// charter, a role's title). Core upgrade 5 made them utf8mb4 and the connection says utf8mb4 (brief 42), so the notice
+        /// charter, a role's title). Core upgrade 5 made them utf8mb4 and the connection says utf8mb4, so the notice
         /// is stored and delivered whole.
         /// </summary>
         [Test]
@@ -187,7 +187,7 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(notice.Message, Does.Contain(text));
         }
 
-        // ---- a role change reaches the members in the same process (decision 8b, brief 38 stage 3) ----
+        // ---- a role change reaches the members in the same process ----
 
         [Test]
         public async Task ARoleChangeReachesTheOtherViewerOfAnOnlineMemberInTheSameProcess()
@@ -432,7 +432,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        // ---- offline: the invitation is kept by the offline message service (brief 37) ----
+        // ---- offline: the invitation is kept by the offline message service ----
 
         [Test]
         public async Task AnOfflineAvatarGetsTheInvitationWhenTheyLogIn()

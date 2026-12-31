@@ -50,6 +50,9 @@ namespace Halcyon.Admin
         /// <summary>A finite decimal number (terrain heights, in meters), sent as a JSON number.</summary>
         Number,
 
+        /// <summary>Three finite numbers separated by commas (<c>128,64.5,25</c>), sent as the JSON object <c>{"x": 128, "y": 64.5, "z": 25}</c> (a position, or a direction to face).</summary>
+        Vector,
+
         /// <summary>A file's name in the process's content folder (never a path): the server's rules, checked here first so that a mistake costs no request.</summary>
         FileName,
     }
@@ -80,8 +83,17 @@ namespace Halcyon.Admin
 
         public string[] Choices { get; init; }
 
+        /// <summary>An empty value is sent as JSON <c>null</c> (<c>--email ""</c> clears the email), where any other value is sent as the string it is.</summary>
+        public bool EmptyIsNull { get; init; }
+
         /// <summary>For a secret read from the terminal: ask twice and compare (a password being chosen, not typed to log in).</summary>
         public bool Confirm { get; init; }
+
+        /// <summary>
+        /// The value names an account: its id, or its full name, which <see cref="AccountNames"/> looks up with the account search and puts the id in its place before the request is built. Only for
+        /// a route the user server serves, which is the process that answers the search.
+        /// </summary>
+        public bool Account { get; init; }
 
         public bool Positional => In == ParamIn.Path;
 
@@ -121,7 +133,16 @@ namespace Halcyon.Admin
         /// <summary>For a list: scalar properties of the answer printed after the rows as <c>name: value</c> when the answer has them (the whole-set count of a page of the conflict report). The test holds them to the answer's schema.</summary>
         public string[] Footer { get; init; } = Array.Empty<string>();
 
+        /// <summary>
+        /// For a record: fields of <see cref="Columns"/> whose text is shown whole (up to <see cref="Printer.WholeTextLimit"/> characters) instead of cut at the table's 200, still with every control, format and escape character replaced.
+        /// A command whose help promises the whole of a field (an applicant's note) names it here; a list never does, since many long texts would drown it.
+        /// </summary>
+        public string[] Whole { get; init; } = Array.Empty<string>();
+
         public static ViewSpec Record(params string[] fields) => new ViewSpec { Columns = fields };
+
+        /// <summary>A record in which the named fields are shown whole.</summary>
+        public static ViewSpec RecordShowingWhole(string[] whole, params string[] fields) => new ViewSpec { Columns = fields, Whole = whole };
 
         public static ViewSpec Rows(string list, params string[] columns) => new ViewSpec { List = list, Columns = columns };
 
@@ -190,6 +211,9 @@ namespace Halcyon.Admin
 
         /// <summary>The route sends no token (health, capabilities, login).</summary>
         public bool NeedsToken => Needs != "nothing";
+
+        /// <summary>A line printed to standard error after the command has succeeded (<c>halcyon-admin: note: ...</c>), for what the command does not do and the operator may think it did. Never in the answer, so a script reads the same output.</summary>
+        public string Note { get; init; }
 
         public string[] Examples { get; init; } = Array.Empty<string>();
 

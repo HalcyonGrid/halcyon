@@ -7,11 +7,11 @@ using Halcyon.Framework.Names;
 namespace Halcyon.Framework.Communications
 {
     /// <summary>
-    /// What an account created through the admin API (<c>POST /v1/users</c>, handoff brief 11) must look like: the one place the rules live, so the
-    /// route and its tests agree. The console's <c>create user</c> command takes what it is given, as it always has; accounts that exist already
+    /// What an account created through the admin API (<c>POST /v1/users</c>) must look like: the one place the rules live, so the
+    /// route and its tests agree. The console's <c>create user</c> command takes what it is given; accounts that exist already
     /// (the website toolkit's, the old console's) are never checked against these rules, only new ones.
     ///
-    /// <para>Names are Unicode (handoff brief 62, part B item 0), restricted only by what the <b>server</b> needs, not by what today's viewers can type (Firestorm's login field accepts ASCII only): NFC, 1 to 32
+    /// <para>Names are Unicode, restricted only by what the <b>server</b> needs, not by what today's viewers can type (Firestorm's login field accepts ASCII only): NFC, 1 to 32
     /// <b>code points</b> each (the column counts characters), from the UTS 39 identifier profile widened by every Han ideograph and the small and historic kana (<see cref="NameCharacters.IsAllowedInAccountName"/>: the letters, marks and digits of the living scripts, the
     /// apostrophe, the hyphen-minus and a few more; no whitespace of any kind, no control, format or invisible character, no symbol or emoji), the server's own format rules (no whitespace, which the legacy
     /// name "First Last" is split at; no <c>.</c> in a first name, which the user name <c>first.last</c> is split at; no colon, no character whose confusable skeleton is a full stop, white space or a separator) and at least one letter or decimal digit (a name of marks or of punctuation alone shows as nothing a person could say). There is <b>no mixed-script
@@ -37,7 +37,7 @@ namespace Halcyon.Framework.Communications
 
         /// <summary>
         /// The last name an account with a first name alone is stored with: the placeholder every viewer, <c>DisplayNameRules.LegacyName</c> and the LSL name functions already hide, so the account is
-        /// shown by its first name ("bob"), as in Second Life (handoff brief 62, part A item 3a).
+        /// shown by its first name ("bob"), as in Second Life.
         /// </summary>
         public const string SingleNameLastName = "Resident";
 
@@ -120,6 +120,72 @@ namespace Halcyon.Framework.Communications
             last = StoredLastName(last);
         }
 
+        /// <summary>The longest text <see cref="TryReadTypedName"/> looks at: twice a part's bound of 64 and a separator, with room for spaces that are collapsed. A text past it is no name.</summary>
+        public const int MaxTypedNameLength = 256;
+
+        /// <summary>
+        /// Reads an account's name as a person types it into the one name field of a page, the way the viewer's login field is read on a grid that is not Second Life (Firestorm's <c>FSPanelLogin</c>), and
+        /// gives the first and last name the account is stored under. <b>Forgiving input</b>: the text is composed (NFC), trimmed, and every run of white space inside is one space; <c>First Last</c> and <c>First.Last</c> are two
+        /// names (split at the first space or dot, the last name trimmed), and <b>one word is a single-name account</b>, whose last name is <see cref="SingleNameLastName"/> through <see cref="StoredLastName"/>, the one place that rule
+        /// lives (the login stores it, <see cref="SplitUserName"/> reads it). What is not a name is false, for the page's one refusal: nothing, a text past <see cref="MaxTypedNameLength"/>, a control character, a text that cannot be
+        /// composed, an <c>@</c> anywhere (there is no federation, so nothing from an <c>@</c> on is dropped: a name with one is not a name), a first or last name that is empty, and a last name that still holds a space (three
+        /// words). <c>_</c> is not a separator (Firestorm takes it only for Second Life): <c>First_Last</c> is one word. It validates no more than that: whether the name may be made is <see cref="IsValidName"/> and the name policy, whether
+        /// it exists is the lookup's, and the bound of a part is the caller's (the pages' 64).
+        /// </summary>
+        public static bool TryReadTypedName(string typed, out string first, out string last)
+        {
+            first = last = null;
+            if (string.IsNullOrEmpty(typed) || typed.Length > MaxTypedNameLength)
+                return false;
+
+            string composed = NormalizeName(typed);
+            if (composed == null)
+                return false;
+
+            StringBuilder text = new StringBuilder(composed.Length);
+            bool pendingSpace = false;
+            foreach (char c in composed)
+            {
+                if (char.IsWhiteSpace(c))
+                {
+                    pendingSpace = text.Length > 0;
+                    continue;
+                }
+
+                if (char.IsControl(c) || c == '@')
+                    return false;
+
+                if (pendingSpace)
+                {
+                    text.Append(' ');
+                    pendingSpace = false;
+                }
+
+                text.Append(c);
+            }
+
+            if (text.Length == 0)
+                return false;
+
+            string name = text.ToString();
+            int separator = name.IndexOfAny(new[] { ' ', '.' });
+            if (separator < 0)
+            {
+                first = name;
+                last = StoredLastName(null);
+                return true;
+            }
+
+            string typedFirst = name.Substring(0, separator);
+            string typedLast = name.Substring(separator + 1).Trim();
+            if (typedFirst.Length == 0 || typedLast.Length == 0 || typedLast.IndexOf(' ') >= 0)
+                return false;
+
+            first = typedFirst;
+            last = typedLast;
+            return true;
+        }
+
         /// <summary>A first name: <see cref="IsValidName"/> and no <c>.</c> (the user name <c>first.last</c> is split at its first dot).</summary>
         public static bool IsValidFirstName(string name)
         {
@@ -127,7 +193,7 @@ namespace Halcyon.Framework.Communications
         }
 
         /// <summary>
-        /// A first or last name (handoff brief 62, part B item 0): see the class remarks. <b>An NFC text</b> of 1 to 32 code points, each of them in the identifier profile, none whitespace or a colon,
+        /// A first or last name: see the class remarks. <b>An NFC text</b> of 1 to 32 code points, each of them in the identifier profile, none whitespace or a colon,
         /// and at least one letter or decimal digit (a letter category L or a digit Nd: a combining mark and punctuation do not count), and none that is not a full stop but is one to the skeleton
         /// (<see cref="NameCharacters.LooksLikeASeparator"/>). Not a first name: <see cref="IsValidFirstName"/> also bars the dot.
         /// </summary>
@@ -216,6 +282,21 @@ namespace Halcyon.Framework.Communications
         public static string DeletedEmail(Guid userId)
         {
             return "deleted+" + userId.ToString("N") + "@deleted.invalid";
+        }
+
+        /// <summary>
+        /// True for any address of the form <see cref="DeletedEmail"/> gives (<c>deleted+...@deleted.invalid</c>, in any case, whatever id it holds): the grid's own marker of a deleted account, which no change of an email may write, so that
+        /// a change cannot make an account look deleted, nor give one the marker of another.
+        /// </summary>
+        public static bool IsDeletedEmailForm(string email)
+        {
+            const string prefix = "deleted+";
+            const string suffix = "@deleted.invalid";
+            return email != null
+                && email.Length >= prefix.Length + suffix.Length
+                && email.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && email.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+                && email.IndexOf('@') == email.Length - suffix.Length;
         }
 
         /// <summary>True for the address <see cref="DeletedEmail"/> gives.</summary>

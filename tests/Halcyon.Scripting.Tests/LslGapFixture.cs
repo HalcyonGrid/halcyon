@@ -108,7 +108,7 @@ namespace Halcyon.Scripting.Tests
         {
             var configSource = new ConfigSource();
             configSource.AddConfig("Phlox");
-            World = SceneHelper.CreateFullScene(FreePort(), 1000, 1000);
+            World = SceneHelper.CreateFullScene(FreePort(), 1000, 1000, UUID.Random(), "gap");
             Say = new Chat();
             World.RegisterModuleInterface<IWorldComm>(Say);
             Engine = new MockScriptEngine(World, configSource);
@@ -151,11 +151,11 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>An API bound to a script that does nothing, for calling a function directly with an argument no script could build.</summary>
-        protected LSLSystemAPI ApiFor(SceneObjectPart host, int programVersion = 0)
+        protected LSLSystemAPI ApiFor(SceneObjectPart host, int programVersion = 0, UUID? item = null)
         {
             CompiledScript script = new MCompilerFrontend(new Errors()).Compile("default { state_entry() { } }");
             script.CompilerOutputVersion = programVersion;
-            var api = new LSLSystemAPI(Engine, host, host.LocalId, UUID.Random());
+            var api = new LSLSystemAPI(Engine, host, host.LocalId, item ?? UUID.Random());
             var shim = new SyscallShim(call => { });
             shim.SystemAPI = api;
             var interpreter = new Interpreter(script, shim);
@@ -167,6 +167,30 @@ namespace Halcyon.Scripting.Tests
         protected Interpreter Run(string source)
         {
             return Run(Host(), source);
+        }
+
+        /// <summary>
+        /// Compiles the source (it must compile) and runs one event of it in the host, as the scheduler starts a queued event: the handler of the event's type in the script's first state, its arguments as the
+        /// locals, the event itself as the running one (what the <c>llDetected*</c> and the game-control mode functions read). The script's state_entry is not run. Returns the interpreter, whose globals are the results.
+        /// </summary>
+        protected Interpreter RunEvent(SceneObjectPart host, string source, PostedEvent evt, UUID? item = null)
+        {
+            var errors = new Errors();
+            CompiledScript script = new MCompilerFrontend(errors).Compile(source);
+            Assert.That(script, Is.Not.Null, string.Join("; ", errors.Messages));
+            var api = new LSLSystemAPI(Engine, host, host.LocalId, item ?? UUID.Random());
+            var shim = new SyscallShim(call => { });
+            shim.SystemAPI = api;
+            var interpreter = new Interpreter(script, shim);
+            shim.Interpreter = interpreter;
+            api.Script = interpreter;
+            Pump(interpreter);
+            evt.Normalize();
+            EventInfo handler = interpreter.Script.FindEvent(interpreter.ScriptState.LSLState, (int)evt.EventType);
+            Assert.That(handler, Is.Not.Null, "the script has a handler for " + evt.EventType);
+            interpreter.ScriptState.DoEvent(handler, evt, evt.Args);
+            Pump(interpreter);
+            return interpreter;
         }
 
         protected static bool Compiles(string source)

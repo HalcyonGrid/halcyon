@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Brief 79a stage 5 (ADR physics/0007 item 4, spike S5): the sea. A region's water is salt water of 1025 kg/m^3 to its water height; a body that touches it floats by Jolt's buoyancy fed with
+    /// ADR physics/0007 item 4, spike S5: the sea. A region's water is salt water of 1025 kg/m^3 to its water height; a body that touches it floats by Jolt's buoyancy fed with
     /// rho_sea V_displacing / m (the volume that has mass), with Jolt's drag and the face model's both, drifts with the current, and does not sleep while it settles. Nothing but the current moves the water.
     /// The sea's surface here is 10 m above the 20 m ground.
     /// </summary>
@@ -67,11 +67,58 @@ namespace Halcyon.Physics.Tests
             Assert.That(Fluid.Seawater(SeaSurfaceHeight, null).VelocityAt(new System.Numerics.Vector3(1f, 1f, 1f)), Is.EqualTo(System.Numerics.Vector3.Zero), "still without a field");
         }
 
+        /// <summary>
+        /// A block on the shore, half in the sea, stays asleep while the current's largest push on it is less than what holds it, and what presses it on the ground is its weight less the water's it
+        /// displaces: that of the half that is under the surface. A 0.5 m block of 1200 kg/m^3 weighs 1470 N and presses with 842; with 214, what the water of the whole block would leave, a current of
+        /// 1.3 m/s (253 N at most) would wake it at every look.
+        /// </summary>
+        [Test]
+        public void ABlockHalfInTheSeaSleepsUnderTheWeightTheSeaLeavesIt()
+        {
+            MakeASea(1.3f);
+            m_scene.RegionSettings.WaterHeight = Ground + 0.25;
+            JoltPrim block = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(128f, 128f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), true, Dense(1200f));
+            WaitFor(block);
+            Seconds(10f);
+
+            int awake = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                Step(1);
+                bool sleeping = false;
+                RunSync(scene => sleeping = block.IsSleeping);
+                if (!sleeping) awake++;
+            }
+
+            Assert.That(awake, Is.Zero, "awake for " + awake + " of 400 steps");
+        }
+
+        /// <summary>A block that lies on the sea's floor in a current too weak to move it falls asleep, wherever it lies and whatever part of it is under the surface.</summary>
+        [TestCase(0.35f)]
+        [TestCase(3f)]
+        public void ABlockOnTheSeasFloorSleepsInACurrentThatDoesNotMoveIt(float depth)
+        {
+            MakeASea(0.3f);
+            m_scene.RegionSettings.WaterHeight = Ground + depth;
+            JoltPrim block = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(120.4f, 120.7f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), true, Dense(1200f));
+            WaitFor(block);
+            Seconds(10f);
+
+            int awake = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                Step(1);
+                if (!IsAsleep(block)) awake++;
+            }
+
+            Assert.That(awake, Is.Zero, "awake for " + awake + " of 200 steps");
+        }
+
         // ---- floating and sinking ----
 
         /// <summary>
         /// Wood (600) floats about 59% under the sea (600 / 1025); plastic (1200), stone and a stone box hollowed to 0.5 sink: the displaced volume is the volume that has mass, so a hollow prim is a tube
-        /// that floats or sinks by its material alone. A wooden box hollowed to 0.95 (one solid hull; its mass is the walls', stage 2) floats as the solid one does, and so does a stone box hollowed to 0.95 not:
+        /// that floats or sinks by its material alone. A wooden box hollowed to 0.95 (one solid hull, its mass is the walls') floats as the solid one does, and so does a stone box hollowed to 0.95 not:
         /// it sinks (spike S5, with the walls' mass).
         /// </summary>
         [TestCase(600f, 0f, true)]
@@ -240,7 +287,7 @@ namespace Halcyon.Physics.Tests
         /// A weight trim of 0 in the sea: the displaced water's weight against none of its own pushes the body up, whatever the trim (buoyancy does not scale with it, ADR item 2), and it rises. ADR
         /// physics/0007 item 2 says it then "rests on the surface with no draft (the buoyancy goes to nothing as it surfaces, so it is not thrown out)"; **it is not so**: it has the speed the water's drag
         /// allows when it reaches the surface and no weight to stop it, so it leaves the water and goes on up (about 4 m/s for a 0.5 m block of wood: 66 m above the surface after 25 s). Pinned as it
-        /// is, finite and risen; reported to the owner (brief 79a, the progress file) rather than tuned.
+        /// is, finite and risen; reported to the owner (the progress file) rather than tuned.
         /// </summary>
         [Test]
         public void AWeightlessBodyRisesToTheSurface()

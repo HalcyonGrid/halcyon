@@ -1,0 +1,395 @@
+Halcyon.Physics.PhysicsProperties
+=== Null
+written byte[28]
+0000: 08 00 10 00 9a 01 00 a2 01 00 aa 01 00 b2 01 00 ba 01 00 d2 01 00 ea 01 00 f2 01 00
+read back
+PhysicsProperties
+  WantsCollisionNotification = Boolean False
+  PassCollisions = Boolean False
+  ForcePbuf1Deprecated = null
+  ForceIsLocal = Boolean False
+  TorquePbuf1Deprecated = null
+  TorqueIsLocal = Boolean False
+  Buoyancy = float 0
+  MaterialImpl = null
+  MoveTargetPbuf1Deprecated = null
+  MoveTargetTau = float 0
+  RotLookTargetPbuf1Deprecated = null
+  RotLookStrength = float 0
+  RotLookDamping = float 0
+  HoverType = PIDHoverFlag.None
+  HoverHeight = float 0
+  HoverTau = float 0
+  AngularVelocityTargetPbuf1Deprecated = null
+  VolumeDetectActive = Boolean False
+  Force = Vector3 0 0 0
+  Torque = Vector3 0 0 0
+  MoveTarget = Vector3 0 0 0
+  RotLookTarget = Quaternion 0 0 0 0
+  AngularVelocityTarget = Vector3 0 0 0
+  VehicleProps = null
+  HoverDamping = float 0
+  GrabTarget = Vector3 0 0 0
+  GrabTargetTau = float 0
+  BlockGrab = Boolean False
+  Member29_deprecated = Vector3 0 0 0
+  LockedAxes = Vector3 0 0 0
+  BlockGrabObject = Boolean False
+  FluidOff = null
+  AirPressureScale = null
+  AirSkinFrictionScale = null
+  LiquidDragScale = null
+  RollingResistance = null
+written again byte[28]
+0000: 08 00 10 00 9a 01 00 a2 01 00 aa 01 00 b2 01 00 ba 01 00 d2 01 00 ea 01 00 f2 01 00
+=== Empty
+written byte[108]
+0000: 08 00 10 00 42 00 9a 01 00 a2 01 00 aa 01 00 b2 01 05 25 00 00 80 3f ba 01 00 c2 01 2b 32 29 12
+0020: 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82 01 00 8a
+0040: 01 00 b2 01 00 ba 01 00 d2 01 00 ea 01 00 f2 01 00 80 02 00 8d 02 00 00 00 00 95 02 00 00 00 00
+0060: a5 02 00 00 00 00 ad 02 00 00 00 00
+read back
+PhysicsProperties
+  WantsCollisionNotification = Boolean False
+  PassCollisions = Boolean False
+  ForcePbuf1Deprecated = null
+  ForceIsLocal = Boolean False
+  TorquePbuf1Deprecated = null
+  TorqueIsLocal = Boolean False
+  Buoyancy = float 0
+  MaterialImpl = Material
+    MaterialPreset = Int32 0
+    Density = float 0
+    StaticFriction = float 0
+    DynamicFriction = float 0
+    Restitution = float 0
+    GravityMultiplier = float 1
+  MoveTargetPbuf1Deprecated = null
+  MoveTargetTau = float 0
+  RotLookTargetPbuf1Deprecated = null
+  RotLookStrength = float 0
+  RotLookDamping = float 0
+  HoverType = PIDHoverFlag.None
+  HoverHeight = float 0
+  HoverTau = float 0
+  AngularVelocityTargetPbuf1Deprecated = null
+  VolumeDetectActive = Boolean False
+  Force = Vector3 0 0 0
+  Torque = Vector3 0 0 0
+  MoveTarget = Vector3 0 0 0
+  RotLookTarget = Quaternion 0 0 0 1
+  AngularVelocityTarget = Vector3 0 0 0
+  VehicleProps = VehicleProperties
+    Type = VehicleType.None
+    Flags = VehicleFlags.None
+    ParamsFloat = Dictionary`2[0]
+    ParamsRot = Dictionary`2[0]
+    ParamsVec = Dictionary`2[0]
+    Dynamics = DynamicsSimulationData
+      Valid_deprecated = Boolean False
+      LastRotation_deprecated = Quaternion 0 0 0 1
+      LocalLinearVelocity = Vector3 0 0 0
+      LocalAngularVelocity = Vector3 0 0 0
+      LinearTargetVelocity = Vector3 0 0 0
+      LinearDecayIndex = float 0
+      AngularTargetVelocity = Vector3 0 0 0
+      AngularDecayIndex = float 0
+      LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
+      AngularDirection = Vector3 0 0 0
+      LinearDirection = Vector3 0 0 0
+      LastPosition = Vector3 0 0 0
+      ShortTermPositionDelta = Vector3 0 0 0
+      LastVerticalAngle = float 0
+      VerticalForceAdjust = float 0
+      TargetAngularDelta = Vector3 0 0 0
+      TargetLinearDelta = Vector3 0 0 0
+      Timestep = float 0
+      BankingDirection = float 0
+      BankingTargetVelocity = float 0
+      LastVerticalFrameNumber = UInt32 0
+      WindDirection = Vector3 0 0 0
+      WaterDirection = Vector3 0 0 0
+  HoverDamping = float 0
+  GrabTarget = Vector3 0 0 0
+  GrabTargetTau = float 0
+  BlockGrab = Boolean False
+  Member29_deprecated = Vector3 0 0 0
+  LockedAxes = Vector3 0 0 0
+  BlockGrabObject = Boolean False
+  FluidOff = Int32 0
+  AirPressureScale = float 0
+  AirSkinFrictionScale = float 0
+  LiquidDragScale = float 0
+  RollingResistance = float 0
+written again byte[113]
+0000: 08 00 10 00 42 05 35 00 00 80 3f 9a 01 00 a2 01 00 aa 01 00 b2 01 05 25 00 00 80 3f ba 01 00 c2
+0020: 01 2b 32 29 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a
+0040: 00 82 01 00 8a 01 00 b2 01 00 ba 01 00 d2 01 00 ea 01 00 f2 01 00 80 02 00 8d 02 00 00 00 00 95
+0060: 02 00 00 00 00 a5 02 00 00 00 00 ad 02 00 00 00 00
+=== Full
+written byte[669]
+0000: 08 01 10 01 20 01 30 01 3d 00 00 28 41 42 24 08 ed b0 ff ff ff ff ff ff ff 01 15 00 00 64 41 1d
+0020: 00 00 78 41 25 00 00 86 41 2d 00 00 90 41 35 00 00 9a 41 55 00 00 ae 41 65 00 00 c2 41 6d 00 00
+0040: cc 41 7d 00 00 e0 41 85 01 00 00 ea 41 90 01 01 9a 01 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00
+0060: d0 40 a2 01 0f 0d 00 00 dc 41 15 00 00 58 c2 1d 00 00 d8 40 aa 01 0f 0d 00 00 e4 41 15 00 00 60
+0080: c2 1d 00 00 e0 40 b2 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f ba 01 0f
+00a0: 0d 00 00 f4 41 15 00 00 70 c2 1d 00 00 f0 40 c2 01 fe 02 08 05 10 80 80 20 1a 07 08 22 15 00 00
+00c0: 36 42 1a 07 08 24 15 00 00 40 42 22 18 08 2c 12 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+00e0: 25 00 00 00 3f 2a 13 08 23 12 0f 0d 00 00 3a 42 15 00 00 b8 c2 1d 00 00 38 41 2a 14 08 e2 5d 12
+0100: 0f 0d 00 00 42 42 15 00 00 c0 c2 1d 00 00 40 41 32 9e 02 08 01 12 14 0d 00 00 00 3f 15 00 00 00
+0120: 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 52 42 15 00 00 d0 c2 1d 00 00 50 41 22 0f 0d 00
+0140: 00 56 42 15 00 00 d4 c2 1d 00 00 54 41 2a 0f 0d 00 00 5a 42 15 00 00 d8 c2 1d 00 00 58 41 35 00
+0160: 80 8a 42 3a 0f 0d 00 00 62 42 15 00 00 e0 c2 1d 00 00 60 41 45 00 80 8f 42 4a 08 08 fe 95 d3 95
+0180: 0d 10 03 52 0f 0d 00 00 6e 42 15 00 00 ec c2 1d 00 00 6c 41 5a 0f 0d 00 00 72 42 15 00 00 f0 c2
+01a0: 1d 00 00 70 41 62 0f 0d 00 00 76 42 15 00 00 f4 c2 1d 00 00 74 41 6a 0f 0d 00 00 7a 42 15 00 00
+01c0: f8 c2 1d 00 00 78 41 75 00 80 9e 42 7d 00 00 a1 42 82 01 0f 0d 00 00 83 42 15 00 00 02 c3 1d 00
+01e0: 00 82 41 8a 01 0f 0d 00 00 85 42 15 00 00 04 c3 1d 00 00 84 41 95 01 00 80 a8 42 9d 01 00 00 ab
+0200: 42 a5 01 00 80 ad 42 a8 01 93 a1 ab 03 b2 01 0f 0d 00 00 8f 42 15 00 00 0e c3 1d 00 00 8e 41 ba
+0220: 01 0f 0d 00 00 91 42 15 00 00 10 c3 1d 00 00 90 41 cd 01 00 80 b7 42 d2 01 0f 0d 00 00 95 42 15
+0240: 00 00 14 c3 1d 00 00 94 41 dd 01 00 80 bc 42 e0 01 01 ea 01 0f 0d 00 00 9b 42 15 00 00 1a c3 1d
+0260: 00 00 9a 41 f2 01 0f 0d 00 00 9d 42 15 00 00 1c c3 1d 00 00 9c 41 f8 01 01 80 02 ef 86 fb ff ff
+0280: ff ff ff ff 01 8d 02 00 80 cb 42 95 02 00 00 ce 42 a5 02 00 80 d0 42 ad 02 00 00 d3 42
+read back
+PhysicsProperties
+  WantsCollisionNotification = Boolean True
+  PassCollisions = Boolean True
+  ForcePbuf1Deprecated = null
+  ForceIsLocal = Boolean True
+  TorquePbuf1Deprecated = null
+  TorqueIsLocal = Boolean True
+  Buoyancy = float 10.5
+  MaterialImpl = Material
+    MaterialPreset = Int32 -10131
+    Density = float 14.25
+    StaticFriction = float 15.5
+    DynamicFriction = float 16.75
+    Restitution = float 18
+    GravityMultiplier = float 19.25
+  MoveTargetPbuf1Deprecated = null
+  MoveTargetTau = float 21.75
+  RotLookTargetPbuf1Deprecated = null
+  RotLookStrength = float 24.25
+  RotLookDamping = float 25.5
+  HoverType = PIDHoverFlag.None
+  HoverHeight = float 28
+  HoverTau = float 29.25
+  AngularVelocityTargetPbuf1Deprecated = null
+  VolumeDetectActive = Boolean True
+  Force = Vector3 26.5 -52 6.5
+  Torque = Vector3 27.5 -54 6.75
+  MoveTarget = Vector3 28.5 -56 7
+  RotLookTarget = Quaternion 0.5 0.5 0.5 0.5
+  AngularVelocityTarget = Vector3 30.5 -60 7.5
+  VehicleProps = VehicleProperties
+    Type = VehicleType.Balloon
+    Flags = VehicleFlags.TorqueWorldZ
+    ParamsFloat = Dictionary`2[2]
+      [VehicleAngularMotorTimescale_] = float 45.5
+      [VehicleVerticalAttractionEfficiency] = float 48
+    ParamsRot = Dictionary`2[1]
+      [VehicleReferenceFrame] = Quaternion 0.5 0.5 0.5 0.5
+    ParamsVec = Dictionary`2[2]
+      [VehicleAngularMotorDecayTimescale] = Vector3 46.5 -92 11.5
+      [VehicleAngularWindEfficiency] = Vector3 48.5 -96 12
+    Dynamics = DynamicsSimulationData
+      Valid_deprecated = Boolean True
+      LastRotation_deprecated = Quaternion 0.5 0.5 0.5 0.5
+      LocalLinearVelocity = Vector3 52.5 -104 13
+      LocalAngularVelocity = Vector3 53.5 -106 13.25
+      LinearTargetVelocity = Vector3 54.5 -108 13.5
+      LinearDecayIndex = float 69.25
+      AngularTargetVelocity = Vector3 56.5 -112 14
+      AngularDecayIndex = float 71.75
+      LastAccessTOD = DateTime 2026-01-04T13:05:03.0000000Z
+      AngularDirection = Vector3 59.5 -118 14.75
+      LinearDirection = Vector3 60.5 -120 15
+      LastPosition = Vector3 61.5 -122 15.25
+      ShortTermPositionDelta = Vector3 62.5 -124 15.5
+      LastVerticalAngle = float 79.25
+      VerticalForceAdjust = float 80.5
+      TargetAngularDelta = Vector3 65.5 -130 16.25
+      TargetLinearDelta = Vector3 66.5 -132 16.5
+      Timestep = float 84.25
+      BankingDirection = float 85.5
+      BankingTargetVelocity = float 86.75
+      LastVerticalFrameNumber = UInt32 7000211
+      WindDirection = Vector3 71.5 -142 17.75
+      WaterDirection = Vector3 72.5 -144 18
+  HoverDamping = float 91.75
+  GrabTarget = Vector3 74.5 -148 18.5
+  GrabTargetTau = float 94.25
+  BlockGrab = Boolean True
+  Member29_deprecated = Vector3 77.5 -154 19.25
+  LockedAxes = Vector3 78.5 -156 19.5
+  BlockGrabObject = Boolean True
+  FluidOff = Int32 -81041
+  AirPressureScale = float 101.75
+  AirSkinFrictionScale = float 103
+  LiquidDragScale = float 104.25
+  RollingResistance = float 105.5
+written again byte[669]
+0000: 08 01 10 01 20 01 30 01 3d 00 00 28 41 42 24 08 ed b0 ff ff ff ff ff ff ff 01 15 00 00 64 41 1d
+0020: 00 00 78 41 25 00 00 86 41 2d 00 00 90 41 35 00 00 9a 41 55 00 00 ae 41 65 00 00 c2 41 6d 00 00
+0040: cc 41 7d 00 00 e0 41 85 01 00 00 ea 41 90 01 01 9a 01 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00
+0060: d0 40 a2 01 0f 0d 00 00 dc 41 15 00 00 58 c2 1d 00 00 d8 40 aa 01 0f 0d 00 00 e4 41 15 00 00 60
+0080: c2 1d 00 00 e0 40 b2 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f ba 01 0f
+00a0: 0d 00 00 f4 41 15 00 00 70 c2 1d 00 00 f0 40 c2 01 fe 02 08 05 10 80 80 20 1a 07 08 22 15 00 00
+00c0: 36 42 1a 07 08 24 15 00 00 40 42 22 18 08 2c 12 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+00e0: 25 00 00 00 3f 2a 13 08 23 12 0f 0d 00 00 3a 42 15 00 00 b8 c2 1d 00 00 38 41 2a 14 08 e2 5d 12
+0100: 0f 0d 00 00 42 42 15 00 00 c0 c2 1d 00 00 40 41 32 9e 02 08 01 12 14 0d 00 00 00 3f 15 00 00 00
+0120: 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 52 42 15 00 00 d0 c2 1d 00 00 50 41 22 0f 0d 00
+0140: 00 56 42 15 00 00 d4 c2 1d 00 00 54 41 2a 0f 0d 00 00 5a 42 15 00 00 d8 c2 1d 00 00 58 41 35 00
+0160: 80 8a 42 3a 0f 0d 00 00 62 42 15 00 00 e0 c2 1d 00 00 60 41 45 00 80 8f 42 4a 08 08 fe 95 d3 95
+0180: 0d 10 03 52 0f 0d 00 00 6e 42 15 00 00 ec c2 1d 00 00 6c 41 5a 0f 0d 00 00 72 42 15 00 00 f0 c2
+01a0: 1d 00 00 70 41 62 0f 0d 00 00 76 42 15 00 00 f4 c2 1d 00 00 74 41 6a 0f 0d 00 00 7a 42 15 00 00
+01c0: f8 c2 1d 00 00 78 41 75 00 80 9e 42 7d 00 00 a1 42 82 01 0f 0d 00 00 83 42 15 00 00 02 c3 1d 00
+01e0: 00 82 41 8a 01 0f 0d 00 00 85 42 15 00 00 04 c3 1d 00 00 84 41 95 01 00 80 a8 42 9d 01 00 00 ab
+0200: 42 a5 01 00 80 ad 42 a8 01 93 a1 ab 03 b2 01 0f 0d 00 00 8f 42 15 00 00 0e c3 1d 00 00 8e 41 ba
+0220: 01 0f 0d 00 00 91 42 15 00 00 10 c3 1d 00 00 90 41 cd 01 00 80 b7 42 d2 01 0f 0d 00 00 95 42 15
+0240: 00 00 14 c3 1d 00 00 94 41 dd 01 00 80 bc 42 e0 01 01 ea 01 0f 0d 00 00 9b 42 15 00 00 1a c3 1d
+0260: 00 00 9a 41 f2 01 0f 0d 00 00 9d 42 15 00 00 1c c3 1d 00 00 9c 41 f8 01 01 80 02 ef 86 fb ff ff
+0280: ff ff ff ff 01 8d 02 00 80 cb 42 95 02 00 00 ce 42 a5 02 00 80 d0 42 ad 02 00 00 d3 42
+=== an empty message
+read
+PhysicsProperties
+  WantsCollisionNotification = Boolean False
+  PassCollisions = Boolean False
+  ForcePbuf1Deprecated = null
+  ForceIsLocal = Boolean False
+  TorquePbuf1Deprecated = null
+  TorqueIsLocal = Boolean False
+  Buoyancy = float 0
+  MaterialImpl = null
+  MoveTargetPbuf1Deprecated = null
+  MoveTargetTau = float 0
+  RotLookTargetPbuf1Deprecated = null
+  RotLookStrength = float 0
+  RotLookDamping = float 0
+  HoverType = PIDHoverFlag.None
+  HoverHeight = float 0
+  HoverTau = float 0
+  AngularVelocityTargetPbuf1Deprecated = null
+  VolumeDetectActive = Boolean False
+  Force = Vector3 0 0 0
+  Torque = Vector3 0 0 0
+  MoveTarget = Vector3 0 0 0
+  RotLookTarget = Quaternion 0 0 0 0
+  AngularVelocityTarget = Vector3 0 0 0
+  VehicleProps = null
+  HoverDamping = float 0
+  GrabTarget = Vector3 0 0 0
+  GrabTargetTau = float 0
+  BlockGrab = Boolean False
+  Member29_deprecated = Vector3 0 0 0
+  LockedAxes = Vector3 0 0 0
+  BlockGrabObject = Boolean False
+  FluidOff = null
+  AirPressureScale = null
+  AirSkinFrictionScale = null
+  LiquidDragScale = null
+  RollingResistance = null
+written byte[28]
+0000: 08 00 10 00 9a 01 00 a2 01 00 aa 01 00 b2 01 00 ba 01 00 d2 01 00 ea 01 00 f2 01 00
+=== a full message with fields 99999 of every wire type added
+read
+PhysicsProperties
+  WantsCollisionNotification = Boolean True
+  PassCollisions = Boolean True
+  ForcePbuf1Deprecated = null
+  ForceIsLocal = Boolean True
+  TorquePbuf1Deprecated = null
+  TorqueIsLocal = Boolean True
+  Buoyancy = float 10.5
+  MaterialImpl = Material
+    MaterialPreset = Int32 -10131
+    Density = float 14.25
+    StaticFriction = float 15.5
+    DynamicFriction = float 16.75
+    Restitution = float 18
+    GravityMultiplier = float 19.25
+  MoveTargetPbuf1Deprecated = null
+  MoveTargetTau = float 21.75
+  RotLookTargetPbuf1Deprecated = null
+  RotLookStrength = float 24.25
+  RotLookDamping = float 25.5
+  HoverType = PIDHoverFlag.None
+  HoverHeight = float 28
+  HoverTau = float 29.25
+  AngularVelocityTargetPbuf1Deprecated = null
+  VolumeDetectActive = Boolean True
+  Force = Vector3 26.5 -52 6.5
+  Torque = Vector3 27.5 -54 6.75
+  MoveTarget = Vector3 28.5 -56 7
+  RotLookTarget = Quaternion 0.5 0.5 0.5 0.5
+  AngularVelocityTarget = Vector3 30.5 -60 7.5
+  VehicleProps = VehicleProperties
+    Type = VehicleType.Balloon
+    Flags = VehicleFlags.TorqueWorldZ
+    ParamsFloat = Dictionary`2[2]
+      [VehicleAngularMotorTimescale_] = float 45.5
+      [VehicleVerticalAttractionEfficiency] = float 48
+    ParamsRot = Dictionary`2[1]
+      [VehicleReferenceFrame] = Quaternion 0.5 0.5 0.5 0.5
+    ParamsVec = Dictionary`2[2]
+      [VehicleAngularMotorDecayTimescale] = Vector3 46.5 -92 11.5
+      [VehicleAngularWindEfficiency] = Vector3 48.5 -96 12
+    Dynamics = DynamicsSimulationData
+      Valid_deprecated = Boolean True
+      LastRotation_deprecated = Quaternion 0.5 0.5 0.5 0.5
+      LocalLinearVelocity = Vector3 52.5 -104 13
+      LocalAngularVelocity = Vector3 53.5 -106 13.25
+      LinearTargetVelocity = Vector3 54.5 -108 13.5
+      LinearDecayIndex = float 69.25
+      AngularTargetVelocity = Vector3 56.5 -112 14
+      AngularDecayIndex = float 71.75
+      LastAccessTOD = DateTime 2026-01-04T13:05:03.0000000Z
+      AngularDirection = Vector3 59.5 -118 14.75
+      LinearDirection = Vector3 60.5 -120 15
+      LastPosition = Vector3 61.5 -122 15.25
+      ShortTermPositionDelta = Vector3 62.5 -124 15.5
+      LastVerticalAngle = float 79.25
+      VerticalForceAdjust = float 80.5
+      TargetAngularDelta = Vector3 65.5 -130 16.25
+      TargetLinearDelta = Vector3 66.5 -132 16.5
+      Timestep = float 84.25
+      BankingDirection = float 85.5
+      BankingTargetVelocity = float 86.75
+      LastVerticalFrameNumber = UInt32 7000211
+      WindDirection = Vector3 71.5 -142 17.75
+      WaterDirection = Vector3 72.5 -144 18
+  HoverDamping = float 91.75
+  GrabTarget = Vector3 74.5 -148 18.5
+  GrabTargetTau = float 94.25
+  BlockGrab = Boolean True
+  Member29_deprecated = Vector3 77.5 -154 19.25
+  LockedAxes = Vector3 78.5 -156 19.5
+  BlockGrabObject = Boolean True
+  FluidOff = Int32 -81041
+  AirPressureScale = float 101.75
+  AirSkinFrictionScale = float 103
+  LiquidDragScale = float 104.25
+  RollingResistance = float 105.5
+written byte[669]
+0000: 08 01 10 01 20 01 30 01 3d 00 00 28 41 42 24 08 ed b0 ff ff ff ff ff ff ff 01 15 00 00 64 41 1d
+0020: 00 00 78 41 25 00 00 86 41 2d 00 00 90 41 35 00 00 9a 41 55 00 00 ae 41 65 00 00 c2 41 6d 00 00
+0040: cc 41 7d 00 00 e0 41 85 01 00 00 ea 41 90 01 01 9a 01 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00
+0060: d0 40 a2 01 0f 0d 00 00 dc 41 15 00 00 58 c2 1d 00 00 d8 40 aa 01 0f 0d 00 00 e4 41 15 00 00 60
+0080: c2 1d 00 00 e0 40 b2 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f ba 01 0f
+00a0: 0d 00 00 f4 41 15 00 00 70 c2 1d 00 00 f0 40 c2 01 fe 02 08 05 10 80 80 20 1a 07 08 22 15 00 00
+00c0: 36 42 1a 07 08 24 15 00 00 40 42 22 18 08 2c 12 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+00e0: 25 00 00 00 3f 2a 13 08 23 12 0f 0d 00 00 3a 42 15 00 00 b8 c2 1d 00 00 38 41 2a 14 08 e2 5d 12
+0100: 0f 0d 00 00 42 42 15 00 00 c0 c2 1d 00 00 40 41 32 9e 02 08 01 12 14 0d 00 00 00 3f 15 00 00 00
+0120: 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 52 42 15 00 00 d0 c2 1d 00 00 50 41 22 0f 0d 00
+0140: 00 56 42 15 00 00 d4 c2 1d 00 00 54 41 2a 0f 0d 00 00 5a 42 15 00 00 d8 c2 1d 00 00 58 41 35 00
+0160: 80 8a 42 3a 0f 0d 00 00 62 42 15 00 00 e0 c2 1d 00 00 60 41 45 00 80 8f 42 4a 08 08 fe 95 d3 95
+0180: 0d 10 03 52 0f 0d 00 00 6e 42 15 00 00 ec c2 1d 00 00 6c 41 5a 0f 0d 00 00 72 42 15 00 00 f0 c2
+01a0: 1d 00 00 70 41 62 0f 0d 00 00 76 42 15 00 00 f4 c2 1d 00 00 74 41 6a 0f 0d 00 00 7a 42 15 00 00
+01c0: f8 c2 1d 00 00 78 41 75 00 80 9e 42 7d 00 00 a1 42 82 01 0f 0d 00 00 83 42 15 00 00 02 c3 1d 00
+01e0: 00 82 41 8a 01 0f 0d 00 00 85 42 15 00 00 04 c3 1d 00 00 84 41 95 01 00 80 a8 42 9d 01 00 00 ab
+0200: 42 a5 01 00 80 ad 42 a8 01 93 a1 ab 03 b2 01 0f 0d 00 00 8f 42 15 00 00 0e c3 1d 00 00 8e 41 ba
+0220: 01 0f 0d 00 00 91 42 15 00 00 10 c3 1d 00 00 90 41 cd 01 00 80 b7 42 d2 01 0f 0d 00 00 95 42 15
+0240: 00 00 14 c3 1d 00 00 94 41 dd 01 00 80 bc 42 e0 01 01 ea 01 0f 0d 00 00 9b 42 15 00 00 1a c3 1d
+0260: 00 00 9a 41 f2 01 0f 0d 00 00 9d 42 15 00 00 1c c3 1d 00 00 9c 41 f8 01 01 80 02 ef 86 fb ff ff
+0280: ff ff ff ff 01 8d 02 00 80 cb 42 95 02 00 00 ce 42 a5 02 00 80 d0 42 ad 02 00 00 d3 42
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

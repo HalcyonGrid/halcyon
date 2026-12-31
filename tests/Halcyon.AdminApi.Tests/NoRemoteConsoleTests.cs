@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// There is no remote console (ADR 0019 Amendment 2, ADR 0037 decision 14, handoff brief 43 stage 5): no route, no scope, no setting, no code. Every operator task has a typed route (or is
+    /// There is no remote console (ADR 0019 Amendment 2, ADR 0037 decision 14): no route, no scope, no setting, no code. Every operator task has a typed route (or is
     /// deleted), and the local console is the developer's tool at a terminal. These are the tests of absence; the same absence on each real process (a request for the old paths is <c>404</c>)
     /// is <c>AdminApiNoConsoleTests</c> in the integration tests.
     /// </summary>

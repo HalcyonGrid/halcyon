@@ -10,7 +10,7 @@ using Halcyon.Framework.Servers;
 namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
-    /// Where the messaging servers that registered with the user server are kept (handoff brief 35 stage 3, ADR 0032 point 2, ADR 0034). Two implementations: this
+    /// Where the messaging servers that registered with the user server are kept (ADR 0032 point 2, ADR 0034). Two implementations: this
     /// process's memory (one copy of the user server, no shared store) and the grid's shared store (any number of copies). The methods are synchronous because every
     /// caller is a thread of the user server, not a request on a synchronization context.
     /// </summary>

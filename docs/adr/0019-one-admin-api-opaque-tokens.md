@@ -105,7 +105,7 @@ Decided in building authentication and authorisation (`InWorldz/Halcyon.AdminApi
 
 ## Implementation note (2026-11-16, handoff brief 10 stage 4; confirmed by the owner 2026-11-18)
 
-The console routes (`InWorldz/Halcyon.AdminApi/Consoles/`, [docs/admin-api.md](../admin-api.md#the-console)), served by the
+The console routes (`InWorldz/Halcyon.AdminApi/Consoles/`, [docs/admin-api.md](../admin-api.md#there-is-no-remote-console)), served by the
 simulator, the user server and the grid server, each for its own console:
 
 - **Per-command output by correlation, not by refactor.** A command's answer holds the lines written, through the console's
@@ -211,7 +211,7 @@ Not changed: tokens, the store, revocation, the throttle, the refusal rules and 
 ## Review fixes to the console routes (2026-11-16, handoff brief 10 stage 4 review; confirmed by the owner 2026-11-18)
 
 - **`console:execute` is equivalent to every scope**, as the console is the operator's terminal; it should rarely be granted
-  ([docs/admin-api.md](../admin-api.md#what-the-console-can-see-and-do)). `console:read` needs god level 250 whatever
+  ([docs/admin-api.md](../admin-api.md#there-is-no-remote-console)). `console:read` needs god level 250 whatever
   `admin_min_god_level` says.
 - **The API's output is redacted, the terminal's is not**: values of settings whose names say they are secrets, and capability
   paths, are replaced in the console's output event. `config set`, `config save` and `command-script` are refused to API callers

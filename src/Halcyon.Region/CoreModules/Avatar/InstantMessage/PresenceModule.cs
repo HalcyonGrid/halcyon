@@ -24,6 +24,7 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Net;
@@ -79,6 +80,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
             scene.EventManager.OnNewClient += OnNewClient;
             scene.EventManager.OnSetRootAgentScene += OnSetRootAgentScene;
+            scene.EventManager.OnRestateRootAgentScene += OnRestateRootAgentScene;
+            scene.EventManager.OnForgetRootAgentScene += OnForgetRootAgentScene;
             scene.EventManager.OnMakeChildAgent += OnMakeChildAgent;
         }
 
@@ -187,11 +190,70 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 m_RootAgents[agentID] = scene;
             }
 
+            // the session is named at the event: by the time the pool runs the task the viewer may be gone
+            UUID session = SessionOf(scene, agentID);
             Util.FireAndForget(delegate(object obj)
             {
                 // inform messaging server that agent changed the region
-                NotifyMessageServerOfAgentLocation(agentID, scene.RegionInfo.RegionID, scene.RegionInfo.RegionHandle);
+                SendLocation(agentID, scene, session);
             });
+        }
+
+        /// <summary>How the agent's location is sent (tests replace it); by default <c>agent_location</c> to the messaging server.</summary>
+        internal Action<UUID, Scene, UUID> LocationSender;
+
+        private void SendLocation(UUID agentID, Scene scene, UUID session)
+        {
+            Action<UUID, Scene, UUID> sender = LocationSender;
+            if (sender != null)
+                sender(agentID, scene, session);
+            else
+                NotifyMessageServerOfAgentLocation(agentID, scene.RegionInfo.RegionID, scene.RegionInfo.RegionHandle, session);
+        }
+
+        /// <summary>The session of the viewer that holds <paramref name="agentID"/> in <paramref name="scene"/>; zero when the region has no viewer for it.</summary>
+        internal static UUID SessionOf(Scene scene, UUID agentID)
+        {
+            ScenePresence presence;
+            return scene.TryGetAvatar(agentID, out presence) ? Scene.SessionToLogOff(presence) : UUID.Zero;
+        }
+
+        /// <summary>The members of <c>agent_location</c>; <c>SessionID</c> is the optional one a 10.1 region adds.</summary>
+        internal static Hashtable LocationParameters(UUID agentID, UUID region, ulong regionHandle, UUID session)
+        {
+            Hashtable xmlrpcdata = new Hashtable();
+            xmlrpcdata["AgentID"] = agentID.ToString();
+            xmlrpcdata["RegionUUID"] = region.ToString();
+            xmlrpcdata["RegionHandle"] = regionHandle.ToString();
+            if (session != UUID.Zero)
+                xmlrpcdata["SessionID"] = session.ToString();
+            return xmlrpcdata;
+        }
+
+        /// <summary>
+        /// The region still holds the agent as its root after a crossing out of it was cancelled or rolled back (<see cref="EventManager.OnRestateRootAgentScene"/>): the location is recorded and sent again even when this
+        /// module recorded the agent here already, because the region entered may have reported it there meanwhile (it does, when it holds a rider: ADR 0048).
+        /// </summary>
+        public void OnRestateRootAgentScene(UUID agentID, Scene scene)
+        {
+            lock (m_RootAgents)
+                m_RootAgents[agentID] = scene;
+
+            UUID session = SessionOf(scene, agentID);
+            Util.FireAndForget(delegate (object obj)
+            {
+                SendLocation(agentID, scene, session);
+            });
+        }
+
+        /// <summary>The region forgets the agent as its root without announcing anything (<see cref="EventManager.OnForgetRootAgentScene"/>): the record is dropped, so that a later arrival is reported.</summary>
+        public void OnForgetRootAgentScene(UUID agentID, Scene scene)
+        {
+            lock (m_RootAgents)
+            {
+                if (m_RootAgents.TryGetValue(agentID, out Scene rootScene) && rootScene == scene)
+                    m_RootAgents.Remove(agentID);
+            }
         }
 
         private void OnEconomyDataRequest(IClientAPI client, UUID agentID)
@@ -248,7 +310,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         {
             Hashtable xmlrpcdata = new Hashtable();
             xmlrpcdata["RegionUUID"] = scene.RegionInfo.RegionID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {
@@ -272,7 +334,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         {
             Hashtable xmlrpcdata = new Hashtable();
             xmlrpcdata["RegionUUID"] = scene.RegionInfo.RegionID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {
@@ -292,13 +354,10 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             }
         }
 
-        private void NotifyMessageServerOfAgentLocation(UUID agentID, UUID region, ulong regionHandle)
+        private void NotifyMessageServerOfAgentLocation(UUID agentID, UUID region, ulong regionHandle, UUID session)
         {
-            Hashtable xmlrpcdata = new Hashtable();
-            xmlrpcdata["AgentID"] = agentID.ToString();
-            xmlrpcdata["RegionUUID"] = region.ToString();
-            xmlrpcdata["RegionHandle"] = regionHandle.ToString();
-            ArrayList SendParams = new ArrayList();
+            Hashtable xmlrpcdata = LocationParameters(agentID, region, regionHandle, session);
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {
@@ -324,7 +383,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             xmlrpcdata["AgentID"] = agentID.ToString();
             xmlrpcdata["RegionUUID"] = region.ToString();
             xmlrpcdata["RegionHandle"] = regionHandle.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {

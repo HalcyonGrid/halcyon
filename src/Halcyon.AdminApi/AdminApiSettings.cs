@@ -79,6 +79,7 @@ namespace Halcyon.AdminApi
         public const int DefaultRateLimitWritePerMinute = 60;
         public const int DefaultRateLimitDestructivePerMinute = 6;
         public const int DefaultRateLimitAnnouncePerMinute = 10;
+        public const int DefaultRateLimitAuthenticatePerMinute = 120;
 
         /// <summary>
         /// The one folder the typed content routes read and write (<c>[AdminApi] content_directory</c>, ADR 0037 decision 8), as written; empty means <see cref="DefaultContentDirectoryName"/> under
@@ -116,6 +117,9 @@ namespace Halcyon.AdminApi
 
         /// <summary>Requests per administrator per minute for alerts, which reach every agent: the spam route.</summary>
         public int RateLimitAnnouncePerMinute { get; set; } = DefaultRateLimitAnnouncePerMinute;
+
+        /// <summary>Requests per administrator per minute for the password check of a website's account jobs (0: no limit, ADR 0052 point 3). A service token counts with its creator, so a website's sign-ins do not share a budget with its creator's other operations.</summary>
+        public int RateLimitAuthenticatePerMinute { get; set; } = DefaultRateLimitAuthenticatePerMinute;
 
         /// <summary>Whether the process serves the API at all. Off by default.</summary>
         public bool Enabled { get; set; }
@@ -252,6 +256,7 @@ namespace Halcyon.AdminApi
             settings.RateLimitWritePerMinute = config.GetInt("rate_limit_write_per_minute", settings.RateLimitWritePerMinute);
             settings.RateLimitDestructivePerMinute = config.GetInt("rate_limit_destructive_per_minute", settings.RateLimitDestructivePerMinute);
             settings.RateLimitAnnouncePerMinute = config.GetInt("rate_limit_announce_per_minute", settings.RateLimitAnnouncePerMinute);
+            settings.RateLimitAuthenticatePerMinute = config.GetInt("rate_limit_authenticate_per_minute", settings.RateLimitAuthenticatePerMinute);
 
             return settings;
         }
@@ -382,6 +387,7 @@ namespace Halcyon.AdminApi
                 ("rate_limit_write_per_minute", RateLimitWritePerMinute),
                 ("rate_limit_destructive_per_minute", RateLimitDestructivePerMinute),
                 ("rate_limit_announce_per_minute", RateLimitAnnouncePerMinute),
+                ("rate_limit_authenticate_per_minute", RateLimitAuthenticatePerMinute),
             })
             {
                 if (value < 0 || value > MaxRateLimitPerMinute)

@@ -1,4 +1,4 @@
--- Core upgrade 9: the instant-message bridge's identity links (handoff brief 41, ADR messaging/0001).
+-- Core upgrade 9: the instant-message bridge's identity links (ADR messaging/0001).
 --
 -- One row links an avatar to the phone account a resident was invited to make for it on the XMPP server (docs/in-world-messaging.md section 7). One new table,
 -- utf8mb4 with utf8mb4_unicode_520_ci from the start (ADR 0035; it holds an id and a generated handle, not a resident's text):

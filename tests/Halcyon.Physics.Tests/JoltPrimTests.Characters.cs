@@ -34,7 +34,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Avatars through the abstract API (brief 01, phase 6).
+    /// Avatars through the abstract API.
     /// </summary>
     public partial class JoltPrimTests
     {
@@ -93,7 +93,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// The physics character's mass is the avatar's mass from its sliders (brief 79b stage 1, ADR physics/0007 item 7: body mass index times the height squared), the one every other answer
+        /// The physics character's mass is the avatar's mass from its sliders (ADR physics/0007 item 7: body mass index times the height squared), the one every other answer
         /// gives too; it replaces the capsule's 60 kg per cubic metre (about 10 kg) and the script's 94.43 kg a metre. An avatar not given one has the default appearance's.
         /// </summary>
         [Test]
@@ -187,7 +187,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A ramp rising eastward from x = 103 at the given angle.</summary>
-        private void AddRamp(float degrees)
+        private JoltPrim AddRamp(float degrees)
         {
             float angle = degrees * Utils.DEG_TO_RAD;
             const float length = 12f, thickness = 0.5f;
@@ -198,7 +198,7 @@ namespace Halcyon.Physics.Tests
             Vector3 up = new Vector3(-(float)Math.Sin(angle), 0f, (float)Math.Cos(angle));
             Vector3 centre = new Vector3(103f, 128f, Ground) + alongTop * (length / 2f) - up * (thickness / 2f);
 
-            AddBox(centre, new Vector3(length, 10f, thickness), JoltScene.AddPrimShapeFlags.FromSceneStartup, rotation: pitch);
+            return AddBox(centre, new Vector3(length, 10f, thickness), JoltScene.AddPrimShapeFlags.FromSceneStartup, rotation: pitch);
         }
 
         [Test]
@@ -255,7 +255,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AFlyingAvatarSetOffWestGoesAsFarAsOneSetOffEast()
         {
-            // Handoff brief 63a2: an avatar flying towards negative x went at twice its target speed (30.7 m/s for 15.36, in the region and on the viewer),
+            // An avatar flying towards negative x must not go at twice its target speed (30.7 m/s for 15.36, in the region and on the viewer),
             // and one going towards positive x did not. The cause: an avatar is in the same place as its own inner body, which is a deep contact whose
             // direction the collision routine picks arbitrarily; towards -x it was listed among the controller's active contacts, and AddAvatarsTouched
             // took the inner body for another avatar, which the avatar had walked into and pushed by its own move, so it moved twice.
@@ -466,7 +466,7 @@ namespace Halcyon.Physics.Tests
             int ended = ballLog.Count(CollisionEventUpdateType.CharacterCollisionEnded, avatar.LocalID);
             Vector3 ballAt = PositionOf(ball);
             float apart = (float)Math.Sqrt(Math.Pow(ballAt.X - Where(avatar).X, 2) + Math.Pow(ballAt.Y - Where(avatar).Y, 2));
-            bool stillTouching = apart < 0.2f + 0.15f * (float)Math.Sqrt(2) + 0.02f;     // the capsule's radius and the box's corner, and a contact offset of 2 cm. Brief 111: the avatar the ball slides off now brakes and ends nearer where it was, so the ball came to rest 3.3 cm clear of its side (0.445 m off the axis against the 0.412 m of corner contact), which the old margin of 5 cm counted as still touching; the geometry of contact is unchanged, only the margin is no longer looser than the contact offset
+            bool stillTouching = apart < 0.2f + 0.15f * (float)Math.Sqrt(2) + 0.02f;     // the capsule's radius and the box's corner, and a contact offset of 2 cm. The avatar the ball slides off brakes and ends nearer where it was, so the ball comes to rest 3.3 cm clear of its side (0.445 m off the axis against the 0.412 m of corner contact), which the old margin of 5 cm counted as still touching; the geometry of contact is unchanged, only the margin is no longer looser than the contact offset
             Assert.That(ended, Is.EqualTo(stillTouching ? began - 1 : began), "each touch ended (the ball is " + apart + " m off the avatar's axis): " + ballLog.Describe());
             Assert.That(PositionOf(ball).Z, Is.EqualTo(Ground + 0.15f).Within(0.02f), "it fell off, onto the ground");
             Assert.That(Where(avatar).Z, Is.EqualTo(Ground + StandingCentre).Within(0.03f), "the avatar was not knocked down");

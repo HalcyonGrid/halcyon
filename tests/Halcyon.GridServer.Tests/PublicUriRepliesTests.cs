@@ -17,7 +17,7 @@ using XmlRpcCore;
 namespace Halcyon.GridServer.Tests
 {
     /// <summary>
-    /// What the grid server says about a region's public address (ADR 0030 point 4, handoff brief 31): it reads <c>public_uri</c> from <c>simulator_login</c> into the profile it stores
+    /// What the grid server says about a region's public address (ADR 0030 point 4): it reads <c>public_uri</c> from <c>simulator_login</c> into the profile it stores
     /// (<c>regions.serverURI</c>), and returns it as <c>public_uri</c> wherever it also returns <c>sim_ip</c>: the login reply, both lists of neighbours in it, <c>simulator_data_request</c>
     /// (by handle, by UUID and by name), the map block and the region search. A region with none carries no field, and a value that is not a valid address is dropped. The module is run
     /// against a fake data layer; the processes over MySQL are <c>PublicUriGridTests</c> in the integration tests.

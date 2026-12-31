@@ -245,6 +245,12 @@ namespace Halcyon.Physics
                 {
                     return ValidateResult.RejectAllContactsForThisBodyPair;
                 }
+
+                bool terrainFirst = _world.IsTerrain(body1.ID);
+                if (terrainFirst || _world.IsTerrain(body2.ID))
+                {
+                    return PushesOffTheGround(terrainFirst ? body1 : body2, terrainFirst, collisionResult) ? ValidateResult.AcceptContact : ValidateResult.RejectContact;
+                }
             }
             catch (Exception e)
             {
@@ -252,6 +258,22 @@ namespace Halcyon.Physics
             }
 
             return ValidateResult.AcceptAllContactsForThisBodyPair;
+        }
+
+        /// <summary>The least share of a triangle's normal in a contact's direction for the terrain to give that contact: a contact more than 84 degrees off the normal is not the triangle's to give.</summary>
+        private const float LEAST_OFF_THE_GROUND = 0.1f;
+
+        /// <summary>
+        /// Whether a contact with a triangle of the terrain pushes the body off that triangle. The shortest way out of a triangle can be along it or against its normal: out by the top of a plate that is
+        /// half its thickness in the ground, or back from the edge of the next triangle on the same slope. The first pushes the plate through the ground and the second stops it. Ground pushes neither way:
+        /// at an edge or a corner the direction lies between the normals of the triangles that meet there, so one of them has it near its own normal and gives the contact.
+        /// </summary>
+        private static bool PushesOffTheGround(in Body terrain, bool terrainFirst, in CollideShapeResult hit)
+        {
+            // Jolt's axis is the way to move the second body out
+            System.Numerics.Vector3 way = terrainFirst ? hit.PenetrationAxis : -hit.PenetrationAxis;
+            System.Numerics.Vector3 normal = terrain.GetWorldSpaceSurfaceNormal(terrainFirst ? hit.SubShapeID1 : hit.SubShapeID2, terrain.Position);
+            return System.Numerics.Vector3.Dot(way, normal) >= LEAST_OFF_THE_GROUND * way.Length();
         }
 
         private void OnContactAdded(PhysicsSystem system, in Body body1, in Body body2, in ContactManifold manifold, ref ContactSettings settings)

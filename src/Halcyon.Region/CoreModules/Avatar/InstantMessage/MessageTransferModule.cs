@@ -34,6 +34,7 @@ using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
@@ -81,7 +82,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 if (m_Scenes.Count == 0)
                 {
                     // A forged IM (any sender, any dialog: an offer, a lure, a group notice, a calling card) needed no key at all: it needs the grid key, checked before the body is read, with the
-                    // body bounded, and is reachable only at /xmlrpc/<method> (handoff brief 64 stage a). The senders are doIMSending here and the instant-message bridge.
+                    // body bounded, and is reachable only at /xmlrpc/<method>. The senders are doIMSending here and the instant-message bridge.
                     scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("grid_instant_message", processXMLRPCGridInstantMessage, scene.GridSendKey));
                     scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("gridwide_host_ban", processGridwideHostBan, scene.GridSendKey));
                 }
@@ -242,7 +243,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 //m_log.Info("Processing IM");
 
 
-                Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+                Hashtable requestData = (Hashtable)request.Params[0];
                 // Check if it's got all the data
                 if (requestData.ContainsKey("from_agent_id")
                         && requestData.ContainsKey("to_agent_id") && requestData.ContainsKey("im_session_id")
@@ -550,7 +551,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             if (lookupAgent)
             {
                 // Non-cached user agent lookup.
-                upd = m_Scenes[0].CommsManager.UserService.GetUserAgent(toAgentID,true);
+                IUserService users = m_Scenes[0].CommsManager.UserService;
+                upd = users.ReadUserAgent(toAgentID, out bool answered);
 
                 if (upd != null)
                 {
@@ -572,7 +574,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 }
                 else
                 {
-                    m_log.ErrorFormat("[GRID INSTANT MESSAGE]: Unable to deliver an instant message to {0} (user lookup failed).", toAgentID.ToString());
+                    LogUnlessOffline(users, toAgentID, answered);
                     HandleUndeliveredMessage(im, result);
                     return;
                 }
@@ -650,6 +652,21 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         }
 
         /// <summary>
+        /// A recipient with no session row is logged only when that is not simply an account that is offline: when a lookup was not answered, or there is no such account.
+        /// </summary>
+        private static void LogUnlessOffline(IUserService users, UUID recipient, bool answered)
+        {
+            UserProfileData account = null;
+            if (answered)
+                account = users.LookUpUserProfile(recipient, out answered);
+
+            if (!answered)
+                m_log.ErrorFormat("[GRID INSTANT MESSAGE]: Unable to deliver an instant message to {0} (user lookup failed).", recipient);
+            else if (account == null)
+                m_log.ErrorFormat("[GRID INSTANT MESSAGE]: Unable to deliver an instant message to {0} (no such account).", recipient);
+        }
+
+        /// <summary>
         /// This actually does the XMLRPC Request
         /// </summary>
         /// <param name="reginfo">RegionInfo we pull the data out of to send the request to</param>
@@ -659,7 +676,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         {
             try
             {
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(xmlrpcdata);
 
                 string url = "http://" + reginfo.ExternalHostName + ":" + reginfo.HttpPort;

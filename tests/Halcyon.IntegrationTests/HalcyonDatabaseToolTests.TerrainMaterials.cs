@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests
 {
-    /// <summary>Region upgrade 4 (handoff brief 61, ADR 0043 point 1): the terrain's materials table, from the dump and from the script.</summary>
+    /// <summary>Region upgrade 4 (ADR 0043 point 1): the terrain's materials table, from the dump and from the script.</summary>
     public partial class HalcyonDatabaseToolTests
     {
         private void AssertTheTerrainMaterialsTable(string schema)
@@ -62,10 +62,10 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheFourthRegionUpgradeAddsTheLinksetDataColumnLastInPrimsAndLeavesAnExistingValueAlone()
         {
-            // The column belongs to the linkset-data change (handoff brief 105 batch S2-1, ADR scripting/0003) and is in region upgrade 4, which is unreleased (AGENTS.md rule 16).
+            // The column belongs to the linkset-data change (ADR scripting/0003) and is in region upgrade 4, which is unreleased (AGENTS.md rule 16).
             string schema = "tool_linkset_upgrade";
             Assert.That(RunTool(InitArguments("rdb", schema)).ExitCode, Is.EqualTo(0));
-            string column = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' ORDER BY ordinal_position DESC LIMIT 1";
+            string column = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' AND column_name NOT IN ('Damage', 'DamageType', 'Health') ORDER BY ordinal_position DESC LIMIT 1";
             Assert.That(Query(column), Is.EqualTo(new[] { "StartString varbinary(1024) YES -" }), "a database made from the dump has the S1-4 columns last in the table");
             string linkset = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' AND column_name = 'LinksetData'";
             Assert.That(Query(linkset), Is.EqualTo(new[] { "LinksetData mediumblob YES -" }));
@@ -85,10 +85,10 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheFourthRegionUpgradeAddsTheRezOriginColumnsLastInPrimsAndLeavesExistingValuesAlone()
         {
-            // The two columns belong to the rez origin of handoff brief 105 batch S1-4 and are in region upgrade 4, which is unreleased (AGENTS.md rule 16): binary, so no collation applies.
+            // The two columns belong to the rez origin and are in region upgrade 4, which is unreleased (AGENTS.md rule 16): binary, so no collation applies.
             string schema = "tool_rezorigin_upgrade";
             Assert.That(RunTool(InitArguments("rdb", schema)).ExitCode, Is.EqualTo(0));
-            string columns = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' ORDER BY ordinal_position DESC LIMIT 2";
+            string columns = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' AND column_name NOT IN ('Damage', 'DamageType', 'Health') ORDER BY ordinal_position DESC LIMIT 2";
             Assert.That(Query(columns), Is.EqualTo(new[] { "StartString varbinary(1024) YES -", "RezzerKey binary(16) YES -" }), "a database made from the dump has both, last in the table");
 
             Execute("ALTER TABLE prims DROP COLUMN RezzerKey, DROP COLUMN StartString", schema);

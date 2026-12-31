@@ -140,6 +140,38 @@ namespace Halcyon.Framework.Tests
             Assert.AreEqual(0, buffer.AllocatedBytes);
         }
 
+        /// <summary>
+        /// A packet that cannot be split (a GenericStreamingMessage of 1.4 KB or more) is bigger than the biggest bucket, and is served by a plain array; the pool lets it go on return. That is not a fault
+        /// and is not said at warning: it was a line a packet, 4373 in a second for the override messages of one region.
+        /// </summary>
+        [Test]
+        public void ARequestAboveTheBiggestBucketIsServedByAPlainArrayAndIsNotAWarning()
+        {
+            var buffer = new ByteBufferPool(1000, new int[] { 4, 8 });
+            var repository = (log4net.Repository.Hierarchy.Hierarchy)log4net.LogManager.GetRepository(typeof(ByteBufferPool).Assembly);
+            var appender = new log4net.Appender.MemoryAppender();
+            appender.Threshold = log4net.Core.Level.All;
+            appender.ActivateOptions();
+            log4net.Core.Level previous = repository.Root.Level;
+            repository.Root.AddAppender(appender);
+            repository.Root.Level = log4net.Core.Level.All;
+            repository.Configured = true;
+            try
+            {
+                byte[] big = buffer.LeaseBytes(1500);
+                buffer.ReturnBytes(big);
+
+                Assert.AreEqual(1500, big.Length);
+                Assert.AreEqual(0, buffer.AllocatedBytes, "a plain array is not kept");
+                Assert.That(appender.GetEvents().Where(e => e.Level >= log4net.Core.Level.Warn && e.RenderedMessage.Contains("Not servicing")), Is.Empty);
+            }
+            finally
+            {
+                repository.Root.RemoveAppender(appender);
+                repository.Root.Level = previous;
+            }
+        }
+
         [Test]
         public void TestAging()
         {

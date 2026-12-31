@@ -32,7 +32,7 @@ name: halcyon-devgrid
 
 # The runtime image every Halcyon image is built on (deploy/docker/Dockerfile, RUNTIME_IMAGE): the same digest. The test
 # in tests/Halcyon.DevGrid.Tests checks the two agree.
-x-runtime-image: &runtime-image ${HALCYON_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649}
+x-runtime-image: &runtime-image ${HALCYON_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:62902a8f21a98ade71a906ba685357939da9c385528ca7b36a3708f04e676e7f}
 
 # The processes run as you, so the files they write under run/ are yours and your build output is readable to them.
 x-dev-service: &dev-service
@@ -61,6 +61,8 @@ x-dev-simulator-environment: &dev-simulator-environment
   HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE: Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__PROFILE__PROFILECONNSTRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
   HALCYON__NETWORK__ASSET_SERVER_URL: whip://halcyon-test-whip@127.0.0.1:32700
+  # The grid pages' address (the destination guide): HALCYON_DEV_PAGES_URL moves it, as for the user server and the grid pages below.
+  HALCYON__GRIDPAGES__PUBLIC_URL: ${HALCYON_DEV_PAGES_URL:-http://127.0.0.1:8009}
 
 services:
   # The pause container that gave the test grid one network namespace is not needed: the host is the namespace.
@@ -102,7 +104,18 @@ services:
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8002/health/ready
       # On the host's network: the loopback address only.
       HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9701
+      # The account service channel the grid pages call (ADR 0051): the same published throwaway as compose.yaml.
+      HALCYON__ACCOUNTSERVICE__TOKEN: ${HALCYON_ACCOUNT_SERVICE_TOKEN:-halcyon-test-account-service-token-0123456789}
+      # The two-factor key: no default, as in compose.yaml (two-factor login stays off unless HALCYON__TWOFACTOR__ENABLED is set and this holds 64 hexadecimal characters).
+      HALCYON__TWOFACTOR__SECRET_KEY: ${HALCYON_TWO_FACTOR_KEY:-}
       HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      # The pages' address in get_grid_info and the sign-in of the built-in browser. The regions register on 127.0.0.1, so the signed-in browser ([WebSession]) needs the pages on
+      # another host name: HALCYON_DEV_PAGES_URL=http://localhost:8009 (docs/developing.md, "Your own settings").
+      HALCYON__GRIDPAGES__PUBLIC_URL: ${HALCYON_DEV_PAGES_URL:-http://127.0.0.1:8009}
+    # Your own settings for this grid's user server, as HALCYON__SECTION__KEY lines, in a file under run/ (not in git); none is needed. A key set above wins over the file.
+    env_file:
+      - path: ${HALCYON_DEV_RUN:-../../run}/userserver.local.env
+        required: false
     volumes:
       - ../../artifacts/bin/Halcyon.UserServer/debug:/app:ro
       - ../docker/log4net.halcyon.config:/app/Halcyon.UserServer.dll.config:ro
@@ -266,7 +279,14 @@ services:
       HALCYON__GRIDPAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
       # The developer grid's processes share the host's network: the plain-HTTP warning is answered as in compose.yaml.
       HALCYON__GRIDPAGES__BEHIND_TLS_PROXY: "true"
+      HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL: http://127.0.0.1:8002
+      HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN: ${HALCYON_ACCOUNT_SERVICE_TOKEN:-halcyon-test-account-service-token-0123456789}
       HALCYON__GRIDPAGES__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      HALCYON__GRIDPAGES__PUBLIC_URL: ${HALCYON_DEV_PAGES_URL:-http://127.0.0.1:8009}
+    # Your own settings for the grid pages, as for the user server above.
+    env_file:
+      - path: ${HALCYON_DEV_RUN:-../../run}/gridpages.local.env
+        required: false
     volumes:
       - ../../artifacts/bin/Halcyon.GridPages/debug:/app:ro
       - ../docker/log4net.gridpages.config:/app/Halcyon.GridPages.dll.config:ro
@@ -545,6 +565,54 @@ services:
       - ../../bin/data:/work/data:ro
       - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
       - ${HALCYON_DEV_RUN:-../../run}/region-lab-0b/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-0c:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9013/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9715
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-0c/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-0d:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9014/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9716
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-0d/var:/data
     healthcheck: *dev-healthcheck-region
     depends_on: *dev-region-dependencies
     develop:

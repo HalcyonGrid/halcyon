@@ -131,18 +131,32 @@ namespace Halcyon.Grid.UserServer.Modules
 
             m_httpServer = httpServer;
 
-            m_httpServer.AddHTTPHandler("login", ProcessHTMLLogin); 
+            m_httpServer.AddHTTPHandler("login", ProcessHTMLLogin);
+            m_log.Warn("[LOGIN]: The web login page (/login) and the web login key are deprecated in 10.1 and are removed in 11.0; no current viewer uses them. Until then the page is throttled like a viewer login, and the key is cleared by every password change. See the upgrade guide.");
             
             m_httpServer.AddXmlRPCHandler("login_to_simulator", XmlRpcLoginMethod);
 
             // New Style
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("login_to_simulator"), XmlRpcLoginMethod));
-            // check_auth_session is the region's question "is this the current session of this avatar?" when an avatar arrives (handoff brief 64 stage b, item 1): it needs the grid key in the
+            // check_auth_session is the region's question "is this the current session of this avatar?" when an avatar arrives: it needs the grid key in the
             // Authorization header, checked before the body is read, and is only here, not in the body-dispatched table above, which cannot see a header before the body is read.
             string gridKey = m_config.GridSendKey;
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check_auth_session"), XmlRPCCheckAuthSession)
             {
                 Authorize = headers => Util.CheckHttpAuthorization(gridKey, headers),
+            });
+
+            // ADR 0048 points 5 and 6: a region says it holds an avatar whose viewer is late, and that a held session ended. Each is a new method, so a region of 10.0.x never calls it and a user server of 10.0.x
+            // has no handler (a fault or a 404 is "no answer" to a region). The grid key is checked from the headers before the body is read, and the body is bounded.
+            m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("agent_held"), XmlRPCAgentHeld)
+            {
+                Authorize = headers => Util.CheckHttpAuthorization(gridKey, headers),
+                MaxRequestBytes = HeldAgentRules.RequestBytes,
+            });
+            m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("agent_session_ended"), XmlRPCAgentSessionEnded)
+            {
+                Authorize = headers => Util.CheckHttpAuthorization(gridKey, headers),
+                MaxRequestBytes = HeldAgentRules.RequestBytes,
             });
         }
 
@@ -151,7 +165,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>
         /// Makes this login service read the grid's login level and message of the day from the <c>gridsettings</c> rows through a short cache, so every copy of the user server obeys the
-        /// same ones (handoff brief 35 stage 4). <paramref name="configuredLevel"/> and the message this service was built with are what there is while no row exists. Writes nothing.
+        /// same ones. <paramref name="configuredLevel"/> and the message this service was built with are what there is while no row exists. Writes nothing.
         /// </summary>
         public void UseGridSettings(MySQLGridSettings store, int configuredLevel, TimeSpan cacheFor)
         {
@@ -159,7 +173,7 @@ namespace Halcyon.Grid.UserServer.Modules
         }
 
         /// <summary>
-        /// The seam a typed admin route will use (brief 43): the one place the login level and the message of the day are written. Every writer goes through it: the console's
+        /// The seam a typed admin route will use: the one place the login level and the message of the day are written. Every writer goes through it: the console's
         /// <c>login level</c>, <c>login reset</c> and <c>login text</c> and the admin API's <c>PUT /v1/grid/login</c> (the XML-RPC method <c>set_login_params</c>, which a god-level avatar's password opened, was removed with it: ADR 0037, ADR 0036). An operator who edits the rows by hand
         /// is seen as well. Null before <see cref="UseGridSettings"/>.
         /// </summary>
@@ -217,7 +231,7 @@ namespace Halcyon.Grid.UserServer.Modules
             return null;
         }
 
-        // ---- the default region and login lists, shared by every copy (ADR 0037, brief 43 stage 2) ----
+        // ---- the default region and login lists, shared by every copy (ADR 0037) ----
 
         private LocationList m_defaultRegions;
         private LocationList m_defaultLogins;
@@ -306,16 +320,39 @@ namespace Halcyon.Grid.UserServer.Modules
                 return LogoffResult.NoAgentRecord;
 
             bool wasOnline = theUser.CurrentAgent.AgentOnline;
+            UUID session = theUser.CurrentAgent.SessionID;
             LogOffUser(theUser, message);
 
-            theUser.CurrentAgent.AgentOnline = false;
+            // The session the region was told about is the one marked offline, by one conditional statement: a login that has made a new session since the account was read keeps it. An account that was not marked online
+            // has nothing to mark (and its logout time is the time it was last logged out).
             if (wasOnline)
-                theUser.CurrentAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-            CommitAgent(ref theUser);
+            {
+                try
+                {
+                    if (!m_userManager.EndAgentSession(theUser.ID, session, Util.UnixTimeSinceEpoch()))
+                        m_log.DebugFormat("[LOGOFF]: the session of {0} was no longer the current one: nothing marked offline", theUser.ID);
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    m_log.ErrorFormat("[LOGOFF]: the session of {0} could not be marked offline: {1}", theUser.ID, e.GetType().Name);
+                }
+            }
             return LogoffResult.Done;
         }
 
         public override void LogOffUser(UserProfileData theUser, string message)
+        {
+            // ADR 0048 point 6: every region listed for the session as well, not only the one the agent was last seen in. The listed regions are told first (in the background, so this call still does not wait for them):
+            // the new login's viewer can reach a holder as soon as this returns, and a holder that has not dropped the old session's avatar yet refuses the circuit. The region the agent was last seen in can take two
+            // time-outs when it is down, so it comes after. It is not told a third time: the drop skips it (a region the grid cannot find is not found by the drop either).
+            if (theUser != null && theUser.CurrentAgent != null)
+                DropHeldRegions(theUser, message, theUser.CurrentAgent.Handle);
+
+            LogOffUserInItsRegion(theUser, message);
+        }
+
+        /// <summary>The two <c>logoff_user</c> sends to the region the agent was last seen in. False when that region could not be found (nothing was sent).</summary>
+        private bool LogOffUserInItsRegion(UserProfileData theUser, string message)
         {
             RegionProfileData SimInfo;
             try
@@ -327,13 +364,13 @@ namespace Halcyon.Grid.UserServer.Modules
                 if (SimInfo == null)
                 {
                     m_log.Error("[GRID]: Region user was in isn't currently logged in");
-                    return;
+                    return false;
                 }
             }
             catch (Exception)
             {
                 m_log.Error("[GRID]: Unable to look up region to log user off");
-                return;
+                return false;
             }
 
             // Prepare notification
@@ -344,7 +381,7 @@ namespace Halcyon.Grid.UserServer.Modules
             //m_log.Info(SimInfo.regionSecret);
             SimParams["regionhandle"] = theUser.CurrentAgent.Handle.ToString();
             SimParams["message"] = message;
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(SimParams);
 
             m_log.InfoFormat(
@@ -352,23 +389,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 SimInfo.regionName, SimInfo.regionLocX, SimInfo.regionLocY, SimInfo.httpServerURI,
                 theUser.FirstName + " " + theUser.SurName);
 
-            try
-            {
-                string methodName = "logoff_user";
-                XmlRpcRequest GridReq = new XmlRpcRequest(methodName, SendParams);
-                XmlRpcResponse GridResp = GridReq.Send(Util.XmlRpcRequestURI(SimInfo.httpServerURI, methodName), 6000);
-
-                if (GridResp.IsFault)
-                {
-                    m_log.ErrorFormat(
-                        "[LOGIN]: XMLRPC request for {0} failed, fault code: {1}, reason: {2}, This is likely an old region revision.",
-                        SimInfo.httpServerURI, GridResp.FaultCode, GridResp.FaultString);
-                }
-            }
-            catch (Exception)
-            {
-                m_log.Error("[LOGIN]: Error telling region to logout user!");
-            }
+            SendLogOffUser(SimInfo, SendParams);
 
             // Prepare notification
             SimParams = new Hashtable();
@@ -377,7 +398,7 @@ namespace Halcyon.Grid.UserServer.Modules
             //m_log.Info(SimInfo.regionSecret);
             SimParams["regionhandle"] = theUser.CurrentAgent.Handle.ToString();
             SimParams["message"] = message;
-            SendParams = new ArrayList();
+            SendParams = new List<object>();
             SendParams.Add(SimParams);
 
             m_log.InfoFormat(
@@ -385,24 +406,298 @@ namespace Halcyon.Grid.UserServer.Modules
                 SimInfo.regionName, SimInfo.regionLocX, SimInfo.regionLocY, SimInfo.httpServerURI,
                 theUser.FirstName + " " + theUser.SurName);
 
+            SendLogOffUser(SimInfo, SendParams);
+            //base.LogOffUser(theUser);
+            return true;
+        }
+
+        /// <summary>Sends one <c>logoff_user</c> to a region (a test replaces it). A failure is logged and goes no further: the region may be down, which is why the user is being logged off.</summary>
+        protected virtual void SendLogOffUser(RegionProfileData region, List<object> sendParams)
+        {
             try
             {
                 string methodName = "logoff_user";
-                XmlRpcRequest GridReq = new XmlRpcRequest(methodName, SendParams);
-                XmlRpcResponse GridResp = GridReq.Send(Util.XmlRpcRequestURI(SimInfo.httpServerURI, methodName), 6000);
+                XmlRpcRequest GridReq = new XmlRpcRequest(methodName, sendParams);
+                XmlRpcResponse GridResp = GridReq.Send(Util.XmlRpcRequestURI(region.httpServerURI, methodName), 6000);
 
                 if (GridResp.IsFault)
                 {
                     m_log.ErrorFormat(
                         "[LOGIN]: XMLRPC request for {0} failed, fault code: {1}, reason: {2}, This is likely an old region revision.",
-                        SimInfo.httpServerURI, GridResp.FaultCode, GridResp.FaultString);
+                        region.httpServerURI, GridResp.FaultCode, GridResp.FaultString);
                 }
             }
             catch (Exception)
             {
                 m_log.Error("[LOGIN]: Error telling region to logout user!");
             }
-            //base.LogOffUser(theUser);
+        }
+
+        // ---- the list of held sessions (ADR 0048 points 5 and 6) ----
+
+        /// <summary>The list of the regions that hold something of an agent's session its viewer is not attached to as a root; null when none is kept (a test, or a process that has not set it up).</summary>
+        public IHeldAgentStore HeldAgents { get; set; }
+
+        /// <summary>A held session ended and the agent is marked offline: the messaging servers are told, as for a logout.</summary>
+        public event Action<UUID> OnHeldSessionEnded;
+
+        private readonly object m_dropsLock = new object();
+        private readonly List<System.Threading.Tasks.Task> m_drops = new List<System.Threading.Tasks.Task>();
+
+        /// <summary>The members of a held-session call, or null with <paramref name="fault"/> set when they are not there or not what they must be.</summary>
+        private static Hashtable HeldMembers(XmlRpcRequest request, out UUID agent, out UUID session, out ulong handle, out XmlRpcResponse fault)
+        {
+            agent = UUID.Zero;
+            session = UUID.Zero;
+            handle = 0;
+            Hashtable data = request != null && request.Params != null && request.Params.Count > 0 ? request.Params[0] as Hashtable : null;
+            if (data == null
+                || !UUID.TryParse(data["agent_id"] as string, out agent) || agent == UUID.Zero
+                || !UUID.TryParse(data["session_id"] as string, out session) || session == UUID.Zero
+                || !ulong.TryParse(data["region_handle"] as string, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out handle))
+            {
+                fault = XmlRpcFault.Create(-32602, "invalid params");
+                return null;
+            }
+            fault = null;
+            return data;
+        }
+
+        /// <summary>What a held-session call found out about the session it was told of.</summary>
+        private enum SessionState
+        {
+            /// <summary>The row was read and holds this session.</summary>
+            Current,
+
+            /// <summary>The row was read and holds another session, or the session is marked offline where that is not wanted, or there is no row: the session is over.</summary>
+            Stale,
+
+            /// <summary>The row could not be read. This says nothing about the session: it is a fault, never <c>stale</c>, which a region acts on by ending a live rider's hold.</summary>
+            Unreadable,
+        }
+
+        /// <summary>
+        /// Reads the agent's row as the database has it now (another copy of the user server may have made a new session) and says whether <paramref name="session"/> is its current one. <c>Stale</c> only when the row was read
+        /// and is another session's (or there is no row at all); a read that failed is <c>Unreadable</c>. With <paramref name="mustBeOnline"/> a session the account is marked offline for is <c>Stale</c> too (a login marks the old
+        /// session offline before it reads the list of held regions, so an <c>agent_held</c> that comes after it holds something nothing would ever drop).
+        /// </summary>
+        private SessionState CheckSession(UUID agent, UUID session, bool mustBeOnline, out UserAgentData row)
+        {
+            row = null;
+            try
+            {
+                row = m_userManager.ReadAgentSession(agent);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[HELD]: the session of {0} could not be read: {1}", agent, e.GetType().Name);
+                return SessionState.Unreadable;
+            }
+
+            if (row == null || row.SessionID != session || (mustBeOnline && !row.AgentOnline))
+                return SessionState.Stale;
+            return SessionState.Current;
+        }
+
+        /// <summary>The account as <see cref="DropHeldRegions"/> needs it: its id and name (as far as they are known without asking the database again) and the session row that was read.</summary>
+        private UserProfileData ProfileOfSession(UUID agent, UserAgentData row)
+        {
+            UserProfileData known = null;
+            try
+            {
+                known = m_userManager.GetUserProfile(agent, false);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.DebugFormat("[HELD]: the name of {0} is not known: {1}", agent, e.GetType().Name);
+            }
+            return new UserProfileData { ID = agent, FirstName = known?.FirstName ?? string.Empty, SurName = known?.SurName ?? string.Empty, CurrentAgent = row };
+        }
+
+        private static XmlRpcResponse HeldAnswer(string result)
+        {
+            return new XmlRpcResponse { Value = new Hashtable { ["result"] = result } };
+        }
+
+        /// <summary>
+        /// <c>agent_held</c>: a region says it holds an avatar whose viewer is late. The grid key is checked before the body is read. Answers <c>ok</c> (the region is listed for the time it said it has left, plus 30 s)
+        /// or <c>stale</c> (that session is not the agent's current one, or the account is marked offline: the region drops what it holds). When the agent's row cannot be read the answer is a fault, which the region reads as no
+        /// answer and carries on: only a row that was read and is another session's says <c>stale</c>.
+        /// </summary>
+        public XmlRpcResponse XmlRPCAgentHeld(XmlRpcRequest request, IPEndPoint remoteClient)
+        {
+            IHeldAgentStore held = HeldAgents;
+            if (held == null)
+                return XmlRpcFault.Create(-32601, "no list of held sessions is kept");
+
+            Hashtable data = HeldMembers(request, out UUID agent, out UUID session, out ulong handle, out XmlRpcResponse fault);
+            if (data == null)
+                return fault;
+
+            // a missing or unreadable time left is none; more than the hold can last is what it can last
+            long leftMs = 0;
+            long.TryParse(data["time_left_ms"] as string, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out leftMs);
+            TimeSpan left = TimeSpan.FromMilliseconds(Math.Min(leftMs, (long)HeldAgentRules.MaxTimeLeft.TotalMilliseconds));
+
+            switch (CheckSession(agent, session, true, out _))
+            {
+                case SessionState.Unreadable:
+                    return XmlRpcFault.Create(-32500, "the session could not be read");
+                case SessionState.Stale:
+                    return HeldAnswer("stale");
+            }
+
+            try
+            {
+                held.Add(agent, session, handle, left + HeldAgentRules.ExtraLife);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[HELD]: the list of held sessions could not be written: {0}", e.GetType().Name);
+                return XmlRpcFault.Create(-32500, "the list is not available");
+            }
+            return HeldAnswer("ok");
+        }
+
+        /// <summary>
+        /// <c>agent_session_ended</c>: a region ended a held session. When it is the agent's current session, the agent is marked offline by one conditional statement (never a whole row written back, so a new login's
+        /// session survives), then every other listed region is told <c>logoff_user</c> and the messaging servers are told; otherwise <c>stale</c> and nothing is done. A row or a statement that fails is a fault, never <c>stale</c>.
+        /// </summary>
+        public XmlRpcResponse XmlRPCAgentSessionEnded(XmlRpcRequest request, IPEndPoint remoteClient)
+        {
+            if (HeldAgents == null)
+                return XmlRpcFault.Create(-32601, "no list of held sessions is kept");
+
+            Hashtable data = HeldMembers(request, out UUID agent, out UUID session, out ulong handle, out XmlRpcResponse fault);
+            if (data == null)
+                return fault;
+
+            switch (CheckSession(agent, session, false, out UserAgentData row))
+            {
+                case SessionState.Unreadable:
+                    return XmlRpcFault.Create(-32500, "the session could not be read");
+                case SessionState.Stale:
+                    return HeldAnswer("stale");
+            }
+
+            string message = data["message"] as string ?? string.Empty;
+            if (message.Length > HeldAgentRules.MaxMessageCharacters)
+            {
+                int length = HeldAgentRules.MaxMessageCharacters;
+                if (char.IsHighSurrogate(message[length - 1]))
+                    length--;
+                message = message.Substring(0, length);
+            }
+
+            // marked offline first, then the others told: the session is over whether or not every region answers. The one statement matches the session id: a login that made a new session since the row was read
+            // is not touched, and then this session was not the current one after all, so nobody is told anything
+            bool matched;
+            try
+            {
+                matched = m_userManager.EndAgentSession(agent, session, Util.UnixTimeSinceEpoch());
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[HELD]: the session of {0} could not be marked offline: {1}", agent, e.GetType().Name);
+                return XmlRpcFault.Create(-32500, "the session could not be ended");
+            }
+            if (!matched)
+                return HeldAnswer("stale");
+
+            DropHeldRegions(ProfileOfSession(agent, row), message, handle);
+            try
+            {
+                OnHeldSessionEnded?.Invoke(agent);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[HELD]: telling the messaging servers about the end of a held session failed: {0}", e.GetType().Name);
+            }
+            m_log.InfoFormat("[HELD]: the held session of {0} ended in region {1}", agent, handle);
+            return HeldAnswer("ok");
+        }
+
+        /// <summary>
+        /// Tells every region listed for the account's current session, but the one with <paramref name="exceptHandle"/> (it is told already, or it is the caller), <c>logoff_user</c> with the session's secure session id,
+        /// and takes the session's entries off the list. The list is read before this returns; the calls to the regions are made in the background and the task ends when they have.
+        /// </summary>
+        internal System.Threading.Tasks.Task DropHeldRegions(UserProfileData theUser, string message, ulong exceptHandle)
+        {
+            IHeldAgentStore held = HeldAgents;
+            if (held == null || theUser == null || theUser.CurrentAgent == null)
+                return System.Threading.Tasks.Task.CompletedTask;
+
+            UUID agent = theUser.ID;
+            UUID session = theUser.CurrentAgent.SessionID;
+            string secure = theUser.CurrentAgent.SecureSessionID.ToString();
+            string name = theUser.FirstName + " " + theUser.SurName;
+            List<ulong> targets = new List<ulong>();
+            try
+            {
+                foreach (HeldRegion region in held.List(agent))
+                {
+                    // an entry of another session is that session's: a newer login's list is not dropped by an older session's end
+                    if (region.Session == session && region.Handle != exceptHandle && !targets.Contains(region.Handle))
+                        targets.Add(region.Handle);
+                }
+                held.Remove(agent, session);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[HELD]: the list of held sessions of {0} could not be read: {1}", agent, e.GetType().Name);
+                return System.Threading.Tasks.Task.CompletedTask;
+            }
+            if (targets.Count == 0)
+                return System.Threading.Tasks.Task.CompletedTask;
+
+            // off the caller's path: a region that is down costs its own time-out, and a drop is matched by the session's secure id, so one that comes late can only end that session
+            System.Threading.Tasks.Task drop = System.Threading.Tasks.Task.Run(() =>
+            {
+                System.Threading.Tasks.Parallel.ForEach(targets, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 8 }, handle => DropInRegion(agent, secure, name, handle, message));
+            });
+            lock (m_dropsLock)
+            {
+                m_drops.RemoveAll(t => t.IsCompleted);
+                m_drops.Add(drop);
+            }
+            return drop;
+        }
+
+        private void DropInRegion(UUID agent, string secure, string name, ulong handle, string message)
+        {
+            try
+            {
+                RegionProfileData region = m_regionProfileService.RequestSimProfileData(handle, m_config.GridServerURL, m_config.GridSendKey, m_config.GridRecvKey);
+                if (region == null)
+                {
+                    m_log.InfoFormat("[HELD]: region {0} is not known to the grid: nothing to drop there", handle);
+                    return;
+                }
+
+                Hashtable simParams = new Hashtable
+                {
+                    ["agent_id"] = agent.ToString(),
+                    ["region_secret"] = secure,
+                    ["region_secret2"] = region.regionSecret,
+                    ["regionhandle"] = handle.ToString(),
+                    ["message"] = message,
+                };
+                m_log.InfoFormat("[HELD]: telling region {0} ({1}) that the session of {2} is over", region.regionName, handle, name);
+                SendLogOffUser(region, new List<object> { simParams });
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[HELD]: could not tell region {0} that a session is over: {1}", handle, e.GetType().Name);
+            }
+        }
+
+        /// <summary>The drops to listed regions that are under way end (tests, and an orderly stop).</summary>
+        internal System.Threading.Tasks.Task WhenHeldDropsAreDone()
+        {
+            System.Threading.Tasks.Task[] pending;
+            lock (m_dropsLock)
+                pending = m_drops.ToArray();
+            return System.Threading.Tasks.Task.WhenAll(pending);
         }
 
         protected override RegionInfo RequestClosestRegion(string region)
@@ -433,6 +728,15 @@ namespace Halcyon.Grid.UserServer.Modules
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// The region with this id, asked of the grid server as the login asks for a home region (by id, with the user server's grid server address and keys): null when the grid server knows no such region. The grid server not answering is an
+        /// exception, not an unknown region. For the admin API's home route (ADR 0052 point 5).
+        /// </summary>
+        public RegionProfileData FindRegion(UUID regionId)
+        {
+            return m_regionProfileService.RequestSimProfileData(regionId, m_config.GridServerURL, m_config.GridSendKey, m_config.GridRecvKey);
         }
 
         protected override RegionInfo GetRegionInfo(UUID homeRegionId)
@@ -547,7 +851,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 response.CofVersion = appearance.Serial.ToString();
                 loginParams["cof_version"] = response.CofVersion;
 
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(loginParams);
                 SendParams.Add(m_config.GridSendKey);
 

@@ -12,7 +12,7 @@ using NUnit.Framework;
 
 namespace Halcyon.Scripting.Tests
 {
-    /// <summary>One verdict group of <see cref="LslParityVerdicts"/>: a batch (Planned) or a missing subsystem (Delayed), with the names it holds.</summary>
+    /// <summary>One verdict group of <see cref="LslParityVerdicts"/>: a missing subsystem (Delayed), with the names it holds.</summary>
     internal sealed class ParityGroup
     {
         public ParityGroup(string name, string needs, string unblocks, string functions, string constants, string events)
@@ -29,7 +29,7 @@ namespace Halcyon.Scripting.Tests
 
         public string Needs { get; }
 
-        /// <summary>What would unblock the group (Delayed only).</summary>
+        /// <summary>What would unblock the group.</summary>
         public string Unblocks { get; }
 
         public string[] Functions { get; }
@@ -47,23 +47,19 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
-    /// <b>The parity guard</b> (handoff brief 105 stage 0, <c>docs/lsl-coverage.md</c>): <c>tests/Fixtures/lsl-second-life-names.tsv</c> lists every function, constant and event of Second Life's current LSL with its
-    /// signature, type and value, and whether Second Life marks it deprecated. Every name in it must be in exactly one of four states: <b>Implemented</b> (in Phlox's tables, and not a stub that only shouts "not
+    /// <b>The parity guard</b> (<c>docs/lsl-coverage.md</c>): <c>tests/Fixtures/lsl-second-life-names.tsv</c> (generated from Linden Lab's <c>lsl_definitions.yaml</c> by <c>tools/Halcyon.LslDefinitions</c>) lists every function, constant and event of Second Life's current LSL with its
+    /// signature, type and value, and whether Second Life marks it deprecated. Every name in it must be in exactly one of three states: <b>Implemented</b> (in Phlox's tables, and not a stub that only shouts "not
     /// implemented"), <b>Delayed</b> (<see cref="LslParityVerdicts.Delayed"/>: a named missing subsystem, and what unblocks it), <b>Excluded</b> (Second Life deprecates it and Halcyon has not implemented it: no work,
-    /// owner decision 2026-11-29; a deprecated name Halcyon already implements stays implemented) or, for now, <b>Planned</b> (<see cref="LslParityVerdicts.Planned"/>: built by a stage 1 or 2 batch of brief 105, a
-    /// temporary state that those stages drive to zero). A name Second Life adds fails here until it is built or listed; a name built fails here until its Planned or Delayed line is removed, so the lists cannot go stale.
+    /// a deprecated name Halcyon already implements stays implemented). A name Second Life adds fails here until it is built or listed; a name built fails here until its Delayed line is removed, so the list cannot go stale.
     /// </summary>
     [TestFixture]
     public class LslNameParityGuardTests
     {
         private const string FixturePath = "tests/Fixtures/lsl-second-life-names.tsv";
 
-        private const int FunctionsInTheInventory = 519;
-        private const int ConstantsInTheInventory = 1019;
+        private const int FunctionsInTheInventory = 522;
+        private const int ConstantsInTheInventory = 1080;
         private const int EventsInTheInventory = 43;
-
-        /// <summary>The Planned names at the end of stage 0: the count stage 1 and 2 must take to zero. It may only go down.</summary>
-        private const int PlannedAtTheEndOfStageZero = 345;
 
         /// <summary>The deprecated names Second Life has and Halcyon has not implemented: Excluded, no work.</summary>
         private static readonly string[] ExcludedFunctions = { "llRemoteDataSetRegion" };
@@ -71,12 +67,12 @@ namespace Halcyon.Scripting.Tests
         private static readonly string[] ExcludedConstants = { "VEHICLE_FLAG_NO_FLY_UP" };
 
         /// <summary>
-        /// Constants Halcyon has whose value is not Second Life's: found by stage 0 and recorded in docs/lsl-coverage.md, not fixed (a script may hold the old number). A new difference fails the test; a fixed one
+        /// Constants Halcyon has whose value is not Second Life's: recorded in docs/lsl-coverage.md, not fixed (a script may hold the old number). A new difference fails the test; a fixed one
         /// must be removed from here.
         /// </summary>
         private static readonly string[] KnownConstantValueDifferences =
         {
-            // None since brief 105 batch S1-2 aligned ESTATE_ACCESS_*_ADD/REMOVE and TOUCH_INVALID_FACE (compiler-output version 2).
+            // None: ESTATE_ACCESS_*_ADD/REMOVE and TOUCH_INVALID_FACE are Second Life's values (compiler-output version 2).
         };
 
         private sealed class SecondLifeName
@@ -139,7 +135,7 @@ namespace Halcyon.Scripting.Tests
         {
             HashSet<string> stubs = StubbedFunctions();
             HashSet<string> deprecated = new HashSet<string>(Of(all, 'F').Where(n => n.Deprecated).Select(n => n.Name));
-            // a deprecated name Halcyon already has stays implemented, even where it is a no-op (owner decision 2026-11-29)
+            // a deprecated name Halcyon already has stays implemented, even where it is a no-op
             return new HashSet<string>(Of(all, 'F').Select(n => n.Name)
                 .Where(n => Defaults.SystemMethods.ContainsKey(n) && (!stubs.Contains(n) || deprecated.Contains(n))), StringComparer.Ordinal);
         }
@@ -166,7 +162,7 @@ namespace Halcyon.Scripting.Tests
 
         private static IEnumerable<string> Listed(char kind)
         {
-            return Names(LslParityVerdicts.Delayed, kind).Concat(Names(LslParityVerdicts.Planned, kind));
+            return Names(LslParityVerdicts.Delayed, kind);
         }
 
         private static List<SecondLifeName> Missing(List<SecondLifeName> all, char kind)
@@ -187,7 +183,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Of(all, 'E').Count(), Is.EqualTo(EventsInTheInventory));
             Assert.That(all.Select(n => n.Kind), Is.All.AnyOf('F', 'C', 'E'));
             Assert.That(all.GroupBy(n => n.Kind + n.Name).Where(g => g.Count() > 1).Select(g => g.Key), Is.Empty, "a name twice");
-            Assert.That(all.Select(n => n.Source), Is.All.AnyOf("kw", "wiki"));
+            Assert.That(all.Select(n => n.Source), Is.All.EqualTo("defs"));
             foreach (SecondLifeName f in Of(all, 'F'))
                 Assert.That(f.Signature, Does.Match(@"^(void|integer|float|string|key|vector|rotation|list) " + f.Name + @"\(.*\)$"), f.Name);
         }
@@ -195,36 +191,36 @@ namespace Halcyon.Scripting.Tests
         // ---- the guard
 
         [Test]
-        public void EveryFunctionIsImplementedDelayedExcludedOrPlanned()
+        public void EveryFunctionIsImplementedDelayedOrExcluded()
         {
             List<SecondLifeName> all = Inventory();
             HashSet<string> listed = new HashSet<string>(Listed('F'), StringComparer.Ordinal);
 
             string[] lost = Missing(all, 'F').Where(n => !listed.Contains(n.Name) && !(n.Deprecated && ExcludedFunctions.Contains(n.Name))).Select(n => n.Name).ToArray();
 
-            Assert.That(lost, Is.Empty, "Second Life functions that are not implemented, not Delayed, not Excluded (deprecated) and not Planned: build them or list them with a reason");
+            Assert.That(lost, Is.Empty, "Second Life functions that are not implemented, not Delayed and not Excluded (deprecated): build them or list them with a reason");
         }
 
         [Test]
-        public void EveryConstantIsImplementedDelayedExcludedOrPlanned()
+        public void EveryConstantIsImplementedDelayedOrExcluded()
         {
             List<SecondLifeName> all = Inventory();
             HashSet<string> listed = new HashSet<string>(Listed('C'), StringComparer.Ordinal);
 
             string[] lost = Missing(all, 'C').Where(n => !listed.Contains(n.Name) && !(n.Deprecated && ExcludedConstants.Contains(n.Name))).Select(n => n.Name).ToArray();
 
-            Assert.That(lost, Is.Empty, "Second Life constants that are not implemented, not Delayed, not Excluded (deprecated) and not Planned");
+            Assert.That(lost, Is.Empty, "Second Life constants that are not implemented, not Delayed and not Excluded (deprecated)");
         }
 
         [Test]
-        public void EveryEventIsImplementedDelayedOrPlanned()
+        public void EveryEventIsImplementedOrDelayed()
         {
             List<SecondLifeName> all = Inventory();
             HashSet<string> listed = new HashSet<string>(Listed('E'), StringComparer.Ordinal);
 
             string[] lost = Missing(all, 'E').Where(n => !listed.Contains(n.Name)).Select(n => n.Name).ToArray();
 
-            Assert.That(lost, Is.Empty, "Second Life events that are not implemented, not Delayed and not Planned");
+            Assert.That(lost, Is.Empty, "Second Life events that are not implemented and not Delayed");
         }
 
         [TestCase('F')]
@@ -234,7 +230,7 @@ namespace Halcyon.Scripting.Tests
         {
             string[] twice = Listed(kind).GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
 
-            Assert.That(twice, Is.Empty, "listed in more than one group of Delayed and Planned");
+            Assert.That(twice, Is.Empty, "listed in more than one group of Delayed");
         }
 
         [TestCase('F')]
@@ -244,7 +240,7 @@ namespace Halcyon.Scripting.Tests
         {
             HashSet<string> real = new HashSet<string>(Of(Inventory(), kind).Select(n => n.Name), StringComparer.Ordinal);
 
-            Assert.That(Listed(kind).Where(n => !real.Contains(n)), Is.Empty, "a Delayed or Planned name that is not in the Second Life inventory (a typo, or Second Life removed it)");
+            Assert.That(Listed(kind).Where(n => !real.Contains(n)), Is.Empty, "a Delayed name that is not in the Second Life inventory (a typo, or Second Life removed it)");
         }
 
         [TestCase('F')]
@@ -255,7 +251,7 @@ namespace Halcyon.Scripting.Tests
             List<SecondLifeName> all = Inventory();
             HashSet<string> done = kind == 'F' ? ImplementedFunctions(all) : kind == 'C' ? ImplementedConstants(all) : ImplementedEvents(all);
 
-            Assert.That(Listed(kind).Where(done.Contains), Is.Empty, "implemented now: remove it from its Delayed or Planned group (and from the batch's line in docs/lsl-coverage.md)");
+            Assert.That(Listed(kind).Where(done.Contains), Is.Empty, "implemented now: remove it from its Delayed group (and from its line in docs/lsl-coverage.md)");
         }
 
         // ---- Excluded (deprecated)
@@ -269,7 +265,7 @@ namespace Halcyon.Scripting.Tests
                 Assert.That(n.Deprecated, Is.True, n.Name);
             foreach (SecondLifeName n in Of(all, 'C').Where(n => ExcludedConstants.Contains(n.Name)))
                 Assert.That(n.Deprecated, Is.True, n.Name);
-            Assert.That(ExcludedFunctions.Concat(ExcludedConstants).Intersect(Listed('F').Concat(Listed('C'))), Is.Empty, "an Excluded name is not also Delayed or Planned");
+            Assert.That(ExcludedFunctions.Concat(ExcludedConstants).Intersect(Listed('F').Concat(Listed('C'))), Is.Empty, "an Excluded name is not also Delayed");
             Assert.That(ExcludedFunctions.Count(Defaults.SystemMethods.ContainsKey), Is.EqualTo(0), "an Excluded function is not in the table");
             Assert.That(ExcludedConstants.Count(DefaultConstants.Constants.ContainsKey), Is.EqualTo(0), "an Excluded constant is not in the table");
         }
@@ -301,41 +297,18 @@ namespace Halcyon.Scripting.Tests
             }
         }
 
-        // ---- Planned (temporary)
-
-        [Test]
-        public void PlannedOnlyGoesDown()
-        {
-            int planned = LslParityVerdicts.Planned.Sum(g => g.Count);
-
-            TestContext.Out.WriteLine("Planned (brief 105 stage 1/2): " + planned + " names in " + LslParityVerdicts.Planned.Length + " batches");
-            foreach (ParityGroup g in LslParityVerdicts.Planned)
-                TestContext.Out.WriteLine("  " + g.Name + ": " + g.Functions.Length + " functions, " + g.Constants.Length + " constants, " + g.Events.Length + " events: " + g.Needs);
-
-            Assert.That(planned, Is.LessThanOrEqualTo(PlannedAtTheEndOfStageZero), "a name was added to Planned: build it, or list it as Delayed with its reason");
-            Assert.That(LslParityVerdicts.Planned.Select(g => g.Name), Is.Unique);
-            Assert.That(LslParityVerdicts.Planned.Where(g => g.Count == 0).Select(g => g.Name), Is.Empty, "a batch with no names left: delete its group");
-        }
-
-        /// <summary>Fails until brief 105 stages 1 and 2 have built or delayed every Planned name. Run it by name to see how many are left; when it passes, delete the Planned state.</summary>
-        [Test, Explicit("Fails until the Planned list of brief 105 stage 1 and 2 is empty")]
-        public void NothingIsPlannedAnyMore()
-        {
-            Assert.That(LslParityVerdicts.Planned.Sum(g => g.Count), Is.EqualTo(0));
-        }
-
         // ---- the stubs
 
         [Test]
-        public void ANonDeprecatedFunctionThatOnlyShoutsNotImplementedIsNotImplementedAndIsPlanned()
+        public void ANonDeprecatedFunctionThatOnlyShoutsNotImplementedIsDelayed()
         {
             List<SecondLifeName> all = Inventory();
             HashSet<string> deprecated = new HashSet<string>(Of(all, 'F').Where(n => n.Deprecated).Select(n => n.Name));
-            HashSet<string> planned = new HashSet<string>(Names(LslParityVerdicts.Planned, 'F'));
+            HashSet<string> delayed = new HashSet<string>(Names(LslParityVerdicts.Delayed, 'F'));
 
             string[] stubsOfSecondLife = StubbedFunctions().Where(s => Of(all, 'F').Any(f => f.Name == s) && !deprecated.Contains(s)).ToArray();
 
-            Assert.That(stubsOfSecondLife.Where(s => !planned.Contains(s)), Is.Empty, "a stub that is neither built nor Planned (the engine method only shouts)");
+            Assert.That(stubsOfSecondLife.Where(s => !delayed.Contains(s)), Is.Empty, "a stub that is neither built nor Delayed (the engine method only shouts)");
         }
 
         // ---- signatures and values of what is implemented
@@ -385,6 +358,7 @@ namespace Halcyon.Scripting.Tests
                 string type = m.Groups[1].Value;
                 ConstantSymbol ours = DefaultConstants.Constants[c.Name];
                 string ourType = ours.Type.Name.ToLowerInvariant();
+                // NULL_KEY, the TEXTURE_* ids and COMBAT_LOG_ID are string in Second Life and key here; both are text. docs/lsl-coverage.md, "Second Life's string constants that Halcyon types as a key", says where a script sees it.
                 bool textType = type == "string" && (ourType == "string" || ourType == "key");
                 if (!textType && ourType != type)
                 {

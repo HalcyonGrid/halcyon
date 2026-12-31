@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike84
 {
     /// <summary>
-    /// Brief 84 item 1: what it costs to make a link set of N parts, by the paths the region uses. One size, kind and physicality per run (environment: SPIKE84_N, SPIKE84_KIND box|hollow, SPIKE84_PHYS 0|1,
+    /// What it costs to make a link set of N parts, by the paths the region uses. One size, kind and physicality per run (environment: SPIKE84_N, SPIKE84_KIND box|hollow, SPIKE84_PHYS 0|1,
     /// SPIKE84_REPS, SPIKE84_VARIANTS), one test process per run (run-spike84.sh), so a native crash is recorded against its size.
     /// <list type="bullet">
     /// <item>a: the viewer link as sent: N-1 <c>PrepChildPrimAndLinkCmd</c> (meshing, then <c>LinkPrimAsChildSync(delayInertiaRecalc: false)</c>), wall clock from the first queued to the last linked.</item>
@@ -89,7 +89,7 @@ namespace Halcyon.Physics.Tests.Spike84
         {
             JoltPrim[] prims = rig.SeparatePrims(kind, n, physical, 40f);
             Stopwatch sw = Stopwatch.StartNew();
-            // brief 85: the region opens a batch on the root round the links of one viewer link (SPIKE85_BATCH=1)
+            // The region opens a batch on the root round the links of one viewer link (SPIKE85_BATCH=1)
             bool batch = Results.Env("SPIKE85_BATCH", "0") == "1";
             if (batch) prims[0].BeginLinkBatch();
             for (int i = 1; i < n; i++)

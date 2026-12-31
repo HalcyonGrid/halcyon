@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Review of brief 64b, item 2: "the number of parts is read before any part is built" has to bound memory, not only the scene. A body of empty repeated child entries (2 bytes each) used
+    /// "the number of parts is read before any part is built" has to bound memory, not only the scene. A body of empty repeated child entries (2 bytes each) used
     /// to make the deserialiser create one DTO per entry before the count was taken (a 32 MiB body: some sixteen million). The count is now taken in a pass that materialises nothing.
     /// </summary>
     [TestFixture]

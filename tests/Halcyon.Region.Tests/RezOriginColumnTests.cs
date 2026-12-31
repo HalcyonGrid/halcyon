@@ -10,9 +10,9 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The mapping between a group's rez origin (the rezzer's key and the start string, handoff brief 105 batch S1-4) and the <c>prims.RezzerKey</c> and <c>prims.StartString</c> columns, as far as
+    /// The mapping between a group's rez origin (the rezzer's key and the start string) and the <c>prims.RezzerKey</c> and <c>prims.StartString</c> columns, as far as
     /// it can be tested without MySQL: both columns are in the insert's column list, its values block and its update list, after <c>LinksetData</c>; the root's row carries the values and every other
-    /// row is NULL; a stale value on a child's row is ignored; a NULL or a value that fails a check is no origin. The real store and load and the upgrade are the controller's (the integration tests).
+    /// row is NULL; a stale value on a child's row is ignored; a NULL or a value that fails a check is no origin. The real store and load and the upgrade are in the integration tests.
     /// </summary>
     [TestFixture]
     public class RezOriginColumnTests
@@ -35,10 +35,10 @@ namespace Halcyon.Region.Tests
             string block = MySQLDataStore.PrimValuesBlock(3).ToString();
             int placeholders = block.Count(c => c == '?');
 
-            Assert.That(names.TakeLast(3), Is.EqualTo(new[] { "LinksetData", "RezzerKey", "StartString" }));
+            Assert.That(names.TakeLast(6).Take(3), Is.EqualTo(new[] { "LinksetData", "RezzerKey", "StartString" }), "followed by the three columns of damage and health (PrimDamageColumnTests)");
             Assert.That(placeholders, Is.EqualTo(names.Length), "one placeholder for each column");
-            Assert.That(block.TrimEnd(), Does.EndWith("?LinksetData3, ?RezzerKey3, ?StartString3)"), "numbered like the others, last");
-            Assert.That(MySQLDataStore.PrimUpsertSuffix, Does.EndWith("RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString)"));
+            Assert.That(block.TrimEnd(), Does.Contain("?LinksetData3, ?RezzerKey3, ?StartString3, "), "numbered like the others");
+            Assert.That(MySQLDataStore.PrimUpsertSuffix, Does.Contain("RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString)"));
             Assert.That(names.Distinct().Count(), Is.EqualTo(names.Length));
         }
 

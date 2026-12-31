@@ -1,4 +1,4 @@
--- Core upgrade 21, part 1: reserved name patterns for a name that begins with a staff word (handoff brief 62, part B review; docs/unicode.md "The reserved name patterns"). Part 2, below, is the economy tables.
+-- Core upgrade 21, part 1: reserved name patterns for a name that begins with a staff word (docs/unicode.md "The reserved name patterns"). Part 2, below, is the economy tables.
 --
 -- Reserved patterns are matched against the canonical user name of an account, `first.last` (or `first` alone for a single-name account). Core upgrade 20 seeded the whole-name words
 -- (`admin`, `staff`, ...), which stop the single-name account "Admin" but not "Admin Smith", whose canonical name is `admin.smith`: the first-name impersonation of staff. This upgrade seeds the
@@ -22,7 +22,7 @@ INSERT IGNORE INTO `reserved_name_patterns` (`pattern`, `created`) VALUES
   ('system.*', UNIX_TIMESTAMP()),
   ('support.*', UNIX_TIMESTAMP());
 
--- Part 2 of core upgrade 21: the economy tables (handoff brief 117 stage 4, owner decision of 2026-11-30: money is more important than the website toolkit's canary). It is in this script and not in
+-- Part 2 of core upgrade 21: the economy tables (money is more important than the website toolkit's canary). It is in this script and not in
 -- a 22nd because nothing here was released (AGENTS.md rule 16: a version number rises only for released code); a database that already applied 21 is reset, a database from a release gets all of it.
 --
 -- This part REBUILDS economy_transaction (the first statement) and runs with the grid stopped. Three things change, in this order, and every one is safe to run again:

@@ -1,0 +1,170 @@
+== diagnostics
+== assembly
+.globals 7
+.statedef default
+iinit.g 0
+iinit.g 1
+iinit.g 2
+iinit.g 3
+linit.g 4
+linit.g 5
+kinit.g 6
+halt
+.evt default/state_entry: args=0, locals=0
+syscall llGetOwner()
+syscall llGetAgentInfo()
+iconst 16384
+iconst 8192
+ibor
+iband
+gstore 0
+syscall llGetKey()
+iconst 55
+buildlist 1
+syscall llGetObjectDetails()
+iconst 0
+syscall llList2String()
+icast
+gstore 1
+syscall llGetKey()
+iconst 37
+buildlist 1
+syscall llGetObjectDetails()
+iconst 0
+syscall llList2String()
+icast
+gstore 2
+iconst 1
+iconst 16
+ibor
+syscall llGetObjectPermMask()
+gstore 3
+sconst "Ann"
+sconst "00000000-0000-0000-0000-000000000000"
+iconst 16
+iconst 1
+ibor
+fconst 10.0
+fconst 3.14159274
+syscall llSensor()
+iconst 42
+sconst "texture"
+fconst 1.5
+fconst 0.1
+fconst 0.0
+buildlist 5
+syscall llSetPrimitiveParams()
+iconst 42
+buildlist 1
+syscall llGetPrimitiveParams()
+gstore 4
+iconst 9
+iconst 7
+sconst "sculpt"
+iconst 5
+iconst 32
+ibor
+buildlist 4
+syscall llSetPrimitiveParams()
+iconst 9
+buildlist 1
+syscall llGetPrimitiveParams()
+gstore 5
+iconst 1024
+syscall llSetVehicleFlags()
+sconst "https://example.com/"
+iconst 8
+sconst "application/json"
+iconst 7
+sconst "Demo/1"
+iconst 9
+iconst 1
+buildlist 6
+sconst ""
+syscall llHTTPRequest()
+gstore 6
+ret
+.evt default/http_response: args=4, locals=0
+load 2
+iconst 0
+buildlist 1
+syscall llListFindList()
+iconst -1
+ineq
+brf if_else_1
+sconst "cut at "
+load 2
+load 2
+iconst 0
+buildlist 1
+syscall llListFindList()
+iconst 1
+iadd
+syscall llList2String()
+sconcat
+syscall llOwnerSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+ret
+.evt default/changed: args=1, locals=0
+load 0
+iconst 4096
+iband
+brf if_else_3
+sconst "material changed"
+syscall llOwnerSay()
+jmp if_end_2
+if_else_3:
+if_end_2:
+iconst 7
+iconst 7
+ieq
+brf if_else_5
+sconst "mask"
+syscall llOwnerSay()
+jmp if_end_4
+if_else_5:
+if_end_4:
+ret
+== script
+version 1
+globals 7
+const 0 string "Ann"
+const 1 string "00000000-0000-0000-0000-000000000000"
+const 2 float 10(41200000)
+const 3 float 3.1415927(40490fdb)
+const 4 string "texture"
+const 5 float 1.5(3fc00000)
+const 6 float 0.1(3dcccccd)
+const 7 float 0(00000000)
+const 8 string "sculpt"
+const 9 string "https://example.com/"
+const 10 string "application/json"
+const 11 string "Demo/1"
+const 12 string ""
+const 13 string "cut at "
+const 14 string "material changed"
+const 15 string "mask"
+event state=0 name=state_entry type=29 args=0 locals=0 address=36
+event state=0 name=http_response type=11 args=4 locals=0 address=369
+event state=0 name=changed type=4 args=1 locals=0 address=453
+bytecode 516
+  7400000000740000000174000000027400000003790000000479000000058100
+  0000065f5e000000755e000000ce09000040000900002000141507000000005e
+  00000079090000003768000000015e0000014909000000005e000000bc600700
+  0000015e00000079090000002568000000015e0000014909000000005e000000
+  bc60070000000209000000010900000010145e0000011c07000000030b000000
+  000b0000000109000000100900000001140a000000020a000000035e0000001c
+  090000002a0b000000040a000000050a000000060a0000000768000000055e00
+  000101090000002a68000000015e000001140700000004090000000909000000
+  070b00000008090000000509000000201468000000045e000001010900000009
+  68000000015e00000114070000000509000004005e000000eb0b000000090900
+  0000080b0000000a09000000070b0000000b0900000009090000000168000000
+  060b0000000c5e0000013d07000000065d010000000209000000006800000001
+  5e000000c909ffffffff3a6b000001c40b0000000d0100000002010000000209
+  0000000068000000015e000000c909000000010f5e000000bc4c5e000001215b
+  000001c45d01000000000900001000156b000001e40b0000000e5e000001215b
+  000001e409000000070900000007396b000002030b0000000f5e000001215b00
+  0002035d
+protobuf 786 sha256 069e4e4314eaac48722a79fcd947c38a39dcacacb289ed2d0a77d387111a77ef

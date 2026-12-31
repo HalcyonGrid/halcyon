@@ -133,7 +133,7 @@ namespace Halcyon.IntegrationTests.Viewer
             // viewer in this suite runs against a service that is scaled out (ADR 0032, docs/inventory/scaling.md). The
             // region gives viewers the proxy's address and sends every capability to the first copy only: the registrations are in the
             // grid's shared store (ADR 0034), one Valkey that both copies use, so a request that lands on the second copy is a test of the store.
-            m_valkey = new ContainerBuilder("valkey/valkey:9.1")
+            m_valkey = new ContainerBuilder("valkey/valkey:9.2")
                 .WithCommand("valkey-server", "--maxmemory-policy", "noeviction")
                 .WithPortBinding(6379, true)
                 .WithLabel("halcyon.integration-tests", "valkey")
@@ -219,11 +219,20 @@ namespace Halcyon.IntegrationTests.Viewer
             messaging.Set("OfflineMessageService", OfflineServiceUrl);
             messaging.Set("OfflineMessageToken", OfflineToken);
 
-            // Where the grid pages would be reached (brief 39): the region offers <public_url>/destinations as the destination guide. No process listens here;
+            // What the grid calls itself: the region says so in its simulator features. The sample's own lines are comments.
+            IConfig gridInfo = config.Configs["GridInfo"] ?? config.AddConfig("GridInfo");
+            gridInfo.Set("gridname", GridName);
+            gridInfo.Set("gridnick", GridNick);
+
+            // Where the grid pages would be reached: the region offers <public_url>/destinations as the destination guide. No process listens here;
             // what the harness checks is what the capability says, not what a viewer does with it.
             IConfig pages = config.Configs["GridPages"] ?? config.AddConfig("GridPages");
             pages.Set("public_url", GridPagesPublicUrl);
         }
+
+        /// <summary>The grid's long and short name in this world (<c>[GridInfo]</c> of its region).</summary>
+        public const string GridName = "Viewer Test Grid";
+        public const string GridNick = "viewertest";
 
         /// <summary>The <c>[GridPages] public_url</c> every simulator of this world is given.</summary>
         public const string GridPagesPublicUrl = "http://pages.viewer-tests.invalid:8009";
@@ -237,14 +246,19 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <param name="regionX">Its location; the shared simulator's region is at 1000,1000</param>
         /// <param name="configure">Changes to the simulator's configuration, after the world's own</param>
         /// <param name="httpPort">The region's HTTP port, or 0 for a free one (a test that puts a proxy in front needs it beforehand).</param>
-        public async Task<ChildProcess> StartRegion(string name, int regionX, Action<ConfigSource> configure, int httpPort = 0)
+        /// <param name="regionY">Its location north; the shared simulator's region is at 1000,1000.</param>
+        /// <param name="previousRelease">The extracted archive of an earlier release to run instead of this build (<see cref="PreviousRelease"/>), or null for this build's own simulator. The world's own settings and the test's <paramref name="configure"/> are what it is given, as they are for the build.</param>
+        public async Task<ChildProcess> StartRegion(string name, int regionX, Action<ConfigSource> configure, int httpPort = 0, int regionY = 1000, PreviousRelease previousRelease = null)
         {
             int port = httpPort != 0 ? httpPort : ChildProcess.FreeTcpPort();
-            ChildProcess simulator = m_grid.StartSimulator(port, Guid.NewGuid(), WhipServer.Url, config =>
+            Action<ConfigSource> settings = config =>
             {
                 ConfigureSimulator(config);
                 configure?.Invoke(config);
-            }, regionX, 1000, name);
+            };
+            ChildProcess simulator = previousRelease == null
+                ? m_grid.StartSimulator(port, Guid.NewGuid(), WhipServer.Url, settings, regionX, regionY, name)
+                : m_grid.StartReleaseSimulator(previousRelease.Directory, previousRelease.Tag, port, Guid.NewGuid(), WhipServer.Url, settings, regionX, regionY, name);
             await simulator.WaitForReady(port, TimeSpan.FromSeconds(180));
             return simulator;
         }
@@ -271,6 +285,37 @@ namespace Halcyon.IntegrationTests.Viewer
         public string Logs()
         {
             return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail() + "\n" + m_inventory.OutputTail() + "\n" + m_inventorySecond.OutputTail() + "\n" + m_offline[0].OutputTail() + "\n" + m_offline[1].OutputTail();
+        }
+
+        /// <summary>
+        /// A second copy of the user server on a port of its own, over the same database and grid server, with the environment given (a setting the shared copy must not have, such as <c>[Terms] require</c>). It is owned by
+        /// the world and stopped with it; the returned address is the login URI to give it.
+        /// </summary>
+        public async Task<string> StartOtherUserServer(System.Collections.Generic.IDictionary<string, string> environment)
+        {
+            (ChildProcess _, int port) = await m_grid.StartSecondUserServer(environment: environment);
+            return "http://127.0.0.1:" + port + "/";
+        }
+
+        /// <summary>
+        /// A copy of the grid pages process on <paramref name="port"/>, owned by the world and stopped with it, asking the account service at <paramref name="accountServiceUrl"/>. <paramref name="publicUrl"/> is the address
+        /// viewers are given for it. Returns once it answers its health check.
+        /// </summary>
+        public async Task StartGridPages(int port, string publicUrl, string accountServiceUrl, string accountServiceToken)
+        {
+            string directory = m_grid.NewDirectory("gridpages-viewer-");
+            string content = Path.Combine(directory, "content");
+            Directory.CreateDirectory(content);
+            string config = Path.Combine(directory, "gridpages.toml");
+            File.WriteAllText(config, "[GridPages]\nlisten_address = \"127.0.0.1\"\nport = " + port + "\ngrid_name = \"Viewer Test Grid\"\npublic_url = \"" + publicUrl + "\"\ncontent_dir = \"" + content.Replace("\\", "/")
+                + "\"\naccount_service_url = \"" + accountServiceUrl + "\"\n");
+            ChildProcess pages = m_grid.Own(new ChildProcess("Halcyon.GridPages", "Halcyon.GridPages", directory, new[] { "-config=" + config },
+                new Dictionary<string, string>
+                {
+                    { "HALCYON__GRIDPAGES__TOKEN", "viewer-tests-grid-pages-token-0123456789" },
+                    { "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN", accountServiceToken },
+                }));
+            await pages.WaitForReady(port, TimeSpan.FromSeconds(60));
         }
 
         /// <summary>Makes an account on the user server's console, with an inventory, ready to log in.</summary>

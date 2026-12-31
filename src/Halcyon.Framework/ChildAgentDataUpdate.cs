@@ -65,6 +65,27 @@ namespace Halcyon.Framework
     }
 
     /// <summary>
+    /// The privacy zone of a root avatar and the sound options of the parcel it is on, as its root region tells a neighbour in the optional <c>parcel_privacy</c> map of <see cref="AgentPosition"/> (ADR 0049 point 6).
+    /// </summary>
+    public sealed class ParcelPrivacyReport
+    {
+        /// <summary>The closed parcel's global id the avatar is on below the 50 m line, or <see cref="UUID.Zero"/> (the open zone).</summary>
+        public UUID Zone;
+
+        /// <summary>The parcel the avatar is on.</summary>
+        public UUID Parcel;
+
+        /// <summary>The parcel's "avatar sounds: everyone".</summary>
+        public bool AnyAVSounds = true;
+
+        /// <summary>The parcel's "avatar sounds: group".</summary>
+        public bool GroupAVSounds = true;
+
+        /// <summary>The parcel's group.</summary>
+        public UUID Group;
+    }
+
+    /// <summary>
     /// Replacement for ChildAgentDataUpdate. Used over RESTComms and LocalComms.
     /// </summary>
     public class AgentPosition : IAgentData
@@ -93,6 +114,12 @@ namespace Halcyon.Framework
         // This probably shouldn't be here
         public byte[] Throttles;
 
+        /// <summary>
+        /// Optional (ADR 0049 point 6): the zone the root avatar is in and its parcel's avatar sound options, sent in the <c>parcel_privacy</c> map. Null is the open zone with every avatar sound allowed, which is
+        /// what an update of the previous minor (no field) reads as, and what a root on an open parcel with every sound allowed sends.
+        /// </summary>
+        public ParcelPrivacyReport ParcelPrivacy;
+
 
         public OSDMap Pack()
         {
@@ -117,6 +144,22 @@ namespace Halcyon.Framework
 
             if ((Throttles != null) && (Throttles.Length > 0))
                 args["throttles"] = OSD.FromBinary(Throttles);
+
+            // ADR 0049 point 6: a member only when the root avatar is not in the open zone with every avatar sound allowed. A region of the previous minor reads by key and knows no such key.
+            if (ParcelPrivacy != null)
+            {
+                OSDMap privacy = new OSDMap();
+                if (ParcelPrivacy.Zone != UUID.Zero)
+                    privacy["zone"] = OSD.FromUUID(ParcelPrivacy.Zone);
+                if (ParcelPrivacy.Parcel != UUID.Zero)
+                    privacy["parcel"] = OSD.FromUUID(ParcelPrivacy.Parcel);
+                // The text "1" or "0", and not a boolean or a number: the JSON the REST client sends leaves a map member that is false or zero out (LibreMetaverse's writer), and a member that is absent reads as allowed
+                privacy["any_av_sounds"] = OSD.FromString(ParcelPrivacy.AnyAVSounds ? "1" : "0");
+                privacy["group_av_sounds"] = OSD.FromString(ParcelPrivacy.GroupAVSounds ? "1" : "0");
+                if (ParcelPrivacy.Group != UUID.Zero)
+                    privacy["group"] = OSD.FromUUID(ParcelPrivacy.Group);
+                args["parcel_privacy"] = privacy;
+            }
 
             return args;
         }
@@ -164,6 +207,32 @@ namespace Halcyon.Framework
 
             if (args.ContainsKey("throttles"))
                 Throttles = args["throttles"].AsBinary();
+
+            // Optional (ADR 0049 point 6): no map, or one of another form, is no report (the open zone, every avatar sound allowed); a member the map lacks is the open value.
+            ParcelPrivacy = null;
+            if (args.TryGetValue("parcel_privacy", out OSD privacyValue) && privacyValue is OSDMap privacy)
+            {
+                ParcelPrivacy = new ParcelPrivacyReport
+                {
+                    Zone = privacy.ContainsKey("zone") ? privacy["zone"].AsUUID() : UUID.Zero,
+                    Parcel = privacy.ContainsKey("parcel") ? privacy["parcel"].AsUUID() : UUID.Zero,
+                    AnyAVSounds = !privacy.ContainsKey("any_av_sounds") || ReadOption(privacy["any_av_sounds"]),
+                    GroupAVSounds = !privacy.ContainsKey("group_av_sounds") || ReadOption(privacy["group_av_sounds"]),
+                    Group = privacy.ContainsKey("group") ? privacy["group"].AsUUID() : UUID.Zero,
+                };
+            }
+        }
+
+        /// <summary>A sound option as the map holds it: the text "0" or "false" is off, any other text is on; a boolean or a number reads as the library reads it.</summary>
+        private static bool ReadOption(OSD value)
+        {
+            if (value.Type == OSDType.String)
+            {
+                string text = value.AsString();
+                return !(text == "0" || text.Equals("false", StringComparison.OrdinalIgnoreCase));
+            }
+
+            return value.AsBoolean();
         }
 
         /// <summary>
@@ -253,7 +322,11 @@ namespace Halcyon.Framework
     public enum PresenceFlags
     {
         DebugCrossings = (1 << 0),
-        LimitNeighbors = (1 << 1)   // when set, neighbors range is only 1
+        LimitNeighbors = (1 << 1),  // when set, neighbors range is only 1
+
+        // The avatar was seated by llSitOnLink (ADR scripting/0008 point 9): a seat whose sit flags do not allow standing holds it against its own viewer's request. A region of 10.0.x tests bits 0 and
+        // 1 only and writes the field again from zero, so it ignores the mark and drops it when the avatar crosses on (ADR 0047 point 3: a new value of an existing field, every older reader checked).
+        SeatedByScript = (1 << 2)
     }
 
     public class AgentData : IAgentData
@@ -272,6 +345,18 @@ namespace Halcyon.Framework
 
         public Vector3 Position;
         public Vector3 Velocity;
+        /// <summary>The avatar's own velocity, world frame (ADR 0050 point 9): what its controls do not give it (a push, a fall, a jump's rise, a carried run, the speed of the floor it rides). Zero is none: a sender that does not know it (the previous minor) writes none.</summary>
+        public Vector3 OwnVelocity;
+        /// <summary>The floor's share of <see cref="OwnVelocity"/>, world frame, horizontal: what a riding floor gave it, standing on it or taken into the air from it.</summary>
+        public Vector3 FloorVelocity;
+        /// <summary>The link set the avatar stands on, by its id: the ride it crosses with (ADR 0050 points 2 and 6). Zero when it rides nothing; a sender that does not know it (the previous minor) writes none.</summary>
+        public UUID StandingOnGroup;
+        /// <summary>The avatar's place in the frame of the root of <see cref="StandingOnGroup"/>, metres: where on the deck it stands. Meaningful only with a ride.</summary>
+        public Vector3 StandingOffset;
+        /// <summary>The avatar's health missing from 100, at the moment it was sent (ADR scripting/0010 point 17, field 49 of the message): 0 is full health, and a sender that does not know it (the previous minor) writes none.</summary>
+        public float HealthMissing;
+        /// <summary>The milliseconds of invulnerability the avatar has left after a death (field 50 of the message): 0 is none.</summary>
+        public int InvulnerableMilliseconds;
         public Vector3 Center;
         public Vector3 Size;
         public Vector3 AtAxis;
@@ -296,6 +381,7 @@ namespace Halcyon.Framework
 
         public AgentGroupData[] Groups;
         public Animation[] Anims;
+        public AnimationOverrideEntry[] AnimationOverrides;
 
         // Appearance
         public AvatarAppearance Appearance;
@@ -317,7 +403,7 @@ namespace Halcyon.Framework
         /// </summary>
         public List<long> AttachmentTransitStartedTimestamps;
 
-        /// <summary>For each of <see cref="SerializedAttachments"/>, how long its scripts had been stopped when the sender wrote the update: null when the sender does not say (handoff brief 109).</summary>
+        /// <summary>For each of <see cref="SerializedAttachments"/>, how long its scripts had been stopped when the sender wrote the update: null when the sender does not say.</summary>
         public List<double> AttachmentStoppedMilliseconds;
 
         public AgentLocomotionFlags LocomotionFlags;
@@ -330,6 +416,30 @@ namespace Halcyon.Framework
         public ulong PresenceFlags;
 
         public bool AvatarAsAPrim;
+
+        /// <summary>
+        /// The authority epoch of a crossing or a teleport (ADR 0045 point 1): the region that sends the update sets it to one more than the epoch it holds for the avatar. 0 means the update
+        /// is from a region of the previous minor, which knows no epochs, and is a crossing of today's kind: it is never compared with an epoch the receiving region holds (ADR 0047 point 7).
+        /// </summary>
+        public uint AuthorityEpoch;
+
+        /// <summary>
+        /// The chain <see cref="AuthorityEpoch"/> belongs to (a random non-zero 64-bit number the first region of a chain draws): epochs are compared only within one chain, so that a fresh chain, started after a crossing that
+        /// touched a region of the previous minor ended the old one, is not refused by a region that still holds a record of the old chain. 0 with an epoch of 0.
+        /// </summary>
+        public ulong AuthorityChain;
+
+        /// <summary>
+        /// Never sent: set on the <b>sender's</b> object after the call, true when the region entered said it took <see cref="AuthorityEpoch"/> (the acknowledgement header of its answer, or, for a region of this
+        /// process, the scene itself). False means a region of the previous minor (or an update that was not accepted as a new epoch): the sender then does what it does today for that crossing.
+        /// </summary>
+        public bool AuthorityEpochTaken;
+
+        /// <summary>
+        /// Optional (ADR 0045 point 2): how long the avatar was suspended in the region it left, in milliseconds, from its physics being stopped to this update being sent. A <b>duration</b> and
+        /// never a timestamp, so that no two clocks have to agree. The region entered moves the avatar on by its velocity times this and its own time since it received the update. 0 for none: an update of the previous minor.
+        /// </summary>
+        public float SuspendedMilliseconds;
 
         public virtual OSDMap Pack()
         {
@@ -593,9 +703,8 @@ namespace Halcyon.Framework
                 SatOnPrim = args["sat_on_prim"].AsUUID();
                 try
                 {
-                    // "sit_offset" previously used OSD.FromVector3(vec) was used to store the data.
-                    // Other Vector3 storage uses OSD.FromString(vec.ToString()).
-                    // If originating from old region code, that will still be the case
+                    // "sit_offset" is stored as OSD.FromString(vec.ToString()), as other Vector3 storage is.
+                    // A value written with OSD.FromVector3(vec) is not a string of that form,
                     // and the TryParse will trigger a format exception.
                     Vector3.TryParse(args["sit_offset"].ToString(), out SatOnPrimOffset);
                 }

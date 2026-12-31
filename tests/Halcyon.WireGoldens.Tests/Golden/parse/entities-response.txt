@@ -1,0 +1,42 @@
+=== external-file-entity
+REJECTED as bad XML (an XmlException)
+=== external-file-entity-declared-not-used
+REJECTED as bad XML (an XmlException)
+=== external-http-entity
+REJECTED as bad XML (an XmlException)
+=== external-dtd-subset
+REJECTED as bad XML (an XmlException)
+=== external-dtd-subset-public
+REJECTED as bad XML (an XmlException)
+=== parameter-entity
+REJECTED as bad XML (an XmlException)
+=== internal-entity
+REJECTED as bad XML (an XmlException)
+=== internal-entity-declared-not-used
+REJECTED as bad XML (an XmlException)
+=== empty-doctype
+REJECTED as bad XML (an XmlException)
+=== doctype-with-attlist
+REJECTED as bad XML (an XmlException)
+=== billion-laughs
+REJECTED as bad XML (an XmlException)
+=== quadratic-blowup
+REJECTED as bad XML (an XmlException)
+=== recursive-entity
+REJECTED as bad XML (an XmlException)
+=== doctype-after-root
+REJECTED as bad XML (an XmlException)
+=== doctype-inside-string
+REJECTED as bad XML (an XmlException)
+=== xinclude
+fault: False
+null
+=== schema-location
+fault: False
+null
+=== stylesheet-pi
+fault: False
+null
+=== predefined-entities-only
+fault: False
+String "<&>\u0022'"

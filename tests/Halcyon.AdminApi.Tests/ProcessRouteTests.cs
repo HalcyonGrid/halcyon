@@ -106,7 +106,7 @@ namespace Halcyon.AdminApi.Tests
         }
     }
 
-    /// <summary>The <c>process</c> routes (brief 43 stage 1 item 4) through HTTP, with the fake process above.</summary>
+    /// <summary>The <c>process</c> routes through HTTP, with the fake process above.</summary>
     [TestFixture]
     [NonParallelizable]
     public sealed class ProcessRouteTests

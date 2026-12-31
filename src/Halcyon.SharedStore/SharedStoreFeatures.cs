@@ -23,5 +23,11 @@ namespace Halcyon.SharedStore
 
         /// <summary><c>SET NX</c> with an expiry and <c>INCR</c>, as a counter with a lifetime.</summary>
         Counters = 4,
+
+        /// <summary><c>HSET</c>, <c>HGETALL</c> and <c>HDEL</c> on one key: a hash.</summary>
+        Hashes = 8,
+
+        /// <summary><c>SET NX</c> with an expiry and <c>GETDEL</c>: a value that is read and deleted in one step, so that two callers cannot both have it (the login service's sign-in token, ADR 0051 decision 10).</summary>
+        SingleUse = 16,
     }
 }

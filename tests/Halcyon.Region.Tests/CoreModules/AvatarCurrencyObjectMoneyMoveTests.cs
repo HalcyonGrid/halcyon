@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The money an object pays moves in one database transaction that holds the payer's balance row, and an overdraw is refused inside it (handoff brief 105 batch S1-11, SECURITY, finding of the independent
+    /// The money an object pays moves in one database transaction that holds the payer's balance row, and an overdraw is refused inside it (SECURITY, a finding of the independent
     /// review). It was a balance read and two separate INSERTs with no transaction and no condition, so two region <i>processes</i> paying from one account at the same instant could both see the same balance and
     /// both pay it. These tests run the statements against a stand-in database that records them in order; the cross-process race itself is the integration test
     /// <c>AvatarCurrencyOverdrawTests</c> (MySQL, not run here).
@@ -104,7 +104,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(Move(db, 40), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
 
             int begin = db.Statements.IndexOf("BEGIN");
-            Assert.That(begin, Is.GreaterThan(0), "the parties are checked and the missing balance rows made before the transaction begins (review F6)");
+            Assert.That(begin, Is.GreaterThan(0), "the parties are checked and the missing balance rows made before the transaction begins");
             Assert.That(db.Statements.Take(begin).All(st => !st.Contains("FOR UPDATE") && st.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) < 0), Is.True);
             Assert.That(db.Transaction.Committed, Is.True);
             int lockAt = db.Statements.FindIndex(s => s.Contains("FROM economy_totals") && s.Contains("FOR UPDATE"));

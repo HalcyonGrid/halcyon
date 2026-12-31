@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Simulator.Tests
 {
     /// <summary>
-    /// The console commands the owner decided to delete (handoff brief 43 stage 5; ADR 0037 decision 5 of 2026-11-17 and the decision of 2026-11-18 on <c>show queues</c>) are not there: the XML and XML2 object
+    /// The deleted console commands (ADR 0037 decision 5 of 2026-11-17 and the decision of 2026-11-18 on <c>show queues</c>) are not there: the XML and XML2 object
     /// formats and the <c>export</c> commander, the inventory archives, the <c>sun</c>, <c>wind</c> and <c>tree</c> commands, <c>trust reload</c> (the simulator's and the user server's), <c>terrain effect</c>, <c>show queues</c> and <c>show modules</c>,
     /// and the dead ones deleted before them. A command is registered by a string in the source (<c>AddCommand</c>, a commander, a format that builds the words), and every process is built from that source, so
     /// the scan over every file under <c>src</c> is a test of the simulator, the user server, the grid server and the messaging server together; the code that existed only for the commands is checked by type.
@@ -47,13 +47,13 @@ namespace Halcyon.Simulator.Tests
             "\"trust reload\"",
             "new Command(\"effect\"",
             "\"show queues\"", "GetQueuesReport",
-            // The owner's decision of 2026-11-18 (ADR 0037 "Console leftovers"): it edited every object of that name in every region, with no owner check.
+            // ADR 0037 "Console leftovers": it edited every object of that name in every region, with no owner check.
             "\"edit scale\"", "HandleEditScale", "HandleEditCommand",
-            // The owner's decision of 2026-11-18: the module list is fixed in RegionModuleCatalog and "modules list" prints the same. ("modules list" and "modules unload" stay.)
+            // The module list is fixed in RegionModuleCatalog and "modules list" prints the same. ("modules list" and "modules unload" stay.)
             "\"show modules\"",
-            // The owner's decision of 2026-11-22 (brief 65 R7): it printed every packet to standard output past the log's redaction, unbounded.
+            // It printed every packet to standard output past the log's redaction, unbounded.
             "\"debug packet\"",
-            // Deleted before stage 5 (docs/admin-operations.md, "Not relevant, and dead"):
+            // Deleted early (docs/admin-operations.md, "Not relevant, and dead"):
             "\"clear assets\"", "\"trace script\"", "\"Add-InventoryHost\"", "\"modules load\"", "\"test-inventory\"", "\"show threads\"", "\"show stats\"", "\"show assets\"",
         };
 
@@ -131,7 +131,7 @@ namespace Halcyon.Simulator.Tests
         }
 
         /// <summary>
-        /// The packet loggers are retired (owner, 2026-11-22): <c>debug packet</c> printed packets to standard output past the log's redaction, with no bound, and
+        /// The packet loggers are retired: <c>debug packet</c> printed packets to standard output past the log's redaction, with no bound, and
         /// <c>[Statistics.Binary]</c> wrote circuit codes and packet types to files nothing reads. Nothing of either is left in the code.
         /// </summary>
         [Test]

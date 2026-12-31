@@ -45,6 +45,8 @@ simulator's public port.
 3. **The built-in meters are exported too.** The .NET runtime's (`System.Runtime`), and in the ASP.NET Core processes the hosting and Kestrel
    meters, so every Kestrel process has request duration by route for free. The region's and grid servers' older HTTP server records the same
    instrument name (`http.server.request.duration`) under `Halcyon.Http`, so one dashboard reads both.
+   The meter of the requests a process sends (`System.Net.Http`) is not exported and is turned off at the start of every process: .NET 11 keeps two of its instruments for each HTTP
+   client made, until the process ends.
 
 4. **Names, units and attributes are a contract with operators**, as the health endpoints are (ADR 0028): dashboards and alerts are written against
    them. Names follow the OpenTelemetry conventions (`halcyon.region.frame.duration`, unit `s`; counts in curly-brace units such as `{packet}`).

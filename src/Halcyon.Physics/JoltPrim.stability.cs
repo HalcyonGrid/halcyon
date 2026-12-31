@@ -86,9 +86,13 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Tests for the violation of limits that can only be determined after the actor has been built
+        /// Tests for the violation of limits that can only be determined after the actor has been built, and sees to it that the actor does not start in the ground or in something else
         /// </summary>
-        internal void DynamicsPostcheck()
+        /// <param name="arrived">
+        /// Whether the object comes from a neighbour. It goes on from the pose it had there, on the ground as it was: it is moved only if it is in the ground here, and then onto it and no higher. Any other
+        /// object that touches the ground starts 0.1 m over it.
+        /// </param>
+        internal void DynamicsPostcheck(bool arrived = false)
         {
             if (HasDynActor && _isPhysical)
             {
@@ -97,9 +101,10 @@ namespace Halcyon.Physics
 
                 if (_isPhysical)    //the above can disable the physical flag, so recheck here
                 {
-                    EnsureObjectAboveGround();
+                    if (arrived) PutArrivalOnTheGround();
+                    else EnsureObjectAboveGround();
 
-                    PenetrationStatus penStatus = TryRezDepenetrate();
+                    PenetrationStatus penStatus = TryRezDepenetrate(!arrived);
 
                     switch (penStatus)
                     {
@@ -117,40 +122,102 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>Puts an object that arrived in the ground on it (<see cref="KeepOutOfTheGround"/>); one that is only in contact with it stays where it is.</summary>
+        private void PutArrivalOnTheGround()
+        {
+            if (KeepOutOfTheGround()) _position = PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_body));
+        }
+
         public float GetTerrainHeightAt(float x, float y)
         {
             // X/Y is Interpolated
             return _scene.TerrainChannel.CalculateHeightAt(x, y);
         }
 
+        /// <summary>
+        /// Lifts the prim to 0.1 m over the ground when it touches the ground, is in it or is under it. The ground is the physics terrain the prim collides with. A prim whose bounding box is over every
+        /// heightmap vertex round it is over the ground and is not looked at further; otherwise its shape is tested against the terrain, so a prim beside a cliff or on a slope, whose box reaches
+        /// over higher ground than the prim itself is on, stays where it is.
+        /// </summary>
         private void EnsureObjectAboveGround()
         {
-            //check our bounding box. if it is below ground, provide a 
-            //z+ adjustment to our position to move it out
-
-            //the height of ALL the terrain below our bounding box must be checked
-            //to find the highest peak. quantize to the nearest meter since we don't
-            //actually need to have the slope calculations performed
             WorldBounds bounds = GetWorldBounds();
+            float bottom = bounds.Center.Z - bounds.Extents.Z;
+            float highestVertex = HighestVertexAround(bounds);
+            if (bottom > highestVertex) return;
+
+            if (!InOrUnderGround(0f)) return;
+
+            // Lifted so that its box's bottom is at the highest vertex round it, the prim is at most touching the ground; the least lift that clears it is found between none and that, and is that
+            // lift exactly when the prim needs all of it (a box on level ground).
+            float low = 0f;
+            float high = highestVertex - bottom;
+            while (high - low > 0.001f)
+            {
+                float mid = (low + high) * 0.5f;
+                if (InOrUnderGround(mid)) low = mid;
+                else high = mid;
+            }
+
+            _position = _position.WithZ(_position.Z + high + 0.1f);
+            SetBodyPose();
+        }
+
+        /// <summary>How close over the terrain a prim counts as touching it: a prim set exactly on the ground is not reported as meeting it by the physics' overlap test.</summary>
+        private const float TOUCHING_GROUND = 0.001f;
+
+        /// <summary>The highest heightmap vertex of the cells the bounding box stands over: no ground under the box is higher.</summary>
+        private float HighestVertexAround(WorldBounds bounds)
+        {
             int yCoordMin = (int)Math.Floor(bounds.Center.Y - bounds.Extents.Y);
             int yCoordMax = (int)Math.Ceiling(bounds.Center.Y + bounds.Extents.Y);
             int xCoordMin = (int)Math.Floor(bounds.Center.X - bounds.Extents.X);
             int xCoordMax = (int)Math.Ceiling(bounds.Center.X + bounds.Extents.X);
-            float maxHeightFound = -100.0f;
+            float highest = -100.0f;
 
             for (int x = xCoordMin; x <= xCoordMax; x++)
             {
                 for (int y = yCoordMin; y <= yCoordMax; y++)
                 {
-                    maxHeightFound = Math.Max(maxHeightFound, (float)_scene.TerrainChannel[x, y]);
+                    highest = Math.Max(highest, (float)_scene.TerrainChannel[x, y]);
                 }
             }
 
-            if (_position.Z - bounds.Extents.Z <= maxHeightFound)
+            return highest;
+        }
+
+        /// <summary>
+        /// Whether the prim, raised by <paramref name="lift"/>, touches the terrain (is within <see cref="TOUCHING_GROUND"/> of it), is in it or is under it. A prim that does not meet the terrain
+        /// is wholly over it or wholly under it, and its centre says which.
+        /// </summary>
+        private bool InOrUnderGround(float lift)
+        {
+            System.Numerics.Quaternion rotation = PhysUtil.OmvRotationToJolt(_rotation);
+            System.Numerics.Vector3 position = PhysUtil.OmvVectorToJolt(_position) + new System.Numerics.Vector3(0f, 0f, lift - TOUCHING_GROUND);
+            System.Numerics.Vector3 centerOfMass = position + System.Numerics.Vector3.Transform(_compound.CenterOfMass, rotation);
+
+            List<CollideShapeResult> overlapping = new List<CollideShapeResult>();
+            _scene.World.Overlap(_compound, centerOfMass, rotation, overlapping);
+            foreach (CollideShapeResult hit in overlapping)
             {
-                _position = _position.WithZ(maxHeightFound + bounds.Extents.Z + 0.1f);
-                SetBodyPose();
+                if (_scene.World.IsTerrain(hit.BodyID2)) return true;
             }
+
+            return position.Z < PhysicsGroundAt(position.X, position.Y, position.Z);
+        }
+
+        /// <summary>The height of the physics terrain at (<paramref name="x"/>, <paramref name="y"/>), found by a ray down from well over it; <paramref name="z"/> when the ray finds none.</summary>
+        private float PhysicsGroundAt(float x, float y, float z)
+        {
+            const float Above = 10000f;
+            List<RayHit> hits = new List<RayHit>();
+            _scene.World.RayCastAll(new System.Numerics.Vector3(x, y, Above), new System.Numerics.Vector3(0f, 0f, -2f * Above), hits);
+            foreach (RayHit hit in hits)
+            {
+                if (_scene.World.IsTerrain(hit.Body)) return hit.Point.Z;
+            }
+
+            return z;
         }
 
         /// <summary>
@@ -183,8 +250,8 @@ namespace Halcyon.Physics
         /// </summary>
         private void KillCurrentContacts()
         {
-            //PhysX's filter word1 = KillNonGroundContacts; the contact callback rejects them
-            //while KillingNonGroundContacts is set (phase 5)
+            //the contact callback rejects them
+            //while KillingNonGroundContacts is set
             if (HasActor) Bodies.InvalidateContactCache(_body);
 
             _contactsKilledFor = CONTACTS_STAY_DEAD_FRAMES;
@@ -220,15 +287,16 @@ namespace Halcyon.Physics
         /// Attempts to push an object up out of the ground to prevent
         /// physics explosions
         /// </summary>
+        /// <param name="ground">Whether the ground counts as something the object is in: not for one that arrived lying on it.</param>
         /// <returns></returns>
-        private PenetrationStatus TryRezDepenetrate()
+        private PenetrationStatus TryRezDepenetrate(bool ground)
         {
             const float PUSH_FACTOR_START = 0.01f;
             float pushFactor = PUSH_FACTOR_START;
             bool foundOverlap = false;
             bool foundCriticalOverlap = false;
 
-            RunDepenetrateCycle(ref pushFactor, ref foundOverlap, ref foundCriticalOverlap);
+            RunDepenetrateCycle(ground, ref pushFactor, ref foundOverlap, ref foundCriticalOverlap);
 
             if (!foundOverlap && !foundCriticalOverlap)
             {
@@ -243,7 +311,7 @@ namespace Halcyon.Physics
             return PenetrationStatus.AcceptablePenetration;
         }
 
-        private void RunDepenetrateCycle(ref float pushFactor, ref bool foundOverlap, ref bool foundCriticalOverlap)
+        private void RunDepenetrateCycle(bool ground, ref float pushFactor, ref bool foundOverlap, ref bool foundCriticalOverlap)
         {
             const int MAX_ITERATIONS = 6;
             const int MAX_OVERLAPS = 32;
@@ -271,7 +339,7 @@ namespace Halcyon.Physics
 
                 foreach (var oshape in overlapping)
                 {
-                    if (oshape.BodyID2 != _body)
+                    if (oshape.BodyID2 != _body && (ground || !_scene.World.IsTerrain(oshape.BodyID2)))
                     {
                         iterOverlaps++;
                         foundOverlap = true;

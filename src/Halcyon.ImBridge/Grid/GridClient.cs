@@ -13,7 +13,7 @@ using XmlRpcCore;
 namespace Halcyon.ImBridge.Grid
 {
     /// <summary>
-    /// The bridge's side of how a region delivers an instant message (brief 41 stage 1 item 3; <c>MessageTransferModule.SendGridInstantMessageViaXMLRPCAsync</c> is the model):
+    /// The bridge's side of how a region delivers an instant message (<c>MessageTransferModule.SendGridInstantMessageViaXMLRPCAsync</c> is the model):
     /// the user server's <c>get_user_by_name</c>, <c>get_user_by_uuid</c> and <c>get_agent_by_uuid</c> (the user server trusts this process's address, <c>trustednetworks.txt</c>
     /// there), the grid server's <c>simulator_data_request</c> for a region by handle, and <c>grid_instant_message</c> to the region's HTTP port, each as XML-RPC through the
     /// repository's <see cref="XmlRpcWire"/> over an <see cref="HttpClient"/>. Every call has a timeout and is asynchronous (docs/service-host.md: nothing blocks a
@@ -36,7 +36,7 @@ namespace Halcyon.ImBridge.Grid
         private readonly TimeSpan m_regionTimeout;
         private readonly string m_gridKey;
 
-        /// <param name="gridKey">The grid key the regions expect on a <c>grid_instant_message</c> call (<c>Authorization: Basic base64(key:key)</c>, checked before the region reads the body: handoff brief 64 stage a). Null or empty sends none, and a region refuses the call.</param>
+        /// <param name="gridKey">The grid key the regions expect on a <c>grid_instant_message</c> call (<c>Authorization: Basic base64(key:key)</c>, checked before the region reads the body). Null or empty sends none, and a region refuses the call.</param>
         public GridClient(string userServerUrl, string gridServerUrl, TimeSpan callTimeout, TimeSpan regionTimeout, string gridKey = null)
         {
             m_userServerUrl = userServerUrl.TrimEnd('/');
@@ -289,14 +289,8 @@ namespace Halcyon.ImBridge.Grid
 
         private static byte[] Serialize(XmlRpcRequest request)
         {
-            using (MemoryStream stream = new MemoryStream())
-            {
-                // UTF-8 and declared as such: the legacy writer sent ASCII and turned every other character into a question mark.
-                XmlTextWriter writer = new XmlTextWriter(stream, new UTF8Encoding(false));
-                new XmlRpcRequestSerializer().Serialize(writer, request);
-                writer.Flush();
-                return stream.ToArray();
-            }
+            // UTF-8 and declared as such: the legacy writer sent ASCII and turned every other character into a question mark.
+            return XmlRpcWire.SerializeRequestToUtf8(request);
         }
     }
 }

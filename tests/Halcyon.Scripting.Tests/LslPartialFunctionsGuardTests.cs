@@ -8,11 +8,11 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// <b>The partial-function guard</b> (handoff brief 105 batch S1-11, <c>docs/lsl-coverage.md</c> "Shouts that remain"). A function that is in the tables but shouts "not implemented" (or "not yet
-    /// supported") for a parameter it documents is a lie to a script author: the name compiles and the call does less than it says. The stage 0 guard finds the whole-function stubs; this one finds the shouts
+    /// <b>The partial-function guard</b> (<c>docs/lsl-coverage.md</c> "Shouts that remain"). A function that is in the tables but shouts "not implemented" (or "not yet
+    /// supported") for a parameter it documents is a lie to a script author: the name compiles and the call does less than it says. The stub guard finds the whole-function stubs; this one finds the shouts
     /// <i>inside</i> working functions as well, by the same kind of regex over <c>src/Halcyon.Scripting/LSLSystemAPI*.cs</c>: every site that calls <c>NotImplemented(...)</c> or shouts a line that says it is not
     /// implemented or not (yet) supported must be in the coverage page's table, one row per function with the number of sites, and every row must still be true. A future partial branch fails the build until it
-    /// is either built or written down with a kind: <c>stub</c> (the whole function; the stage 0 guard holds its batch), <c>not-sl</c> (a name Second Life's current LSL does not have), <c>deprecated</c>
+    /// is either built or written down with a kind: <c>stub</c> (the whole function; the stub guard holds it), <c>not-sl</c> (a name Second Life's current LSL does not have), <c>deprecated</c>
     /// (Second Life deprecates it and Halcyon keeps the name) or <c>delayed</c> (a documented parameter of a working Second Life function that waits for a named subsystem, with what unblocks it).
     /// </summary>
     [TestFixture]
@@ -36,7 +36,7 @@ namespace Halcyon.Scripting.Tests
 
         private static readonly Regex Row = new Regex(@"^\|\s*`(?<name>\w+)`\s*\|\s*(?<sites>\d+)\s*\|\s*(?<kind>[\w-]+)\s*\|(?<rest>.*)\|\s*$", RegexOptions.Compiled);
 
-        // A method whose whole body is one shout (the stage 0 guard's own stub finder).
+        // A method whose whole body is one shout (the stub guard's own finder).
         private static readonly Regex StubMethod = new Regex(
             @"public\s+[\w<>\.\[\]]+\s+(\w+)\s*\([^)]*\)\s*\{\s*(?://[^\r\n]*\s*)*NotImplemented\(""(\w+)[^""]*""\);\s*(?:return[^;]*;\s*)?\}",
             RegexOptions.Compiled);
@@ -263,7 +263,7 @@ namespace Halcyon.Scripting.Tests
         {
             Dictionary<string, int> sites = ShoutSites();
             // Whole-function stubs, branches inside working functions, and the same words said as an error line: one of each is enough to know the regex still works.
-            Assert.That(sites, Does.ContainKey("llSetDamage"), "a whole-function stub");
+            Assert.That(sites, Does.ContainKey("llPointAt"), "a whole-function stub");
             Assert.That(sites, Does.ContainKey("iwMatchList"), "an error line that says it is not implemented");
             Assert.That(sites, Does.ContainKey("llRefreshPrimURL"), "an error line that says not yet supported");
             Assert.That(sites["iwMatchList"], Is.EqualTo(3), "each site counts");
@@ -327,7 +327,7 @@ namespace Halcyon.Scripting.Tests
                         if (!inSecondLife || deprecated)
                             problems.Add(e.Name + " is called delayed but is not a current Second Life function");
                         else if (stubs.Contains(e.Name))
-                            problems.Add(e.Name + " is called delayed but is a whole-function stub (Planned in the stage 0 guard, or Delayed there)");
+                            problems.Add(e.Name + " is called delayed but is a whole-function stub (Delayed in the parity guard)");
                         if (!Regex.IsMatch(e.Rest, @"\w{12,}"))
                             problems.Add(e.Name + " is delayed and its row says nothing about what unblocks it");
                         break;
@@ -339,8 +339,8 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void ARealSecondLifeFunctionIsNeverHalfDoneWithoutADelayedRow()
         {
-            // The rule of batch S1-11: no shipped, current Second Life function shouts "not implemented" for a documented parameter unless the page says it is Delayed and what unblocks it.
-            // Whole-function stubs are the stage 0 guard's (Planned there) and a deprecated name keeps the name as Second Life does.
+            // The rule: no shipped, current Second Life function shouts "not implemented" for a documented parameter unless the page says it is Delayed and what unblocks it.
+            // Whole-function stubs are the parity guard's (Delayed there) and a deprecated name keeps the name as Second Life does.
             Dictionary<string, bool> secondLife = SecondLifeFunctions();
             HashSet<string> stubs = WholeFunctionStubs();
             Dictionary<string, Entry> entries = CoverageEntries().ToDictionary(e => e.Name);
@@ -354,7 +354,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(half, Is.Empty, "a working Second Life function that still shouts: " + string.Join(", ", half));
         }
 
-        // ---------------------------------------------------------------- the finder itself, on synthetic source (the review's mutations)
+        // ---------------------------------------------------------------- the finder itself, on synthetic source
 
         private static Dictionary<string, int> Sites(string body)
         {

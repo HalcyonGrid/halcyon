@@ -1,4 +1,4 @@
-// The small functions and constants of brief 105 batch S1-2, each used once: the table indexes llGetVisualParams to llFindNotecardTextCount (595 to 605), the Second Life values of ESTATE_ACCESS_*, TOUCH_INVALID_FACE and the new constants are part of the compiled script.
+// The small functions and constants, each used once: the table indexes llGetVisualParams to llFindNotecardTextCount (595 to 605), the Second Life values of ESTATE_ACCESS_*, TOUCH_INVALID_FACE and the new constants are part of the compiled script.
 list gList;
 integer gInt;
 string gString;

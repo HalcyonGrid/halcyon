@@ -6,7 +6,7 @@ using LibreMetaverse;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// The shared scene (brief 107, decision 8): one function, placed identically, on the scene ground of <see cref="LabTerrain"/>. The block's 04, 05, 06 and 0b carry it, and the two parcel regions (07 and 08, stage 2)
+    /// The shared scene: one function, placed identically, on the scene ground of <see cref="LabTerrain"/>. The block's 04, 05, 06 and 0b carry it, and the two parcel regions (07 and 08)
     /// will: the only difference between them is the environment. It is: a field of twelve towers 5 to 60 m tall on ground that rises and falls (long shadows), a pond with a half-sunk pier and a box on the bottom,
     /// a translucent dome, a fullbright sign and a glowing sign, a ring of sixteen lamps, and the hill (the ground itself: <see cref="LabTerrain.SceneGround"/>).
     /// </summary>

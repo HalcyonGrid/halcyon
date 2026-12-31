@@ -91,6 +91,9 @@ namespace Halcyon.Framework
 
     public delegate void StopAnim(IClientAPI remoteClient, UUID animID);
 
+    /// <summary>A viewer takes back the script permissions its avatar gave (the RevokePermissions message): <paramref name="target"/> is an object's id, or the region's id for every object in the region.</summary>
+    public delegate void RevokePermissions(IClientAPI remoteClient, UUID target, uint permissions);
+
     public delegate void LinkObjects(IClientAPI remoteClient, uint parent, List<uint> children);
 
     public delegate void DelinkObjects(IClientAPI remoteclient, List<uint> primIds);
@@ -332,7 +335,7 @@ namespace Halcyon.Framework
         int matureLevel, bool restrictPushObject, bool allowParcelChanges);
 
 
-    /// <summary>The estate tools' <c>texturedetail</c> message as one event (handoff brief 61, ADR 0043 point 3): the parsed entries, a slot (0 to 3) and an id each, never more than four and no null id.</summary>
+    /// <summary>The estate tools' <c>texturedetail</c> message as one event (ADR 0043 point 3): the parsed entries, a slot (0 to 3) and an id each, never more than four and no null id.</summary>
     public delegate void SetEstateTerrainDetailTextures(IClientAPI remoteClient, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<int, UUID>> textures);
 
     public delegate void SetEstateTerrainTextureHeights(IClientAPI remoteClient, int corner, float lowVal, float highVal
@@ -619,8 +622,6 @@ namespace Halcyon.Framework
         // [Obsolete("LLClientView Specific - Circuits are unique to LLClientView")]
         uint CircuitCode { get; }
 
-        event Action<int> OnSetThrottles;
-
 
         // [Obsolete("LLClientView Specific - Replace with more bare-bones arguments.")]
         event ImprovedInstantMessage OnInstantMessage;
@@ -646,6 +647,7 @@ namespace Halcyon.Framework
         event ObjectDrop OnObjectDrop;
         event StartAnim OnStartAnim;
         event StopAnim OnStopAnim;
+        event RevokePermissions OnRevokePermissions;
         event LinkObjects OnLinkObjects;
         event DelinkObjects OnDelinkObjects;
         event RequestMapBlocks OnRequestMapBlocks;
@@ -659,6 +661,8 @@ namespace Halcyon.Framework
         event GenericCall2 OnRequestWearables;
         event GenericCall2 OnCompleteMovementToRegion;
         event UpdateAgent OnAgentUpdate;
+        /// <summary>The viewer's game-controller state (ADR scripting/0009), raised for a message that names this client's agent and session.</summary>
+        event GameControlData OnGameControlData;
         /// <summary>The viewer's vertical field of view in radians, as it sent it (unchecked: the presence bounds it).</summary>
         event AgentFOV OnAgentFOV;
         /// <summary>The size of the viewer's window in pixels, as it sent it (unchecked: the presence bounds it).</summary>
@@ -870,6 +874,12 @@ namespace Halcyon.Framework
         void Close();
         void WaitForClose();
         void Kick(string message);
+
+        /// <summary>
+        /// Ends the viewer's session through this circuit with <paramref name="message"/> (a <c>KickUser</c>), <b>whether or not the presence is a root here</b>. <see cref="Kick"/> says nothing to a child presence,
+        /// because a child's viewer is in another region; this is for a viewer that is still attached to a region that no longer simulates its avatar (a crossing that could not be finished).
+        /// </summary>
+        void KickEvenIfChild(string message);
         
         /// <summary>
         /// Start processing for this client.
@@ -916,7 +926,7 @@ namespace Halcyon.Framework
         void SendObjectAnimation(UUID objectId, UUID[] animIDs, int[] seqs);
 
         /// <summary>
-        /// Sends a <c>GenericStreamingMessage</c> (handoff brief 17 stage e): a method number and its data. Halcyon sends one method, <c>0x4175</c>, a prim's PBR material overrides
+        /// Sends a <c>GenericStreamingMessage</c>: a method number and its data. Halcyon sends one method, <c>0x4175</c>, a prim's PBR material overrides
         /// (<c>GltfOverrideMessage.Encode</c>); the data is at most 7168 bytes then, the viewer's buffer.
         /// </summary>
         void SendGenericStreamingMessage(ushort method, byte[] data);
@@ -1077,7 +1087,7 @@ namespace Halcyon.Framework
                                 float simObjectBonusFactor, int parcelObjectCapacity, int simObjectCapacity,
                                 uint regionFlags);
 
-        void SendLandAccessListData(List<UUID> avatars, uint accessFlag, int localLandID);
+        void SendLandAccessListData(List<ParcelAccessEntry> entries, uint accessFlag, int localLandID);
         void SendForceClientSelectObjects(List<uint> objectIDs);
         void SendLandObjectOwners(LandData land, List<UUID> groups, Dictionary<UUID, int> ownersAndCount);
         void SendLandParcelOverlay(byte[] data, int sequence_id);
@@ -1256,7 +1266,8 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// Stop all terse and full updates from going to the client and allow the updates currently
-        /// on the UDP buffer to flush out
+        /// on the UDP buffer to flush out. The task completes as soon as nothing is left in the
+        /// circuit's task queue (at once when it holds nothing), or after 3 seconds with a warning.
         /// </summary>
         /// <returns></returns>
         Task PauseUpdatesAndFlush();

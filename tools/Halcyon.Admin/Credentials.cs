@@ -29,6 +29,8 @@ namespace Halcyon.Admin
         private readonly CliEnvironment m_env;
         private readonly ParsedCommandLine m_line;
         private readonly System.Threading.CancellationToken m_cancel;
+        private Uri m_baseUri;
+        private string m_token;
 
         public Credentials(CliEnvironment env, ParsedCommandLine line, System.Threading.CancellationToken cancel = default)
         {
@@ -41,6 +43,9 @@ namespace Halcyon.Admin
         /// <param name="address">Another address to check in place of <c>--url</c> (the definitions' server, for <c>--keep-stopped</c>), or null.</param>
         public Uri BaseUri(string address = null)
         {
+            if (address == null && m_baseUri != null)
+                return m_baseUri;
+
             string text = address ?? m_line.Value("url");
             if (string.IsNullOrWhiteSpace(text))
                 text = m_env.GetVariable(UrlVariable);
@@ -59,12 +64,17 @@ namespace Halcyon.Admin
                 m_env.Error.WriteLine("halcyon-admin: warning: " + Text.Clean(uri.Host, 100) + " is reached over plain http, so the token crosses the network in the clear. Use https, or a private network.");
             }
 
+            if (address == null)
+                m_baseUri = uri;
             return uri;
         }
 
         /// <summary>The token to send, from <c>--token-file</c>, <c>--token</c>, HALCYON_ADMIN_TOKEN, HALCYON_ADMIN_TOKEN_FILE or a prompt, in that order.</summary>
         public string Token()
         {
+            if (m_token != null)
+                return m_token;
+
             string file = m_line.Value("token-file");
             string inline = m_line.Value("token");
             if (file != null && inline != null)
@@ -98,6 +108,7 @@ namespace Halcyon.Admin
             token = token.Trim();
             if (!IsToken(token))
                 throw new UsageException("The token does not look like a token (it is 16 to 256 letters, digits, - and _).");
+            m_token = token;
             return token;
         }
 

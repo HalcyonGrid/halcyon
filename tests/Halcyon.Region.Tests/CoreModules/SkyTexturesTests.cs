@@ -83,7 +83,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
         private static SKBitmap ShippedMoon() { return J2K.Decode(File.ReadAllBytes(MoonPath())); }
 
-        // The layout the owner asked for: one image, a large disc low on the left and a small one high on the right, on nothing.
+        // The layout: one image, a large disc low on the left and a small one high on the right, on nothing.
         private const int MoonSize = 512, BigX = 200, BigY = 312, BigRadius = 180, SmallX = 420, SmallY = 92, SmallRadius = 77;
 
         [Test]
@@ -484,7 +484,7 @@ namespace Halcyon.Region.Tests.CoreModules
         #region How much the cloud noise repeats
 
         /// <summary>
-        /// The first generator (brief 90), kept here as the yardstick: periodic value noise with a cubic ease and the one-round hash <see cref="SkyTextures.Lattice"/>, five octaves of 8 to 128 cells over 256 texels, each weighted
+        /// The first generator, kept here as the yardstick: periodic value noise with a cubic ease and the one-round hash <see cref="SkyTextures.Lattice"/>, five octaves of 8 to 128 cells over 256 texels, each weighted
         /// 0.55 of the one below, scaled to a standard deviation of 0.17 around one half. The weights and cell counts are the old generator's own; a test below checks that this copy reproduces its numbers.
         /// </summary>
         private static double[,] FirstGeneratorsCloud()
@@ -575,7 +575,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheFirstGeneratorsYardstickIsTheFirstGeneratorsTexture()
         {
-            // Its numbers, from the generator as shipped in brief 90 (the file that a grid of the first build stored: 256 by 256, red channel).
+            // Its numbers, from the generator as first shipped (the file that a grid of the first build stored: 256 by 256, red channel).
             double[,] first = FirstGeneratorsCloud();
             double mean = 0, squares = 0;
             foreach (double v in first)
@@ -595,7 +595,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheCloudNoiseRepeatsAtLeastTwoAndAHalfTimesLessThanTheFirstGeneratorsAtTheHalfAndAQuarterTile()
         {
-            // The owner saw the same blobs recur across the sky (brief 102): the viewer tiles the texture about fifteen times over the dome at the detail scale, so what the tile repeats shows. The first generator's
+            // The owner saw the same blobs recur across the sky: the viewer tiles the texture about fifteen times over the dome at the detail scale, so what the tile repeats shows. The first generator's
             // lattice rows were alike (a weak hash), which put a cross of bright spots at every eighth of the tile, and its largest features were strong. Measured at the shifts of 1/2, 1/4 and 1/8 of the tile.
             double[,] first = FirstGeneratorsCloud();
             using (SKBitmap bitmap = SkyTextures.CloudNoise())

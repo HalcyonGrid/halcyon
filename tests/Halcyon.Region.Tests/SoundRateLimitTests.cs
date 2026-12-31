@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The sound throttle of an object (security review of the link sound batch, handoff brief 105): the token bucket on its own with a clock the test moves, and an object's sound methods
+    /// The sound throttle of an object (a security check): the token bucket on its own with a clock the test moves, and an object's sound methods
     /// against a region with an avatar present.
     /// </summary>
     [TestFixture]

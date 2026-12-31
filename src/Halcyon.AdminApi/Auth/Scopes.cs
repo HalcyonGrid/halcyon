@@ -67,6 +67,10 @@ namespace Halcyon.AdminApi.Auth
         public const string NamesRead = AdminScopes.NamesRead;
         public const string NamesWrite = AdminScopes.NamesWrite;
         public const string NamesOverride = AdminScopes.NamesOverride;
+        public const string SignUpRead = AdminScopes.SignUpRead;
+        public const string SignUpWrite = AdminScopes.SignUpWrite;
+        public const string UsersAuthenticate = AdminScopes.UsersAuthenticate;
+        public const string GridRead = AdminScopes.GridRead;
 
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login and never in a service token made here.</summary>
         public const string RegionSelf = AdminScopes.RegionSelf;
@@ -79,7 +83,10 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>The scopes an account may hold: <see cref="Grantable"/> and <see cref="AuthLogin"/>.</summary>
         public static readonly IReadOnlyList<string> AccountGrantable = AdminScopes.AccountGrantable;
 
-        /// <summary><c>administrator</c>: every scope an account may hold, as defined when it is applied.</summary>
+        /// <summary>The scopes granted one by one: in no template, and <c>last_holder</c> does not guard them (ADR 0052 point 3).</summary>
+        public static readonly IReadOnlyList<string> GrantedOneByOne = AdminScopes.GrantedOneByOne;
+
+        /// <summary><c>administrator</c>: every scope an account may hold, as defined when it is applied, less the scopes granted one by one.</summary>
         public static readonly IReadOnlyList<string> Administrator = AdminScopes.Administrator;
 
         /// <summary><c>observer</c>: logging in and looking, changing nothing.</summary>

@@ -10,7 +10,7 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// <see cref="MySQLNotecardRecords"/> against MySQL (handoff brief 48 stage 2 item 2): the record of the items embedded in notecards, written once
+    /// <see cref="MySQLNotecardRecords"/> against MySQL: the record of the items embedded in notecards, written once
     /// in one transaction, read by primary key, and a failed read that is never "legacy".
     /// </summary>
     [TestFixture]

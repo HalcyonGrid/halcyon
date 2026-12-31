@@ -125,8 +125,6 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
             
             if (windConfig != null)
             {
-                // Uses strength value if avg_strength not specified
-                m_avgWindStrength = windConfig.GetFloat("strength", DefaultAvgWindStrength);
                 m_avgWindStrength = windConfig.GetFloat("avg_strength", DefaultAvgWindStrength);
 
                 m_avgWindDirection = windConfig.GetFloat("avg_direction", 0.0F);
@@ -258,7 +256,6 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
                     if ((m_options[y * 16 + x] & WindConstants.WindSpeedTurbulence) != 0)
                     {
                         double speed = Math.Sqrt(wind.X * wind.X + wind.Y * wind.Y);
-                        wind = wind / (float)speed;
                         double dir = Math.Atan2(wind.Y, wind.X);
 
                         wind.X = (float)Math.Cos((Math.PI * cellskew * 0.333 * cellrange) + dir);

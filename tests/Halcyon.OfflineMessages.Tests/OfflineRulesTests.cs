@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Halcyon.OfflineMessages.Tests
 {
     /// <summary>
-    /// The pure rules of the offline message service (brief 37 decisions 6, 13 and 15): which dialogs are stored, how long each class
+    /// The pure rules of the offline message service (13 and 15): which dialogs are stored, how long each class
     /// lives, how text is cleaned on the way in, and how size is measured. No database: <see cref="OfflineRules"/> is a static class.
     /// </summary>
     [TestFixture]

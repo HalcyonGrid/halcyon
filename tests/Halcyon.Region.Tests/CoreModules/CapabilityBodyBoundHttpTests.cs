@@ -16,7 +16,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The bound on a capability's request body, with the real listener (review of brief 61 stage b; <c>CapabilityBodyBoundGuardTests</c> holds that each handler sets one). The body here never ends: a handler
+    /// The bound on a capability's request body, with the real listener (<c>CapabilityBodyBoundGuardTests</c> holds that each handler sets one). The body here never ends: a handler
     /// that buffers it waits for the end and the client times out, and a handler that bounds it answers while the client is still sending.
     /// </summary>
     [TestFixture]

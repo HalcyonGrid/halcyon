@@ -19,7 +19,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.OarCompat
 {
     /// <summary>
-    /// Brief 86 item 1: what is in an OpenSim archive, counted without loading it into a scene. The object files are read as XML (the element histogram) and then run through the
+    /// What is in an OpenSim archive, counted without loading it into a scene. The object files are read as XML (the element histogram) and then run through the
     /// object reader alone (<see cref="SceneObjectSerializer.FromXml2Format"/>), with the part serializer's unknown-element and unknown-attribute events listened to: what it raises is what
     /// Halcyon's reader never reads. Report only: counts, element and attribute names, numeric values. Explicit: the archive is outside the repository (<see cref="OarTestData.Variable"/>).
     /// </summary>

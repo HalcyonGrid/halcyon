@@ -61,6 +61,9 @@ namespace Halcyon.Aperture {
 						if (options.NegativeCacheItemLifetime < TimeSpan.Zero) {
 				throw new ArgumentOutOfRangeException(nameof(options), "NegativeCacheItemLifetime cannot be negative.");
 			}
+			if (options.MaxSendBytesPerSecond < 0) {
+				throw new ArgumentOutOfRangeException(nameof(options), "MaxSendBytesPerSecond cannot be negative; 0 is no limit.");
+			}
 			if (string.IsNullOrEmpty(options.AdminToken)) {
 				throw new ArgumentException("AdminToken must be set: anyone who knows it can change what Aperture serves.", nameof(options));
 			}

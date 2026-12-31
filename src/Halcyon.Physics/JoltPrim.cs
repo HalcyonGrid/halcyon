@@ -173,6 +173,12 @@ namespace Halcyon.Physics
 
         private float _mass;
 
+        /// <summary><see cref="_mass"/> as other threads read it (<see cref="Mass"/>): the whole object's, also while its body is being made anew.</summary>
+        private volatile float _wholeMass;
+
+        /// <summary>The body is being made anew and not all of its parts are in it yet. Simulation thread only.</summary>
+        private bool _partsMissing;
+
         /// <summary>
         /// The mass of this prim's own shape at its own density (see <see cref="OwnMass"/>), set by <see cref="ComputeMassProperties"/> for the root and for every part in its compound.
         /// </summary>
@@ -356,28 +362,6 @@ namespace Halcyon.Physics
         internal LibreMetaverse.Vector3 MassSpaceInertiaTensor
         {
             get { return _massSpaceInertiaTensor; }
-        }
-
-        /// <summary>
-        /// Whether the body may fall asleep. PhysX's vehicles set a sleep threshold of zero to stay
-        /// awake; that is this, false.
-        /// </summary>
-        internal void SetAllowSleeping(bool allow)
-        {
-            if (!_hasBody) return;
-
-            BodyLockInterface locks = _scene.World.System.BodyLockInterface;
-            BodyLockWrite bodyLock;
-            locks.LockWrite(_body, out bodyLock);
-            try
-            {
-                if (bodyLock.Succeeded)
-                    bodyLock.Body.AllowSleeping = allow;
-            }
-            finally
-            {
-                locks.UnlockWrite(bodyLock);
-            }
         }
 
         private BodyInterface Bodies
@@ -632,6 +616,8 @@ namespace Halcyon.Physics
                 _hasBody = true;
                 _isSensor = false;
                 _dampingOff = false;   // a new body has Jolt's defaults
+                _bodyMaySleep = true;
+                _nowhereSteps = 0;
                 _scene.RegisterBody(this);
             }
             else
@@ -710,8 +696,8 @@ namespace Halcyon.Physics
             _shapeToPrimIndex.Add(PartId, this);
             _totalComplexity = _myShape == null ? 0 : _myShape.Complexity;
 
-            // The collision group is applied by the contact callback from the parts' groups
-            // (phase 5); PhysX wrote it into each shape's filter data here.
+            // The collision group is applied by the contact callback from the parts' groups,
+            // not written into each shape.
         }
 
         private void ReassignActors(PhysicsShape shape, JoltActor actor, Dictionary<JoltPrim, RelatedShapes> newChildShapes, bool isPhysical)
@@ -736,18 +722,23 @@ namespace Halcyon.Physics
                 _childShapes = new Dictionary<JoltPrim, RelatedShapes>();
             }
 
-            this.AssignActor(actor, shape, isPhysical, flags);     //reassign member vars and remove old actor if exists
-            
-            if (newChildShapes != null)
+            _partsMissing = newChildShapes.Count > 0;
+            try
             {
+                this.AssignActor(actor, shape, isPhysical, flags);     //reassign member vars and remove old actor if exists
+
                 foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in newChildShapes)
                 {
                     this.CombineChildShape(kvp.Value.ChildShape, kvp.Key, kvp.Key.Position, kvp.Key.Rotation, true);
                 }
-
-                UpdateMassAndInertia();
-                ReportLeftOutChildren();
             }
+            finally
+            {
+                _partsMissing = false;
+            }
+
+            UpdateMassAndInertia();
+            ReportLeftOutChildren();
 
             //make sure this is the last step so that all of our child shapes have been registered
             if (_properties.WantsCollisionNotification) this.EnableCollisionEventsSync();
@@ -985,6 +976,15 @@ namespace Halcyon.Physics
 
         public void CrossingFailure()
         {
+            CrossingFailure(null);
+        }
+
+        /// <summary>
+        /// A crossing that did not happen (ADR 0050 point 7): the object is put back inside the region, as <see cref="CrossingFailure()"/> does, and the characters that ride it are moved by the same displacement in the same command,
+        /// so that they stay on its deck.
+        /// </summary>
+        public void CrossingFailure(IReadOnlyList<JoltCharacter> riders)
+        {
            _scene.QueueCommand(
                new Commands.GenericSyncCmd(this,
                    (JoltScene scene) => 
@@ -1017,6 +1017,14 @@ namespace Halcyon.Physics
                            if (newPos.Z - extents.Z < groundHeight)
                            {
                                newPos = newPos.WithZ(groundHeight + extents.Z + 0.1f);
+                           }
+
+                           // The riders go by the same displacement, in this same command
+                           if (riders != null)
+                           {
+                               // From where the body is now, not from the cached position: a second call (the object put back twice for two reasons) moves the riders by nothing more
+                               LibreMetaverse.Vector3 displacement = newPos - (HasDynActor ? PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_body)) : _position);
+                               foreach (JoltCharacter rider in riders) rider.DisplaceSync(displacement);
                            }
 
                            if (HasDynActor)
@@ -1204,7 +1212,7 @@ namespace Halcyon.Physics
             { 
                 if (HasDynActor)
                 {
-                    return _mass;
+                    return _wholeMass;
                 }
                 else
                 {
@@ -1545,15 +1553,17 @@ namespace Halcyon.Physics
                 }
 
                 bool isSleeping = !Bodies.IsActive(_body);
-                if (isSleeping) KeepFloatingBodyAwake();
-                if (isSleeping && WakeIfTheWindPushesHarderThanWhatHolds()) isSleeping = false;
+                if (isSleeping && (KeepFloatingBodyAwake() || WakeIfTheWindPushesHarderThanWhatHolds())) isSleeping = false;
                 if ((isSleeping && _wasSleeping) || _suspended)
                 {
                     //actor is still asleep, ignore
                     return;
                 }
 
+                if (IsFreeDynamic && KeepOutOfTheGround()) isSleeping = false;
+
                 _wasSleeping = isSleeping;
+                if (!isSleeping) LetTheBodySleepIfItIsStill();
 
                 VelocityStatus velChanged;
                 LibreMetaverse.Vector3 posDiff;
@@ -1561,6 +1571,7 @@ namespace Halcyon.Physics
                 {
                     posDiff = CheckSyncPosition();
                     CheckSyncRotation();
+                    RecordPace(timeStep);
 
                     if (isSleeping)
                     {
@@ -1573,7 +1584,7 @@ namespace Halcyon.Physics
                     }
                 }
 
-                if (velChanged != VelocityStatus.NoChange)
+                if (WantsATerseUpdate(velChanged, isSleeping, timeStep))
                 {
                     //Console.Out.WriteLine("Pos {0}, Rot {1}, Vel {2}", posChanged, rotChanged, velChanged);
                     RequestPhysicsTerseUpdate();
@@ -1583,7 +1594,7 @@ namespace Halcyon.Physics
                 {
                     UpdateDynamicForVelocityTargets(timeStep);
                     ApplyRollingResistance(timeStep);
-                    ApplyAir(timeStep);
+                    if (!isSleeping) ApplyAir(timeStep);   // a body that has just fallen asleep is held against the wind and the current (the sleep rule has looked): their push would wake it again
                     UpdateDynamicForPIDTargets(timeStep, frameNum);   //inside JoltPrim.pid.cs
                     UpdateDynamicForVehicleDynamics(timeStep, frameNum);
                 }
@@ -1738,7 +1749,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// A torque of C_rr N r against the body's rolling, N the contact's normal force (the weight times the normal's share against gravity) and r the distance from the centre of mass to the contact, as an
+        /// A torque of C_rr N r against the body's rolling, N the contact's normal force (the weight, less the sea's lift, times the normal's share against gravity) and r the distance from the centre of mass to the contact, as an
         /// angular impulse for the next step, about the axes the body rolls on (its spin without the part about the contact's normal) and never more than the spin there is (a body stops rolling; it
         /// does not roll back). A ball that rolls stops in (1 + I / (m r^2)) v^2 / (2 C_rr g).
         /// </summary>
@@ -1768,7 +1779,8 @@ namespace Halcyon.Physics
             if (rate < 1e-3f) return;
 
             float weightFactor = Math.Abs(_properties.Material.GravityMultiplier - _properties.Buoyancy);
-            float normalForce = _mass * Math.Abs(Settings.Instance.Gravity) * weightFactor * share;
+            float weight = _mass * Math.Abs(Settings.Instance.Gravity) * weightFactor;
+            float normalForce = Math.Max(0f, weight - SeaLift()) * share;   // a body the sea lifts off does not press on what it touches
             float inertia = (_massSpaceInertiaTensor.X + _massSpaceInertiaTensor.Y + _massSpaceInertiaTensor.Z) / 3f;
             if (!(inertia > 0f)) return;
 
@@ -2551,11 +2563,13 @@ namespace Halcyon.Physics
 
                 // A prim that is not physical has a kinematic body, which keeps Jolt's own mass (the shape at its default density). What a script reads is the mass the prim
                 // would have, at the density of its material: in Second Life the mass of a cube that is not physical follows llSetPhysicsMaterial's density as a physical one's does
-                // (measured, brief 74). The body itself is left alone: it takes this mass and inertia when it becomes physical.
+                // (measured). The body itself is left alone: it takes this mass and inertia when it becomes physical.
                 MassProperties wouldHave;
                 System.Numerics.Vector3 wouldHaveCentre;
                 if (!physical && ComputeMassProperties(out wouldHave, out wouldHaveCentre, true))
                     _mass = wouldHave.Mass;
+
+                if (!_partsMissing) _wholeMass = _mass;
             }
 
             _refusedSinceRecalc = null;
@@ -3708,7 +3722,7 @@ namespace Halcyon.Physics
         /// <summary>
         /// The vertical velocity change, in m/s, that the compensating force of the old vertical rule (a scripted buoyancy, a vehicle's, a gravity multiplier with the air's buoyancy off: (DG - 1) g m)
         /// adds in the step about to be simulated, as the same step's gravity does through the gravity factor. Zero for a body that is on the physical rule and while nothing is queued. Read by the contact
-        /// callbacks, so that the static friction's slip test does not take the compensation for sliding (brief 82, review finding F1).
+        /// callbacks, so that the static friction's slip test does not take the compensation for sliding.
         /// </summary>
         internal float CompensationStep
         {
@@ -3727,7 +3741,7 @@ namespace Halcyon.Physics
         /// <param name="material">The material to set</param>
         /// <param name="applyToObject">Whether the material applies to the entire object or just this prim</param>
         /// <param name="onlyChanged">With <paramref name="applyToObject"/>: what a script asked to change (llSetPhysicsMaterial's mask). The values asked for go to the prims of the object,
-        /// except the density, which is this prim's own (in Second Life a density set from the root script is the root's and the children keep theirs, measured in brief 75); every value not
+        /// except the density, which is this prim's own (in Second Life a density set from the root script is the root's and the children keep theirs, measured); every value not
         /// asked for stays as each prim has it. Null: the whole material replaces every prim's.</param>
         internal void SetMaterialSync(Material material, bool applyToObject, MaterialChanges? onlyChanged = null)
         {
@@ -3796,8 +3810,8 @@ namespace Halcyon.Physics
             Material oldMaterial = affectedPrim.JoltProperties.MaterialImpl;
             affectedPrim.JoltProperties.MaterialImpl = material;
 
-            // Parts' materials are combined per contact by the contact callback (phase 5); the
-            // body's own values are the root's until then.
+            // Parts' materials are combined per contact by the contact callback; the
+            // body's own values are the root's.
             if (affectedPrim == this)
             {
                 Bodies.SetFriction(_body, material.DynamicFriction);
@@ -3874,6 +3888,7 @@ namespace Halcyon.Physics
 
                 if (_isPhysical)
                 {
+                    ReportThePaceWhileSuspended();   // before the body's own velocity is taken away
                     SetKinematicFlag(true);
                     if (_vehicleDynamics != null)
                     {
@@ -3883,20 +3898,54 @@ namespace Halcyon.Physics
 
                 lock (_properties)
                 {
-                    // Adjust the move target if it is set.
+                    // Adjust the move target if it is set. What it was is kept: a crossing that is refused resumes the object in this region, and the target is in this region's frame again (ResumePhysicsSync).
                     if (_properties.MoveTargetTau != 0.0)
                     {
+                        if (!_moveTargetWrapped)   // a script's call that came in after _suspended was set has kept what it gave
+                        {
+                            _moveTargetBeforeWrap = _properties.MoveTarget;
+                            _moveTargetWrapped = true;
+                        }
                         _properties.MoveTarget = WrapIntoRegion(_properties.MoveTarget);
                     }
 
                     // Adjust the grab target if it is set.
                     if (_properties.GrabTargetTau != 0.0)
                     {
+                        if (!_grabTargetWrapped)
+                        {
+                            _grabTargetBeforeWrap = _properties.GrabTarget;
+                            _grabTargetWrapped = true;
+                        }
                         _properties.GrabTarget = WrapIntoRegion(_properties.GrabTarget);
                     }
                 }
 
                 _suspendedOn = suspendTime;
+            }
+        }
+
+        // The targets as they were before a crossing's suspend wrapped them into the region entered's frame, and whether they are wrapped. Under _properties.
+        private LibreMetaverse.Vector3 _moveTargetBeforeWrap, _grabTargetBeforeWrap;
+        private bool _moveTargetWrapped, _grabTargetWrapped;
+
+        /// <summary>The crossing did not happen and the object is here again: a target the suspend (or a script's call after it) put in the region entered's frame is in this region's again, as the script gave it, and does not pull the object 256 m across the region. A target switched off meanwhile stays off.</summary>
+        private void UnwrapTheTargets()
+        {
+            lock (_properties)
+            {
+                if (_moveTargetWrapped)
+                {
+                    _moveTargetWrapped = false;
+                    if (_properties.MoveTargetTau != 0.0f)
+                        _properties.MoveTarget = _moveTargetBeforeWrap;
+                }
+                if (_grabTargetWrapped)
+                {
+                    _grabTargetWrapped = false;
+                    if (_properties.GrabTargetTau != 0.0f)
+                        _properties.GrabTarget = _grabTargetBeforeWrap;
+                }
             }
         }
 
@@ -3935,6 +3984,8 @@ namespace Halcyon.Physics
             if (_suspended)
             {
                 _suspended = false;
+                UnwrapTheTargets();
+                _paceCount = 0;   // the record of positions is of before the suspend: the body may have been put back somewhere else
 
                 if (_isPhysical)
                 {
@@ -3973,7 +4024,7 @@ namespace Halcyon.Physics
 
             if (m_log.IsDebugEnabled)
             {
-                // What the region entered moves the object on by (handoff brief 63c-0, docs/crossings.md): the time from the receipt of the object to its physics resuming, which is all the interpolation counts.
+                // What the region entered moves the object on by (docs/crossings.md): the time from the receipt of the object to its physics resuming, which is all the interpolation counts.
                 // The number only: the physics actor has no id yet when this runs (the part sets it after the actor is made), so the harness attributes the line by the region and the time.
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: object interpolated for {0} ms from its receipt", elapsed);
             }
@@ -3986,8 +4037,8 @@ namespace Halcyon.Physics
             _position = _position + (_velocity * (elapsed / 1000.0f));
             SetBodyPose();
 
-            EnsureObjectAboveGround();
-            if (TryRezDepenetrate() != PenetrationStatus.Ok)
+            PutArrivalOnTheGround();
+            if (TryRezDepenetrate(false) != PenetrationStatus.Ok)
             {
                 //back out we're slammed into something
                 _position = oldPos;
@@ -4009,6 +4060,39 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.SuspendResumePhysicsCmd { Target = this, Type = Commands.SuspendResumePhysicsCmd.SRType.Suspend });
         }
 
+        /// <summary>Suspends this object and the characters that ride it in one command, so that no step runs with one suspended and the other not (ADR 0050 point 6).</summary>
+        public void Suspend(IReadOnlyList<JoltCharacter> riders)
+        {
+            if (riders == null || riders.Count == 0)
+            {
+                Suspend();
+                return;
+            }
+
+            _scene.QueueCommand(new Commands.GenericSyncCmd(this, (JoltScene scene) =>
+                {
+                    if (Disposed) return;
+                    SuspendPhysicsSync();
+                    foreach (JoltCharacter rider in riders) rider.SuspendSync();
+                }));
+        }
+
+        /// <summary>Resumes this object (not interpolated) and the characters that ride it in one command.</summary>
+        public void Resume(IReadOnlyList<JoltCharacter> riders)
+        {
+            if (riders == null || riders.Count == 0)
+            {
+                Resume(false, null);
+                return;
+            }
+
+            _scene.QueueCommand(new Commands.GenericSyncCmd(this, (JoltScene scene) =>
+                {
+                    if (!Disposed) ResumePhysicsSync(false);
+                    foreach (JoltCharacter rider in riders) rider.ResumeSync();
+                }));
+        }
+
         public void Resume(bool interpolate, AfterResumeCallback callback)
         {
             _scene.QueueCommand(new Commands.SuspendResumePhysicsCmd { Target = this, Type = Commands.SuspendResumePhysicsCmd.SRType.Resume, Interpolate = interpolate, Callback = callback });
@@ -4016,8 +4100,8 @@ namespace Halcyon.Physics
 
         internal void SetCollisionGroup(CollisionGroupFlag group)
         {
-            // PhysX wrote the group into every shape's filter data; the contact callback reads
-            // _collisionGroup (phase 5). Contacts already found keep their old answer until
+            // The contact callback reads
+            // _collisionGroup. Contacts already found keep their old answer until
             // they are looked for again.
             if (HasActor) Bodies.InvalidateContactCache(_body);
         }
@@ -4097,6 +4181,16 @@ namespace Halcyon.Physics
             {
                 Vehicle.VehicleProperties vehicle = _properties?.VehicleProps;
                 return vehicle != null && (vehicle.Flags & VehicleFlags.CameraDecoupled) != 0;
+            }
+        }
+
+        /// <summary>Whether the vehicle's flags (stored with the body) hold <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c>: the region's push check reads it, the physics does nothing with it.</summary>
+        public bool VehicleBlockInterference
+        {
+            get
+            {
+                Vehicle.VehicleProperties vehicle = _properties?.VehicleProps;
+                return vehicle != null && (vehicle.Flags & VehicleFlags.BlockInterference) != 0;
             }
         }
 

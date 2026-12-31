@@ -1,0 +1,9 @@
+method: "concierge_update_welcome"
+params: 1
+Hashtable[3]
+  "password":
+    String "pw"
+  "region":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "welcome":
+    String "Welcome \u2603"

@@ -305,7 +305,7 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(fullObjects.Objects.Select(o => o.Alias.Name), Is.EqualTo(new[] { "self", "o1", "o2" }));
             Assert.That(fullObjects.Objects.Select(o => o.Kind), Is.EqualTo(new int?[] { 47, 47, 9 }));
             Assert.That(fullObjects.Objects.Select(o => o.Flags), Is.EqualTo(new uint?[] { 0x10, 0x20, 0x30 }));
-            Assert.That(full.Own, Is.Null, "stage A decodes the terse form only");
+            Assert.That(full.Own, Is.Null, "the reducer decodes the terse form only");
 
             PacketRecord terse = p[2];
             Assert.That(terse.Own, Is.Not.Null);

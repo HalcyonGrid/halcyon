@@ -80,6 +80,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Inventory.Transfer
 
                 scene.EventManager.OnNewClient += OnNewClient;
                 scene.EventManager.OnClientClosed += ClientLoggedOut;
+                scene.EventManager.OnForgetRootAgentScene += ForgetRootAgentScene;
                 scene.EventManager.OnIncomingInstantMessage += OnGridInstantMessage;
 
                 m_TransferModule = scene.RequestModuleInterface<IMessageTransferModule>();
@@ -567,6 +568,16 @@ namespace Halcyon.Region.CoreModules.Avatar.Inventory.Transfer
             lock (m_AgentRegions)
             {
                 m_AgentRegions[agentID] = scene;
+            }
+        }
+
+        /// <summary>A held rider's hold was undone (ADR 0048): the region recorded at the hold is forgotten, as it would be when the avatar left.</summary>
+        private void ForgetRootAgentScene(UUID agentID, Scene scene)
+        {
+            lock (m_AgentRegions)
+            {
+                if (m_AgentRegions.TryGetValue(agentID, out Scene recorded) && recorded == scene)
+                    m_AgentRegions.Remove(agentID);
             }
         }
 

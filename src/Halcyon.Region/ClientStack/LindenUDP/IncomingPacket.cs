@@ -53,5 +53,14 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             Client = client;
             Packet = packet;
         }
+
+        /// <summary>A viewer's <c>GameControlData</c>, which the stack decodes itself (<see cref="GameControlWire"/>): there is no <see cref="Packet"/> for it.</summary>
+        public GameControlPacket GameControl;
+
+        public IncomingPacket(LLUDPClient client, GameControlPacket gameControl)
+        {
+            Client = client;
+            GameControl = gameControl;
+        }
     }
 }

@@ -9,7 +9,7 @@ using Halcyon.GridInit;
 namespace Halcyon.Admin
 {
     /// <summary>
-    /// <c>halcyon-admin grid init</c> (ADR 0020 point 5, handoff brief 12 stage 2): the command line of the library in <c>tools/Halcyon.GridInit</c>. This is the one command of the tool that does not
+    /// <c>halcyon-admin grid init</c> (ADR 0020 point 5): the command line of the library in <c>tools/Halcyon.GridInit</c>. This is the one command of the tool that does not
     /// talk to the admin API: it talks to the database and writes files, so it has no <c>--url</c> or token. Its options, environment variables and help are made from the library's own table
     /// (<see cref="AnswerOptions"/>). <b>No option takes a secret as its value</b> (a command line is visible in process lists and shell history): a secret is an environment variable
     /// (<c>HALCYON_INIT_*_PASSWORD</c>), a file (<c>--NAME-file</c>) or a prompt without echo at a terminal.

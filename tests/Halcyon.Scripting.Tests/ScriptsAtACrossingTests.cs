@@ -12,19 +12,17 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// What a script keeps and loses at a region crossing (handoff brief 109, docs/crossings.md "What a script loses at a crossing"): two real regions of one process, each with its own script
+    /// What a script keeps and loses at a region crossing (docs/crossings.md "What a script loses at a crossing"): two real regions of one process, each with its own script
     /// engine, and an object with one script that crosses from the first to the second as the object's message carries it (the scripts stopped when the transit begins, the state taken at the send,
     /// the left region's script unloaded, the entered region loading the script from the state the object carries).
     /// <para>
-    /// The tests marked <c>[Explicit]</c> are known defects, run on request to list what is lost today: the replies and events of a crossed script are lost (fixed by brief 109 Part 2.2, a 10.x item, which
-    /// removes the marks). They assert what the fix will deliver, so each one fails today with the line the script did not say.
+    /// What reaches a script after its state was taken is not lost: the region left forwards it to the region entered, and does not cancel the requests of a script it unloads for a
+    /// crossing. In these tests the region left's forwarder sends to the other region's scene (<see cref="CrossingRegion.CrossedTo"/>), which has opened a window for each script as it does when it answers a crossing's post.
     /// </para>
     /// </summary>
     [TestFixture]
     public class ScriptsAtACrossingTests
     {
-        private const string Known = "A known defect, listed on request: a crossed script loses what was addressed to it after the state was taken (brief 109 Part 2.2, a 10.x fix, removes this mark)";
-
         private UUID _item;
         private UUID _asset;
         private CrossingRegion _left;
@@ -62,10 +60,11 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>The region left's side of an object's crossing: its scripts stop when the transit begins and the state is taken as the object's message is written.</summary>
-        private byte[] Leave(out double stoppedMilliseconds)
+        private byte[] Leave(out double stoppedMilliseconds, Action afterTheStop = null)
         {
             Assert.That(_left.Group.StartTransit(), Is.True);
             Assert.That(System.Threading.SpinWait.SpinUntil(() => !Running(_left), 10000), Is.True, "the script stops when the transit begins");
+            afterTheStop?.Invoke();
             byte[] state = _left.Part.Inventory.GetBinaryScriptStates(StopScriptReason.None)[_item];
             stoppedMilliseconds = _left.Group.MillisecondsInTransit.Value;
             return state;
@@ -79,19 +78,41 @@ namespace Halcyon.Scripting.Tests
             Assert.That(unloaded.Wait(10000), Is.True, "the script is unloaded");
         }
 
-        /// <summary>The region entered's side: the object with the state it carries, and the scripts started as a crossing starts them.</summary>
-        private CrossingRegion Enter(string source, byte[] state, double? stoppedMilliseconds, int millisecondsBeforeTheLoad = 0, bool prepare = false)
+        /// <summary>
+        /// The region entered's side: the object with the state it carries, and the scripts started as a crossing starts them. The region has taken the object and answered the post, acknowledging script forwarding
+        /// (<paramref name="forwarding"/>) or not (a region of the previous minor), before the region left deletes its copy.
+        /// </summary>
+        private CrossingRegion Enter(string source, byte[] state, double? stoppedMilliseconds, int millisecondsBeforeTheLoad = 0, bool prepare = false, bool forwarding = true)
         {
-            _entered.RezObject(_item, _asset, source);
-            _entered.Part.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [_item] = state });
-            Received(_entered, stoppedMilliseconds);
+            Arrive(source, state, stoppedMilliseconds, forwarding);
             if (prepare)
                 Prepare(_entered);
             if (millisecondsBeforeTheLoad > 0)
                 System.Threading.Thread.Sleep(millisecondsBeforeTheLoad);
+            Load();
+            return _entered;
+        }
+
+        /// <summary>The object is in the region entered and its post has been answered, and its scripts are not started yet.</summary>
+        private void Arrive(string source, byte[] state, double? stoppedMilliseconds, bool forwarding = true)
+        {
+            _entered.RezObject(_item, _asset, source);
+            _entered.Part.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [_item] = state });
+            Received(_entered, stoppedMilliseconds);
+            _left.CrossedTo(_entered, forwarding);
+        }
+
+        private void Load()
+        {
             _entered.StartScripts(ScriptStartFlags.FromCrossing);
             Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_entered), 20000), Is.True, "the script runs in the region entered\n" + _entered.LogText());
-            return _entered;
+        }
+
+        /// <summary>The region left has sent the events it was to send for the script (the scheduler of the engine takes an event to the forwarder on its own thread, so the first thing is to wait for them) and everything it holds.</summary>
+        private void Forwarded(int events = 1)
+        {
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.ForwardedMessages) return _left.ForwardedMessages.Sum(m => m.Message.Events.Count) >= events; }, 10000), Is.True, "the region left sends " + events + " events\n" + _left.LogText());
+            Assert.That(_left.Scene.ScriptEventForwarder.WhenIdle(_item).Wait(10000), Is.True, "the region left has sent what it holds");
         }
 
         /// <summary>What the region does when the object has arrived and is about to be put in (Scene.IncomingCreateObject): the engine is told the scripts are coming.</summary>
@@ -111,71 +132,365 @@ namespace Halcyon.Scripting.Tests
             Assert.That(region.Engine.PostScriptEvent(item, name, args), Is.True);
         }
 
-        // ---- the losses: known defects, run on request -----------------------------------------------------------------------------------------------------------------
+        // ---- what reaches a script after its state was taken: before 10.1 all of it was lost ------------------------------------------------------------------------------------
 
         private const string Events = "default { state_entry() { llRegionSay(7, \"started\"); } touch_start(integer n) { llRegionSay(7, \"touched\"); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
 
-        [Test, Explicit(Known)]
+        [Test]
         public void AnEventPostedToTheScriptAfterTheSnapshotReachesItInTheRegionEntered()
         {
             Left(Events);
             byte[] state = Leave(out double stopped);
             Post(_left, _item, "touch_start", 1);   // after the snapshot, before the unload: it is queued for a script that waits for its crossing
-            Unload();
-
             Enter(Events, state, stopped);
+            Unload();
+            Forwarded();
+
             Post(_entered, _item, "touch_end", 1);
             Assert.That(_entered.WaitFor("alive"), Is.True, "the setup: the script in the region entered runs events\n" + _entered.LogText());
 
-            Assert.That(_entered.Said, Does.Contain("touched"), "the event the left region queued after the snapshot: today it stays in the interpreter that is discarded with the object");
+            Assert.That(_entered.Said, Does.Contain("touched"), "the event the left region queued after the snapshot: before 10.1 it stayed in the interpreter that is discarded with the object");
         }
 
         private const string Http = "default { state_entry() { llHTTPRequest(\"http://example.invalid/\", [], \"\"); llRegionSay(7, \"started\"); } http_response(key r, integer s, list m, string b) { llRegionSay(7, \"reply:\" + b); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
 
-        [Test, Explicit(Known)]
+        [Test]
         public void AnHttpResponseThatComesAfterTheSnapshotReachesTheScriptInTheRegionEntered()
         {
             Left(Http);
             Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.HttpModule.Started) return _left.HttpModule.Started.Count == 1; }, 10000), Is.True, "the setup: the request is made");
             (UUID reqId, uint localId, UUID _) = _left.HttpModule.Started.Single();
             byte[] state = Leave(out double stopped);
+            Enter(Http, state, stopped);
             Unload();
 
             List<(uint LocalId, UUID ItemId)> stops;
             lock (_left.HttpModule.Stopped)
                 stops = _left.HttpModule.Stopped.ToList();
 
-            Enter(Http, state, stopped);
             // The reply arrives: the region left's HTTP module has it (what its poller reads, run here by hand).
-            _left.HttpModule.Completed.Enqueue(new HttpRequestObject { ReqID = reqId, LocalID = localId, ItemID = _item, Status = 200, ResponseBody = "pong" });
+            _left.HttpModule.Completed.Enqueue(new HttpRequestObject { ReqID = reqId, LocalID = localId, ItemID = _item, RegionID = _left.Scene.RegionInfo.RegionID, Status = 200, ResponseBody = "pong" });
             new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine).HttpRequestPlugin.CheckHttpRequests();
+            Forwarded();
             Post(_entered, _item, "touch_end", 1);
             Assert.That(_entered.WaitFor("alive"), Is.True, "the setup: the script in the region entered runs events");
 
             Assert.Multiple(() =>
             {
-                Assert.That(stops, Is.Empty, "the crossing does not cancel the request (today the unload does: the region's HTTP module is told to stop it)");
-                Assert.That(_entered.Said, Does.Contain("reply:pong"), "the reply that came after the snapshot: today nothing delivers it to the region entered");
+                Assert.That(stops, Is.Empty, "the crossing does not cancel the request (before 10.1 the unload did: the region's HTTP module was told to stop it)");
+                Assert.That(_entered.Said, Does.Contain("reply:pong"), "the reply that came after the snapshot: before 10.1 nothing delivered it to the region entered");
             });
         }
 
         private const string Dataserver = "default { state_entry() { llRegionSay(7, \"started\"); } dataserver(key q, string d) { llRegionSay(7, \"data:\" + d); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
 
-        [Test, Explicit(Known)]
+        [Test]
         public void ADataserverReplyOutstandingAtTheSnapshotReachesTheScriptInTheRegionEntered()
         {
             Left(Dataserver);
             Halcyon.Scripting.Shared.Api.AsyncCommandManager commands = new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine);
             commands.DataserverPlugin.RegisterRequest(_left.Part.LocalId, _item, "request-1");   // what a script's llGetNotecardLine or llRequestAgentData leaves outstanding
             byte[] state = Leave(out double stopped);
+            Enter(Dataserver, state, stopped);
             Unload();
 
-            Enter(Dataserver, state, stopped);
             commands.DataserverPlugin.DataserverReply("request-1", "hello");   // the answer arrives in the region left
+            Forwarded();
             Post(_entered, _item, "touch_end", 1);
             Assert.That(_entered.WaitFor("alive"), Is.True, "the setup: the script in the region entered runs events");
 
-            Assert.That(_entered.Said, Does.Contain("data:hello"), "the answer: today the unload removed the request, and the region entered never knew of it");
+            Assert.That(_entered.Said, Does.Contain("data:hello"), "the answer: before 10.1 the unload removed the request, and the region entered never knew of it");
+        }
+
+        [Test]
+        public void ADataserverRequestIsKeptWhileTheScriptWaitsForItsCrossingAndWhenTheCrossingFails()
+        {
+            Left(Dataserver);
+            Halcyon.Scripting.Shared.Api.AsyncCommandManager commands = new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine);
+            commands.DataserverPlugin.RegisterRequest(_left.Part.LocalId, _item, "request-1");
+            Leave(out double _);   // the script waits for the crossing (before 10.1 this dropped the request)
+
+            _left.Group.EndTransit(false);   // the region entered did not take the object
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_left), 10000), Is.True, "the script is enabled again where it was");
+            commands.DataserverPlugin.DataserverReply("request-1", "late");
+
+            Assert.That(_left.WaitFor("data:late"), Is.True, "the answer reaches the script that is still here\n" + _left.LogText());
+        }
+
+        [Test]
+        public void ADataserverRequestOfAScriptRemovedForGoodIsCancelled()
+        {
+            Left(Dataserver);
+            Halcyon.Scripting.Shared.Api.AsyncCommandManager commands = new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine);
+            commands.DataserverPlugin.RegisterRequest(_left.Part.LocalId, _item, "request-1");
+            Unload();   // deleted here, not crossed
+
+            commands.DataserverPlugin.DataserverReply("request-1", "nobody");   // nothing is waiting for it
+            System.Threading.Thread.Sleep(300);
+
+            Assert.That(_left.Said, Does.Not.Contain("data:nobody"));
+            Assert.That(_left.ForwardedMessages, Is.Empty);
+            Assert.That(_left.Scene.ScriptEventForwarder.IsForwarding(_item), Is.False);
+        }
+
+        [Test]
+        public void ADataserverRequestOfAScriptThatCrossedToANeighbourThatDoesNotAcknowledgeIsCancelledAsBefore()
+        {
+            Left(Dataserver);
+            Halcyon.Scripting.Shared.Api.AsyncCommandManager commands = new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine);
+            commands.DataserverPlugin.RegisterRequest(_left.Part.LocalId, _item, "request-1");
+            byte[] state = Leave(out double stopped);
+            Enter(Dataserver, state, stopped, forwarding: false);
+            Unload();
+
+            commands.DataserverPlugin.DataserverReply("request-1", "dropped");
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True);
+            System.Threading.Thread.Sleep(300);
+
+            Assert.That(_entered.Said, Does.Not.Contain("data:dropped"));
+            Assert.That(_left.ForwardedMessages, Is.Empty, "nothing is sent to a region that did not acknowledge");
+        }
+
+        // ---- the forwarding: what it does and does not do ---------------------------------------------------------------------------------------------------------------------
+
+        private const string Messages = "default { state_entry() { llRegionSay(7, \"started\"); } link_message(integer s, integer n, string m, key id) { llRegionSay(7, \"lm:\" + m); } timer() { llRegionSay(7, \"tick\"); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
+
+        private static void LinkMessage(CrossingRegion region, UUID item, string text)
+        {
+            Post(region, item, "link_message", 0, 1, text, UUID.Zero.ToString());
+        }
+
+        private List<string> LinkMessagesSaid()
+        {
+            return _entered.Said.Where(t => t.StartsWith("lm:")).ToList();
+        }
+
+        [Test]
+        public void EventsThatReachedTheScriptAfterTheSnapshotArriveInTheOrderTheyReachedItAndBeforeWhatTheRegionEnteredRaises()
+        {
+            Left(Messages);
+            byte[] state = Leave(out double stopped);
+            LinkMessage(_left, _item, "a");   // all three after the snapshot: queued in the interpreter of the region left
+            LinkMessage(_left, _item, "b");
+            LinkMessage(_left, _item, "c");
+            Enter(Messages, state, stopped);
+            Unload();
+            LinkMessage(_left, _item, "d");   // after the unload: nothing is loaded here any more, and the forwarding entry takes it
+            Forwarded(4);
+
+            LinkMessage(_entered, _item, "own");   // the region entered raises its own, after the forwarded ones have been posted
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => LinkMessagesSaid().Count == 5, 10000), Is.True, "all five arrive\n" + _entered.LogText());
+
+            Assert.That(LinkMessagesSaid(), Is.EqualTo(new[] { "lm:a", "lm:b", "lm:c", "lm:d", "lm:own" }));
+            Assert.That(_left.ForwardedMessages.SelectMany(m => m.Message.Events).Select(e => e.Sequence), Is.EqualTo(new uint[] { 1, 2, 3, 4 }), "numbered from 1 within the crossing");
+            Assert.That(_left.ForwardedMessages.Select(m => m.Message.Item).Distinct(), Is.EqualTo(new[] { _item.Guid }), "only the script's own item id is sent");
+        }
+
+        [Test]
+        public void EventsForwardedBeforeTheScriptIsLoadedAreDeferredAndRunBeforeEventsTheRegionEnteredRaisesAfterTheLoad()
+        {
+            Left(Messages);
+            byte[] state = Leave(out double stopped);
+            LinkMessage(_left, _item, "a");
+            LinkMessage(_left, _item, "b");
+            Arrive(Messages, state, stopped);   // the object is in the region entered and its post is answered; its script has not been loaded yet
+            Unload();
+            Forwarded(2);
+
+            Load();
+            LinkMessage(_entered, _item, "own");
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => LinkMessagesSaid().Count == 3, 10000), Is.True, "all three arrive\n" + _entered.LogText());
+
+            Assert.That(LinkMessagesSaid(), Is.EqualTo(new[] { "lm:a", "lm:b", "lm:own" }), "the order chosen: what the state carried, what the load raises, the forwarded events in their sequence, then what the region raises after the load");
+        }
+
+        [Test]
+        public void EventsTheStateAlreadyCarriesAreNotForwardedAgain()
+        {
+            Left(Messages);
+            byte[] state = Leave(out double stopped, afterTheStop: () =>
+            {
+                LinkMessage(_left, _item, "before");   // queued for the stopped script before its state is taken: in the state
+                System.Threading.Thread.Sleep(200);    // the scheduler has put it in the script's queue
+            });
+            LinkMessage(_left, _item, "after");
+            Enter(Messages, state, stopped);
+            Unload();
+            Forwarded();
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True);
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => LinkMessagesSaid().Count >= 2, 10000), Is.True, "both run\n" + _entered.LogText());
+            System.Threading.Thread.Sleep(300);
+            Assert.That(LinkMessagesSaid(), Is.EqualTo(new[] { "lm:before", "lm:after" }), "once each, in order: the first came in the state, the second was forwarded");
+        }
+
+        [Test]
+        public void ATimerEventThatFiresInTheRegionLeftAfterTheSnapshotIsNotForwarded()
+        {
+            Left(Messages);
+            byte[] state = Leave(out double stopped);
+            Post(_left, _item, "timer");   // the region entered schedules the script's own timer from the state: this one would be a second
+            LinkMessage(_left, _item, "a");
+            Enter(Messages, state, stopped);
+            Unload();
+            Forwarded();
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => LinkMessagesSaid().Count == 1, 10000), Is.True, "the setup: the other event arrives\n" + _entered.LogText());
+
+            Assert.That(_entered.Said, Does.Not.Contain("tick"));
+        }
+
+        [Test]
+        public void AScriptRemovedForGoodCancelsItsRequestsAndForwardsNothing()
+        {
+            Left(Http);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.HttpModule.Started) return _left.HttpModule.Started.Count == 1; }, 10000), Is.True);
+            Leave(out double _);
+
+            Unload();   // the object was deleted here, not crossed: the request is cancelled, as it always was
+            lock (_left.HttpModule.Stopped)
+                Assert.That(_left.HttpModule.Stopped, Has.Count.EqualTo(1), "a real removal cancels the request");
+
+            Assert.That(_left.Scene.ScriptEventForwarder.IsForwarding(_item), Is.False, "and forwards nothing: nobody is to be sent anything");
+        }
+
+        [Test]
+        public void AReplyThatComesWhileTheObjectIsOutOfTheSceneGraphReachesTheScript()
+        {
+            Left(Http);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.HttpModule.Started) return _left.HttpModule.Started.Count == 1; }, 10000), Is.True);
+            (UUID reqId, uint localId, UUID _) = _left.HttpModule.Started.Single();
+            byte[] state = Leave(out double stopped);
+            // The crossing takes the group out of the scene graph when it starts: a reply addressed to the prim finds no prim from then on, though the script is still loaded here until the object is deleted.
+            _left.Scene.SceneGraph.RemoveGroupFromSceneGraph(_left.Group.LocalId, false, true);
+            _left.HttpModule.Completed.Enqueue(new HttpRequestObject { ReqID = reqId, LocalID = localId, ItemID = _item, RegionID = _left.Scene.RegionInfo.RegionID, Status = 200, ResponseBody = "early" });
+            new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine).HttpRequestPlugin.CheckHttpRequests();
+
+            Enter(Http, state, stopped);
+            Unload();
+            Forwarded();
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True);
+
+            Assert.That(_entered.Said, Does.Contain("reply:early"), "queued for the stopped script, and forwarded when it was unloaded");
+        }
+
+        [Test]
+        public void AReplyThatComesAfterTheUnloadWhileTheObjectIsOutOfTheSceneGraphIsForwarded()
+        {
+            Left(Http);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.HttpModule.Started) return _left.HttpModule.Started.Count == 1; }, 10000), Is.True);
+            (UUID reqId, uint localId, UUID _) = _left.HttpModule.Started.Single();
+            byte[] state = Leave(out double stopped);
+            _left.Scene.SceneGraph.RemoveGroupFromSceneGraph(_left.Group.LocalId, false, true);
+            Enter(Http, state, stopped);
+            Unload();
+
+            _left.HttpModule.Completed.Enqueue(new HttpRequestObject { ReqID = reqId, LocalID = localId, ItemID = _item, RegionID = _left.Scene.RegionInfo.RegionID, Status = 200, ResponseBody = "late" });
+            new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine).HttpRequestPlugin.CheckHttpRequests();
+            Forwarded();
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True);
+
+            Assert.That(_entered.Said, Does.Contain("reply:late"));
+        }
+
+        [Test]
+        public void ANeighbourThatDoesNotAcknowledgeForwardingIsSentNothingAndThingsAreAsTheyWereBefore()
+        {
+            Left(Http);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.HttpModule.Started) return _left.HttpModule.Started.Count == 1; }, 10000), Is.True);
+            (UUID reqId, uint localId, UUID _) = _left.HttpModule.Started.Single();
+            byte[] state = Leave(out double stopped);
+            Post(_left, _item, "touch_start", 1);
+            Enter(Http, state, stopped, forwarding: false);   // a region of the previous minor took the object and said nothing of forwarding
+            Unload();
+
+            _left.HttpModule.Completed.Enqueue(new HttpRequestObject { ReqID = reqId, LocalID = localId, ItemID = _item, RegionID = _left.Scene.RegionInfo.RegionID, Status = 200, ResponseBody = "pong" });
+            new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine).HttpRequestPlugin.CheckHttpRequests();
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True);
+            System.Threading.Thread.Sleep(300);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(_left.ForwardedMessages, Is.Empty, "nothing is sent to a region that did not acknowledge");
+                Assert.That(_left.Scene.ScriptEventForwarder.IsForwarding(_item), Is.False);
+                lock (_left.HttpModule.Stopped)
+                    Assert.That(_left.HttpModule.Stopped, Has.Count.EqualTo(1), "the request is cancelled when the script is unloaded, as it was");
+                Assert.That(_entered.Said, Does.Not.Contain("reply:pong"), "the reply is dropped, as it was");
+                Assert.That(_entered.Said, Does.Not.Contain("touched"), "and so is the event queued after the snapshot");
+            });
+        }
+
+        [Test]
+        public void AFailedCrossingLeavesTheScriptItsRequestsItsEventsAndNoForwardingEntry()
+        {
+            Left(Http);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.HttpModule.Started) return _left.HttpModule.Started.Count == 1; }, 10000), Is.True);
+            (UUID reqId, uint localId, UUID _) = _left.HttpModule.Started.Single();
+            Leave(out double _);
+            Post(_left, _item, "touch_end", 1);   // queued for the stopped script
+
+            _left.Group.EndTransit(false);   // the region entered did not take the object: the script is enabled again where it was
+            Assert.That(_left.WaitFor("alive"), Is.True, "the event queued while the script waited runs when it is enabled\n" + _left.LogText());
+
+            _left.HttpModule.Completed.Enqueue(new HttpRequestObject { ReqID = reqId, LocalID = localId, ItemID = _item, RegionID = _left.Scene.RegionInfo.RegionID, Status = 200, ResponseBody = "pong" });
+            new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine).HttpRequestPlugin.CheckHttpRequests();
+            Assert.That(_left.WaitFor("reply:pong"), Is.True, "its request was never cancelled, so the reply arrives where it always did");
+
+            lock (_left.HttpModule.Stopped)
+                Assert.That(_left.HttpModule.Stopped, Is.Empty);
+            Assert.That(_left.Scene.ScriptEventForwarder.IsForwarding(_item), Is.False);
+            Assert.That(_left.ForwardedMessages, Is.Empty);
+        }
+
+        [Test]
+        public void TheXmlRpcChannelsOfACrossedScriptAreReleasedAsBefore()
+        {
+            Left(Events);
+            byte[] state = Leave(out double stopped);
+            Enter(Events, state, stopped);
+            Unload();
+
+            lock (_left.XmlRpc.ChannelsDeleted)
+                Assert.That(_left.XmlRpc.ChannelsDeleted, Does.Contain(_item), "a channel is bound to the region, so it is released at a region change (llRequestURL's URLs the same: they are not forwarded)");
+        }
+
+        [Test]
+        public void TheForwardingEntryEndsWhenTheScriptIsLoadedInTheRegionLeftAgain()
+        {
+            Left(Events);
+            byte[] state = Leave(out double stopped);
+            Enter(Events, state, stopped);
+            Unload();
+            Assert.That(_left.Scene.ScriptEventForwarder.IsForwarding(_item), Is.True);
+
+            _left.Group.EndTransit(true);
+            _left.StartScripts(ScriptStartFlags.None);   // the object came back
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_left), 20000), Is.True);
+
+            Assert.That(_left.Scene.ScriptEventForwarder.IsForwarding(_item), Is.False, "the script is here: what reaches it is its own");
+        }
+
+        [Test]
+        public void ARegionKeepsNothingOfAScriptThatCrossedOnceItNoLongerForwardsForIt()
+        {
+            Left(Events);
+            byte[] state = Leave(out double stopped);
+            Enter(Events, state, stopped);
+            Unload();
+            Assert.That(_left.Engine.Scheduler.PrimsWithScripts, Is.EqualTo(1), "the setup: a reply for the prim finds the script while the region forwards for it");
+
+            _left.Scene.ScriptEventForwarder.Remove(_item);   // as when its time is over
+            _item = UUID.Random();
+            _left.RezObject(_item, _asset, Events);
+            _left.StartScripts(ScriptStartFlags.None);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_left), 20000), Is.True);
+            Unload();
+
+            Assert.That(_left.Engine.Scheduler.PrimsWithScripts, Is.EqualTo(0), "objects cross out all day: the next script that goes takes with it what was kept for the last");
         }
 
         // ---- the timer: late by the time the script was stopped ----------------------------------------------------------------------------------------------------------
@@ -225,7 +540,7 @@ namespace Halcyon.Scripting.Tests
             Left(Timer2);
             System.Threading.Thread.Sleep(300);
             byte[] state = Leave(out double stopped);
-            Enter(Timer2, state, stopped, millisecondsBeforeTheLoad: 3500);   // it fell due 1.8 s before the load (before the fix it waited 1.7 s more)
+            Enter(Timer2, state, stopped, millisecondsBeforeTheLoad: 3500);   // it fell due 1.8 s before the load
             long loaded = System.Diagnostics.Stopwatch.GetTimestamp();
 
             Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True, "the timer fires");
@@ -349,7 +664,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TwoScriptsOfOneAssetThatLoadTogetherShareOneCompile()
         {
-            // The window between an asset being read and its compile starting: a load that comes in it used to start a second read and a second compile (review of brief 109, F4).
+            // The window between an asset being read and its compile starting: a load that comes in it starts no second read and no second compile.
             using CrossingRegion region = new CrossingRegion(1002, "Alone");
             region.RezObject(_item, _asset, Timer);
             UUID secondItem = UUID.Random();
@@ -382,7 +697,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(_entered.LogText(), Does.Not.Contain("Compilation failed"));
         }
 
-        /// <summary>Milliseconds from a crossed script's load being requested to it running, as the region says (the debug line of brief 63c-0), for the script of the last <see cref="Enter"/>.</summary>
+        /// <summary>Milliseconds from a crossed script's load being requested to it running, as the region says (the debug line), for the script of the last <see cref="Enter"/>.</summary>
         private double MillisecondsToRunning()
         {
             System.Text.RegularExpressions.Match match = System.Text.RegularExpressions.Regex.Match(_entered.LogText(), @"\[CROSSING\]: " + _item + @" script running ([0-9.]+) ms");
@@ -441,7 +756,7 @@ namespace Halcyon.Scripting.Tests
             }
         }
 
-        // ---- the stop belongs to one arrival, and a refused object prepares nothing (review of brief 109) ---------------------------------------------------------------
+        // ---- the stop belongs to one arrival, and a refused object prepares nothing ---------------------------------------------------------------
 
         /// <summary>The region entered receives the object as the message handler hands it over: not yet in the scene, its state on it, the stop and the receipt set, and the region's own arrival code run.</summary>
         private bool Arrive(byte[] state, double stopped, bool ownerKnown, out SceneObjectGroup arrived)

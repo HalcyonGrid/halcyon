@@ -11,7 +11,7 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// A record of every message the rider's viewer gets about the platform and about itself (handoff brief 63d, stage A, docs/crossings.md "Riding a platform across a border"): the object updates in their three forms
+    /// A record of every message the rider's viewer gets about the platform and about itself (docs/crossings.md "Riding a platform across a border"): the object updates in their three forms
     /// (the full update, the compressed one and the terse one) with the local id, the parent id, the position, the velocity and the region that sent them, the kills, the avatar's animations, the sit response, the
     /// <c>CrossedRegion</c> of the event queue and the <c>AgentMovementComplete</c>. Each carries the time it arrived on the viewer's clock (<see cref="CrossingMeasurement.Recorder.Arrival"/>, with the one-way delay of a latency run), so
     /// that the sequence of one crossing reads in order: which region spoke last, whether a kill or a wrong velocity came after the new region's first update, whether the rider's own update changed its seat.

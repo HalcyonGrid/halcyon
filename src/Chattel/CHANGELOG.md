@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The package's licence expression is `MIT AND BSD-3-Clause`, not `MIT`: `CloudFilesProvider/StratusAsset.cs` has been BSD-3-Clause (InWorldz Halcyon Developers) since it was first copied in, and every earlier version said only MIT. The package now carries its licence text (`LICENSE`) and `THIRD-PARTY-NOTICES.txt` with the notices of `StratusAsset.cs` and of LibLog (MIT, Damian Hickey), which earlier versions did not carry. Chattel-AssetTools carries `LICENSE` too. No code changed.
+
 ## 3.0.0 (in progress)
 
 - Target .NET 10 and .NET 11 instead of .NET Framework 4.6.1. Consumers must use a supported modern .NET runtime.

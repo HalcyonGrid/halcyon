@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// The region side of the link sound functions (handoff brief 105 batch S1-1): the sound flags a viewer is sent, the sound a prim keeps, the triggered sound limited to a box, and the stored
+    /// The region side of the link sound functions: the sound flags a viewer is sent, the sound a prim keeps, the triggered sound limited to a box, and the stored
     /// form of a prim's collision sound and sound state, which the batch reuses and does not change (so no migration: AGENTS.md rule 5).
     /// </summary>
     [TestFixture]
@@ -226,7 +226,7 @@ namespace Halcyon.Region.Tests
             Assert.That(back.RootPart.CollisionSoundVolume, Is.EqualTo(0f));
         }
 
-        // ---- a volume or radius that is not a number is never stored or loaded (security review, 2026-11-30)
+        // ---- a volume or radius that is not a number is never stored or loaded
 
         [Test]
         public void APartsSoundValuesThatAreNotNumbersAreMadeSafeWhereverTheyAreSetAndNumbersAreKept()

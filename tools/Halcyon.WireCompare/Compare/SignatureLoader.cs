@@ -139,7 +139,7 @@ namespace Halcyon.WireCompare.Compare
         public string[] Names { get; init; }
     }
 
-    /// <summary>One record of what the viewer did with an update of the owner's own avatar (stage C), reduced to what the comparison needs; the phase is the one that was current when the record was read.</summary>
+    /// <summary>One record of what the viewer did with an update of the owner's own avatar, reduced to what the comparison needs; the phase is the one that was current when the record was read.</summary>
     internal sealed class ViewerSample
     {
         /// <summary>Microseconds since the first packet of the run.</summary>
@@ -271,7 +271,7 @@ namespace Halcyon.WireCompare.Compare
 
         public List<AnimationEvent> Animations { get; } = new List<AnimationEvent>();
 
-        /// <summary>The viewer's own records of the owner's avatar's updates (stage C), in time order.</summary>
+        /// <summary>The viewer's own records of the owner's avatar's updates, in time order.</summary>
         public List<ViewerSample> ViewerUpdates { get; } = new List<ViewerSample>();
 
         /// <summary>For each phase, the fields of each message.</summary>

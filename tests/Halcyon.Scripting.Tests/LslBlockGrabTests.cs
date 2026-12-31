@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// STATUS_BLOCK_GRAB (this prim) and STATUS_BLOCK_GRAB_OBJECT (the whole object) are two flags (brief 78, the owner's rule of 2026-11-24), set from the root's script and from a child's on the three-box linkset, and the viewer's grab honours both.
+    /// STATUS_BLOCK_GRAB (this prim) and STATUS_BLOCK_GRAB_OBJECT (the whole object) are two flags, set from the root's script and from a child's on the three-box linkset, and the viewer's grab honours both.
     /// </summary>
     [TestFixture]
     public class LslBlockGrabTests : LslLinksetFixture

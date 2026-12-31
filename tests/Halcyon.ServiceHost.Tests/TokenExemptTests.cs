@@ -76,33 +76,65 @@ namespace Halcyon.ServiceHost.Tests
             Assert.That(TokenExemptRoute.Exact("/terms", TokenExemptionMode.Public, Get).Template, Is.EqualTo("GET /terms"));
         }
 
-        // How a request is matched: exactly, on the decoded path, case and all
+        // How a request is matched: by the endpoint routing chose (the pattern it was mapped with), the method, and a clean decoded path
 
-        [TestCase("GET", "/terms", true)]
-        [TestCase("HEAD", "/terms", true)]
-        [TestCase("POST", "/terms", false)]
-        [TestCase("get", "/terms", false)]
-        [TestCase("GET", "/terms/", false)]
-        [TestCase("GET", "/terms.", false)]
-        [TestCase("GET", "/Terms", false)]
-        [TestCase("GET", "/TERMS", false)]
-        [TestCase("GET", "//terms", false)]
-        [TestCase("GET", "/terms//", false)]
-        [TestCase("GET", "/terms;x", false)]
-        [TestCase("GET", "/terms?x", false)]
-        [TestCase("GET", "/terms%3Fx", false)]
-        [TestCase("GET", "/terms%2e", false)]
-        [TestCase("GET", "/term", false)]
-        [TestCase("GET", "/termsx", false)]
-        [TestCase("GET", "/terms/x", false)]
-        [TestCase("GET", "/x/../terms", false)]
-        [TestCase("GET", "", false)]
-        [TestCase("GET", null, false)]
-        [TestCase("GET", "terms", false)]
-        [TestCase("GET", "*", false)]
-        public void AnExactRouteMatchesTheDeclaredPathAndMethodAndNothingElse(string method, string path, bool expected)
+        [TestCase("GET", "/terms", "/terms", true)]
+        [TestCase("HEAD", "/terms", "/terms", true)]
+        [TestCase("POST", "/terms", "/terms", false)]
+        [TestCase("get", "/terms", "/terms", false)]
+        [TestCase("GET", "/Terms", "/terms", true)]
+        [TestCase("GET", "/TERMS", "/terms", true)]
+        [TestCase("GET", "/terms/", "/terms", true)]
+        [TestCase("GET", "/Terms/", "/terms", true)]
+        [TestCase("GET", "/terms", "terms", true)]
+        [TestCase("GET", "/terms", "/Terms", true)]
+        [TestCase("GET", "/terms", "/terms/", true)]
+        [TestCase("GET", "//terms", "/terms", false)]
+        [TestCase("GET", "/terms//", "/terms", false)]
+        [TestCase("GET", "/terms;x", "/terms", false)]
+        [TestCase("GET", "/terms?x", "/terms", false)]
+        [TestCase("GET", "/terms%3Fx", "/terms", false)]
+        [TestCase("GET", "/terms%2e", "/terms", false)]
+        [TestCase("GET", "/x/../terms", "/terms", false)]
+        [TestCase("GET", "/./terms", "/terms", false)]
+        [TestCase("GET", "", "/terms", false)]
+        [TestCase("GET", null, "/terms", false)]
+        [TestCase("GET", "terms", "/terms", false)]
+        [TestCase("GET", "*", "/terms", false)]
+        [TestCase("GET", "/terms", "/term", false)]
+        [TestCase("GET", "/terms", "/termsx", false)]
+        [TestCase("GET", "/terms", "/terms/x", false)]
+        [TestCase("GET", "/terms", "/terms/{id}", false)]
+        [TestCase("GET", "/terms", "/{name}", false)]
+        [TestCase("GET", "/terms", "/{**rest}", false)]
+        [TestCase("GET", "/terms", "/", false)]
+        [TestCase("GET", "/terms", "", false)]
+        [TestCase("GET", "/terms", null, false)]
+        public void AnExactRouteDescribesTheEndpointWithItsOwnPatternWhicheverWayTheVisitorSpelledItAndNoOtherEndpoint(string method, string path, string pattern, bool expected)
         {
-            Assert.That(TokenExemptRoute.Exact("/terms", TokenExemptionMode.Public, GetAndHead).Matches(method, path), Is.EqualTo(expected));
+            Assert.That(TokenExemptRoute.Exact("/terms", TokenExemptionMode.Public, GetAndHead).Describes(pattern, method, path), Is.EqualTo(expected));
+        }
+
+        [TestCase("/pages/{name}", true)]
+        [TestCase("/pages/a/b", true)]
+        [TestCase("/Pages/{name}", true)]
+        [TestCase("/pages/", true)]
+        [TestCase("/pages/{**rest}", true)]
+        [TestCase("/pages", false)]
+        [TestCase("/pagesX", false)]
+        [TestCase("/pagesX/a", false)]
+        [TestCase("/page/a", false)]
+        [TestCase("/{x}/a", false)]
+        [TestCase("/{**rest}", false)]
+        [TestCase("/pa{x}/a", false)]
+        [TestCase("/", false)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void APrefixRouteDescribesTheEndpointsWhosePatternBeginsWithItAndNoOtherEndpoint(string pattern, bool expected)
+        {
+            // A clean request path in any case or with a trailing slash: the pattern decides.
+            foreach (string path in new[] { "/pages/about", "/Pages/About", "/PAGES/ABOUT/", "/pages/a/b/" })
+                Assert.That(TokenExemptRoute.Prefix("/pages/", TokenExemptionMode.Public, GetAndHead).Describes(pattern, "GET", path), Is.EqualTo(expected), pattern + " for " + path);
         }
 
         [TestCase("/pages/", true)]
@@ -111,12 +143,8 @@ namespace Halcyon.ServiceHost.Tests
         [TestCase("/pages/a.html", true)]
         [TestCase("/pages/a-b_c~d", true)]
         [TestCase("/pages/a/", true)]
-        [TestCase("/pages", false)]
-        [TestCase("/pagesX", false)]
-        [TestCase("/pagesX/a", false)]
-        [TestCase("/page/a", false)]
-        [TestCase("/Pages/a", false)]
-        [TestCase("/PAGES/a", false)]
+        [TestCase("/Pages/a", true)]
+        [TestCase("/PAGES/a", true)]
         [TestCase("//pages/a", false)]
         [TestCase("/pages//a", false)]
         [TestCase("/pages/a//", false)]
@@ -137,17 +165,17 @@ namespace Halcyon.ServiceHost.Tests
         [TestCase("/pages/aé", false)]
         [TestCase("/pages/a\u0000", false)]
         [TestCase("/pages/a\r\n", false)]
-        public void APrefixRouteMatchesWhatIsUnderItAndAPathThatOnlyLooksLikeItIsRefused(string path, bool expected)
+        public void APrefixRouteStillRefusesAPathThatIsNotCleanWhateverEndpointRoutingChose(string path, bool expected)
         {
-            Assert.That(TokenExemptRoute.Prefix("/pages/", TokenExemptionMode.Public, GetAndHead).Matches("GET", path), Is.EqualTo(expected), path);
+            Assert.That(TokenExemptRoute.Prefix("/pages/", TokenExemptionMode.Public, GetAndHead).Describes("/pages/{**rest}", "GET", path), Is.EqualTo(expected), path);
         }
 
         [Test]
         public void APathLongerThanTheBoundIsNeverMatched()
         {
             TokenExemptRoute prefix = TokenExemptRoute.Prefix("/pages/", TokenExemptionMode.Public, Get);
-            Assert.That(prefix.Matches("GET", "/pages/" + new string('a', TokenExemptRoute.MaximumPathLength - 7)), Is.True);
-            Assert.That(prefix.Matches("GET", "/pages/" + new string('a', TokenExemptRoute.MaximumPathLength - 6)), Is.False);
+            Assert.That(prefix.Describes("/pages/{**rest}", "GET", "/pages/" + new string('a', TokenExemptRoute.MaximumPathLength - 7)), Is.True);
+            Assert.That(prefix.Describes("/pages/{**rest}", "GET", "/pages/" + new string('a', TokenExemptRoute.MaximumPathLength - 6)), Is.False);
             Assert.Throws<ArgumentException>(() => TokenExemptRoute.Exact("/" + new string('a', TokenExemptRoute.MaximumPathLength), TokenExemptionMode.Public, Get));
         }
 

@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.ImBridge.Messaging
 {
     /// <summary>
-    /// The service avatar's commands and the activation of a pending link (brief 41 stage 1 item 6, decisions 6 to 8 and 11, docs/in-world-messaging.md section 7).
+    /// The service avatar's commands and the activation of a pending link (docs/in-world-messaging.md section 7).
     /// <para>
     /// <b>Identity.</b> A command is an IM to the service avatar; the region stamps who sent it, so the avatar that asks for a phone link is the avatar that is logged in. The bridge
     /// chooses the phone account's name (decision 7: nothing the resident or the phone can influence), makes the invite for exactly that name, and answers in-world with the link. The

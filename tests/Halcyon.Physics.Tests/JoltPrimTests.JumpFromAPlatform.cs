@@ -7,7 +7,7 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// Review of brief 79d: the velocity of the floor goes with the avatar into a jump (ADR physics/0008 item 3: the whole velocity at take-off), and lands with it on the same platform without being
+    /// The velocity of the floor goes with the avatar into a jump (ADR physics/0008 item 3: the whole velocity at take-off), and lands with it on the same platform without being
     /// carried twice.
     /// </summary>
     public partial class JoltPrimTests

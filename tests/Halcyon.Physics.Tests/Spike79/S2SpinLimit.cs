@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Halcyon.Physics.Tests.Spike79
 {
     /// <summary>
-    /// Brief 79 part 1, spike S2: is a spin limit above today's 28 rad/s stable? Rolling balls measure the slip v - w r the limit forces;
+    /// Is a spin limit above today's 28 rad/s stable? Rolling balls measure the slip v - w r the limit forces;
     /// a 20-box stack, a fast-spinning rod and ball against a thin wall look for jitter, tunnelling and NaN at 62.8, 100 and 200 rad/s with
     /// 1, 2 and 4 collision steps. Prints; asserts nothing.
     /// </summary>

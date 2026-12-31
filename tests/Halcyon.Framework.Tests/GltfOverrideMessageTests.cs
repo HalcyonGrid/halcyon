@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The encoder of the override message (handoff brief 17 stage a, ADR 0042 point 4): LLSD notation with the viewer's short keys, and the observer's limits as invariants
+    /// The encoder of the override message (ADR 0042 point 4): LLSD notation with the viewer's short keys, and the observer's limits as invariants
     /// (7168 bytes, a face below 45, at most four texture ids, an alpha mode of 0 to 2). The expected texts are written by hand from the shapes the viewer reads
     /// (<c>LLGLTFMaterial::applyOverrideLLSD</c>, <c>LLSDNotationFormatter</c>), not produced by the encoder.
     /// </summary>
@@ -279,7 +279,7 @@ namespace Halcyon.Framework.Tests
         public void TheWorstCaseOfNineFacesIsMeasured()
         {
             GltfOverride[] nine = Enumerable.Range(0, 9).Select(i => Longest((uint)i)).ToArray();
-            // The size the brief asks to be measured: nine faces, every field present, every number at its longest, the longest local id.
+            // The size to measure: nine faces, every field present, every number at its longest, the longest local id.
             int whole = GltfOverrideMessage.EncodedSize(nine, 9);
             int one = GltfOverrideMessage.EncodedSize(new[] { nine[0] }, 9);
             TestContext.Out.WriteLine("worst case, nine faces, every field at its longest text: " + whole + " bytes; one such face: " + one + " bytes; the limit: " + GltfOverrideMessage.MaxBytes);

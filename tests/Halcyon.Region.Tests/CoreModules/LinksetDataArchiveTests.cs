@@ -17,7 +17,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// Region archives and linkset data (handoff brief 105 batch S2-1, ADR scripting/0003 point 12): an archive saved by Halcyon carries each object's store in its <c>HalcyonLinksetData</c> element (protected
+    /// Region archives and linkset data (ADR scripting/0003 point 12): an archive saved by Halcyon carries each object's store in its <c>HalcyonLinksetData</c> element (protected
     /// pairs as their checks) and a load restores it byte for byte; an archive without the element, or with a damaged one, loads the object with an empty store.
     /// </summary>
     [TestFixture]

@@ -1,0 +1,7 @@
+method: "check_auth_session"
+params: 1
+Hashtable[2]
+  "avatar_uuid":
+    String "11111111-2222-4333-8444-555555555555"
+  "session_id":
+    String "01234567-89ab-4cde-8f01-23456789abcd"

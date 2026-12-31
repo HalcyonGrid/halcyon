@@ -86,7 +86,7 @@ namespace Halcyon.Framework
             attachdata["item"] = OSD.FromUUID(ItemID);
             attachdata["asset"] = OSD.FromUUID(AssetID);
 
-            // Only when they say something, so an attachment of an ordinary avatar packs exactly as it always did.
+            // Only when they say something, so an attachment of an ordinary avatar packs in the plain form.
             if (Source != SourceOwnerInventory)
                 attachdata["source"] = OSD.FromInteger(Source);
             if (!String.IsNullOrEmpty(Name))
