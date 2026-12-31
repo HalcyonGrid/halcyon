@@ -54,6 +54,7 @@ run = [
 # viewer did not connect to" the neighbour within 40 s) and took 3 to 4 minutes each: the viewer step ran 1 h 11 m for 383 tests, 12 of them these. Run them where the machine is
 # quiet: `mise run test:integration` (all of them) or `dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingMeasurement`. Each command writes its own trx file.
 [tasks."test:integration:ci"]
+depends = ["images:build:whip"]
 description = "test:integration as CI runs it: the viewer tests without the crossing measurements, one trx file per assembly under TestResults (needs Docker)"
 run = [
   "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj --logger \"trx;LogFileName=integration.trx\" --results-directory TestResults",
@@ -86,14 +87,14 @@ description = "Build the images, bring up the Compose test grid and the develope
 # The developer grid runs the build output, so the solution is built as well as the images.
 # SeededGridTests brings the grid up with the seed world, which seed:build writes.
 # images:build:all adds the experimental phone bridge, which images:build (the release images) leaves out and ImBridgeComposeTests runs.
-depends = ["build", "images:build:all", "seed:build"]
+depends = ["build", "images:build:all", "images:build:whip", "seed:build"]
 # The TLS proxy tier has its own task below: it brings a second whole grid up (about a minute and a half more).
 # The TLS proxy tier and the rolling-upgrade test have tasks of their own (below): each brings a second whole grid up.
 run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter \"Category!=Tls&Category!=Rolling\""
 
 [tasks."test:containers:tls"]
 description = "Bring the Compose test grid up behind its TLS proxy tier (compose.tls.yaml, Caddy's internal CA: tests only), check the wiring, and take it down (needs Docker and the images; a minute and a half)"
-depends = ["images:build"]
+depends = ["images:build", "images:build:whip"]
 run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter Category=Tls"
 
 [tasks."test:containers:rolling"]
@@ -109,6 +110,11 @@ run = "dotnet test Halcyon.slnx"
 [tasks."images:build"]
 description = "Build every release container image, tagged :dev (docker buildx bake; the experimental bridge image is images:build:imbridge)"
 run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
+
+[tasks."images:build:whip"]
+description = "Build the WHIP asset server of the test grids and the integration tests, tagged halcyon-test-whip:dev"
+# The tests that need it build it themselves if it is not there, inside the time they allow for bringing a whole grid up; a slow package mirror can use all of that.
+run = "docker build -t halcyon-test-whip:dev tests/Chattel.IntegrationTests/Whip"
 
 [tasks."images:build:rolling"]
 description = "Build every release image under the registry name halcyon-rolling (halcyon-rolling/halcyon-simulator:dev and so on), which is what test:containers:rolling runs as \"the build\"; the ghcr.io/halcyongrid/*:dev images that other tests and the grid tasks use are not touched"

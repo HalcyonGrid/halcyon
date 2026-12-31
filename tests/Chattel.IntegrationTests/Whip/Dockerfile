@@ -2,7 +2,8 @@
 FROM ubuntu:24.04
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl cmake g++ make libboost-all-dev libsqlite3-dev \
+    ca-certificates curl cmake g++ make libsqlite3-dev \
+    libboost-dev libboost-system-dev libboost-thread-dev libboost-filesystem-dev libboost-program-options-dev libboost-date-time-dev libboost-regex-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN curl -fsSL https://codeload.github.com/HalcyonGrid/whip-server/tar.gz/2b80d01b0029d93a4bfcc2fc2c0900002bedbfb3 \
