@@ -54,7 +54,10 @@ namespace Halcyon.Scripting
         
 
         private volatile bool _stop = false;
-        private bool _terminated = false;
+        private volatile bool _terminated = false;
+
+        private readonly object _stopLock = new object();
+        private bool _stopped;
 
         public bool IsRunning
         {
@@ -64,6 +67,7 @@ namespace Halcyon.Scripting
             }
         }
 
+        /// <summary>True when an exception has ended the engine: it runs no script again.</summary>
         public bool IsTerminated
         {
             get
@@ -85,31 +89,41 @@ namespace Halcyon.Scripting
         /// </summary>
         public void Start()
         {
+            // Before the engine's thread: that thread can end at once, and saving the states then stops the state manager.
+            _stateManager.Start();
+
             if (_executionThread == null)
             {
                 _executionThread = new Thread(WorkLoop);
                 _executionThread.Priority = EngineInterface.SUBTASK_PRIORITY;
                 _executionThread.Start();
             }
-
-            _stateManager.Start();
         }
 
         /// <summary>
-        /// Stops the execution thread and tells the subprocesses we're stopping
+        /// Stops the execution thread, tells the subprocesses we're stopping and saves the script states, once. Also for an engine that has ended: the engine's own thread calls it then, and does not
+        /// wait for itself; a later call from another thread waits for that thread to end.
         /// </summary>
         public void Stop()
         {
-            if (_executionThread != null && _executionThread.IsAlive)
+            Thread engine = _executionThread;
+            if (engine == null)
+                return;
+
+            _stop = true;
+            WorkArrived();
+
+            if (Thread.CurrentThread != engine)
+                engine.Join();
+
+            lock (_stopLock)
             {
-                _stop = true;
-                
+                if (_stopped)
+                    return;
+                _stopped = true;
 
                 _scriptLoader.Stop();
                 _exeScheduler.Stop();
-
-                WorkArrived();
-                _executionThread.Join();
 
                 //have the state manager do a complete backup
                 _stateManager.Stop();
@@ -167,7 +181,16 @@ namespace Halcyon.Scripting
                     "has been disabled. {0}", e);
 
                 _terminated = true;
-                this.Stop();
+
+                try
+                {
+                    this.Stop();
+                }
+                catch (Exception stopError)
+                {
+                    // Nothing above this thread catches: an error here would end the process.
+                    _log.ErrorFormat("[Phlox]: The script states could not all be saved after the script engine ended: {0}", stopError);
+                }
             }
         }
 

@@ -56,6 +56,9 @@ A script's saved state is a position in the code the compiler emitted (an instru
 - **The compile cache** (`ScriptEngines/Phlox/cache/v<N>/`, one file per script asset) is keyed by the version: a script is compiled, and cached, only by the current compiler, in its own `v<N>`. The directories of earlier
   versions stay where they are, and **so does the flat cache of a build before the stamp** (`cache/<prefix>/<asset>.plx` directly under `cache/`, a version-1 program in the same file format): they hold the programs that
   saved states run on, and are not to be cleared (below).
+  An entry is written to a `.tmp` file beside its place, flushed to disk and renamed over its name, so what stands under a program's name is whole. One in `v<N>` of the current compiler that cannot be read
+  (damaged, or held by another process), or that does not name its asset (the last thing written, so a file cut short does not have it), is logged and the script is compiled again from its source, which replaces it;
+  if that fails, only that script fails. A `.tmp` file left by a killed process is never read.
 - **A saved script state** (`SerializedRuntimeState`, protobuf field 22, an additive optional field) carries the version of the compiled program the script was running (not of the compiler that is current at the time of the
   save). A state with no version (field absent, read as 0) was saved by a build before the stamp, by the compiler that is version 1. **A state keeps running on the program it was saved on** (ADR 0047):
   for a state of an older version the loader (`ScriptLoader.TryStartOnProgramOfSavedState`) looks for the program of that version, loaded, recently unloaded, in `cache/v<N>/`, and for version 1 in the flat directory too, checks the

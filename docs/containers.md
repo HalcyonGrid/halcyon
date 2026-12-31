@@ -132,7 +132,7 @@ are a contract that probes and scripts rely on (ADR 0028):
 | --- | --- |
 | `/health/live` | the process is worth keeping: HTTP answers, and (simulator) every region's frame loop has finished a frame within `[Health] heartbeat_stall_seconds` (default 120) |
 | `/health/startup` | start-up has finished; **latches**: once 200, always 200. Simulator: every region it is configured for was created and registered with the grid server. Messaging server: it also registered with the user server. Aperture: it is listening. |
-| `/health/ready` | start-up has succeeded and the process is not shutting down |
+| `/health/ready` | start-up has succeeded, the process is not shutting down and (simulator) no region's script engine has ended |
 
 A healthy answer is `200` with exactly
 
@@ -152,6 +152,8 @@ process exits. **No probe looks at the database, another Halcyon service or WHIP
 start-up order is the job of Compose's `depends_on` and Kubernetes' init containers. The messaging server and Aperture
 open their HTTP listener only after what they wait for (the user server; a WHIP server), so until then a probe gets
 "connection refused", not 503. The simulator also answers `/simstatus/`, which the grid server calls.
+
+A region's script engine ends only on an error of its own, which the log reports as `CRITICAL ERROR` with the exception; that engine runs no script again. The region still serves avatars, building and chat, so `/health/live` stays 200 and no probe restarts the process. `/health/ready` (which the images' `HEALTHCHECK` asks) turns 503, and a load balancer or Kubernetes Service that routes on readiness takes the region out of service until the operator has acted: either take the region offline and bring it online again, which makes a new engine (`DELETE /v1/running-regions/{id}`, then `POST /v1/running-regions`, [admin-api.md](admin-api.md#typed-operations); address the region's process directly if the balancer no longer does), or restart the process. Both stop the region in the orderly way, which saves the script states that can be saved. If the same error comes back, the log names the exception. A compile cache file that cannot be read does not end the engine: the script is compiled again from its source.
 
 Every image's `HEALTHCHECK` runs the executable's own probe, because the image has no shell or curl:
 

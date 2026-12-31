@@ -233,7 +233,7 @@ namespace Halcyon.Scripting
             _workArrived();
         }
 
-        public WorkStatus DoWork()
+        public virtual WorkStatus DoWork()
         {
             //programs to get ready ahead of their scripts? (before the loads, which they are for)
             bool prepareStatus = CheckAndPrepareProgram();
@@ -345,10 +345,9 @@ namespace Halcyon.Scripting
             if (_loadedScripts.ContainsKey(key) || _unloadedScriptCache.Contains(key))
                 return;
 
-            if (this.ScriptIsCached(assetId))
+            CompiledScript fromDisk = this.ReadCachedProgram(assetId, UUID.Zero);
+            if (fromDisk != null)
             {
-                CompiledScript fromDisk = this.LoadScriptFromDisk(assetId);
-                fromDisk.CompilerOutputVersion = PhloxConstants.CompilerOutputVersion;
                 _unloadedScriptCache.Add(key, fromDisk);
                 return;
             }
@@ -484,18 +483,53 @@ namespace Halcyon.Scripting
             }
         }
 
+        /// <summary>
+        /// Puts the program in the compile cache. It is written to a file of its own beside its place and renamed over it, so that the file under the program's name is always a whole one, whatever
+        /// interrupts the writing and whoever else writes the same program. A program that cannot be cached is logged and runs all the same: it is compiled again when it is next wanted.
+        /// </summary>
         private void CacheCompiledScript(CompiledScript comp)
         {
-            string scriptCacheDir = this.LookupDirectoryFromId(this.CurrentCacheDir, comp.AssetId);
-            Directory.CreateDirectory(scriptCacheDir);
-            string scriptPath = Path.Combine(scriptCacheDir, comp.AssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
+            string scriptPath = this.CachedProgramPath(comp.AssetId);
+            string unfinished = scriptPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
-            SerializedScript script = SerializedScript.FromCompiledScript(comp);
-            using (FileStream f = File.Open(scriptPath, FileMode.Create))
+            try
             {
-                ProtoBuf.Serializer.Serialize(f, script);
-                f.Close();
+                Directory.CreateDirectory(Path.GetDirectoryName(scriptPath));
+
+                SerializedScript script = SerializedScript.FromCompiledScript(comp);
+                using (FileStream f = new FileStream(unfinished, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    this.WriteProgram(f, script);
+                    // On the disk before it takes the name: a rename that outlives the contents after a power cut would leave an empty program.
+                    f.Flush(true);
+                }
+
+                File.Move(unfinished, scriptPath, true);
             }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                _log.WarnFormat("[Phlox]: The compiled program of script asset {0} could not be written to {1}: {2}", comp.AssetId, scriptPath, e.Message);
+                this.DeleteUnfinished(unfinished);
+            }
+        }
+
+        private void DeleteUnfinished(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // Nothing reads a file of this name.
+                _log.DebugFormat("[Phlox]: Could not delete {0}: {1}", path, e.Message);
+            }
+        }
+
+        /// <summary>Writes the program to the open file.</summary>
+        internal virtual void WriteProgram(Stream file, SerializedScript script)
+        {
+            ProtoBuf.Serializer.Serialize(file, script);
         }
 
         private bool CheckAndPerformLoadUnloadRequest()
@@ -881,11 +915,9 @@ namespace Halcyon.Scripting
         private bool TryStartCachedScript(UUID scriptAssetId, LoadUnloadRequest lrq)
         {
             //check in the cache directory for compiled scripts
-            if (ScriptIsCached(scriptAssetId))
+            CompiledScript script = this.ReadCachedProgram(scriptAssetId, lrq.ItemId);
+            if (script != null)
             {
-                CompiledScript script = LoadScriptFromDisk(scriptAssetId);
-                script.CompilerOutputVersion = PhloxConstants.CompilerOutputVersion;
-
                 _log.InfoFormat("[Phlox]: Starting cached script {0} in item {1} owner {2} part {3}", scriptAssetId, lrq.ItemId, lrq.Prim.ParentGroup.OwnerID, lrq.Prim.LocalId);
 
                 BeginScriptRun(lrq, script);
@@ -970,24 +1002,50 @@ namespace Halcyon.Scripting
             return null;
         }
 
-        private CompiledScript LoadScriptFromDisk(UUID scriptAssetId)
+        /// <summary>
+        /// The current compiler's program of the asset as the compile cache holds it, or null when there is none to use: no file, or one that cannot be read (logged; the caller compiles the script again
+        /// from its source, which replaces the file). Whatever reading the file throws says that about the file, except a lack of memory. A file cut at the end of a field reads without an error, so
+        /// the program must also name the asset: that name is the last thing written.
+        /// </summary>
+        /// <param name="itemId">The script item that wants the program; zero when it is read ahead of the items.</param>
+        private CompiledScript ReadCachedProgram(UUID scriptAssetId, UUID itemId)
         {
-            string cacheDir = this.LookupDirectoryFromId(this.CurrentCacheDir, scriptAssetId);
-            string scriptPath = Path.Combine(cacheDir, scriptAssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
-            if (File.Exists(scriptPath))
+            string scriptPath = this.CachedProgramPath(scriptAssetId);
+            if (!File.Exists(scriptPath))
+                return null;
+
+            string problem;
+            try
             {
-                return this.ReadProgram(scriptPath, scriptAssetId);
+                CompiledScript script = this.ReadProgram(scriptPath, scriptAssetId);
+                if (script.AssetId == scriptAssetId)
+                {
+                    script.CompilerOutputVersion = PhloxConstants.CompilerOutputVersion;
+                    return script;
+                }
+
+                problem = "the file is not a whole program of this asset";
             }
-            else
+            catch (Exception e) when (!(e is OutOfMemoryException))
             {
-                throw new LoaderException(String.Format("Script {0} could not be found at {1}", scriptAssetId, scriptPath));
+                problem = e.GetType().Name + ": " + e.Message;
             }
+
+            _log.WarnFormat("[Phlox]: The compiled program {0} of script asset {1}{2} could not be read and is compiled again from the source: {3}",
+                scriptPath, scriptAssetId, itemId == UUID.Zero ? String.Empty : " (item " + itemId + ")", problem);
+            return null;
+        }
+
+        private string CachedProgramPath(UUID scriptAssetId)
+        {
+            return Path.Combine(this.LookupDirectoryFromId(this.CurrentCacheDir, scriptAssetId), scriptAssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
         }
 
         private CompiledScript ReadProgram(string scriptPath, UUID scriptAssetId)
         {
             SerializedScript serScript;
-            using (var file = File.OpenRead(scriptPath))
+            // Delete sharing: another writer of the same program renames over the file while it is read.
+            using (var file = new FileStream(scriptPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
             {
                 serScript = ProtoBuf.Serializer.Deserialize<SerializedScript>(file);
                 if (serScript == null)
@@ -1003,18 +1061,6 @@ namespace Halcyon.Scripting
         private string LookupDirectoryFromId(string baseDir, UUID id)
         {
             return Path.Combine(baseDir, id.ToString().Substring(0, PhloxConstants.CACHE_PREFIX_LEN));
-        }
-
-        private bool ScriptIsCached(UUID scriptAssetId)
-        {
-            string cacheDir = this.LookupDirectoryFromId(this.CurrentCacheDir, scriptAssetId);
-            string scriptPath = Path.Combine(cacheDir, scriptAssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
-            if (File.Exists(scriptPath))
-            {
-                return true;
-            }
-
-            return false;
         }
 
         /// <summary>

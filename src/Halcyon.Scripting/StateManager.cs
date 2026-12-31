@@ -236,7 +236,7 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Starts the state manager thread. This thread schedules region object state saves
         /// </summary>
-        public void Start()
+        public virtual void Start()
         {
             if (_executionThread == null)
             {
@@ -290,7 +290,15 @@ namespace Halcyon.Scripting
                     {
                         foreach (StateDataRequest req in data)
                         {
-                            this.SaveStateToDisk(req);
+                            try
+                            {
+                                this.SaveStateToDisk(req);
+                            }
+                            catch (Exception e) when (!(e is SqliteException || e is OutOfMemoryException))
+                            {
+                                // That state cannot be written; the others still are.
+                                _log.ErrorFormat("[Phlox]: Could not save the state of script item {0}: {1}", req.ItemId, e);
+                            }
                         }
 
                         transaction.Commit();
@@ -548,8 +556,16 @@ namespace Halcyon.Scripting
             //the execution scheduler is stopped
             foreach (KeyValuePair<UUID, Halcyon.Phlox.VM.Interpreter> script in _dirtyScripts)
             {
-                SerializedRuntimeState runstate = SerializedRuntimeState.FromRuntimeState(script.Value.ScriptState, PhloxConstants.CompilerOutputVersionOf(script.Value.Script));
-                _needsSaving[script.Key] = new StateDataRequest { ItemId = script.Key, RawStateData = runstate };
+                try
+                {
+                    SerializedRuntimeState runstate = SerializedRuntimeState.FromRuntimeState(script.Value.ScriptState, PhloxConstants.CompilerOutputVersionOf(script.Value.Script));
+                    _needsSaving[script.Key] = new StateDataRequest { ItemId = script.Key, RawStateData = runstate };
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    // An engine that ended on an error may hold a state that cannot be written; the others still are.
+                    _log.ErrorFormat("[Phlox]: Could not save the state of script item {0}: {1}", script.Key, e);
+                }
             }
 
             DoSaveDirtyScripts();
