@@ -153,12 +153,19 @@ image has diagnostics off, `DOTNET_EnableDiagnostics=0`, so that nothing in a co
 
 ## Your own settings
 
-The developer grid's user server and grid pages also read an environment file of your own if it is there: `run/userserver.local.env` and `run/gridpages.local.env` (under `HALCYON_DEV_RUN` when that is set). Each line is one setting as `HALCYON__SECTION__KEY=value`, the form [configuration.md](configuration.md) names for the environment. `run/` is not in git, and with no file nothing changes. A key that `compose.dev.yaml` sets itself wins over the file, so two settings are variables:
+The developer grid's user server, grid pages and regions also read an environment file of your own if it is there: `run/userserver.local.env`, `run/gridpages.local.env` and, for all the regions, `run/regions.local.env` (under `HALCYON_DEV_RUN` when that is set). Each line is one setting as `HALCYON__SECTION__KEY=value`, the form [configuration.md](configuration.md) names for the environment. `run/` is not in git, and with no file nothing changes. A key that `compose.dev.yaml` sets itself wins over the file, so two settings are variables:
 
 - `HALCYON_DEV_PAGES_URL` moves the grid pages' address (`[GridPages] public_url`) for the user server, the grid pages and the regions. The default is `http://127.0.0.1:8009`. The regions register on `127.0.0.1`, so a signed-in built-in browser (`[WebSession] enabled`, with `allow_plain_http`) needs the pages on another host name: `http://localhost:8009`.
 - `HALCYON_TWO_FACTOR_KEY` is the two-factor key (`openssl rand -hex 32`). It has no default, as in `compose.yaml`.
 
 Set the two in your shell or in `mise.local.toml` (`[env]`, not in git). A change takes effect when the service is made again: run `mise run grid:dev` again, and the services whose settings changed restart. The viewer keeps the grid's information from when the grid was added, so refresh the grid in its grid manager after moving the pages.
+
+To have the regions tell a map tile service on your machine what changed ([map-change-notices.md](map-change-notices.md)), put its address and key in `run/regions.local.env`. The regions share the host's network, so a service that listens on `127.0.0.1` is reached there:
+
+```sh
+HALCYON__MAPNOTICES__BASE_URL=http://127.0.0.1:6473
+HALCYON__MAPNOTICES__KEY=the-key-of-your-map-service
+```
 
 ## The admin API
 

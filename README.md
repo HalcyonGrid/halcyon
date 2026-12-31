@@ -69,7 +69,7 @@ Then connect a viewer to it (Firestorm, OpenSim version): add a grid with the lo
 
 ## Run your own grid
 
-1. Read the [10.0.0 release notes](docs/release-notes/10.0.0.md) for what is in the release and what is not, and the [10.0.2 release notes](docs/release-notes/10.0.2.md) for what the current patch fixes.
+1. Read the [10.0.0 release notes](docs/release-notes/10.0.0.md) for what is in the release and what is not, and the [10.1.0 release notes](docs/release-notes/10.1.0.md) for what the current release adds.
 2. Follow the [new-grid guides](docs/guides/new-grid/README.md): from an empty Linux machine to a running grid with `halcyon-admin grid init`, in Docker Compose, under systemd or by hand, with or without TLS ([docs/setting-up-a-grid.md](docs/setting-up-a-grid.md) is the command's reference).
 3. Coming from Halcyon 0.9.x (InWorldz-era builds)? [Upgrading a grid from 0.9.45 to 10.0](docs/guides/upgrade-from-0.9.45.md) is the step-by-step guide, with [the move from MySQL 5.6 to 8.4](docs/guides/mysql-5.6-to-8.4.md); the [10.0.0 release notes](docs/release-notes/10.0.0.md) say what changed, and [docs/compatibility.md](docs/compatibility.md) says what operator tooling, such as a website toolkit, depends on.
 

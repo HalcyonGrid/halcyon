@@ -41,6 +41,14 @@ x-dev-service: &dev-service
   user: "${HALCYON_DEV_UID:-1000}:${HALCYON_DEV_GID:-1000}"
   working_dir: /work
 
+# A region: the same, and your own settings for this grid's regions, as HALCYON__SECTION__KEY lines, in a file under run/ (not in git); none is needed. A key set in
+# this file wins over yours. Every region reads the one file.
+x-dev-region: &dev-region
+  <<: *dev-service
+  env_file:
+    - path: ${HALCYON_DEV_RUN:-../../run}/regions.local.env
+      required: false
+
 x-dev-environment: &dev-environment
   HALCYON_CONFIG_DIR: /config
   HALCYON_DATA_DIR: /data
@@ -307,7 +315,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-a:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -340,7 +348,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-b:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -364,7 +372,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-01:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -388,7 +396,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-02:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -412,7 +420,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-03:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -436,7 +444,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-04:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -460,7 +468,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-05:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -484,7 +492,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-06:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -508,7 +516,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-09:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -529,7 +537,7 @@ services:
     # (deploy/compose/maplab/take-down.sh). A build reaches it the next time it is started: `mise run grid:dev` starts it from the build output again.
 
   region-lab-0a:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -550,7 +558,7 @@ services:
     # (deploy/compose/maplab/take-down.sh). A build reaches it the next time it is started: `mise run grid:dev` starts it from the build output again.
 
   region-lab-0b:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -574,7 +582,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-0c:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -598,7 +606,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-0d:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -622,7 +630,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-07:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
@@ -646,7 +654,7 @@ services:
           ignore: ["**/*.pdb"]
 
   region-lab-08:
-    <<: *dev-service
+    <<: *dev-region
     entrypoint: ["dotnet", "/app/Halcyon.dll"]
     command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
     environment:
