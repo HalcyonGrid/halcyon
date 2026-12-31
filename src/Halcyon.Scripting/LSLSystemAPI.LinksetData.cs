@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Halcyon.Framework;
 using Halcyon.Region.Framework.Scenes;
@@ -17,7 +18,8 @@ namespace Halcyon.Scripting
     /// group's (<see cref="SceneObjectGroup.LinksetData"/>); a script reaches the store of the linkset its prim is in and no other, whatever it passes, and nothing here reads another group. The
     /// operations are synchronous, on the script's own thread, with the store's lock held only inside the call, and have no forced delay. Every change posts one <c>linkset_data</c> event to every
     /// script of every prim of the linkset (the writer included), in link order, and marks the group as changed so it is backed up. Nothing here puts a name, a value or a pass phrase in a log or
-    /// a debug message: an invalid pattern answers as no match, silently, as the wiki documents.
+    /// a debug message: an invalid pattern answers as no match, silently, as the wiki documents (a pattern that
+    /// is refused for what it would cost says so, with a fixed message).
     /// </summary>
     public partial class LSLSystemAPI
     {
@@ -32,19 +34,45 @@ namespace Halcyon.Scripting
             get { return m_host.ParentGroup.LinksetData; }
         }
 
-        private LinksetPattern PatternFor(string pattern)
+        private LinksetPattern PatternFor(string function, string pattern)
         {
             LinksetPattern cached = m_linksetPattern;
             if (cached != null && string.Equals(cached.Source, pattern, StringComparison.Ordinal))
                 return cached;
             LinksetPattern compiled;
             TimeSpan? matchTimeout = Store.PatternMatchTimeout;   // a test seam: null in production
-            bool valid = matchTimeout.HasValue ? LinksetPattern.TryCreate(pattern, out compiled, matchTimeout.Value) : LinksetPattern.TryCreate(pattern, out compiled);
+            // Making an expression is work on the script thread: the owner's share of it is asked for first and charged after, as for the other searches of a script's pattern.
+            ScriptRegionLimits limits = ScriptRegionLimits.For(World);
+            if (!limits.TryBeginThreadTime(m_host.OwnerID))
+            {
+                ScriptShoutError(function + ": too many calls, wait a moment");
+                return null;
+            }
+            Stopwatch used = Stopwatch.StartNew();
+            bool valid = LinksetPattern.TryCreate(pattern, out compiled, matchTimeout ?? TimeSpan.FromMilliseconds(LinksetData.ScanBudgetMilliseconds), out bool repeatsTooMuch);
+            limits.ChargeThreadTime(m_host.OwnerID, limits.UsedMs(used));
+            if (repeatsTooMuch)
+                ScriptShoutError(function + ": the pattern repeats too much");
             if (!valid)
                 return null;
             LinksetPatternCompilations++;
             m_linksetPattern = compiled;
             return compiled;
+        }
+
+        /// <summary>
+        /// What follows a scan: charges the owner for the expressions it made on the way (with a shorter match limit), and says so when it stopped at a name too long for the pattern.
+        /// </summary>
+        private void AfterScan(string function, LinksetPattern pattern)
+        {
+            if (pattern.MetNameTooLong)
+                ScriptShoutError(function + PatternTooHeavy);
+            double ms = pattern.TakeRemakingMs();
+            if (ms > 0)
+            {
+                ScriptRegionLimits limits = ScriptRegionLimits.For(World);
+                limits.ChargeThreadTime(m_host.OwnerID, limits.Meter(ms));
+            }
         }
 
         /// <summary>
@@ -113,8 +141,12 @@ namespace Halcyon.Scripting
         /// <summary>[pairs deleted, protected matches that could not be deleted]; [0, 0] for an invalid pattern or a scan over its time, with nothing deleted.</summary>
         public LSL_List llLinksetDataDeleteFound(string pattern, string pass)
         {
-            LinksetPattern compiled = PatternFor(pattern);
-            if (compiled == null || !Store.TryDeleteFound(compiled, pass, out int deleted, out int protectedMatches, out LinksetEvent evt))
+            LinksetPattern compiled = PatternFor("llLinksetDataDeleteFound", pattern);
+            if (compiled == null)
+                return new LSL_List(new List<object> { 0, 0 });
+            bool done = Store.TryDeleteFound(compiled, pass, out int deleted, out int protectedMatches, out LinksetEvent evt);
+            AfterScan("llLinksetDataDeleteFound", compiled);
+            if (!done)
                 return new LSL_List(new List<object> { 0, 0 });
             AfterLinksetChange(evt);
             return new LSL_List(new List<object> { deleted, protectedMatches });
@@ -122,10 +154,12 @@ namespace Halcyon.Scripting
 
         public LSL_List llLinksetDataFindKeys(string pattern, int start, int count)
         {
-            LinksetPattern compiled = PatternFor(pattern);
-            if (compiled == null || !Store.TryFindKeys(compiled, start, count, out string[] names))
+            LinksetPattern compiled = PatternFor("llLinksetDataFindKeys", pattern);
+            if (compiled == null)
                 return new LSL_List();
-            return NameList(names);
+            bool done = Store.TryFindKeys(compiled, start, count, out string[] names);
+            AfterScan("llLinksetDataFindKeys", compiled);
+            return done ? NameList(names) : new LSL_List();
         }
 
         public LSL_List llLinksetDataListKeys(int start, int count)
@@ -150,8 +184,12 @@ namespace Halcyon.Scripting
 
         public int llLinksetDataCountFound(string pattern)
         {
-            LinksetPattern compiled = PatternFor(pattern);
-            return compiled != null && Store.TryCountFound(compiled, out int count) ? count : 0;
+            LinksetPattern compiled = PatternFor("llLinksetDataCountFound", pattern);
+            if (compiled == null)
+                return 0;
+            bool done = Store.TryCountFound(compiled, out int count);
+            AfterScan("llLinksetDataCountFound", compiled);
+            return done ? count : 0;
         }
 
         public int llLinksetDataAvailable()

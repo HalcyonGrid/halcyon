@@ -5537,7 +5537,7 @@ namespace Halcyon.Scripting
             return name;
         }
 
-        private LSL_List SearchInventory(SceneObjectPart part, int type, string pattern, int matchType)
+        private LSL_List SearchInventory(string function, SceneObjectPart part, int type, string pattern, int matchType)
         {
             if(matchType > 2)
             {
@@ -5545,18 +5545,28 @@ namespace Halcyon.Scripting
                 else if (matchType == 4) LSLError("IW_MATCH_COUNT_REGEX is not a valid matching type for iwSearchInventory or iwSearchLinkInventory.");
                 return new LSL_List();
             }
-            ArrayList keys = new ArrayList();
+            // The names are copied out, and matched when the lock on the inventory has been let go.
+            List<string> names = new List<string>();
             lock(part.TaskInventory)
             {
                 foreach(KeyValuePair<UUID, TaskInventoryItem> inv in part.TaskInventory)
                 {
                     if(inv.Value.Type == type || type == -1)
-                    {
-                        if (String.IsNullOrEmpty(pattern) || iwMatchString(inv.Value.Name, pattern, matchType) == 1)
-                            keys.Add(inv.Value.Name);
-                    }
+                        names.Add(inv.Value.Name);
                 }
             }
+
+            ArrayList keys = new ArrayList();
+            bool matched = TryMatchScriptPattern(function, pattern, matchType, match =>
+            {
+                foreach (string name in names)
+                {
+                    if (String.IsNullOrEmpty(pattern) || match(name) == 1)
+                        keys.Add(name);
+                }
+            });
+            if (!matched)
+                return new LSL_List();
 
             if(keys.Count > 0)
             {
@@ -5570,7 +5580,7 @@ namespace Halcyon.Scripting
 
         public LSL_List iwSearchInventory(int type, string pattern, int matchType)
         {
-            return SearchInventory(m_host, type, pattern, matchType);
+            return SearchInventory("iwSearchInventory", m_host, type, pattern, matchType);
         }
 
         public LSL_List iwSearchLinkInventory(int link, int type, string pattern, int matchtype)
@@ -5578,7 +5588,7 @@ namespace Halcyon.Scripting
             if (link < 0) return new LSL_List();
             var part = GetLinkOnePrimOnly(link);
             if (part != null)
-                return SearchInventory(part, type, pattern, matchtype);
+                return SearchInventory("iwSearchLinkInventory", part, type, pattern, matchtype);
             else
                 return new LSL_List();
         }
@@ -16527,6 +16537,19 @@ namespace Halcyon.Scripting
             if (String.IsNullOrEmpty(str) || String.IsNullOrEmpty(pattern)) return str;
             if (String.IsNullOrEmpty(replacement)) return str.Replace(pattern, null);
             if (replacement.Length > 1024 || pattern.Length > 1024) return str;
+
+            // The bound of llReplaceSubString: a result over it is not made, unless it is no longer than the text was.
+            if (replacement.Length > pattern.Length)
+            {
+                long matches = 0;
+                for (int at = str.IndexOf(pattern, StringComparison.Ordinal); at >= 0; at = str.IndexOf(pattern, at + pattern.Length, StringComparison.Ordinal))
+                    matches++;
+                if (matches > 0 && str.Length + matches * (replacement.Length - pattern.Length) > ReplaceSubStringMaxResultLength)
+                {
+                    ScriptShoutError("iwReplaceString: the result would be too long");
+                    return str;
+                }
+            }
             return str.Replace(pattern, replacement);
         }
 
@@ -16599,12 +16622,11 @@ namespace Halcyon.Scripting
                 case 1: //IW_MATCH_TAIL
                     return str.EndsWith(pattern, StringComparison.Ordinal) ? 1 : 0;
                 case 2: //IW_MATCH_REGEX
-                    Regex r = new Regex("^" + pattern + "$");
-                    return (r.Match(str).Length != 0) ? 1 : 0;
+                case 4: //IW_MATCH_COUNT_REGEX
+                    int answer = 0;
+                    return TryMatchScriptPattern("iwMatchString", pattern, matchType, match => answer = match(str)) ? answer : 0;
                 case 3: //IW_MATCH_COUNT
                     return Regex.Matches(str, Regex.Escape(pattern)).Count;
-                case 4: //IW_MATCH_COUNT_REGEX
-                    return Regex.Matches(str, pattern).Count;
             }
             return 0;
         }
@@ -18485,20 +18507,25 @@ namespace Halcyon.Scripting
                     if (manager != null)
                     {
                         List<string> itms = manager.GetBotOutfitsByOwner(m_host.OwnerID) ?? new List<string>();
-                        int count=0;
-                        foreach(string outfit in itms)
+                        bool matched = TryMatchScriptPattern("botSearchBotOutfits", pattern, matchType, match =>
                         {
-                            if(String.IsNullOrEmpty(pattern) || iwMatchString(outfit, pattern, matchType) == 1)
+                            int count=0;
+                            foreach(string outfit in itms)
                             {
-                                if (count >= start && (end == -1 || count <= end))
+                                if(String.IsNullOrEmpty(pattern) || match(outfit) == 1)
                                 {
-                                    retVal.Add(outfit);
+                                    if (count >= start && (end == -1 || count <= end))
+                                    {
+                                        retVal.Add(outfit);
+                                    }
+                                    count++;
+                                    if (end != -1 && count > end)
+                                        break;
                                 }
-                                count++;
-                                if (end != -1 && count > end)
-                                    break;
                             }
-                        }
+                        });
+                        if (!matched)
+                            retVal.Clear();
                     }
                 }
             }
@@ -19259,11 +19286,16 @@ namespace Halcyon.Scripting
             List<object> ret = new List<object>();
             List<SceneObjectPart> parts = new List<SceneObjectPart>();
 
-            foreach(SceneObjectPart part in m_host.ParentGroup.GetParts())
+            bool matched = TryMatchScriptPattern("iwSearchLinksByName", pattern, matchType, match =>
             {
-                if (String.IsNullOrEmpty(pattern) || iwMatchString(part.Name, pattern, matchType) == 1)
-                    parts.Add(part);
-            }
+                foreach (SceneObjectPart part in m_host.ParentGroup.GetParts())
+                {
+                    if (String.IsNullOrEmpty(pattern) || match(part.Name) == 1)
+                        parts.Add(part);
+                }
+            });
+            if (!matched)
+                return new LSL_List();
 
             if(parts.Count > 0)
             {
@@ -19291,11 +19323,16 @@ namespace Halcyon.Scripting
             List<object> ret = new List<object>();
             List<SceneObjectPart> parts = new List<SceneObjectPart>();
 
-            foreach (SceneObjectPart part in m_host.ParentGroup.GetParts())
+            bool matched = TryMatchScriptPattern("iwSearchLinksByDesc", pattern, matchType, match =>
             {
-                if (String.IsNullOrEmpty(pattern) || iwMatchString(part.Description, pattern, matchType) == 1)
-                    parts.Add(part);
-            }
+                foreach (SceneObjectPart part in m_host.ParentGroup.GetParts())
+                {
+                    if (String.IsNullOrEmpty(pattern) || match(part.Description) == 1)
+                        parts.Add(part);
+                }
+            });
+            if (!matched)
+                return new LSL_List();
 
             if (parts.Count > 0)
             {

@@ -774,6 +774,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         private bool Scan(LinksetPattern pattern, int stopAfter, List<int> matches)
         {
+            pattern.StartScan();
             if (m_len == 0)
                 return true;
             EnsureIndex();
@@ -807,6 +808,8 @@ namespace Halcyon.Region.Framework.Scenes
 
                     // the names are valid UTF-8 (the reader checked them), so the transcoding cannot fail
                     System.Text.Unicode.Utf8.ToUtf16(name, chars, out _, out int length, replaceInvalidSequences: false);
+                    if (pattern.TooLong(length))
+                        return false;
                     if (!pattern.TryIsMatch(chars.Slice(0, length), remaining * 1000.0 / Stopwatch.Frequency, out bool matched))
                         return false;
                     if (matched)
@@ -1018,7 +1021,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// <summary>
     /// A pattern of the linkset data functions: .NET's <see cref="Regex"/>, searched anywhere in a name, with the POSIX bracket classes of Second Life's cheat sheet rewritten (ADR scripting/0003
     /// point 7). At most 1024 code points; one match may run for at most <see cref="LinksetData.ScanBudgetMilliseconds"/>. An invalid pattern (or a longer one) does not compile: the functions then
-    /// answer as for no match, silently.
+    /// answer as for no match, silently. One that repeats too much (<see cref="ScriptPatternRules"/>) does not compile either, and the functions say so.
     /// </summary>
     public sealed class LinksetPattern
     {
@@ -1043,13 +1046,36 @@ namespace Halcyon.Region.Framework.Scenes
         private static readonly int[] TimeoutBucketsMs = { LinksetData.ScanBudgetMilliseconds, 5, 2, 1 };
 
         private readonly string m_rewritten;
+        private readonly long m_weight;
         private readonly Regex[] m_regexes = new Regex[TimeoutBucketsMs.Length];
+
+        /// <summary>What making the first expression took, and what the ones made since have taken that nobody has been charged yet.</summary>
+        private TimeSpan m_making;
+        private TimeSpan m_uncharged;
+
+        /// <summary>What a making takes before it is weighed against the time a scan has left.</summary>
+        private const double CostlyMakingMs = 5;
 
         private LinksetPattern(string source, string rewritten, Regex first)
         {
             Source = source;
+            m_weight = ScriptPatternRules.Weight(rewritten);
             m_rewritten = rewritten;
             m_regexes[0] = first;
+        }
+
+        /// <summary>Whether the last scan stopped at a name too long for the pattern (<see cref="ScriptPatternRules.TooHeavyFor"/>): the scan then answers as for no match, and the function says why.</summary>
+        public bool MetNameTooLong { get; private set; }
+
+        internal void StartScan()
+        {
+            MetNameTooLong = false;
+        }
+
+        internal bool TooLong(int nameLength)
+        {
+            MetNameTooLong = ScriptPatternRules.TooHeavyFor(m_weight, nameLength);
+            return MetNameTooLong;
         }
 
         /// <summary>The script's own text.</summary>
@@ -1067,6 +1093,13 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         internal static bool TryCreate(string pattern, out LinksetPattern result, TimeSpan firstMatchTimeout)
         {
+            return TryCreate(pattern, out result, firstMatchTimeout, out _);
+        }
+
+        /// <summary>As <see cref="TryCreate(string, out LinksetPattern, TimeSpan)"/>, saying whether a valid pattern was refused because it repeats too much.</summary>
+        internal static bool TryCreate(string pattern, out LinksetPattern result, TimeSpan firstMatchTimeout, out bool repeatsTooMuch)
+        {
+            repeatsTooMuch = false;
             result = null;
             if (pattern == null)
                 pattern = string.Empty;
@@ -1083,8 +1116,13 @@ namespace Halcyon.Region.Framework.Scenes
                 string rewritten = RewritePosixClasses(pattern);
                 if (rewritten == null)
                     return false;
+                long started = Stopwatch.GetTimestamp();
                 Regex regex = new Regex(rewritten, RegexOptions.CultureInvariant, firstMatchTimeout);
-                result = new LinksetPattern(pattern, rewritten, regex);
+                TimeSpan making = Stopwatch.GetElapsedTime(started);
+                repeatsTooMuch = ScriptPatternRules.RepeatsTooMuch(rewritten);
+                if (repeatsTooMuch)
+                    return false;
+                result = new LinksetPattern(pattern, rewritten, regex) { m_making = making };
                 return true;
             }
             catch (ArgumentException)
@@ -1112,7 +1150,16 @@ namespace Halcyon.Region.Framework.Scenes
             if (bucket < 0)
                 bucket = TimeoutBucketsMs.Length - 1;   // under a millisecond left: the shortest timeout, so the call overshoots its budget by at most that
 
-            Regex regex = m_regexes[bucket] ?? (m_regexes[bucket] = new Regex(m_rewritten, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(TimeoutBucketsMs[bucket])));
+            Regex regex = m_regexes[bucket];
+            if (regex == null)
+            {
+                // A shorter limit takes an expression of its own, which costs about what the first one did: when that is costly and more than is left, the scan is over its time.
+                if (m_making.TotalMilliseconds > Math.Max(remainingMs, CostlyMakingMs))
+                    return false;
+                long started = Stopwatch.GetTimestamp();
+                regex = m_regexes[bucket] = new Regex(m_rewritten, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(TimeoutBucketsMs[bucket]));
+                m_uncharged += Stopwatch.GetElapsedTime(started);
+            }
             try
             {
                 matched = regex.IsMatch(name);
@@ -1122,6 +1169,14 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 return false;
             }
+        }
+
+        /// <summary>The time the expressions made during scans have taken since this was last asked, in milliseconds: the caller charges it to whoever's pattern it is.</summary>
+        internal double TakeRemakingMs()
+        {
+            double ms = m_uncharged.TotalMilliseconds;
+            m_uncharged = TimeSpan.Zero;
+            return ms;
         }
 
         /// <summary>
