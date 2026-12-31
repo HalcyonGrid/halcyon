@@ -170,7 +170,9 @@ namespace Halcyon.Aperture.Tests.Api {
 			}
 		}
 
-		[Test]
+		// Windows takes a send of any size whole while its socket buffer has room, and says at once that it is sent, so there the server may have nothing left to write when the viewer goes.
+		// AReplyWhoseConnectionEndsDuringItsWriteIsCountedAsAbortedAndItsBytesAsNotSent covers the same path on every system.
+		[Test, Platform(Exclude = "Win", Reason = "Windows' sockets may take the whole body before the viewer goes")]
 		public async Task AReplyCutOffPartWayThroughItsBodyIsAborted() {
 			// A viewer whose socket takes 64 KiB, and a mesh larger than that, the server's socket buffer and what HttpClient reads to the end to keep a
 			// connection: the write is under way when the viewer goes.

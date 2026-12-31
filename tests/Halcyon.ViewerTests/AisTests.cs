@@ -210,7 +210,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(caps["InventoryAPIv3"].ToString(), Does.EndWith("/InventoryAPIv3"));
                 Assert.That(caps["LibraryAPIv3"].ToString(), Does.EndWith("/LibraryAPIv3"));
                 Assert.That(caps["InventoryAPIv3"].Segments[3], Is.EqualTo(caps["FetchInventoryDescendents2"].Segments[3]), "one capability ID for all");
-                Assert.That(viewer.Client.AisClient.IsAvailable, Is.True, "LibreMetaverse asked for it in its seed request");
+                // The client's own seed request runs beside this test's: its answer may still be on the way.
+                await WaitFor(() => viewer.Client.AisClient.IsAvailable, "the answer to LibreMetaverse's seed request, which asks for it");
             }
         }
 

@@ -49,7 +49,8 @@ namespace ChattelTests {
 				await SendAsync(stream, asset.Id, status, status == 10 ? StratusAsset.ToWHIPSerialized(asset) : Array.Empty<byte>());
 				Delivered.SetResult(true);
 				// Keep connection open until the client has consumed the response and is disposed.
-				_ = await stream.ReadAsync(new byte[1], _stop.Token);
+				try { _ = await stream.ReadAsync(new byte[1], _stop.Token); }
+				catch (IOException) { } // A client that is disposed may reset the connection instead of closing it.
 			}
 			private async Task SendAsync(NetworkStream stream, Guid id, byte status, byte[] payload) {
 				var header = new byte[37];

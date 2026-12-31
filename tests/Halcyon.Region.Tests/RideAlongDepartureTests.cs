@@ -233,9 +233,9 @@ namespace Halcyon.Region.Tests
             Deck.TimeReceived = Util.GetLongTickCount();   // an object that has just been made does not wait out a region's rez time
             Drive(Deck, new Vector3(speed, 0f, 0f));
 
-            for (int i = 0; i < 400 && !Deck.InTransit; i++)
+            for (int i = 0; i < 400 && Volatile.Read(ref m_begun) == 0; i++)
                 Step();
-            Assert.That(Deck.InTransit, Is.True, "the setup: the ride's own motion began its crossing");
+            Assert.That(Volatile.Read(ref m_begun), Is.EqualTo(1), "the setup: the ride's own motion began its crossing");   // counted, not looked for: a crossing can be over between two steps
             Assert.That(SpinWait.SpinUntil(() => !Deck.InTransit, 60000), Is.True, "the crossing did not end");
             Assert.That(SpinWait.SpinUntil(() => !Scene.AvatarIsInTransit(rider.UUID), 60000), Is.True, "the rider's transit did not end");
 
