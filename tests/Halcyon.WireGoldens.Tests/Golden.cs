@@ -54,6 +54,13 @@ namespace Halcyon.WireGoldens.Tests
             string path = Path.Combine(OutputDirectory, name);
             Assert.That(File.Exists(path), Is.True, "No golden file " + name + " (record with HALCYON_GOLDEN_RECORD=1 only on purpose).");
             byte[] expected = File.ReadAllBytes(path);
+            // The XML and notation writers indent with the machine's line ending, which no reader minds; the goldens hold LF. On Windows both sides are compared with LF.
+            if (Environment.NewLine == "\r\n" && !name.EndsWith(".hex", StringComparison.Ordinal))
+            {
+                expected = WithLineFeeds(expected);
+                actual = WithLineFeeds(actual);
+            }
+
             if (expected.SequenceEqual(actual))
             {
                 return;
@@ -68,6 +75,12 @@ namespace Halcyon.WireGoldens.Tests
             Encoding utf8 = new UTF8Encoding(false);
             Assert.Fail(name + " differs at byte " + at + " (golden " + expected.Length + " bytes, actual " + actual.Length + ").\nGolden: "
                 + Excerpt(utf8, expected, at) + "\nActual: " + Excerpt(utf8, actual, at));
+        }
+
+        /// <summary>The same bytes with every CR LF as one LF; a CR alone stays.</summary>
+        internal static byte[] WithLineFeeds(byte[] text)
+        {
+            return text.Where((b, i) => b != '\r' || i + 1 == text.Length || text[i + 1] != '\n').ToArray();
         }
 
         private static string Excerpt(Encoding utf8, byte[] bytes, int at)

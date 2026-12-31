@@ -93,21 +93,21 @@ namespace Halcyon.Region.Tests
         {
             ControlsForwardingWindow window = Window(initialFlags: 1);
 
-            // the viewer's updates come every few milliseconds, all with the same keys, for a quarter of a second
+            // the viewer's updates come every few milliseconds (every 16 where the machine's timer is no finer), all with the same keys, for a quarter of a second
             DateTime until = DateTime.UtcNow.AddMilliseconds(250);
-            float x = 0;
+            int offered = 0;
             while (DateTime.UtcNow < until)
             {
-                window.Offer(Snapshot(1, x++));
+                window.Offer(Snapshot(1, offered++));
                 await Task.Delay(3);
             }
             await Task.Delay(120);
 
             // 250 ms at one every 50 ms: five, six with the one the coalescing held back at the end
-            Assert.That(Count(), Is.InRange(3, 8), "far fewer than the updates offered (about 80)");
-            Assert.That(_measurements.ControlsTotal(ControlsDirection.Sent, ControlsOutcome.Coalesced), Is.GreaterThan(30), "the updates replaced by a later one are counted as coalesced");
+            Assert.That(Count(), Is.InRange(3, 8), "far fewer than the " + offered + " updates offered");
+            Assert.That(_measurements.ControlsTotal(ControlsDirection.Sent, ControlsOutcome.Coalesced), Is.EqualTo(offered - Count()).And.GreaterThan(0), "every update that was not sent was replaced by a later one, and is counted as coalesced");
             Assert.That(_measurements.ControlsTotal(ControlsDirection.Sent, ControlsOutcome.Dropped), Is.EqualTo(0), "and none of them as dropped: the rate was never reached");
-            Assert.That(_sent[^1].CameraCenter.X, Is.EqualTo(x - 1), "and the last thing the viewer said is the last thing sent");
+            Assert.That(_sent[^1].CameraCenter.X, Is.EqualTo(offered - 1), "and the last thing the viewer said is the last thing sent");
             window.Stop();
         }
 
