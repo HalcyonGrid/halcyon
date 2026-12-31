@@ -119,7 +119,9 @@ namespace Halcyon.WireGoldens.Tests
             }
             else if (value is DateTime dt)
             {
-                text.Append("DateTime ").Append(dt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture)).Append('\n');
+                // A date read from the wire has no kind: ToUniversalTime would take it for this machine's local time, and the golden would hold only in the zone it was recorded in.
+                DateTime utc = dt.Kind == DateTimeKind.Local ? dt.ToUniversalTime() : dt;
+                text.Append("DateTime ").Append(utc.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture)).Append('\n');
             }
             else if (value is Guid g)
             {

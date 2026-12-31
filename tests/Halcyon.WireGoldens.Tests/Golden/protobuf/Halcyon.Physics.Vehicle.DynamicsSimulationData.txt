@@ -13,7 +13,7 @@ DynamicsSimulationData
   LinearDecayIndex = float 0
   AngularTargetVelocity = Vector3 0 0 0
   AngularDecayIndex = float 0
-  LastAccessTOD = DateTime 0001-01-01T07:53:00.0000000Z
+  LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
   AngularDirection = Vector3 0 0 0
   LinearDirection = Vector3 0 0 0
   LastPosition = Vector3 0 0 0
@@ -45,7 +45,7 @@ DynamicsSimulationData
   LinearDecayIndex = float 0
   AngularTargetVelocity = Vector3 0 0 0
   AngularDecayIndex = float 0
-  LastAccessTOD = DateTime 0001-01-01T07:53:00.0000000Z
+  LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
   AngularDirection = Vector3 0 0 0
   LinearDirection = Vector3 0 0 0
   LastPosition = Vector3 0 0 0
@@ -84,7 +84,7 @@ DynamicsSimulationData
   LinearDecayIndex = float 9.25
   AngularTargetVelocity = Vector3 8.5 -16 2
   AngularDecayIndex = float 11.75
-  LastAccessTOD = DateTime 2026-01-02T21:04:15.0000000Z
+  LastAccessTOD = DateTime 2026-01-02T13:04:15.0000000Z
   AngularDirection = Vector3 11.5 -22 2.75
   LinearDirection = Vector3 12.5 -24 3
   LastPosition = Vector3 13.5 -26 3.25
@@ -120,7 +120,7 @@ DynamicsSimulationData
   LinearDecayIndex = float 0
   AngularTargetVelocity = Vector3 0 0 0
   AngularDecayIndex = float 0
-  LastAccessTOD = DateTime 0001-01-01T07:53:00.0000000Z
+  LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
   AngularDirection = Vector3 0 0 0
   LinearDirection = Vector3 0 0 0
   LastPosition = Vector3 0 0 0
@@ -149,7 +149,7 @@ DynamicsSimulationData
   LinearDecayIndex = float 9.25
   AngularTargetVelocity = Vector3 8.5 -16 2
   AngularDecayIndex = float 11.75
-  LastAccessTOD = DateTime 2026-01-02T21:04:15.0000000Z
+  LastAccessTOD = DateTime 2026-01-02T13:04:15.0000000Z
   AngularDirection = Vector3 11.5 -22 2.75
   LinearDirection = Vector3 12.5 -24 3
   LastPosition = Vector3 13.5 -26 3.25

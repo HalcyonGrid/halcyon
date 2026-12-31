@@ -8,7 +8,7 @@ StratusAsset
   Type = SByte 0
   Local = Boolean False
   Temporary = Boolean False
-  CreateTime = DateTime 0001-01-01T07:53:00.0000000Z
+  CreateTime = DateTime 0001-01-01T00:00:00.0000000Z
   Name = null
   Description = null
   Data = null
@@ -24,7 +24,7 @@ StratusAsset
   Type = SByte 0
   Local = Boolean False
   Temporary = Boolean False
-  CreateTime = DateTime 0001-01-01T07:53:00.0000000Z
+  CreateTime = DateTime 0001-01-01T00:00:00.0000000Z
   Name = ""
   Description = ""
   Data = byte[0] 
@@ -42,7 +42,7 @@ StratusAsset
   Type = SByte -4
   Local = Boolean True
   Temporary = Boolean True
-  CreateTime = DateTime 2026-01-02T17:04:11.0000000Z
+  CreateTime = DateTime 2026-01-02T09:04:11.0000000Z
   Name = "value 7 é中😀"
   Description = "value 8 é中😀"
   Data = byte[6] 0928476685a4
@@ -58,7 +58,7 @@ StratusAsset
   Type = SByte 0
   Local = Boolean False
   Temporary = Boolean False
-  CreateTime = DateTime 0001-01-01T07:53:00.0000000Z
+  CreateTime = DateTime 0001-01-01T00:00:00.0000000Z
   Name = null
   Description = null
   Data = null
@@ -72,7 +72,7 @@ StratusAsset
   Type = SByte -4
   Local = Boolean True
   Temporary = Boolean True
-  CreateTime = DateTime 2026-01-02T17:04:11.0000000Z
+  CreateTime = DateTime 2026-01-02T09:04:11.0000000Z
   Name = "value 7 é中😀"
   Description = "value 8 é中😀"
   Data = byte[6] 0928476685a4

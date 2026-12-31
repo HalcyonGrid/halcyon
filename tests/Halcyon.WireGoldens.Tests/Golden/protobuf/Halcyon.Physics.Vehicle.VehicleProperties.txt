@@ -30,7 +30,7 @@ VehicleProperties
     LinearDecayIndex = float 0
     AngularTargetVelocity = Vector3 0 0 0
     AngularDecayIndex = float 0
-    LastAccessTOD = DateTime 0001-01-01T07:53:00.0000000Z
+    LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
     AngularDirection = Vector3 0 0 0
     LinearDirection = Vector3 0 0 0
     LastPosition = Vector3 0 0 0
@@ -83,7 +83,7 @@ VehicleProperties
     LinearDecayIndex = float 31.75
     AngularTargetVelocity = Vector3 26.5 -52 6.5
     AngularDecayIndex = float 34.25
-    LastAccessTOD = DateTime 2026-01-03T15:04:33.0000000Z
+    LastAccessTOD = DateTime 2026-01-03T07:04:33.0000000Z
     AngularDirection = Vector3 29.5 -58 7.25
     LinearDirection = Vector3 30.5 -60 7.5
     LastPosition = Vector3 31.5 -62 7.75
@@ -143,7 +143,7 @@ VehicleProperties
     LinearDecayIndex = float 31.75
     AngularTargetVelocity = Vector3 26.5 -52 6.5
     AngularDecayIndex = float 34.25
-    LastAccessTOD = DateTime 2026-01-03T15:04:33.0000000Z
+    LastAccessTOD = DateTime 2026-01-03T07:04:33.0000000Z
     AngularDirection = Vector3 29.5 -58 7.25
     LinearDirection = Vector3 30.5 -60 7.5
     LastPosition = Vector3 31.5 -62 7.75

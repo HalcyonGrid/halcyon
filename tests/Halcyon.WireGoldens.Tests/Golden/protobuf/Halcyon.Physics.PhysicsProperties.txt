@@ -94,7 +94,7 @@ PhysicsProperties
       LinearDecayIndex = float 0
       AngularTargetVelocity = Vector3 0 0 0
       AngularDecayIndex = float 0
-      LastAccessTOD = DateTime 0001-01-01T07:53:00.0000000Z
+      LastAccessTOD = DateTime 0001-01-01T00:00:00.0000000Z
       AngularDirection = Vector3 0 0 0
       LinearDirection = Vector3 0 0 0
       LastPosition = Vector3 0 0 0
@@ -200,7 +200,7 @@ PhysicsProperties
       LinearDecayIndex = float 69.25
       AngularTargetVelocity = Vector3 56.5 -112 14
       AngularDecayIndex = float 71.75
-      LastAccessTOD = DateTime 2026-01-04T21:05:03.0000000Z
+      LastAccessTOD = DateTime 2026-01-04T13:05:03.0000000Z
       AngularDirection = Vector3 59.5 -118 14.75
       LinearDirection = Vector3 60.5 -120 15
       LastPosition = Vector3 61.5 -122 15.25
@@ -342,7 +342,7 @@ PhysicsProperties
       LinearDecayIndex = float 69.25
       AngularTargetVelocity = Vector3 56.5 -112 14
       AngularDecayIndex = float 71.75
-      LastAccessTOD = DateTime 2026-01-04T21:05:03.0000000Z
+      LastAccessTOD = DateTime 2026-01-04T13:05:03.0000000Z
       AngularDirection = Vector3 59.5 -118 14.75
       LinearDirection = Vector3 60.5 -120 15
       LastPosition = Vector3 61.5 -122 15.25
