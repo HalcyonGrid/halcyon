@@ -7,7 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Chattel.Stratus;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NUnit.Framework;
 
 namespace Halcyon.Aperture.Tests.Unit {
@@ -70,6 +72,48 @@ namespace Halcyon.Aperture.Tests.Unit {
 				Assert.Less(DateTime.UtcNow, guard, "the replies never all came to wait for a turn");
 				await Task.Delay(1);
 			}
+		}
+
+		/// <summary>The part of the response that writes the body, over a pipe that the test reads as the connection would.</summary>
+		private sealed class PipedBody : IHttpResponseBodyFeature {
+			public PipedBody(PipeWriter writer) => Writer = writer;
+
+			public PipeWriter Writer { get; }
+
+			public Stream Stream => Writer.AsStream();
+
+			public void DisableBuffering() { }
+
+			public Task StartAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+			public Task SendFileAsync(string path, long offset, long? count, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+			public Task CompleteAsync() => Task.CompletedTask;
+		}
+
+		/// <summary>
+		/// A reply with no send limit is one write of the whole body. The pipe holds that write open, as a connection does that has taken only a part, until the viewer goes: whatever a
+		/// machine's sockets take in one go, the end of the connection is what ends the write.
+		/// </summary>
+		[Test]
+		public async Task AReplyWhoseConnectionEndsDuringItsWriteIsCountedAsAbortedAndItsBytesAsNotSent() {
+			Server(0);
+			using var requests = new MetricCollector<long>(null, ApertureMetrics.MeterName, "halcyon.aperture.requests");
+			using var sent = new MetricCollector<long>(null, ApertureMetrics.MeterName, "halcyon.aperture.sent");
+			var pipe = new Pipe(new PipeOptions(pauseWriterThreshold: 64 * 1024, resumeWriterThreshold: 32 * 1024, useSynchronizationContext: false));
+			var context = new DefaultHttpContext { RequestServices = _services };
+			context.Features.Set<IHttpResponseBodyFeature>(new PipedBody(pipe.Writer));
+			var asset = new StratusAsset { Id = Guid.NewGuid(), Type = 49, Data = new byte[1024 * 1024] };
+
+			var send = AssetReply.Create(Cap(), asset, null, false, ApertureMetrics.Mesh).ExecuteAsync(context);
+			var part = await pipe.Reader.ReadAsync();
+			pipe.Reader.AdvanceTo(part.Buffer.GetPosition(4096));
+			Assert.That(send.IsCompleted, Is.False, "the connection has taken 4 KiB of the body");
+			await pipe.Reader.CompleteAsync(); // what the server does with the body of a connection that ended
+
+			await send.WaitAsync(TimeSpan.FromSeconds(30));
+			Assert.That(requests.GetMeasurementSnapshot().Select(m => (string)m.Tags["halcyon.outcome"]), Is.EqualTo(new[] { ApertureMetrics.Aborted }));
+			Assert.That(sent.GetMeasurementSnapshot(), Is.Empty);
 		}
 
 		private static int Running(params Task[] sends) => sends.Count(send => !send.IsCompleted);

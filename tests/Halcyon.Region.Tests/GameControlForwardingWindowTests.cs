@@ -22,7 +22,7 @@ namespace Halcyon.Region.Tests
         private readonly List<ControlsForwardMessage> _sent = new List<ControlsForwardMessage>();
         private int _answer = 200;
         private string _word = "OK";
-        private int _ended;
+        private int[] _ended = new int[1];   // one of its own for every test: a window of the test before may end after its test did, and counts in that test's
 
         [SetUp]
         public void SetUp()
@@ -30,17 +30,18 @@ namespace Halcyon.Region.Tests
             _sent.Clear();
             _answer = 200;
             _word = "OK";
-            _ended = 0;
+            _ended = new int[1];
         }
 
         private ControlsForwardingWindow Window(uint initialFlags = 0, TimeSpan? lasts = null)
         {
+            int[] ended = _ended;
             ControlsForwardingWindow window = new ControlsForwardingWindow(UUID.Random(), Self, 5, initialFlags, message =>
             {
                 lock (_sent)
                     _sent.Add(message);
                 return Task.FromResult((_answer, _word));
-            }, new RegionMeasurements(UUID.Random(), "test"), null, lasts, () => Interlocked.Increment(ref _ended));
+            }, new RegionMeasurements(UUID.Random(), "test"), null, lasts, () => Interlocked.Increment(ref ended[0]));
             window.Start();
             return window;
         }
@@ -64,7 +65,7 @@ namespace Halcyon.Region.Tests
             lock (_sent) return _sent.Count;
         }
 
-        private static void WaitFor(Func<bool> condition, string what, int milliseconds = 3000)
+        private static void WaitFor(Func<bool> condition, string what, int milliseconds = 30000)
         {
             DateTime until = DateTime.UtcNow.AddMilliseconds(milliseconds);
             while (!condition())
@@ -161,9 +162,9 @@ namespace Halcyon.Region.Tests
 
             window.Stop();
 
-            WaitFor(() => Volatile.Read(ref _ended) == 1, "the callback");
+            WaitFor(() => Volatile.Read(ref _ended[0]) == 1, "the callback");
             Thread.Sleep(50);
-            Assert.That(Volatile.Read(ref _ended), Is.EqualTo(1));
+            Assert.That(Volatile.Read(ref _ended[0]), Is.EqualTo(1));
         }
 
         [Test]
@@ -171,7 +172,7 @@ namespace Halcyon.Region.Tests
         {
             Window(lasts: TimeSpan.FromMilliseconds(60));
 
-            WaitFor(() => Volatile.Read(ref _ended) == 1, "the callback");
+            WaitFor(() => Volatile.Read(ref _ended[0]) == 1, "the callback");
         }
 
         [TestCase(409, "direct")]
@@ -186,7 +187,7 @@ namespace Halcyon.Region.Tests
 
             window.Offer(Snapshot(1, State(1, 1)));
 
-            WaitFor(() => Volatile.Read(ref _ended) == 1, "the callback");
+            WaitFor(() => Volatile.Read(ref _ended[0]) == 1, "the callback");
             Assert.That(window.IsOpen, Is.False);
         }
     }

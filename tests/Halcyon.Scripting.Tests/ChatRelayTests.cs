@@ -1421,7 +1421,8 @@ namespace Halcyon.Scripting.Tests
 
                 Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == 2), Is.True, "the returned region's line arrived");
                 Assert.That(listener.ChatLines[1].Message, Is.EqualTo("after"));
-                Assert.That(back.StatsReporter.Measurements.ChatRelayedOut, Is.EqualTo(1), "counted on the region that sent it");
+                // The sender counts the line when the answer to its request is back, which is after the listener has heard it.
+                Assert.That(ChatProcess.Eventually(() => back.StatsReporter.Measurements.ChatRelayedOut == 1), Is.True, "counted on the region that sent it");
             }
         }
     }

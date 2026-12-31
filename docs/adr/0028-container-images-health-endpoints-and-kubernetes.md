@@ -69,3 +69,7 @@ What a container manager needs from a process, and what Halcyon does today:
 ## Note (2026-11-18, the owner): the images are built for linux/amd64 and linux/arm64
 
 Decision 7 above says `linux/amd64` only. That is superseded: the images are built for both `linux/amd64` and `linux/arm64`. The Dockerfile publishes for the image's platform on the build machine (`-r linux-x64` or `-r linux-arm64`), the bake file takes the platform list from `PLATFORMS`, and the release workflow pushes a manifest list. See [docs/containers.md](../containers.md#other-platforms).
+
+## Note (2026-12-30, the owner): a region whose script engine has ended is not ready, and is live
+
+When an error ends a region's script engine, `/health/ready` of its process answers `503` and `/health/live` stays `200`. The region still serves its avatars, building and chat, so no probe is to restart the process for it: an operator takes the region offline and online again, or restarts the process. A process that hosts several regions is not ready while any of their engines has ended.

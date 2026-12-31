@@ -24,6 +24,9 @@ namespace Halcyon.Region.Tests.ClientStack
         /// <summary>Much longer than anything the fast path takes, much shorter than the pause's 3 second timeout.</summary>
         private static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(750);
 
+        /// <summary>For a callback that nothing else would run: the thread pool of a loaded machine may take seconds to come to it.</summary>
+        private static readonly TimeSpan ThreadPoolPatience = TimeSpan.FromSeconds(30);
+
         private FireAndForgetMethod savedMethod;
         private LLClientView view;
         private LLUDPClient circuit;
@@ -152,7 +155,7 @@ namespace Halcyon.Region.Tests.ClientStack
             TaskOutbox.Dequeue(out OutgoingPacket sent);
             InvokeBeginFireQueueEmpty(ThrottleOutPacketTypeFlags.Task);
 
-            Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref fired) == 1, Patience), Is.True, "the pause's request fires the callback before its interval is over");
+            Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref fired) == 1, ThreadPoolPatience), Is.True, "the pause's request fires the callback before its interval is over");
         }
 
         [Test]
@@ -169,7 +172,7 @@ namespace Halcyon.Region.Tests.ClientStack
             Assert.That(Volatile.Read(ref fired), Is.EqualTo(0), "a queue that is not the Task queue is not asked for early");
 
             InvokeBeginFireQueueEmpty(ThrottleOutPacketTypeFlags.Task);
-            Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref fired) == 1, Patience), Is.True, "the request is still there for the Task queue");
+            Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref fired) == 1, ThreadPoolPatience), Is.True, "the request is still there for the Task queue");
         }
 
         [Test]

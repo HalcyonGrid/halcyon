@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
@@ -871,47 +872,40 @@ namespace Halcyon.UserServer.Tests
         [Test]
         public void AnUnknownNameAndAWrongCodeTakeAboutTheSameTime()
         {
-            // The real hasher at its default cost, every call a different wrong code or name: the medians are the numbers the report gives.
-            const int Rounds = 9;   // under the ten tries an hour an account allows
+            // The real hasher at its default cost, every call a different wrong code or name. Each hash takes and frees 19 MiB, so the garbage collector's work falls on every second or third call: the order
+            // changes from round to round, so that it does not fall on one kind of call only, and the fastest call of each kind is compared, because more work would be in every call and a pause is not.
+            const int Rounds = 8;   // under the ten tries an hour an account allows
             List<double> unknown = new List<double>();
             List<double> wrong = new List<double>();
-            List<double> right = new List<double>();
+            List<string> calls = new List<string>();
             for (int i = 0; i < Rounds; i++)
             {
                 string address = "198.51.100." + (i + 1);   // a fresh address each time: the limits stay out of it
-                Stopwatch watch = Stopwatch.StartNew();
-                Redeem("Nobody" + i, "Home", InviteCodes.Generate(), address: address);
-                unknown.Add(watch.Elapsed.TotalMilliseconds);
+                string name = "Nobody" + i;
+                bool wrongFirst = i % 2 == 1;
+                for (int call = 0; call < 2; call++)
+                {
+                    bool isWrongCode = call == 0 == wrongFirst;
+                    string code = InviteCodes.Generate();
+                    long hashes = m_hasher.Computations;
+                    int collections = GC.CollectionCount(2);
+                    Stopwatch watch = Stopwatch.StartNew();
+                    if (isWrongCode)
+                        RedeemAlice(code, address: address);
+                    else
+                        Redeem(name, "Home", code, address: address);
+                    double milliseconds = watch.Elapsed.TotalMilliseconds;
 
-                watch.Restart();
-                RedeemAlice(InviteCodes.Generate(), address: address);
-                wrong.Add(watch.Elapsed.TotalMilliseconds);
+                    (isWrongCode ? wrong : unknown).Add(milliseconds);
+                    calls.Add(String.Format(CultureInfo.InvariantCulture, "{0} {1:F1} ms, {2} full collections", isWrongCode ? "wrong code" : "unknown name", milliseconds, GC.CollectionCount(2) - collections));
+                    Assert.That(m_hasher.Computations - hashes, Is.EqualTo(1), "one hash, whichever it is");
+                }
             }
 
-            double unknownMedian = Median(unknown);
-            double wrongMedian = Median(wrong);
-            TestContext.Out.WriteLine("redeem timing over {0} calls each: unknown name median {1:F1} ms, wrong code median {2:F1} ms, ratio {3:F2}", Rounds, unknownMedian, wrongMedian, wrongMedian / unknownMedian);
-            TestContext.Out.WriteLine("one dummy verification alone: {0:F1} ms", MedianOf(() => m_users.AuthenticateUnknownAccount()));
+            string measured = String.Join("\n", calls);
+            TestContext.Out.WriteLine("redeem timing over {0} calls each: unknown name fastest {1:F1} ms, wrong code fastest {2:F1} ms\n{3}", Rounds, unknown.Min(), wrong.Min(), measured);
 
-            Assert.That(wrongMedian / unknownMedian, Is.InRange(0.6, 1.67), "a stranger cannot tell the two by the time");
-        }
-
-        private static double Median(List<double> values)
-        {
-            List<double> sorted = values.OrderBy(v => v).ToList();
-            return sorted[sorted.Count / 2];
-        }
-
-        private static double MedianOf(Action work)
-        {
-            List<double> times = new List<double>();
-            for (int i = 0; i < 9; i++)
-            {
-                Stopwatch watch = Stopwatch.StartNew();
-                work();
-                times.Add(watch.Elapsed.TotalMilliseconds);
-            }
-            return Median(times);
+            Assert.That(wrong.Min() / unknown.Min(), Is.InRange(0.6, 1.67), "a stranger cannot tell the two by the time:\n" + measured);
         }
     }
 }

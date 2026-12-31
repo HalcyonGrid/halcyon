@@ -14,7 +14,7 @@ namespace Halcyon.Scripting
 {
     /// <summary>
     /// What scripts of one region share to keep a loop from becoming a flood to the user server: the friends cache <c>llIsFriend</c> asks, the per-owner
-    /// allowance <c>llRequestUserKey</c> spends, and the allowances of script thread time <c>llSignRSA</c> and <c>llVerifyRSA</c> spend. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
+    /// allowance <c>llRequestUserKey</c> spends, and the allowances of script thread time the heavy calls spend. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
     /// </summary>
     internal sealed class ScriptRegionLimits
     {
@@ -53,7 +53,7 @@ namespace Halcyon.Scripting
         private readonly Dictionary<UUID, TokenBucket> m_userKeyBuckets = new Dictionary<UUID, TokenBucket>();
 
         /// <summary>
-        /// The script thread time the heavy calls (<c>llSignRSA</c>, <c>llVerifyRSA</c>, <c>llFindNotecardTextSync</c>, <c>llFindNotecardTextCount</c>) may use, in milliseconds of the time they take:
+        /// The script thread time the heavy calls (<c>llSignRSA</c>, <c>llVerifyRSA</c>, <c>llFindNotecardTextSync</c>, <c>llFindNotecardTextCount</c>, and the functions that make and run a script's own regular expression) may use, in milliseconds of the time they take:
         /// the calls are synchronous on the script thread, which one region has. Three allowances, so that neither one owner nor a few can take the thread from the rest:
         /// <list type="bullet">
         /// <item>an owner's **cap**: <see cref="OwnerMsPerSecond"/> (a quarter of a thread) with a burst of <see cref="OwnerBurstMs"/> (one second of thread time);</item>
@@ -74,7 +74,7 @@ namespace Halcyon.Scripting
         public const double SharedMsPerSecond = 300;
 
         /// <summary>
-        /// The **ceiling** over the owners' own shares and the shared pool together (all four heavy calls): at most half a script thread, <see cref="CeilingMsPerSecond"/> with a burst of
+        /// The **ceiling** over the owners' own shares and the shared pool together (all the heavy calls): at most half a script thread, <see cref="CeilingMsPerSecond"/> with a burst of
         /// <see cref="CeilingBurstMs"/>. A call paid from the shared pool needs its whole cost free in the ceiling. **A call paid from the own share of an owner that has been quiet does not**
         /// (its share is at least nine tenths full: an owner that spends its share as it comes has none to spare): many owners taking small bites keep the ceiling below the cost of one honest call, and the honest owner's
         /// share must still pay for it; it is admitted while the ceiling's debt is above <see cref="CeilingDebtFloorMs"/> and goes into that debt, which the ceiling's refill pays off. An overrun (a garbage collection

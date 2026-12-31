@@ -37,6 +37,9 @@ namespace Halcyon.Region.Framework.Interfaces
     {
         string ScriptEngineName { get; }
 
+        /// <summary>True when the engine has ended on an error of its own: this engine runs no script again (a region that is brought online again, or a restarted process, has a new one).</summary>
+        bool HasFailed => false;
+
         string GetAssemblyName(UUID itemID);
         string GetXMLState(UUID itemID, StopScriptReason stopScriptReason);
         ScriptRuntimeInformation GetScriptInformation(UUID itemId);

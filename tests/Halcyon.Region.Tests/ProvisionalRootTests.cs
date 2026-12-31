@@ -127,7 +127,8 @@ namespace Halcyon.Region.Tests
             Assert.That(_presence.IsProvisionalRoot, Is.True);
             Assert.That(_presence.IsChildAgent, Is.True, "every viewer-facing question still sees a child");
             Assert.That(_presence.PhysicsActor, Is.Not.Null);
-            Assert.That(_presence.PhysicsActor.Position.Y, Is.EqualTo(101f).Within(0.01f), "5 m/s for the 200 ms it was suspended");
+            // The real time from the receipt to the start of the character counts too: 5 mm for each millisecond.
+            Assert.That(_presence.PhysicsActor.Position.Y, Is.InRange(100.99f, 101.5f), "5 m/s for the 200 ms it was suspended, and for the moment since the receipt");
             Assert.That(_scene.StatsReporter.Measurements.ProvisionalTotal(ProvisionalOutcome.Started), Is.EqualTo(1));
         }
 

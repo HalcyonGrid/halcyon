@@ -30,6 +30,10 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the steps below and the release notes** of the release you are going to, then start the grid servers and the regions.
 
+## Upgrading from 10.1.0 to 10.1.1
+
+A patch that holds a security fix: replace the binaries or the container images of every region, in any order and one process at a time if you like; 10.1.0 and 10.1.1 run together. There is no database upgrade (`hc-database --upgrade` finds nothing to do) and no setting is added, renamed or removed. What it fixes is in the [10.1.1 release notes](release-notes/10.1.1.md).
+
 ## Upgrading from 10.0.x to 10.1.0
 
 **10.1.0 is a minor, so the grid is upgraded while it runs** ([ADR 0047](adr/0047-rolling-upgrades-within-a-major.md), and "What a version number promises" above): processes of 10.0.x and of 10.1.0 run together in one grid, in any mix, for as long as the upgrade takes. A region and the grid server accept each other because the interface version is the product's major, 10, in both. Start from the **newest 10.0 patch**: the promise is made from it. A step of more than one minor is not promised (a grid on 10.1 goes to 10.3 through 10.2, or is stopped). The order is the databases, then the grid services one copy at a time, then the regions. What the release changes is in the [10.1.0 release notes](release-notes/10.1.0.md); a citation such as [row 134](compatibility.md) is the row of [compatibility.md](compatibility.md) that lists what operator tooling or a script depends on.

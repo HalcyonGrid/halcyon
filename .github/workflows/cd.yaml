@@ -6,6 +6,8 @@ name: CD
 # release for a human to review and publish. The Linux job also attaches the Compose test grid's
 # seed world as halcyon-seed-<version>.tar.gz, so that a rolling-upgrade test can seed the previous release's grid with its own world.
 #
+# The "tested" job comes first: neither an archive nor an image is made unless CI has passed on the tagged files (eng/ci_passed.sh).
+#
 # The version comes from the tag and overrides VersionPrefix in Directory.Build.props. The tag is split at its first hyphen:
 # v10.0.0 builds VersionPrefix 10.0.0 and nothing else, v10.0.0-rc.1 builds VersionPrefix 10.0.0 with VersionSuffix rc.1 (a
 # prerelease: its assemblies are 10.0.0.0 and its informational version 10.0.0-rc.1). Both are release builds
@@ -35,8 +37,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Nothing is published before this passes. It runs no test: CI has run them all (ci.yaml: the unit tests on both systems, the integration and the container tests) on the very files that are tagged.
+  tested:
+    name: CI passed on these files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+      checks: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # the tagged commit and its parents
+
+      - name: CI passed on the tagged commit, or on a parent with the same files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: eng/ci_passed.sh
+
   publish:
     name: Publish ${{ matrix.rid }}
+    needs: tested
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -65,12 +89,6 @@ jobs:
               *)   echo "HALCYON_VERSION_SUFFIX="; echo "HALCYON_PRERELEASE=" ;;
             esac
           } >> "$GITHUB_ENV"
-
-      - name: Unit tests
-        # Two test assemblies at a time, as in ci.yaml (wall-clock tests fail when four heavy assemblies share a 4-core runner). Written out and run by bash, not through
-        # `mise run test --`, because on Windows mise's task line hands dotnet `-m: 2` (MSB1031); see ci.yaml. Keep the filter equal to mise.toml's.
-        shell: bash
-        run: mise exec -- dotnet test Halcyon.slnx --filter "Category!=Integration&Category!=Containers" -m:2 --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none
 
       - name: Publish
         shell: bash
@@ -145,6 +163,7 @@ jobs:
 
   images:
     name: Publish container images
+    needs: tested
     runs-on: ubuntu-latest
 
     permissions:

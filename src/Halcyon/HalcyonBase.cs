@@ -35,6 +35,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -182,6 +183,7 @@ namespace Halcyon
         /// has ticked within [Health] heartbeat_stall_seconds (a frozen region is worth a restart; a busy one
         /// is not, hence the generous default). Startup: every configured region has been created and registered
         /// with the grid. Neither waits for scripts to start: a large region takes minutes and nothing depends on it.
+        /// A region whose script engine has ended is not ready and stays live (<see cref="ScriptEngineHealth"/>).
         /// </summary>
         private void AddHealthChecks()
         {
@@ -209,6 +211,8 @@ namespace Halcyon
 
                 return true;
             });
+
+            ScriptEngineHealth.Register(Health, () => m_heartbeatScenes.Keys.SelectMany(scene => scene.RequestModuleInterfaces<IScriptModule>()));
 
             Health.AddCheck("regions created and registered with the grid", HealthCheckKind.Startup, () =>
             {

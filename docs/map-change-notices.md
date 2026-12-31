@@ -80,7 +80,7 @@ Where each change comes from:
 | `TerrainTexture` | The region's terrain textures, materials or blend heights are saved, and after an archive load. |
 | `Environment` | The environment state has stored (or removed) a region or a parcel row. |
 
-A prim is stored on the region's own schedule (a changed object is stored when it has been quiet for `MinimumTimeBeforePersistenceConsidered`, 60 seconds by default, and at the latest after `MaximumTimeBeforePersistenceConsidered`, 600), so a map shows a prim change a minute or a few after it was made. This is the price of telling the service only what it can read.
+A prim is stored on the region's own schedule (a region stores its changed objects at most once every five minutes, and leaves out an object changed in the last `MinimumTimeBeforePersistenceConsidered`, 60 seconds by default, unless it has waited longer than `MaximumTimeBeforePersistenceConsidered`, 600), so the map service is told of a prim change up to about six minutes after it was made, and later for an object that keeps changing. The wait of `debounce_seconds` comes after that. This is the price of telling the service only what it can read.
 
 ## The stop
 

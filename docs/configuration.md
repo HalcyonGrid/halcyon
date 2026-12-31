@@ -82,8 +82,8 @@ How the process starts and the settings that belong to no one module.
 | `NonPhysicalPrimMax` | `256` | Maximum **size** in metres on any axis of a non-physical prim, for every region of the process. A region file's own `max_prim_size` replaces it where above 0; a value of 0 or less here means 256. It is not the number of prims a region holds (that is the region file's `prim_limit`). Announced to viewers per region as `OpenSimExtras.MaxPrimScale`: [Prim limits](viewer-support.md#prim-limits-per-region). |
 | `PhysicalPrimMax` | `10` | Maximum **size** in metres on any axis of a physical prim. A region file's own `physical_prim_max` replaces it where above 0; a value of 0 or less here means 10. Announced per region as `OpenSimExtras.MaxPhysPrimScale` (a viewer's edit tool does not read it). |
 | `ClampPrimSize` | `false` | Clamp prims to the size maximums (also on for a region whose file sets `clamp_prim_size`). The sample notes this is not applied consistently. |
-| `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
-| `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is written in the next sweep whatever else is happening. |
+| `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object is left alone before a store of the region's objects includes it. A region stores its changed objects at most once every five minutes, so a change can take about six minutes to reach the database. |
+| `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is included in the next store even if it is still changing. |
 | `StrictAccessControl` | `true` | `false` skips the region access check (`Scene.AuthorizeUserInRegion`) for agents and for objects entering the region. Leave it `true`. |
 | `enableflyslow` | `false` | Allow the slower flying speed some viewers can select. |
 | `enableprejump` | `false` | Allow the viewer's pre-jump animation. |

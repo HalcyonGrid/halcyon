@@ -92,6 +92,8 @@ namespace Halcyon.IntegrationTests
             // until the region has been created and has registered with the grid server (and the grid
             // database says so). Sampling start-up first and the database second means a healthy answer
             // can only be followed by a registered region; it must never be the other way round.
+            // Readiness is sampled before start-up for the same reason: the region can finish starting between
+            // the two questions, so a ready answer has to be followed by a healthy start-up.
             await simulator.WaitForHttp(health + "live", TimeSpan.FromSeconds(120));
             Assert.That(await ChildProcess.TryGetStatus(health + "live"), Is.EqualTo(200), "live is healthy as soon as HTTP answers");
 
@@ -99,8 +101,8 @@ namespace Halcyon.IntegrationTests
             DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(120);
             while (true)
             {
-                int? startup = await ChildProcess.TryGetStatus(health + "startup");
                 int? ready = await ChildProcess.TryGetStatus(health + "ready");
+                int? startup = await ChildProcess.TryGetStatus(health + "startup");
                 bool registeredNow = RegionIsInGridDatabase(regionId);
 
                 Assert.That(await ChildProcess.TryGetStatus(health + "live"), Is.EqualTo(200), "live stays healthy while the region starts.\n" + Logs(simulator, grid));

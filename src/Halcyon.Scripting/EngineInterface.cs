@@ -69,7 +69,7 @@ namespace Halcyon.Scripting
 
         /// <summary>For tests: the scheduler of the engine.</summary>
         internal ExecutionScheduler Scheduler { get { return _exeScheduler; } }
-        MasterScheduler _masterScheduler;
+        internal MasterScheduler _masterScheduler;
         SupportedEventList _eventList = new SupportedEventList();
         EventRouter _eventRouter;
         StateManager _stateManager;
@@ -516,6 +516,11 @@ namespace Halcyon.Scripting
             
         }
 
+
+        bool IScriptModule.HasFailed
+        {
+            get { return _masterScheduler != null && _masterScheduler.IsTerminated; }
+        }
 
         #region IScriptEngine Members
 

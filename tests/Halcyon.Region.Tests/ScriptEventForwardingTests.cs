@@ -27,6 +27,9 @@ namespace Halcyon.Region.Tests
     /// <summary>A script engine that takes the forwarded events and remembers them, in order.</summary>
     internal sealed class RecordingScriptModule : IScriptModule
     {
+        public bool Failed;
+        public bool HasFailed => Failed;
+
         public readonly List<(UUID Item, byte[] Event)> Forwarded = new List<(UUID, byte[])>();
         public Func<byte[], bool> Takes = bytes => true;
 
