@@ -15,10 +15,10 @@ This guide runs a whole grid on one Linux machine from the release archive, with
 Download the Linux archive of the release you want from the [releases page](https://github.com/HalcyonGrid/halcyon/releases), check it, and unpack it into `/opt` (it unpacks into a `halcyon` folder):
 
 ```sh
-curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.0/halcyon-10.1.0-linux-x64.tar.gz
-curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.0/SHA256SUMS
+curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.1/halcyon-10.1.1-linux-x64.tar.gz
+curl -LO https://github.com/HalcyonGrid/halcyon/releases/download/v10.1.1/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
-sudo tar xzf halcyon-10.1.0-linux-x64.tar.gz -C /opt
+sudo tar xzf halcyon-10.1.1-linux-x64.tar.gz -C /opt
 ```
 
 Every program is self-contained: no .NET or other runtime needs installing. `/opt/halcyon` is the default `--install-dir`; if you put it elsewhere, say so to `grid init`.
